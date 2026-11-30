@@ -76,7 +76,7 @@ serde                           = { features = ["derive"], version = "1.0.229" }
 # test graph (via `defmt-decoder`), trybuild 1.0.123-1.0.125 write the generated
 # project's `[profile.*] opt-level` as a `"$serde_json::private::Number"` map,
 # which cargo rejects. Lift the pin once upstream emits a plain integer again.
-trybuild                        = "=1.0.122"
+trybuild = "=1.0.122"
 
 # The AP/Linux-side generated code targets `consortium-runtime-app`, which is
 # gated to `target_os = "linux"`; the UI test only emits + compiles those files
