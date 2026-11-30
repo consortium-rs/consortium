@@ -42,14 +42,14 @@ std = ["alloc", "consortium-ipc/std", "consortium-log/tracing"]
 [dependencies]
 consortium-ipc = { default-features = false, path = "../consortium-ipc", version = "0.6.0" }
 consortium-log = { default-features = false, path = "../consortium-log", version = "0.6.0" }
-defmt          = { optional = true, version = "1.1.0" }
+defmt          = { optional = true, version = "1.2.0" }
 embedded-can   = { version = "0.4.1" }
 thiserror      = { default-features = false, version = "2.0" }
 
 [dev-dependencies]
 consortium-codec = { features = ["alloc", "postcard"], path = "../consortium-codec" }
 futures          = "0.3"
-serde            = { default-features = false, features = ["derive"], version = "1.0.228" }
+serde            = { default-features = false, features = ["derive"], version = "1.0.229" }
 
 [lints]
 workspace = true
