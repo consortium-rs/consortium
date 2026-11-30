@@ -34,12 +34,12 @@ consortium-dts                  = { path = "../consortium-dts", version = "0.6.0
 consortium-log                  = { features = ["tracing"], path = "../consortium-log", version = "0.6.0" }
 consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory", version = "0.6.0" }
 prettyplease                    = "0.3"
-proc-macro2                     = "1.0.106"
-quote                           = "1.0.46"
-serde                           = { features = ["derive"], version = "1.0.228" }
+proc-macro2                     = "1.0.107"
+quote                           = "1.0.47"
+serde                           = { features = ["derive"], version = "1.0.229" }
 syn                             = "3.0"
-thiserror                       = "2.0.18"
-toml                            = "1.1.0"
+thiserror                       = "2.0.21"
+toml                            = "1.2.3"
 
 [dev-dependencies]
 # `trybuild` compiles the generated per-core init code (written to `tests/ui/`)
@@ -70,8 +70,8 @@ consortium-core                 = { features = ["mimx95", "std", "stm32mp25x"], 
 consortium-ipc                  = { path = "../consortium-ipc" }
 consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory" }
 insta                           = "1"
-rkyv                            = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.16" }
-serde                           = { features = ["derive"], version = "1.0.228" }
+rkyv                            = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }
+serde                           = { features = ["derive"], version = "1.0.229" }
 trybuild                        = "1"
 
 # The AP/Linux-side generated code targets `consortium-runtime-app`, which is

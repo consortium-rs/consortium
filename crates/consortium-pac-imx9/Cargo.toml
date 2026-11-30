@@ -30,8 +30,8 @@ default = ["mimx95"]
 
 [dependencies]
 cortex-m    = { version = "0.7" }
-cortex-m-rt = { optional = true, version = "0.7.4" }
-defmt       = { optional = true, version = "1.0.1" }
+cortex-m-rt = { optional = true, version = "0.7.7" }
+defmt       = { optional = true, version = "1.2.0" }
 
 [lints]
 workspace = true

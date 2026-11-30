@@ -29,8 +29,8 @@ rust-version.workspace = true
 
 [dependencies]
 consortium-macros-helpers = { path = "../consortium-macros-helpers", version = "0.6.0" }
-proc-macro2               = "1.0.106"
-quote                     = "1.0.45"
+proc-macro2               = "1.0.107"
+quote                     = "1.0.47"
 syn                       = { features = ["full"], version = "3.0" }
 
 [dev-dependencies]

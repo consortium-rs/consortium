@@ -47,7 +47,7 @@ pocket-runtime        = "0.17.0"
 pocketjs-core         = "0.17.0"
 rquickjs              = "0.14"
 softbuffer            = { optional = true, version = "0.4" }
-thiserror             = "2.0.18"
+thiserror             = "2.0.21"
 tokio                 = { features = ["rt", "sync"], version = "1" }
 winit                 = { optional = true, version = "0.30" }
 

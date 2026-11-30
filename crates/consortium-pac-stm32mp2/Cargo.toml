@@ -21,7 +21,7 @@ default    = ["stm32mp257"]
 [dependencies]
 cortex-m    = { version = "0.7" }
 cortex-m-rt = { optional = true, version = "0.7" }
-defmt       = { optional = true, version = "1.0.1" }
+defmt       = { optional = true, version = "1.2.0" }
 
 [lints]
 workspace = true

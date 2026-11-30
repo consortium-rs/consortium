@@ -43,10 +43,10 @@ consortium-ipc       = { default-features = false, path = "../consortium-ipc", v
 consortium-log       = { default-features = false, path = "../consortium-log", version = "0.6.0" }
 consortium-core      = { path = "../consortium-core", version = "0.6.0" }
 critical-section     = "1.2.0"
-crc32fast            = { default-features = false, version = "1.5.0" }
-defmt                = { optional = true, version = "1.1.0" }
+crc32fast            = { default-features = false, version = "1.5.6" }
+defmt                = { optional = true, version = "1.2.0" }
 embassy-hal-internal = "0.5.0"
-num_enum             = { default-features = false, version = "0.7.3" }
+num_enum             = { default-features = false, version = "0.7.6" }
 thiserror            = { default-features = false, version = "2.0" }
 uio                  = { optional = true, version = "0.6.0" }
 
@@ -69,10 +69,10 @@ embassy-sync = { features = ["std"], version = "0.8.0" }
 embassy-time = { features = ["std"], version = "0.5.1" }
 futures = "0.3"
 # The test doorbells project their wait futures; the library never pins by projection.
-pin-project = "1.1.11"
-prost       = { default-features = false, version = "0.14.3" }
+pin-project = "1.2.0"
+prost       = { default-features = false, version = "0.14.6" }
 rkyv        = { default-features = false, features = ["bytecheck"], version = "0.8.18" }
-serde       = { default-features = false, features = ["derive"], version = "1.0.228" }
+serde       = { default-features = false, features = ["derive"], version = "1.0.229" }
 # `time` is test-only: the acknowledged-send tests bound every await so a protocol bug
 # fails the suite instead of wedging it.
 tokio = { features = ["macros", "net", "rt", "sync", "time"], version = "1" }

@@ -33,12 +33,12 @@ consortium-cfg-common = { path = "../consortium-cfg-common", version = "0.6.0" }
 consortium-log        = { features = ["tracing"], path = "../consortium-log", version = "0.6.0" }
 object                = "0.41"
 rust-ini              = "0.21.3"
-serde                 = { features = ["derive"], version = "1.0.228" }
+serde                 = { features = ["derive"], version = "1.0.229" }
 syn                   = "3.0"
-thiserror             = "2.0.18"
-tokio                 = { features = ["full"], version = "1.50.0" }
-toml                  = "1.1.0"
-uuid                  = "1.23.0"
+thiserror             = "2.0.21"
+tokio                 = { features = ["full"], version = "1.54.1" }
+toml                  = "1.2.3"
+uuid                  = "1.26.1"
 
 [lints]
 workspace = true
