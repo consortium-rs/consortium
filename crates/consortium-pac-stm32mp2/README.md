@@ -19,12 +19,11 @@ consortium-hal-stm32mp2      drivers, owned singletons  ← depend on this
 
 ## Contents
 
-| Module        | Contents                                                         |
-| ------------- | ---------------------------------------------------------------- |
-| `peripherals` | Register block definitions, one module per peripheral kind.      |
-| `interrupts`  | The chip's `Interrupt` enum; with `rt`, `__INTERRUPTS` too.      |
-| `common`      | Register/field access primitives the generated code builds on.   |
-| `metadata`    | Machine-readable register description, ported from `stm32-data`. |
+| Module        | Contents                                                       |
+| ------------- | -------------------------------------------------------------- |
+| `peripherals` | Register block definitions, one module per peripheral kind.    |
+| `interrupts`  | The chip's `Interrupt` enum; with `rt`, `__INTERRUPTS` too.    |
+| `common`      | Register/field access primitives the generated code builds on. |
 
 Peripheral blocks currently generated: ADC, DMA (HPDMA global plus channel blocks),
 FDCAN, GPIO, HSEM, I2C, I3C, LPTIM, RCC, SPI, TIM, USART.
