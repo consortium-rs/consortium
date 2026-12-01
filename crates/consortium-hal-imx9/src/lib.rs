@@ -63,10 +63,13 @@
 //! `default-features = false`**, or `mimx95` comes along too and the PAC's `Interrupt`
 //! enum becomes ambiguous. The doorbell and UART-transport crates all do this.
 //!
-//! `mimx952` is compile-level support: i.MX 952 shares i.MX 95's System Manager
-//! clock model (so [`clock`] is inert), its eDMA request numbers, and LPIT1's
-//! 24 MHz rate, but has its own singleton map and has not run on hardware. Its MU
-//! doorbell is not wired up until the reference manual is published.
+//! `mimx952` is a separate die, not an i.MX 95 variant: it has its own singleton
+//! map and interrupt table, because its WAKEUP-domain instances sit at other
+//! addresses. It shares i.MX 95's System Manager clock model (so [`clock`] is
+//! inert), its eDMA request numbers, and LPIT1's 400/3 MHz rate
+//! (`timer_driver::LPIT1_RATE`). Its MU doorbell lives in `consortium-core`'s
+//! `bell::mu`, with MU7/MU8 at their i.MX 952 addresses. It has not run on
+//! hardware.
 //!
 //! # Interrupts are the application's
 //!

@@ -70,6 +70,10 @@ fn write_synced(regs: LPTIM, ok: u32, write: impl FnOnce()) {
 
 /// Modify `DIER` and wait for `DIEROK`. A write that changes nothing is
 /// skipped, so it costs no wait. The timer must be enabled.
+///
+/// Task context only: every caller holds the timer mutably (or a transfer
+/// borrowing it), which serializes the read-modify-write, and the interrupt
+/// handler never writes `DIER` (see `State::on_interrupt`).
 fn dier_modify(regs: LPTIM, f: impl FnOnce(u32) -> u32) {
     let old = regs.DIER().read().0;
     let new = f(old);
@@ -182,12 +186,21 @@ impl State {
     }
 
     /// Handle the global interrupt of the LPTIM at `regs`.
+    ///
+    /// Latches and clears the enabled flags, which is enough to deassert the
+    /// line, and leaves `DIER` alone. `DIER` is a synchronized register:
+    /// a write must wait for `DIEROK`, and a second write before then has
+    /// unpredictable results. Writing it here as well would let the vector
+    /// interleave with a task-side [`dier_modify`] (losing one of the two
+    /// updates, or overlapping their synchronization) and would spin for
+    /// several kernel-clock cycles inside the interrupt. The waiter that owns
+    /// the event disables it once it observes the latched bit, so a recurring
+    /// event only re-enters this handler until that task runs.
     fn on_interrupt(&self, regs: LPTIM) {
         let pending = regs.ISR().read().0 & regs.DIER().read().0 & 0x0000_ffff;
         if pending != 0 {
             self.pending.fetch_or(pending, Ordering::AcqRel);
             regs.ICR().write(|w| w.0 = pending);
-            dier_modify(regs, |dier| dier & !pending);
             self.waker.wake();
         }
     }
@@ -1136,6 +1149,28 @@ mod tests {
         pwm.set_duty_cycle(Channel::Ch2, 64);
         assert_ne!(registers[0x2c / 4] & (1 << 17), 0);
         assert_eq!(registers[0x34 / 4], 64);
+    }
+
+    /// The vector latches and clears enabled flags but never writes `DIER`,
+    /// so it cannot interleave with a task-side `dier_modify`.
+    #[test]
+    fn interrupt_latches_without_writing_dier() {
+        static STATE: State = State::new();
+        let mut registers = [0u32; 256];
+        // SAFETY: fake MMIO is exclusively owned by the test.
+        let regs = unsafe { LPTIM::from_ptr(registers.as_mut_ptr().cast()) };
+        let arrm = Event::AutoReloadMatch.mask();
+        let cmp1 = Event::CaptureCompare1.mask();
+        registers[0x08 / 4] = arrm;
+        registers[0] = arrm | cmp1; // ISR at offset 0x00
+        STATE.on_interrupt(regs);
+        assert_eq!(STATE.pending.load(Ordering::Acquire), arrm);
+        assert_eq!(
+            registers[0x04 / 4],
+            arrm,
+            "only the enabled flag is cleared"
+        );
+        assert_eq!(registers[0x08 / 4], arrm, "DIER is left to the waiter");
     }
 
     /// `CFGR` is written with `ENABLE` clear and `ARR` with it set (RM0457),

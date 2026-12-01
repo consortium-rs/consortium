@@ -146,11 +146,13 @@ pub mod request {
         TIM16_CH1 = 101, TIM16_UP = 102, TIM17_CH1 = 103, TIM17_UP = 104,
         TIM4_CH4 = 110, TIM2_TRIG = 117, TIM4_TRIG = 118, TIM15_CH2 = 119,
         TIM16_COM = 120, TIM17_COM = 121,
-        // `LPTIM2_IC1` and `LPTIM2_IC2` both read 115 in STM32CubeMP2's
-        // `stm32mp2xx_hal_dma.h`; the skipped 114 suggests a vendor typo, but
-        // the header is the only source, so it is copied verbatim.
+        // STM32CubeMP2's `stm32mp2xx_hal_dma.h` gives `LPTIM2_IC1` and
+        // `LPTIM2_IC2` both 115 and leaves 114 unused. `LPTIM2_IC1` is taken to
+        // be 114, as `scripts/pac/patches/STM32CubeMP2/0002-mp21-hpdma-lptim2-ic1-request.diff`
+        // does for the generated signal database; inferred from the numbering,
+        // not yet checked against the RM0506 HPDMA request table.
         LPTIM1_IC1 = 111, LPTIM1_IC2 = 112, LPTIM1_UE = 113,
-        LPTIM2_IC1 = 115, LPTIM2_IC2 = 115, LPTIM2_UE = 116,
+        LPTIM2_IC1 = 114, LPTIM2_IC2 = 115, LPTIM2_UE = 116,
         LPTIM3_IC1 = 136, LPTIM3_IC2 = 137, LPTIM3_UE = 138,
         LPTIM4_IC1 = 139, LPTIM4_IC2 = 140, LPTIM4_UE = 141
     }
@@ -1074,9 +1076,7 @@ mod tests {
     }
 
     /// Two requests sharing a number would route one peripheral's DMA onto
-    /// another's line. STM32MP21 is exempt: ST's own table repeats 115 for
-    /// `LPTIM2_IC1`/`LPTIM2_IC2`.
-    #[cfg(any(feature = "stm32mp23x", feature = "stm32mp25x"))]
+    /// another's line.
     #[test]
     fn request_numbers_are_unique() {
         let all = super::request::ALL;
@@ -1097,26 +1097,13 @@ mod tests {
         assert_eq!(LPTIM4_UE.raw(), 179);
     }
 
-    /// ST's MP21 table repeats 115 for `LPTIM2_IC1`/`LPTIM2_IC2`; nothing else
-    /// may collide.
-    #[cfg(feature = "stm32mp21x")]
-    #[test]
-    fn only_the_vendor_duplicate_shares_a_request_number() {
-        let all = super::request::ALL;
-        for (i, (a, ra)) in all.iter().enumerate() {
-            for (b, rb) in &all[i + 1..] {
-                if ra.raw() == rb.raw() {
-                    assert_eq!((*a, *b), ("LPTIM2_IC1", "LPTIM2_IC2"));
-                }
-            }
-        }
-    }
-
     #[cfg(feature = "stm32mp21x")]
     #[test]
     fn lptim_requests_match_the_mp21_table() {
         use super::request::*;
         assert_eq!(LPTIM1_IC1.raw(), 111);
+        assert_eq!(LPTIM2_IC1.raw(), 114);
+        assert_eq!(LPTIM2_IC2.raw(), 115);
         assert_eq!(LPTIM2_UE.raw(), 116);
         assert_eq!(LPTIM3_IC1.raw(), 136);
         assert_eq!(LPTIM4_UE.raw(), 141);
