@@ -1,6 +1,6 @@
 # HAL Gap Roadmap (Against Embassy)
 
-**Date:** 2026-10-04
+**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30)
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`
 
@@ -30,9 +30,12 @@ These were defects found during the comparison; they are fixed, with the residue
 - [x] **MP2 HPDMA `LPTIM*` request IDs swapped between chips** (`hal-stm32mp2/src/dma.rs`).
       The MP25 and MP21 rows now match `stm32mp2xx_hal_dma.h` (`#if defined(LPDMA)` is
       MP23/25, `#else` is MP21). A test checks that MP25 request numbers are unique.
-      _Residue:_ ST's MP21 table gives `LPTIM2_IC1` and `LPTIM2_IC2` both 115. The gap at
-      114 suggests a vendor typo, but there is no second source; confirm against RM0506
-      before relying on MP21 LPTIM2 capture DMA.
+      _Residue:_ ST's MP21 table gives `LPTIM2_IC1` and `LPTIM2_IC2` both 115 and leaves
+      114 unused. Since 2026-11-30 the HAL table and the generated signal database agree
+      on `LPTIM2_IC1 = 114` (patch `STM32CubeMP2/0002-mp21-hpdma-lptim2-ic1-request.diff`),
+      so MP21 request numbers are unique like MP23/25's. The value is inferred from the
+      numbering; confirm it against the RM0506 HPDMA request table before relying on MP21
+      LPTIM2 capture DMA.
 - [x] **MP2 `LPUART1` programmed with the USART baud formula** (`hal-stm32mp2/src/uart.rs`).
       `Instance::LPUART` selects `BRR = 256·f/baud` (20-bit, ≥ `0x300`), and both kinds
       now search `PRESC` like Embassy's `find_and_set_brr`. _Residue:_ 8× oversampling is
@@ -95,46 +98,145 @@ Small, independent fixes made before building on the drivers.
       i.MX 9 I3C header now describe the singleton API and `on_interrupt::<T>()`
       forwarding instead of "an MMIO base and `&'static` state".
 
+## Changes since 2026-10-05
+
+Re-verified on 2026-11-30. Since Phase 1, the HAL drivers themselves have barely
+changed. The work landed in data, platform plumbing and new chips:
+
+- **Signal databases** (#58–#60): per-family pin, mux, package and DMA-request data
+  (`database/signal/<family>.json`, `consortium_data::signal`), checked against CubeMX,
+  plus manifest pin validation in `Session`. This is the data half of P2.4/P2.5; see
+  those items.
+- **Platform management** (#66, #69): `consortium-pmi` provider traits and the
+  `consortium-pmi-scmi` agent. This is the client half of P6.1; see that item.
+- **Type-A doorbells** (#40–#42, #65): IPCC, MU and HSEM share one wait/ISR protocol in
+  `consortium_core::bell`, with each block supplying only its register model.
+- **i.MX 952** (#63, #64, #77, #82): its own singleton map, interrupt table, eight
+  layout-specific PAC blocks, signal database, and MU7/MU8 addresses. eDMA request
+  numbers and LPIT1's rate follow i.MX 95. Not run on hardware.
+- **STM32MP2 LPTIM write ordering** (#62): `CFGR`/`CFGR2`/`CCMR1` are written with
+  `ENABLE` clear, and `ARR`/`RCR`/`CCRx`/`DIER` with it set, each waiting for its
+  `*OK` flag (RM0457). On 2026-11-30 the interrupt handler stopped writing `DIER`
+  itself: it latches and clears the flags, and the waiter disables the event. That
+  removes a read-modify-write race with task-side `dier_modify` and the `DIEROK` spin
+  inside the vector. _Residue:_ the `DIEROK` wait is a fixed poll count (`SYNC_POLLS`)
+  that gives up silently, not P1.2's `Timeout`.
+- **i.MX 95 LPIT1 rate** (#73): measured at 400/3 MHz on the FRDM-i.MX95, not the
+  24 MHz assumed before; `LPIT1_RATE` is now one constant for every family. It is still
+  a reference-board constant rather than a register read (P2.3).
+
 ## Phase 2 — Metadata and code generation
 
 This is the foundation that most later phases depend on. Embassy's PACs ship a populated
-`METADATA` table, and the HAL's `build.rs` generates the chip glue from it. Ours carry the
-`metadata.rs` types ported from stm32-data but **no data**, and nothing reads them;
+`METADATA` table, and the HAL's `build.rs` generates the chip glue from it.
 `scripts/pac/gen_peripherals.py` emits only a base address and one optional IRQ per
 instance.
 
-- [ ] **P2.1 Populate PAC metadata.** For each chip, emit `METADATA` with `peripherals`
-      (registers kind/version, clock enable/reset fields, pins with AF or IOMUXC mux,
-      DMA request signals, every interrupt signal) plus `pins` and `dma_channels`.
-      Sources are surveyed field by field in [Phase 2 data sources](#phase-2-data-sources).
-      Reference: `embassy-stm32/build.rs` and `embassy-mcxa/build.rs` show what each field
-      is used for.
+- [ ] **P2.1 Generator data.** Give the generator every field the HAL glue needs:
+      register kind/version, clock enable/reset fields, pins with AF or IOMUXC mux, DMA
+      request signals, and every interrupt signal. Sources are surveyed field by field in
+      [Phase 2 data sources](#phase-2-data-sources). Reference: `embassy-stm32/build.rs`
+      and `embassy-mcxa/build.rs` show what each field is used for.
+      _Redefined (2026-11-30):_ no runtime `METADATA` table. `stm32-metapac`'s table
+      exists so one HAL can cover hundreds of STM32 MCU lines from data read in
+      `build.rs`. Consortium targets a handful of AMP lines (STM32MP2xx, i.MX 9), and
+      `gen_peripherals.py` already turns the chip dumps straight into the glue, so the
+      data lives on the generator side (`consortium-data` chip dumps and
+      `database/signal`). The unused `metadata.rs` ported from stm32-data has been
+      removed from both PACs. Pins and DMA requests are already in; clock fields (P2.2),
+      every interrupt line (P2.7) and register versions remain.
 - [ ] **P2.2 Clock enable/reset per peripheral.** Generate the equivalent of Embassy's
       `RccPeripheral` (`RCC_INFO` with refcounts for shared enable bits) for MP2 `RCC_xxxCFGR`
       and i.MX 9 LPCG/`CLOCK_ROOT`, and call it from every constructor. Respect ownership:
       on MP2 the A35 may own RCC, so make it an opt-in `Config` knob, not a silent write.
+      _Decision for STM32MP2 (2026-11-30)_, from RM0457 §21.7 (RCC RIF function) and ST's
+      CubeMX reference project for the STM32MP257F-DK (`references/stm32mp257f-dk`, A35 trusted
+      domain, M33 non-secure as CID2). See [STM32MP2 RCC and RIF](#stm32mp2-rcc-and-rif).
+
+      - The M33 **never writes the clock tree.** PLLs, flexgen channels (`XBARxCFGR`,
+      `FINDIVxCFGR`, `PREDIVxCFGR`) and kernel muxes are RCC _local_ resources. The
+      reference RIF config gives every one behind the M33's own peripherals to CID1,
+      secure and privileged (`CK_KER_USART3,5`, `CK_KER_USART6`, `CK_KER_I2C1,2`,
+      `CK_KER_ADC3`). TF-A/OP-TEE program them from the board's `st,flexgen` /
+      `st,kerclk` device-tree properties, so they are the board's choice and not the M33's.
+
+      - The M33 **may gate its own peripherals.** Writes to `RCC_PERxCFGR` (`EN`, `LPEN`,
+      `RST`) are filtered by the peripheral's RIFSC assignment (the "external RIF
+      configuration"), so the CID that owns a peripheral may enable it. ST's firmware
+      does exactly this for UCPD1 (`LL_RCC_UCPD1_EnableClock`, UCPD1 assigned to CID2),
+      and the TIM2 time driver's `TIM2CFGR` write already worked on hardware. A write to
+      a peripheral the M33 does not own is RAZ/WI with an IAC event, not a fault, so it
+      fails silently.
+
+      - So: generate a per-peripheral `enable()`/`reset()` from the RCC PAC's
+      `<PERx>CFGR` fields, and call it from **generated `init()`** for each
+      `[peripheral.*]` the manifest gives this core, not from driver constructors.
+      Option A already makes the manifest the owner of record, and `init()` already does
+      the time driver's write. `timer_driver::bringup`'s hard-coded `TIM2CFGR` write
+      becomes one case of it. P6.2 (checking the RIFSC CID at construction) is what turns
+      the silent WI into an error.
+
 - [ ] **P2.3 Kernel-clock frequency.** Replace the `clock_hz` constructor argument with a
       generated `frequency()` read from the live mux/divider registers (Embassy's
       `ClockGen::gen_mux`). Keep an override for clocks the core cannot read.
+      _Decision for STM32MP2 (2026-11-30):_ read the live registers, as ST's own M33 HAL
+      does. Its UART driver works out the baud divisor through `HAL_RCCEx_GetPeriphCLKFreq`, which
+      reads `RCC->XBARxCFGR[ch]` and the PLL registers, and `SystemCoreClockUpdate` does
+      the same for the MCU clock, in production boot, from the non-secure M33, in a RIF
+      configuration where those resources are CID1 and secure. The RM says a denied access
+      is RAZ, so that firmware working implies reads of these registers are not filtered.
+      _To confirm before relying on it:_ RM0457 Table 183, or
+      [hardware check 2](#pending-hardware-checks) (`XBAR0CFGR` read non-zero from the
+      M33). Keep
+      the manifest's `[peripheral] clock` as the override, and as a cross-check where the
+      board is known.
+      The kernel rate is the **board's**, not the chip's: the reference CubeMX config
+      clocks TIM1/TIM2 at 200 MHz, while `timer_driver::bringup` hard-codes
+      `TIM2_CLOCK_HZ = 64 MHz` for the boards validated so far. A live read removes that
+      assumption.
 - [ ] **P2.4 Typed pins.** Generate `TxPin<T>`, `SckPin<T>`, etc. with AF (MP2) or IOMUXC
-      mux + input-select (i.MX 9), and make constructors take pins. Reference: Embassy's
+      mux + input-select (i.MX 9), used by generated `init()` to apply the manifest's pins
+      (constructors do not take pins; see the decision below). Reference: Embassy's
       `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
       _Progress (2026-11-05):_ the pin and mux data is generated
       (`database/signal/<family>.json`, `consortium_data::signal`), and manifest pin
-      assignments are validated for every owner. Whether constructors take pins is open:
-      see [Pin Assignment](pin-assignment.md), which weighs Embassy's driver-applied mux
-      against keeping the manifest the one place pins are assigned.
+      assignments are validated for every owner.
+      _Decision (2026-11-30):_ [Pin Assignment option A](pin-assignment.md#decision-option-a).
+      The manifest owns pins, and constructors do **not** take them, unlike Embassy: in an
+      AMP system the controller core owns only part of the SoC, so pins are applied by
+      each owner's mechanism (DTS `pinctrl` for `ap`, generated `init()` on STM32MP2 and
+      i.MX 93 controller cores, SM config or SCMI on i.MX 95). This item is therefore
+      redefined: generate pad singletons and pin traits as the apply path used by
+      generated `init()`, plus per-owner lowering in `consortium-cfg`, rather than
+      Embassy's `pin_trait_impl!` on public constructors.
+      _Generator note (2026-12-01):_ the i.MX `database/signal` rows store IOMUXC
+      registers at the **secure** alias (i.MX 93: `0x543C_xxxx`), while the chip maps give
+      `IOMUXC1` at the non-secure `0x443C_0000`. Generated pin data should carry offsets
+      from the block base, not these absolute addresses.
+      _Status (2026-11-30):_ validation only. `consortium-data` needs `std`, so no HAL
+      reads the data, and `consortium-cfg` lowers no pin into generated code or DTS
+      `pinctrl`. i.MX sources carry no package data, so pads missing from smaller
+      packages (i.MX 95 VT's GPIO_IO35–37) pass validation.
 - [ ] **P2.5 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
       i.MX 9 has only LPTMR/TPM/ADC). Removes the raw `tx_request: u8` from MP2 I2C DMA.
       _Progress (2026-11-05):_ request numbers are generated into
       `database/signal/<family>.json`, and match all 42 hand-written i.MX 9 entries. The
       traits are not generated yet; see [Pin Assignment](pin-assignment.md#dma-requests-are-independent-of-this-choice).
+      _Status (2026-11-30):_ every hand-written entry matches the generated data: i.MX 9
+      63 of 63 (counting i.MX 952) and STM32MP2 73 + 65, once MP21 `LPTIM2_IC1` was
+      settled (Phase 0). No test enforces the match, so the hand tables can drift until
+      the traits replace them. This is the recommended next step, since it does not
+      depend on the pin decision.
 - [ ] **P2.6 Typed interrupts.** Adopt `embassy_hal_internal::interrupt_mod!` and
       `bind_interrupts!` so async constructors require a `Binding` proof and unpend/enable
       their own NVIC line. Today a missing forwarder makes `.await` hang silently.
 - [ ] **P2.7 Every interrupt signal.** `impl_*!(…, Some(irq))` carries one line. MP2
-      TIM1/8/20 bind only `_UP` (BRK/TRG_COM/CC are lost) and FDCAN only IT0.
+      TIM1/8/20 bind only `_UP` (BRK/TRG*COM/CC are lost) and FDCAN only IT0.
+      \_Scope (2026-12-01):* also fix the generator's lookup of paired eDMA lines (all
+      i.MX 95 DMA4/DMA5 and i.MX 93 DMA4 channels currently get `None`, as does i.MX 93
+      ADC1), and include the [IRQSTEER driver](#imx-95952-irqsteer) so steered i.MX 95/952
+      sources get lines too.
 - [ ] **P2.8 `consortium-cfg` vectors for every driver.** `components/peripheral.rs`
       generates `#[interrupt]` forwarders and NVIC enables only for I2C. Extend to UART
       (plain vs buffered), SPI, CAN, I3C, DMA channels, LPTIM, ADC. Much of this falls
@@ -277,15 +379,128 @@ STM32MP2 silicon cut does change DMA request numbers (reading list, item 2).
 
 **Reading list, by impact.**
 
-1. i.MX 95 CM7 IRQSTEER routing — blocks P2.6/P2.7.
-2. STM32MP2 silicon cut identification — decides whether the generator takes a cut
-   parameter for DMA requests and `RCC_PERIPHCLK_*`.
-3. STM32MP2 RCC/RIF read access from the M33 — decides whether P2.3 reads live registers.
+1. i.MX 95 CM7 IRQSTEER routing — blocks P2.6/P2.7. Driver requirements surveyed in
+   [i.MX 95/952 IRQSTEER](#imx-95952-irqsteer). Decided on 2026-12-01: the driver is part
+   of P2.7.
+2. ~~STM32MP2 silicon cut identification.~~ Decided on 2026-11-30: support every cut
+   from one build, with no cut parameter (see [STM32MP2 silicon cuts](#stm32mp2-silicon-cuts)).
+3. ~~STM32MP2 RCC/RIF read access from the M33.~~ Decided on 2026-11-30 (see
+   [STM32MP2 RCC and RIF](#stm32mp2-rcc-and-rif)): the M33 gates its own peripherals,
+   never writes the clock tree, and reads it live. One hardware read remains to confirm.
 4. STM32MP2 CM0+ reach (GPIOZ only?) and `EXTI2` fan-out.
 5. HPDMA per-channel capabilities.
 6. i.MX 93 PLL confirmation and clock-root limits (DS).
 7. i.MX 93 9×9 (VX) ball map — only if the 93x1/93x2 parts are to be supported.
 8. `SION` requirements, `VERID` versions, SRC resets, stop-mode tables.
+
+### STM32MP2 RCC and RIF
+
+Sources: RM0457 §21.7 (RCC RIF function), and ST's CubeMX project for the STM32MP257F-DK
+in `references/stm32mp257f-dk` (contexts `A35TD_TZDIS`: A35 trusted domain, M33 non-secure as
+CID2). The RIF settings below come from its OP-TEE `*-mx-rif.dtsi`.
+
+| What                                     | RIF resource                                               | Reference config                                                                                           | Consequence for the M33                                                                             |
+| ---------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Peripheral (RIFSC)                       | `STM32MP25_RIFSC_<P>_ID`                                   | CID2: UART5, USART6, I2C1, TIM2, TIM6, ADC3, UCPD1, IWDG3/4, WWDG1, CRC, CRYP2; HPDMA3 ch 0–13; IPCC1 CPU2 | Registers accessible; the CID that owns the peripheral                                              |
+| `RCC_PERxCFGR` (`EN`/`LPEN`/`RST`)       | External: inherited from the peripheral's RIFSC assignment | Follows the row above                                                                                      | Writable by the owner, so the M33 may gate its own peripherals; otherwise RAZ/WI and an IAC event   |
+| Flexgen channel, kernel mux, PLL, SYSCLK | Local: `RIF_RCC_RESOURCE(n)`                               | CID1, secure, privileged (USART3/5, USART6, I2C1/2, ADC3, PLL4–8); semaphore for LPTIM1/2, FDCAN, SPI1/4–8 | Configured by TF-A/OP-TEE from `st,flexgen`/`st,kerclk`; the M33 does not write them                |
+| `CPU2_RES`                               | Local: `RIF_RCC_RESOURCE(71)`                              | CID2, non-secure, privileged                                                                               | The M33's own reset/control                                                                         |
+| GPIO pins                                | Per pin: `RIF_IOPORT_PIN(n)`                               | CID2 for the M33's pads (PG9/PG10 UART5, PG13/PI1 I2C1, …)                                                 | The M33 writes `MODER`/`AFR` for its pads itself (CubeMX MSP code); Linux's DTS never mentions them |
+
+Flexgen rates in the reference config, `src / (prediv + 1) / (findiv + 1)`: channel 9
+(USART3/5) and 20 (USART6) are HSI_KER at 64 MHz, 12 (I2C1/2) is PLL4 / 12 = 100 MHz, and
+47 (ADC3) is PLL5 / 4 = 133 MHz, matching the `.ioc` roots.
+
+What this means beyond P2.2/P2.3: the RIF assignment itself (RIFSC, per-pin GPIO, RCC
+resources) lives in the TF-A/OP-TEE device trees, which Consortium does not generate yet.
+Under [Pin Assignment option A](pin-assignment.md#decision-option-a), an M33-owned
+peripheral or pad is only usable if that config gives it to CID2. _Decided
+(2026-11-30):_ `consortium-cfg` **emits** it, through a platform-neutral
+[access-control IR](pin-assignment.md#access-control-ir) rendered as TF-A/OP-TEE
+fragments on STM32MP2, `init()` code on i.MX 93, and System Manager configuration on
+i.MX 95/952. This belongs with P6.2.
+
+### STM32MP2 silicon cuts
+
+Decided on 2026-11-30: **one build supports every cut.** Support is not tied to the cut
+of any particular board, and there is no cargo feature or manifest field for it.
+
+ST's sources have a single compile-time switch, `STM32MP25XX_SI_CUT1_X`, checked here
+against the CubeMX reference project's HAL and CMSIS headers. For an M33 HAL it changes two
+things:
+
+- **HPDMA requests 166–183 do not exist on cut 1** (`stm32mp2xx_hal_dma.h`): LPUART1
+  RX/TX, I2C8 RX/TX/EVC, SPI8 RX/TX, ADF1_FLT0, **LPTIM3/LPTIM4 IC1/IC2/UE** (already in
+  the HAL's `request` table), and I3C4 RX/TX/CMD/STAT. The numbers below 166 are the
+  same on both cuts.
+- **USART FIFOs are 16 entries on cut 1 and 64 on cut 2** (`stm32mp2xx_hal_uart_ex.c`).
+  The UART driver does not assume a depth today. P4.1's FIFO thresholds must not
+  assume one either.
+
+Everything else behind the switch (the DCMIPP IP plug and DDR controller registers)
+belongs to the A35 side. The `RCC_PERIPHCLK_*` index shift that the data-source survey
+expected does not appear in these sources: the RCC headers carry no cut switch.
+
+So: a request numbered 166–183 on STM32MP23/25 checks the device revision
+(`DBGMCU_IDCODE.REV_ID`) once when a DMA transfer is built, and returns
+`Error::DmaUnavailable` on cut 1 rather than programming a request line that is not
+there. P2.5's generated requests carry a "cut 2 and later" marker for that range.
+Whether the M33 can read `DBGMCU_IDCODE`, and which `REV_ID` value cut 1 reports, are
+[hardware checks](#pending-hardware-checks).
+
+### i.MX 95/952 IRQSTEER
+
+_Decided (2026-12-01): the driver is part of P2.7._ Steered sources get real lines rather
+than being marked unsupported, because on i.MX 952 ordinary peripherals (LPSPI9, GPT2–5,
+SAI6, XSPI1) have no other interrupt path. What the driver takes, surveyed on 2026-11-30 from the chip dumps
+and the generated PAC.
+
+**What is steered.** On the CM7, interrupt lines 224 and up are IRQSTEER _outputs_
+(`IRQSTEER_0..9` on i.MX 95, `IRQSTEER_0..11` on i.MX 952). The chip dumps number the
+steered _sources_ from 240.
+
+| Chip     | IRQSTEER block (PAC)                                                        | Outputs → CM7 lines | Steered sources | Sources                                                                                                                    |
+| -------- | --------------------------------------------------------------------------- | ------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| i.MX 95  | `irqsteer` at `0x44680000`: 20 `CHn_MASK`/`SET`/`STATUS` words (640 inputs) | 10 → 224–233        | 57 (240–761)    | MU4_A/B, MU5_B, MU6_B, MU7_A, MU8_A, MSGINTR1/2, 48 DMA5 channel pairs (DMA5_3/DMA5_4, plus DMA5_4_ERROR)                  |
+| i.MX 952 | `irqsteer_mimx952`: 24 words (768 inputs), `CHn_SET` at `0x64`              | 12 → 224–235        | 113 (240–954)   | The above plus LPSPI9, GPT2–5, SAI6, XSPI1, ISI, CSI1/2, ASRC1/2, CCM, TRDC*MGR*\_, ERM\_\_, NOC\_\*, MU_C2–9/MU_D1–2, V2X |
+
+Both chips work out to 64 inputs per output, so source _n_ is input `n - 240` on output
+`(n - 240) / 64`. That is consistent with every number above, but it is inferred:
+confirm it against the TRM or MCUX `fsl_irqsteer`. So does the register order — Linux's
+`irq-imx-irqsteer` indexes the mask words from the top (`reg_num - irq / 32 - 1`).
+
+**Driver work.**
+
+1. **HAL module** `irqsteer` (i.MX 95/952 only), over the existing PAC blocks. It
+   unmasks and masks a source in `CHn_MASK`, clears an output's bit in `CHn_MINTDIS`,
+   and enables the output's CM7 line. Mask read-modify-writes run in a critical
+   section, since outputs share words.
+2. **Dispatch.** An output's handler reads its two `CHn_STATUS` words and services each
+   set bit. Sources are level-sensitive and IRQSTEER latches nothing, so nothing is
+   acknowledged at IRQSTEER; each peripheral's own `on_interrupt` clears its source, as
+   it does today.
+3. **A steered line type.** `Instance::IRQ` becomes something like
+   `Line::Nvic(u16) | Line::Steered { input: u16, output: u8 }`, computed by
+   `gen_peripherals.py` (P2.7). P2.6's binding then knows whether to enable a CM7 line or
+   an IRQSTEER input plus its output.
+4. **Generated vectors.** `consortium-cfg` emits `#[interrupt] fn IRQSTEER_<m>()` only for
+   outputs serving a manifest-owned peripheral, dispatching statically to those
+   peripherals' `on_interrupt::<T>()` (P2.8). That is no runtime table, and the same
+   rule as today's generated vectors.
+5. **Ownership.** The System Manager must grant the M7 the IRQSTEER block and keep its
+   clock on. Through the [access-control IR](pin-assignment.md#access-control-ir), that is
+   one more SM-config resource. Whether the stock FRDM config already grants it is
+   unknown.
+6. **Tests.** Fake-MMIO tests for index/word/output mapping and dispatch, as for the
+   bells, then one hardware run with a steered source (a DMA5_3 channel on i.MX 95).
+
+**Size.** About one PR for the HAL module and tests, plus the steered-line type in the
+generator (shared with P2.7) and the vectors in `consortium-cfg` (shared with P2.8).
+
+**Why it matters more on i.MX 952.** On i.MX 95 the steered sources are secondary: MU
+sides the CM7 does not use (its doorbell is MU7*B, a direct line), MSGINTR, and the
+DMA5 channels. On i.MX 952, ordinary peripherals (LPSPI9, GPT2–5, SAI6, XSPI1) are
+reachable \_only* through IRQSTEER.
 
 ## Phase 3 — Cross-cutting HAL infrastructure
 
@@ -310,15 +525,15 @@ STM32MP2 silicon cut does change DMA request numbers (reading list, item 2).
 
 ## Phase 4 — Per-driver feature parity
 
-| ID   | Driver | Missing versus Embassy                                                                                                                                                                                                           |
-| ---- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P4.1 | UART   | Data bits, parity, stop bits; RTS/CTS; RS-485 DE timing; half-duplex; swap/invert; 8× oversampling; `read_until_idle`; break; DMA and `RingBufferedUartRx`                                                                       |
-| P4.2 | SPI    | 16/32-bit words; DMA; slave mode; TX-only/RX-only/half-duplex; hardware NSS; CRC; I2S (MP2)                                                                                                                                      |
-| P4.3 | I2C    | Target (slave) mode; 10-bit addressing; async DMA; rise/fall-aware timing and Fast-mode Plus (MP2 `TIMINGR`, LPI2C `MCCR0`)                                                                                                      |
-| P4.4 | DMA    | MP2 LPDMA channels (IRQs exist, no bindings); general linked-list/scatter-gather (`embassy-mcxa` `ScatterGatherBuilder`); priority; RIF/CID config (MP2)                                                                         |
-| P4.5 | CAN    | FD frames; hardware acceptance filters; more TX buffers; i.MX 9 RX FIFO instead of one RX mailbox                                                                                                                                |
-| P4.6 | Timers | MP2 modes are polling-only (make input capture / PWM input async); MP2 TIM PAC is hand-written with most registers as bare `u32`; i.MX 9 TPM has PWM only (no input capture, QEI, one-pulse); no TPM/LPTMR time driver on i.MX 9 |
-| P4.7 | HSEM   | Embassy's `hsem` offers mutex lock/unlock; ours is doorbell-only                                                                                                                                                                 |
+| ID   | Driver | Missing versus Embassy                                                                                                                                                                                                                                                                 |
+| ---- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P4.1 | UART   | Data bits, parity, stop bits; RTS/CTS; RS-485 DE timing; half-duplex; swap/invert; 8× oversampling; `read_until_idle`; break; DMA and `RingBufferedUartRx`                                                                                                                             |
+| P4.2 | SPI    | 16/32-bit words; DMA; slave mode; TX-only/RX-only/half-duplex; hardware NSS; CRC; I2S (MP2)                                                                                                                                                                                            |
+| P4.3 | I2C    | Target (slave) mode; 10-bit addressing; async DMA; rise/fall-aware timing and Fast-mode Plus (MP2 `TIMINGR`, LPI2C `MCCR0`)                                                                                                                                                            |
+| P4.4 | DMA    | MP2 LPDMA channels (IRQs exist, no bindings); general linked-list/scatter-gather (`embassy-mcxa` `ScatterGatherBuilder`); priority; RIF/CID config (MP2)                                                                                                                               |
+| P4.5 | CAN    | FD frames; hardware acceptance filters; more TX buffers; i.MX 9 RX FIFO instead of one RX mailbox                                                                                                                                                                                      |
+| P4.6 | Timers | MP2 modes are polling-only (make input capture / PWM input async); MP2 TIM PAC is hand-written with most registers as bare `u32`; i.MX 9 TPM has PWM and eDMA-backed input capture (`InputCapture`, `RingBufferedCapture`) but no QEI or one-pulse; no TPM/LPTMR time driver on i.MX 9 |
+| P4.7 | HSEM   | Embassy's `hsem` offers mutex lock/unlock; ours is doorbell-only                                                                                                                                                                                                                       |
 
 ## Phase 5 — Missing peripherals
 
@@ -344,9 +559,40 @@ STM32MP2 silicon cut does change DMA request numbers (reading list, item 2).
       System Manager and are requested over an MU with SCMI. Nothing in the HAL speaks
       SCMI yet (`submodules/imx-sm` is unused). Until it does, `clock.rs` is inert on
       i.MX 95 and depends on the SM board config pre-opening everything.
+      _Progress (2026-11-07):_ `consortium-pmi-scmi` is an SCMI agent (BASE, CLOCK,
+      PINCTRL, POWER, RESET) over any `Region` and `Doorbell`, with `blocking_call` for
+      synchronous bring-up, tested against a scripted platform. Still missing: the i.MX 95
+      binding (the SM's MU lines and SMT window as a chip-database record), any caller in
+      `hal-imx9` or `consortium-cfg`, and hardware validation. `clock.rs` stays inert on
+      i.MX 95 and i.MX 952.
 - [ ] **P6.2 STM32MP2 RIF ownership checks.** Verify at construction that the peripheral's
       (and DMA channel's) RIFSC CID belongs to this core, and return an error instead of a
       fault or a silent no-op. `embassy-stm32/src/rif.rs` is the register model to follow.
+
+## Pending hardware checks
+
+Facts that only a board can settle, each with the exact registers to read. None blocks
+starting P2.5, P2.7 or P2.6. Read from the **controller core's firmware** (a few
+`defmt` lines in the melt-pot MCU, decoded on the AP): a debugger reads as the debug
+domain (DDCID), which RIF lets through, so it would not prove what the core itself can
+reach.
+
+| #   | Board          | Read or write (from the controller core)                                                                                                                                                                                                                                                                                                                                                                                                                         | Expected / how to judge                                                                                                                                                                                                                                         | Unblocks                                   |
+| --- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1   | STM32MP257F-DK | `DBGMCU_IDCODE` at `0x4A01_0000` (non-secure): `REV_ID` = bits 31:16, `DEV_ID` = bits 11:0. For a quick cross-check from the A35, U-Boot's `CPU:` banner and `/sys/devices/soc0/revision` give the revision letter.                                                                                                                                                                                                                                              | `DEV_ID` should be `0x505` (the MP25 die). Record `REV_ID` with the revision letter Linux reports, and confirm in the STM32MP25 errata sheet which value is cut 1. A zero read means the M33 cannot see DBGMCU, and the guard needs another source.             | The cut-1 guard on HPDMA requests 166–183  |
+| 2   | STM32MP257F-DK | `RCC_XBAR0CFGR` at `0x4420_1018` (flexgen channel 0, the M33's own bus clock `CK_ICN_HS_MCU`). Optionally also channel 9 (USART3/5): `XBAR9CFGR` `0x4420_103C`, `PREDIV9CFGR` `0x4420_113C`, `FINDIV9CFGR` `0x4420_1248`.                                                                                                                                                                                                                                        | `XBAR0CFGR` bit 6 (`XBARxEN`) must be 1, because the core is running on that clock, so a read of `0` means the read was filtered (RAZ). For channel 9, `XBARxSEL` (bits 3:0) and the dividers should match the board's TF-A `st,flexgen` entry (`HSI_KER` = 8). | P2.3 on STM32MP2 (live kernel-clock reads) |
+| 3   | FRDM-i.MX93    | Pick a pad the board's Linux DTS does not use in any `pinctrl-*` group (for example `GPIO_IO04` if it is free there: mux `SW_MUX_CTL_PAD_GPIO_IO04` at `IOMUXC1 + 0x020`, pad control at `IOMUXC1 + 0x1D0`). `IOMUXC1` is `0x443C_0000` non-secure and `0x543C_0000` secure; use the alias the CM33 runs in. Write mux mode 0 (`GPIO2_IO04`) and a pad-control value, read both back, drive the pin from `GPIO2`, then check again after Linux has fully booted. | Read-back matches and the pin toggles: the CM33 can mux its own pads, so option A lowers i.MX 93 pads to `init()` code. Read-back zero or unchanged means TRDC blocks it. A value lost after Linux boots means Linux resets unclaimed pads.                     | Pin Assignment open question 2             |
+
+**Settled without hardware (2026-12-01).** NXP's MCUX SDK sets i.MX System Manager pins
+only over SCMI (`components/sm/pinctrl/sm_pinctrl.c`, BSD-3-Clause). Every write is
+`SCMI_PinctrlSettingsConfigure` with the pin selector. The pin id is the mux register's
+offset / 4, and the configs are MUX (mux mode with SION), DAISY_ID (input register
+offset / 4), DAISY_CFG and CONFIG. No path writes IOMUXC directly. That matches Linux:
+the i.MX 95 SM's SCMI pinctrl has no functions or groups and takes only NXP's OEM config
+types (`nxp,imx95-scmi-pinctrl` binding, 192–195). Whether MCUX's `hal_pinctrl` on the
+CM7 routes to this component was not read directly, but nothing else in the SDK writes SM
+pins. So i.MX 95/952 pins go over SCMI, as the [Pin Assignment](pin-assignment.md#applying-a-pin-assign_pins)
+design assumed.
 
 ## Suggested order
 
