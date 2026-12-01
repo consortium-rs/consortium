@@ -117,9 +117,10 @@ changed. The work landed in data, platform plumbing and new chips:
 - **STM32MP2 LPTIM write ordering** (#62): `CFGR`/`CFGR2`/`CCMR1` are written with
   `ENABLE` clear, and `ARR`/`RCR`/`CCRx`/`DIER` with it set, each waiting for its
   `*OK` flag (RM0457). On 2026-11-30 the interrupt handler stopped writing `DIER`
-  itself: it latches and clears the flags, and the waiter disables the event. That
-  removes a read-modify-write race with task-side `dier_modify` and the `DIEROK` spin
-  inside the vector. _Residue:_ the `DIEROK` wait is a fixed poll count (`SYNC_POLLS`)
+  itself: it latches and clears the flags, then masks its own NVIC line, which
+  `wait_event` unmasks again. That removes a read-modify-write race with task-side
+  `dier_modify` and the `DIEROK` spin inside the vector, while keeping one interrupt per
+  wait, so a fast-recurring event cannot tail-chain the handler and starve the task. _Residue:_ the `DIEROK` wait is a fixed poll count (`SYNC_POLLS`)
   that gives up silently, not P1.2's `Timeout`.
 - **i.MX 95 LPIT1 rate** (#73): measured at 400/3 MHz on the FRDM-i.MX95, not the
   24 MHz assumed before; `LPIT1_RATE` is now one constant for every family. It is still

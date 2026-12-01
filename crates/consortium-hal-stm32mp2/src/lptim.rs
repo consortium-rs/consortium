@@ -187,20 +187,31 @@ impl State {
 
     /// Handle the global interrupt of the LPTIM at `regs`.
     ///
-    /// Latches and clears the enabled flags, which is enough to deassert the
-    /// line, and leaves `DIER` alone. `DIER` is a synchronized register:
-    /// a write must wait for `DIEROK`, and a second write before then has
-    /// unpredictable results. Writing it here as well would let the vector
-    /// interleave with a task-side [`dier_modify`] (losing one of the two
-    /// updates, or overlapping their synchronization) and would spin for
-    /// several kernel-clock cycles inside the interrupt. The waiter that owns
-    /// the event disables it once it observes the latched bit, so a recurring
-    /// event only re-enters this handler until that task runs.
-    fn on_interrupt(&self, regs: LPTIM) {
+    /// Latches and clears the enabled flags, then masks this instance's NVIC
+    /// line (`irq`), so each wait gets one interrupt. [`LowPowerTimer::wait_event`]
+    /// unmasks it again.
+    ///
+    /// The source is masked at the NVIC rather than in `DIER`, because `DIER` is
+    /// a synchronized register: a write must wait for `DIEROK`, and a second
+    /// write before then has unpredictable results. Writing it here would let
+    /// the vector interleave with a task-side [`dier_modify`] (losing one of the
+    /// two updates, or overlapping their synchronization) and would spin for
+    /// several kernel-clock cycles inside the interrupt. NVIC set/clear-enable
+    /// writes are single and unsynchronized. Leaving the source unmasked
+    /// instead would let a fast-recurring event (a short period, a high-rate
+    /// capture input) tail-chain this handler and starve the task that
+    /// disables it.
+    ///
+    /// The line is masked only when something was latched, so a stale pend
+    /// with nothing enabled cannot mask the line under the next wait.
+    fn on_interrupt(&self, regs: LPTIM, irq: Option<u16>) {
         let pending = regs.ISR().read().0 & regs.DIER().read().0 & 0x0000_ffff;
         if pending != 0 {
             self.pending.fetch_or(pending, Ordering::AcqRel);
             regs.ICR().write(|w| w.0 = pending);
+            if let Some(line) = irq {
+                crate::hal::nvic::disable(crate::hal::nvic::Irq(line));
+            }
             self.waker.wake();
         }
     }
@@ -260,7 +271,7 @@ pub(crate) use impl_lptim;
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;
 /// the HAL installs no handlers of its own.
 pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+    T::state().on_interrupt(T::regs(), T::IRQ);
 }
 
 /// Low-level LPTIM driver.
@@ -270,6 +281,9 @@ pub struct LowPowerTimer {
     id: LptimId,
     clock_hz: u32,
     state: &'static State,
+    /// This instance's NVIC line, which [`on_interrupt`] masks after each event
+    /// and [`wait_event`](Self::wait_event) unmasks.
+    irq: Option<u16>,
     /// Counting continuously, so a configuration change that has to disable
     /// the timer restarts it.
     continuous: bool,
@@ -280,18 +294,25 @@ impl LowPowerTimer {
     ///
     /// The platform must leave the instance clocked and RIF-configured. For
     /// interrupt-driven waits, forward its interrupt to
-    /// [`on_interrupt::<T>`](on_interrupt).
+    /// [`on_interrupt::<T>`](on_interrupt) before the first
+    /// [`wait_event`](Self::wait_event), which unmasks the line.
     pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) -> Self {
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
         let _ = peri;
-        Self::over(T::regs(), T::ID, clock_hz, T::state())
+        Self::over(T::regs(), T::ID, clock_hz, T::state(), T::IRQ)
     }
 
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the LPTIM.
     #[allow(unused_variables)]
-    fn over(regs: LPTIM, id: LptimId, clock_hz: u32, state: &'static State) -> Self {
+    fn over(
+        regs: LPTIM,
+        id: LptimId,
+        clock_hz: u32,
+        state: &'static State,
+        irq: Option<u16>,
+    ) -> Self {
         assert!(clock_hz > 0);
         // DIER is written while enabled, CFGR and CCMR1 while disabled.
         regs.CR().write(|w| w.0 = CR_ENABLE);
@@ -307,6 +328,7 @@ impl LowPowerTimer {
             id,
             clock_hz,
             state,
+            irq,
             continuous: false,
         }
     }
@@ -481,6 +503,13 @@ impl LowPowerTimer {
         self.state.pending.fetch_and(!mask, Ordering::AcqRel);
         self.regs.ICR().write(|w| w.0 = mask);
         dier_modify(self.regs, |dier| dier | mask);
+        if let Some(line) = self.irq {
+            // SAFETY: `new` documents that the application forwards this
+            // instance's vector to `on_interrupt` before waiting, so a handler is
+            // installed. The handler only latches flags and masks this same line,
+            // so unmasking it cannot break a mask-based critical section.
+            unsafe { crate::hal::nvic::enable(crate::hal::nvic::Irq(line)) };
+        }
         WaitEvent {
             timer: self,
             event,
@@ -1142,6 +1171,7 @@ mod tests {
                 LptimId::Lptim1,
                 32_768,
                 &STATE,
+                None,
             )
         };
         let mut pwm = timer.into_pwm(128).unwrap();
@@ -1152,7 +1182,8 @@ mod tests {
     }
 
     /// The vector latches and clears enabled flags but never writes `DIER`,
-    /// so it cannot interleave with a task-side `dier_modify`.
+    /// so it cannot interleave with a task-side `dier_modify`. (Masking the
+    /// NVIC line needs a real core, so this host test passes no line.)
     #[test]
     fn interrupt_latches_without_writing_dier() {
         static STATE: State = State::new();
@@ -1163,7 +1194,7 @@ mod tests {
         let cmp1 = Event::CaptureCompare1.mask();
         registers[0x08 / 4] = arrm;
         registers[0] = arrm | cmp1; // ISR at offset 0x00
-        STATE.on_interrupt(regs);
+        STATE.on_interrupt(regs, None);
         assert_eq!(STATE.pending.load(Ordering::Acquire), arrm);
         assert_eq!(
             registers[0x04 / 4],
@@ -1187,6 +1218,7 @@ mod tests {
                 LptimId::Lptim1,
                 100_000_000,
                 &STATE,
+                None,
             )
         };
         let mut pwm = timer.into_pwm(100_000).unwrap();
