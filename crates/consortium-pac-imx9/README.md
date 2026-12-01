@@ -19,12 +19,11 @@ consortium-hal-imx9      drivers, owned singletons  ← depend on this
 
 ## Contents
 
-| Module        | Contents                                                         |
-| ------------- | ---------------------------------------------------------------- |
-| `peripherals` | Register block definitions, one module per peripheral kind.      |
-| `interrupts`  | The chip's `Interrupt` enum; with `rt`, `__INTERRUPTS` too.      |
-| `common`      | Register/field access primitives the generated code builds on.   |
-| `metadata`    | Machine-readable register description, ported from `stm32-data`. |
+| Module        | Contents                                                       |
+| ------------- | -------------------------------------------------------------- |
+| `peripherals` | Register block definitions, one module per peripheral kind.    |
+| `interrupts`  | The chip's `Interrupt` enum; with `rt`, `__INTERRUPTS` too.    |
+| `common`      | Register/field access primitives the generated code builds on. |
 
 Peripheral blocks currently generated: ADC, CAN (FlexCAN), CCM, DMA (eDMA global plus
 `dma4`/`dma5` channel blocks), FlexIO, FlexSPI, GPC, I3C, INTM, IOMUXC (+ GPR),

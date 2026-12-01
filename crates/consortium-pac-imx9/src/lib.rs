@@ -22,7 +22,6 @@
 //! | [`peripherals`] | Register block definitions, one module per peripheral kind.    |
 //! | [`interrupts`]  | The chip's `Interrupt` enum; with `rt`, the vector table too.  |
 //! | [`common`]      | Register/field access primitives the generated code builds on.  |
-//! | [`metadata`]    | Machine-readable register description, ported from `stm32-data`. |
 //!
 //! # Features
 //!
@@ -76,6 +75,5 @@ compile_error!(
 
 pub mod common;
 pub mod interrupts;
-pub mod metadata;
 #[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
 pub mod peripherals;
