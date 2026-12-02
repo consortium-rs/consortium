@@ -109,9 +109,15 @@ fn objcopy_or_default(configured: Option<String>) -> String {
 
 /// Post-processes the raw firmware ELF into a remoteproc-loadable image.
 ///
-/// Renames `.vector_table` to `.isr_vectors` (the section name the remoteproc ELF
-/// loader expects) and strips the host-only `.defmt` section, writing the result
-/// to `dest`.
+/// Renames `.vector_table` to the layout's vector section (`.isr_vectors` by
+/// default; the remoteproc loader takes the boot address from it on i.MX) and
+/// strips the host-only `.defmt` section, writing the result to `dest`.
+///
+/// A firmware that already links a section of that name supplies its own boot
+/// vectors, such as an i.MX 93 secure stage that runs before `cortex-m-rt`'s table
+/// (roadmap P6.3). Its `.vector_table` is then left as is, and the supplied
+/// section is only checked to exist; the pre-rename check still holds
+/// `.vector_table` to the vector window.
 async fn objcopy_firmware(
     src: &Path,
     dest: &Path,
@@ -123,14 +129,14 @@ async fn objcopy_firmware(
     if let Some(layout) = layout {
         validate_firmware_elf(src, ".vector_table", layout, strict).await?;
     }
+    let supplies_boot_vectors = elf_has_section(src, vector_section).await?;
     let objcopy = resolve_objcopy();
     let mut cmd = Command::new(&objcopy);
-    cmd.arg("--rename-section")
-        .arg(format!(".vector_table={vector_section}"))
-        .arg("--remove-section")
-        .arg(".defmt")
-        .arg(src)
-        .arg(dest);
+    if !supplies_boot_vectors {
+        cmd.arg("--rename-section")
+            .arg(format!(".vector_table={vector_section}"));
+    }
+    cmd.arg("--remove-section").arg(".defmt").arg(src).arg(dest);
 
     let status = run_command(&mut cmd, reporter)
         .await
@@ -141,10 +147,22 @@ async fn objcopy_firmware(
             "{objcopy} exited with status: {status}"
         )));
     }
-    if let Some(layout) = layout {
+    if let Some(layout) = layout.filter(|_| !supplies_boot_vectors) {
         validate_firmware_elf(dest, vector_section, layout, strict).await?;
     }
     Ok(())
+}
+
+/// Whether the ELF at `path` has a non-empty section named `name`.
+async fn elf_has_section(path: &Path, name: &str) -> Result<bool, FirmwareCompileError> {
+    let bytes = tokio::fs::read(path)
+        .await
+        .map_err(|error| FirmwareCompileError::ElfLayout(format!("{}: {error}", path.display())))?;
+    let file = object::File::parse(bytes.as_slice())
+        .map_err(|error| FirmwareCompileError::ElfLayout(format!("{}: {error}", path.display())))?;
+    Ok(file
+        .section_by_name(name)
+        .is_some_and(|section| section.size() > 0))
 }
 
 async fn validate_firmware_elf(
