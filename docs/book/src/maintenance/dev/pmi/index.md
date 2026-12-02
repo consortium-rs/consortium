@@ -83,3 +83,12 @@ shared-memory IPC transport into `consortium-core` first.
 4. **A register backend**, implementing the same traits from today's direct-access
    paths, after which `consortium-hal`'s unused `ClockControl` can go.
 5. **RPMI** for RISC-V platforms.
+
+## Access control
+
+PMI also owns granting a core what it does not own, the scope of the April
+[RPI design](../rpi/index.md). An ownership decision is made once, in the
+[access-control IR](../hal/pin-assignment.md#access-control-ir), and rendered per
+family. On i.MX 93 the renderer is a generated secure stage that grants the CM33's user
+code its resources at reset and hands over in non-secure state; see
+[Secure Stage (i.MX 93)](secure-stage.md).
