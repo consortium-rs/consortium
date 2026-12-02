@@ -45,16 +45,22 @@ workspace = "nested"
 # named `.interrupts`, so the secure stage's output section takes that name;
 # `csti` then leaves `cortex-m-rt`'s `.vector_table` unrenamed.
 [remoteproc.cm33]
-vector = { origin = 0x0FFE2000, length = 0x1000 }
-flash  = { origin = 0x0FFE3000, length = 0x1D000 }
+vector = { length = 0x1000, origin = 0x0FFE2000 }
+flash  = { length = 0x1D000, origin = 0x0FFE3000 }
 
+# Input order is link order: the stage's vector table must open `.interrupts`. The
+# digits keep that order through taplo's array sorting.
 [remoteproc.cm33.regions.S_CODE]
-origin  = 0x0FFE0000
-length  = 0x2000
+origin = 0x0FFE0000
+length = 0x2000
 reserve = false
 execute = true
 sections = [
-  { output = ".interrupts", inputs = [".s_vectors", ".s_text", ".s_ops"], keep = true, insert_after = ".rodata" },
+  { inputs = [
+    ".s0_vectors",
+    ".s1_text",
+    ".s2_ops",
+  ], insert_after = ".rodata", keep = true, output = ".interrupts" },
 ]
 
 [endpoints]

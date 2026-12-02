@@ -46,7 +46,7 @@
     @ OCRAM grant has landed, so the fault handler knows whether to revoke it.
     .equ GRANTED,    0x30000000
 
-    .section .s_vectors, "a", %progbits
+    .section .s0_vectors, "a", %progbits
     .p2align 7
     .global __s_vectors
 __s_vectors:
@@ -56,7 +56,7 @@ __s_vectors:
     .word __s_fault
     .endr
 
-    .section .s_text, "ax", %progbits
+    .section .s1_text, "ax", %progbits
     .p2align 2
 
     .global __s_reset

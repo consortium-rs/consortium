@@ -90,7 +90,7 @@ length  = 0x2000
 reserve = false
 execute = true
 sections = [
-  { output = ".interrupts", inputs = [".s_vectors", ".s_text", ".s_ops"], keep = true, insert_after = ".rodata" },
+  { output = ".interrupts", inputs = [".s0_vectors", ".s1_text", ".s2_ops"], keep = true, insert_after = ".rodata" },
 ]
 ```
 

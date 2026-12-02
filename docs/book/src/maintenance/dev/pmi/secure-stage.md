@@ -121,7 +121,7 @@ a grantable block. A resource whose block another owner uses is an error. One in
 domain TF-A re-initializes gets a warning that suspend is unsupported (decision 3).
 
 **Lowering and codegen.** The i.MX 93 renderer turns the IR into the op table. The
-generated module invokes the crate's macro, which places the table in `.s_ops` under the
+generated module invokes the crate's macro, which places the table in `.s2_ops` under the
 symbol the routine reads, and selects the breadcrumb variant when `[dbg.cm33]` exists:
 
 ```rust

@@ -14,9 +14,9 @@ SECTIONS
 {
   .interrupts :
   {
-    KEEP(*(.s_vectors))
-    KEEP(*(.s_text))
-    KEEP(*(.s_ops))
+    KEEP(*(.s0_vectors))
+    KEEP(*(.s1_text))
+    KEEP(*(.s2_ops))
   } > S_CODE
 } INSERT AFTER .rodata;
 

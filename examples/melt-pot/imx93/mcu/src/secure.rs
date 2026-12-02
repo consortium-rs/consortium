@@ -22,7 +22,7 @@
 //! debug ring in OCRAM); `consortium-cfg` is meant to generate it later.
 //!
 //! Nothing here is called from Rust: the routine is the CM33's reset entry.
-//! `.s_vectors` opens the `.interrupts` output section, which NXP's `imx_rproc`
+//! `.s0_vectors` opens the `.interrupts` output section, which NXP's `imx_rproc`
 //! takes the boot address from, placed at the boot address by
 //! `[remoteproc.cm33.regions]` in the manifest. The routine reaches the table by
 //! symbol.
@@ -42,7 +42,7 @@ type Op = [u32; 3];
 
 /// Ordered register writes the secure stage applies; ends at address 0.
 #[unsafe(no_mangle)]
-#[unsafe(link_section = ".s_ops")]
+#[unsafe(link_section = ".s2_ops")]
 #[used]
 static S_OPS: [Op; 27] = [
     // --- TRDC_A (0x4427_0000, written at 0x5427_0000, AONMIX, never reinitialized by TF-A) ---

@@ -170,7 +170,11 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
             core::ptr::read_volatile(0xE002_ED00 as *const u32),
         )
     };
-    defmt::info!("HWCHK6 SCB.CPUID={=u32:#x} SCB_NS.CPUID={=u32:#x}", cpuid, cpuid_ns);
+    defmt::info!(
+        "HWCHK6 SCB.CPUID={=u32:#x} SCB_NS.CPUID={=u32:#x}",
+        cpuid,
+        cpuid_ns
+    );
     hil::launched();
     spawner.spawn(hil::monitor().unwrap());
 
