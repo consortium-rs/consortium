@@ -603,7 +603,17 @@ reachable \_only* through IRQSTEER.
       finishes with each block first), program the SAU and `NVIC_ITNS`, load `MSP_NS` and
       `VTOR_NS`, then `BXNS`. The two images ship as one ELF, user code embedded in the
       secure stage's image, so remoteproc loads it as today.
-      Until this lands the i.MX 93 firmware runs entirely secure.
+      _Prototype on hardware (2026-12-02):_ the melt-pot bring-up firmware ran its
+      Embassy code non-secure behind a hand-written stage
+      (`examples/melt-pot/imx93/mcu/src/secure.s`, see the
+      [engineering log](../../log/dec-2-imx93-trustzone.md)). Three facts the table
+      above did not predict: NXP's kernel boots the CM33 from the ELF's `.interrupts`
+      section, the CM33's OCRAM accesses are checked in `TRDC_N` MBC3 `mem1` (Linux's
+      in `mem0`), and a denied OCRAM access is dropped silently while a denied
+      peripheral access is a precise BusFault.
+      Design for the generated stage, its build integration and the CMSE direction:
+      [Secure Stage (i.MX 93)](../pmi/secure-stage.md).
+      Until the generated stage lands the i.MX 93 firmware runs entirely secure.
 
 ## Pending hardware checks
 
