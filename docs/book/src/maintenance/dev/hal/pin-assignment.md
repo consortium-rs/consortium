@@ -232,6 +232,11 @@ owns them.
    config, which Consortium emits through the [access-control IR](#access-control-ir).
 2. **i.MX 93 IOMUXC from the CM33.** Is IOMUXC reachable under the default TRDC setup,
    and does Linux reclaim unclaimed pads the way `clk_disable_unused` closes LPCGs?
+   _IOMUXC settled on hardware (2026-12-02):_ the CM33's write through the non-secure
+   alias read back through both aliases, so i.MX 93 pads lower to generated `init()`
+   register writes. Still open: whether the CM33 can drive the pad from `GPIO2`, and
+   whether Linux resets the pad later (roadmap
+   [pending hardware checks](embassy-gap-roadmap.md#pending-hardware-checks)).
 3. **i.MX 95.** Does the SM mux an LM's pins at boot from the config, or must the M7 call
    SCMI pinctrl? _Emit vs check is decided (2026-11-30):_ Consortium **emits** the SM
    configuration through the [access-control IR](#access-control-ir). _Runtime muxing
