@@ -1,6 +1,6 @@
 # HAL Gap Roadmap (Against Embassy)
 
-**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30)
+**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30; MP25 hardware checks 2026-12-02)
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`
 
@@ -186,9 +186,11 @@ instance.
       the same for the MCU clock, in production boot, from the non-secure M33, in a RIF
       configuration where those resources are CID1 and secure. The RM says a denied access
       is RAZ, so that firmware working implies reads of these registers are not filtered.
-      _To confirm before relying on it:_ RM0457 Table 183, or
-      [hardware check 2](#pending-hardware-checks) (`XBAR0CFGR` read non-zero from the
-      M33). Keep
+      _Confirmed on hardware (2026-12-02):_ the M33 on an STM32MP257F-DK read
+      `XBAR0CFGR` = `0x40` (PLL4, enabled) and `FINDIV0CFGR` = `0x42` (÷3), so
+      `CK_ICN_HS_MCU` = 1200 / 3 = 400 MHz, matching the TF-A `st,flexgen` entry; and
+      channel 9 as `HSI_KER` ÷1 = 64 MHz (see
+      [settled on hardware](#settled-on-hardware-2026-12-02)). Keep
       the manifest's `[peripheral] clock` as the override, and as a cross-check where the
       board is known.
       The kernel rate is the **board's**, not the chip's: the reference CubeMX config
@@ -303,7 +305,7 @@ Chip-dump fixes made during the survey:
 | P2.1      | Instances, base addresses               | CMSIS headers → `consortium-data` chip dumps (done)                                                    | —                                                                                                                     |
 | P2.1      | Register kind/version                   | CubeMX MCU XML `IP Version` (e.g. `sci3_v2_3`, `i2c2_v1_3`)                                            | —                                                                                                                     |
 | P2.1/P2.4 | Pins and AF                             | CubeMX `GPIO-STM32MP2{,1,3}_gpio_v1_0_Modes.xml` (AF per pin and signal); balls per package in MCU XML | **RM:** confirm GPIOZ is the CM0+'s only port (the header declares no other)                                          |
-| P2.1/P2.5 | DMA request signals                     | Numbers: `stm32mp2xx_hal_dma.h` (327 defines); names: CubeMX `HPDMA-*_Modes.xml`                       | **DS/errata:** identify cut 1 vs cut 2 (HPDMA 166–183 absent on cut 1); **RM:** check each name                       |
+| P2.1/P2.5 | DMA request signals                     | Numbers: `stm32mp2xx_hal_dma.h` (327 defines); names: CubeMX `HPDMA-*_Modes.xml`                       | ~~**DS/errata:** cut 1 vs cut 2~~ (cut 2 only, 2026-12-02); **RM:** check each name                                   |
 | P2.1      | DMA channels                            | CMSIS / CubeMX: HPDMA1–3 × 16, LPDMA × 4                                                               | **RM:** per-channel FIFO size and 2D/linked-list support; which HPDMA the M33 should use. MP23 has no LPDMA (DS14634) |
 | P2.1/P2.6 | Interrupts                              | CMSIS `_cm33.h` / `_cm0.h`; CubeMX `NVIC2-*_Modes.xml` maps IRQ → instance                             | **RM:** fan-out of CM0+ aggregated lines (`EXTI2_L/H`)                                                                |
 | P2.1      | NVIC priority bits                      | CMSIS `__NVIC_PRIO_BITS` (M33 = 4, CM0+ = 2)                                                           | —                                                                                                                     |
@@ -376,18 +378,18 @@ Silicon revision: the i.MX 95 rev N and rev Q packs are identical in pins (pads,
 ball coordinates), interrupts, module clocks, clock tree, SM model and resource tables.
 Rev N adds the register blocks `AON_CMUA2`, `NOC_CMUN1` and `ENETC0_GLOBAL`, which the SDK
 header already declares, so the generator needs no revision parameter on i.MX 95. The
-STM32MP2 silicon cut does change DMA request numbers (reading list, item 2).
+STM32MP2 silicon cut does change DMA request numbers, but only cut 2 is supported (reading list, item 2).
 
 **Reading list, by impact.**
 
 1. i.MX 95 CM7 IRQSTEER routing — blocks P2.6/P2.7. Driver requirements surveyed in
    [i.MX 95/952 IRQSTEER](#imx-95952-irqsteer). Decided on 2026-12-01: the driver is part
    of P2.7.
-2. ~~STM32MP2 silicon cut identification.~~ Decided on 2026-11-30: support every cut
-   from one build, with no cut parameter (see [STM32MP2 silicon cuts](#stm32mp2-silicon-cuts)).
+2. ~~STM32MP2 silicon cut identification.~~ Decided on 2026-12-02: cut 2 only, and
+   `init()` refuses cut 1 (see [STM32MP2 silicon cuts](#stm32mp2-silicon-cuts)).
 3. ~~STM32MP2 RCC/RIF read access from the M33.~~ Decided on 2026-11-30 (see
    [STM32MP2 RCC and RIF](#stm32mp2-rcc-and-rif)): the M33 gates its own peripherals,
-   never writes the clock tree, and reads it live. One hardware read remains to confirm.
+   never writes the clock tree, and reads it live. Confirmed on hardware on 2026-12-02.
 4. STM32MP2 CM0+ reach (GPIOZ only?) and `EXTI2` fan-out.
 5. HPDMA per-channel capabilities.
 6. i.MX 93 PLL confirmation and clock-root limits (DS).
@@ -423,31 +425,30 @@ i.MX 95/952. This belongs with P6.2.
 
 ### STM32MP2 silicon cuts
 
-Decided on 2026-11-30: **one build supports every cut.** Support is not tied to the cut
-of any particular board, and there is no cargo feature or manifest field for it.
+Decided on 2026-12-02: **cut 2 only.** This replaces the 2026-11-30 decision to support
+every cut. Cut 1 (`REV_ID` `0x1000`, rev A) is early silicon: an STM32MP257F-DK bought
+in February 2026 already reads `REV_ID` `0x2000`
+([settled on hardware](#settled-on-hardware-2026-12-02)). Carrying a revision check
+for silicon nobody runs costs code and tests for no user.
 
 ST's sources have a single compile-time switch, `STM32MP25XX_SI_CUT1_X`, checked here
 against the CubeMX reference project's HAL and CMSIS headers. For an M33 HAL it changes two
-things:
+things, both now taken at their cut 2 values:
 
 - **HPDMA requests 166–183 do not exist on cut 1** (`stm32mp2xx_hal_dma.h`): LPUART1
-  RX/TX, I2C8 RX/TX/EVC, SPI8 RX/TX, ADF1_FLT0, **LPTIM3/LPTIM4 IC1/IC2/UE** (already in
-  the HAL's `request` table), and I3C4 RX/TX/CMD/STAT. The numbers below 166 are the
-  same on both cuts.
+  RX/TX, I2C8 RX/TX/EVC, SPI8 RX/TX, ADF1_FLT0, LPTIM3/LPTIM4 IC1/IC2/UE, and I3C4
+  RX/TX/CMD/STAT. P2.5 generates them like every other request, with no marker or
+  runtime check.
 - **USART FIFOs are 16 entries on cut 1 and 64 on cut 2** (`stm32mp2xx_hal_uart_ex.c`).
-  The UART driver does not assume a depth today. P4.1's FIFO thresholds must not
-  assume one either.
+  P4.1 may assume 64.
 
 Everything else behind the switch (the DCMIPP IP plug and DDR controller registers)
-belongs to the A35 side. The `RCC_PERIPHCLK_*` index shift that the data-source survey
-expected does not appear in these sources: the RCC headers carry no cut switch.
+belongs to the A35 side. The RCC headers carry no cut switch.
 
-So: a request numbered 166–183 on STM32MP23/25 checks the device revision
-(`DBGMCU_IDCODE.REV_ID`) once when a DMA transfer is built, and returns
-`Error::DmaUnavailable` on cut 1 rather than programming a request line that is not
-there. P2.5's generated requests carry a "cut 2 and later" marker for that range.
-Whether the M33 can read `DBGMCU_IDCODE`, and which `REV_ID` value cut 1 reports, are
-[hardware checks](#pending-hardware-checks).
+So that a cut 1 board fails loudly rather than misbehaving on those request lines, the
+STM32MP23/25 HAL's `init()` reads `DBGMCU_IDCODE` (`0x4A01_0000`, readable from the
+non-secure M33) and panics if `REV_ID` is `0x1000` (`IS_DEVICE_REV_A()` in ST's
+`stm32mp257fxx_cm33.h`). Lands with P2.5. STM32MP21 is a separate die and not affected.
 
 ### i.MX 95/952 IRQSTEER
 
@@ -578,11 +579,7 @@ starting P2.5, P2.7 or P2.6. Read from the **controller core's firmware** (a few
 domain (DDCID), which RIF lets through, so it would not prove what the core itself can
 reach.
 
-| #   | Board          | Read or write (from the controller core)                                                                                                                                                                                                                                                                                                                                                                                                                         | Expected / how to judge                                                                                                                                                                                                                                         | Unblocks                                   |
-| --- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 1   | STM32MP257F-DK | `DBGMCU_IDCODE` at `0x4A01_0000` (non-secure): `REV_ID` = bits 31:16, `DEV_ID` = bits 11:0. For a quick cross-check from the A35, U-Boot's `CPU:` banner and `/sys/devices/soc0/revision` give the revision letter.                                                                                                                                                                                                                                              | `DEV_ID` should be `0x505` (the MP25 die). Record `REV_ID` with the revision letter Linux reports, and confirm in the STM32MP25 errata sheet which value is cut 1. A zero read means the M33 cannot see DBGMCU, and the guard needs another source.             | The cut-1 guard on HPDMA requests 166–183  |
-| 2   | STM32MP257F-DK | `RCC_XBAR0CFGR` at `0x4420_1018` (flexgen channel 0, the M33's own bus clock `CK_ICN_HS_MCU`). Optionally also channel 9 (USART3/5): `XBAR9CFGR` `0x4420_103C`, `PREDIV9CFGR` `0x4420_113C`, `FINDIV9CFGR` `0x4420_1248`.                                                                                                                                                                                                                                        | `XBAR0CFGR` bit 6 (`XBARxEN`) must be 1, because the core is running on that clock, so a read of `0` means the read was filtered (RAZ). For channel 9, `XBARxSEL` (bits 3:0) and the dividers should match the board's TF-A `st,flexgen` entry (`HSI_KER` = 8). | P2.3 on STM32MP2 (live kernel-clock reads) |
-| 3   | FRDM-i.MX93    | Pick a pad the board's Linux DTS does not use in any `pinctrl-*` group (for example `GPIO_IO04` if it is free there: mux `SW_MUX_CTL_PAD_GPIO_IO04` at `IOMUXC1 + 0x020`, pad control at `IOMUXC1 + 0x1D0`). `IOMUXC1` is `0x443C_0000` non-secure and `0x543C_0000` secure; use the alias the CM33 runs in. Write mux mode 0 (`GPIO2_IO04`) and a pad-control value, read both back, drive the pin from `GPIO2`, then check again after Linux has fully booted. | Read-back matches and the pin toggles: the CM33 can mux its own pads, so option A lowers i.MX 93 pads to `init()` code. Read-back zero or unchanged means TRDC blocks it. A value lost after Linux boots means Linux resets unclaimed pads.                     | Pin Assignment open question 2             |
+None are open. The results are under [settled on hardware](#settled-on-hardware-2026-12-02).
 
 **Settled without hardware (2026-12-01).** NXP's MCUX SDK sets i.MX System Manager pins
 only over SCMI (`components/sm/pinctrl/sm_pinctrl.c`, BSD-3-Clause). Every write is
@@ -594,6 +591,37 @@ types (`nxp,imx95-scmi-pinctrl` binding, 192–195). Whether MCUX's `hal_pinctrl
 CM7 routes to this component was not read directly, but nothing else in the SDK writes SM
 pins. So i.MX 95/952 pins go over SCMI, as the [Pin Assignment](pin-assignment.md#applying-a-pin-assign_pins)
 design assumed.
+
+### Settled on hardware (2026-12-02)
+
+Read from the M33's non-secure firmware on an STM32MP257F-DK (OpenSTLinux default
+TF-A/OP-TEE, M33 as CID2), logged over the `consortium-dbg` ring:
+
+| #   | Read                                | Value                   | Meaning                                                                                                                                                                  |
+| --- | ----------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | `DBGMCU_IDCODE` (`0x4A01_0000`)     | `0x2000_6505`           | `DEV_ID` `0x505` (MP25), `REV_ID` `0x2000`: cut 2, not `0x1000` (cut 1). DBGMCU is readable, so `init()` can refuse cut 1.                                               |
+| 2   | `XBAR0CFGR` / `PREDIV0` / `FINDIV0` | `0x40` / `0x0` / `0x42` | PLL4, enabled, ÷1 ÷3: 400 MHz for `CK_ICN_HS_MCU`, as TF-A's `FLEXGEN_CFG(0, XBAR_SRC_PLL4, 0, 2)`. RCC local resources owned by CID1 are not read-filtered for the M33. |
+| 2b  | `XBAR9CFGR` / `PREDIV9` / `FINDIV9` | `0x48` / `0x0` / `0x40` | `HSI_KER` (8), enabled, ÷1: USART3/5 at 64 MHz.                                                                                                                          |
+
+`FINDIVxCFGR` bit 6 is `FINDIVEN`; the divider is bits 5:0 plus one. A generated
+`frequency()` has to decode the same way.
+
+On a FRDM-i.MX93, the CM33 wrote `SW_MUX_CTL_PAD_GPIO_IO04` (`IOMUXC1 + 0x020`) and
+`SW_PAD_CTL_PAD_GPIO_IO04` (`+ 0x1D0`) through the non-secure alias `0x443C_0000`:
+
+| Read                                             | Before          | After writing `0x0` / `0x11E`                                      | Meaning                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------ | --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| NS mux / ctl                                     | `0x1` / `0x2`   | `0x0` / `0x11E`                                                    | The write landed: TRDC lets the CM33 mux pads, so option A lowers i.MX 93 pads to `init()` register writes, not SCMI or TF-A.                                                                                                                                                                                                              |
+| S alias mux / ctl                                | `0x1` / `0x2`   | `0x0` / `0x11E`                                                    | The same register seen through `0x543C_0000`.                                                                                                                                                                                                                                                                                              |
+| `GPIO1`–`GPIO4` `PDDR`                           | —               | `0x0` on every port, through both aliases, before and after writes | Linux drives GPIO2 pin 8 and GPIO3 pin 7 as outputs (`/sys/kernel/debug/gpio`), so those bits are really set. The CM33's accesses to the per-pin registers of non-secure pins are RAZ/WI with no fault; port-wide registers (`PCNS`, `PCNP`, `ICNS`, `LOCK`) read normally. Every port reset with all pins non-secure (`PCNS` = all ones). |
+| `GPIO2` `PCNS` bit 4 cleared, then `PDDR`/`PSOR` | `0x3FFF_FFFF`   | `PCNS` `0x3FFF_FFEF`, `PDDR` `0x10`, `PDOR` `0x10`                 | The CM33 can make a pin secure itself, and then drives it. `PDIR` read 0 right after `PSOR`; not chased, since nothing reads it back on this pad.                                                                                                                                                                                          |
+| IOMUXC, later run                                | `0x0` / `0x11E` | —                                                                  | Nine minutes later, with Linux fully booted, the earlier write was still there: Linux does not reset unclaimed pads.                                                                                                                                                                                                                       |
+
+Consequence for the HAL today: `consortium-hal-imx9`'s `gpio` driver never touches
+`PCNS`, so on i.MX 93 a CM33 `Pin` is silently inert (reads 0, writes ignored) unless
+something else made it secure. Until generated `init()` does it, the driver should
+clear the pin's `PCNS` bit when the pin is taken. i.MX 95/952 GPIO goes through the
+System Manager's configuration instead and is not affected by this result.
 
 ## Suggested order
 
