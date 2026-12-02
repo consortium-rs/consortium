@@ -55,3 +55,4 @@
     - [Chip Database](maintenance/dev/chip-database/index.md)
       - [Product Requirements](maintenance/dev/chip-database/prd.md)
     - [HIL Plans](maintenance/dev/hil/index.md)
+      - [Re-runs Without a Cold Reset](maintenance/dev/hil/rerun-state.md)

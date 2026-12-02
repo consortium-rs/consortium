@@ -1,14 +1,58 @@
 # Hardware-in-the-Loop (HIL) Plans
 
-For Consortium, the gold truth is to run the code on real hardware. However, this is not always possible during development, especially when the hardware is not yet available or when we want to test certain scenarios that are difficult to reproduce on real hardware.
-
-We hereby plan the procedure of conducting the HIL tests.
+For Consortium, the ground truth is the code running on real hardware. Host tests, fake
+MMIO and mock doorbells cover the protocol logic; the HIL run is what proves a chip's
+doorbell, shared memory, remoteproc load and debug ring work together on a board.
 
 ## Boards
 
-We will test on the following boards:
+| Board                                                                                             | Controller core | First full HIL pass | Bring-up log                                                                                             |
+| ------------------------------------------------------------------------------------------------- | --------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)                      | Cortex-M33      | 2026-07-23          | [UIO](../../log/jul-6-uio.md), [remoteproc](../../log/jul-10-rproc.md), [NVIC](../../log/jul-11-nvic.md) |
+| [FRDM-i.MX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](../../log/oct-1-imx93.md)                                                            |
+| [FRDM-i.MX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](../../log/nov-7-imx95.md)                                                             |
 
-- [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)
-- [FRDM-IMX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95)
+Later investigations on the same boards are in the
+[engineering logs](../../log/index.md), such as the
+[Phase 2 hardware checks](../../log/dec-2-hw-checks.md) and the
+[i.MX 93 secure stage](../../log/dec-2-imx93-trustzone.md).
 
-Please be informed that I may be among the first to test on the FRDM-IMX95 board (expected April 2026). As of April 18, DigiKey listed 41 units in stock — I have placed an order for one. No other distributors appeared to have inventory at that time. I therefore expect to receive the board in late April or early May.
+## Procedure
+
+1. **Build the bring-up tree.** Each melt-pot board has a `Consortium.bringup.toml`
+   (`examples/melt-pot/<board>/`) with only IPC, the debug ring and the time driver, so a
+   run exercises exactly those. Build it in the Linux container with
+   `csti build --linux <kernel> --manifest Consortium.bringup.toml --dist dist-bringup`
+   (add `--skip-remoteproc-check` against a mainline checkout).
+2. **Copy it to the board and check it landed.** Run `sync` before power-cycling, and
+   compare the board's `md5sum` of `firmware/<core>.elf` with the build's: an unsynced
+   copy reverts on reboot and silently reruns the old firmware.
+3. **Run it** on the board as root: `sh scripts/hil/run.sh <imx93|imx95|stm32mp25> <dist>`.
+   It stops the previous run, loads the firmware through remoteproc, runs the application
+   for `DURATION` seconds (default 15), and writes `/tmp/hil-<board>-<timestamp>.log`.
+4. **Read the stage table.** The application and the firmware print `HIL A<n>` and
+   `HIL M<n>` stages, from the application starting and the firmware's ring coming up
+   through the handshake to steady message flow. A stage that stalls prints a trace of
+   the doorbell, descriptor, slot and ring state. Lines tagged `core="…"` are stamped when
+   the AP drains the ring, not when the core wrote them.
+
+**Facts about what a core can reach** are read from that core's own firmware and logged
+over the ring, never from a debugger. A debugger accesses memory as the debug domain,
+which RIF and TRDC let through, so it says nothing about what the core itself can do.
+
+## Board Setup Notes
+
+- **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image
+  (`IMXBOOT_VARIANT = "rpmsg"`; `configs/other/mx95frdmrpmsg.cfg` on the FRDM). The
+  stock one gives Linux no right to boot the M7.
+- **No `devmem` on the board images.** `run.sh` cannot clear the shared windows between
+  runs, and `/dev/mem` is refused for remoteproc's TCM on the i.MX 93. A probe has to
+  report through the debug ring's header, which the HIL trace prints.
+- **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
+  fixups); see each board's bring-up log.
+
+## Known Limits
+
+HIL results are only valid from a power-on reset. Later runs (application restarts,
+controller-core restarts, warm reboots, A-core suspend) hit the failures recorded in
+[Re-runs Without a Cold Reset](rerun-state.md).

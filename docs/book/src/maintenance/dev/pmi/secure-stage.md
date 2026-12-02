@@ -208,3 +208,6 @@ the details.
 4. The three new ELF checks, and fixture tests for the existing rename rule.
 5. Breadcrumb decoding in `consortium-dbg`'s host.
 6. Suspend support (decision 3), and everything under CMSE.
+7. Surviving a `remoteproc` restart without a SoC reset: the stage must revoke its
+   previous grants before reading user code's vectors. Recorded with the other re-run
+   failures in [Re-runs Without a Cold Reset](../hil/rerun-state.md).
