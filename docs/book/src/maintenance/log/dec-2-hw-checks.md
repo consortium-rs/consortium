@@ -16,8 +16,9 @@ plain `read_volatile`/`write_volatile` of a 32-bit register.
 
 1. **i.MX 93 GPIO driver.** `consortium-hal-imx9`'s `gpio` never clears a pin's `PCNS`
    bit, so on today's secure CM33 a `Pin` is silently inert (Step 4).
-2. **i.MX 93 secure stage, then non-secure user code** (roadmap P6.3). Needs TF-A's
-   TRDC entries for the M33's domain to allow non-secure access (Step 5).
+2. **i.MX 93 secure stage, then non-secure user code** (roadmap P6.3). The CM33 can grant
+   its own non-secure access in TRDC (Step 6); the WAKEUPMIX and NICMIX grants revert
+   when TF-A reinitializes those domains.
 3. **STM32MP2 cut 1 check in `init()`**, landing with P2.5 (Step 1).
 
 ## Step 1: Which STM32MP25 Silicon Cut
@@ -166,3 +167,42 @@ TF-A grants the M33's domain its TCM and peripherals for secure access only, so 
 entries have to change first. Under that model the CM33's user code and Linux are both
 non-secure, so i.MX 93 GPIO isolation becomes a TRDC grant per port, as on i.MX 95, and
 the `PCNS` route from Step 4 only applies to today's secure firmware.
+
+## Step 6: Can the CM33 Change Its Own TRDC Rules
+
+Step 5's plan needs the M33's domain (DID2) to be allowed non-secure accesses, which
+stock TF-A does not grant. Reading NXP's TF-A (`imx-atf` `lf_v2.12`) suggested the CM33
+could grant them itself:
+
+- `trdc_mgr_mbc_setup` protects TRDC's own registers with global policy 7 (`0x6000`,
+  secure privileged read-write) for all 16 domains, and locks only that policy.
+- `trdc_try_lockup` re-applies the other policies with their lock bit, but none of the
+  i.MX 93 policies set it, and the per-block words have no lock.
+- `trdc_mda_set_cpu(TRDC_A, 1, 0, 0x2, …, 0x2, …, false)` makes the CM33 DID2 with
+  `SA` = 2, passing its TrustZone state through to the bus.
+
+The probe flipped and restored `NSE` for TPM1 (AIPS1 block 49, unused) in DID2's own
+record, which affects only the CM33:
+
+```rust
+const W: usize = 0x4428_0458; // TRDC_A MBC0, DID2, mem0, blocks 48..55
+let orig = rd(W);
+wr(W, orig | 1 << 7); // TPM1 NSE
+let flipped = rd(W);
+wr(W, orig);
+```
+
+```text
+HWCHK5 TRDC_A HWCFG0=0x21020510 MBC0.GLBCFG0=0x100080 MBC1.GLBCFG0=0xc0020 MBC1.GLBCFG1=0xc0020 core="cm33"
+HWCHK5 MBC0.GLBAC0=0x6666 core="cm33"
+HWCHK5 DID2 word orig=0x0 flipped=0x80 restored=0x0 core="cm33"
+```
+
+The write took and the restore put it back. The geometry matches the block arithmetic:
+AIPS1 is 128 blocks of 64 KB, and each TCM is 32 blocks of 4 KB, so the secure stage and
+user code can split TCM at 4 KB.
+
+**Conclusion:** route 1 works. The generated secure stage can grant user code its
+blocks without a TF-A change. TF-A rewrites `TRDC_W` and `TRDC_N` when WAKEUPMIX or
+NICMIX powers back up, so grants there (GPIO2–4, AIPS2/3 peripherals, OCRAM) only hold
+until a suspend; `TRDC_A` grants (TCM, MU1, LPIT1, LPUART1/2, GPIO1) are never rewritten.
