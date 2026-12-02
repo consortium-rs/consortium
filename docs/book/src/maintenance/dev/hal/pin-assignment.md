@@ -234,9 +234,12 @@ owns them.
    and does Linux reclaim unclaimed pads the way `clk_disable_unused` closes LPCGs?
    _IOMUXC settled on hardware (2026-12-02):_ the CM33's write through the non-secure
    alias read back through both aliases, so i.MX 93 pads lower to generated `init()`
-   register writes. Linux leaves unclaimed pads alone. Still open: the CM33's writes to `GPIO2` are
-   dropped without a fault, cause unknown (roadmap
-   [pending hardware checks](embassy-gap-roadmap.md#pending-hardware-checks)).
+   register writes. Linux leaves unclaimed pads alone. GPIO needs one more step: every
+   RGPIO pin resets non-secure (`PCNS` = all ones), and the secure CM33's accesses to a
+   non-secure pin's data and direction bits are read-as-zero, write-ignored. The CM33
+   may clear a pin's `PCNS` bit itself, after which it drives the pin. So a CM33-owned
+   GPIO pin on i.MX 93 lowers to "clear its `PCNS` bit" in `init()`, with no TF-A change
+   (roadmap [settled on hardware](embassy-gap-roadmap.md#settled-on-hardware-2026-12-02)).
 3. **i.MX 95.** Does the SM mux an LM's pins at boot from the config, or must the M7 call
    SCMI pinctrl? _Emit vs check is decided (2026-11-30):_ Consortium **emits** the SM
    configuration through the [access-control IR](#access-control-ir). _Runtime muxing
@@ -322,8 +325,9 @@ pin.PF2 = { owner = "cm33", mode = "analog" }
   already in its mode, instead of a whole port. The per-port `[peripheral.gpioN]`
   entries (`examples/melt-pot/imx95/Consortium.toml`,
   `Consortium.example.mimx952.toml`) migrate to this form.
-- Each pin's owner feeds the access-control IR (STM32MP2 per-pin RIF). An `ap`-owned
-  pin needs no DTS change beyond the conflict rule.
+- Each pin's owner feeds the access-control IR: per-pin RIF on STM32MP2, the pin's
+  RGPIO `PCNS` bit on i.MX 93 (cleared for a controller-core pin, from `init()`). An
+  `ap`-owned pin needs no DTS change beyond the conflict rule.
 
 ## Order
 
