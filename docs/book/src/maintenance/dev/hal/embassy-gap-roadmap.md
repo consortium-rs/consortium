@@ -1,6 +1,6 @@
 # HAL Gap Roadmap (Against Embassy)
 
-**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30; MP25 hardware checks 2026-12-02)
+**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30; hardware checks and Phase 2 status 2026-12-02)
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`
 
@@ -132,6 +132,27 @@ This is the foundation that most later phases depend on. Embassy's PACs ship a p
 `METADATA` table, and the HAL's `build.rs` generates the chip glue from it.
 `scripts/pac/gen_peripherals.py` emits only a base address and one optional IRQ per
 instance.
+
+**Status (2026-12-02): not complete; no item is implemented.** Every open decision and
+pending hardware check behind Phase 2 is now settled, so what remains is implementation.
+None of it is blocked:
+
+| Item | Decided                                                          | Data and hardware facts                                                                           | Implemented                    | Remaining                                                                                                                                      |
+| ---- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2.1 | Yes: generator-side data, no runtime `METADATA`                  | Pins and DMA requests generated; clock fields, every interrupt line and register versions missing | Partly (`metadata.rs` removed) | Clock fields and every interrupt line in the generator; register versions                                                                      |
+| P2.2 | STM32MP2: gate in generated `init()`, never write the clock tree | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`          | No                             | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates move into the [secure stage](../pmi/secure-stage.md) (P6.3) |
+| P2.3 | STM32MP2: read the live registers                                | Confirmed on hardware: the M33 reads flexgen unfiltered                                           | No                             | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                               |
+| P2.4 | Option A, per-pin GPIO, access-control IR                        | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF           | Validation only                | Pad singletons, `PinFor` traits, `assign_pins!`, per-owner lowering                                                                            |
+| P2.5 | Yes; STM32MP2 cut 2 only                                         | Hand tables match generated data (i.MX 9 63/63, STM32MP2 138/138); cut 2 confirmed on the DK      | No                             | Generated `TxDma`/`RxDma` traits replacing the hand tables; the `init()` check that refuses cut 1                                              |
+| P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                  | None needed                                                                                       | No                             | All of it                                                                                                                                      |
+| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver        | IRQSTEER mapping inferred from the chip dumps, still to verify                                    | No                             | Generator lookup fixes, multi-line bindings, IRQSTEER driver                                                                                   |
+| P2.8 | Extend per driver; much falls away with P2.6                     | None needed                                                                                       | I2C only                       | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
+
+Two things to keep in view while implementing. The uniform "one owner per GPIO port" rule
+was proposed for every family but not yet confirmed, and it decides how P2.4's GPIO
+claims lower. And on i.MX 93, P6.3 moves pads and clock gates out of driver
+constructors into the secure stage, so P2.2 and P2.4 should target that, not
+constructors.
 
 - [ ] **P2.1 Generator data.** Give the generator every field the HAL glue needs:
       register kind/version, clock enable/reset fields, pins with AF or IOMUXC mux, DMA
@@ -603,7 +624,17 @@ reachable \_only* through IRQSTEER.
       finishes with each block first), program the SAU and `NVIC_ITNS`, load `MSP_NS` and
       `VTOR_NS`, then `BXNS`. The two images ship as one ELF, user code embedded in the
       secure stage's image, so remoteproc loads it as today.
-      Until this lands the i.MX 93 firmware runs entirely secure.
+      _Prototype on hardware (2026-12-02):_ the melt-pot bring-up firmware ran its
+      Embassy code non-secure behind a hand-written stage
+      (`examples/melt-pot/imx93/mcu/src/secure.s`, see the
+      [engineering log](../../log/dec-2-imx93-trustzone.md)). Three facts the table
+      above did not predict: NXP's kernel boots the CM33 from the ELF's `.interrupts`
+      section, the CM33's OCRAM accesses are checked in `TRDC_N` MBC3 `mem1` (Linux's
+      in `mem0`), and a denied OCRAM access is dropped silently while a denied
+      peripheral access is a precise BusFault.
+      Design for the generated stage, its build integration and the CMSE direction:
+      [Secure Stage (i.MX 93)](../pmi/secure-stage.md).
+      Until the generated stage lands the i.MX 93 firmware runs entirely secure.
 
 ## Pending hardware checks
 
@@ -700,8 +731,9 @@ An MBC's per-domain record is `0x200` bytes; block words start at `+0x40` (`mem0
 ## Suggested order
 
 1. ~~Phase 1, which is small and independent.~~ Done.
-2. P2.1 → P2.6: populate metadata, then generate clock, pin, DMA-request and interrupt glue.
-   Most of Phase 4 becomes mechanical afterwards.
+2. Phase 2, which is now implementation only: P2.5 first (independent of the pin
+   decision, and it carries the cut 1 check), then P2.1's remaining fields, P2.7 and
+   P2.6/P2.8, then P2.2–P2.4. Most of Phase 4 becomes mechanical afterwards.
 3. P3.2 + P3.3 (EXTI and pin modes), then P3.1.
 4. P6.1 before any new i.MX 9 driver work, since without it drivers fault on real
    hardware (P1.4 covered i.MX 93).

@@ -108,10 +108,38 @@ unsafe fn HardFault(ef: &ExceptionFrame) -> ! {
         sfsr,
         sfar
     );
+    // P6.3 prototype breadcrumb: before `init()` the debug ring's header is not a
+    // live ring yet, so record the fault where the AP's HIL trace prints it
+    // (word 0 = 0x5EC00BAD, write/read = PC low/high half, flags = CFSR low half).
+    // SAFETY: aligned writes into this core's debug-ring window, which nothing
+    // else uses until the logger initializes it; the core parks right after.
+    unsafe {
+        const DBG: usize = 0x2048_4000;
+        if core::ptr::read_volatile(DBG as *const u32) != u32::from_be_bytes(*b"CDBG") {
+            core::ptr::write_volatile((DBG + 6) as *mut u16, ef.pc() as u16);
+            core::ptr::write_volatile((DBG + 8) as *mut u16, (ef.pc() >> 16) as u16);
+            core::ptr::write_volatile((DBG + 12) as *mut u16, cfsr as u16);
+            core::ptr::write_volatile(DBG as *mut u32, 0x5EC0_0BAD);
+        }
+    }
     park()
 }
 
 /// Sleeps forever with interrupts masked.
+/// P6.3 prototype probe: the secure stage calls this with `BLXNS` to test a
+/// non-secure instruction fetch; it only returns.
+#[unsafe(no_mangle)]
+#[inline(never)]
+extern "C" fn __ns_probe() {}
+
+/// P6.3 prototype breadcrumb: the first thing user code runs after the secure
+/// stage's `BXNS`, before `.data`/`.bss` exist.
+#[cortex_m_rt::pre_init]
+unsafe fn pre_init() {
+    // SAFETY: aligned write to the debug ring's header, which nothing uses yet.
+    unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0006) };
+}
+
 fn park() -> ! {
     loop {
         cortex_m::asm::wfi();
@@ -124,10 +152,29 @@ fn park() -> ! {
 include!("consortium.gen.rs");
 
 mod hil;
+mod secure;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
+    // P6.3 prototype breadcrumb: user code reached `main` (the logger's init below
+    // overwrites it on success).
+    // SAFETY: aligned write to the debug ring's header before the logger exists.
+    unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0004) };
     let (_p, c) = init(Config::default());
+    // P6.3 prototype: the secure stage (src/secure.s) handed over to this code.
+    // From non-secure state the SCB's non-secure alias reads as zero.
+    // SAFETY: aligned 32-bit reads of System Control Space registers; no side effects.
+    let (cpuid, cpuid_ns) = unsafe {
+        (
+            core::ptr::read_volatile(0xE000_ED00 as *const u32),
+            core::ptr::read_volatile(0xE002_ED00 as *const u32),
+        )
+    };
+    defmt::info!(
+        "HWCHK6 SCB.CPUID={=u32:#x} SCB_NS.CPUID={=u32:#x}",
+        cpuid,
+        cpuid_ns
+    );
     hil::launched();
     spawner.spawn(hil::monitor().unwrap());
 
