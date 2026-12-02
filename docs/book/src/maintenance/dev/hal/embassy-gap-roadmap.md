@@ -570,6 +570,40 @@ reachable \_only* through IRQSTEER.
 - [ ] **P6.2 STM32MP2 RIF ownership checks.** Verify at construction that the peripheral's
       (and DMA channel's) RIFSC CID belongs to this core, and return an error instead of a
       fault or a silent no-op. `embassy-stm32/src/rif.rs` is the register model to follow.
+- [ ] **P6.3 i.MX 93 secure stage, then non-secure user code.** _Decided (2026-12-02):_
+      the CM33 runs only a short generated secure stage at reset, then branches to user
+      code in non-secure state (`BXNS`), so user code matches the other families' controller
+      cores (see [CPU security state](#cpu-security-state)). The secure stage sets up the
+      SAU (non-secure code and data, plus a non-secure-callable region if any secure
+      service exists), routes the user's interrupts with `NVIC_ITNS`, sets `VTOR_NS`, and
+      does any setup that must be secure. Secure services, if ever needed, are entered
+      only through CMSE entry points; none are planned, and the first version needs no
+      CMSE support in the compiler.
+      _Prerequisite:_ stock TF-A grants the M33 (DID2) its TCM and every peripheral block
+      for **secure access only** (`secure = true`, TRDC `NSE` clear, in NXP `imx-atf`
+      `plat/imx/imx93/trdc_config.h`), so non-secure code could neither execute from TCM
+      nor reach a peripheral.
+      _Route (confirmed on hardware, 2026-12-02):_ the secure stage sets DID2's `NSE` bits
+      itself. TF-A gives TRDC's own registers to every domain as secure-privileged
+      read-write (global policy 7) and locks neither the other policies nor the per-block
+      words; the CM33's master assignment passes its TrustZone state through (`SA` = 2).
+      The CM33 set and restored `NSE` for one block of its own record (see
+      [TRDC from the CM33](#trdc-from-the-cm33)). So the access rules come from
+      Consortium's secure stage, not a TF-A change, with one gap: TF-A rewrites `TRDC_W`
+      (WAKEUPMIX: AIPS2/3, GPIO2–4) and `TRDC_N` (NICMIX: OCRAM) from its table when those
+      domains power back up (`trdc_w_reinit`, `trdc_n_reinit`), so after a Linux suspend
+      those grants revert to secure-only. `TRDC_A` (AONMIX: TCM, AIPS1 peripherals such as
+      MU1, LPIT1, LPUART1/2, IOMUXC, CCM, and GPIO1) is never rewritten. Closing the gap
+      needs either TF-A's table (emitted through the
+      [access-control IR](pin-assignment.md#access-control-ir)) or user code's resources
+      kept in AONMIX.
+      _Order inside the secure stage:_ mux pads and open clock gates (IOMUXC and CCM stay
+      secure-only), set `NSE` for user code's TCM blocks, peripherals, GPIO ports and
+      shared-memory blocks (a block with `NSE` set refuses secure accesses, so the stage
+      finishes with each block first), program the SAU and `NVIC_ITNS`, load `MSP_NS` and
+      `VTOR_NS`, then `BXNS`. The two images ship as one ELF, user code embedded in the
+      secure stage's image, so remoteproc loads it as today.
+      Until this lands the i.MX 93 firmware runs entirely secure.
 
 ## Pending hardware checks
 
@@ -620,8 +654,48 @@ On a FRDM-i.MX93, the CM33 wrote `SW_MUX_CTL_PAD_GPIO_IO04` (`IOMUXC1 + 0x020`) 
 Consequence for the HAL today: `consortium-hal-imx9`'s `gpio` driver never touches
 `PCNS`, so on i.MX 93 a CM33 `Pin` is silently inert (reads 0, writes ignored) unless
 something else made it secure. Until generated `init()` does it, the driver should
-clear the pin's `PCNS` bit when the pin is taken. i.MX 95/952 GPIO goes through the
+clear the pin's `PCNS` bit when the pin is taken. That fix is for today's secure CM33;
+P6.3 replaces it with a TRDC grant of the whole port. i.MX 95/952 GPIO goes through the
 System Manager's configuration instead and is not affected by this result.
+
+### CPU security state
+
+Read from each controller core's firmware right after `init()`: `SCB.CPUID`
+(`0xE000_ED00`), then the same register through the non-secure SCB alias
+(`0xE002_ED00`), which returns the CPU ID only from secure state.
+
+| Core                     | `SCB.CPUID`   | `SCB_NS.CPUID` | Meaning                                                                                                                                                             |
+| ------------------------ | ------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FRDM-i.MX93 CM33         | `0x411F_D210` | `0x411F_D210`  | Cortex-M33 r1p0, running in **secure** state. Nothing sets up the SAU, so every access is secure, including through the `0x4xxx` "non-secure" peripheral addresses. |
+| STM32MP257F-DK M33       | `0x411F_D210` | `0x0`          | Running **non-secure**, as ST's reference layout says (`Mcu.ContextProject=A35TD_TZDIS`, context `CortexM33NS`: TrustZone disabled on the M33).                     |
+| i.MX 95/952 M7 (not run) | —             | —              | Armv7E-M has no security states. Its accesses carry the tag the System Manager programs for it (`DFMT0: sa=nonsecure`, DID 4), whatever code runs.                  |
+
+So "secure" describes the security attribute on a core's bus accesses, not the core.
+Isolation from Linux comes from the core's identity: CID 2 under RIF on STM32MP2, its
+TRDC domain (DID 2 on i.MX 93, DID 4 on i.MX 95) on i.MX. Only the i.MX 93 CM33 chooses
+its own attribute, which is what P6.3 fixes to non-secure for user code. Two
+consequences:
+
+- The `[peripheral.*] secure = true` rejection rests on "the singletons carry only the
+  non-secure alias". On a secure i.MX 93 CM33 the alias does not decide the attribute,
+  so the rule's reason is wrong today, and becomes right again under P6.3.
+- The `PCNS` route for i.MX 93 GPIO (above) only works while the CM33 is secure. Under
+  P6.3, user code and Linux are both non-secure, so GPIO isolation moves to TRDC grants
+  per port, per domain, as on i.MX 95.
+
+### TRDC from the CM33
+
+Read and written from the CM33's firmware (secure, DID2) on `TRDC_A` at `0x4427_0000`.
+An MBC's per-domain record is `0x200` bytes; block words start at `+0x40` (`mem0`) and
+`+0x180` (`mem1`), four bits per block (policy in bits 2:0, `NSE` in bit 3).
+
+| Register                                        | Value                  | Meaning                                                                                       |
+| ----------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------- |
+| `HWCFG0` (`+0xF0`)                              | `0x2102_0510`          | Two MBCs, one MRC                                                                             |
+| MBC0 `MEM_GLBCFG0` (`0x4428_0000`)              | `0x0010_0080`          | AIPS1: 128 blocks of 64 KB, so block = `(address − 0x4400_0000) / 0x1_0000`                   |
+| MBC1 `MEM_GLBCFG0`/`1` (`0x4428_2000`/`2004`)   | `0x000C_0020`          | Code TCM and system TCM: 32 blocks of 4 KB each                                               |
+| MBC0 global policy 0 (`0x4428_0020`)            | `0x6666`               | Read-write for secure and non-secure, privileged and user; lock bit clear                     |
+| DID2, MBC0 `mem0`, blocks 48–55 (`0x4428_0458`) | `0x0` → `0x80` → `0x0` | Setting TPM1's (block 49) `NSE` took effect and restored: the CM33 can rewrite its own record |
 
 ## Suggested order
 

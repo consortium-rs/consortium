@@ -240,6 +240,9 @@ owns them.
    may clear a pin's `PCNS` bit itself, after which it drives the pin. So a CM33-owned
    GPIO pin on i.MX 93 lowers to "clear its `PCNS` bit" in `init()`, with no TF-A change
    (roadmap [settled on hardware](embassy-gap-roadmap.md#settled-on-hardware-2026-12-02)).
+   That holds only while the CM33 runs secure, which it does today. Under the planned
+   non-secure user code (roadmap P6.3), the CM33's pins and Linux's are both
+   non-secure, so a CM33-owned GPIO port is a TRDC grant per port instead.
 3. **i.MX 95.** Does the SM mux an LM's pins at boot from the config, or must the M7 call
    SCMI pinctrl? _Emit vs check is decided (2026-11-30):_ Consortium **emits** the SM
    configuration through the [access-control IR](#access-control-ir). _Runtime muxing
@@ -325,8 +328,9 @@ pin.PF2 = { owner = "cm33", mode = "analog" }
   already in its mode, instead of a whole port. The per-port `[peripheral.gpioN]`
   entries (`examples/melt-pot/imx95/Consortium.toml`,
   `Consortium.example.mimx952.toml`) migrate to this form.
-- Each pin's owner feeds the access-control IR: per-pin RIF on STM32MP2, the pin's
-  RGPIO `PCNS` bit on i.MX 93 (cleared for a controller-core pin, from `init()`). An
+- Each pin's owner feeds the access-control IR: per-pin RIF on STM32MP2; on i.MX 93
+  the pin's RGPIO `PCNS` bit while the CM33 runs secure, and a per-port TRDC grant
+  under roadmap P6.3; the System Manager's per-port GPIO grant on i.MX 95/952. An
   `ap`-owned pin needs no DTS change beyond the conflict rule.
 
 ## Order
