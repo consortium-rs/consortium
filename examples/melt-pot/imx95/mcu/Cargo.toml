@@ -57,6 +57,7 @@ consortium-hal-imx9 = { default-features = false, features = [
   "dma",
   "gpio",
   "i2c",
+  "irqsteer",
   "mimx95",
   "rt",
   "time-driver-lpit",

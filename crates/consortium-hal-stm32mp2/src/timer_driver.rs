@@ -288,6 +288,22 @@ pub(crate) trait SealedInstance {
     fn regs() -> TIM_GP;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of the time driver's TIM.
+    pub struct Lines {
+        /// Global line of a general-purpose or basic timer.
+        irq,
+        /// Update (advanced timers: `TIMn_UP`).
+        up,
+        /// Capture/compare (advanced timers: `TIMn_CC`).
+        cc,
+        /// Break (advanced timers: `TIMn_BRK`).
+        brk,
+        /// Trigger and commutation (advanced timers: `TIMn_TRG_COM`).
+        trg_com,
+    }
+}
+
 /// A timer that can back the Embassy time driver.
 ///
 /// Implemented by the generated peripheral singletons for the timers with two
@@ -295,8 +311,8 @@ pub(crate) trait SealedInstance {
 /// counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
     /// Counter width in bits: 32 for TIM2/TIM5, 16 otherwise.
     const BITS: u8;
 }
@@ -304,13 +320,13 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_tim_driver {
-    ($instance:ident, $base:expr, Bits16, $irq:expr) => {
-        crate::timer_driver::impl_tim_driver!(@impl $instance, $base, 16, $irq);
+    ($instance:ident, $base:expr, Bits16, $lines:tt) => {
+        crate::timer_driver::impl_tim_driver!(@impl $instance, $base, 16, $lines);
     };
-    ($instance:ident, $base:expr, Bits32, $irq:expr) => {
-        crate::timer_driver::impl_tim_driver!(@impl $instance, $base, 32, $irq);
+    ($instance:ident, $base:expr, Bits32, $lines:tt) => {
+        crate::timer_driver::impl_tim_driver!(@impl $instance, $base, 32, $lines);
     };
-    (@impl $instance:ident, $base:expr, $bits:literal, $irq:expr) => {
+    (@impl $instance:ident, $base:expr, $bits:literal, $lines:tt) => {
         impl crate::timer_driver::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::timer::TIM_GP {
@@ -322,7 +338,7 @@ macro_rules! impl_tim_driver {
         }
 
         impl crate::timer_driver::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::timer_driver::Lines = ::consortium_hal::lines_value!(crate::timer_driver::Lines $lines);
             const BITS: u8 = $bits;
         }
     };
@@ -355,8 +371,10 @@ pub fn on_timer_interrupt() {
 pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) {
     const RCC_BASE_NS: *mut () = 0x4420_0000 as *mut ();
     const TIM2_CLOCK_HZ: u32 = 64_000_000;
-    let irq =
-        <crate::peripherals::TIM2 as Instance>::IRQ.expect("TIM2 has no NVIC line on this core");
+    let irq = <crate::peripherals::TIM2 as Instance>::LINES
+        .irq
+        .and_then(|line| line.nvic())
+        .expect("TIM2 has no direct NVIC line on this core");
 
     // SAFETY: `RCC_BASE_NS` is the STM32MP257F non-secure RCC register block;
     // enabling TIM2's kernel/low-power clock is the documented boot handoff for
@@ -372,9 +390,9 @@ pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) {
 
     // SAFETY: `irq` is TIM2's vector from the chip database; the handler
     // forwarding to the time driver is installed by the generated code.
-    unsafe { crate::hal::nvic::set_priority(crate::hal::nvic::Irq(irq), 0x80) };
+    unsafe { crate::hal::nvic::set_priority(irq, 0x80) };
     // SAFETY: see above; enabling the same reserved TIM2 vector.
-    unsafe { crate::hal::nvic::enable(crate::hal::nvic::Irq(irq)) };
+    unsafe { crate::hal::nvic::enable(irq) };
 }
 
 #[cfg(test)]

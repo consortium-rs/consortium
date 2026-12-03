@@ -200,6 +200,18 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an eDMA channel.
+    pub struct Lines {
+        /// The channel's completion line. eDMA4/eDMA5 channels share it with
+        /// the other channel of their pair (`n_n+1`); on i.MX 95/952 eDMA5
+        /// controllers past the first it is an IRQSTEER input.
+        ch,
+        /// The controller's error line, shared by all of its channels.
+        error,
+    }
+}
+
 /// One eDMA channel the [`AnyDmaChannel`] driver can claim.
 ///
 /// Implemented by the generated `<CONTROLLER>_CH<n>` singletons; sealed so the
@@ -211,14 +223,14 @@ pub trait Instance: SealedInstance + PeripheralType {
     const CONTROLLER: DmaController;
     /// Zero-based channel index within the controller.
     const CHANNEL: usize;
-    /// NVIC line this channel raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated channel singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_dma_channel {
-    ($instance:ident, $management:expr, $controller:ident, $channel:expr, $irq:expr) => {
+    ($instance:ident, $management:expr, $controller:ident, $channel:expr, $lines:tt) => {
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -237,7 +249,7 @@ macro_rules! impl_dma_channel {
         impl crate::dma::Instance for crate::peripherals::$instance {
             const CONTROLLER: crate::dma::DmaController = crate::dma::DmaController::$controller;
             const CHANNEL: usize = $channel;
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::dma::Lines = ::consortium_hal::lines_value!(crate::dma::Lines $lines);
         }
 
         crate::dma::impl_dma_channel!(@routing $controller, $instance);

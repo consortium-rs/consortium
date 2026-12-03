@@ -20,7 +20,7 @@
   - [Services and Debugging](content/glossary/services-and-debugging.md)
 - [Maintenance](maintenance/index.md)
   - [Engineering Logs](maintenance/log/index.md)
-    - [MP25 and i.MX 9 Dec 3 (Typed DMA on hardware)](maintenance/log/dec-3-dma.md)
+    - [MP25 and i.MX 9 Dec 3 (DMA and IRQ on hardware)](maintenance/log/dec-3-dma-irq.md)
     - [i.MX 93 Dec 2 (Run Embassy non-secure)](maintenance/log/dec-2-imx93-trustzone.md)
     - [MP25 and i.MX 93 Dec 2 (Hardware checks)](maintenance/log/dec-2-hw-checks.md)
     - [i.MX 95 Nov 7 (Bring up the CM7)](maintenance/log/nov-7-imx95.md)

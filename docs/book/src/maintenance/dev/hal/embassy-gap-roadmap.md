@@ -146,7 +146,7 @@ implementation. The i.MX 95/952 halves of P2.2 and P2.3 wait on P6.1's binding:
 | P2.4 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR                | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF                          | Validation only  | Pad singletons, `PinFor` traits, `assign_pins!`, per-owner lowering                                                                            |
 | P2.5 | Yes; STM32MP2 cut 2 only                                                               | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes              | None                                                                                                                                           |
 | P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                        | None needed                                                                                                      | No               | All of it                                                                                                                                      |
-| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                              | Every NVIC line attributed per peripheral (P2.1); IRQSTEER mapping inferred from the chip dumps, still to verify | No               | Generator lookup fixes, multi-line bindings, IRQSTEER driver                                                                                   |
+| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                              | IRQSTEER register model and a direct eDMA line verified on the FRDM-i.MX95; source → input numbering unconfirmed | Yes (2026-12-03) | Confirm the source numbering on hardware; run the i.MX 93 and STM32MP25 IRQ checks                                                             |
 | P2.8 | Extend per driver; much falls away with P2.6                                           | None needed                                                                                                      | I2C only         | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
 
 Two things to keep in view while implementing. GPIO ownership is per pin on STM32MP2
@@ -305,7 +305,7 @@ not Phase 2.
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
       i.MX 9 has only LPTMR/TPM/ADC). Removes the raw `tx_request: u8` from MP2 I2C DMA.
       _Status (2026-12-03):_ done, and verified on all three boards
-      ([Dec 3 log](../../log/dec-3-dma.md)), which also found and fixed wrong STM32MP2
+      ([Dec 3 log](../../log/dec-3-dma-irq.md)), which also found and fixed wrong STM32MP2
       PAC DMA channel offsets. As in Embassy, the traits are channel-side
       (`impl i2c::TxDma<I2C1> for <channel>`), declared by each driver module and
       implemented only in the generated `peripherals/<chip>.rs`. i.MX eDMA3 routing is
@@ -337,6 +337,22 @@ not Phase 2.
       i.MX 95 DMA4/DMA5 and i.MX 93 DMA4 channels currently get `None`, as does i.MX 93
       ADC1), and include the [IRQSTEER driver](#imx-95952-irqsteer) so steered i.MX 95/952
       sources get lines too.
+      _Status (2026-12-03):_ implemented, one hardware question open
+      ([Dec 3 log](../../log/dec-3-dma-irq.md#imx-95-interrupt-lines-and-irqsteer-p27)).
+      Each driver's `Instance::IRQ` is now `const LINES: Lines`, a struct with one
+      `Option<consortium_hal::line::Line>` per signal the block raises (FlexCAN `irq`/
+      `error`, RGPIO `int0`/`int1`, eDMA `ch`/`error`, STM32MP2 TIM `irq`/`up`/`cc`/`brk`/
+      `trg_com`, FDCAN `it0`/`it1`, …). A `Line` is `Nvic(n)` or
+      `Steered { input, output, line }`. `gen_peripherals.py` fills every field from the
+      chip dump's `irqs` records through per-binding signal tables and fails on a signal
+      no table maps, and `just pac-test` checks each generated line against the dump.
+      The paired eDMA lines resolve (i.MX 95 EDMA5_2 channels are direct, lines 128–159),
+      and LPSPI9 on i.MX 952 is steered rather than the bogus NVIC 954. Steered lines are
+      refused by `consortium-cfg` lowering until P2.8 generates IRQSTEER vectors, and
+      the time driver still takes TIM2/LPIT1's direct line only. On the FRDM-i.MX95 the
+      generated direct line of `EDMA5_2_CH2` fired, and forcing two inputs on each of the
+      10 IRQSTEER outputs reached exactly that output's vector. MSGINTR1 (source 246) did
+      not arrive as input 6, so the `source - 240` numbering is still unconfirmed.
 - [ ] **P2.8 `consortium-cfg` vectors for every driver.** `components/peripheral.rs`
       generates `#[interrupt]` forwarders and NVIC enables only for I2C. Extend to UART
       (plain vs buffered), SPI, CAN, I3C, DMA channels, LPTIM, ADC. Much of this falls
@@ -479,9 +495,10 @@ STM32MP2 silicon cut does change DMA request numbers, but only cut 2 is supporte
 
 **Reading list, by impact.**
 
-1. i.MX 95 CM7 IRQSTEER routing — blocks P2.6/P2.7. Driver requirements surveyed in
+1. i.MX 95 CM7 IRQSTEER routing. Driver requirements surveyed in
    [i.MX 95/952 IRQSTEER](#imx-95952-irqsteer). Decided on 2026-12-01: the driver is part
-   of P2.7.
+   of P2.7. Register model confirmed on hardware on 2026-12-03; which input each source
+   drives is still open.
 2. ~~STM32MP2 silicon cut identification.~~ Decided on 2026-12-02: cut 2 only, and
    `init()` refuses cut 1 (see [STM32MP2 silicon cuts](#stm32mp2-silicon-cuts)).
 3. ~~STM32MP2 RCC/RIF read access from the M33.~~ Decided on 2026-11-30 (see
@@ -566,9 +583,16 @@ steered _sources_ from 240.
 | i.MX 952 | `irqsteer_mimx952`: 24 words (768 inputs), `CHn_SET` at `0x64`              | 12 → 224–235        | 113 (240–954)   | The above plus LPSPI9, GPT2–5, SAI6, XSPI1, ISI, CSI1/2, ASRC1/2, CCM, TRDC*MGR*\_, ERM\_\_, NOC\_\*, MU_C2–9/MU_D1–2, V2X |
 
 Both chips work out to 64 inputs per output, so source _n_ is input `n - 240` on output
-`(n - 240) / 64`. That is consistent with every number above, but it is inferred:
-confirm it against the TRM or MCUX `fsl_irqsteer`. So does the register order — Linux's
-`irq-imx-irqsteer` indexes the mask words from the top (`reg_num - irq / 32 - 1`).
+`(n - 240) / 64`. That is consistent with every number above, but it is inferred.
+Linux's `irq-imx-irqsteer` indexes the mask words from the top (`reg_num - irq / 32 - 1`).
+
+_Hardware (2026-12-03, FRDM-i.MX95 under `mx95frdmrpmsg.cfg`):_ the register model is
+confirmed. Forcing inputs through `CHn_SET` showed the mask, `SET` and status words
+indexed from the top, output _m_ serving inputs `64m..64m+63`, and `MINTDIS` bit _m_
+gating output _m_, on all 10 outputs. The source numbering is not: a message written to
+MSGINTR1 (source 246) stayed pending at MSGINTR1, but input 6 never asserted. The next
+check unmasks every input and reports which assert after the write
+([Dec 3 log](../../log/dec-3-dma-irq.md#imx-95-interrupt-lines-and-irqsteer-p27)).
 
 **Driver work.**
 
@@ -580,20 +604,23 @@ confirm it against the TRM or MCUX `fsl_irqsteer`. So does the register order �
    set bit. Sources are level-sensitive and IRQSTEER latches nothing, so nothing is
    acknowledged at IRQSTEER; each peripheral's own `on_interrupt` clears its source, as
    it does today.
-3. **A steered line type.** `Instance::IRQ` becomes something like
-   `Line::Nvic(u16) | Line::Steered { input: u16, output: u8 }`, computed by
-   `gen_peripherals.py` (P2.7). P2.6's binding then knows whether to enable a CM7 line or
-   an IRQSTEER input plus its output.
+3. **A steered line type.** Done (P2.7): `consortium_hal::line::Line` is
+   `Nvic(u16)` or `Steered { input, output, line }`, computed by `gen_peripherals.py`
+   and carried in each driver's `Instance::LINES`. P2.6's binding then knows whether to
+   enable a CM7 line or an IRQSTEER input plus its output.
 4. **Generated vectors.** `consortium-cfg` emits `#[interrupt] fn IRQSTEER_<m>()` only for
    outputs serving a manifest-owned peripheral, dispatching statically to those
    peripherals' `on_interrupt::<T>()` (P2.8). That is no runtime table, and the same
    rule as today's generated vectors.
 5. **Ownership.** The System Manager must grant the M7 the IRQSTEER block and keep its
    clock on. Through the [access-control IR](pin-assignment.md#access-control-ir), that is
-   one more SM-config resource. Whether the stock FRDM config already grants it is
-   unknown.
-6. **Tests.** Fake-MMIO tests for index/word/output mapping and dispatch, as for the
-   bells, then one hardware run with a steered source (a DMA5_3 channel on i.MX 95).
+   one more SM-config resource. The stock `mx95frdm.cfg` makes the M7's LM its owner
+   (`IRQSTEER_M7 OWNER`), and the M7 reached it under `mx95frdmrpmsg.cfg` on
+   2026-12-03.
+6. **Tests.** Fake-MMIO tests for index/word/output mapping, as for the bells, are in
+   `irqsteer.rs`. On hardware, forced inputs pass on every output; a real steered
+   source is still to arrive (MSGINTR1 did not, and the RPMsg SM config grants the M7
+   no DMA5_3 channel).
 
 **Size.** About one PR for the HAL module and tests, plus the steered-line type in the
 generator (shared with P2.7) and the vectors in `consortium-cfg` (shared with P2.8).

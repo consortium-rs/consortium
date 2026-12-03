@@ -88,20 +88,28 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of a TPM instance.
+    pub struct Lines {
+        /// This instance's interrupt line.
+        irq,
+    }
+}
+
 /// A TPM the [`Timer`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_tpm {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -115,7 +123,8 @@ macro_rules! impl_tpm {
         }
 
         impl crate::timer::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::timer::Lines =
+                ::consortium_hal::lines_value!(crate::timer::Lines $lines);
         }
     };
 }

@@ -8,8 +8,10 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
     singleton type per peripheral the core can reach, plus the `Peripherals`
     struct that owns them, and
   * one `impl_<driver>!` invocation per driver-supported instance, binding that
-    singleton to its MMIO base and NVIC line. Each driver module defines the
-    macro, so the generated file carries data only -- never driver logic.
+    singleton to its MMIO base and to every interrupt line it raises, as a
+    `{ field: Line::..., }` list the driver's `Lines` struct is built from.
+    Each driver module defines the macro, so the generated file carries data
+    only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
@@ -54,12 +56,18 @@ class Binding:
     feature: str
     #: Dump block kinds (the part of `block` before the `/`) this driver claims.
     blocks: tuple[str, ...]
-    #: Interrupt-name suffixes to try, in order, when the peripheral's own name
-    #: is not itself an interrupt name. `""` means "the bare peripheral name".
-    irq_suffixes: tuple[str, ...] = ("",)
+    #: Interrupt signal (the dump `irqs` record's `signal`; `None` for the line
+    #: named after the peripheral alone) to the driver's `Lines` field. A bound
+    #: peripheral raising a signal neither mapped here nor in `skip_lines`
+    #: fails the run, so a new line is never dropped silently.
+    lines: dict[str | None, str] = field(default_factory=lambda: {None: "irq"})
+    #: Signals with no field yet, skipped on purpose.
+    skip_lines: tuple[str | None, ...] = ()
     #: Expand each matched peripheral into one binding per channel, keyed by
     #: block kind to `(controller class, channel count)`. The class is passed as
-    #: a macro argument when non-empty; the channel index always is.
+    #: a macro argument when non-empty; the channel index always is. A channel
+    #: signal (`7`, or a pair `6_7`) becomes that channel's `ch` line; `lines`
+    #: maps the controller-wide rest (`ERROR`).
     channels: dict[str, tuple[str, int]] = field(default_factory=dict)
     #: Extra per-instance argument, looked up by peripheral name and falling
     #: back to `variant_default`. Used for facts the dump does not carry, such
@@ -104,6 +112,23 @@ class DmaTable:
 
 
 @dataclass(frozen=True)
+class Steer:
+    """How a core's IRQSTEER combiner numbers its steered sources.
+
+    MCUX numbers a steered source `base + input`, past the core's last NVIC
+    line, and the IRQSTEER peripheral's own dump lines are its outputs. Each
+    output serves 64 inputs: Linux's `irq-imx-irqsteer.c` sizes one output per
+    64 interrupts for the same IP. That source `base` is input 0 is inferred
+    from the numbering and checked on hardware (FRDM-i.MX95, P2.7).
+    """
+
+    #: First steered source number.
+    base: int
+    #: Inputs per IRQSTEER output.
+    per_output: int = 64
+
+
+@dataclass(frozen=True)
 class Target:
     #: Chip-dump stem under `database/chip/`.
     chip: str
@@ -115,6 +140,8 @@ class Target:
     signal: str = ""
     #: DMA request lowering, when the family has one.
     dma: DmaTable | None = None
+    #: IRQSTEER source numbering, on cores that have one.
+    steer: Steer | None = None
 
 
 # eDMA channels are the unit of ownership, but the i.MX9 dumps list only the
@@ -128,18 +155,46 @@ IMX9_DMA_CHANNELS = {
 }
 
 IMX9_BINDINGS = (
-    Binding("crate::adc::impl_adc", "adc", ("adc",), ("", "_EOC")),
-    Binding("crate::can::impl_can", "can", ("can",)),
+    Binding(
+        "crate::adc::impl_adc",
+        "adc",
+        ("adc",),
+        lines={"EOC": "eoc", "WD": "wd", "ER": "er"},
+    ),
+    Binding(
+        "crate::can::impl_can", "can", ("can",), lines={None: "irq", "ERROR": "error"}
+    ),
     Binding(
         "crate::dma::impl_dma_channel",
         "dma",
         ("dma", "dma4", "dma5"),
-        ("_0",),
+        lines={"ERROR": "error"},
         channels=IMX9_DMA_CHANNELS,
     ),
-    Binding("crate::gpio::impl_gpio", "gpio", ("rgpio",), ("_0",)),
+    # RGPIO raises two lines per port, each fed by the pins whose `ICR.IRQS`
+    # selects it.
+    Binding(
+        "crate::gpio::impl_gpio", "gpio", ("rgpio",), lines={"0": "int0", "1": "int1"}
+    ),
     Binding("crate::i2c::impl_i2c", "i2c", ("lpi2c",)),
-    Binding("crate::i3c::impl_i3c", "i3c", ("i3c",)),
+    # The CM7's interrupt combiner (i.MX 95/952). Its outputs are its own
+    # lines, but every steered `Line` already carries its output's NVIC line,
+    # so the binding takes only the base.
+    Binding(
+        "crate::irqsteer::impl_irqsteer",
+        "irqsteer",
+        ("irqsteer",),
+        lines={},
+        skip_lines=tuple(str(output) for output in range(12)),
+    ),
+    # i.MX 93 and 952 add a wake-up line, under two names for one signal
+    # ("wakeup irq after double sync" in both).
+    Binding(
+        "crate::i3c::impl_i3c",
+        "i3c",
+        ("i3c",),
+        lines={None: "irq", "WAKEUP": "wakeup", "RAW_IRQ_GLUE": "wakeup"},
+    ),
     Binding("crate::lptmr::impl_lptmr", "timer", ("lptmr",)),
     Binding("crate::spi::impl_spi", "spi", ("lpspi",)),
     Binding("crate::timer::impl_tpm", "timer", ("tpm",)),
@@ -202,12 +257,28 @@ IMX95_DMA = DmaTable(
 
 STM32MP2_TIM_WIDTHS = {"TIM2": "Bits32", "TIM5": "Bits32"}
 
+# A general-purpose timer raises one global line. The advanced timers
+# (TIM1/8/20) split it four ways: break, update, trigger/commutation and
+# capture/compare.
+STM32MP2_TIM_LINES = {
+    None: "irq",
+    "UP": "up",
+    "CC": "cc",
+    "BRK": "brk",
+    "TRG_COM": "trg_com",
+}
+
 STM32MP2_BINDINGS = (
     Binding("crate::adc::impl_adc", "adc", ("adc",)),
-    Binding("crate::can::impl_can", "can", ("fdcan",), ("_IT0",)),
+    Binding(
+        "crate::can::impl_can", "can", ("fdcan",), lines={"IT0": "it0", "IT1": "it1"}
+    ),
     # STM32MP2 dumps list every HPDMA/LPDMA channel as its own peripheral at
-    # its own page, so no synthesis is needed and the IRQ name matches exactly.
-    Binding("crate::dma::impl_dma_channel", "dma", ("dma_channel",)),
+    # its own page, so no synthesis is needed and each has its own line.
+    Binding(
+        "crate::dma::impl_dma_channel", "dma", ("dma_channel",), lines={None: "ch"}
+    ),
+    # GPIO edges reach the core through EXTI, not the port (P3.2).
     Binding("crate::gpio::impl_gpio", "gpio", ("gpio",)),
     Binding("crate::i2c::impl_i2c", "i2c", ("i2c",)),
     Binding("crate::i3c::impl_i3c", "i3c", ("i3c",)),
@@ -218,7 +289,7 @@ STM32MP2_BINDINGS = (
         "crate::timer::impl_tim",
         "timer",
         ("tim",),
-        ("", "_UP"),
+        lines=STM32MP2_TIM_LINES,
         variants=STM32MP2_TIM_WIDTHS,
         variant_default="Bits16",
     ),
@@ -231,13 +302,20 @@ STM32MP2_BINDINGS = (
         "crate::timer_driver::impl_tim_driver",
         "time-driver-gp-tim",
         ("tim",),
-        ("", "_UP"),
+        lines=STM32MP2_TIM_LINES,
         variants=STM32MP2_TIM_WIDTHS,
         variant_default="Bits16",
         only=("TIM2", "TIM3", "TIM4", "TIM5", "TIM12", "TIM15"),
     ),
     Binding("crate::uart::impl_uart", "uart", ("usart",)),
-    Binding("crate::watchdog::impl_watchdog", "watchdog", ("iwdg",)),
+    # The IWDG early-wakeup line, and the reset-request line some instances
+    # also raise toward this core.
+    Binding(
+        "crate::watchdog::impl_watchdog",
+        "watchdog",
+        ("iwdg",),
+        lines={None: "irq", "RST": "rst"},
+    ),
 )
 
 
@@ -289,6 +367,7 @@ TARGETS = (
         IMX9_BINDINGS,
         "mimx95",
         IMX95_DMA,
+        Steer(base=240),
     ),
     Target(
         "mimx93_cm33",
@@ -306,6 +385,7 @@ TARGETS = (
         IMX9_BINDINGS,
         "mimx952",
         IMX95_DMA,
+        Steer(base=240),
     ),
     Target(
         "stm32mp25_cm33",
@@ -340,19 +420,85 @@ def hex_literal(address: str) -> str:
     return f"0x{value >> 16:04x}_{value & 0xFFFF:04x}"
 
 
-def resolve_irq(
-    name: str, irqs: dict[str, int], suffixes: tuple[str, ...]
-) -> int | None:
-    """First interrupt number matching `name` + one of `suffixes`, if any."""
-    for suffix in suffixes:
-        number = irqs.get(f"{name}{suffix}")
-        if number is not None:
-            return number
-    return None
+class Lines:
+    """Renders a chip's interrupt numbers as `Line` expressions."""
+
+    def __init__(self, chip: dict, steer: Steer | None) -> None:
+        self.numbers = {irq["name"]: irq["value"] for irq in chip["irqs"]}
+        self.steer = steer
+        self.outputs: dict[int, int] = {}
+        if steer is None:
+            return
+        steerer = [
+            p for p in chip["peripherals"] if p["block"].split("/")[0] == "irqsteer"
+        ]
+        if len(steerer) != 1:
+            raise SystemExit(f"{chip['name']}: want one IRQSTEER, found {len(steerer)}")
+        for line in steerer[0].get("irqs", []):
+            self.outputs[int(line["signal"])] = self.numbers[line["name"]]
+        if sorted(self.outputs) != list(range(len(self.outputs))):
+            raise SystemExit(f"{chip['name']}: IRQSTEER outputs {sorted(self.outputs)}")
+
+    def render(self, name: str) -> str:
+        """The `Line` expression for interrupt `name`."""
+        number = self.numbers[name]
+        if self.steer is None or number < self.steer.base:
+            return f"Line::Nvic({number})"
+        source = number - self.steer.base
+        output = source // self.steer.per_output
+        if output not in self.outputs:
+            raise SystemExit(f"{name}: steered source {number} has no IRQSTEER output")
+        return f"Line::steered({source}, {output}, {self.outputs[output]})"
 
 
-def irq_argument(number: int | None) -> str:
-    return "None" if number is None else f"Some({number})"
+def line_list(fields: dict[str, str]) -> str:
+    """A `{ field: line, ... }` macro argument, in field order of first use."""
+    if not fields:
+        return "{}"
+    return "{ " + ", ".join(f"{k}: {v}" for k, v in fields.items()) + " }"
+
+
+def channel_span(signal: str) -> range | None:
+    """Channels a DMA line serves: `7` serves 7, `6_7` serves 6 and 7."""
+    parts = signal.split("_")
+    if not all(part.isdigit() for part in parts) or len(parts) > 2:
+        return None
+    first, last = int(parts[0]), int(parts[-1])
+    return range(first, last + 1)
+
+
+def peripheral_lines(
+    peripheral: dict, binding: Binding, lines: Lines, channelled: bool
+) -> tuple[dict[str, str], dict[int, str]]:
+    """A bound peripheral's lines: fields by name, and channel lines by index.
+
+    Raises on a signal the binding neither maps nor skips, on two lines for one
+    field, and on a channel served by two lines.
+    """
+    fields: dict[str, str] = {}
+    channel_lines: dict[int, str] = {}
+    where = f"{peripheral['name']} ({binding.macro})"
+    for record in peripheral.get("irqs", []):
+        signal, name = record["signal"], record["name"]
+        span = channel_span(signal) if channelled and signal is not None else None
+        if span is not None:
+            for channel in span:
+                if channel in channel_lines:
+                    raise SystemExit(f"{where}: channel {channel} has two lines")
+                channel_lines[channel] = lines.render(name)
+            continue
+        if signal in binding.skip_lines:
+            continue
+        if signal not in binding.lines:
+            raise SystemExit(
+                f"{where}: no `Lines` field for interrupt signal {signal!r} "
+                f"({name}); map or skip it in the binding"
+            )
+        key = binding.lines[signal]
+        if key in fields:
+            raise SystemExit(f"{where}: two lines for field `{key}`")
+        fields[key] = lines.render(name)
+    return fields, channel_lines
 
 
 def singleton_names(peripherals: list[dict], target: Target) -> list[str]:
@@ -426,7 +572,7 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     family = chip["family"]
     core = chip["core"]
     peripherals = sorted(chip["peripherals"], key=lambda p: p["name"])
-    irqs = {irq["name"]: irq["value"] for irq in chip["irqs"]}
+    lines_of = Lines(chip, target.steer)
 
     out: list[str] = []
     out.append("// Generated by scripts/pac/gen_peripherals.py -- do not edit by hand.")
@@ -454,31 +600,44 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
             if binding.only and name not in binding.only:
                 continue
             base = hex_literal(peripheral["base_address"])
-            irq = resolve_irq(name, irqs, binding.irq_suffixes)
+            channelled = kind in binding.channels
+            fields, channel_lines = peripheral_lines(
+                peripheral, binding, lines_of, channelled
+            )
 
-            if kind in binding.channels:
+            if channelled:
                 controller, count = binding.channels[kind]
+                extra = sorted(set(channel_lines) - set(range(count)))
+                if extra:
+                    raise SystemExit(f"{name}: lines for missing channels {extra}")
                 for channel in range(count):
                     arguments = [f"{name}_CH{channel}", base]
                     if controller:
                         arguments.append(controller)
                     arguments.append(str(channel))
-                    # Channel vectors are consecutive from channel 0's.
-                    arguments.append(
-                        irq_argument(None if irq is None else irq + channel)
+                    # A channel's own (or pair's) line first, then the
+                    # controller-wide ones.
+                    own = (
+                        {"ch": channel_lines[channel]}
+                        if channel in channel_lines
+                        else {}
                     )
+                    arguments.append(line_list(own | fields))
                     lines.append(f"{binding.macro}!({', '.join(arguments)});")
                 continue
 
             arguments = [name, base]
             if binding.variant_default:
                 arguments.append(binding.variants.get(name, binding.variant_default))
-            arguments.append(irq_argument(irq))
+            arguments.append(line_list(fields))
             lines.append(f"{binding.macro}!({', '.join(arguments)});")
         if not lines:
             continue
         out.append(f'#[cfg(feature = "{binding.feature}")]')
         out.append("mod " + binding.macro.split("::")[1] + "_bindings {")
+        if any("Line::" in line for line in lines):
+            out.append("    use ::consortium_hal::line::Line;")
+            out.append("")
         out.extend(f"    {line}" for line in lines)
         out.append("}")
         out.append("")

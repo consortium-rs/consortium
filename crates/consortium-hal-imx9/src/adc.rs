@@ -73,20 +73,32 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an ADC instance.
+    pub struct Lines {
+        /// End of conversion (`ADC_EOC`).
+        eoc,
+        /// Analog watchdog (`ADC_WD`).
+        wd,
+        /// Error (`ADC_ER`).
+        er,
+    }
+}
+
 /// An ADC instance the [`Adc`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// End-of-conversion NVIC line, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_adc {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::adc::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -100,7 +112,8 @@ macro_rules! impl_adc {
         }
 
         impl crate::adc::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::adc::Lines =
+                ::consortium_hal::lines_value!(crate::adc::Lines $lines);
         }
     };
 }

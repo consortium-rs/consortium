@@ -7,8 +7,11 @@
 # usual IPC bring-up continues. Build with
 # `csti build --manifest Consortium.dma.toml --dist dist-dma`.
 #
-# LPUART3 uses internal loopback. EDMA5_2 channel 2 carries TX request 17,
-# and the firmware polls completion. The System Manager's RPMsg config
+# LPUART3 uses internal loopback. EDMA5_2 channel 2 carries TX request 17;
+# the firmware polls completion and counts the channel's interrupt. The same
+# build runs `mcu/src/irq_check.rs` (P2.7), which forces every IRQSTEER output
+# and raises MSGINTR1, logging `HWCHK-IRQ` lines; that needs the SM to grant
+# the M7 IRQSTEER and MSGINTR1. The System Manager's RPMsg config
 # grants these resources to the M7 and must leave their clocks enabled.
 
 # melt-pot on i.MX95: CA55 Linux application + CM7 real-time firmware.

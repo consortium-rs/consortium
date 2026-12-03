@@ -366,20 +366,28 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an LPIT instance.
+    pub struct Lines {
+        /// This instance's interrupt line.
+        irq,
+    }
+}
+
 /// An LPIT instance that can back the Embassy time driver.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_lpit {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::timer_driver::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lpit::LPIT {
@@ -393,7 +401,8 @@ macro_rules! impl_lpit {
         }
 
         impl crate::timer_driver::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::timer_driver::Lines =
+                ::consortium_hal::lines_value!(crate::timer_driver::Lines $lines);
         }
     };
 }
@@ -459,16 +468,18 @@ pub const LPIT1_RATE: Rate = Rate::ratio(400_000_000, 3);
 /// Panics if the instance has no NVIC line on this core, or if the tick rate
 /// and [`LPIT1_RATE`] do not reduce to a 32-bit ratio.
 pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
-    let irq =
-        <crate::peripherals::LPIT1 as Instance>::IRQ.expect("LPIT1 has no NVIC line on this core");
+    let irq = <crate::peripherals::LPIT1 as Instance>::LINES
+        .irq
+        .and_then(|line| line.nvic())
+        .expect("LPIT1 has no direct NVIC line on this core");
 
     init_timer(lpit1, LPIT1_RATE);
 
     // SAFETY: `irq` is LPIT1's vector from the chip database; the handler
     // forwarding to the time driver is installed by the generated code.
-    unsafe { crate::hal::nvic::set_priority(crate::hal::nvic::Irq(irq), 0x80) };
+    unsafe { crate::hal::nvic::set_priority(irq, 0x80) };
     // SAFETY: see above; enabling the same reserved LPIT1 vector.
-    unsafe { crate::hal::nvic::enable(crate::hal::nvic::Irq(irq)) };
+    unsafe { crate::hal::nvic::enable(irq) };
 }
 
 #[cfg(test)]

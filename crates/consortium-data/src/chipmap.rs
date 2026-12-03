@@ -45,9 +45,17 @@ struct Embedded {
     /// must not spell `Interrupt::<name>` for any other core, because the
     /// variant exists but carries the covered core's number.
     pac: bool,
+    /// The first IRQSTEER source number, on a core whose sources past its NVIC
+    /// lines reach it through IRQSTEER (the i.MX 95/952 CM7). MCUX numbers a
+    /// steered source `base + input`.
+    steer_base: Option<u16>,
     /// The raw JSON dump.
     json: &'static str,
 }
+
+/// Inputs per IRQSTEER output, as Linux's `irq-imx-irqsteer.c` sizes them for
+/// the same IP. `scripts/pac/gen_peripherals.py` uses the same figure.
+const INPUTS_PER_OUTPUT: u16 = 64;
 
 /// All bundled per-core chip dumps.
 ///
@@ -58,6 +66,7 @@ const CHIPS: &[Embedded] = &[
         family: "stm32mp25",
         core: "cm33",
         pac: true,
+        steer_base: None,
         json: include_str!("../database/chip/stm32mp25_cm33.json"),
     },
     Embedded {
@@ -66,6 +75,7 @@ const CHIPS: &[Embedded] = &[
         // The CM0+ has its own, differently numbered NVIC table, and the PAC
         // ships the CM33 one.
         pac: false,
+        steer_base: None,
         json: include_str!("../database/chip/stm32mp25_cm0p.json"),
     },
     Embedded {
@@ -74,30 +84,35 @@ const CHIPS: &[Embedded] = &[
         // `stm32mp23x` selects the PAC's `stm32mp257` table, whose CM33 lines
         // are numbered identically.
         pac: true,
+        steer_base: None,
         json: include_str!("../database/chip/stm32mp23_cm33.json"),
     },
     Embedded {
         family: "stm32mp21",
         core: "cm33",
         pac: true,
+        steer_base: None,
         json: include_str!("../database/chip/stm32mp21_cm33.json"),
     },
     Embedded {
         family: "mimx952",
         core: "cm7",
         pac: true,
+        steer_base: Some(240),
         json: include_str!("../database/chip/mimx952_cm7.json"),
     },
     Embedded {
         family: "mimx95",
         core: "cm7",
         pac: true,
+        steer_base: Some(240),
         json: include_str!("../database/chip/mimx95_cm7.json"),
     },
     Embedded {
         family: "mimx93",
         core: "cm33",
         pac: true,
+        steer_base: None,
         json: include_str!("../database/chip/mimx93_cm33.json"),
     },
 ];
@@ -230,6 +245,27 @@ pub struct IrqEntry {
     pub name: String,
 }
 
+/// How a steered source reaches the core through IRQSTEER: the
+/// `consortium_hal::line::Steered` a generated driver binding carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Steering {
+    /// Input index within the IRQSTEER block.
+    pub input: u16,
+    /// IRQSTEER output the input is grouped under.
+    pub output: u8,
+    /// The NVIC line that output drives.
+    pub line: u16,
+}
+
+/// A core's IRQSTEER source numbering.
+#[derive(Debug, Clone)]
+struct Steer {
+    /// First steered source number.
+    base: u16,
+    /// NVIC line of each output, by output index.
+    outputs: Vec<u16>,
+}
+
 /// A single core's peripheral and interrupt map.
 #[derive(Debug, Clone)]
 pub struct ChipMap {
@@ -239,6 +275,8 @@ pub struct ChipMap {
     irqs: HashMap<String, IrqEntry>,
     /// Whether the chip PAC's `Interrupt` enum describes *this* core.
     pac_interrupts: bool,
+    /// IRQSTEER numbering, on a core that has one.
+    steer: Option<Steer>,
 }
 
 impl ChipMap {
@@ -289,6 +327,26 @@ impl ChipMap {
     /// the variant there would enable the wrong vector.
     pub fn has_pac_interrupts(&self) -> bool {
         self.pac_interrupts
+    }
+
+    /// How `irq` reaches this core through IRQSTEER, or `None` when it is an
+    /// NVIC line of its own.
+    ///
+    /// A steered source is not a vector of the core: enabling its number at the
+    /// NVIC enables nothing (or another line), and its handler runs from its
+    /// output's vector. Code generation must route it through IRQSTEER or
+    /// refuse it.
+    pub fn steering(&self, irq: &IrqEntry) -> Option<Steering> {
+        let steer = self.steer.as_ref()?;
+        let input = irq.number.checked_sub(steer.base)?;
+        let output = input / INPUTS_PER_OUTPUT;
+        // `load` checked every steered line of the map against the outputs.
+        let line = *steer.outputs.get(usize::from(output))?;
+        Some(Steering {
+            input,
+            output: u8::try_from(output).ok()?,
+            line,
+        })
     }
 }
 
@@ -374,11 +432,56 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
         );
     }
 
+    let steer = entry
+        .steer_base
+        .map(|base| steer_outputs(&peripherals, &irqs, base))
+        .transpose()
+        .map_err(|detail| DataError::ChipMapParse {
+            chip: chip.to_string(),
+            core: core.to_string(),
+            detail,
+        })?;
+
     Ok(ChipMap {
         peripherals,
         irqs,
         pac_interrupts: entry.pac,
+        steer,
     })
+}
+
+/// The IRQSTEER outputs of a map whose sources from `base` on are steered,
+/// from the IRQSTEER peripheral's own lines (signal `m` is output `m`).
+///
+/// Fails when the map has no single IRQSTEER, when its outputs are not
+/// numbered `0..n`, or when a steered line falls past the last output.
+fn steer_outputs(
+    peripherals: &HashMap<String, PeripheralEntry>,
+    irqs: &HashMap<String, IrqEntry>,
+    base: u16,
+) -> Result<Steer, String> {
+    let mut blocks = peripherals.values().filter(|p| p.kind() == "irqsteer");
+    let (Some(block), None) = (blocks.next(), blocks.next()) else {
+        return Err("a steered core needs exactly one IRQSTEER".into());
+    };
+    let mut outputs = Vec::with_capacity(block.irqs.len());
+    for line in &block.irqs {
+        let index = line.signal.as_deref().and_then(|s| s.parse::<usize>().ok());
+        if index != Some(outputs.len()) {
+            return Err(format!("IRQSTEER output {:?} out of order", line.signal));
+        }
+        outputs.push(line.irq.number);
+    }
+    let reach = base + INPUTS_PER_OUTPUT * outputs.len() as u16;
+    if let Some(past) = irqs.values().find(|irq| irq.number >= reach) {
+        return Err(format!(
+            "steered source {} ({}) is past IRQSTEER's {} outputs",
+            past.name,
+            past.number,
+            outputs.len()
+        ));
+    }
+    Ok(Steer { base, outputs })
 }
 
 /// Parse a `0x`-prefixed (or bare) hexadecimal address.
@@ -394,6 +497,60 @@ fn parse_hex(value: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// i.MX 95's MSGINTR1 (source 246) is input 6 of output 0, NVIC line 224;
+    /// its eDMA5_3 channels sit on later outputs.
+    #[test]
+    fn imx95_steered_sources_resolve_to_their_output() {
+        let map = load("imx95", "cm7").unwrap();
+        let msgintr1 = map.irq("MSGINTR1").unwrap();
+        assert_eq!(
+            map.steering(msgintr1),
+            Some(Steering {
+                input: 6,
+                output: 0,
+                line: 224
+            })
+        );
+        let ch0 = map.irq("DMA5_3_0_1").unwrap();
+        assert_eq!(
+            map.steering(ch0),
+            Some(Steering {
+                input: 122,
+                output: 1,
+                line: 225
+            })
+        );
+        // Direct lines, IRQSTEER's own outputs included, are not steered.
+        for name in ["LPI2C1", "MU7_B", "DMA5_2_0_1", "IRQSTEER_0"] {
+            assert_eq!(map.steering(map.irq(name).unwrap()), None, "{name}");
+        }
+    }
+
+    /// On i.MX 952 an ordinary peripheral is reachable only through IRQSTEER.
+    #[test]
+    fn imx952_lpspi9_is_steered_through_the_last_output() {
+        let map = load("imx952", "cm7").unwrap();
+        let lpspi9 = &map.peripheral("LPSPI9").unwrap().irqs[0].irq;
+        assert_eq!(
+            map.steering(lpspi9),
+            Some(Steering {
+                input: 714,
+                output: 11,
+                line: 235
+            })
+        );
+    }
+
+    /// STM32MP25's CM33 has NVIC lines past 240 of its own; nothing is steered.
+    #[test]
+    fn cores_without_irqsteer_steer_nothing() {
+        let map = load("stm32mp257fak3", "cm33").unwrap();
+        let high = map.irq_by_number(260).expect("an NVIC line past 240");
+        assert_eq!(map.steering(high), None);
+        let map = load("imx93", "cm33").unwrap();
+        assert_eq!(map.steering(map.irq("LPI2C1").unwrap()), None);
+    }
 
     #[test]
     fn resolves_imx95_cm7_lpi2c_and_irq() {

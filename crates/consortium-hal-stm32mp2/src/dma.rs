@@ -236,20 +236,28 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static DmaState;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an HPDMA/LPDMA channel.
+    pub struct Lines {
+        /// The channel's own line.
+        ch,
+    }
+}
+
 /// One HPDMA/LPDMA channel the [`AnyDmaChannel`] driver can claim.
 ///
 /// Implemented by the generated per-channel singletons; sealed so the channel
 /// page stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this channel raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated channel singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_dma_channel {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::dma_channel::DMA_Channel {
@@ -269,7 +277,8 @@ macro_rules! impl_dma_channel {
         }
 
         impl crate::dma::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::dma::Lines =
+                ::consortium_hal::lines_value!(crate::dma::Lines $lines);
         }
     };
 }

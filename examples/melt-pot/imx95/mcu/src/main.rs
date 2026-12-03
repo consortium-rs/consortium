@@ -128,6 +128,8 @@ include!("consortium.gen.rs");
 #[cfg(dma_check)]
 mod dma_check;
 mod hil;
+#[cfg(dma_check)]
+mod irq_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -136,6 +138,10 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.LPUART3).await;
+    // P2.7 IRQSTEER check, in the same build. After the DMA check, so a
+    // System Manager that denies the M7 IRQSTEER still leaves its result.
+    #[cfg(dma_check)]
+    irq_check::run().await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

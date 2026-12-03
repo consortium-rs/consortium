@@ -60,7 +60,9 @@
 //! generated `init()` unless `[profile] time_driver = false`.
 //!
 //! The [`nvic`] module adds interrupt masking for lines known only at runtime, which
-//! typed PAC `Interrupt` enums cannot express. The [`timeout`] module bounds the
+//! typed PAC `Interrupt` enums cannot express. The [`line`] module says how a source
+//! reaches the core: its own NVIC line, or an IRQSTEER input on the i.MX 95/952 CM7.
+//! The [`timeout`] module bounds the
 //! drivers' blocking status polls so a stuck bus surfaces as an error.
 //!
 //! # `Peri` and `PeripheralType`
@@ -71,6 +73,7 @@
 //!
 //! `no_std`, no features.
 
+pub mod line;
 pub mod nvic;
 pub mod timeout;
 

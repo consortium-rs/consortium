@@ -73,12 +73,35 @@ read the cores' TCM. Each board also needs some setup:
 
 - **i.MX 93:** the secure stage adds TRDC grants for eDMA3 and TPM1.
 - **i.MX 95:** NXP's FRDM RPMsg System Manager configuration grants LPUART3 and eDMA2
-  channel 2 to the M7. The check logs LPUART3's `VERID` before configuring the UART.
+  channel 2 to the M7, and (shown on 2026-12-03) IRQSTEER and MSGINTR1. The check logs
+  LPUART3's `VERID` before configuring the UART.
 - **STM32MP25:** RIF must assign TIM3 and HPDMA3 channels 0/1 to the M33. A cut 1 chip
   stops in `init()` before the check runs.
 
-Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` with the DMA
-variant. Restore it with `git checkout` before committing.
+## IRQ Check (P2.7)
+
+The same `dist-dma` build checks the generated interrupt lines (`Instance::LINES`) and
+logs `HWCHK-IRQ` lines:
+
+- **dma (all three boards):** the typed transfer's channel vector counts its entries. The
+  line is the generated `LINES.ch`: eDMA3 CH23 on i.MX 93, `EDMA5_2_CH2` (line 129) on
+  i.MX 95, HPDMA3 channel 0 on STM32MP25. Passes if the transfer passed and the vector
+  ran at least once.
+- **probe (i.MX 95):** a line before the first access to IRQSTEER and to MSGINTR1. A
+  hardfault right after one means the System Manager does not grant the M7 that block.
+- **steer (i.MX 95):** `mcu/src/irq_check.rs` forces inputs 3 and 60 of each output's
+  group through `CHn_SET`. Passes per step if only that output's vector (lines 224–233)
+  ran, once, and `irqsteer::pending` named only the forced input. Expect
+  `steer done 20/20`.
+- **msgintr (i.MX 95):** writes MSGINTR1's `MSIIR` and expects it on input 6 of output 0
+  (source 246 under the generator's `source - 240` numbering). `left` is `MSIR0` after the
+  step: non-zero means the message landed but no handler read it.
+
+Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
+app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before
+committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
+<deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
+`sync` keeps the old firmware.
 
 ## Board Setup Notes
 

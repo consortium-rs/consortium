@@ -123,14 +123,30 @@ pub(crate) trait SealedInstance {
     fn regs() -> TIM_GP;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of a TIM instance.
+    pub struct Lines {
+        /// Global line of a general-purpose or basic timer.
+        irq,
+        /// Update (advanced timers: `TIMn_UP`).
+        up,
+        /// Capture/compare (advanced timers: `TIMn_CC`).
+        cc,
+        /// Break (advanced timers: `TIMn_BRK`).
+        brk,
+        /// Trigger and commutation (advanced timers: `TIMn_TRG_COM`).
+        trg_com,
+    }
+}
+
 /// A timer the [`Timer`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
     /// Whether this timer's counter and auto-reload register are 32 bits wide.
     const WIDTH: TimerWidth;
 }
@@ -138,7 +154,7 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_tim {
-    ($instance:ident, $base:expr, $width:ident, $irq:expr) => {
+    ($instance:ident, $base:expr, $width:ident, $lines:tt) => {
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::timer::TIM_GP {
@@ -150,7 +166,8 @@ macro_rules! impl_tim {
         }
 
         impl crate::timer::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::timer::Lines =
+                ::consortium_hal::lines_value!(crate::timer::Lines $lines);
             const WIDTH: crate::timer::TimerWidth = crate::timer::TimerWidth::$width;
         }
     };
