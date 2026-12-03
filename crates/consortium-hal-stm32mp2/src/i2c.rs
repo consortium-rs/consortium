@@ -16,14 +16,19 @@
 //! [`Timeout`] (see [`I2c::set_timeout`]) and fails with [`Error::Timeout`] if
 //! the bus stalls.
 //!
-//! DMA readiness: the byte primitives below drive `TXDR`/`RXDR` one byte at a
-//! time. A DMA-backed path can be layered on top by setting `CR1.TXDMAEN` /
-//! `CR1.RXDMAEN` and streaming through
-//! [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] without changing this driver's
-//! public shape. The interrupt/polling path is the default and only path today.
+//! With the `dma` feature, [`I2c::write_dma`] and [`I2c::read_dma`] stream a
+//! transfer through an HPDMA channel instead of byte by byte. The channel must
+//! implement [`TxDma<T>`] or [`RxDma<T>`] for the instance, so the request line
+//! comes from the chip's signal database rather than the caller:
+//!
+//! ```ignore
+//! let mut i2c = I2c::new(p.I2C2, I2C2_CLOCK_HZ, 400_000);
+//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0);
+//! i2c.write_dma(0x50, &bytes, &mut dma)?;
+//! ```
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
 use embassy_hal_internal::{Peri, PeripheralType};
@@ -200,6 +205,17 @@ macro_rules! impl_i2c {
 }
 pub(crate) use impl_i2c;
 
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s I2C transmit request.
+    TxDma
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s I2C receive request.
+    RxDma
+);
+
 /// Handle the interrupt of instance `T`.
 ///
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;
@@ -208,20 +224,21 @@ pub fn on_interrupt<T: Instance>() {
     T::state().on_interrupt(T::regs());
 }
 
-/// I2C master over one I2C instance.
-pub struct I2c {
+/// I2C master over one I2C instance, `T`.
+pub struct I2c<T> {
     regs: I2C,
     state: &'static State,
     timeout: Timeout,
+    _instance: PhantomData<T>,
 }
 
-impl I2c {
+impl<T: Instance> I2c<T> {
     /// Initialize an I2C instance as a master at `frequency` Hz.
     ///
     /// `clock_hz` is the instance's kernel clock; the platform must leave the
     /// instance clocked and pinned out. For async transfers, forward the
     /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, frequency: u32) -> Self {
+    pub fn new(peri: Peri<'static, T>, clock_hz: u32, frequency: u32) -> Self {
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
         let _ = peri;
@@ -243,9 +260,12 @@ impl I2c {
             regs: r,
             state: T::state(),
             timeout: Timeout::DEFAULT,
+            _instance: PhantomData,
         }
     }
+}
 
+impl<T> I2c<T> {
     /// Bound every blocking wait (one byte, the free bus, the STOP, a DMA
     /// transfer) to `timeout` polls. Defaults to [`Timeout::DEFAULT`].
     pub fn set_timeout(&mut self, timeout: Timeout) {
@@ -684,7 +704,7 @@ impl Drop for RecoverGuard {
 /// complete; the wait therefore polls the I2C error flags alongside the
 /// channel status and gives up on either an error or the [`Timeout`].
 #[cfg(feature = "dma")]
-impl I2c {
+impl<T> I2c<T> {
     /// Wait for `transfer` to complete, failing early on an I2C error flag.
     fn wait_dma(&self, transfer: &crate::dma::Transfer<'_>) -> Result<(), Error> {
         let mut deadline = self.timeout.start();
@@ -699,19 +719,16 @@ impl I2c {
 
     /// Write `bytes` to `address` using DMA, then generate a STOP (blocking).
     ///
-    /// `tx_request` is the HPDMA request line for this I2C instance's transmit
-    /// request; the caller supplies it because the HAL has no per-instance DMA
-    /// request table yet.
+    /// `dma` must serve this instance's transmit request.
     ///
     /// # Panics
     ///
     /// Panics if `bytes` is empty or longer than 255 (a single-shot `NBYTES`).
-    pub fn write_dma(
+    pub fn write_dma<D: TxDma<T>>(
         &mut self,
         address: SevenBitAddress,
         bytes: &[u8],
-        dma: &mut crate::dma::DmaChannel,
-        tx_request: u8,
+        dma: &mut crate::dma::DmaChannel<D>,
     ) -> Result<(), Error> {
         assert!(!bytes.is_empty() && bytes.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);
@@ -719,9 +736,9 @@ impl I2c {
         self.setup(address, false, bytes.len() as u8, false, true);
         self.regs.CR1().modify(|w| w.set_TXDMAEN(true));
         let txdr = self.regs.TXDR().as_ptr() as *mut u8;
-        // SAFETY: `txdr` is this instance's transmit data register and
-        // `tx_request` names the matching hardware request line.
-        let transfer = unsafe { dma.write_peripheral(bytes, txdr, tx_request) };
+        // SAFETY: `txdr` is this instance's transmit data register, and `D`
+        // serves its transmit request.
+        let transfer = unsafe { dma.write_peripheral(bytes, txdr, D::REQUEST) };
         let result = self.wait_dma(&transfer);
         // Dropping the transfer halts the channel, also on the error path.
         drop(transfer);
@@ -735,19 +752,16 @@ impl I2c {
     /// Read `buffer.len()` bytes from `address` using DMA, then generate a STOP
     /// (blocking).
     ///
-    /// `rx_request` is the HPDMA request line for this I2C instance's receive
-    /// request; the caller supplies it because the HAL has no per-instance DMA
-    /// request table yet.
+    /// `dma` must serve this instance's receive request.
     ///
     /// # Panics
     ///
     /// Panics if `buffer` is empty or longer than 255 (a single-shot `NBYTES`).
-    pub fn read_dma(
+    pub fn read_dma<D: RxDma<T>>(
         &mut self,
         address: SevenBitAddress,
         buffer: &mut [u8],
-        dma: &mut crate::dma::DmaChannel,
-        rx_request: u8,
+        dma: &mut crate::dma::DmaChannel<D>,
     ) -> Result<(), Error> {
         assert!(!buffer.is_empty() && buffer.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);
@@ -755,9 +769,9 @@ impl I2c {
         self.setup(address, true, buffer.len() as u8, false, true);
         self.regs.CR1().modify(|w| w.set_RXDMAEN(true));
         let rxdr = self.regs.RXDR().as_ptr() as *const u8;
-        // SAFETY: `rxdr` is this instance's receive data register and
-        // `rx_request` names the matching hardware request line.
-        let transfer = unsafe { dma.read_peripheral(rxdr, buffer, rx_request) };
+        // SAFETY: `rxdr` is this instance's receive data register, and `D`
+        // serves its receive request.
+        let transfer = unsafe { dma.read_peripheral(rxdr, buffer, D::REQUEST) };
         let result = self.wait_dma(&transfer);
         // Dropping the transfer halts the channel, also on the error path.
         drop(transfer);
@@ -769,11 +783,11 @@ impl I2c {
     }
 }
 
-impl ErrorType for I2c {
+impl<T> ErrorType for I2c<T> {
     type Error = Error;
 }
 
-impl embedded_hal::i2c::I2c<SevenBitAddress> for I2c {
+impl<T> embedded_hal::i2c::I2c<SevenBitAddress> for I2c<T> {
     fn transaction(
         &mut self,
         address: SevenBitAddress,
@@ -783,7 +797,7 @@ impl embedded_hal::i2c::I2c<SevenBitAddress> for I2c {
     }
 }
 
-impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c {
+impl<T> embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<T> {
     async fn transaction(
         &mut self,
         address: SevenBitAddress,

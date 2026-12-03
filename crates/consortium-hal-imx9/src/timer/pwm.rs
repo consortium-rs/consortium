@@ -29,17 +29,17 @@ const fn compute_prescale_mod(clock_hz: u32, freq_hz: u32) -> (u8, u16) {
     (ps, (period - 1) as u16)
 }
 
-/// PWM driver over one TPM instance and its four channels.
-pub struct Pwm {
-    pub(crate) timer: Timer,
+/// PWM driver over one TPM instance, `T`, and its four channels.
+pub struct Pwm<T> {
+    pub(crate) timer: Timer<T>,
     modulo: u16,
 }
 
-impl Pwm {
+impl<T> Pwm<T> {
     /// Configure a timer in edge-aligned PWM mode.
     ///
     /// All channels begin disabled with 0% duty.
-    pub fn new(timer: Timer, freq_hz: u32) -> Self {
+    pub fn new(timer: Timer<T>, freq_hz: u32) -> Self {
         let tpm = timer.regs();
         tpm.SC().modify(|w| w.set_CMOD(0));
         tpm.CNT().write(|w| w.set_COUNT(0));
@@ -85,18 +85,18 @@ impl Pwm {
     }
 
     /// Borrow one output channel.
-    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_> {
+    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, T> {
         PwmChannel { pwm: self, channel }
     }
 }
 
 /// A borrowed TPM PWM channel.
-pub struct PwmChannel<'a> {
-    pwm: &'a mut Pwm,
+pub struct PwmChannel<'a, T> {
+    pwm: &'a mut Pwm<T>,
     channel: Channel,
 }
 
-impl PwmChannel<'_> {
+impl<T> PwmChannel<'_, T> {
     /// Enable edge-aligned high-true pulses on this channel.
     pub fn enable(&mut self) {
         self.pwm
@@ -152,11 +152,11 @@ impl PwmChannel<'_> {
     }
 }
 
-impl embedded_hal::pwm::ErrorType for PwmChannel<'_> {
+impl<T> embedded_hal::pwm::ErrorType for PwmChannel<'_, T> {
     type Error = Infallible;
 }
 
-impl embedded_hal::pwm::SetDutyCycle for PwmChannel<'_> {
+impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
     fn max_duty_cycle(&self) -> u16 {
         PwmChannel::max_duty_cycle(self)
     }

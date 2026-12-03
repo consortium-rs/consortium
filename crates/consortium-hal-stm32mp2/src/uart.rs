@@ -221,6 +221,17 @@ macro_rules! impl_uart {
 }
 pub(crate) use impl_uart;
 
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s U(S)ART transmit request.
+    TxDma
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s U(S)ART receive request.
+    RxDma
+);
+
 /// Handle the interrupt of instance `T` driven by a plain [`Uart`].
 ///
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;

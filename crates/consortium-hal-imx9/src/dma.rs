@@ -6,12 +6,26 @@
 //! allocation is required. Applications own clocks, RIF/TRDC setup, request
 //! routing, interrupt vectors, and DMA-coherent memory placement.
 //!
-//! A channel is a peripheral singleton of its own, named `<CONTROLLER>_CH<n>`:
+//! A channel is a peripheral singleton of its own, named `<CONTROLLER>_CH<n>`.
+//! [`DmaChannel`] keeps that type, so a driver can require at compile time that
+//! the channel serves its request; [`AnyDmaChannel`] forgets it, for the raw
+//! `unsafe` API:
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let channel = DmaChannel::new(p.DMA3_CH7);
+//! let mut channel = DmaChannel::new(p.DMA4_CH3);
+//! let transfer = pwm.write_dma(Ch0, &mut channel, &values);
 //! ```
+//!
+//! # Typed requests
+//!
+//! Each driver module declares one trait per DMA request its peripheral raises
+//! (`uart::TxDma<T>`, `timer::Dma<T, C>`, …). The generated `peripherals`
+//! module implements them from the `consortium-data` signal database, on the
+//! channels that can serve each request: every channel of eDMA4/eDMA5, which
+//! route any request through a per-channel mux, but only channel `n` of eDMA3,
+//! whose request `n` is wired to channel `n`. A channel of the wrong controller
+//! therefore does not satisfy the trait.
 
 use core::future::{Future, poll_fn};
 use core::marker::PhantomData;
@@ -104,50 +118,6 @@ impl DmaRequest {
     }
 }
 
-/// ADC and TPM request selectors for the selected i.MX9 chip.
-pub mod request {
-    use super::{DmaController, DmaRequest};
-
-    macro_rules! requests {
-        ($controller:ident; $($name:ident = $value:expr),+ $(,)?) => {$(
-            #[doc = concat!("eDMA request `", stringify!($name), "`.")]
-            pub const $name: DmaRequest =
-                DmaRequest::new(DmaController::$controller, $value);
-        )+};
-    }
-
-    #[cfg(feature = "mimx93")]
-    requests! { Dma3;
-        LPTMR1 = 15,
-        TPM1_CH0_CH2 = 23, TPM1_CH1_CH3 = 24, TPM1_OVERFLOW = 25,
-        TPM2_CH0_CH2 = 26, TPM2_CH1_CH3 = 27, TPM2_OVERFLOW = 28,
-        ADC1 = 30
-    }
-    #[cfg(feature = "mimx93")]
-    requests! { Dma4;
-        LPTMR2 = 16,
-        TPM3_CH0_CH2 = 25, TPM3_CH1_CH3 = 26, TPM3_OVERFLOW = 27,
-        TPM4_CH0_CH2 = 28, TPM4_CH1_CH3 = 29, TPM4_OVERFLOW = 30,
-        TPM5_CH0_CH2 = 31, TPM5_CH1_CH3 = 32, TPM5_OVERFLOW = 33,
-        TPM6_CH0_CH2 = 34, TPM6_CH1_CH3 = 35, TPM6_OVERFLOW = 36
-    }
-
-    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
-    requests! { Dma3;
-        LPTMR1 = 2, TPM1_OVERFLOW = 4, TPM2_OVERFLOW = 5, ADC1 = 7,
-        TPM1_CH0_CH2 = 26, TPM1_CH1_CH3 = 27,
-        TPM2_CH0_CH2 = 28, TPM2_CH1_CH3 = 29
-    }
-    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
-    requests! { Dma5;
-        LPTMR2 = 16,
-        TPM3_CH0_CH2 = 25, TPM3_CH1_CH3 = 26, TPM3_OVERFLOW = 27,
-        TPM4_CH0_CH2 = 28, TPM4_CH1_CH3 = 29, TPM4_OVERFLOW = 30,
-        TPM5_CH0_CH2 = 31, TPM5_CH1_CH3 = 32, TPM5_OVERFLOW = 33,
-        TPM6_CH0_CH2 = 34, TPM6_CH1_CH3 = 35, TPM6_OVERFLOW = 36
-    }
-}
-
 /// DMA transfer error, carrying the raw `CH_ES` error status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error {
@@ -168,7 +138,7 @@ pub enum RingError {
     NotStarted,
 }
 
-/// Per-channel state shared between a [`DmaChannel`] and its IRQ handler.
+/// Per-channel state shared between a [`AnyDmaChannel`] and its IRQ handler.
 ///
 /// One `static` per channel singleton is created by `impl_dma_channel` and
 /// reached through the instance type, so callers never supply or name it.
@@ -230,7 +200,7 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
-/// One eDMA channel the [`DmaChannel`] driver can claim.
+/// One eDMA channel the [`AnyDmaChannel`] driver can claim.
 ///
 /// Implemented by the generated `<CONTROLLER>_CH<n>` singletons; sealed so the
 /// controller base, class, and channel index stay single-sourced from the chip
@@ -269,9 +239,139 @@ macro_rules! impl_dma_channel {
             const CHANNEL: usize = $channel;
             const IRQ: ::core::option::Option<u16> = $irq;
         }
+
+        crate::dma::impl_dma_channel!(@routing $controller, $instance);
+    };
+    // eDMA3 routes request `n` to channel `n` only, so its channels carry no
+    // routing marker: the generated request impls name the one channel instead.
+    (@routing Dma3, $instance:ident) => {};
+    (@routing Dma4, $instance:ident) => {
+        impl crate::dma::Dma4Channel for crate::peripherals::$instance {}
+    };
+    (@routing Dma5, $instance:ident) => {
+        impl crate::dma::Dma5Channel for crate::peripherals::$instance {}
     };
 }
 pub(crate) use impl_dma_channel;
+
+/// An eDMA4 channel, which can serve any eDMA4 request through its mux.
+///
+/// The bound of the generated request impls for eDMA4 requests.
+pub trait Dma4Channel: Instance {}
+
+/// An eDMA5 channel, which can serve any eDMA5 request through its mux.
+///
+/// The bound of the generated request impls for eDMA5 requests.
+pub trait Dma5Channel: Instance {}
+
+/// Declare a request trait in a driver module.
+///
+/// The trait is implemented by the channel singletons that can serve the
+/// request, never by hand: [`dma_trait_impl`] invocations in the generated
+/// `peripherals` module are its only impls. `$extra` adds a marker parameter,
+/// such as a timer channel.
+macro_rules! dma_trait {
+    ($(#[$attr:meta])* $name:ident $(, $extra:ident: $bound:path)?) => {
+        $(#[$attr])*
+        ///
+        /// Implemented by the channel singletons that can serve this request
+        /// (see [`crate::dma`]); the impls are generated from the chip's
+        /// signal database.
+        pub trait $name<T $(, $extra: $bound)?>: crate::dma::Instance {
+            /// The request line, with the controller that routes it.
+            const REQUEST: crate::dma::DmaRequest;
+        }
+    };
+}
+pub(crate) use dma_trait;
+
+/// Implement a request trait for the channels that can serve the request.
+/// Invoked only by the generated `peripherals` module.
+///
+/// eDMA4/eDMA5 requests are implemented for every channel of the controller;
+/// an eDMA3 request `n` only for `DMA3_CH<n>`, which the generator names.
+macro_rules! dma_trait_impl {
+    ($module:ident :: $trait:ident, $peri:ident $([$extra:path])?, Dma3, $channel:ident, $request:expr) => {
+        impl crate::$module::$trait<crate::peripherals::$peri $(, $extra)?>
+            for crate::peripherals::$channel
+        {
+            const REQUEST: crate::dma::DmaRequest =
+                crate::dma::DmaRequest::new(crate::dma::DmaController::Dma3, $request);
+        }
+    };
+    ($module:ident :: $trait:ident, $peri:ident $([$extra:path])?, Dma4, $request:expr) => {
+        impl<C: crate::dma::Dma4Channel> crate::$module::$trait<crate::peripherals::$peri $(, $extra)?>
+            for C
+        {
+            const REQUEST: crate::dma::DmaRequest =
+                crate::dma::DmaRequest::new(crate::dma::DmaController::Dma4, $request);
+        }
+    };
+    ($module:ident :: $trait:ident, $peri:ident $([$extra:path])?, Dma5, $request:expr) => {
+        impl<C: crate::dma::Dma5Channel> crate::$module::$trait<crate::peripherals::$peri $(, $extra)?>
+            for C
+        {
+            const REQUEST: crate::dma::DmaRequest =
+                crate::dma::DmaRequest::new(crate::dma::DmaController::Dma5, $request);
+        }
+    };
+}
+pub(crate) use dma_trait_impl;
+
+/// Exclusive handle to one eDMA channel that remembers which singleton it is.
+///
+/// Drivers take `&mut DmaChannel<D>` with a request bound on `D`, such as
+/// `D: uart::TxDma<T>`, so passing a channel that cannot serve the request
+/// fails to compile. Every [`AnyDmaChannel`] method is reachable through
+/// `Deref`, including the raw `unsafe` peripheral transfers.
+pub struct DmaChannel<D> {
+    inner: AnyDmaChannel,
+    _channel: PhantomData<D>,
+}
+
+impl<D: Instance> DmaChannel<D> {
+    /// Claim an eDMA channel from its peripheral singleton.
+    ///
+    /// The platform must leave the controller clocked and RIF/TRDC-configured.
+    /// Route the channel's IRQ to [`on_interrupt::<D>`](on_interrupt).
+    pub fn new(peri: Peri<'static, D>) -> Self {
+        Self {
+            inner: AnyDmaChannel::new(peri),
+            _channel: PhantomData,
+        }
+    }
+}
+
+impl<D> DmaChannel<D> {
+    /// Wrap an untyped channel as singleton `D`'s, for tests that build the
+    /// channel over a plain array.
+    #[cfg(test)]
+    pub(crate) fn assume(inner: AnyDmaChannel) -> Self {
+        Self {
+            inner,
+            _channel: PhantomData,
+        }
+    }
+
+    /// Forget which singleton this channel is.
+    pub fn degrade(self) -> AnyDmaChannel {
+        self.inner
+    }
+}
+
+impl<D> core::ops::Deref for DmaChannel<D> {
+    type Target = AnyDmaChannel;
+
+    fn deref(&self) -> &AnyDmaChannel {
+        &self.inner
+    }
+}
+
+impl<D> core::ops::DerefMut for DmaChannel<D> {
+    fn deref_mut(&mut self) -> &mut AnyDmaChannel {
+        &mut self.inner
+    }
+}
 
 /// Handle the eDMA interrupt of channel `T`.
 ///
@@ -281,8 +381,8 @@ pub fn on_interrupt<T: Instance>() {
     T::state().on_interrupt();
 }
 
-/// Exclusive handle to one eDMA channel.
-pub struct DmaChannel {
+/// Exclusive handle to one eDMA channel, of any singleton.
+pub struct AnyDmaChannel {
     ch: RawChannel,
     channel: usize,
     controller: DmaController,
@@ -297,7 +397,7 @@ struct RawChannel {
 }
 
 // SAFETY: the channel page denotes hardware state, not Rust-owned memory.
-// Exclusive mutation is enforced by the unsafe `DmaChannel` constructors.
+// Exclusive mutation is enforced by the unsafe `AnyDmaChannel` constructors.
 unsafe impl Send for RawChannel {}
 // SAFETY: IRQ and thread contexts may access disjoint/status registers through
 // volatile operations; higher-level ownership serializes transfer setup.
@@ -440,7 +540,7 @@ struct Tcd {
     erq: bool,
 }
 
-impl DmaChannel {
+impl AnyDmaChannel {
     /// Claim an eDMA channel from its peripheral singleton.
     ///
     /// The platform must leave the controller clocked and RIF/TRDC-configured.
@@ -839,11 +939,11 @@ enum Direction {
 pub struct Transfer<'a> {
     ch: RawChannel,
     state: &'static DmaState,
-    _channel: PhantomData<&'a mut DmaChannel>,
+    _channel: PhantomData<&'a mut AnyDmaChannel>,
 }
 
 impl<'a> Transfer<'a> {
-    fn new(channel: &'a mut DmaChannel) -> Self {
+    fn new(channel: &'a mut AnyDmaChannel) -> Self {
         Self {
             ch: channel.ch,
             state: channel.state,
@@ -897,7 +997,7 @@ impl Drop for Transfer<'_> {
 
 /// Circular peripheral-to-memory consumer.
 pub struct ReadableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut DmaChannel,
+    channel: &'a mut AnyDmaChannel,
     src: *const W,
     buffer: &'a mut [W],
     request: DmaRequest,
@@ -1019,7 +1119,7 @@ impl<W: DmaWord> Drop for ReadableRingBuffer<'_, W> {
 
 /// Circular memory-to-peripheral producer.
 pub struct WritableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut DmaChannel,
+    channel: &'a mut AnyDmaChannel,
     buffer: &'a mut [W],
     dst: *mut W,
     request: DmaRequest,
@@ -1194,10 +1294,10 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 mod tests {
     use super::*;
 
-    fn channel(registers: &mut [u32; 0x4010], state: &'static DmaState) -> DmaChannel {
+    fn channel(registers: &mut [u32; 0x4010], state: &'static DmaState) -> AnyDmaChannel {
         // `registers` stands in for the eDMA3 management page; the `&mut` borrow
         // keeps it alive and unaliased for the returned channel's lifetime.
-        DmaChannel::claim(DmaController::Dma3, registers.as_mut_ptr().cast(), 0, state)
+        AnyDmaChannel::claim(DmaController::Dma3, registers.as_mut_ptr().cast(), 0, state)
     }
 
     #[test]
@@ -1280,7 +1380,7 @@ mod tests {
         let channel_index = 3usize;
         let mut registers = std::vec![0u32; (0x1_0000 + 4 * 0x1000) / 4];
         // The allocation covers the management page plus every channel page.
-        let mut dma = DmaChannel::claim(
+        let mut dma = AnyDmaChannel::claim(
             DmaController::Dma4,
             registers.as_mut_ptr().cast(),
             channel_index,
@@ -1307,7 +1407,7 @@ mod tests {
         let channel_index = 1usize;
         let mut registers = std::vec![0u32; (0x1_0000 + 2 * 0x8000) / 4];
         // The allocation covers the management page plus every channel page.
-        let mut dma = DmaChannel::claim(
+        let mut dma = AnyDmaChannel::claim(
             DmaController::Dma5,
             registers.as_mut_ptr().cast(),
             channel_index,

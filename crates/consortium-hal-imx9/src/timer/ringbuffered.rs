@@ -1,14 +1,23 @@
 //! eDMA-backed TPM PWM and input-capture streams.
+//!
+//! The channel is named by type ([`Ch0`](super::Ch0)…[`Ch3`](super::Ch3)), so
+//! the eDMA channel must implement [`Dma<T, C>`] for that TPM channel:
+//!
+//! ```ignore
+//! let mut dma = DmaChannel::new(p.DMA3_CH23); // TPM1 channels 0/2 on i.MX 93
+//! let transfer = pwm.write_dma(Ch0, &mut dma, &values);
+//! ```
 
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll};
 
 use crate::dma::{
-    DmaChannel, DmaRequest, ReadableRingBuffer, RingError, Transfer, WritableRingBuffer, request,
+    AnyDmaChannel, DmaChannel, DmaRequest, ReadableRingBuffer, RingError, Transfer,
+    WritableRingBuffer,
 };
 
-use super::{Channel, Pwm, Timer, TimerId};
+use super::{Channel, Dma, Pwm, Timer, TimerChannel};
 
 /// Input-capture edge selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,14 +27,14 @@ pub enum CaptureEdge {
     Both,
 }
 
-/// TPM input-capture mode.
-pub struct InputCapture {
-    timer: Timer,
+/// TPM input-capture mode over TPM `T`.
+pub struct InputCapture<T> {
+    timer: Timer<T>,
 }
 
-impl InputCapture {
+impl<T> InputCapture<T> {
     /// Configure a TPM for free-running input capture.
-    pub fn new(timer: Timer) -> Self {
+    pub fn new(timer: Timer<T>) -> Self {
         let tpm = timer.regs();
         tpm.SC().modify(|w| w.set_CMOD(0));
         tpm.CNT().write(|w| w.set_COUNT(0));
@@ -54,23 +63,26 @@ impl InputCapture {
     }
 
     /// Consume capture mode into an eDMA-backed channel.
-    pub fn into_ring_buffered_channel<'a>(
+    pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedCapture<'a> {
-        RingBufferedCapture::new(self, channel, dma, buffer)
+    ) -> RingBufferedCapture<'a, T> {
+        let _ = channel;
+        RingBufferedCapture::new(self, C::CHANNEL, dma, D::REQUEST, buffer)
     }
 
     /// Perform a finite input-capture DMA transfer.
-    pub fn read_dma<'a>(
+    pub fn read_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         values: &'a mut [u32],
     ) -> CaptureTransfer<'a> {
-        let dma_request = channel_request(self.timer.id(), channel);
+        let _ = channel;
+        let channel = C::CHANNEL;
+        let dma_request = D::REQUEST;
         let register = self
             .timer
             .regs()
@@ -94,32 +106,35 @@ impl InputCapture {
     }
 }
 
-impl Timer {
+impl<T> Timer<T> {
     /// Consume this timer into input-capture mode.
-    pub fn into_input_capture(self) -> InputCapture {
+    pub fn into_input_capture(self) -> InputCapture<T> {
         InputCapture::new(self)
     }
 }
 
-impl Pwm {
+impl<T> Pwm<T> {
     /// Consume PWM mode into an eDMA-backed compare channel.
-    pub fn into_ring_buffered_channel<'a>(
+    pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedPwm<'a> {
-        RingBufferedPwm::new(self, channel, dma, buffer)
+    ) -> RingBufferedPwm<'a, T> {
+        let _ = channel;
+        RingBufferedPwm::new(self, C::CHANNEL, dma, D::REQUEST, buffer)
     }
 
     /// Perform a finite sequence of compare-register writes.
-    pub fn write_dma<'a>(
+    pub fn write_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         values: &'a [u32],
     ) -> PwmTransfer<'a> {
-        let dma_request = channel_request(self.timer.id(), channel);
+        let _ = channel;
+        let channel = C::CHANNEL;
+        let dma_request = D::REQUEST;
         let register = self
             .timer
             .regs()
@@ -245,15 +260,20 @@ impl Drop for CaptureTransfer<'_> {
 }
 
 /// Circular TPM compare stream.
-pub struct RingBufferedPwm<'a> {
-    pwm: Pwm,
+pub struct RingBufferedPwm<'a, T> {
+    pwm: Pwm<T>,
     channel: Channel,
     ring: Option<WritableRingBuffer<'a, u32>>,
 }
 
-impl<'a> RingBufferedPwm<'a> {
-    fn new(pwm: Pwm, channel: Channel, dma: &'a mut DmaChannel, buffer: &'a mut [u32]) -> Self {
-        let dma_request = channel_request(pwm.timer.id(), channel);
+impl<'a, T> RingBufferedPwm<'a, T> {
+    fn new(
+        pwm: Pwm<T>,
+        channel: Channel,
+        dma: &'a mut AnyDmaChannel,
+        dma_request: DmaRequest,
+        buffer: &'a mut [u32],
+    ) -> Self {
         let register = pwm
             .timer
             .regs()
@@ -323,7 +343,7 @@ impl<'a> RingBufferedPwm<'a> {
     }
 }
 
-impl Drop for RingBufferedPwm<'_> {
+impl<T> Drop for RingBufferedPwm<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.disable_request();
@@ -331,20 +351,20 @@ impl Drop for RingBufferedPwm<'_> {
 }
 
 /// Circular TPM input-capture stream.
-pub struct RingBufferedCapture<'a> {
-    capture: InputCapture,
+pub struct RingBufferedCapture<'a, T> {
+    capture: InputCapture<T>,
     channel: Channel,
     ring: Option<ReadableRingBuffer<'a, u32>>,
 }
 
-impl<'a> RingBufferedCapture<'a> {
+impl<'a, T> RingBufferedCapture<'a, T> {
     fn new(
-        capture: InputCapture,
+        capture: InputCapture<T>,
         channel: Channel,
-        dma: &'a mut DmaChannel,
+        dma: &'a mut AnyDmaChannel,
+        dma_request: DmaRequest,
         buffer: &'a mut [u32],
     ) -> Self {
-        let dma_request = channel_request(capture.timer.id(), channel);
         let register = capture
             .timer
             .regs()
@@ -417,28 +437,10 @@ impl<'a> RingBufferedCapture<'a> {
     }
 }
 
-impl Drop for RingBufferedCapture<'_> {
+impl<T> Drop for RingBufferedCapture<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.disable_request();
-    }
-}
-
-fn channel_request(id: TimerId, channel: Channel) -> DmaRequest {
-    let even = matches!(channel, Channel::Ch0 | Channel::Ch2);
-    match (id, even) {
-        (TimerId::Tpm1, true) => request::TPM1_CH0_CH2,
-        (TimerId::Tpm1, false) => request::TPM1_CH1_CH3,
-        (TimerId::Tpm2, true) => request::TPM2_CH0_CH2,
-        (TimerId::Tpm2, false) => request::TPM2_CH1_CH3,
-        (TimerId::Tpm3, true) => request::TPM3_CH0_CH2,
-        (TimerId::Tpm3, false) => request::TPM3_CH1_CH3,
-        (TimerId::Tpm4, true) => request::TPM4_CH0_CH2,
-        (TimerId::Tpm4, false) => request::TPM4_CH1_CH3,
-        (TimerId::Tpm5, true) => request::TPM5_CH0_CH2,
-        (TimerId::Tpm5, false) => request::TPM5_CH1_CH3,
-        (TimerId::Tpm6, true) => request::TPM6_CH0_CH2,
-        (TimerId::Tpm6, false) => request::TPM6_CH1_CH3,
     }
 }
 
@@ -446,11 +448,22 @@ fn channel_request(id: TimerId, channel: Channel) -> DmaRequest {
 mod tests {
     use super::*;
     use crate::dma::DmaState;
+    use crate::peripherals::TPM1;
+    use crate::timer::{Ch0, Ch1, Ch2, Ch3, OverflowDma};
 
     #[cfg(feature = "mimx93")]
     const TPM_DMA_CHANNEL: usize = 23;
     #[cfg(any(feature = "mimx95", feature = "mimx952"))]
     const TPM_DMA_CHANNEL: usize = 26;
+
+    #[cfg(feature = "mimx93")]
+    type TpmDmaChannel = crate::peripherals::DMA3_CH23;
+    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
+    type TpmDmaChannel = crate::peripherals::DMA3_CH26;
+    #[cfg(feature = "mimx93")]
+    type TpmOddDmaChannel = crate::peripherals::DMA3_CH24;
+    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
+    type TpmOddDmaChannel = crate::peripherals::DMA3_CH27;
 
     #[test]
     fn finite_pwm_dma_enables_and_cleans_channel_request() {
@@ -464,31 +477,51 @@ mod tests {
         let tpm = unsafe {
             crate::pac::peripherals::tpm::TPM::from_ptr(tpm_registers.as_mut_ptr().cast())
         };
-        let timer = Timer::over(tpm, 24_000_000, TimerId::Tpm1);
+        let timer = Timer::<TPM1>::over(tpm, 24_000_000);
         let mut pwm = timer.into_pwm(20_000);
-        let mut dma = DmaChannel::claim(
+        let mut dma = DmaChannel::<TpmDmaChannel>::assume(AnyDmaChannel::claim(
             crate::dma::DmaController::Dma3,
             dma_registers.as_mut_ptr().cast(),
             TPM_DMA_CHANNEL,
             &STATE,
-        );
+        ));
         let values = [100u32, 200, 300];
 
         {
-            let transfer = pwm.write_dma(Channel::Ch0, &mut dma, &values);
+            let transfer = pwm.write_dma(Ch0, &mut dma, &values);
             assert_ne!(tpm_registers[0x20 / 4] & 1, 0);
             drop(transfer);
         }
         assert_eq!(tpm_registers[0x20 / 4] & 1, 0);
     }
 
+    /// TPM1 is on eDMA3, where request `n` is channel `n`: channels 0/2 and
+    /// 1/3 share a request each.
+    #[test]
+    fn tpm1_channel_pairs_share_a_request() {
+        let even = <TpmDmaChannel as Dma<TPM1, Ch0>>::REQUEST;
+        assert_eq!(even, <TpmDmaChannel as Dma<TPM1, Ch2>>::REQUEST);
+        assert_eq!(usize::from(even.source()), TPM_DMA_CHANNEL);
+        assert_eq!(even.controller(), crate::dma::DmaController::Dma3);
+        let odd = <TpmOddDmaChannel as Dma<TPM1, Ch1>>::REQUEST;
+        assert_eq!(odd, <TpmOddDmaChannel as Dma<TPM1, Ch3>>::REQUEST);
+        assert_eq!(usize::from(odd.source()), TPM_DMA_CHANNEL + 1);
+    }
+
+    /// Later TPMs are on the secondary eDMA, so any of its channels serves them.
     #[test]
     fn later_tpm_instances_select_the_secondary_edma() {
-        let request = channel_request(TimerId::Tpm5, Channel::Ch3);
+        use crate::peripherals::TPM5;
+        #[cfg(feature = "mimx93")]
+        type Secondary = crate::peripherals::DMA4_CH0;
+        #[cfg(any(feature = "mimx95", feature = "mimx952"))]
+        type Secondary = crate::peripherals::EDMA5_2_CH0;
+        let request = <Secondary as Dma<TPM5, Ch3>>::REQUEST;
         #[cfg(feature = "mimx93")]
         assert_eq!(request.controller(), crate::dma::DmaController::Dma4);
         #[cfg(any(feature = "mimx95", feature = "mimx952"))]
         assert_eq!(request.controller(), crate::dma::DmaController::Dma5);
         assert_eq!(request.source(), 32);
+        assert_eq!(<Secondary as OverflowDma<TPM5>>::REQUEST.source(), 33);
     }
 }

@@ -144,7 +144,7 @@ implementation. The i.MX 95/952 halves of P2.2 and P2.3 wait on P6.1's binding:
 | P2.2 | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`          | No                             | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates move into the [secure stage](../pmi/secure-stage.md) (P6.3) |
 | P2.3 | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI           | Confirmed on hardware: the M33 reads flexgen unfiltered                                           | No                             | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                               |
 | P2.4 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR                | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF           | Validation only                | Pad singletons, `PinFor` traits, `assign_pins!`, per-owner lowering                                                                            |
-| P2.5 | Yes; STM32MP2 cut 2 only                                                               | Hand tables match generated data (i.MX 9 63/63, STM32MP2 138/138); cut 2 confirmed on the DK      | No                             | Generated `TxDma`/`RxDma` traits replacing the hand tables; the `init()` check that refuses cut 1                                              |
+| P2.5 | Yes; STM32MP2 cut 2 only                                                               | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)         | Yes                            | None                                                                                                                                           |
 | P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                        | None needed                                                                                       | No                             | All of it                                                                                                                                      |
 | P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                              | IRQSTEER mapping inferred from the chip dumps, still to verify                                    | No                             | Generator lookup fixes, multi-line bindings, IRQSTEER driver                                                                                   |
 | P2.8 | Extend per driver; much falls away with P2.6                                           | None needed                                                                                       | I2C only                       | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
@@ -272,9 +272,25 @@ not Phase 2.
       reads the data, and `consortium-cfg` lowers no pin into generated code or DTS
       `pinctrl`. i.MX sources carry no package data, so pads missing from smaller
       packages (i.MX 95 VT's GPIO_IO35–37) pass validation.
-- [ ] **P2.5 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
+- [x] **P2.5 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
       i.MX 9 has only LPTMR/TPM/ADC). Removes the raw `tx_request: u8` from MP2 I2C DMA.
+      _Status (2026-12-03):_ done, and verified on all three boards
+      ([Dec 3 log](../../log/dec-3-dma.md)), which also found and fixed wrong STM32MP2
+      PAC DMA channel offsets. As in Embassy, the traits are channel-side
+      (`impl i2c::TxDma<I2C1> for <channel>`), declared by each driver module and
+      implemented only in the generated `peripherals/<chip>.rs`. i.MX eDMA3 routing is
+      fixed, so request _n_ is implemented for `DMA3_CH<n>` alone; eDMA4/eDMA5 and the
+      STM32MP2 HPDMA route any request, so their impls are blanket over the controller's
+      channels. Drivers with DMA paths are generic over their instance (`Pwm<TPM1>`,
+      `I2c<I2C1>`) and take `&mut DmaChannel<D>` with `D: Dma<T, C>`-style bounds; a timer
+      channel whose request depends on it is a marker type (`timer::Ch0`, `lptim::Ch1`).
+      The hand tables, `TimerId`/`LptimId`, and `lptim::Error::DmaUnavailable` are gone:
+      LPTIM5's missing capture request is a compile error. `just pac-test` checks every
+      generated impl against its signal row; `tests/dma_trybuild.rs` in each HAL covers a
+      wrong channel. Unmapped: STM32MP2 I2C `EVC` (no driver path uses it). i.MX 95/952
+      have three eDMA5 instances and one request table, so every eDMA5 channel gets the
+      impls; assumed from the single table, not checked in the reference manual.
       _Progress (2026-11-05):_ request numbers are generated into
       `database/signal/<family>.json`, and match all 42 hand-written i.MX 9 entries. The
       traits are not generated yet; see [Pin Assignment](pin-assignment.md#dma-requests-are-independent-of-this-choice).
@@ -500,7 +516,9 @@ belongs to the A35 side. The RCC headers carry no cut switch.
 So that a cut 1 board fails loudly rather than misbehaving on those request lines, the
 STM32MP23/25 HAL's `init()` reads `DBGMCU_IDCODE` (`0x4A01_0000`, readable from the
 non-secure M33) and panics if `REV_ID` is `0x1000` (`IS_DEVICE_REV_A()` in ST's
-`stm32mp257fxx_cm33.h`). Lands with P2.5. STM32MP21 is a separate die and not affected.
+`stm32mp257fxx_cm33.h`). Landed with P2.5 (2026-12-03). STM32MP21 is a separate die and not
+affected. The check runs on the Cortex-M33 only (by `SCB.CPUID`): the CM0+ also calls
+`init()`, and whether it can read DBGMCU is unverified.
 
 ### i.MX 95/952 IRQSTEER
 

@@ -138,7 +138,7 @@ pub enum LockLevel {
     Level3 = 3,
 }
 
-impl Timer {
+impl<T> Timer<T> {
     /// Largest counter value supported by this timer.
     pub const fn max_counter(&self) -> u32 {
         match self.width() {
@@ -553,7 +553,7 @@ mod tests {
     use crate::pac::peripherals::timer::TIM_GP;
     use crate::timer::{Channel, Timer, TimerWidth};
 
-    fn timer(registers: &mut [u32; 256]) -> Timer {
+    fn timer(registers: &mut [u32; 256]) -> Timer<crate::peripherals::TIM3> {
         // SAFETY: the test buffer is exclusively borrowed and large enough for
         // every register exposed by TIM_GP.
         unsafe {

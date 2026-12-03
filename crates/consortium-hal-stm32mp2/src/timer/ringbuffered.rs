@@ -4,13 +4,21 @@
 //! known compare pattern, and verify the captured edge intervals. Place the
 //! buffers and [`DmaNode`] in DMA-coherent SRAM and forward the HPDMA channel
 //! IRQ to [`crate::dma::on_interrupt`].
+//!
+//! Compare and capture streams name their channel by type ([`Ch1`](super::Ch1)
+//! …[`Ch4`](super::Ch4)), so the HPDMA channel must implement
+//! [`Dma<T, C>`](super::Dma) for it; burst streams through `DMAR` need
+//! [`UpDma<T>`](super::UpDma).
 
 use crate::dma::{
-    DmaChannel, DmaNode, DmaRequest, DmaWord, Error as DmaError, ReadableRingBuffer, RingError,
+    DmaChannel, DmaNode, DmaWord, Error as DmaError, ReadableRingBuffer, RingError,
     WritableRingBuffer,
 };
 
-use super::{Channel, ComplementaryPwm, InputCapture, Polarity, Pwm, Timer, TimerWidth};
+use super::{
+    Channel, ComplementaryPwm, Dma, InputCapture, Polarity, Pwm, Timer, TimerChannel, TimerWidth,
+    UpDma,
+};
 
 mod sealed {
     pub trait Sealed {}
@@ -23,7 +31,7 @@ pub trait TimerDmaWord: DmaWord + sealed::Sealed {}
 impl TimerDmaWord for u16 {}
 impl TimerDmaWord for u32 {}
 
-fn validate_width<W: TimerDmaWord>(timer: &Timer) {
+fn validate_width<W: TimerDmaWord, T>(timer: &Timer<T>) {
     let expected = match timer.width() {
         TimerWidth::Bits16 => 2,
         TimerWidth::Bits32 => 4,
@@ -35,46 +43,47 @@ fn validate_width<W: TimerDmaWord>(timer: &Timer) {
     );
 }
 
-fn compare_pointer<W>(timer: &Timer, channel: Channel) -> *mut W {
+fn compare_pointer<W, T>(timer: &Timer<T>, channel: Channel) -> *mut W {
     timer.regs().CCR(channel.index()).as_ptr().cast()
 }
 
-struct ChannelDmaGuard<'a> {
-    timer: &'a mut Timer,
+struct ChannelDmaGuard<'a, T> {
+    timer: &'a mut Timer<T>,
     channel: Channel,
 }
 
-impl Drop for ChannelDmaGuard<'_> {
+impl<T> Drop for ChannelDmaGuard<'_, T> {
     fn drop(&mut self) {
         self.timer.set_capture_dma(self.channel, false);
     }
 }
 
-struct UpdateDmaGuard<'a>(&'a mut Timer);
+struct UpdateDmaGuard<'a, T>(&'a mut Timer<T>);
 
-impl Drop for UpdateDmaGuard<'_> {
+impl<T> Drop for UpdateDmaGuard<'_, T> {
     fn drop(&mut self) {
         self.0.set_update_dma(false);
     }
 }
 
-impl Pwm {
+impl<T> Pwm<T> {
     /// Stream compare values continuously into one PWM channel.
-    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord>(
+    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedPwmChannel<'a, W> {
+    ) -> RingBufferedPwmChannel<'a, T, W> {
+        let _ = channel;
+        let channel = C::CHANNEL;
         let (mut timer, max_duty) = self.into_parts();
-        validate_width::<W>(&timer);
+        validate_width::<W, _>(&timer);
         timer.set_capture_dma(channel, false);
         let pointer = compare_pointer(&timer, channel);
-        // SAFETY: CCR is a DMA-capable TIM register, and the caller selected
-        // the request associated with this timer/channel.
-        let ring = unsafe { dma.write_circular(buffer, pointer, request, node) };
+        // SAFETY: CCR is a DMA-capable TIM register, and `D` serves this
+        // timer/channel's request.
+        let ring = unsafe { dma.write_circular(buffer, pointer, D::REQUEST, node) };
         RingBufferedPwmChannel {
             timer,
             ring,
@@ -85,17 +94,18 @@ impl Pwm {
     }
 
     /// Send a finite compare sequence and wait asynchronously for completion.
-    pub async fn write_dma<W: TimerDmaWord>(
+    pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
-        channel: Channel,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &mut DmaChannel<D>,
         values: &[W],
     ) -> Result<(), DmaError> {
-        validate_width::<W>(self.timer_mut());
+        let _ = channel;
+        let channel = C::CHANNEL;
+        validate_width::<W, _>(self.timer_mut());
         let pointer = compare_pointer(self.timer_mut(), channel);
-        // SAFETY: CCR and its selected channel request form a valid DMA sink.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        // SAFETY: CCR and the channel request `D` serves form a valid DMA sink.
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_capture_dma(channel, true);
         let _guard = ChannelDmaGuard {
             timer: self.timer_mut(),
@@ -105,17 +115,18 @@ impl Pwm {
     }
 
     /// Send a finite compare sequence and busy-wait for completion.
-    pub fn write_dma_blocking<W: TimerDmaWord>(
+    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
-        channel: Channel,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &mut DmaChannel<D>,
         values: &[W],
     ) -> Result<(), DmaError> {
-        validate_width::<W>(self.timer_mut());
+        let _ = channel;
+        let channel = C::CHANNEL;
+        validate_width::<W, _>(self.timer_mut());
         let pointer = compare_pointer(self.timer_mut(), channel);
-        // SAFETY: CCR and its selected channel request form a valid DMA sink.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        // SAFETY: CCR and the channel request `D` serves form a valid DMA sink.
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_capture_dma(channel, true);
         let _guard = ChannelDmaGuard {
             timer: self.timer_mut(),
@@ -125,46 +136,44 @@ impl Pwm {
     }
 
     /// Send a finite TIM update-burst sequence through `DMAR`.
-    pub async fn write_dma_burst<W: TimerDmaWord>(
+    pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        dma: &mut DmaChannel<D>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
     ) -> Result<(), DmaError> {
         assert!(transfers_per_update > 0);
         assert_eq!(values.len() % transfers_per_update as usize, 0);
-        validate_width::<W>(self.timer_mut());
+        validate_width::<W, _>(self.timer_mut());
         self.timer_mut()
             .configure_dma_burst(base_register, transfers_per_update);
         let pointer = self.timer_mut().regs().DMAR().as_ptr().cast();
         // SAFETY: DMAR is the TIM DMA-burst data port.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_update_dma(true);
         let _guard = UpdateDmaGuard(self.timer_mut());
         transfer.await
     }
 
     /// Stream repeating multi-register frames through TIM `DMAR`.
-    pub fn into_ring_buffered_burst<'a, W: TimerDmaWord>(
+    pub fn into_ring_buffered_burst<'a, W: TimerDmaWord, D: UpDma<T>>(
         self,
-        dma: &'a mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        dma: &'a mut DmaChannel<D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
         base_register: u8,
         transfers_per_update: u8,
-    ) -> RingBufferedPwmBurst<'a, W> {
+    ) -> RingBufferedPwmBurst<'a, T, W> {
         assert!(transfers_per_update > 0);
         assert_eq!(buffer.len() % transfers_per_update as usize, 0);
         let (mut timer, _) = self.into_parts();
-        validate_width::<W>(&timer);
+        validate_width::<W, _>(&timer);
         timer.configure_dma_burst(base_register, transfers_per_update);
         timer.set_update_dma(false);
         let pointer = timer.regs().DMAR().as_ptr().cast();
-        // SAFETY: DMAR is the update-burst sink for the selected TIM request.
-        let ring = unsafe { dma.write_circular(buffer, pointer, request, node) };
+        // SAFETY: DMAR is the update-burst sink for `T`'s update request.
+        let ring = unsafe { dma.write_circular(buffer, pointer, D::REQUEST, node) };
         RingBufferedPwmBurst {
             timer,
             ring,
@@ -173,22 +182,23 @@ impl Pwm {
     }
 }
 
-impl ComplementaryPwm {
+impl<T> ComplementaryPwm<T> {
     /// Stream compare values continuously into an advanced PWM channel.
-    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord>(
+    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedPwmChannel<'a, W> {
+    ) -> RingBufferedPwmChannel<'a, T, W> {
+        let _ = channel;
+        let channel = C::CHANNEL;
         let (mut timer, max_duty) = self.into_parts();
-        validate_width::<W>(&timer);
+        validate_width::<W, _>(&timer);
         timer.set_capture_dma(channel, false);
         let pointer = compare_pointer(&timer, channel);
         // SAFETY: CCR is a DMA-capable advanced TIM register.
-        let ring = unsafe { dma.write_circular(buffer, pointer, request, node) };
+        let ring = unsafe { dma.write_circular(buffer, pointer, D::REQUEST, node) };
         RingBufferedPwmChannel {
             timer,
             ring,
@@ -199,17 +209,18 @@ impl ComplementaryPwm {
     }
 
     /// Send a finite compare sequence to an advanced timer channel.
-    pub async fn write_dma<W: TimerDmaWord>(
+    pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
-        channel: Channel,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &mut DmaChannel<D>,
         values: &[W],
     ) -> Result<(), DmaError> {
-        validate_width::<W>(self.timer_mut());
+        let _ = channel;
+        let channel = C::CHANNEL;
+        validate_width::<W, _>(self.timer_mut());
         let pointer = compare_pointer(self.timer_mut(), channel);
         // SAFETY: CCR is the DMA sink for this advanced TIM channel.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_capture_dma(channel, true);
         let _guard = ChannelDmaGuard {
             timer: self.timer_mut(),
@@ -219,17 +230,18 @@ impl ComplementaryPwm {
     }
 
     /// Busy-waiting form of [`ComplementaryPwm::write_dma`].
-    pub fn write_dma_blocking<W: TimerDmaWord>(
+    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
-        channel: Channel,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &mut DmaChannel<D>,
         values: &[W],
     ) -> Result<(), DmaError> {
-        validate_width::<W>(self.timer_mut());
+        let _ = channel;
+        let channel = C::CHANNEL;
+        validate_width::<W, _>(self.timer_mut());
         let pointer = compare_pointer(self.timer_mut(), channel);
         // SAFETY: CCR is the DMA sink for this advanced TIM channel.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_capture_dma(channel, true);
         let _guard = ChannelDmaGuard {
             timer: self.timer_mut(),
@@ -239,22 +251,21 @@ impl ComplementaryPwm {
     }
 
     /// Send a finite advanced-TIM update-burst sequence.
-    pub async fn write_dma_burst<W: TimerDmaWord>(
+    pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        dma: &mut DmaChannel<D>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
     ) -> Result<(), DmaError> {
         assert!(transfers_per_update > 0);
         assert_eq!(values.len() % transfers_per_update as usize, 0);
-        validate_width::<W>(self.timer_mut());
+        validate_width::<W, _>(self.timer_mut());
         self.timer_mut()
             .configure_dma_burst(base_register, transfers_per_update);
         let pointer = self.timer_mut().regs().DMAR().as_ptr().cast();
         // SAFETY: DMAR is the advanced TIM update-burst port.
-        let transfer = unsafe { dma.write_peripheral(values, pointer, request) };
+        let transfer = unsafe { dma.write_peripheral(values, pointer, D::REQUEST) };
         self.timer_mut().set_update_dma(true);
         let _guard = UpdateDmaGuard(self.timer_mut());
         transfer.await
@@ -262,15 +273,15 @@ impl ComplementaryPwm {
 }
 
 /// DMA-driven PWM channel.
-pub struct RingBufferedPwmChannel<'a, W: TimerDmaWord> {
-    timer: Timer,
+pub struct RingBufferedPwmChannel<'a, T, W: TimerDmaWord> {
+    timer: Timer<T>,
     ring: WritableRingBuffer<'a, W>,
     channel: Channel,
     max_duty: u32,
     advanced: bool,
 }
 
-impl<W: TimerDmaWord> RingBufferedPwmChannel<'_, W> {
+impl<T, W: TimerDmaWord> RingBufferedPwmChannel<'_, T, W> {
     pub fn write_immediate(&mut self, values: &[W]) -> Result<(usize, usize), RingError> {
         self.ring.write_immediate(values)
     }
@@ -319,7 +330,7 @@ impl<W: TimerDmaWord> RingBufferedPwmChannel<'_, W> {
     }
 }
 
-impl<W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, T, W> {
     fn drop(&mut self) {
         self.timer.set_channel_enabled(self.channel, false);
         self.timer.set_capture_dma(self.channel, false);
@@ -330,13 +341,13 @@ impl<W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, W> {
 }
 
 /// Circular TIM update-burst stream for synchronized register frames.
-pub struct RingBufferedPwmBurst<'a, W: TimerDmaWord> {
-    timer: Timer,
+pub struct RingBufferedPwmBurst<'a, T, W: TimerDmaWord> {
+    timer: Timer<T>,
     ring: WritableRingBuffer<'a, W>,
     transfers_per_update: u8,
 }
 
-impl<W: TimerDmaWord> RingBufferedPwmBurst<'_, W> {
+impl<T, W: TimerDmaWord> RingBufferedPwmBurst<'_, T, W> {
     pub fn write_immediate(&mut self, frames: &[W]) -> Result<(usize, usize), RingError> {
         assert_eq!(frames.len() % self.transfers_per_update as usize, 0);
         self.ring.write_immediate(frames)
@@ -367,22 +378,23 @@ impl<W: TimerDmaWord> RingBufferedPwmBurst<'_, W> {
     }
 }
 
-impl<W: TimerDmaWord> Drop for RingBufferedPwmBurst<'_, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedPwmBurst<'_, T, W> {
     fn drop(&mut self) {
         self.timer.set_update_dma(false);
     }
 }
 
-impl InputCapture {
+impl<T> InputCapture<T> {
     /// Capture one finite sequence of edge timestamps using DMA.
-    pub async fn read_dma<W: TimerDmaWord>(
+    pub async fn read_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
-        channel: Channel,
-        dma: &mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &mut DmaChannel<D>,
         values: &mut [W],
     ) -> Result<(), DmaError> {
-        validate_width::<W>(self.timer_mut());
+        let _ = channel;
+        let channel = C::CHANNEL;
+        validate_width::<W, _>(self.timer_mut());
         self.timer_mut().set_capture_dma(channel, true);
         let pointer = compare_pointer(self.timer_mut(), channel);
         let _guard = ChannelDmaGuard {
@@ -390,24 +402,25 @@ impl InputCapture {
             channel,
         };
         // SAFETY: CCR is the source for this TIM channel's capture request.
-        unsafe { dma.read_peripheral(pointer, values, request) }.await
+        unsafe { dma.read_peripheral(pointer, values, D::REQUEST) }.await
     }
 
     /// Continuously capture timestamps from one channel.
-    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord>(
+    pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
-        channel: Channel,
-        dma: &'a mut DmaChannel,
-        request: impl Into<DmaRequest>,
+        channel: C,
+        dma: &'a mut DmaChannel<D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedCapture<'a, W> {
+    ) -> RingBufferedCapture<'a, T, W> {
+        let _ = channel;
+        let channel = C::CHANNEL;
         let mut timer = self.into_timer();
-        validate_width::<W>(&timer);
+        validate_width::<W, _>(&timer);
         timer.set_capture_dma(channel, false);
         let pointer = compare_pointer(&timer, channel);
-        // SAFETY: CCR is the capture source for the selected TIM request.
-        let ring = unsafe { dma.read_circular(pointer, buffer, request, node) };
+        // SAFETY: CCR is the capture source for the request `D` serves.
+        let ring = unsafe { dma.read_circular(pointer, buffer, D::REQUEST, node) };
         RingBufferedCapture {
             timer,
             ring,
@@ -417,13 +430,13 @@ impl InputCapture {
 }
 
 /// DMA-backed input-capture stream.
-pub struct RingBufferedCapture<'a, W: TimerDmaWord> {
-    timer: Timer,
+pub struct RingBufferedCapture<'a, T, W: TimerDmaWord> {
+    timer: Timer<T>,
     ring: ReadableRingBuffer<'a, W>,
     channel: Channel,
 }
 
-impl<W: TimerDmaWord> RingBufferedCapture<'_, W> {
+impl<T, W: TimerDmaWord> RingBufferedCapture<'_, T, W> {
     pub fn start(&mut self) {
         self.ring.start();
         self.timer.set_capture_dma(self.channel, true);
@@ -454,7 +467,7 @@ impl<W: TimerDmaWord> RingBufferedCapture<'_, W> {
     }
 }
 
-impl<W: TimerDmaWord> Drop for RingBufferedCapture<'_, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedCapture<'_, T, W> {
     fn drop(&mut self) {
         self.timer.stop();
         self.timer.set_capture_dma(self.channel, false);
@@ -471,16 +484,16 @@ mod tests {
         let mut registers = [0u32; 256];
         // SAFETY: the fake MMIO array remains alive and exclusively owned.
         let timer = unsafe {
-            Timer::over(
+            Timer::<crate::peripherals::TIM3>::over(
                 TIM_GP::from_ptr(registers.as_mut_ptr().cast()),
                 200_000_000,
                 TimerWidth::Bits16,
             )
         };
-        let offset =
-            compare_pointer::<u16>(&timer, Channel::Ch4) as usize - registers.as_mut_ptr() as usize;
+        let offset = compare_pointer::<u16, _>(&timer, Channel::Ch4) as usize
+            - registers.as_mut_ptr() as usize;
         assert_eq!(offset, 0x40);
-        validate_width::<u16>(&timer);
+        validate_width::<u16, _>(&timer);
     }
 
     #[test]
@@ -489,12 +502,12 @@ mod tests {
         let mut registers = [0u32; 256];
         // SAFETY: the fake MMIO array remains alive and exclusively owned.
         let timer = unsafe {
-            Timer::over(
+            Timer::<crate::peripherals::TIM3>::over(
                 TIM_GP::from_ptr(registers.as_mut_ptr().cast()),
                 200_000_000,
                 TimerWidth::Bits16,
             )
         };
-        validate_width::<u32>(&timer);
+        validate_width::<u32, _>(&timer);
     }
 }

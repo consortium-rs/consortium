@@ -9,8 +9,16 @@
 //! let pwm = Timer::new(p.TIM3, 64_000_000).into_pwm(1_000);
 //! ```
 //!
-//! The mode drivers are polling/synchronous; DMA-backed ring-buffered modes
-//! will be added with the HAL's DMA/IRQ ownership layer.
+//! The mode drivers are polling/synchronous. With the `dma` feature,
+//! [`ringbuffered`] adds HPDMA-backed compare, burst and capture streams, whose
+//! channel must implement this module's request traits for the timer:
+//!
+//! ```ignore
+//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0);
+//! pwm.write_dma(Ch1, &mut dma, &values).await?;
+//! ```
+
+use core::marker::PhantomData;
 
 use embassy_hal_internal::{Peri, PeripheralType};
 use pac::peripherals::timer::TIM_GP;
@@ -65,6 +73,30 @@ impl Channel {
         }
     }
 }
+
+mod sealed {
+    pub trait TimerChannel {}
+}
+
+/// A timer channel as a type, for the DMA paths whose request depends on it.
+pub trait TimerChannel: sealed::TimerChannel {
+    /// The channel this marker stands for.
+    const CHANNEL: Channel;
+}
+
+macro_rules! timer_channels {
+    ($($marker:ident => $channel:ident),+ $(,)?) => {$(
+        #[doc = concat!("Marker for [`Channel::", stringify!($channel), "`].")]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub struct $marker;
+        impl sealed::TimerChannel for $marker {}
+        impl TimerChannel for $marker {
+            const CHANNEL: Channel = Channel::$channel;
+        }
+    )+};
+}
+
+timer_channels!(Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3, Ch4 => Ch4);
 
 /// Output polarity of a timer channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,20 +157,48 @@ macro_rules! impl_tim {
 }
 pub(crate) use impl_tim;
 
-/// Exclusive ownership of one STM32MP2 timer.
-pub struct Timer {
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s capture/compare request for channel
+    /// `C`.
+    Dma,
+    C: TimerChannel
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s update request, which also drives
+    /// `DMAR` burst transfers.
+    UpDma
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s trigger request.
+    TriggerDma
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s commutation request.
+    ComDma
+);
+
+/// Exclusive ownership of one STM32MP2 timer, `T`.
+///
+/// `T` is the timer singleton the driver was built from; the DMA paths use it
+/// to require a channel that serves `T`'s requests.
+pub struct Timer<T> {
     tim: TIM_GP,
     clock_hz: u32,
     width: TimerWidth,
+    _instance: PhantomData<T>,
 }
 
-impl Timer {
+impl<T: Instance> Timer<T> {
     /// Bind a timer from its peripheral singleton.
     ///
     /// The counter width comes from the chip database, so 32-bit timers such as
     /// TIM2 and TIM5 are recognized without the caller declaring it. The
     /// platform must leave the instance's RCC kernel clock enabled.
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) -> Self {
+    pub fn new(peri: Peri<'static, T>, clock_hz: u32) -> Self {
         assert!(clock_hz > 0, "timer clock must be non-zero");
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
@@ -147,9 +207,12 @@ impl Timer {
             tim: T::regs(),
             clock_hz,
             width: T::WIDTH,
+            _instance: PhantomData,
         }
     }
+}
 
+impl<T> Timer<T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the timer.
     #[cfg(test)]
@@ -158,16 +221,21 @@ impl Timer {
             tim,
             clock_hz,
             width,
+            _instance: PhantomData,
         }
     }
 
     /// Consume this timer and configure it for PWM output.
-    pub fn into_pwm(self, freq_hz: u32) -> Pwm {
+    pub fn into_pwm(self, freq_hz: u32) -> Pwm<T> {
         Pwm::new(self, freq_hz)
     }
 
     /// Consume this timer and configure explicitly aligned PWM output.
-    pub fn into_pwm_with_mode(self, freq_hz: u32, counting_mode: low_level::CountingMode) -> Pwm {
+    pub fn into_pwm_with_mode(
+        self,
+        freq_hz: u32,
+        counting_mode: low_level::CountingMode,
+    ) -> Pwm<T> {
         Pwm::new_with_mode(self, freq_hz, counting_mode)
     }
 

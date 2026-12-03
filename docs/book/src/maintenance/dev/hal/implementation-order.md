@@ -78,6 +78,8 @@ boards.
    replace the six hand-written `requests!` tables; STM32MP2 `init()` refuses cut 1.
    First because it is mechanical, the data already matches the tables exactly, and it
    carries the cut 1 check. _3–4 days, including a first DMA test per family._
+   _Status (2026-12-03):_ done; DMA verified on all three boards
+   ([Dec 3 log](../../log/dec-3-dma.md)).
 2. **P2.1 Generator data, the rest.** Clock enable/reset fields and every interrupt
    line; register versions deferred until something needs them. _4–6 days._
 3. **P2.7 Every interrupt line**, with the i.MX 95/952 IRQSTEER driver. Its mapping is

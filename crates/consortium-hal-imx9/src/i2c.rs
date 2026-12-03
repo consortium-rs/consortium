@@ -229,6 +229,17 @@ macro_rules! impl_i2c {
 }
 pub(crate) use impl_i2c;
 
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s LPI2C transmit request.
+    TxDma
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s LPI2C receive request.
+    RxDma
+);
+
 /// Handle the LPI2C interrupt of instance `T`.
 ///
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;

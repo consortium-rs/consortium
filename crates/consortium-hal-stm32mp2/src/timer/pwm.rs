@@ -65,26 +65,26 @@ const fn frequency_product(frequency_hz: u32, alignment_divider: u32) -> u32 {
 }
 
 /// PWM driver over one timer instance and its four channels.
-pub struct Pwm {
-    timer: Timer,
+pub struct Pwm<T> {
+    timer: Timer<T>,
     /// Auto-reload value currently programmed; 100% duty is `arr + 1`.
     arr: u16,
     counting_mode: CountingMode,
 }
 
-impl Pwm {
+impl<T> Pwm<T> {
     /// Configure all four channels for PWM output and start the counter.
     ///
     /// The timer carries its kernel-clock frequency. Channels start disabled at
     /// 0% duty; enable one with [`Pwm::channel`] then
     /// [`PwmChannel::enable`].
     ///
-    pub fn new(timer: Timer, freq_hz: u32) -> Self {
+    pub fn new(timer: Timer<T>, freq_hz: u32) -> Self {
         Self::new_with_mode(timer, freq_hz, CountingMode::EdgeAlignedUp)
     }
 
     /// Configure PWM with an explicit edge- or center-aligned counting mode.
-    pub fn new_with_mode(mut timer: Timer, freq_hz: u32, counting_mode: CountingMode) -> Self {
+    pub fn new_with_mode(mut timer: Timer<T>, freq_hz: u32, counting_mode: CountingMode) -> Self {
         timer.set_counting_mode(counting_mode);
         let tim = timer.regs();
 
@@ -152,7 +152,7 @@ impl Pwm {
     }
 
     /// Borrow a single channel for enable/disable and duty control.
-    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_> {
+    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, T> {
         PwmChannel { pwm: self, channel }
     }
 
@@ -166,29 +166,29 @@ impl Pwm {
     }
 
     /// Stop PWM and recover the owned timer.
-    pub fn free(mut self) -> Timer {
+    pub fn free(mut self) -> Timer<T> {
         self.timer.stop();
         self.timer
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn into_parts(self) -> (Timer, u16) {
+    pub(crate) fn into_parts(self) -> (Timer<T>, u16) {
         (self.timer, self.arr)
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn timer_mut(&mut self) -> &mut Timer {
+    pub(crate) fn timer_mut(&mut self) -> &mut Timer<T> {
         &mut self.timer
     }
 }
 
 /// A borrowed handle to one channel of a [`Pwm`] timer.
-pub struct PwmChannel<'a> {
-    pwm: &'a mut Pwm,
+pub struct PwmChannel<'a, T> {
+    pwm: &'a mut Pwm<T>,
     channel: Channel,
 }
 
-impl PwmChannel<'_> {
+impl<T> PwmChannel<'_, T> {
     /// Enable the channel output.
     pub fn enable(&mut self) {
         self.pwm
@@ -234,11 +234,11 @@ impl PwmChannel<'_> {
     }
 }
 
-impl embedded_hal::pwm::ErrorType for PwmChannel<'_> {
+impl<T> embedded_hal::pwm::ErrorType for PwmChannel<'_, T> {
     type Error = Infallible;
 }
 
-impl embedded_hal::pwm::SetDutyCycle for PwmChannel<'_> {
+impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
     fn max_duty_cycle(&self) -> u16 {
         PwmChannel::max_duty_cycle(self)
     }

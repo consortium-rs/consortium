@@ -229,6 +229,7 @@ dependencies = [
  "embassy-sync",
  "embassy-time-driver",
  "embassy-time-queue-utils",
+ "embedded-hal 1.0.0",
 ]
 
 [[package]]

@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# P2.5 hardware DMA check: `Consortium.bringup.toml` plus one `[peripheral.*]`
+# entry. Declaring it hands the generated module `TPM1`, and `mcu/build.rs`
+# compiles `mcu/src/dma_check.rs` into the firmware only when it does; the check
+# runs once after `init()` and logs `HWCHK-DMA` lines into the defmt ring, then the
+# usual IPC bring-up continues. Build with
+# `csti build --manifest Consortium.dma.toml --dist dist-dma`.
+#
+# TPM1 runs PWM; eDMA3 channels 23/24 (no chip-map entry, so the check
+# steals them) carry the typed transfer and the control. `mcu/src/secure.rs` grants
+# the non-secure CM33 eDMA3 and TPM1 in TRDC for this build.
+
+# melt-pot on i.MX93: CA55 Linux application + CM33 real-time firmware.
+#
+# The i.MX93 counterpart of `../imx95`. The coprocessor is a Cortex-M33
+# (`thumbv8m.main-none-eabihf`), not a CM7, so it has no L1 data cache and
+# `config.cache` is rejected on its channels. As on i.MX95, Linux drives MU
+# side A and the coprocessor side B.
+
+[profile]
+# The Rust compile targets are looked up from the embedded chip database for
+# this chip (CM33 firmware target and CA55 application target).
+chip = "mimx9352"
+# FRDM-i.MX93. Matched against the vendor DTS database by full file stem; see
+# `arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts`.
+devkit        = "imx93-11x11-frdm"
+shared        = "../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-imx"
+# Each endpoint crate is its own Cargo project with its own `target/` (they are
+# excluded from the repository workspace), so the AP embeds the firmware's debug
+# ELF relative to `CSTI_MCU_PATH`. `unified` would instead expect every endpoint
+# in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
+workspace = "nested"
+
+[dts]
+# mode  = "merge"        # or "overlay"
+
+# The CM33 runs from TCM, not a DDR carveout — see `[remoteproc.cm33]` defaults
+# in the mimx93 chip database, derived from `imx_rproc_att_imx93`. Override
+# per-field here if your board partitions TCM differently.
+# [remoteproc.cm33]
+# ram = { origin = 0x20003000, length = 0x1B000 }
+
+# P6.3 prototype: a secure stage (mcu/src/secure.s) owns code TCM blocks 0-1 at
+# the CM33's boot address and hands over to this firmware in non-secure state.
+# The Embassy firmware moves up 8 KiB: its vector table to 0x0FFE2000 (TRDC
+# block 2), code after it. NXP's imx_rproc boots the CM33 from the ELF section
+# named `.interrupts`, so the secure stage's output section takes that name;
+# `csti` then leaves `cortex-m-rt`'s `.vector_table` unrenamed.
+[remoteproc.cm33]
+vector = { length = 0x1000, origin = 0x0FFE2000 }
+flash  = { length = 0x1D000, origin = 0x0FFE3000 }
+
+# Input order is link order: the stage's vector table must open `.interrupts`. The
+# digits keep that order through taplo's array sorting.
+[remoteproc.cm33.regions.S_CODE]
+origin = 0x0FFE0000
+length = 0x2000
+reserve = false
+execute = true
+sections = [
+  { inputs = [
+    ".s0_vectors",
+    ".s1_text",
+    ".s2_ops",
+  ], insert_after = ".rodata", keep = true, output = ".interrupts" },
+]
+
+[endpoints]
+# Runtime endpoint name -> crate root. `cm33` is the single remote coprocessor.
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+# defmt ring for the CM33, in OCRAM (see the mimx93 chip database: base
+# 0x00480000, length 0x40000), just above the IPC region below.
+[dbg.cm33]
+memory = { base = 0x00484000, length = 0x2000 }
+mtu    = 64
+
+# One shared descriptor + slots for the sensor channel, signalled over MU1
+# (Linux on side A, the CM33 on side B). The board DTS wires MU1 to the CM33
+# remoteproc node as the RPMsg mailbox; the generated DTS deletes those
+# `mboxes` so the kernel never drives it alongside us.
+#
+# The region lives in OCRAM; the CM33 reaches it through the raw physical base
+# and the CA55 maps the same memory through its UIO device.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 6, type = "Command" }
+party.cm33    = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x00480000, length = 0x4000 }
+mtu           = 128
+
+# The DMA check's timer, owned by the CM33 (no Consortium driver policy:
+# the check builds the HAL driver itself).
+[peripheral.tpm1]
+owner = "cm33"

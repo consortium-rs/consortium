@@ -18,9 +18,23 @@ from signal_db import (
     family_peripherals,
 )
 
-OUTPUT_DIR = (
-    Path(__file__).resolve().parents[2] / "crates" / "consortium-data" / "database"
+REPO = Path(__file__).resolve().parents[2]
+OUTPUT_DIR = REPO / "crates" / "consortium-data" / "database"
+
+# Generated chip HAL singleton maps and the signal database each one reads.
+HAL_PERIPHERAL_MAPS = {
+    "crates/consortium-hal-imx9/src/peripherals/imx93.rs": "mimx93",
+    "crates/consortium-hal-imx9/src/peripherals/imx95.rs": "mimx95",
+    "crates/consortium-hal-imx9/src/peripherals/imx952.rs": "mimx952",
+    "crates/consortium-hal-stm32mp2/src/peripherals/stm32mp21.rs": "stm32mp21",
+    "crates/consortium-hal-stm32mp2/src/peripherals/stm32mp23.rs": "stm32mp23",
+    "crates/consortium-hal-stm32mp2/src/peripherals/stm32mp25.rs": "stm32mp25",
+}
+DMA_IMPL = re.compile(
+    r"dma_trait_impl!\((?P<trait>\w+::\w+), (?P<peri>\w+)(?: ?\[(?P<marker>[\w:]+)\])?, "
+    r"(?P<controller>\w+)(?:, (?P<channel>\w+))?, (?P<request>\d+)\);"
 )
+DMA_CONTROLLERS = {"Dma3": "DMA3", "Dma4": "DMA4", "Dma5": "DMA5", "Hpdma": "HPDMA"}
 
 
 def validate_yaml_syntax(file_path: Path) -> tuple[bool, str]:
@@ -460,6 +474,78 @@ def test_signal_dbs():
     return passed, failed
 
 
+def check_dma_impls(source: str, rows: list[dict]) -> tuple[int, list[str]]:
+    """Check each generated `dma_trait_impl!` against the signal database.
+
+    Every impl must name a request row of its controller that belongs to its
+    peripheral, an eDMA3 impl must sit on the channel of that number (its
+    routing is fixed), and no (trait, peripheral, channel marker, controller)
+    may repeat, since that would be a conflicting impl or a lost request.
+    """
+    issues: list[str] = []
+    seen: set[tuple[str, str, str | None, str]] = set()
+    impls = list(DMA_IMPL.finditer(source))
+    if source.count("dma_trait_impl!(") != len(impls):
+        issues.append("  some dma_trait_impl! invocations do not parse")
+    by_slot = {(row["controller"], row["request"]): row for row in rows}
+    for m in impls:
+        trait, peri, marker = m["trait"], m["peri"], m["marker"]
+        controller, request = m["controller"], int(m["request"])
+        where = f"  {trait} for {peri}{f' [{marker}]' if marker else ''}"
+        key = (trait, peri, marker, controller)
+        if key in seen:
+            issues.append(f"{where}: duplicate impl")
+        seen.add(key)
+        if controller not in DMA_CONTROLLERS:
+            issues.append(f"{where}: unknown controller {controller}")
+            continue
+        row = by_slot.get((DMA_CONTROLLERS[controller], request))
+        if row is None:
+            issues.append(f"{where}: no {controller} request {request} in the database")
+            continue
+        # i.MX 95/952 name their ADC `ADC`, but the row is `ADC1_REQUEST`.
+        owner = row["peripheral"] or row["function"].split("_")[0]
+        if owner != peri and not (owner.startswith(peri) and row["peripheral"] is None):
+            issues.append(f"{where}: request {request} belongs to {row['function']}")
+        if controller == "Dma3" and m["channel"] != f"DMA3_CH{request}":
+            issues.append(f"{where}: eDMA3 request {request} on {m['channel']}")
+        if controller != "Dma3" and m["channel"] is not None:
+            issues.append(f"{where}: routed controller names channel {m['channel']}")
+    return len(impls), issues
+
+
+def test_dma_impls():
+    """Test the generated typed DMA request impls in both chip HALs."""
+    print("\n" + "=" * 70)
+    print("Testing Generated DMA Request Impls")
+    print("=" * 70)
+
+    passed = failed = 0
+    for rel_path, family in HAL_PERIPHERAL_MAPS.items():
+        try:
+            source = (REPO / rel_path).read_text()
+            rows = json.loads((OUTPUT_DIR / "signal" / f"{family}.json").read_text())["dma"]
+        except (OSError, UnicodeError, json.JSONDecodeError, KeyError) as e:
+            print(f"❌ {rel_path}: {e}")
+            failed += 1
+            continue
+        count, issues = check_dma_impls(source, rows)
+        if count == 0:
+            issues.append("  no dma_trait_impl! invocations")
+        if issues:
+            print(f"❌ {rel_path}:")
+            for issue in issues[:10]:
+                print(issue)
+            if len(issues) > 10:
+                print(f"  ... and {len(issues) - 10} more issues")
+            failed += 1
+        else:
+            print(f"✓ {rel_path}: {count} request impls")
+            passed += 1
+
+    return passed, failed
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -469,9 +555,10 @@ def main():
     yaml_passed, yaml_failed = test_register_yamls()
     json_passed, json_failed = test_chip_jsons()
     signal_passed, signal_failed = test_signal_dbs()
+    dma_passed, dma_failed = test_dma_impls()
 
-    total_passed = yaml_passed + json_passed + signal_passed
-    total_failed = yaml_failed + json_failed + signal_failed
+    total_passed = yaml_passed + json_passed + signal_passed + dma_passed
+    total_failed = yaml_failed + json_failed + signal_failed + dma_failed
 
     print("\n" + "=" * 70)
     print("Summary")
@@ -479,6 +566,7 @@ def main():
     print(f"Register YAMLs: {yaml_passed} passed, {yaml_failed} failed")
     print(f"Chip JSONs:    {json_passed} passed, {json_failed} failed")
     print(f"Signal DBs:    {signal_passed} passed, {signal_failed} failed")
+    print(f"DMA impls:     {dma_passed} passed, {dma_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 
     if total_failed == 0:

@@ -9,6 +9,8 @@
 //! let pwm = Timer::new(p.TPM1, 24_000_000).into_pwm(1_000);
 //! ```
 
+use core::marker::PhantomData;
+
 use embassy_hal_internal::{Peri, PeripheralType};
 use pac::peripherals::tpm::TPM;
 
@@ -48,19 +50,33 @@ impl Channel {
     }
 }
 
-/// Which TPM a [`Timer`] drives.
-///
-/// Carried by [`Instance::ID`] so the DMA layer can select the instance's
-/// request lines; it names no addresses of its own.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TimerId {
-    Tpm1,
-    Tpm2,
-    Tpm3,
-    Tpm4,
-    Tpm5,
-    Tpm6,
+mod sealed {
+    pub trait TimerChannel {}
 }
+
+/// A TPM channel as a type, for the DMA paths whose request depends on it.
+///
+/// One TPM request serves a channel pair (channels 0/2 share one, 1/3 the
+/// other), so [`Dma<T, C>`] is keyed by the channel and the generated impls
+/// map it to the right request.
+pub trait TimerChannel: sealed::TimerChannel {
+    /// The channel this marker stands for.
+    const CHANNEL: Channel;
+}
+
+macro_rules! timer_channels {
+    ($($marker:ident => $channel:ident),+ $(,)?) => {$(
+        #[doc = concat!("Marker for [`Channel::", stringify!($channel), "`].")]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub struct $marker;
+        impl sealed::TimerChannel for $marker {}
+        impl TimerChannel for $marker {
+            const CHANNEL: Channel = Channel::$channel;
+        }
+    )+};
+}
+
+timer_channels!(Ch0 => Ch0, Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3);
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
@@ -80,14 +96,12 @@ pub(crate) trait SealedInstance {
 pub trait Instance: SealedInstance + PeripheralType {
     /// NVIC line this instance raises, when the chip routes one to this core.
     const IRQ: Option<u16>;
-    /// Which TPM this is, for eDMA request selection.
-    const ID: TimerId;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_tpm {
-    ($instance:ident, $base:expr, $id:ident, $irq:expr) => {
+    ($instance:ident, $base:expr, $irq:expr) => {
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -102,11 +116,23 @@ macro_rules! impl_tpm {
 
         impl crate::timer::Instance for crate::peripherals::$instance {
             const IRQ: ::core::option::Option<u16> = $irq;
-            const ID: crate::timer::TimerId = crate::timer::TimerId::$id;
         }
     };
 }
 pub(crate) use impl_tpm;
+
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s request for channel `C`, which the
+    /// TPM raises on that channel's compare or capture event.
+    Dma,
+    C: TimerChannel
+);
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s counter-overflow request.
+    OverflowDma
+);
 
 /// Output polarity of a timer channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,20 +143,22 @@ pub enum Polarity {
     ActiveLow,
 }
 
-/// Exclusive ownership of one i.MX 9 TPM timer.
-pub struct Timer {
+/// Exclusive ownership of one i.MX 9 TPM timer, `T`.
+///
+/// `T` is the TPM singleton the timer was built from; the DMA paths use it to
+/// require a channel that serves `T`'s requests.
+pub struct Timer<T> {
     tpm: TPM,
     clock_hz: u32,
-    #[cfg(feature = "dma")]
-    id: TimerId,
+    _instance: PhantomData<T>,
 }
 
-impl Timer {
+impl<T: Instance> Timer<T> {
     /// Bind a TPM from its peripheral singleton.
     ///
     /// The platform must leave the instance's clock root enabled; `clock_hz` is
     /// the frequency it runs at.
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) -> Self {
+    pub fn new(peri: Peri<'static, T>, clock_hz: u32) -> Self {
         assert!(clock_hz > 0, "timer clock must be non-zero");
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
@@ -141,27 +169,25 @@ impl Timer {
         Self {
             tpm: T::regs(),
             clock_hz,
-            #[cfg(feature = "dma")]
-            id: T::ID,
+            _instance: PhantomData,
         }
     }
+}
 
+impl<T> Timer<T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the TPM.
-    #[cfg(test)]
-    pub(crate) fn over(tpm: TPM, clock_hz: u32, id: TimerId) -> Self {
-        #[cfg(not(feature = "dma"))]
-        let _ = id;
+    #[cfg(all(test, feature = "dma"))]
+    pub(crate) fn over(tpm: TPM, clock_hz: u32) -> Self {
         Self {
             tpm,
             clock_hz,
-            #[cfg(feature = "dma")]
-            id,
+            _instance: PhantomData,
         }
     }
 
     /// Consume this timer and configure it for PWM output.
-    pub fn into_pwm(self, freq_hz: u32) -> Pwm {
+    pub fn into_pwm(self, freq_hz: u32) -> Pwm<T> {
         Pwm::new(self, freq_hz)
     }
 
@@ -172,10 +198,5 @@ impl Timer {
 
     pub(crate) const fn regs(&self) -> TPM {
         self.tpm
-    }
-
-    #[cfg(feature = "dma")]
-    pub(crate) fn id(&self) -> TimerId {
-        self.id
     }
 }

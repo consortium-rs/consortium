@@ -6,12 +6,12 @@ use super::low_level::{
 use super::{Channel, Timer};
 
 /// Hardware quadrature-encoder interface using channels 1 and 2.
-pub struct Qei {
-    timer: Timer,
+pub struct Qei<T> {
+    timer: Timer<T>,
 }
 
-impl Qei {
-    pub fn new(mut timer: Timer, max_count: u32, filter: InputFilter) -> Self {
+impl<T> Qei<T> {
+    pub fn new(mut timer: Timer<T>, max_count: u32, filter: InputFilter) -> Self {
         timer.stop();
         timer.set_auto_reload(max_count);
         for channel in [Channel::Ch1, Channel::Ch2] {
@@ -43,7 +43,7 @@ impl Qei {
         self.timer.regs().CR1().read().0 & (1 << 4) != 0
     }
 
-    pub fn free(self) -> Timer {
+    pub fn free(self) -> Timer<T> {
         self.timer
     }
 }

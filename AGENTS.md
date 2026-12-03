@@ -556,6 +556,35 @@ eDMA channels have no dump entry, so the generator synthesizes `<CONTROLLER>_CH<
 singletons from the layout table in `dma.rs`; STM32MP2 dumps list channels directly.
 Re-run the generator (not hand edits) after changing a chip dump.
 
+### Typed DMA Requests
+
+DMA requests are traits on channel singletons, as in Embassy. Each driver module
+declares its request traits with `crate::dma::dma_trait!` (`i2c::TxDma<T>`,
+`timer::Dma<T, C>`, `lptim::UpdateDma<T>`, …). The generated `peripherals/<chip>.rs`
+then implements them through `dma_trait_impl!`, from the `dma` rows of
+`database/signal/<family>.json`. The generator's per-family `DmaTable` in
+`gen_peripherals.py` maps each signal to a trait, and fails on a signal it neither maps
+nor skips. The impls follow each controller's routing:
+
+- i.MX eDMA3 routing is fixed, so request _n_ is implemented for `DMA3_CH<n>` only.
+- eDMA4 and eDMA5 route any request, so their impls are blanket over the
+  `Dma4Channel`/`Dma5Channel` markers.
+- STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
+  generated.
+
+Drivers with DMA paths are generic over their instance (`Adc<T>`, `Pwm<T>`, `I2c<T>`,
+`Lptmr<T>`). Only the constructor bounds `T: Instance`. DMA methods take
+`&mut DmaChannel<D>` with a bound such as `D: TxDma<T>` and read `D::REQUEST`, so a
+channel that cannot serve the request is a compile error. A timer channel whose request
+depends on it is a marker value (`timer::Ch0`, `lptim::Ch1`). `DmaChannel<D>` wraps the
+untyped `AnyDmaChannel`, which keeps the raw `unsafe` transfers that take an explicit
+`DmaRequest`. `just pac-test` checks every generated impl against its signal row, and
+`tests/dma_trybuild.rs` in each HAL covers the compile errors.
+
+STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
+M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
+cut 1.
+
 The Type-A bells depend on the chip HAL, so they bind the HAL's MU/HSEM/IPCC singletons
 themselves. `<Doorbell>::new(p.MU7_MUB)` is the firmware path — a const assertion checks
 the singleton against the doorbell's `<Side, N>` type parameters, and the window address

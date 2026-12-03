@@ -5,15 +5,21 @@ use super::low_level::{SlaveMode, TriggerSource};
 use super::{Channel, Timer};
 
 /// Retriggerable hardware one-shot.
-pub struct OnePulse {
-    timer: Timer,
+pub struct OnePulse<T> {
+    timer: Timer<T>,
 }
 
-impl OnePulse {
+impl<T> OnePulse<T> {
     /// Configure a one-shot with `delay` inactive ticks followed by `pulse`
     /// active ticks. PWM mode 2 is used so the output becomes active at the
     /// compare event and returns inactive at the update event.
-    pub fn new(mut timer: Timer, prescaler: u16, channel: Channel, delay: u32, pulse: u32) -> Self {
+    pub fn new(
+        mut timer: Timer<T>,
+        prescaler: u16,
+        channel: Channel,
+        delay: u32,
+        pulse: u32,
+    ) -> Self {
         assert!(pulse > 0);
         timer.stop();
         timer.set_prescaler(prescaler);
@@ -68,7 +74,7 @@ impl OnePulse {
         self.timer.clear_update_flag();
     }
 
-    pub fn free(self) -> Timer {
+    pub fn free(self) -> Timer<T> {
         self.timer
     }
 }

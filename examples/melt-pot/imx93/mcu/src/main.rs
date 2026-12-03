@@ -151,6 +151,8 @@ fn park() -> ! {
 // the `defmt::info!` frames below land in the CDBG ring described by `[dbg.cm33]`.
 include!("consortium.gen.rs");
 
+#[cfg(dma_check)]
+mod dma_check;
 mod hil;
 mod secure;
 
@@ -162,6 +164,9 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0004) };
     let (_p, c) = init(Config::default());
     hil::launched();
+    // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
+    #[cfg(dma_check)]
+    dma_check::run(_p.TPM1).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

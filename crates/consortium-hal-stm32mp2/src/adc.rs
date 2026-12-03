@@ -7,6 +7,8 @@
 //! external trigger, captures a slow ramp into a circular buffer, and checks
 //! that every scan contains the configured channel count without overruns.
 
+use core::marker::PhantomData;
+
 use embassy_hal_internal::{Peri, PeripheralType};
 use pac::peripherals::adc::{ADC, ADC_CFGR1, ADC_PCSEL, ADC_SMPR1, ADC_SMPR2};
 
@@ -71,10 +73,11 @@ pub enum Error {
     InvalidBufferLength,
 }
 
-/// Polling ADC driver.
-pub struct Adc {
+/// Polling ADC driver over instance `T`.
+pub struct Adc<T> {
     adc: ADC,
     active: bool,
+    _instance: PhantomData<T>,
 }
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -115,11 +118,17 @@ macro_rules! impl_adc {
 }
 pub(crate) use impl_adc;
 
-impl Adc {
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s regular-conversion request.
+    Dma
+);
+
+impl<T: Instance> Adc<T> {
     /// Bind, optionally calibrate, and enable an ADC instance.
     ///
     /// The platform must leave the instance's RCC kernel clock enabled.
-    pub fn new<T: Instance>(peri: Peri<'static, T>, config: Config) -> Self {
+    pub fn new(peri: Peri<'static, T>, config: Config) -> Self {
         assert!(config.sample_time <= 7);
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
@@ -146,7 +155,19 @@ impl Adc {
         // ADRDY is write-one-to-clear.
         adc.ISR().write(|w| w.set_ADRDY(true));
 
-        Self { adc, active: false }
+        Self::over(adc)
+    }
+}
+
+impl<T> Adc<T> {
+    /// Build a driver over a register block: the singleton's in [`Adc::new`],
+    /// or a plain array standing in for the ADC in tests.
+    fn over(adc: ADC) -> Self {
+        Self {
+            adc,
+            active: false,
+            _instance: PhantomData,
+        }
     }
 
     /// Start one software-triggered regular conversion.
@@ -266,11 +287,9 @@ impl Adc {
 
 #[cfg(feature = "dma")]
 mod dma_support {
-    use crate::dma::{
-        DmaChannel, DmaNode, DmaRequest, Error as TransferError, ReadableRingBuffer, RingError,
-    };
+    use crate::dma::{DmaChannel, DmaNode, Error as TransferError, ReadableRingBuffer, RingError};
 
-    use super::{Adc, Error};
+    use super::{Adc, Dma, Error};
 
     /// ADC regular trigger configuration.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -314,17 +333,17 @@ mod dma_support {
         }
     }
 
-    struct AdcDmaGuard<'a> {
-        adc: &'a mut Adc,
+    struct AdcDmaGuard<'a, T> {
+        adc: &'a mut Adc<T>,
     }
 
-    impl Drop for AdcDmaGuard<'_> {
+    impl<T> Drop for AdcDmaGuard<'_, T> {
         fn drop(&mut self) {
             self.adc.stop_dma();
         }
     }
 
-    impl Adc {
+    impl<T> Adc<T> {
         fn prepare_dma(
             &mut self,
             channels: &[u8],
@@ -381,19 +400,18 @@ mod dma_support {
         }
 
         /// Read one or more complete regular scans with HPDMA.
-        pub async fn read_dma(
+        pub async fn read_dma<D: Dma<T>>(
             &mut self,
-            dma: &mut DmaChannel,
-            request: impl Into<DmaRequest>,
+            dma: &mut DmaChannel<D>,
             channels: &[u8],
             samples: &mut [u16],
         ) -> Result<(), DmaError> {
             self.prepare_dma(channels, samples.len(), false, Trigger::SoftwareContinuous)?;
             let pointer = self.data_pointer();
             let guard = AdcDmaGuard { adc: self };
-            // SAFETY: DR is the regular ADC data register associated with the
-            // selected ADC request.
-            let transfer = unsafe { dma.read_peripheral(pointer, samples, request) };
+            // SAFETY: DR is the regular ADC data register associated with
+            // `T`'s request, which `D` serves.
+            let transfer = unsafe { dma.read_peripheral(pointer, samples, D::REQUEST) };
             guard.adc.adc.CR().modify(|w| w.set_ADSTART(true));
             let result = transfer.await;
             guard.adc.active = false;
@@ -401,18 +419,18 @@ mod dma_support {
         }
 
         /// Blocking form of [`Adc::read_dma`].
-        pub fn read_dma_blocking(
+        pub fn read_dma_blocking<D: Dma<T>>(
             &mut self,
-            dma: &mut DmaChannel,
-            request: impl Into<DmaRequest>,
+            dma: &mut DmaChannel<D>,
             channels: &[u8],
             samples: &mut [u16],
         ) -> Result<(), DmaError> {
             self.prepare_dma(channels, samples.len(), false, Trigger::SoftwareContinuous)?;
             let pointer = self.data_pointer();
             let guard = AdcDmaGuard { adc: self };
-            // SAFETY: DR is the regular ADC DMA source.
-            let transfer = unsafe { dma.read_peripheral(pointer, samples, request) };
+            // SAFETY: DR is the regular ADC DMA source of the request `D`
+            // serves.
+            let transfer = unsafe { dma.read_peripheral(pointer, samples, D::REQUEST) };
             guard.adc.adc.CR().modify(|w| w.set_ADSTART(true));
             let result = transfer.wait_blocking();
             guard.adc.active = false;
@@ -420,15 +438,14 @@ mod dma_support {
         }
 
         /// Consume this ADC into a continuous DMA sampling stream.
-        pub fn into_ring_buffered<'a>(
+        pub fn into_ring_buffered<'a, D: Dma<T>>(
             mut self,
-            dma: &'a mut DmaChannel,
-            request: impl Into<DmaRequest>,
+            dma: &'a mut DmaChannel<D>,
             node: &'a mut DmaNode,
             buffer: &'a mut [u16],
             channels: &[u8],
             trigger: Trigger,
-        ) -> Result<RingBufferedAdc<'a>, Error> {
+        ) -> Result<RingBufferedAdc<'a, T>, Error> {
             if buffer.len() < 2
                 || !buffer.len().is_multiple_of(2)
                 || buffer.len() > crate::dma::MAX_TRANSFER / core::mem::size_of::<u16>()
@@ -437,8 +454,8 @@ mod dma_support {
             }
             self.prepare_dma(channels, buffer.len(), true, trigger)?;
             let pointer = self.data_pointer();
-            // SAFETY: DR and the selected ADC request form a valid DMA source.
-            let ring = unsafe { dma.read_circular(pointer, buffer, request, node) };
+            // SAFETY: DR and the request `D` serves form a valid DMA source.
+            let ring = unsafe { dma.read_circular(pointer, buffer, D::REQUEST, node) };
             Ok(RingBufferedAdc {
                 adc: self,
                 ring,
@@ -448,13 +465,13 @@ mod dma_support {
     }
 
     /// Continuous ADC scan ring.
-    pub struct RingBufferedAdc<'a> {
-        adc: Adc,
+    pub struct RingBufferedAdc<'a, T> {
+        adc: Adc<T>,
         ring: ReadableRingBuffer<'a, u16>,
         channels: u8,
     }
 
-    impl RingBufferedAdc<'_> {
+    impl<T> RingBufferedAdc<'_, T> {
         pub fn start(&mut self) {
             self.ring.start();
             self.adc.adc.CR().modify(|w| w.set_ADSTART(true));
@@ -494,7 +511,7 @@ mod dma_support {
         }
     }
 
-    impl Drop for RingBufferedAdc<'_> {
+    impl<T> Drop for RingBufferedAdc<'_, T> {
         fn drop(&mut self) {
             self.adc.stop_dma();
         }
@@ -505,15 +522,12 @@ mod dma_support {
         use super::{Adc, Trigger, TriggerEdge};
         use crate::pac::peripherals::adc::ADC;
 
-        fn adc(registers: &mut [u32; 128]) -> Adc {
-            Adc {
-                // SAFETY: `registers` is a 512-byte, 4-byte-aligned array standing in
-                // for the ADC register block; it covers every offset the driver
-                // touches, and the `&mut` borrow keeps it alive and unaliased for the
-                // returned driver's lifetime.
-                adc: unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) },
-                active: false,
-            }
+        fn adc(registers: &mut [u32; 128]) -> Adc<crate::peripherals::ADC1> {
+            // SAFETY: `registers` is a 512-byte, 4-byte-aligned array standing in
+            // for the ADC register block; it covers every offset the driver
+            // touches, and the `&mut` borrow keeps it alive and unaliased for the
+            // returned driver's lifetime.
+            Adc::over(unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) })
         }
 
         #[test]
@@ -581,7 +595,7 @@ mod tests {
         // ADC register block; it covers every offset `configure_sequence` writes, and
         // it outlives `driver`, which is the only holder of the pointer.
         let adc = unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut driver = Adc { adc, active: false };
+        let mut driver = Adc::<crate::peripherals::ADC1>::over(adc);
         let channels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         driver.configure_sequence(&channels).unwrap();
         assert_eq!(registers[0x30 / 4] & 0xf, 15);

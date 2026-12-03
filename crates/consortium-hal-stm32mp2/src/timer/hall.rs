@@ -6,12 +6,12 @@ use super::low_level::{
 use super::{Channel, Timer};
 
 /// Hall-sensor edge timestamping using the XOR of channels 1-3.
-pub struct HallSensor {
-    timer: Timer,
+pub struct HallSensor<T> {
+    timer: Timer<T>,
 }
 
-impl HallSensor {
-    pub fn new(mut timer: Timer, prescaler: u16, max_period: u32, filter: InputFilter) -> Self {
+impl<T> HallSensor<T> {
+    pub fn new(mut timer: Timer<T>, prescaler: u16, max_period: u32, filter: InputFilter) -> Self {
         timer.stop();
         timer.set_prescaler(prescaler);
         timer.set_auto_reload(max_period);
@@ -41,7 +41,7 @@ impl HallSensor {
         Some(period)
     }
 
-    pub fn free(self) -> Timer {
+    pub fn free(self) -> Timer<T> {
         self.timer
     }
 }
