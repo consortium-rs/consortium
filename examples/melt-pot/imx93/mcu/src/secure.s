@@ -172,6 +172,22 @@ __s_reset:
     ldr     r2, [r1, #4]
     strh    r2, [r9, #10]
 
+    @    HWCHK7: copy TRDC_A MBC0 GLBAC0-7 and DID2's block word for AIPS1
+    @    blocks 56-63 to OCRAM 0x2049F000 (block 7, secure alias), behind the
+    @    marker 0x5EC00007, for user code to log once OCRAM is granted.
+    ldr     r1, =0x54280020
+    ldr     r2, =0x3049F000
+    ldr     r3, =0x5EC00007
+    str     r3, [r2], #4
+    movs    r4, #8
+4:  ldr     r3, [r1], #4
+    str     r3, [r2], #4
+    subs    r4, r4, #1
+    bne     4b
+    ldr     r1, =0x5428045C
+    ldr     r3, [r1]
+    str     r3, [r2]
+
     ldr     r1, =0x5EC00003             @ 3: granting OCRAM, then handing over
     str     r1, [r9]
     dsb     sy

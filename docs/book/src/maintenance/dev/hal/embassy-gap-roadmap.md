@@ -1,6 +1,6 @@
 # HAL Gap Roadmap (Against Embassy)
 
-**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30; hardware checks and Phase 2 status 2026-12-02; P6.4/P6.5 2026-12-03)
+**Date:** 2026-10-04 (re-verified against `main` on 2026-11-30; hardware checks and Phase 2 status 2026-12-02; P6.4/P6.5, GPIO and clock decisions, HWCHK7 2026-12-03)
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`
 
@@ -133,21 +133,21 @@ This is the foundation that most later phases depend on. Embassy's PACs ship a p
 `scripts/pac/gen_peripherals.py` emits only a base address and one optional IRQ per
 instance.
 
-**Status (2026-12-03): not complete; no item is implemented.** The STM32MP2 side is
-fully decided. Three i.MX clock questions are still open, and they block only the i.MX
-halves of P2.2 and P2.3 (see [Open decisions](#open-decisions-2026-12-03) below the
-table):
+**Status (2026-12-03): not complete; no item is implemented.** Every decision behind
+Phase 2 is now made, on all three families (the last ones are the
+[clock decisions](#clock-decisions-2026-12-03) below the table), so what remains is
+implementation. The i.MX 95/952 halves of P2.2 and P2.3 wait on P6.1's binding:
 
-| Item | Decided                                                                        | Data and hardware facts                                                                           | Implemented                    | Remaining                                                                                                                                      |
-| ---- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2.1 | Yes: generator-side data, no runtime `METADATA`                                | Pins and DMA requests generated; clock fields, every interrupt line and register versions missing | Partly (`metadata.rs` removed) | Clock fields and every interrupt line in the generator; register versions                                                                      |
-| P2.2 | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95 open | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`          | No                             | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates move into the [secure stage](../pmi/secure-stage.md) (P6.3) |
-| P2.3 | STM32MP2: read the live registers; i.MX open                                   | Confirmed on hardware: the M33 reads flexgen unfiltered                                           | No                             | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                               |
-| P2.4 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR        | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF           | Validation only                | Pad singletons, `PinFor` traits, `assign_pins!`, per-owner lowering                                                                            |
-| P2.5 | Yes; STM32MP2 cut 2 only                                                       | Hand tables match generated data (i.MX 9 63/63, STM32MP2 138/138); cut 2 confirmed on the DK      | No                             | Generated `TxDma`/`RxDma` traits replacing the hand tables; the `init()` check that refuses cut 1                                              |
-| P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                | None needed                                                                                       | No                             | All of it                                                                                                                                      |
-| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                      | IRQSTEER mapping inferred from the chip dumps, still to verify                                    | No                             | Generator lookup fixes, multi-line bindings, IRQSTEER driver                                                                                   |
-| P2.8 | Extend per driver; much falls away with P2.6                                   | None needed                                                                                       | I2C only                       | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
+| Item | Decided                                                                                | Data and hardware facts                                                                           | Implemented                    | Remaining                                                                                                                                      |
+| ---- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2.1 | Yes: generator-side data, no runtime `METADATA`                                        | Pins and DMA requests generated; clock fields, every interrupt line and register versions missing | Partly (`metadata.rs` removed) | Clock fields and every interrupt line in the generator; register versions                                                                      |
+| P2.2 | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`          | No                             | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates move into the [secure stage](../pmi/secure-stage.md) (P6.3) |
+| P2.3 | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI           | Confirmed on hardware: the M33 reads flexgen unfiltered                                           | No                             | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                               |
+| P2.4 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR                | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF           | Validation only                | Pad singletons, `PinFor` traits, `assign_pins!`, per-owner lowering                                                                            |
+| P2.5 | Yes; STM32MP2 cut 2 only                                                               | Hand tables match generated data (i.MX 9 63/63, STM32MP2 138/138); cut 2 confirmed on the DK      | No                             | Generated `TxDma`/`RxDma` traits replacing the hand tables; the `init()` check that refuses cut 1                                              |
+| P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                        | None needed                                                                                       | No                             | All of it                                                                                                                                      |
+| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                              | IRQSTEER mapping inferred from the chip dumps, still to verify                                    | No                             | Generator lookup fixes, multi-line bindings, IRQSTEER driver                                                                                   |
+| P2.8 | Extend per driver; much falls away with P2.6                                           | None needed                                                                                       | I2C only                       | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
 
 Two things to keep in view while implementing. GPIO ownership is per pin on STM32MP2
 and per port on i.MX, with signal pins per pad on every family (decided 2026-12-03 in
@@ -157,25 +157,30 @@ on i.MX 93, P6.3 moves pads and clock gates out of driver
 constructors into the secure stage, so P2.2 and P2.4 should target that, not
 constructors.
 
-#### Open decisions (2026-12-03)
+#### Clock decisions (2026-12-03)
 
-1. **i.MX 93 clock frequency under P6.3.** P2.3 planned to read CCM's clock roots live,
-   but decision 6 of the [secure stage](../pmi/secure-stage.md#decisions) makes CCM
-   secure-only, so non-secure user code can no longer read them. Either the stage
-   grants CCM non-secure **read-only** (a TRDC MBC policy with non-secure read and no
-   write; TF-A uses global policy 7 for TRDC itself, and whether a free `GLBAC` slot
-   exists is unchecked), or `frequency()` becomes a **build-time constant** taken from
-   the root settings the stage writes. The constant is simpler and cannot drift while
-   nobody else changes the root; Linux can, for a root it shares.
-2. **i.MX 95/952 clock enable (P2.2).** Whether assigning a resource to an LM also
-   ungates its LPCG is an SM documentation question. Proposed: generated `init()`
-   always requests the clock on over SCMI (`CLOCK_CONFIG_SET`), which is correct
-   either way and costs one call per clock at boot.
-3. **i.MX 95/952 clock frequency (P2.3).** Whether the CM7 may read CCM directly is
-   unchecked. Proposed: always ask the SM (`CLOCK_RATE_GET`), since the SM owns the
-   roots and may change them, and reading CCM would bypass its view.
+1. ~~**i.MX 93 clock frequency under P6.3.**~~ _Decided and confirmed on hardware
+   (2026-12-03):_ the secure stage grants user code the CCM **read-only**, so P2.3
+   reads the clock roots live, as on STM32MP2, and the stage remains the only writer
+   from the CM33. The grant is a free `TRDC_A` MBC0 policy (TF-A configures only 0, 6
+   and 7, and locks none) set to `NP(R) | NU(R)` = `0x44`, with `NSE` on the CCM block.
+   HWCHK7 proved it on IOMUXC, in the same MBC: a non-secure read succeeded and a
+   non-secure write was a precise BusFault
+   ([engineering log, Step 10](../../log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
+2. ~~**i.MX 95/952 clock enable (P2.2).**~~ _Decided (2026-12-03):_ generated `init()`
+   always requests each owned clock on over SCMI (`CLOCK_CONFIG_SET`). That is correct
+   whether or not assigning a resource to an LM already ungates its LPCG, so the SM
+   documentation question no longer decides anything; it costs one call per clock at
+   boot.
+3. ~~**i.MX 95/952 clock frequency (P2.3).**~~ _Decided (2026-12-03):_ `frequency()`
+   always asks the SM (`CLOCK_RATE_GET`), never reads CCM, since the SM owns the roots
+   and may change them. Whether the CM7 could read CCM directly no longer matters.
 
-Neither 2 nor 3 can be implemented before P6.1's i.MX 95 binding. The STM32MP2 RIF
+**Check for 2 and 3:** both need the SM to grant the M7's LM SCMI rights on the clocks
+of the resources it owns, a property of the board's `.cfg` (`mx95frdmrpmsg.cfg` today,
+P6.4's output later); without them both calls return `DENIED`. The first P6.1 hardware
+run, enabling and querying LPIT1's clock from the M7, checks that and both decisions.
+Neither can be implemented before P6.1's i.MX 95 binding. The STM32MP2 RIF
 renderer's own open points (shared pins, secure A-core pins) are recorded in
 [Ownership granularity](pin-assignment.md#ownership-granularity); they belong to P6.2,
 not Phase 2.

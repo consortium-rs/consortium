@@ -152,6 +152,7 @@ fn park() -> ! {
 include!("consortium.gen.rs");
 
 mod hil;
+mod hwchk7;
 mod secure;
 
 #[consortium_runtime_mcu::main]
@@ -175,6 +176,7 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
         cpuid,
         cpuid_ns
     );
+    hwchk7::run();
     hil::launched();
     spawner.spawn(hil::monitor().unwrap());
 

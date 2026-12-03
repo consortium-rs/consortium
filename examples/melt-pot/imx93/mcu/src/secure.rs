@@ -44,7 +44,7 @@ type Op = [u32; 3];
 #[unsafe(no_mangle)]
 #[unsafe(link_section = ".s2_ops")]
 #[used]
-static S_OPS: [Op; 27] = [
+static S_OPS: [Op; 29] = [
     // --- TRDC_A (0x4427_0000, written at 0x5427_0000, AONMIX, never reinitialized by TF-A) ---
     // MBC1 mem0, code TCM, 32 x 4 KiB: blocks 2-31 (0x0FFE_2000..) to user code;
     // blocks 0-1 hold this stage and stay secure.
@@ -66,6 +66,11 @@ static S_OPS: [Op; 27] = [
     // user code gets the CCM. The generated stage opens the gates itself and
     // keeps CCM secure-only.
     [0x5428_0460, 0x0080_0000, 0x0080_0000], // block 69, CCM (0x4445_0000)
+    // HWCHK7: policy 1 of MBC0 (unused by TF-A, unlocked) as non-secure
+    // read-only, NP(R) | NU(R); then IOMUXC (block 60, 0x443C_0000) under it
+    // with NSE set. See `hwchk7.rs`.
+    [0x5428_0024, 0xFFFF_FFFF, 0x0000_0044],
+    [0x5428_045C, 0x000F_0000, 0x0009_0000],
     // OCRAM (TRDC_N MBC3, word 0 of both mem0 and mem1, blocks 0-7 of 16 KiB:
     // the IPC window and the debug ring; the CM33's accesses are checked in mem1)
     // is granted by `secure.s` itself as its last step, so its breadcrumbs in the
