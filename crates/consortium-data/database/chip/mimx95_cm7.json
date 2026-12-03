@@ -1208,7 +1208,26 @@
     {
       "name": "ADC",
       "base_address": "0x44530000",
-      "block": "adc/ADC"
+      "block": "adc/ADC",
+      "irqs": [
+        {
+          "signal": "ER",
+          "name": "ADC_ER"
+        },
+        {
+          "signal": "WD",
+          "name": "ADC_WD"
+        },
+        {
+          "signal": "EOC",
+          "name": "ADC_EOC"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 41,
+        "shared": false
+      }
     },
     {
       "name": "ANALOG_CMU0",
@@ -1428,7 +1447,13 @@
     {
       "name": "CAMERA__ISI",
       "base_address": "0x4ad50000",
-      "block": "isi/ISI"
+      "block": "isi/ISI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ISI"
+        }
+      ]
     },
     {
       "name": "CAMERA__ISP__ALIAS",
@@ -1628,27 +1653,102 @@
     {
       "name": "CAN1",
       "base_address": "0x443a0000",
-      "block": "can/CAN"
+      "block": "can/CAN",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "CAN1"
+        },
+        {
+          "signal": "ERROR",
+          "name": "CAN1_ERROR"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 44,
+        "shared": false
+      }
     },
     {
       "name": "CAN2",
       "base_address": "0x425b0000",
-      "block": "can/CAN"
+      "block": "can/CAN",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "CAN2"
+        },
+        {
+          "signal": "ERROR",
+          "name": "CAN2_ERROR"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 120,
+        "shared": false
+      }
     },
     {
       "name": "CAN3",
       "base_address": "0x42600000",
-      "block": "can/CAN"
+      "block": "can/CAN",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "CAN3"
+        },
+        {
+          "signal": "ERROR",
+          "name": "CAN3_ERROR"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 121,
+        "shared": false
+      }
     },
     {
       "name": "CAN4",
       "base_address": "0x427c0000",
-      "block": "can/CAN"
+      "block": "can/CAN",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "CAN4"
+        },
+        {
+          "signal": "ERROR",
+          "name": "CAN4_ERROR"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 122,
+        "shared": false
+      }
     },
     {
       "name": "CAN5",
       "base_address": "0x427d0000",
-      "block": "can/CAN"
+      "block": "can/CAN",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "CAN5"
+        },
+        {
+          "signal": "ERROR",
+          "name": "CAN5_ERROR"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 123,
+        "shared": false
+      }
     },
     {
       "name": "CCMSRCGPC__GPC__GPC_GLOBAL",
@@ -1973,27 +2073,517 @@
     {
       "name": "DMA3",
       "base_address": "0x44000000",
-      "block": "dma/DMA"
+      "block": "dma/DMA",
+      "irqs": [
+        {
+          "signal": "ERROR",
+          "name": "DMA3_ERROR"
+        },
+        {
+          "signal": "0",
+          "name": "DMA3_0"
+        },
+        {
+          "signal": "1",
+          "name": "DMA3_1"
+        },
+        {
+          "signal": "2",
+          "name": "DMA3_2"
+        },
+        {
+          "signal": "3",
+          "name": "DMA3_3"
+        },
+        {
+          "signal": "4",
+          "name": "DMA3_4"
+        },
+        {
+          "signal": "5",
+          "name": "DMA3_5"
+        },
+        {
+          "signal": "6",
+          "name": "DMA3_6"
+        },
+        {
+          "signal": "7",
+          "name": "DMA3_7"
+        },
+        {
+          "signal": "8",
+          "name": "DMA3_8"
+        },
+        {
+          "signal": "9",
+          "name": "DMA3_9"
+        },
+        {
+          "signal": "10",
+          "name": "DMA3_10"
+        },
+        {
+          "signal": "11",
+          "name": "DMA3_11"
+        },
+        {
+          "signal": "12",
+          "name": "DMA3_12"
+        },
+        {
+          "signal": "13",
+          "name": "DMA3_13"
+        },
+        {
+          "signal": "14",
+          "name": "DMA3_14"
+        },
+        {
+          "signal": "15",
+          "name": "DMA3_15"
+        },
+        {
+          "signal": "16",
+          "name": "DMA3_16"
+        },
+        {
+          "signal": "17",
+          "name": "DMA3_17"
+        },
+        {
+          "signal": "18",
+          "name": "DMA3_18"
+        },
+        {
+          "signal": "19",
+          "name": "DMA3_19"
+        },
+        {
+          "signal": "20",
+          "name": "DMA3_20"
+        },
+        {
+          "signal": "21",
+          "name": "DMA3_21"
+        },
+        {
+          "signal": "22",
+          "name": "DMA3_22"
+        },
+        {
+          "signal": "23",
+          "name": "DMA3_23"
+        },
+        {
+          "signal": "24",
+          "name": "DMA3_24"
+        },
+        {
+          "signal": "25",
+          "name": "DMA3_25"
+        },
+        {
+          "signal": "26",
+          "name": "DMA3_26"
+        },
+        {
+          "signal": "27",
+          "name": "DMA3_27"
+        },
+        {
+          "signal": "28",
+          "name": "DMA3_28"
+        },
+        {
+          "signal": "29",
+          "name": "DMA3_29"
+        },
+        {
+          "signal": "30",
+          "name": "DMA3_30"
+        }
+      ]
     },
     {
       "name": "DPU_IRQSTEER",
       "base_address": "0x4b0b0000",
-      "block": "dpu_irqsteer/DPU_IRQSTEER"
+      "block": "dpu_irqsteer/DPU_IRQSTEER",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "DISP_IRQSTEER0"
+        },
+        {
+          "signal": "1",
+          "name": "DISP_IRQSTEER1"
+        },
+        {
+          "signal": "2",
+          "name": "DISP_IRQSTEER2"
+        },
+        {
+          "signal": "3",
+          "name": "DISP_IRQSTEER3"
+        },
+        {
+          "signal": "4",
+          "name": "DISP_IRQSTEER4"
+        },
+        {
+          "signal": "7",
+          "name": "DISP_IRQSTEER7"
+        }
+      ]
     },
     {
       "name": "EDMA5_2",
       "base_address": "0x42000000",
-      "block": "dma5/DMA5"
+      "block": "dma5/DMA5",
+      "irqs": [
+        {
+          "signal": "ERROR",
+          "name": "DMA5_2_ERROR"
+        },
+        {
+          "signal": "0_1",
+          "name": "DMA5_2_0_1"
+        },
+        {
+          "signal": "2_3",
+          "name": "DMA5_2_2_3"
+        },
+        {
+          "signal": "4_5",
+          "name": "DMA5_2_4_5"
+        },
+        {
+          "signal": "6_7",
+          "name": "DMA5_2_6_7"
+        },
+        {
+          "signal": "8_9",
+          "name": "DMA5_2_8_9"
+        },
+        {
+          "signal": "10_11",
+          "name": "DMA5_2_10_11"
+        },
+        {
+          "signal": "12_13",
+          "name": "DMA5_2_12_13"
+        },
+        {
+          "signal": "14_15",
+          "name": "DMA5_2_14_15"
+        },
+        {
+          "signal": "16_17",
+          "name": "DMA5_2_16_17"
+        },
+        {
+          "signal": "18_19",
+          "name": "DMA5_2_18_19"
+        },
+        {
+          "signal": "20_21",
+          "name": "DMA5_2_20_21"
+        },
+        {
+          "signal": "22_23",
+          "name": "DMA5_2_22_23"
+        },
+        {
+          "signal": "24_25",
+          "name": "DMA5_2_24_25"
+        },
+        {
+          "signal": "26_27",
+          "name": "DMA5_2_26_27"
+        },
+        {
+          "signal": "28_29",
+          "name": "DMA5_2_28_29"
+        },
+        {
+          "signal": "30_31",
+          "name": "DMA5_2_30_31"
+        },
+        {
+          "signal": "32_33",
+          "name": "DMA5_2_32_33"
+        },
+        {
+          "signal": "34_35",
+          "name": "DMA5_2_34_35"
+        },
+        {
+          "signal": "36_37",
+          "name": "DMA5_2_36_37"
+        },
+        {
+          "signal": "38_39",
+          "name": "DMA5_2_38_39"
+        },
+        {
+          "signal": "40_41",
+          "name": "DMA5_2_40_41"
+        },
+        {
+          "signal": "42_43",
+          "name": "DMA5_2_42_43"
+        },
+        {
+          "signal": "44_45",
+          "name": "DMA5_2_44_45"
+        },
+        {
+          "signal": "46_47",
+          "name": "DMA5_2_46_47"
+        },
+        {
+          "signal": "48_49",
+          "name": "DMA5_2_48_49"
+        },
+        {
+          "signal": "50_51",
+          "name": "DMA5_2_50_51"
+        },
+        {
+          "signal": "52_53",
+          "name": "DMA5_2_52_53"
+        },
+        {
+          "signal": "54_55",
+          "name": "DMA5_2_54_55"
+        },
+        {
+          "signal": "56_57",
+          "name": "DMA5_2_56_57"
+        },
+        {
+          "signal": "58_59",
+          "name": "DMA5_2_58_59"
+        },
+        {
+          "signal": "60_61",
+          "name": "DMA5_2_60_61"
+        },
+        {
+          "signal": "62_63",
+          "name": "DMA5_2_62_63"
+        }
+      ]
     },
     {
       "name": "EDMA5_3",
       "base_address": "0x42210000",
-      "block": "dma5/DMA5"
+      "block": "dma5/DMA5",
+      "irqs": [
+        {
+          "signal": "0_1",
+          "name": "DMA5_3_0_1"
+        },
+        {
+          "signal": "2_3",
+          "name": "DMA5_3_2_3"
+        },
+        {
+          "signal": "4_5",
+          "name": "DMA5_3_4_5"
+        },
+        {
+          "signal": "6_7",
+          "name": "DMA5_3_6_7"
+        },
+        {
+          "signal": "8_9",
+          "name": "DMA5_3_8_9"
+        },
+        {
+          "signal": "10_11",
+          "name": "DMA5_3_10_11"
+        },
+        {
+          "signal": "12_13",
+          "name": "DMA5_3_12_13"
+        },
+        {
+          "signal": "14_15",
+          "name": "DMA5_3_14_15"
+        },
+        {
+          "signal": "16_17",
+          "name": "DMA5_3_16_17"
+        },
+        {
+          "signal": "18_19",
+          "name": "DMA5_3_18_19"
+        },
+        {
+          "signal": "20_21",
+          "name": "DMA5_3_20_21"
+        },
+        {
+          "signal": "22_23",
+          "name": "DMA5_3_22_23"
+        },
+        {
+          "signal": "24_25",
+          "name": "DMA5_3_24_25"
+        },
+        {
+          "signal": "26_27",
+          "name": "DMA5_3_26_27"
+        },
+        {
+          "signal": "28_29",
+          "name": "DMA5_3_28_29"
+        },
+        {
+          "signal": "30_31",
+          "name": "DMA5_3_30_31"
+        },
+        {
+          "signal": "32_33",
+          "name": "DMA5_3_32_33"
+        },
+        {
+          "signal": "34_35",
+          "name": "DMA5_3_34_35"
+        },
+        {
+          "signal": "36_37",
+          "name": "DMA5_3_36_37"
+        },
+        {
+          "signal": "38_39",
+          "name": "DMA5_3_38_39"
+        },
+        {
+          "signal": "40_41",
+          "name": "DMA5_3_40_41"
+        },
+        {
+          "signal": "42_43",
+          "name": "DMA5_3_42_43"
+        },
+        {
+          "signal": "44_45",
+          "name": "DMA5_3_44_45"
+        },
+        {
+          "signal": "46_47",
+          "name": "DMA5_3_46_47"
+        },
+        {
+          "signal": "48_49",
+          "name": "DMA5_3_48_49"
+        },
+        {
+          "signal": "50_51",
+          "name": "DMA5_3_50_51"
+        },
+        {
+          "signal": "52_53",
+          "name": "DMA5_3_52_53"
+        },
+        {
+          "signal": "54_55",
+          "name": "DMA5_3_54_55"
+        },
+        {
+          "signal": "56_57",
+          "name": "DMA5_3_56_57"
+        },
+        {
+          "signal": "58_59",
+          "name": "DMA5_3_58_59"
+        },
+        {
+          "signal": "60_61",
+          "name": "DMA5_3_60_61"
+        },
+        {
+          "signal": "62_63",
+          "name": "DMA5_3_62_63"
+        }
+      ]
     },
     {
       "name": "EDMA5_4",
       "base_address": "0x4ae10000",
-      "block": "dma5/DMA5"
+      "block": "dma5/DMA5",
+      "irqs": [
+        {
+          "signal": "ERROR",
+          "name": "DMA5_4_ERROR"
+        },
+        {
+          "signal": "0_1",
+          "name": "DMA5_4_0_1"
+        },
+        {
+          "signal": "2_3",
+          "name": "DMA5_4_2_3"
+        },
+        {
+          "signal": "4_5",
+          "name": "DMA5_4_4_5"
+        },
+        {
+          "signal": "6_7",
+          "name": "DMA5_4_6_7"
+        },
+        {
+          "signal": "8_9",
+          "name": "DMA5_4_8_9"
+        },
+        {
+          "signal": "10_11",
+          "name": "DMA5_4_10_11"
+        },
+        {
+          "signal": "12_13",
+          "name": "DMA5_4_12_13"
+        },
+        {
+          "signal": "14_15",
+          "name": "DMA5_4_14_15"
+        },
+        {
+          "signal": "16_17",
+          "name": "DMA5_4_16_17"
+        },
+        {
+          "signal": "18_19",
+          "name": "DMA5_4_18_19"
+        },
+        {
+          "signal": "20_21",
+          "name": "DMA5_4_20_21"
+        },
+        {
+          "signal": "22_23",
+          "name": "DMA5_4_22_23"
+        },
+        {
+          "signal": "24_25",
+          "name": "DMA5_4_24_25"
+        },
+        {
+          "signal": "26_27",
+          "name": "DMA5_4_26_27"
+        },
+        {
+          "signal": "28_29",
+          "name": "DMA5_4_28_29"
+        },
+        {
+          "signal": "30_31",
+          "name": "DMA5_4_30_31"
+        }
+      ]
     },
     {
       "name": "EMDIO0_PCI_HDR_TYPE0",
@@ -2168,17 +2758,50 @@
     {
       "name": "FLEXIO1",
       "base_address": "0x425c0000",
-      "block": "flexio/FLEXIO"
+      "block": "flexio/FLEXIO",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "FLEXIO1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 124,
+        "shared": false
+      }
     },
     {
       "name": "FLEXIO2",
       "base_address": "0x425d0000",
-      "block": "flexio/FLEXIO"
+      "block": "flexio/FLEXIO",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "FLEXIO2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 125,
+        "shared": false
+      }
     },
     {
       "name": "FLEXSPI",
       "base_address": "0x425e0000",
-      "block": "flexspi/FLEXSPI"
+      "block": "flexspi/FLEXSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "FlexSPI1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 126,
+        "shared": false
+      }
     },
     {
       "name": "GPC_CTRL_CA55_0",
@@ -2228,27 +2851,77 @@
     {
       "name": "GPIO1",
       "base_address": "0x47400000",
-      "block": "rgpio/RGPIO"
+      "block": "rgpio/RGPIO",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "GPIO1_0"
+        },
+        {
+          "signal": "1",
+          "name": "GPIO1_1"
+        }
+      ]
     },
     {
       "name": "GPIO2",
       "base_address": "0x43810000",
-      "block": "rgpio/RGPIO"
+      "block": "rgpio/RGPIO",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "GPIO2_0"
+        },
+        {
+          "signal": "1",
+          "name": "GPIO2_1"
+        }
+      ]
     },
     {
       "name": "GPIO3",
       "base_address": "0x43820000",
-      "block": "rgpio/RGPIO"
+      "block": "rgpio/RGPIO",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "GPIO3_0"
+        },
+        {
+          "signal": "1",
+          "name": "GPIO3_1"
+        }
+      ]
     },
     {
       "name": "GPIO4",
       "base_address": "0x43840000",
-      "block": "rgpio/RGPIO"
+      "block": "rgpio/RGPIO",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "GPIO4_0"
+        },
+        {
+          "signal": "1",
+          "name": "GPIO4_1"
+        }
+      ]
     },
     {
       "name": "GPIO5",
       "base_address": "0x43850000",
-      "block": "rgpio/RGPIO"
+      "block": "rgpio/RGPIO",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "GPIO5_0"
+        },
+        {
+          "signal": "1",
+          "name": "GPIO5_1"
+        }
+      ]
     },
     {
       "name": "GPU__BLK_CTRL_GPUMIX",
@@ -2363,12 +3036,34 @@
     {
       "name": "I3C1",
       "base_address": "0x44330000",
-      "block": "i3c/I3C"
+      "block": "i3c/I3C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "I3C1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 45,
+        "shared": false
+      }
     },
     {
       "name": "I3C2",
       "base_address": "0x42520000",
-      "block": "i3c/I3C"
+      "block": "i3c/I3C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "I3C2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 127,
+        "shared": false
+      }
     },
     {
       "name": "INTM",
@@ -2383,147 +3078,487 @@
     {
       "name": "IRQSTEER",
       "base_address": "0x44680000",
-      "block": "irqsteer/IRQSTEER"
+      "block": "irqsteer/IRQSTEER",
+      "irqs": [
+        {
+          "signal": "0",
+          "name": "IRQSTEER_0"
+        },
+        {
+          "signal": "1",
+          "name": "IRQSTEER_1"
+        },
+        {
+          "signal": "2",
+          "name": "IRQSTEER_2"
+        },
+        {
+          "signal": "3",
+          "name": "IRQSTEER_3"
+        },
+        {
+          "signal": "4",
+          "name": "IRQSTEER_4"
+        },
+        {
+          "signal": "5",
+          "name": "IRQSTEER_5"
+        },
+        {
+          "signal": "6",
+          "name": "IRQSTEER_6"
+        },
+        {
+          "signal": "7",
+          "name": "IRQSTEER_7"
+        },
+        {
+          "signal": "8",
+          "name": "IRQSTEER_8"
+        },
+        {
+          "signal": "9",
+          "name": "IRQSTEER_9"
+        }
+      ]
     },
     {
       "name": "LPI2C1",
       "base_address": "0x44340000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 47,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C2",
       "base_address": "0x44350000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 48,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C3",
       "base_address": "0x42530000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C3"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 129,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C4",
       "base_address": "0x42540000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C4"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 130,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C5",
       "base_address": "0x426b0000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C5"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 131,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C6",
       "base_address": "0x426c0000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C6"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 132,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C7",
       "base_address": "0x426d0000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C7"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 133,
+        "shared": false
+      }
     },
     {
       "name": "LPI2C8",
       "base_address": "0x426e0000",
-      "block": "lpi2c/LPI2C"
+      "block": "lpi2c/LPI2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPI2C8"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 134,
+        "shared": false
+      }
     },
     {
       "name": "LPIT1",
       "base_address": "0x442f0000",
-      "block": "lpit/LPIT"
+      "block": "lpit/LPIT",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPIT1"
+        }
+      ]
     },
     {
       "name": "LPIT2",
       "base_address": "0x424c0000",
-      "block": "lpit/LPIT"
+      "block": "lpit/LPIT",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPIT2"
+        }
+      ]
     },
     {
       "name": "LPSPI1",
       "base_address": "0x44360000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 49,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI2",
       "base_address": "0x44370000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 50,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI3",
       "base_address": "0x42550000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI3"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 135,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI4",
       "base_address": "0x42560000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI4"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 136,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI5",
       "base_address": "0x426f0000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI5"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 137,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI6",
       "base_address": "0x42700000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI6"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 138,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI7",
       "base_address": "0x42710000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI7"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 139,
+        "shared": false
+      }
     },
     {
       "name": "LPSPI8",
       "base_address": "0x42720000",
-      "block": "lpspi/LPSPI"
+      "block": "lpspi/LPSPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPSPI8"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 140,
+        "shared": false
+      }
     },
     {
       "name": "LPTMR1",
       "base_address": "0x44300000",
-      "block": "lptmr/LPTMR"
+      "block": "lptmr/LPTMR",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPTMR1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 51,
+        "shared": false
+      }
     },
     {
       "name": "LPTMR2",
       "base_address": "0x424d0000",
-      "block": "lptmr/LPTMR"
+      "block": "lptmr/LPTMR",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPTMR2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 141,
+        "shared": false
+      }
     },
     {
       "name": "LPUART1",
       "base_address": "0x44380000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 52,
+        "shared": false
+      }
     },
     {
       "name": "LPUART2",
       "base_address": "0x44390000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 53,
+        "shared": false
+      }
     },
     {
       "name": "LPUART3",
       "base_address": "0x42570000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART3"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 142,
+        "shared": false
+      }
     },
     {
       "name": "LPUART4",
       "base_address": "0x42580000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART4"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 143,
+        "shared": false
+      }
     },
     {
       "name": "LPUART5",
       "base_address": "0x42590000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART5"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 144,
+        "shared": false
+      }
     },
     {
       "name": "LPUART6",
       "base_address": "0x425a0000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART6"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 145,
+        "shared": false
+      }
     },
     {
       "name": "LPUART7",
       "base_address": "0x42690000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART7"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 146,
+        "shared": false
+      }
     },
     {
       "name": "LPUART8",
       "base_address": "0x426a0000",
-      "block": "lpuart/LPUART"
+      "block": "lpuart/LPUART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART8"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 147,
+        "shared": false
+      }
     },
     {
       "name": "LVDS",
@@ -2588,27 +3623,57 @@
     {
       "name": "MSGINTR1",
       "base_address": "0x44690000",
-      "block": "msgintr/MSGINTR"
+      "block": "msgintr/MSGINTR",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "MSGINTR1"
+        }
+      ]
     },
     {
       "name": "MSGINTR2",
       "base_address": "0x446a0000",
-      "block": "msgintr/MSGINTR"
+      "block": "msgintr/MSGINTR",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "MSGINTR2"
+        }
+      ]
     },
     {
       "name": "MU5_MUA",
       "base_address": "0x44610000",
-      "block": "mu/MU"
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "MU5_A"
+        }
+      ]
     },
     {
       "name": "MU7_MUB",
       "base_address": "0x42440000",
-      "block": "mu/MU"
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "MU7_B"
+        }
+      ]
     },
     {
       "name": "MU8_MUB",
       "base_address": "0x42740000",
-      "block": "mu/MU"
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "MU8_B"
+        }
+      ]
     },
     {
       "name": "NETC_IERB",
@@ -2828,32 +3893,110 @@
     {
       "name": "PDM",
       "base_address": "0x44520000",
-      "block": "pdm/PDM"
+      "block": "pdm/PDM",
+      "irqs": [
+        {
+          "signal": "HWVAD_ERROR",
+          "name": "PDM_HWVAD_ERROR"
+        },
+        {
+          "signal": "HWVAD_EVENT",
+          "name": "PDM_HWVAD_EVENT"
+        },
+        {
+          "signal": "ERROR",
+          "name": "PDM_ERROR"
+        },
+        {
+          "signal": "EVENT",
+          "name": "PDM_EVENT"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 57,
+        "shared": false
+      }
     },
     {
       "name": "SAI1",
       "base_address": "0x443b0000",
-      "block": "i2s/I2S"
+      "block": "i2s/I2S",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SAI1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 58,
+        "shared": false
+      }
     },
     {
       "name": "SAI2",
       "base_address": "0x4c880000",
-      "block": "i2s/I2S"
+      "block": "i2s/I2S",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SAI2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 105,
+        "shared": false
+      }
     },
     {
       "name": "SAI3",
       "base_address": "0x42650000",
-      "block": "i2s/I2S"
+      "block": "i2s/I2S",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SAI3"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 148,
+        "shared": false
+      }
     },
     {
       "name": "SAI4",
       "base_address": "0x42660000",
-      "block": "i2s/I2S"
+      "block": "i2s/I2S",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SAI4"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 149,
+        "shared": false
+      }
     },
     {
       "name": "SAI5",
       "base_address": "0x42670000",
-      "block": "i2s/I2S"
+      "block": "i2s/I2S",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SAI5"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 150,
+        "shared": false
+      }
     },
     {
       "name": "SEMA42_1",
@@ -2868,12 +4011,40 @@
     {
       "name": "TMPSNS1",
       "base_address": "0x44482000",
-      "block": "tmpsns/TMPSNS"
+      "block": "tmpsns/TMPSNS",
+      "irqs": [
+        {
+          "signal": "THR1",
+          "name": "TMPSNS1_THR1"
+        },
+        {
+          "signal": "THR2",
+          "name": "TMPSNS1_THR2"
+        },
+        {
+          "signal": "DRDY",
+          "name": "TMPSNS1_DRDY"
+        }
+      ]
     },
     {
       "name": "TMPSNS2",
       "base_address": "0x4a440000",
-      "block": "tmpsns/TMPSNS"
+      "block": "tmpsns/TMPSNS",
+      "irqs": [
+        {
+          "signal": "THR1",
+          "name": "TMPSNS2_THR1"
+        },
+        {
+          "signal": "THR2",
+          "name": "TMPSNS2_THR2"
+        },
+        {
+          "signal": "DRDY",
+          "name": "TMPSNS2_DRDY"
+        }
+      ]
     },
     {
       "name": "TMR0_BASE",
@@ -2893,47 +4064,119 @@
     {
       "name": "TPM1",
       "base_address": "0x44310000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM1"
+        }
+      ]
     },
     {
       "name": "TPM2",
       "base_address": "0x44320000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 60,
+        "shared": false
+      }
     },
     {
       "name": "TPM3",
       "base_address": "0x424e0000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM3"
+        }
+      ]
     },
     {
       "name": "TPM4",
       "base_address": "0x424f0000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM4"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 153,
+        "shared": false
+      }
     },
     {
       "name": "TPM5",
       "base_address": "0x42500000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM5"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 154,
+        "shared": false
+      }
     },
     {
       "name": "TPM6",
       "base_address": "0x42510000",
-      "block": "tpm/TPM"
+      "block": "tpm/TPM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TPM6"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 155,
+        "shared": false
+      }
     },
     {
       "name": "TSTMR1",
       "base_address": "0x442c0000",
-      "block": "tstmr/TSTMR"
+      "block": "tstmr/TSTMR",
+      "clock": {
+        "kind": "scmi",
+        "id": 61,
+        "shared": false
+      }
     },
     {
       "name": "TSTMR2",
       "base_address": "0x42480000",
-      "block": "tstmr/TSTMR"
+      "block": "tstmr/TSTMR",
+      "clock": {
+        "kind": "scmi",
+        "id": 156,
+        "shared": false
+      }
     },
     {
       "name": "USBC",
       "base_address": "0x4c200000",
-      "block": "usb/USB"
+      "block": "usb/USB",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "USB1"
+        }
+      ]
     },
     {
       "name": "USBNC",
@@ -2943,17 +4186,50 @@
     {
       "name": "USDHC1",
       "base_address": "0x42850000",
-      "block": "usdhc/USDHC"
+      "block": "usdhc/USDHC",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "uSDHC1"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 158,
+        "shared": false
+      }
     },
     {
       "name": "USDHC2",
       "base_address": "0x42860000",
-      "block": "usdhc/USDHC"
+      "block": "usdhc/USDHC",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "uSDHC2"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 159,
+        "shared": false
+      }
     },
     {
       "name": "USDHC3",
       "base_address": "0x428b0000",
-      "block": "usdhc/USDHC"
+      "block": "usdhc/USDHC",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "uSDHC3"
+        }
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 160,
+        "shared": false
+      }
     },
     {
       "name": "VPU__BLK_CTRL_VPUMIX",
@@ -3048,27 +4324,57 @@
     {
       "name": "WDOG1",
       "base_address": "0x442d0000",
-      "block": "wdog/WDOG"
+      "block": "wdog/WDOG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WDOG1"
+        }
+      ]
     },
     {
       "name": "WDOG2",
       "base_address": "0x442e0000",
-      "block": "wdog/WDOG"
+      "block": "wdog/WDOG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WDOG2"
+        }
+      ]
     },
     {
       "name": "WDOG3",
       "base_address": "0x42490000",
-      "block": "wdog/WDOG"
+      "block": "wdog/WDOG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WDOG3"
+        }
+      ]
     },
     {
       "name": "WDOG4",
       "base_address": "0x424a0000",
-      "block": "wdog/WDOG"
+      "block": "wdog/WDOG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WDOG4"
+        }
+      ]
     },
     {
       "name": "WDOG5",
       "base_address": "0x424b0000",
-      "block": "wdog/WDOG"
+      "block": "wdog/WDOG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WDOG5"
+        }
+      ]
     }
   ]
 }

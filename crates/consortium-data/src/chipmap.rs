@@ -22,6 +22,10 @@
 //! Because there is one file per core, the set of peripherals in a core's file
 //! *is* the set that core can reach — this is the filter used when a
 //! `[peripheral.<name>]` is assigned to a coprocessor.
+//!
+//! `scripts/pac/annotate_chips.py` adds two facts per peripheral: every
+//! interrupt line it raises ([`PeripheralEntry::irqs`]) and the clock gate this
+//! core opens for it ([`PeripheralEntry::clock`]).
 
 use std::collections::HashMap;
 
@@ -116,6 +120,16 @@ struct RawPeripheral {
     name: String,
     base_address: String,
     block: String,
+    #[serde(default)]
+    irqs: Vec<RawPeripheralIrq>,
+    #[serde(default)]
+    clock: Option<ClockGate>,
+}
+
+#[derive(serde::Deserialize)]
+struct RawPeripheralIrq {
+    signal: Option<String>,
+    name: String,
 }
 
 /// A resolved peripheral: its MMIO base and register-block reference.
@@ -129,6 +143,73 @@ pub struct PeripheralEntry {
     pub base: u32,
     /// Register-block reference from the dump, e.g. `lpi2c/LPI2C` or `gpio/GPIO`.
     pub block: String,
+    /// Every interrupt line of this core that the peripheral raises, in NVIC
+    /// order. A line two peripherals share is listed under both.
+    pub irqs: Vec<PeripheralIrq>,
+    /// The gate this core opens to clock the peripheral, if it has one it can
+    /// reach.
+    pub clock: Option<ClockGate>,
+}
+
+/// One interrupt line a peripheral raises.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeripheralIrq {
+    /// The line's role within the peripheral: the part of its name after the
+    /// peripheral's (`FDCAN1_IT1` → `IT1`, `DMA4_0_1` → `0_1`), or `None` when
+    /// the line is named after the peripheral alone.
+    pub signal: Option<String>,
+    /// The line itself.
+    pub irq: IrqEntry,
+}
+
+/// How a core clocks a peripheral, as `scripts/pac/annotate_chips.py` records it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ClockGate {
+    /// An STM32MP2 `RCC_<X>CFGR` register, read from this die's CMSIS header
+    /// (the RCC layout differs between dies).
+    Rcc {
+        /// Register name, e.g. `FDCANCFGR`.
+        register: String,
+        /// Byte offset within RCC.
+        offset: u32,
+        /// Bit of the clock enable.
+        enable: u8,
+        /// Bit of the peripheral reset, if the register has one.
+        reset: Option<u8>,
+        /// Bit of the clock enable in CSleep, if the register has one.
+        lp_enable: Option<u8>,
+        /// Whether another peripheral of this map uses the same register.
+        shared: bool,
+    },
+    /// An i.MX 93 CCM LPCG.
+    Lpcg {
+        /// LPCG index, MCUX's `clock_ip_name_t`.
+        index: u16,
+        /// Offset of the gate within `CCM_CTRL` (`0x8000 + index * 0x40`).
+        offset: u32,
+        /// Whether another peripheral of this map uses the same gate.
+        shared: bool,
+    },
+    /// An i.MX 95/952 System Manager clock, reached over SCMI.
+    Scmi {
+        /// SCMI clock id of the peripheral's own clock root.
+        id: u32,
+        /// Whether another peripheral of this map uses the same root.
+        shared: bool,
+    },
+}
+
+impl ClockGate {
+    /// Whether another peripheral of the same map uses this gate, so enabling
+    /// code must count users before disabling it.
+    pub fn shared(&self) -> bool {
+        match self {
+            Self::Rcc { shared, .. } | Self::Lpcg { shared, .. } | Self::Scmi { shared, .. } => {
+                *shared
+            }
+        }
+    }
 }
 
 impl PeripheralEntry {
@@ -239,27 +320,7 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
         detail: err.to_string(),
     })?;
 
-    let mut peripherals = HashMap::with_capacity(raw.peripherals.len());
-    for p in raw.peripherals {
-        let base = parse_hex(&p.base_address).ok_or_else(|| DataError::ChipMapParse {
-            chip: chip.to_string(),
-            core: core.to_string(),
-            detail: format!(
-                "peripheral '{}' has invalid base '{}'",
-                p.name, p.base_address
-            ),
-        })?;
-        peripherals.insert(
-            p.name.to_ascii_lowercase(),
-            PeripheralEntry {
-                name: p.name,
-                base,
-                block: p.block,
-            },
-        );
-    }
-
-    let irqs = raw
+    let irqs: HashMap<String, IrqEntry> = raw
         .irqs
         .into_iter()
         .map(|irq| {
@@ -272,6 +333,46 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
             )
         })
         .collect();
+
+    let mut peripherals = HashMap::with_capacity(raw.peripherals.len());
+    for p in raw.peripherals {
+        let base = parse_hex(&p.base_address).ok_or_else(|| DataError::ChipMapParse {
+            chip: chip.to_string(),
+            core: core.to_string(),
+            detail: format!(
+                "peripheral '{}' has invalid base '{}'",
+                p.name, p.base_address
+            ),
+        })?;
+        let mut lines = Vec::with_capacity(p.irqs.len());
+        for line in p.irqs {
+            let irq = irqs.get(&line.name.to_ascii_lowercase()).ok_or_else(|| {
+                DataError::ChipMapParse {
+                    chip: chip.to_string(),
+                    core: core.to_string(),
+                    detail: format!(
+                        "peripheral '{}' names unknown interrupt '{}'",
+                        p.name, line.name
+                    ),
+                }
+            })?;
+            lines.push(PeripheralIrq {
+                signal: line.signal,
+                irq: irq.clone(),
+            });
+        }
+        lines.sort_by_key(|line| line.irq.number);
+        peripherals.insert(
+            p.name.to_ascii_lowercase(),
+            PeripheralEntry {
+                name: p.name,
+                base,
+                block: p.block,
+                irqs: lines,
+                clock: p.clock,
+            },
+        );
+    }
 
     Ok(ChipMap {
         peripherals,
@@ -341,6 +442,125 @@ mod tests {
             load("mimx9529avzxn", "cm33"),
             Err(DataError::ChipMapUnavailable { .. })
         ));
+    }
+
+    /// A peripheral lists every line it raises, not only the one named after
+    /// it: the advanced timers' four and FDCAN's two (P2.7 binds them).
+    #[test]
+    fn peripherals_list_every_interrupt_line() {
+        let map = load("stm32mp257fak3", "cm33").unwrap();
+        let signals = |name: &str| -> Vec<Option<String>> {
+            let p = map.peripheral(name).unwrap();
+            p.irqs.iter().map(|line| line.signal.clone()).collect()
+        };
+        assert_eq!(
+            signals("FDCAN1"),
+            [Some("IT0".to_string()), Some("IT1".to_string())]
+        );
+        let mut tim1 = signals("TIM1");
+        tim1.sort();
+        assert_eq!(
+            tim1,
+            ["BRK", "CC", "TRG_COM", "UP"].map(|s| Some(s.to_string()))
+        );
+        let tim2 = &map.peripheral("TIM2").unwrap().irqs;
+        assert_eq!(tim2.len(), 1);
+        assert_eq!(tim2[0].signal, None);
+        assert_eq!(tim2[0].irq, *map.irq("TIM2").unwrap());
+
+        // i.MX: eDMA lines serve channel pairs, and the MU lines name a window.
+        let imx93 = load("mimx93", "cm33").unwrap();
+        let dma4 = &imx93.peripheral("DMA4").unwrap().irqs;
+        assert!(dma4.iter().any(|l| l.signal.as_deref() == Some("0_1")));
+        assert!(dma4.iter().any(|l| l.signal.as_deref() == Some("ERROR")));
+        let mub = &imx93.peripheral("MU1_MUB").unwrap().irqs;
+        assert_eq!(mub.len(), 1);
+        assert_eq!(mub[0].irq.name, "MU1_B");
+        // i.MX 93's only ADC instance is `ADC1`, its lines `ADC_*`.
+        assert_eq!(imx93.peripheral("ADC1").unwrap().irqs.len(), 3);
+    }
+
+    /// Clock gates per family, spot-checked against their vendor sources.
+    #[test]
+    fn peripherals_carry_their_clock_gate() {
+        // STM32MP25: RM0457 `RCC_FDCANCFGR` at 0x7E0, shared by every instance.
+        let mp25 = load("stm32mp257fak3", "cm33").unwrap();
+        assert_eq!(
+            mp25.peripheral("FDCAN2").unwrap().clock,
+            Some(ClockGate::Rcc {
+                register: "FDCANCFGR".into(),
+                offset: 0x7e0,
+                enable: 1,
+                reset: Some(0),
+                lp_enable: Some(2),
+                shared: true,
+            })
+        );
+        let tim2 = mp25.peripheral("TIM2").unwrap().clock.clone().unwrap();
+        assert!(
+            matches!(&tim2, ClockGate::Rcc { register, offset: 0x704, .. } if register == "TIM2CFGR")
+        );
+        assert!(!tim2.shared());
+        // ADC1/ADC2 share one gate on MP25; MP21 gates each on its own.
+        let adc1 = |chip: &str| match mp_clock(chip, "ADC1") {
+            ClockGate::Rcc { register, .. } => register,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(adc1("stm32mp257fak3"), "ADC12CFGR");
+        assert_eq!(adc1("stm32mp215fan3"), "ADC1CFGR");
+        // HPDMA channels gate through their controller.
+        assert!(matches!(
+            mp_clock("stm32mp257fak3", "HPDMA2_Channel7"),
+            ClockGate::Rcc { register, shared: true, .. } if register == "HPDMA2CFGR"
+        ));
+        // The CM0+ reaches no RCC, so it opens no gate itself.
+        let cm0p = load("stm32mp257fak3", "cm0p").unwrap();
+        assert_eq!(cm0p.peripheral("LPUART1").unwrap().clock, None);
+
+        // i.MX 93: MCUX `kCLOCK_Lpuart1 = 52`; both MU B windows share one gate.
+        let imx93 = load("mimx93", "cm33").unwrap();
+        assert_eq!(
+            imx93.peripheral("LPUART1").unwrap().clock,
+            Some(ClockGate::Lpcg {
+                index: 52,
+                offset: 0x8d00,
+                shared: false,
+            })
+        );
+        assert_eq!(
+            imx93.peripheral("MU1_MUB").unwrap().clock,
+            imx93.peripheral("MU2_MUB").unwrap().clock
+        );
+        assert!(
+            imx93
+                .peripheral("MU1_MUB")
+                .unwrap()
+                .clock
+                .as_ref()
+                .unwrap()
+                .shared()
+        );
+
+        // i.MX 95: imx-sm `DEV_SM_CLK_LPUART1` = 52; GPIO runs from a bus root.
+        let imx95 = load("mimx9596avzxn", "cm7").unwrap();
+        assert_eq!(
+            imx95.peripheral("LPUART1").unwrap().clock,
+            Some(ClockGate::Scmi {
+                id: 52,
+                shared: false,
+            })
+        );
+        assert_eq!(imx95.peripheral("GPIO2").unwrap().clock, None);
+    }
+
+    fn mp_clock(chip: &str, name: &str) -> ClockGate {
+        load(chip, "cm33")
+            .unwrap()
+            .peripheral(name)
+            .unwrap()
+            .clock
+            .clone()
+            .unwrap()
     }
 
     #[test]

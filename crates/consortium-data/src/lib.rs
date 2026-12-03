@@ -36,7 +36,7 @@
 //! | Module       | Source                       | Answers                              |
 //! | ------------ | ---------------------------- | ------------------------------------ |
 //! | [`database`] | `database/memory/*.yaml`      | What does this chip *family* offer — coprocessors, memory regions and aliases, peripherals, doorbells? |
-//! | [`chipmap`]  | `database/chip/*.json`        | What can *one core* reach — peripheral MMIO bases and NVIC numbers? |
+//! | [`chipmap`]  | `database/chip/*.json`        | What can *one core* reach — peripheral MMIO bases, NVIC numbers, each peripheral's interrupt lines and clock gate? |
 //! | [`signal`]   | `database/signal/*.json`      | Which *pads* can carry a peripheral signal, how is each muxed, which packages bond it out, and which DMA request does it raise? |
 //!
 //! The split between the first two matters. A family database says the chip *has* an

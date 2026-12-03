@@ -1,0 +1,169 @@
+block/RNG:
+  description: ''
+  items:
+    - name: CR
+      byte_offset: 0
+      description: RNG control register
+      fieldset: RNG_CR
+    - name: SR
+      byte_offset: 4
+      description: RNG status register
+      fieldset: RNG_SR
+    - name: DR
+      byte_offset: 8
+      description: RNG data register
+    - name: NSCR
+      byte_offset: 12
+      description: RNG noise source control register
+      fieldset: RNG_NSCR
+    - name: HTCR
+      byte_offset: 16
+      array:
+        len: 4
+        stride: 4
+      description: RNG health test control register
+    - name: HWCFGR
+      byte_offset: 1008
+      description: RNG hardware configuration register
+      fieldset: RNG_HWCFGR
+    - name: VERR
+      byte_offset: 1012
+      description: RNG version register
+      fieldset: RNG_VERR
+    - name: IPIDR
+      byte_offset: 1016
+      description: RNG identification register
+      fieldset: RNG_IPIDR
+    - name: SIDR
+      byte_offset: 1020
+      description: RNG size identification register
+      fieldset: RNG_SIDR
+fieldset/RNG_CR:
+  description: ''
+  fields:
+    - name: RNGEN
+      bit_offset: 2
+      bit_size: 1
+      description: True random number generator enable
+    - name: IE
+      bit_offset: 3
+      bit_size: 1
+      description: Interrupt Enable
+    - name: CED
+      bit_offset: 5
+      bit_size: 1
+      description: Clock error detection
+    - name: ARDIS
+      bit_offset: 7
+      bit_size: 1
+      description: Auto reset disable
+    - name: RNG_CONFIG3
+      bit_offset: 8
+      bit_size: 4
+      description: RNG CONFIG3
+    - name: NISTC
+      bit_offset: 12
+      bit_size: 1
+      description: NIST custom
+    - name: RNG_CONFIG2
+      bit_offset: 13
+      bit_size: 3
+      description: RNG CONFIG2
+    - name: CLKDIV
+      bit_offset: 16
+      bit_size: 4
+      description: Clock divider factor
+    - name: RNG_CONFIG1
+      bit_offset: 20
+      bit_size: 8
+      description: RNG CONFIG1
+    - name: CONDRST
+      bit_offset: 30
+      bit_size: 1
+      description: Conditioning soft reset
+    - name: CONFIGLOCK
+      bit_offset: 31
+      bit_size: 1
+      description: RNG config lock
+fieldset/RNG_SR:
+  description: ''
+  fields:
+    - name: DRDY
+      bit_offset: 0
+      bit_size: 1
+      description: Data Ready
+    - name: CECS
+      bit_offset: 1
+      bit_size: 1
+      description: Clock error current status
+    - name: SECS
+      bit_offset: 2
+      bit_size: 1
+      description: Seed error current status
+    - name: BUSY
+      bit_offset: 4
+      bit_size: 1
+      description: Busy
+    - name: CEIS
+      bit_offset: 5
+      bit_size: 1
+      description: Clock error interrupt status
+    - name: SEIS
+      bit_offset: 6
+      bit_size: 1
+      description: Seed error interrupt status
+fieldset/RNG_NSCR:
+  description: ''
+  fields:
+    - name: EN_OSC1
+      bit_offset: 0
+      bit_size: 3
+      description: None
+    - name: EN_OSC2
+      bit_offset: 3
+      bit_size: 3
+      description: None
+    - name: EN_OSC3
+      bit_offset: 6
+      bit_size: 3
+      description: None
+fieldset/RNG_HWCFGR:
+  description: ''
+  fields:
+    - name: CFG1
+      bit_offset: 0
+      bit_size: 8
+      description: HW Generic 1
+    - name: CFG2
+      bit_offset: 8
+      bit_size: 8
+      description: HW Generic 2
+    - name: CFG3
+      bit_offset: 16
+      bit_size: 8
+      description: HW Generic 3
+fieldset/RNG_VERR:
+  description: ''
+  fields:
+    - name: MINREV
+      bit_offset: 0
+      bit_size: 4
+      description: Minor revision
+    - name: MAJREV
+      bit_offset: 4
+      bit_size: 4
+      description: Major revision
+fieldset/RNG_IPIDR:
+  description: ''
+  fields:
+    - name: ID
+      bit_offset: 0
+      bit_size: 32
+      description: Identification code of the peripheral
+fieldset/RNG_SIDR:
+  description: ''
+  fields:
+    - name: SID
+      bit_offset: 0
+      bit_size: 32
+      description: Size identification code

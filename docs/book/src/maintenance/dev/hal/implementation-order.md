@@ -13,7 +13,7 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 ## Summary
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
-settled, on STM32MP2, i.MX 93 and i.MX 95/952. Nothing in Phase 2 is implemented yet.
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. P2.5 and P2.1 are implemented.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -37,7 +37,7 @@ covers typed drivers, generated ownership and its enforcement on all three famil
 | Phase                              | State                                                                                                                                                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0, 1                               | Done (October 2026)                                                                                                                                              |
-| 2 Metadata and code generation     | All decisions made (2026-12-03), nothing implemented                                                                                                             |
+| 2 Metadata and code generation     | All decisions made (2026-12-03); P2.5 and P2.1 done                                                                                                              |
 | 3 Cross-cutting HAL infrastructure | Not started                                                                                                                                                      |
 | 4 Per-driver feature parity        | Not started                                                                                                                                                      |
 | 5 Missing peripherals              | Not started                                                                                                                                                      |
@@ -82,6 +82,10 @@ boards.
    ([Dec 3 log](../../log/dec-3-dma.md)).
 2. **P2.1 Generator data, the rest.** Clock enable/reset fields and every interrupt
    line; register versions deferred until something needs them. _4–6 days._
+   _Status (2026-12-03):_ done. Every chip-dump peripheral carries its interrupt lines
+   and clock gate (`scripts/pac/annotate_chips.py`), and the i.MX 93 LPCG table is
+   generated; what it found for P2.2 and P2.7 is in the
+   [gap roadmap](embassy-gap-roadmap.md#phase-2--metadata-and-code-generation).
 3. **P2.7 Every interrupt line**, with the i.MX 95/952 IRQSTEER driver. Its mapping is
    inferred from the chip dumps and is verified on the FRDM-i.MX95 here. _4–6 days._
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every

@@ -68,7 +68,7 @@ chiptool_rev := "bcf538a2e7b8584ae874ee9ab72efb1576fc6152"
 
 # Install chiptool, used to validate/regenerate the peripheral access crates
 setup-chiptool:
-    @if cargo install --list | grep -q "chiptool#$(echo {{ chiptool_rev }} | cut -c1-8)"; then \
+    @if cargo install --list | grep -Eq "^chiptool .*#$(echo {{ chiptool_rev }} | cut -c1-8)"; then \
         echo "chiptool {{ chiptool_rev }} is already installed"; \
     else \
         cargo install --git https://github.com/embassy-rs/chiptool --rev {{ chiptool_rev }} --locked --force; \
@@ -783,7 +783,7 @@ pac-prepare:
 
 # Parse STM32MP CMSIS headers into chiptool IR
 pac-parse-stm32:
-    uv run --with pyyaml python scripts/pac/parse_stm32.py --all
+    uv run --with pyyaml python scripts/pac/parse_stm32.py
 
 # Parse NXP MCUX CMSIS headers into chiptool IR
 pac-parse-nxp:
@@ -820,7 +820,8 @@ pac-unpatch:
 pac_outputs := "crates/consortium-data/database/chip crates/consortium-data/database/peri crates/consortium-data/database/signal crates/consortium-pac-stm32mp2/src/interrupts crates/consortium-pac-stm32mp2/src/peripherals crates/consortium-pac-imx9/src/interrupts crates/consortium-pac-imx9/src/peripherals crates/consortium-hal-stm32mp2/src/peripherals crates/consortium-hal-imx9/src/peripherals"
 
 # Stages, in order: vendor-header patches (scripts/pac/patches/<submodule>/),
-# header staging, IR parsing, IR corrections (scripts/pac/patches/ir/), the
+# header staging, IR parsing, IR corrections (scripts/pac/patches/ir/),
+# interrupt-line and clock-gate annotation of the chip dumps, the
 # pin-mux/DMA signal databases (matched against the corrected chip dumps), interrupt
 # tables, HAL singletons, chiptool blocks, then corrections to the generated Rust
 # (scripts/pac/patches/generated/). Each patch carries a header saying why.
@@ -838,11 +839,13 @@ pac-regen:
     rm -rf crates/consortium-data/database/peri crates/consortium-data/database/chip \
         crates/consortium-data/database/signal
     py="uv run --with pyyaml python"
-    $py scripts/pac/parse_stm32.py --all > /dev/null
+    $py scripts/pac/parse_stm32.py > /dev/null
     $py scripts/pac/parse_nxp.py --all > /dev/null
     for patch in scripts/pac/patches/ir/*.diff; do
         git apply --whitespace=nowarn "$patch"
     done
+    # Per-peripheral interrupt lines and clock gates, on the corrected dumps.
+    $py scripts/pac/annotate_chips.py
     $py scripts/pac/parse_signals_stm32.py --all > /dev/null
     $py scripts/pac/parse_signals_nxp.py --all > /dev/null
     $py scripts/pac/gen_interrupts.py

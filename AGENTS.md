@@ -494,6 +494,18 @@ vendor headers, `scripts/pac/patches/ir/` for the IR and chip dumps (applied bef
 interrupt/singleton generators), and `scripts/pac/patches/generated/` for the Rust.
 Never hand-edit the outputs; add or update a patch and re-run.
 
+After the IR patches, `scripts/pac/annotate_chips.py` adds two keys to each chip-dump
+peripheral, read by `consortium_data::chipmap` as `PeripheralEntry::irqs` and
+`::clock`: every NVIC line the peripheral raises (with its `signal`, e.g. `FDCAN1_IT1`
+→ `IT1`), and the clock gate this core opens for it (`rcc` per die from the CMSIS
+header on STM32MP2, `lpcg` from MCUX on i.MX 93, `scmi` SM root ids on i.MX 95/952,
+each with `shared`). An interrupt line that no rule or table entry accounts for fails
+the run; attribute it, or mark it unowned, in the family's `IrqTable`. The i.MX 93
+HAL's `clock::lpcg` reads the generated `LPCG` table in `peripherals/imx93.rs`, and
+`just pac-test` checks those offsets against Linux's `clk-imx93.c`. The data's
+consumers are P2.2 (enable/reset) and P2.7 (multi-line bindings); register versions are
+deferred until a driver needs them.
+
 The i.MX9 register IR is deduplicated by layout across families, in the order
 i.MX 93, i.MX 95, i.MX 952 (`consolidate_identical_imx9_peripherals` in
 `parse_nxp.py`). A block whose layout matches an earlier family's reuses that file —
@@ -502,6 +514,16 @@ that introduced it — so a `_mimx95` file may also describe i.MX 952. Only a di
 layout gets a file of its own (`_mimx952`), and only those blocks get a separate PAC
 module (`<block>_mimx952.rs`), which `peripherals/mod.rs` mounts under the shared
 module name when `mimx952` is selected. Descriptions are not part of the comparison.
+
+The STM32MP2 register IR follows the same rule with MP25's CM33 header as the
+reference (`emit_blocks` in `parse_stm32.py`), so every `_v1` file is MP25's layout.
+MP23 and the CM0+ share that die and may only omit registers (MP23's header drops the
+CFGRs of the instances it fuses off); anything more fails the run. MP21 is a die of
+its own (RM0506): each of its blocks whose layout differs gets `_stm32mp21.yaml`, and
+the generated ones (`rcc`, `i3c`) are mounted under the shared module name when the
+PAC's `stm32mp21` feature is selected. `pac-test` fails if a generated block gains a
+per-die IR file that `BLOCKS` and `peripherals/mod.rs` do not pick up, for either
+family.
 
 `consortium-hal-imx9` and `consortium-hal-stm32mp2` re-export the shared HAL and their
 PAC crates (with `default-features = false`), re-export `interrupts`/`Interrupt` and the
