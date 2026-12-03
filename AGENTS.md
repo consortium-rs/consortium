@@ -607,6 +607,20 @@ assumed to number alike.
 `consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
 generates IRQSTEER vectors.
 
+Typed bindings (P2.6) are in progress; the plan is
+`docs/book/src/maintenance/dev/hal/typed-interrupts.md`. The machinery exists, but no
+driver requires a binding yet. `consortium_hal::interrupt` holds the traits:
+`typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
+generated map declares one type per PAC line (`typelevel_interrupts!`). Each
+`impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the
+core takes the source on (a steered source's IRQSTEER output), and
+`impl_signals!` turns that into `InterruptSignal<module::signal::field>`, checked at
+compile time against the `Line`. `lines!` emits those `signal` markers. Each HAL's
+`bind_interrupts!` defines the vectors as `#[unsafe(no_mangle)] extern "C"` functions
+and accepts several handlers per line. `<hal>::interrupt::{enable_line, disable_line}`
+act on a `Line`. Under `rt` the HAL root re-exports `cortex_m_rt::interrupt` (the
+attribute only), since the `interrupt` name in the type namespace is now that module.
+
 ### Typed DMA Requests
 
 DMA requests are traits on channel singletons, as in Embassy. Each driver module

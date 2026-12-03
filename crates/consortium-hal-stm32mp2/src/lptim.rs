@@ -264,6 +264,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_lptim {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, lptim, $instance, $lines);
+
         impl crate::lptim::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lptim::LPTIM {

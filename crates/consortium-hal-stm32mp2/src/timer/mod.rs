@@ -155,6 +155,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_tim {
     ($instance:ident, $base:expr, $width:ident, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, timer, $instance, $lines);
+
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::timer::TIM_GP {

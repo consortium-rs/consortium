@@ -34,7 +34,7 @@ mimx93  = ["consortium-pac-imx9/mimx93"]
 mimx95  = ["consortium-pac-imx9/mimx95"]
 mimx952 = ["consortium-pac-imx9/mimx952"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
-rt  = ["consortium-pac-imx9/rt"]
+rt  = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
 adc = []
 # Forwarded to the PAC and to the generated peripheral singletons.
 defmt = ["consortium-pac-imx9/defmt"]
@@ -54,8 +54,12 @@ uart             = ["dep:embassy-sync", "dep:embedded-hal-nb", "dep:embedded-io"
 watchdog         = []
 
 [dependencies]
-consortium-hal           = { path = "../consortium-hal", version = "0.6.0" }
-consortium-pac-imx9      = { default-features = false, path = "../consortium-pac-imx9", version = "0.6.0" }
+consortium-hal      = { path = "../consortium-hal", version = "0.6.0" }
+consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9", version = "0.6.0" }
+# Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
+# re-export would also bring its `interrupt` type alias, which `mod interrupt`
+# replaces.
+cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
 embassy-hal-internal     = { version = "0.5.0" }
 embassy-sync             = { optional = true, version = "0.8.0" }

@@ -212,6 +212,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_i2c {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, i2c, $instance, $lines);
+
         impl crate::i2c::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 

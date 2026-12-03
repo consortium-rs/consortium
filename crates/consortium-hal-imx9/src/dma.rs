@@ -231,6 +231,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_dma_channel {
     ($instance:ident, $management:expr, $controller:ident, $channel:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, dma, $instance, $lines);
+
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 

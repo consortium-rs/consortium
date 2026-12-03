@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 from annotate_chips import IRQ_TABLES, attribute, family_of
 from gen_blocks import BLOCKS
+from gen_interrupts import usable_irqs
 from gen_peripherals import TARGETS
 from signal_db import (
     DMA_KEYS,
@@ -48,6 +49,14 @@ IMPL_LINES = re.compile(
     r"(?P<macro>crate::\w+::impl_\w+)!\((?P<name>\w+), [^{]*\{(?P<lines>[^}]*)\}\);"
 )
 NVIC_LINE = re.compile(r"Line::Nvic\((\d+)\)")
+#: One `field: line => LINE_TYPE` entry: the CPU line number (a direct line's,
+#: or a steered source's output's) and the type named for it.
+LINE_ENTRY = re.compile(
+    r"\w+: Line::(?:Nvic\((?P<direct>\d+)\)|steered\(\d+, \d+, (?P<output>\d+)\))"
+    r" => (?P<type>\w+)"
+)
+#: The generated `typelevel_interrupts!` list.
+TYPELEVEL = re.compile(r"typelevel_interrupts! \{\s*crate;(?P<names>[^}]*)\}")
 STEERED_LINE = re.compile(r"Line::steered\((\d+), (\d+), (\d+)\)")
 DMA_CONTROLLERS = {"Dma3": "DMA3", "Dma4": "DMA4", "Dma5": "DMA5", "Hpdma": "HPDMA"}
 
@@ -691,12 +700,35 @@ def check_interrupt_lines(source: str, data: dict, target) -> tuple[int, list[st
             for line in periph.get("irqs", []):
                 outputs[int(line["signal"])] = numbers[line["name"]]
 
+    # The line types: one per line of the PAC's table, and each entry's type
+    # named for the line the core takes it on.
+    types = {irq["value"]: irq["name"] for irq in usable_irqs(data)}
+    listed = TYPELEVEL.search(source)
+    if listed is None:
+        issues.append("  no typelevel_interrupts! list")
+    else:
+        names = [n.strip() for n in listed["names"].split(",") if n.strip()]
+        if names != [types[v] for v in sorted(types)]:
+            issues.append(
+                "  typelevel_interrupts! differs from the PAC's interrupt table"
+            )
+
     # (macro, dump peripheral) -> line numbers the generated file carries.
     carried: dict[tuple[str, str], set[int]] = {}
     count = 0
     for m in IMPL_LINES.finditer(source):
         count += 1
         name = m["name"]
+        entries = list(LINE_ENTRY.finditer(m["lines"]))
+        if len(entries) != m["lines"].count("Line::"):
+            issues.append(f"  {name} ({m['macro']}): a line has no `=> LINE_TYPE`")
+        for entry in entries:
+            number = int(entry["direct"] or entry["output"])
+            if types.get(number) != entry["type"]:
+                issues.append(
+                    f"  {name} ({m['macro']}): line {number} is "
+                    f"{types.get(number)}, not {entry['type']}"
+                )
         dump = name if name in peripherals else re.sub(r"_CH\d+$", "", name)
         where = f"{name} ({m['macro']})"
         if dump not in peripherals:

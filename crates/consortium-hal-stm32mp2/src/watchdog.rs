@@ -83,6 +83,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 
 macro_rules! impl_watchdog {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, watchdog, $instance, $lines);
+
         impl crate::watchdog::SealedInstance for crate::peripherals::$instance {
             fn regs() -> crate::pac::peripherals::iwdg::IWDG {
                 // SAFETY: The generator supplies this IWDG's non-secure base;

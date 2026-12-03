@@ -222,9 +222,35 @@ mod silicon {
 /// HAL consumers.
 pub use pac::interrupts;
 pub use pac::interrupts::Interrupt;
+
 /// The `#[interrupt]` attribute macro, available when the `rt` feature is on.
+///
+/// This is `cortex_m_rt`'s attribute alone. The PAC's `interrupt` re-export also
+/// carries a type alias, and the type-namespace `interrupt` is now
+/// [`mod interrupt`](mod@interrupt), whose re-exported variants satisfy the
+/// attribute's `interrupt::NAME` check.
 #[cfg(feature = "rt")]
-pub use pac::interrupts::interrupt;
+pub use cortex_m_rt::interrupt;
+
+pub mod interrupt;
+
+/// Bind interrupt lines to driver handlers and emit their vectors.
+///
+/// ```rust,ignore
+/// bind_interrupts!(struct Irqs {
+///     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
+/// });
+/// ```
+///
+/// Each entry defines the line's vector, which calls every listed handler in
+/// order, and proves the binding to async constructors through
+/// [`interrupt::typelevel::Binding`]. See `consortium_hal::bind_interrupts!`.
+#[macro_export]
+macro_rules! bind_interrupts {
+    ($($body:tt)*) => {
+        $crate::hal::bind_interrupts!($crate; $($body)*);
+    };
+}
 
 #[cfg(feature = "adc")]
 pub mod adc;

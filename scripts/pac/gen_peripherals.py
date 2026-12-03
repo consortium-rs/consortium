@@ -7,11 +7,16 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
   * a `consortium_hal::peripherals!` invocation declaring one zero-sized
     singleton type per peripheral the core can reach, plus the `Peripherals`
     struct that owns them, and
+  * a `typelevel` module with one type per line of the chip PAC's interrupt
+    table (`consortium_hal::typelevel_interrupts!`), which `bind_interrupts!`
+    binds to driver handlers.
   * one `impl_<driver>!` invocation per driver-supported instance, binding that
     singleton to its MMIO base and to every interrupt line it raises, as a
-    `{ field: Line::..., }` list the driver's `Lines` struct is built from.
-    Each driver module defines the macro, so the generated file carries data
-    only -- never driver logic.
+    `{ field: Line::... => LINE_TYPE, }` list. The driver's `Lines` struct is
+    built from the values, and `consortium_hal::impl_signals!` implements
+    `InterruptSignal` from the types: a direct line's own, or a steered
+    source's IRQSTEER output's. Each driver module defines the macro, so the
+    generated file carries data only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
@@ -40,6 +45,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from gen_interrupts import usable_irqs
 
 ROOT = Path(__file__).resolve().parents[2]
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
@@ -430,6 +437,9 @@ class Lines:
 
     def __init__(self, chip: dict, steer: Steer | None) -> None:
         self.numbers = {irq["name"]: irq["value"] for irq in chip["irqs"]}
+        #: NVIC line number to its name in the chip PAC's `Interrupt` enum, which
+        #: is also its type's name in `typelevel`.
+        self.types = {irq["value"]: irq["name"] for irq in usable_irqs(chip)}
         self.steer = steer
         self.outputs: dict[int, int] = {}
         if steer is None:
@@ -445,15 +455,30 @@ class Lines:
             raise SystemExit(f"{chip['name']}: IRQSTEER outputs {sorted(self.outputs)}")
 
     def render(self, name: str) -> str:
-        """The `Line` expression for interrupt `name`."""
+        """`<Line expression> => <line type>` for interrupt `name`.
+
+        The type is the PAC line the core takes the source on: its own, or for
+        a steered source its IRQSTEER output's.
+        """
         number = self.numbers[name]
         if self.steer is None or number < self.steer.first:
-            return f"Line::Nvic({number})"
+            return f"Line::Nvic({number}) => {self.line_type(name, number)}"
         source = number - self.steer.base
         output = source // self.steer.per_output
         if output not in self.outputs:
             raise SystemExit(f"{name}: steered source {number} has no IRQSTEER output")
-        return f"Line::steered({source}, {output}, {self.outputs[output]})"
+        line = self.outputs[output]
+        return (
+            f"Line::steered({source}, {output}, {line}) => {self.line_type(name, line)}"
+        )
+
+    def line_type(self, name: str, number: int) -> str:
+        """The PAC's name for NVIC line `number`, which `name` arrives on."""
+        if number not in self.types:
+            raise SystemExit(
+                f"{name}: line {number} is not in the chip PAC's interrupt table"
+            )
+        return self.types[number]
 
 
 def line_list(fields: dict[str, str]) -> str:
@@ -591,6 +616,18 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     out.append("::consortium_hal::peripherals! {")
     for singleton in singleton_names(peripherals, target):
         out.append(f"    {singleton},")
+    out.append("}")
+    out.append("")
+    out.append(
+        "/// One type per line of the chip PAC's interrupt table, re-exported as"
+    )
+    out.append("/// `interrupt::typelevel` for `bind_interrupts!`.")
+    out.append("pub mod typelevel {")
+    out.append("    ::consortium_hal::typelevel_interrupts! {")
+    out.append("        crate;")
+    for irq in usable_irqs(chip):
+        out.append(f"        {irq['name']},")
+    out.append("    }")
     out.append("}")
     out.append("")
 

@@ -599,276 +599,467 @@
     WDOG5,
 }
 
+/// One type per line of the chip PAC's interrupt table, re-exported as
+/// `interrupt::typelevel` for `bind_interrupts!`.
+pub mod typelevel {
+    ::consortium_hal::typelevel_interrupts! {
+        crate;
+        CAN1,
+        CAN1_ERROR,
+        GPIO1_0,
+        GPIO1_1,
+        I3C1,
+        LPI2C1,
+        LPI2C2,
+        LPIT1,
+        LPSPI1,
+        LPSPI2,
+        LPTMR1,
+        LPUART1,
+        LPUART2,
+        V2X_FH_APCH0,
+        V2X_FH_APHSM1,
+        TPM1,
+        TPM2,
+        WDOG1,
+        WDOG2,
+        TRDC_MGR_A,
+        SAI1,
+        CAN2,
+        CAN2_ERROR,
+        CAN3,
+        CAN3_ERROR,
+        CAN4,
+        CAN4_ERROR,
+        CAN5,
+        CAN5_ERROR,
+        FLEXIO1,
+        FLEXIO2,
+        FlexSPI1,
+        GPIO2_0,
+        GPIO2_1,
+        GPIO3_0,
+        GPIO3_1,
+        GPIO4_0,
+        GPIO4_1,
+        GPIO5_0,
+        GPIO5_1,
+        I3C2,
+        LPI2C3,
+        LPI2C4,
+        LPIT2,
+        LPSPI3,
+        LPSPI4,
+        LPTMR2,
+        LPUART3,
+        LPUART4,
+        LPUART5,
+        LPUART6,
+        LPUART7,
+        LPUART8,
+        TPM3,
+        TPM4,
+        TPM5,
+        TPM6,
+        WDOG3,
+        WDOG4,
+        WDOG5,
+        TMPSNS1_THR1,
+        TMPSNS1_THR2,
+        TMPSNS1_DRDY,
+        TMPSNS2_THR1,
+        TMPSNS2_THR2,
+        TMPSNS2_DRDY,
+        uSDHC1,
+        uSDHC2,
+        DMA3_ERROR,
+        DMA3_0,
+        DMA3_1,
+        DMA3_2,
+        DMA3_3,
+        DMA3_4,
+        DMA3_5,
+        DMA3_6,
+        DMA3_7,
+        DMA3_8,
+        DMA3_9,
+        DMA3_10,
+        DMA3_11,
+        DMA3_12,
+        DMA3_13,
+        DMA3_14,
+        DMA3_15,
+        DMA3_16,
+        DMA3_17,
+        DMA3_18,
+        DMA3_19,
+        DMA3_20,
+        DMA3_21,
+        DMA3_22,
+        DMA3_23,
+        DMA3_24,
+        DMA3_25,
+        DMA3_26,
+        DMA3_27,
+        DMA3_28,
+        DMA3_29,
+        DMA3_30,
+        DMA5_2_ERROR,
+        DMA5_2_0_1,
+        DMA5_2_2_3,
+        DMA5_2_4_5,
+        DMA5_2_6_7,
+        DMA5_2_8_9,
+        DMA5_2_10_11,
+        DMA5_2_12_13,
+        DMA5_2_14_15,
+        DMA5_2_16_17,
+        DMA5_2_18_19,
+        DMA5_2_20_21,
+        DMA5_2_22_23,
+        DMA5_2_24_25,
+        DMA5_2_26_27,
+        DMA5_2_28_29,
+        DMA5_2_30_31,
+        DMA5_2_32_33,
+        DMA5_2_34_35,
+        DMA5_2_36_37,
+        DMA5_2_38_39,
+        DMA5_2_40_41,
+        DMA5_2_42_43,
+        DMA5_2_44_45,
+        DMA5_2_46_47,
+        DMA5_2_48_49,
+        DMA5_2_50_51,
+        DMA5_2_52_53,
+        DMA5_2_54_55,
+        DMA5_2_56_57,
+        DMA5_2_58_59,
+        DMA5_2_60_61,
+        DMA5_2_62_63,
+        SAI2,
+        SAI3,
+        SAI4,
+        SAI5,
+        USB1,
+        USB2,
+        LPSPI5,
+        LPSPI6,
+        LPSPI7,
+        LPSPI8,
+        LPI2C5,
+        LPI2C6,
+        LPI2C7,
+        LPI2C8,
+        PDM_HWVAD_ERROR,
+        PDM_HWVAD_EVENT,
+        PDM_ERROR,
+        PDM_EVENT,
+        uSDHC3,
+        ADC_ER,
+        ADC_WD,
+        ADC_EOC,
+        MU5_A,
+        MU6_A,
+        MU7_B,
+        MU8_B,
+        DISP_IRQSTEER0,
+        DISP_IRQSTEER1,
+        DISP_IRQSTEER2,
+        DISP_IRQSTEER3,
+        DISP_IRQSTEER4,
+        DISP_IRQSTEER7,
+        ISI,
+        ISP,
+        IRQSTEER_0,
+        IRQSTEER_1,
+        IRQSTEER_2,
+        IRQSTEER_3,
+        IRQSTEER_4,
+        IRQSTEER_5,
+        IRQSTEER_6,
+        IRQSTEER_7,
+        IRQSTEER_8,
+        IRQSTEER_9,
+        MU1_A,
+        MU1_B,
+        MU2_A,
+        MU2_B,
+        MU3_A,
+        MU3_B,
+    }
+}
+
 #[cfg(feature = "adc")]
 mod adc_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::adc::impl_adc!(ADC, 0x4453_0000, { er: Line::Nvic(199), wd: Line::Nvic(200), eoc: Line::Nvic(201) });
+    crate::adc::impl_adc!(ADC, 0x4453_0000, { er: Line::Nvic(199) => ADC_ER, wd: Line::Nvic(200) => ADC_WD, eoc: Line::Nvic(201) => ADC_EOC });
 }
 
 #[cfg(feature = "can")]
 mod can_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::can::impl_can!(CAN1, 0x443a_0000, { irq: Line::Nvic(8), error: Line::Nvic(9) });
-    crate::can::impl_can!(CAN2, 0x425b_0000, { irq: Line::Nvic(38), error: Line::Nvic(39) });
-    crate::can::impl_can!(CAN3, 0x4260_0000, { irq: Line::Nvic(40), error: Line::Nvic(41) });
-    crate::can::impl_can!(CAN4, 0x427c_0000, { irq: Line::Nvic(42), error: Line::Nvic(43) });
-    crate::can::impl_can!(CAN5, 0x427d_0000, { irq: Line::Nvic(44), error: Line::Nvic(45) });
+    crate::can::impl_can!(CAN1, 0x443a_0000, { irq: Line::Nvic(8) => CAN1, error: Line::Nvic(9) => CAN1_ERROR });
+    crate::can::impl_can!(CAN2, 0x425b_0000, { irq: Line::Nvic(38) => CAN2, error: Line::Nvic(39) => CAN2_ERROR });
+    crate::can::impl_can!(CAN3, 0x4260_0000, { irq: Line::Nvic(40) => CAN3, error: Line::Nvic(41) => CAN3_ERROR });
+    crate::can::impl_can!(CAN4, 0x427c_0000, { irq: Line::Nvic(42) => CAN4, error: Line::Nvic(43) => CAN4_ERROR });
+    crate::can::impl_can!(CAN5, 0x427d_0000, { irq: Line::Nvic(44) => CAN5, error: Line::Nvic(45) => CAN5_ERROR });
 }
 
 #[cfg(feature = "dma")]
 mod dma_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::dma::impl_dma_channel!(DMA3_CH0, 0x4400_0000, Dma3, 0, { ch: Line::Nvic(96), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH1, 0x4400_0000, Dma3, 1, { ch: Line::Nvic(97), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH2, 0x4400_0000, Dma3, 2, { ch: Line::Nvic(98), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH3, 0x4400_0000, Dma3, 3, { ch: Line::Nvic(99), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH4, 0x4400_0000, Dma3, 4, { ch: Line::Nvic(100), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH5, 0x4400_0000, Dma3, 5, { ch: Line::Nvic(101), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH6, 0x4400_0000, Dma3, 6, { ch: Line::Nvic(102), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH7, 0x4400_0000, Dma3, 7, { ch: Line::Nvic(103), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH8, 0x4400_0000, Dma3, 8, { ch: Line::Nvic(104), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH9, 0x4400_0000, Dma3, 9, { ch: Line::Nvic(105), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH10, 0x4400_0000, Dma3, 10, { ch: Line::Nvic(106), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH11, 0x4400_0000, Dma3, 11, { ch: Line::Nvic(107), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH12, 0x4400_0000, Dma3, 12, { ch: Line::Nvic(108), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH13, 0x4400_0000, Dma3, 13, { ch: Line::Nvic(109), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH14, 0x4400_0000, Dma3, 14, { ch: Line::Nvic(110), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH15, 0x4400_0000, Dma3, 15, { ch: Line::Nvic(111), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH16, 0x4400_0000, Dma3, 16, { ch: Line::Nvic(112), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH17, 0x4400_0000, Dma3, 17, { ch: Line::Nvic(113), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH18, 0x4400_0000, Dma3, 18, { ch: Line::Nvic(114), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH19, 0x4400_0000, Dma3, 19, { ch: Line::Nvic(115), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH20, 0x4400_0000, Dma3, 20, { ch: Line::Nvic(116), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH21, 0x4400_0000, Dma3, 21, { ch: Line::Nvic(117), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH22, 0x4400_0000, Dma3, 22, { ch: Line::Nvic(118), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH23, 0x4400_0000, Dma3, 23, { ch: Line::Nvic(119), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH24, 0x4400_0000, Dma3, 24, { ch: Line::Nvic(120), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH25, 0x4400_0000, Dma3, 25, { ch: Line::Nvic(121), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH26, 0x4400_0000, Dma3, 26, { ch: Line::Nvic(122), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH27, 0x4400_0000, Dma3, 27, { ch: Line::Nvic(123), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH28, 0x4400_0000, Dma3, 28, { ch: Line::Nvic(124), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH29, 0x4400_0000, Dma3, 29, { ch: Line::Nvic(125), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(DMA3_CH30, 0x4400_0000, Dma3, 30, { ch: Line::Nvic(126), error: Line::Nvic(95) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH0, 0x4200_0000, Dma5, 0, { ch: Line::Nvic(128), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH1, 0x4200_0000, Dma5, 1, { ch: Line::Nvic(128), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH2, 0x4200_0000, Dma5, 2, { ch: Line::Nvic(129), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH3, 0x4200_0000, Dma5, 3, { ch: Line::Nvic(129), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH4, 0x4200_0000, Dma5, 4, { ch: Line::Nvic(130), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH5, 0x4200_0000, Dma5, 5, { ch: Line::Nvic(130), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH6, 0x4200_0000, Dma5, 6, { ch: Line::Nvic(131), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH7, 0x4200_0000, Dma5, 7, { ch: Line::Nvic(131), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH8, 0x4200_0000, Dma5, 8, { ch: Line::Nvic(132), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH9, 0x4200_0000, Dma5, 9, { ch: Line::Nvic(132), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH10, 0x4200_0000, Dma5, 10, { ch: Line::Nvic(133), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH11, 0x4200_0000, Dma5, 11, { ch: Line::Nvic(133), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH12, 0x4200_0000, Dma5, 12, { ch: Line::Nvic(134), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH13, 0x4200_0000, Dma5, 13, { ch: Line::Nvic(134), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH14, 0x4200_0000, Dma5, 14, { ch: Line::Nvic(135), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH15, 0x4200_0000, Dma5, 15, { ch: Line::Nvic(135), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH16, 0x4200_0000, Dma5, 16, { ch: Line::Nvic(136), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH17, 0x4200_0000, Dma5, 17, { ch: Line::Nvic(136), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH18, 0x4200_0000, Dma5, 18, { ch: Line::Nvic(137), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH19, 0x4200_0000, Dma5, 19, { ch: Line::Nvic(137), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH20, 0x4200_0000, Dma5, 20, { ch: Line::Nvic(138), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH21, 0x4200_0000, Dma5, 21, { ch: Line::Nvic(138), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH22, 0x4200_0000, Dma5, 22, { ch: Line::Nvic(139), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH23, 0x4200_0000, Dma5, 23, { ch: Line::Nvic(139), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH24, 0x4200_0000, Dma5, 24, { ch: Line::Nvic(140), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH25, 0x4200_0000, Dma5, 25, { ch: Line::Nvic(140), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH26, 0x4200_0000, Dma5, 26, { ch: Line::Nvic(141), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH27, 0x4200_0000, Dma5, 27, { ch: Line::Nvic(141), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH28, 0x4200_0000, Dma5, 28, { ch: Line::Nvic(142), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH29, 0x4200_0000, Dma5, 29, { ch: Line::Nvic(142), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH30, 0x4200_0000, Dma5, 30, { ch: Line::Nvic(143), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH31, 0x4200_0000, Dma5, 31, { ch: Line::Nvic(143), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH32, 0x4200_0000, Dma5, 32, { ch: Line::Nvic(144), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH33, 0x4200_0000, Dma5, 33, { ch: Line::Nvic(144), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH34, 0x4200_0000, Dma5, 34, { ch: Line::Nvic(145), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH35, 0x4200_0000, Dma5, 35, { ch: Line::Nvic(145), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH36, 0x4200_0000, Dma5, 36, { ch: Line::Nvic(146), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH37, 0x4200_0000, Dma5, 37, { ch: Line::Nvic(146), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH38, 0x4200_0000, Dma5, 38, { ch: Line::Nvic(147), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH39, 0x4200_0000, Dma5, 39, { ch: Line::Nvic(147), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH40, 0x4200_0000, Dma5, 40, { ch: Line::Nvic(148), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH41, 0x4200_0000, Dma5, 41, { ch: Line::Nvic(148), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH42, 0x4200_0000, Dma5, 42, { ch: Line::Nvic(149), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH43, 0x4200_0000, Dma5, 43, { ch: Line::Nvic(149), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH44, 0x4200_0000, Dma5, 44, { ch: Line::Nvic(150), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH45, 0x4200_0000, Dma5, 45, { ch: Line::Nvic(150), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH46, 0x4200_0000, Dma5, 46, { ch: Line::Nvic(151), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH47, 0x4200_0000, Dma5, 47, { ch: Line::Nvic(151), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH48, 0x4200_0000, Dma5, 48, { ch: Line::Nvic(152), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH49, 0x4200_0000, Dma5, 49, { ch: Line::Nvic(152), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH50, 0x4200_0000, Dma5, 50, { ch: Line::Nvic(153), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH51, 0x4200_0000, Dma5, 51, { ch: Line::Nvic(153), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH52, 0x4200_0000, Dma5, 52, { ch: Line::Nvic(154), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH53, 0x4200_0000, Dma5, 53, { ch: Line::Nvic(154), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH54, 0x4200_0000, Dma5, 54, { ch: Line::Nvic(155), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH55, 0x4200_0000, Dma5, 55, { ch: Line::Nvic(155), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH56, 0x4200_0000, Dma5, 56, { ch: Line::Nvic(156), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH57, 0x4200_0000, Dma5, 57, { ch: Line::Nvic(156), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH58, 0x4200_0000, Dma5, 58, { ch: Line::Nvic(157), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH59, 0x4200_0000, Dma5, 59, { ch: Line::Nvic(157), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH60, 0x4200_0000, Dma5, 60, { ch: Line::Nvic(158), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH61, 0x4200_0000, Dma5, 61, { ch: Line::Nvic(158), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH62, 0x4200_0000, Dma5, 62, { ch: Line::Nvic(159), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_2_CH63, 0x4200_0000, Dma5, 63, { ch: Line::Nvic(159), error: Line::Nvic(127) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH0, 0x4221_0000, Dma5, 0, { ch: Line::steered(128, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH1, 0x4221_0000, Dma5, 1, { ch: Line::steered(128, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH2, 0x4221_0000, Dma5, 2, { ch: Line::steered(129, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH3, 0x4221_0000, Dma5, 3, { ch: Line::steered(129, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH4, 0x4221_0000, Dma5, 4, { ch: Line::steered(130, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH5, 0x4221_0000, Dma5, 5, { ch: Line::steered(130, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH6, 0x4221_0000, Dma5, 6, { ch: Line::steered(131, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH7, 0x4221_0000, Dma5, 7, { ch: Line::steered(131, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH8, 0x4221_0000, Dma5, 8, { ch: Line::steered(132, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH9, 0x4221_0000, Dma5, 9, { ch: Line::steered(132, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH10, 0x4221_0000, Dma5, 10, { ch: Line::steered(133, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH11, 0x4221_0000, Dma5, 11, { ch: Line::steered(133, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH12, 0x4221_0000, Dma5, 12, { ch: Line::steered(134, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH13, 0x4221_0000, Dma5, 13, { ch: Line::steered(134, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH14, 0x4221_0000, Dma5, 14, { ch: Line::steered(135, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH15, 0x4221_0000, Dma5, 15, { ch: Line::steered(135, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH16, 0x4221_0000, Dma5, 16, { ch: Line::steered(136, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH17, 0x4221_0000, Dma5, 17, { ch: Line::steered(136, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH18, 0x4221_0000, Dma5, 18, { ch: Line::steered(137, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH19, 0x4221_0000, Dma5, 19, { ch: Line::steered(137, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH20, 0x4221_0000, Dma5, 20, { ch: Line::steered(138, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH21, 0x4221_0000, Dma5, 21, { ch: Line::steered(138, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH22, 0x4221_0000, Dma5, 22, { ch: Line::steered(139, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH23, 0x4221_0000, Dma5, 23, { ch: Line::steered(139, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH24, 0x4221_0000, Dma5, 24, { ch: Line::steered(140, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH25, 0x4221_0000, Dma5, 25, { ch: Line::steered(140, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH26, 0x4221_0000, Dma5, 26, { ch: Line::steered(141, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH27, 0x4221_0000, Dma5, 27, { ch: Line::steered(141, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH28, 0x4221_0000, Dma5, 28, { ch: Line::steered(142, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH29, 0x4221_0000, Dma5, 29, { ch: Line::steered(142, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH30, 0x4221_0000, Dma5, 30, { ch: Line::steered(143, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH31, 0x4221_0000, Dma5, 31, { ch: Line::steered(143, 2, 226) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH32, 0x4221_0000, Dma5, 32, { ch: Line::steered(192, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH33, 0x4221_0000, Dma5, 33, { ch: Line::steered(192, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH34, 0x4221_0000, Dma5, 34, { ch: Line::steered(193, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH35, 0x4221_0000, Dma5, 35, { ch: Line::steered(193, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH36, 0x4221_0000, Dma5, 36, { ch: Line::steered(194, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH37, 0x4221_0000, Dma5, 37, { ch: Line::steered(194, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH38, 0x4221_0000, Dma5, 38, { ch: Line::steered(195, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH39, 0x4221_0000, Dma5, 39, { ch: Line::steered(195, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH40, 0x4221_0000, Dma5, 40, { ch: Line::steered(196, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH41, 0x4221_0000, Dma5, 41, { ch: Line::steered(196, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH42, 0x4221_0000, Dma5, 42, { ch: Line::steered(197, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH43, 0x4221_0000, Dma5, 43, { ch: Line::steered(197, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH44, 0x4221_0000, Dma5, 44, { ch: Line::steered(198, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH45, 0x4221_0000, Dma5, 45, { ch: Line::steered(198, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH46, 0x4221_0000, Dma5, 46, { ch: Line::steered(199, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH47, 0x4221_0000, Dma5, 47, { ch: Line::steered(199, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH48, 0x4221_0000, Dma5, 48, { ch: Line::steered(200, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH49, 0x4221_0000, Dma5, 49, { ch: Line::steered(200, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH50, 0x4221_0000, Dma5, 50, { ch: Line::steered(201, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH51, 0x4221_0000, Dma5, 51, { ch: Line::steered(201, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH52, 0x4221_0000, Dma5, 52, { ch: Line::steered(202, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH53, 0x4221_0000, Dma5, 53, { ch: Line::steered(202, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH54, 0x4221_0000, Dma5, 54, { ch: Line::steered(203, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH55, 0x4221_0000, Dma5, 55, { ch: Line::steered(203, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH56, 0x4221_0000, Dma5, 56, { ch: Line::steered(204, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH57, 0x4221_0000, Dma5, 57, { ch: Line::steered(204, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH58, 0x4221_0000, Dma5, 58, { ch: Line::steered(205, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH59, 0x4221_0000, Dma5, 59, { ch: Line::steered(205, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH60, 0x4221_0000, Dma5, 60, { ch: Line::steered(206, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH61, 0x4221_0000, Dma5, 61, { ch: Line::steered(206, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH62, 0x4221_0000, Dma5, 62, { ch: Line::steered(207, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_3_CH63, 0x4221_0000, Dma5, 63, { ch: Line::steered(207, 3, 227) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH0, 0x4ae1_0000, Dma5, 0, { ch: Line::steered(512, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH1, 0x4ae1_0000, Dma5, 1, { ch: Line::steered(512, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH2, 0x4ae1_0000, Dma5, 2, { ch: Line::steered(513, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH3, 0x4ae1_0000, Dma5, 3, { ch: Line::steered(513, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH4, 0x4ae1_0000, Dma5, 4, { ch: Line::steered(514, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH5, 0x4ae1_0000, Dma5, 5, { ch: Line::steered(514, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH6, 0x4ae1_0000, Dma5, 6, { ch: Line::steered(515, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH7, 0x4ae1_0000, Dma5, 7, { ch: Line::steered(515, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH8, 0x4ae1_0000, Dma5, 8, { ch: Line::steered(516, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH9, 0x4ae1_0000, Dma5, 9, { ch: Line::steered(516, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH10, 0x4ae1_0000, Dma5, 10, { ch: Line::steered(517, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH11, 0x4ae1_0000, Dma5, 11, { ch: Line::steered(517, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH12, 0x4ae1_0000, Dma5, 12, { ch: Line::steered(518, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH13, 0x4ae1_0000, Dma5, 13, { ch: Line::steered(518, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH14, 0x4ae1_0000, Dma5, 14, { ch: Line::steered(519, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH15, 0x4ae1_0000, Dma5, 15, { ch: Line::steered(519, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH16, 0x4ae1_0000, Dma5, 16, { ch: Line::steered(520, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH17, 0x4ae1_0000, Dma5, 17, { ch: Line::steered(520, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH18, 0x4ae1_0000, Dma5, 18, { ch: Line::steered(521, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH19, 0x4ae1_0000, Dma5, 19, { ch: Line::steered(521, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH20, 0x4ae1_0000, Dma5, 20, { ch: Line::steered(522, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH21, 0x4ae1_0000, Dma5, 21, { ch: Line::steered(522, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH22, 0x4ae1_0000, Dma5, 22, { ch: Line::steered(523, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH23, 0x4ae1_0000, Dma5, 23, { ch: Line::steered(523, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH24, 0x4ae1_0000, Dma5, 24, { ch: Line::steered(524, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH25, 0x4ae1_0000, Dma5, 25, { ch: Line::steered(524, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH26, 0x4ae1_0000, Dma5, 26, { ch: Line::steered(525, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH27, 0x4ae1_0000, Dma5, 27, { ch: Line::steered(525, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH28, 0x4ae1_0000, Dma5, 28, { ch: Line::steered(526, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH29, 0x4ae1_0000, Dma5, 29, { ch: Line::steered(526, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH30, 0x4ae1_0000, Dma5, 30, { ch: Line::steered(527, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH31, 0x4ae1_0000, Dma5, 31, { ch: Line::steered(527, 8, 232), error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH32, 0x4ae1_0000, Dma5, 32, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH33, 0x4ae1_0000, Dma5, 33, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH34, 0x4ae1_0000, Dma5, 34, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH35, 0x4ae1_0000, Dma5, 35, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH36, 0x4ae1_0000, Dma5, 36, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH37, 0x4ae1_0000, Dma5, 37, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH38, 0x4ae1_0000, Dma5, 38, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH39, 0x4ae1_0000, Dma5, 39, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH40, 0x4ae1_0000, Dma5, 40, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH41, 0x4ae1_0000, Dma5, 41, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH42, 0x4ae1_0000, Dma5, 42, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH43, 0x4ae1_0000, Dma5, 43, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH44, 0x4ae1_0000, Dma5, 44, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH45, 0x4ae1_0000, Dma5, 45, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH46, 0x4ae1_0000, Dma5, 46, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH47, 0x4ae1_0000, Dma5, 47, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH48, 0x4ae1_0000, Dma5, 48, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH49, 0x4ae1_0000, Dma5, 49, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH50, 0x4ae1_0000, Dma5, 50, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH51, 0x4ae1_0000, Dma5, 51, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH52, 0x4ae1_0000, Dma5, 52, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH53, 0x4ae1_0000, Dma5, 53, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH54, 0x4ae1_0000, Dma5, 54, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH55, 0x4ae1_0000, Dma5, 55, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH56, 0x4ae1_0000, Dma5, 56, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH57, 0x4ae1_0000, Dma5, 57, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH58, 0x4ae1_0000, Dma5, 58, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH59, 0x4ae1_0000, Dma5, 59, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH60, 0x4ae1_0000, Dma5, 60, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH61, 0x4ae1_0000, Dma5, 61, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH62, 0x4ae1_0000, Dma5, 62, { error: Line::steered(463, 7, 231) });
-    crate::dma::impl_dma_channel!(EDMA5_4_CH63, 0x4ae1_0000, Dma5, 63, { error: Line::steered(463, 7, 231) });
+    crate::dma::impl_dma_channel!(DMA3_CH0, 0x4400_0000, Dma3, 0, { ch: Line::Nvic(96) => DMA3_0, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH1, 0x4400_0000, Dma3, 1, { ch: Line::Nvic(97) => DMA3_1, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH2, 0x4400_0000, Dma3, 2, { ch: Line::Nvic(98) => DMA3_2, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH3, 0x4400_0000, Dma3, 3, { ch: Line::Nvic(99) => DMA3_3, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH4, 0x4400_0000, Dma3, 4, { ch: Line::Nvic(100) => DMA3_4, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH5, 0x4400_0000, Dma3, 5, { ch: Line::Nvic(101) => DMA3_5, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH6, 0x4400_0000, Dma3, 6, { ch: Line::Nvic(102) => DMA3_6, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH7, 0x4400_0000, Dma3, 7, { ch: Line::Nvic(103) => DMA3_7, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH8, 0x4400_0000, Dma3, 8, { ch: Line::Nvic(104) => DMA3_8, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH9, 0x4400_0000, Dma3, 9, { ch: Line::Nvic(105) => DMA3_9, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH10, 0x4400_0000, Dma3, 10, { ch: Line::Nvic(106) => DMA3_10, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH11, 0x4400_0000, Dma3, 11, { ch: Line::Nvic(107) => DMA3_11, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH12, 0x4400_0000, Dma3, 12, { ch: Line::Nvic(108) => DMA3_12, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH13, 0x4400_0000, Dma3, 13, { ch: Line::Nvic(109) => DMA3_13, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH14, 0x4400_0000, Dma3, 14, { ch: Line::Nvic(110) => DMA3_14, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH15, 0x4400_0000, Dma3, 15, { ch: Line::Nvic(111) => DMA3_15, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH16, 0x4400_0000, Dma3, 16, { ch: Line::Nvic(112) => DMA3_16, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH17, 0x4400_0000, Dma3, 17, { ch: Line::Nvic(113) => DMA3_17, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH18, 0x4400_0000, Dma3, 18, { ch: Line::Nvic(114) => DMA3_18, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH19, 0x4400_0000, Dma3, 19, { ch: Line::Nvic(115) => DMA3_19, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH20, 0x4400_0000, Dma3, 20, { ch: Line::Nvic(116) => DMA3_20, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH21, 0x4400_0000, Dma3, 21, { ch: Line::Nvic(117) => DMA3_21, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH22, 0x4400_0000, Dma3, 22, { ch: Line::Nvic(118) => DMA3_22, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH23, 0x4400_0000, Dma3, 23, { ch: Line::Nvic(119) => DMA3_23, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH24, 0x4400_0000, Dma3, 24, { ch: Line::Nvic(120) => DMA3_24, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH25, 0x4400_0000, Dma3, 25, { ch: Line::Nvic(121) => DMA3_25, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH26, 0x4400_0000, Dma3, 26, { ch: Line::Nvic(122) => DMA3_26, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH27, 0x4400_0000, Dma3, 27, { ch: Line::Nvic(123) => DMA3_27, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH28, 0x4400_0000, Dma3, 28, { ch: Line::Nvic(124) => DMA3_28, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH29, 0x4400_0000, Dma3, 29, { ch: Line::Nvic(125) => DMA3_29, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(DMA3_CH30, 0x4400_0000, Dma3, 30, { ch: Line::Nvic(126) => DMA3_30, error: Line::Nvic(95) => DMA3_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH0, 0x4200_0000, Dma5, 0, { ch: Line::Nvic(128) => DMA5_2_0_1, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH1, 0x4200_0000, Dma5, 1, { ch: Line::Nvic(128) => DMA5_2_0_1, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH2, 0x4200_0000, Dma5, 2, { ch: Line::Nvic(129) => DMA5_2_2_3, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH3, 0x4200_0000, Dma5, 3, { ch: Line::Nvic(129) => DMA5_2_2_3, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH4, 0x4200_0000, Dma5, 4, { ch: Line::Nvic(130) => DMA5_2_4_5, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH5, 0x4200_0000, Dma5, 5, { ch: Line::Nvic(130) => DMA5_2_4_5, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH6, 0x4200_0000, Dma5, 6, { ch: Line::Nvic(131) => DMA5_2_6_7, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH7, 0x4200_0000, Dma5, 7, { ch: Line::Nvic(131) => DMA5_2_6_7, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH8, 0x4200_0000, Dma5, 8, { ch: Line::Nvic(132) => DMA5_2_8_9, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH9, 0x4200_0000, Dma5, 9, { ch: Line::Nvic(132) => DMA5_2_8_9, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH10, 0x4200_0000, Dma5, 10, { ch: Line::Nvic(133) => DMA5_2_10_11, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH11, 0x4200_0000, Dma5, 11, { ch: Line::Nvic(133) => DMA5_2_10_11, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH12, 0x4200_0000, Dma5, 12, { ch: Line::Nvic(134) => DMA5_2_12_13, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH13, 0x4200_0000, Dma5, 13, { ch: Line::Nvic(134) => DMA5_2_12_13, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH14, 0x4200_0000, Dma5, 14, { ch: Line::Nvic(135) => DMA5_2_14_15, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH15, 0x4200_0000, Dma5, 15, { ch: Line::Nvic(135) => DMA5_2_14_15, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH16, 0x4200_0000, Dma5, 16, { ch: Line::Nvic(136) => DMA5_2_16_17, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH17, 0x4200_0000, Dma5, 17, { ch: Line::Nvic(136) => DMA5_2_16_17, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH18, 0x4200_0000, Dma5, 18, { ch: Line::Nvic(137) => DMA5_2_18_19, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH19, 0x4200_0000, Dma5, 19, { ch: Line::Nvic(137) => DMA5_2_18_19, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH20, 0x4200_0000, Dma5, 20, { ch: Line::Nvic(138) => DMA5_2_20_21, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH21, 0x4200_0000, Dma5, 21, { ch: Line::Nvic(138) => DMA5_2_20_21, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH22, 0x4200_0000, Dma5, 22, { ch: Line::Nvic(139) => DMA5_2_22_23, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH23, 0x4200_0000, Dma5, 23, { ch: Line::Nvic(139) => DMA5_2_22_23, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH24, 0x4200_0000, Dma5, 24, { ch: Line::Nvic(140) => DMA5_2_24_25, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH25, 0x4200_0000, Dma5, 25, { ch: Line::Nvic(140) => DMA5_2_24_25, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH26, 0x4200_0000, Dma5, 26, { ch: Line::Nvic(141) => DMA5_2_26_27, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH27, 0x4200_0000, Dma5, 27, { ch: Line::Nvic(141) => DMA5_2_26_27, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH28, 0x4200_0000, Dma5, 28, { ch: Line::Nvic(142) => DMA5_2_28_29, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH29, 0x4200_0000, Dma5, 29, { ch: Line::Nvic(142) => DMA5_2_28_29, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH30, 0x4200_0000, Dma5, 30, { ch: Line::Nvic(143) => DMA5_2_30_31, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH31, 0x4200_0000, Dma5, 31, { ch: Line::Nvic(143) => DMA5_2_30_31, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH32, 0x4200_0000, Dma5, 32, { ch: Line::Nvic(144) => DMA5_2_32_33, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH33, 0x4200_0000, Dma5, 33, { ch: Line::Nvic(144) => DMA5_2_32_33, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH34, 0x4200_0000, Dma5, 34, { ch: Line::Nvic(145) => DMA5_2_34_35, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH35, 0x4200_0000, Dma5, 35, { ch: Line::Nvic(145) => DMA5_2_34_35, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH36, 0x4200_0000, Dma5, 36, { ch: Line::Nvic(146) => DMA5_2_36_37, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH37, 0x4200_0000, Dma5, 37, { ch: Line::Nvic(146) => DMA5_2_36_37, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH38, 0x4200_0000, Dma5, 38, { ch: Line::Nvic(147) => DMA5_2_38_39, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH39, 0x4200_0000, Dma5, 39, { ch: Line::Nvic(147) => DMA5_2_38_39, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH40, 0x4200_0000, Dma5, 40, { ch: Line::Nvic(148) => DMA5_2_40_41, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH41, 0x4200_0000, Dma5, 41, { ch: Line::Nvic(148) => DMA5_2_40_41, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH42, 0x4200_0000, Dma5, 42, { ch: Line::Nvic(149) => DMA5_2_42_43, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH43, 0x4200_0000, Dma5, 43, { ch: Line::Nvic(149) => DMA5_2_42_43, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH44, 0x4200_0000, Dma5, 44, { ch: Line::Nvic(150) => DMA5_2_44_45, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH45, 0x4200_0000, Dma5, 45, { ch: Line::Nvic(150) => DMA5_2_44_45, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH46, 0x4200_0000, Dma5, 46, { ch: Line::Nvic(151) => DMA5_2_46_47, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH47, 0x4200_0000, Dma5, 47, { ch: Line::Nvic(151) => DMA5_2_46_47, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH48, 0x4200_0000, Dma5, 48, { ch: Line::Nvic(152) => DMA5_2_48_49, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH49, 0x4200_0000, Dma5, 49, { ch: Line::Nvic(152) => DMA5_2_48_49, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH50, 0x4200_0000, Dma5, 50, { ch: Line::Nvic(153) => DMA5_2_50_51, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH51, 0x4200_0000, Dma5, 51, { ch: Line::Nvic(153) => DMA5_2_50_51, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH52, 0x4200_0000, Dma5, 52, { ch: Line::Nvic(154) => DMA5_2_52_53, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH53, 0x4200_0000, Dma5, 53, { ch: Line::Nvic(154) => DMA5_2_52_53, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH54, 0x4200_0000, Dma5, 54, { ch: Line::Nvic(155) => DMA5_2_54_55, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH55, 0x4200_0000, Dma5, 55, { ch: Line::Nvic(155) => DMA5_2_54_55, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH56, 0x4200_0000, Dma5, 56, { ch: Line::Nvic(156) => DMA5_2_56_57, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH57, 0x4200_0000, Dma5, 57, { ch: Line::Nvic(156) => DMA5_2_56_57, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH58, 0x4200_0000, Dma5, 58, { ch: Line::Nvic(157) => DMA5_2_58_59, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH59, 0x4200_0000, Dma5, 59, { ch: Line::Nvic(157) => DMA5_2_58_59, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH60, 0x4200_0000, Dma5, 60, { ch: Line::Nvic(158) => DMA5_2_60_61, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH61, 0x4200_0000, Dma5, 61, { ch: Line::Nvic(158) => DMA5_2_60_61, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH62, 0x4200_0000, Dma5, 62, { ch: Line::Nvic(159) => DMA5_2_62_63, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_2_CH63, 0x4200_0000, Dma5, 63, { ch: Line::Nvic(159) => DMA5_2_62_63, error: Line::Nvic(127) => DMA5_2_ERROR });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH0, 0x4221_0000, Dma5, 0, { ch: Line::steered(128, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH1, 0x4221_0000, Dma5, 1, { ch: Line::steered(128, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH2, 0x4221_0000, Dma5, 2, { ch: Line::steered(129, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH3, 0x4221_0000, Dma5, 3, { ch: Line::steered(129, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH4, 0x4221_0000, Dma5, 4, { ch: Line::steered(130, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH5, 0x4221_0000, Dma5, 5, { ch: Line::steered(130, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH6, 0x4221_0000, Dma5, 6, { ch: Line::steered(131, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH7, 0x4221_0000, Dma5, 7, { ch: Line::steered(131, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH8, 0x4221_0000, Dma5, 8, { ch: Line::steered(132, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH9, 0x4221_0000, Dma5, 9, { ch: Line::steered(132, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH10, 0x4221_0000, Dma5, 10, { ch: Line::steered(133, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH11, 0x4221_0000, Dma5, 11, { ch: Line::steered(133, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH12, 0x4221_0000, Dma5, 12, { ch: Line::steered(134, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH13, 0x4221_0000, Dma5, 13, { ch: Line::steered(134, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH14, 0x4221_0000, Dma5, 14, { ch: Line::steered(135, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH15, 0x4221_0000, Dma5, 15, { ch: Line::steered(135, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH16, 0x4221_0000, Dma5, 16, { ch: Line::steered(136, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH17, 0x4221_0000, Dma5, 17, { ch: Line::steered(136, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH18, 0x4221_0000, Dma5, 18, { ch: Line::steered(137, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH19, 0x4221_0000, Dma5, 19, { ch: Line::steered(137, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH20, 0x4221_0000, Dma5, 20, { ch: Line::steered(138, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH21, 0x4221_0000, Dma5, 21, { ch: Line::steered(138, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH22, 0x4221_0000, Dma5, 22, { ch: Line::steered(139, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH23, 0x4221_0000, Dma5, 23, { ch: Line::steered(139, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH24, 0x4221_0000, Dma5, 24, { ch: Line::steered(140, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH25, 0x4221_0000, Dma5, 25, { ch: Line::steered(140, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH26, 0x4221_0000, Dma5, 26, { ch: Line::steered(141, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH27, 0x4221_0000, Dma5, 27, { ch: Line::steered(141, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH28, 0x4221_0000, Dma5, 28, { ch: Line::steered(142, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH29, 0x4221_0000, Dma5, 29, { ch: Line::steered(142, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH30, 0x4221_0000, Dma5, 30, { ch: Line::steered(143, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH31, 0x4221_0000, Dma5, 31, { ch: Line::steered(143, 2, 226) => IRQSTEER_2 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH32, 0x4221_0000, Dma5, 32, { ch: Line::steered(192, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH33, 0x4221_0000, Dma5, 33, { ch: Line::steered(192, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH34, 0x4221_0000, Dma5, 34, { ch: Line::steered(193, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH35, 0x4221_0000, Dma5, 35, { ch: Line::steered(193, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH36, 0x4221_0000, Dma5, 36, { ch: Line::steered(194, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH37, 0x4221_0000, Dma5, 37, { ch: Line::steered(194, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH38, 0x4221_0000, Dma5, 38, { ch: Line::steered(195, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH39, 0x4221_0000, Dma5, 39, { ch: Line::steered(195, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH40, 0x4221_0000, Dma5, 40, { ch: Line::steered(196, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH41, 0x4221_0000, Dma5, 41, { ch: Line::steered(196, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH42, 0x4221_0000, Dma5, 42, { ch: Line::steered(197, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH43, 0x4221_0000, Dma5, 43, { ch: Line::steered(197, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH44, 0x4221_0000, Dma5, 44, { ch: Line::steered(198, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH45, 0x4221_0000, Dma5, 45, { ch: Line::steered(198, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH46, 0x4221_0000, Dma5, 46, { ch: Line::steered(199, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH47, 0x4221_0000, Dma5, 47, { ch: Line::steered(199, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH48, 0x4221_0000, Dma5, 48, { ch: Line::steered(200, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH49, 0x4221_0000, Dma5, 49, { ch: Line::steered(200, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH50, 0x4221_0000, Dma5, 50, { ch: Line::steered(201, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH51, 0x4221_0000, Dma5, 51, { ch: Line::steered(201, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH52, 0x4221_0000, Dma5, 52, { ch: Line::steered(202, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH53, 0x4221_0000, Dma5, 53, { ch: Line::steered(202, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH54, 0x4221_0000, Dma5, 54, { ch: Line::steered(203, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH55, 0x4221_0000, Dma5, 55, { ch: Line::steered(203, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH56, 0x4221_0000, Dma5, 56, { ch: Line::steered(204, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH57, 0x4221_0000, Dma5, 57, { ch: Line::steered(204, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH58, 0x4221_0000, Dma5, 58, { ch: Line::steered(205, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH59, 0x4221_0000, Dma5, 59, { ch: Line::steered(205, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH60, 0x4221_0000, Dma5, 60, { ch: Line::steered(206, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH61, 0x4221_0000, Dma5, 61, { ch: Line::steered(206, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH62, 0x4221_0000, Dma5, 62, { ch: Line::steered(207, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_3_CH63, 0x4221_0000, Dma5, 63, { ch: Line::steered(207, 3, 227) => IRQSTEER_3 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH0, 0x4ae1_0000, Dma5, 0, { ch: Line::steered(512, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH1, 0x4ae1_0000, Dma5, 1, { ch: Line::steered(512, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH2, 0x4ae1_0000, Dma5, 2, { ch: Line::steered(513, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH3, 0x4ae1_0000, Dma5, 3, { ch: Line::steered(513, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH4, 0x4ae1_0000, Dma5, 4, { ch: Line::steered(514, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH5, 0x4ae1_0000, Dma5, 5, { ch: Line::steered(514, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH6, 0x4ae1_0000, Dma5, 6, { ch: Line::steered(515, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH7, 0x4ae1_0000, Dma5, 7, { ch: Line::steered(515, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH8, 0x4ae1_0000, Dma5, 8, { ch: Line::steered(516, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH9, 0x4ae1_0000, Dma5, 9, { ch: Line::steered(516, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH10, 0x4ae1_0000, Dma5, 10, { ch: Line::steered(517, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH11, 0x4ae1_0000, Dma5, 11, { ch: Line::steered(517, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH12, 0x4ae1_0000, Dma5, 12, { ch: Line::steered(518, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH13, 0x4ae1_0000, Dma5, 13, { ch: Line::steered(518, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH14, 0x4ae1_0000, Dma5, 14, { ch: Line::steered(519, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH15, 0x4ae1_0000, Dma5, 15, { ch: Line::steered(519, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH16, 0x4ae1_0000, Dma5, 16, { ch: Line::steered(520, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH17, 0x4ae1_0000, Dma5, 17, { ch: Line::steered(520, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH18, 0x4ae1_0000, Dma5, 18, { ch: Line::steered(521, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH19, 0x4ae1_0000, Dma5, 19, { ch: Line::steered(521, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH20, 0x4ae1_0000, Dma5, 20, { ch: Line::steered(522, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH21, 0x4ae1_0000, Dma5, 21, { ch: Line::steered(522, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH22, 0x4ae1_0000, Dma5, 22, { ch: Line::steered(523, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH23, 0x4ae1_0000, Dma5, 23, { ch: Line::steered(523, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH24, 0x4ae1_0000, Dma5, 24, { ch: Line::steered(524, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH25, 0x4ae1_0000, Dma5, 25, { ch: Line::steered(524, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH26, 0x4ae1_0000, Dma5, 26, { ch: Line::steered(525, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH27, 0x4ae1_0000, Dma5, 27, { ch: Line::steered(525, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH28, 0x4ae1_0000, Dma5, 28, { ch: Line::steered(526, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH29, 0x4ae1_0000, Dma5, 29, { ch: Line::steered(526, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH30, 0x4ae1_0000, Dma5, 30, { ch: Line::steered(527, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH31, 0x4ae1_0000, Dma5, 31, { ch: Line::steered(527, 8, 232) => IRQSTEER_8, error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH32, 0x4ae1_0000, Dma5, 32, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH33, 0x4ae1_0000, Dma5, 33, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH34, 0x4ae1_0000, Dma5, 34, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH35, 0x4ae1_0000, Dma5, 35, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH36, 0x4ae1_0000, Dma5, 36, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH37, 0x4ae1_0000, Dma5, 37, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH38, 0x4ae1_0000, Dma5, 38, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH39, 0x4ae1_0000, Dma5, 39, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH40, 0x4ae1_0000, Dma5, 40, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH41, 0x4ae1_0000, Dma5, 41, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH42, 0x4ae1_0000, Dma5, 42, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH43, 0x4ae1_0000, Dma5, 43, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH44, 0x4ae1_0000, Dma5, 44, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH45, 0x4ae1_0000, Dma5, 45, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH46, 0x4ae1_0000, Dma5, 46, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH47, 0x4ae1_0000, Dma5, 47, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH48, 0x4ae1_0000, Dma5, 48, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH49, 0x4ae1_0000, Dma5, 49, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH50, 0x4ae1_0000, Dma5, 50, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH51, 0x4ae1_0000, Dma5, 51, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH52, 0x4ae1_0000, Dma5, 52, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH53, 0x4ae1_0000, Dma5, 53, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH54, 0x4ae1_0000, Dma5, 54, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH55, 0x4ae1_0000, Dma5, 55, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH56, 0x4ae1_0000, Dma5, 56, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH57, 0x4ae1_0000, Dma5, 57, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH58, 0x4ae1_0000, Dma5, 58, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH59, 0x4ae1_0000, Dma5, 59, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH60, 0x4ae1_0000, Dma5, 60, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH61, 0x4ae1_0000, Dma5, 61, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH62, 0x4ae1_0000, Dma5, 62, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
+    crate::dma::impl_dma_channel!(EDMA5_4_CH63, 0x4ae1_0000, Dma5, 63, { error: Line::steered(463, 7, 231) => IRQSTEER_7 });
 }
 
 #[cfg(feature = "gpio")]
 mod gpio_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::gpio::impl_gpio!(GPIO1, 0x4740_0000, { int0: Line::Nvic(10), int1: Line::Nvic(11) });
-    crate::gpio::impl_gpio!(GPIO2, 0x4381_0000, { int0: Line::Nvic(49), int1: Line::Nvic(50) });
-    crate::gpio::impl_gpio!(GPIO3, 0x4382_0000, { int0: Line::Nvic(51), int1: Line::Nvic(52) });
-    crate::gpio::impl_gpio!(GPIO4, 0x4384_0000, { int0: Line::Nvic(53), int1: Line::Nvic(54) });
-    crate::gpio::impl_gpio!(GPIO5, 0x4385_0000, { int0: Line::Nvic(55), int1: Line::Nvic(56) });
+    crate::gpio::impl_gpio!(GPIO1, 0x4740_0000, { int0: Line::Nvic(10) => GPIO1_0, int1: Line::Nvic(11) => GPIO1_1 });
+    crate::gpio::impl_gpio!(GPIO2, 0x4381_0000, { int0: Line::Nvic(49) => GPIO2_0, int1: Line::Nvic(50) => GPIO2_1 });
+    crate::gpio::impl_gpio!(GPIO3, 0x4382_0000, { int0: Line::Nvic(51) => GPIO3_0, int1: Line::Nvic(52) => GPIO3_1 });
+    crate::gpio::impl_gpio!(GPIO4, 0x4384_0000, { int0: Line::Nvic(53) => GPIO4_0, int1: Line::Nvic(54) => GPIO4_1 });
+    crate::gpio::impl_gpio!(GPIO5, 0x4385_0000, { int0: Line::Nvic(55) => GPIO5_0, int1: Line::Nvic(56) => GPIO5_1 });
 }
 
 #[cfg(feature = "i2c")]
 mod i2c_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::i2c::impl_i2c!(LPI2C1, 0x4434_0000, { irq: Line::Nvic(13) });
-    crate::i2c::impl_i2c!(LPI2C2, 0x4435_0000, { irq: Line::Nvic(14) });
-    crate::i2c::impl_i2c!(LPI2C3, 0x4253_0000, { irq: Line::Nvic(58) });
-    crate::i2c::impl_i2c!(LPI2C4, 0x4254_0000, { irq: Line::Nvic(59) });
-    crate::i2c::impl_i2c!(LPI2C5, 0x426b_0000, { irq: Line::Nvic(181) });
-    crate::i2c::impl_i2c!(LPI2C6, 0x426c_0000, { irq: Line::Nvic(182) });
-    crate::i2c::impl_i2c!(LPI2C7, 0x426d_0000, { irq: Line::Nvic(183) });
-    crate::i2c::impl_i2c!(LPI2C8, 0x426e_0000, { irq: Line::Nvic(184) });
+    crate::i2c::impl_i2c!(LPI2C1, 0x4434_0000, { irq: Line::Nvic(13) => LPI2C1 });
+    crate::i2c::impl_i2c!(LPI2C2, 0x4435_0000, { irq: Line::Nvic(14) => LPI2C2 });
+    crate::i2c::impl_i2c!(LPI2C3, 0x4253_0000, { irq: Line::Nvic(58) => LPI2C3 });
+    crate::i2c::impl_i2c!(LPI2C4, 0x4254_0000, { irq: Line::Nvic(59) => LPI2C4 });
+    crate::i2c::impl_i2c!(LPI2C5, 0x426b_0000, { irq: Line::Nvic(181) => LPI2C5 });
+    crate::i2c::impl_i2c!(LPI2C6, 0x426c_0000, { irq: Line::Nvic(182) => LPI2C6 });
+    crate::i2c::impl_i2c!(LPI2C7, 0x426d_0000, { irq: Line::Nvic(183) => LPI2C7 });
+    crate::i2c::impl_i2c!(LPI2C8, 0x426e_0000, { irq: Line::Nvic(184) => LPI2C8 });
 }
 
 #[cfg(feature = "irqsteer")]
@@ -880,75 +1071,75 @@ mod irqsteer_bindings {
 mod i3c_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::i3c::impl_i3c!(I3C1, 0x4433_0000, { irq: Line::Nvic(12) });
-    crate::i3c::impl_i3c!(I3C2, 0x4252_0000, { irq: Line::Nvic(57) });
+    crate::i3c::impl_i3c!(I3C1, 0x4433_0000, { irq: Line::Nvic(12) => I3C1 });
+    crate::i3c::impl_i3c!(I3C2, 0x4252_0000, { irq: Line::Nvic(57) => I3C2 });
 }
 
 #[cfg(feature = "timer")]
 mod lptmr_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::lptmr::impl_lptmr!(LPTMR1, 0x4430_0000, { irq: Line::Nvic(18) });
-    crate::lptmr::impl_lptmr!(LPTMR2, 0x424d_0000, { irq: Line::Nvic(63) });
+    crate::lptmr::impl_lptmr!(LPTMR1, 0x4430_0000, { irq: Line::Nvic(18) => LPTMR1 });
+    crate::lptmr::impl_lptmr!(LPTMR2, 0x424d_0000, { irq: Line::Nvic(63) => LPTMR2 });
 }
 
 #[cfg(feature = "spi")]
 mod spi_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::spi::impl_spi!(LPSPI1, 0x4436_0000, { irq: Line::Nvic(16) });
-    crate::spi::impl_spi!(LPSPI2, 0x4437_0000, { irq: Line::Nvic(17) });
-    crate::spi::impl_spi!(LPSPI3, 0x4255_0000, { irq: Line::Nvic(61) });
-    crate::spi::impl_spi!(LPSPI4, 0x4256_0000, { irq: Line::Nvic(62) });
-    crate::spi::impl_spi!(LPSPI5, 0x426f_0000, { irq: Line::Nvic(177) });
-    crate::spi::impl_spi!(LPSPI6, 0x4270_0000, { irq: Line::Nvic(178) });
-    crate::spi::impl_spi!(LPSPI7, 0x4271_0000, { irq: Line::Nvic(179) });
-    crate::spi::impl_spi!(LPSPI8, 0x4272_0000, { irq: Line::Nvic(180) });
+    crate::spi::impl_spi!(LPSPI1, 0x4436_0000, { irq: Line::Nvic(16) => LPSPI1 });
+    crate::spi::impl_spi!(LPSPI2, 0x4437_0000, { irq: Line::Nvic(17) => LPSPI2 });
+    crate::spi::impl_spi!(LPSPI3, 0x4255_0000, { irq: Line::Nvic(61) => LPSPI3 });
+    crate::spi::impl_spi!(LPSPI4, 0x4256_0000, { irq: Line::Nvic(62) => LPSPI4 });
+    crate::spi::impl_spi!(LPSPI5, 0x426f_0000, { irq: Line::Nvic(177) => LPSPI5 });
+    crate::spi::impl_spi!(LPSPI6, 0x4270_0000, { irq: Line::Nvic(178) => LPSPI6 });
+    crate::spi::impl_spi!(LPSPI7, 0x4271_0000, { irq: Line::Nvic(179) => LPSPI7 });
+    crate::spi::impl_spi!(LPSPI8, 0x4272_0000, { irq: Line::Nvic(180) => LPSPI8 });
 }
 
 #[cfg(feature = "timer")]
 mod timer_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::timer::impl_tpm!(TPM1, 0x4431_0000, { irq: Line::Nvic(29) });
-    crate::timer::impl_tpm!(TPM2, 0x4432_0000, { irq: Line::Nvic(30) });
-    crate::timer::impl_tpm!(TPM3, 0x424e_0000, { irq: Line::Nvic(73) });
-    crate::timer::impl_tpm!(TPM4, 0x424f_0000, { irq: Line::Nvic(74) });
-    crate::timer::impl_tpm!(TPM5, 0x4250_0000, { irq: Line::Nvic(75) });
-    crate::timer::impl_tpm!(TPM6, 0x4251_0000, { irq: Line::Nvic(76) });
+    crate::timer::impl_tpm!(TPM1, 0x4431_0000, { irq: Line::Nvic(29) => TPM1 });
+    crate::timer::impl_tpm!(TPM2, 0x4432_0000, { irq: Line::Nvic(30) => TPM2 });
+    crate::timer::impl_tpm!(TPM3, 0x424e_0000, { irq: Line::Nvic(73) => TPM3 });
+    crate::timer::impl_tpm!(TPM4, 0x424f_0000, { irq: Line::Nvic(74) => TPM4 });
+    crate::timer::impl_tpm!(TPM5, 0x4250_0000, { irq: Line::Nvic(75) => TPM5 });
+    crate::timer::impl_tpm!(TPM6, 0x4251_0000, { irq: Line::Nvic(76) => TPM6 });
 }
 
 #[cfg(feature = "time-driver-lpit")]
 mod timer_driver_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::timer_driver::impl_lpit!(LPIT1, 0x442f_0000, { irq: Line::Nvic(15) });
-    crate::timer_driver::impl_lpit!(LPIT2, 0x424c_0000, { irq: Line::Nvic(60) });
+    crate::timer_driver::impl_lpit!(LPIT1, 0x442f_0000, { irq: Line::Nvic(15) => LPIT1 });
+    crate::timer_driver::impl_lpit!(LPIT2, 0x424c_0000, { irq: Line::Nvic(60) => LPIT2 });
 }
 
 #[cfg(feature = "uart")]
 mod uart_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::uart::impl_uart!(LPUART1, 0x4438_0000, { irq: Line::Nvic(19) });
-    crate::uart::impl_uart!(LPUART2, 0x4439_0000, { irq: Line::Nvic(20) });
-    crate::uart::impl_uart!(LPUART3, 0x4257_0000, { irq: Line::Nvic(64) });
-    crate::uart::impl_uart!(LPUART4, 0x4258_0000, { irq: Line::Nvic(65) });
-    crate::uart::impl_uart!(LPUART5, 0x4259_0000, { irq: Line::Nvic(66) });
-    crate::uart::impl_uart!(LPUART6, 0x425a_0000, { irq: Line::Nvic(67) });
-    crate::uart::impl_uart!(LPUART7, 0x4269_0000, { irq: Line::Nvic(68) });
-    crate::uart::impl_uart!(LPUART8, 0x426a_0000, { irq: Line::Nvic(69) });
+    crate::uart::impl_uart!(LPUART1, 0x4438_0000, { irq: Line::Nvic(19) => LPUART1 });
+    crate::uart::impl_uart!(LPUART2, 0x4439_0000, { irq: Line::Nvic(20) => LPUART2 });
+    crate::uart::impl_uart!(LPUART3, 0x4257_0000, { irq: Line::Nvic(64) => LPUART3 });
+    crate::uart::impl_uart!(LPUART4, 0x4258_0000, { irq: Line::Nvic(65) => LPUART4 });
+    crate::uart::impl_uart!(LPUART5, 0x4259_0000, { irq: Line::Nvic(66) => LPUART5 });
+    crate::uart::impl_uart!(LPUART6, 0x425a_0000, { irq: Line::Nvic(67) => LPUART6 });
+    crate::uart::impl_uart!(LPUART7, 0x4269_0000, { irq: Line::Nvic(68) => LPUART7 });
+    crate::uart::impl_uart!(LPUART8, 0x426a_0000, { irq: Line::Nvic(69) => LPUART8 });
 }
 
 #[cfg(feature = "watchdog")]
 mod watchdog_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::watchdog::impl_watchdog!(WDOG1, 0x442d_0000, { irq: Line::Nvic(31) });
-    crate::watchdog::impl_watchdog!(WDOG2, 0x442e_0000, { irq: Line::Nvic(32) });
-    crate::watchdog::impl_watchdog!(WDOG3, 0x4249_0000, { irq: Line::Nvic(77) });
-    crate::watchdog::impl_watchdog!(WDOG4, 0x424a_0000, { irq: Line::Nvic(78) });
-    crate::watchdog::impl_watchdog!(WDOG5, 0x424b_0000, { irq: Line::Nvic(79) });
+    crate::watchdog::impl_watchdog!(WDOG1, 0x442d_0000, { irq: Line::Nvic(31) => WDOG1 });
+    crate::watchdog::impl_watchdog!(WDOG2, 0x442e_0000, { irq: Line::Nvic(32) => WDOG2 });
+    crate::watchdog::impl_watchdog!(WDOG3, 0x4249_0000, { irq: Line::Nvic(77) => WDOG3 });
+    crate::watchdog::impl_watchdog!(WDOG4, 0x424a_0000, { irq: Line::Nvic(78) => WDOG4 });
+    crate::watchdog::impl_watchdog!(WDOG5, 0x424b_0000, { irq: Line::Nvic(79) => WDOG5 });
 }
 
 #[cfg(all(feature = "dma", feature = "adc"))]
