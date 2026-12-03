@@ -5,9 +5,13 @@
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
 //! let adc = Adc::new(p.ADC, Config::default());
+//! let mut dma = DmaChannel::new(p.DMA3_CH7); // the ADC request's eDMA3 channel
+//! let transfer = adc.read_dma(&mut dma, 3, &mut samples, DmaTrigger::SoftwareContinuous)?;
 //! ```
 //!
 //! Clock-root and pin-mux configuration are intentionally left to the caller.
+
+use core::marker::PhantomData;
 
 use embassy_hal_internal::{Peri, PeripheralType};
 use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
@@ -15,7 +19,7 @@ use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
 use crate::pac;
 
 #[cfg(feature = "dma")]
-use crate::dma::{DmaChannel, ReadableRingBuffer, RingError, Transfer, request};
+use crate::dma::{DmaChannel, ReadableRingBuffer, RingError, Transfer};
 #[cfg(feature = "dma")]
 use core::future::Future;
 #[cfg(feature = "dma")]
@@ -102,27 +106,24 @@ macro_rules! impl_adc {
 }
 pub(crate) use impl_adc;
 
-/// Polling ADC driver.
-pub struct Adc {
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s conversion request.
+    Dma
+);
+
+/// Polling ADC driver over instance `T`.
+pub struct Adc<T> {
     adc: ADC,
     active_channel: Option<u8>,
+    _instance: PhantomData<T>,
 }
 
-impl Adc {
-    /// Build a driver over an arbitrary register block, for tests that stand a
-    /// plain array in for the ADC.
-    #[cfg(test)]
-    fn over(adc: ADC) -> Self {
-        Self {
-            adc,
-            active_channel: None,
-        }
-    }
-
+impl<T: Instance> Adc<T> {
     /// Bind and power up an ADC instance from its peripheral singleton.
     ///
     /// The platform must leave the instance's clock root enabled.
-    pub fn new<T: Instance>(peri: Peri<'static, T>, config: Config) -> Self {
+    pub fn new(peri: Peri<'static, T>, config: Config) -> Self {
         assert!(config.sample_time <= 3);
         assert!(config.sample_count <= 3);
         // Owning the singleton for the driver's lifetime is what makes exclusive
@@ -143,6 +144,20 @@ impl Adc {
         Self {
             adc,
             active_channel: None,
+            _instance: PhantomData,
+        }
+    }
+}
+
+impl<T> Adc<T> {
+    /// Build a driver over an arbitrary register block, for tests that stand a
+    /// plain array in for the ADC.
+    #[cfg(all(test, feature = "dma"))]
+    fn over(adc: ADC) -> Self {
+        Self {
+            adc,
+            active_channel: None,
+            _instance: PhantomData,
         }
     }
 
@@ -214,18 +229,18 @@ impl Adc {
     /// requires an eDMA scatter/gather sequence with one source register per
     /// channel.
     #[cfg(feature = "dma")]
-    pub fn read_dma<'a>(
+    pub fn read_dma<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel,
+        dma: &'a mut DmaChannel<D>,
         channel: u8,
         samples: &'a mut [u16],
         trigger: DmaTrigger,
-    ) -> Result<AdcDmaTransfer<'a>, Error> {
+    ) -> Result<AdcDmaTransfer<'a, T>, Error> {
         self.prepare_dma_channel(channel, trigger)?;
         let register = self.channel_data_ptr(channel)?;
-        // SAFETY: the selected PCDR/ICDR is the ADC1 request's data register.
-        let transfer =
-            unsafe { dma.read_peripheral_with_request(register, samples, request::ADC1) };
+        // SAFETY: the selected PCDR/ICDR is the data register of `T`'s
+        // request, which `D` serves.
+        let transfer = unsafe { dma.read_peripheral_with_request(register, samples, D::REQUEST) };
         self.enable_dma_channel(channel);
         self.start_dma_conversion(trigger);
         Ok(AdcDmaTransfer {
@@ -237,17 +252,18 @@ impl Adc {
 
     /// Construct a circular DMA sampler for one ADC channel.
     #[cfg(feature = "dma")]
-    pub fn into_ring_buffered<'a>(
+    pub fn into_ring_buffered<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel,
+        dma: &'a mut DmaChannel<D>,
         channel: u8,
         samples: &'a mut [u16],
         trigger: DmaTrigger,
-    ) -> Result<RingBufferedAdc<'a>, Error> {
+    ) -> Result<RingBufferedAdc<'a, T>, Error> {
         self.prepare_dma_channel(channel, trigger)?;
         let register = self.channel_data_ptr(channel)?;
-        // SAFETY: the selected PCDR/ICDR is the ADC1 request's data register.
-        let ring = unsafe { dma.read_circular(register, samples, request::ADC1) };
+        // SAFETY: the selected PCDR/ICDR is the data register of `T`'s
+        // request, which `D` serves.
+        let ring = unsafe { dma.read_circular(register, samples, D::REQUEST) };
         Ok(RingBufferedAdc {
             adc: self,
             channel,
@@ -339,14 +355,14 @@ fn channel_masks(channel: u8) -> Result<(u32, u32), Error> {
 
 /// Finite ADC DMA sampling operation.
 #[cfg(feature = "dma")]
-pub struct AdcDmaTransfer<'a> {
-    adc: &'a mut Adc,
+pub struct AdcDmaTransfer<'a, T> {
+    adc: &'a mut Adc<T>,
     channel: u8,
     transfer: Option<Transfer<'a>>,
 }
 
 #[cfg(feature = "dma")]
-impl AdcDmaTransfer<'_> {
+impl<T> AdcDmaTransfer<'_, T> {
     /// Busy-wait for every sample.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
         let result = self
@@ -365,7 +381,7 @@ impl AdcDmaTransfer<'_> {
 }
 
 #[cfg(feature = "dma")]
-impl Future for AdcDmaTransfer<'_> {
+impl<T> Future for AdcDmaTransfer<'_, T> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -385,7 +401,7 @@ impl Future for AdcDmaTransfer<'_> {
 }
 
 #[cfg(feature = "dma")]
-impl Drop for AdcDmaTransfer<'_> {
+impl<T> Drop for AdcDmaTransfer<'_, T> {
     fn drop(&mut self) {
         drop(self.transfer.take());
         self.adc.stop_dma();
@@ -394,8 +410,8 @@ impl Drop for AdcDmaTransfer<'_> {
 
 /// Circular one-channel ADC sample consumer.
 #[cfg(feature = "dma")]
-pub struct RingBufferedAdc<'a> {
-    adc: &'a mut Adc,
+pub struct RingBufferedAdc<'a, T> {
+    adc: &'a mut Adc<T>,
     channel: u8,
     trigger: DmaTrigger,
     ring: Option<ReadableRingBuffer<'a, u16>>,
@@ -403,7 +419,7 @@ pub struct RingBufferedAdc<'a> {
 }
 
 #[cfg(feature = "dma")]
-impl<'a> RingBufferedAdc<'a> {
+impl<'a, T> RingBufferedAdc<'a, T> {
     /// Enable the ADC request and begin sampling.
     pub fn start(&mut self) {
         if !self.started {
@@ -465,7 +481,7 @@ impl<'a> RingBufferedAdc<'a> {
 }
 
 #[cfg(feature = "dma")]
-impl Drop for RingBufferedAdc<'_> {
+impl<T> Drop for RingBufferedAdc<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.adc.stop_dma();
@@ -475,12 +491,29 @@ impl Drop for RingBufferedAdc<'_> {
 #[cfg(all(test, feature = "dma"))]
 mod tests {
     use super::*;
-    use crate::dma::DmaState;
+    use crate::dma::{AnyDmaChannel, DmaState};
 
     #[cfg(feature = "mimx93")]
     const ADC_DMA_CHANNEL: usize = 30;
     #[cfg(any(feature = "mimx95", feature = "mimx952"))]
     const ADC_DMA_CHANNEL: usize = 7;
+
+    #[cfg(feature = "mimx93")]
+    type AdcInstance = crate::peripherals::ADC1;
+    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
+    type AdcInstance = crate::peripherals::ADC;
+    #[cfg(feature = "mimx93")]
+    type AdcDmaChannel = crate::peripherals::DMA3_CH30;
+    #[cfg(any(feature = "mimx95", feature = "mimx952"))]
+    type AdcDmaChannel = crate::peripherals::DMA3_CH7;
+
+    /// The ADC request is on eDMA3, so only the channel of its number serves it.
+    #[test]
+    fn adc_request_is_its_edma3_channel() {
+        let request = <AdcDmaChannel as Dma<AdcInstance>>::REQUEST;
+        assert_eq!(request.controller(), crate::dma::DmaController::Dma3);
+        assert_eq!(usize::from(request.source()), ADC_DMA_CHANNEL);
+    }
 
     #[test]
     fn finite_dma_configures_and_cleans_adc_requests() {
@@ -492,14 +525,15 @@ mod tests {
         // SAFETY: both fake register blocks are exclusively owned by the test.
         // SAFETY: the fake ADC registers are word-aligned, cover every offset
         // the driver touches, and outlive the driver built over them.
-        let mut adc = Adc::over(unsafe { ADC::from_ptr(adc_registers.as_mut_ptr().cast()) });
+        let mut adc =
+            Adc::<AdcInstance>::over(unsafe { ADC::from_ptr(adc_registers.as_mut_ptr().cast()) });
         // The allocation covers the management page plus every channel page.
-        let mut dma = DmaChannel::claim(
+        let mut dma = DmaChannel::<AdcDmaChannel>::assume(AnyDmaChannel::claim(
             crate::dma::DmaController::Dma3,
             dma_registers.as_mut_ptr().cast(),
             ADC_DMA_CHANNEL,
             &STATE,
-        );
+        ));
         let mut samples = [0u16; 4];
 
         {

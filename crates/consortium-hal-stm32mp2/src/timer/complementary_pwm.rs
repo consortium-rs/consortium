@@ -7,23 +7,27 @@ use super::pwm::compute_psc_arr_with_mode;
 use super::{Channel, Polarity, Timer};
 
 /// PWM driver for advanced-control timers (TIM1/TIM8/TIM20).
-pub struct ComplementaryPwm {
-    timer: Timer,
+pub struct ComplementaryPwm<T> {
+    timer: Timer<T>,
     arr: u16,
     counting_mode: CountingMode,
 }
 
-impl ComplementaryPwm {
+impl<T> ComplementaryPwm<T> {
     /// Configure channels 1-4 for PWM mode 1 and start the counter.
     ///
     /// GPIO alternate functions and break-input muxing remain application
     /// responsibilities.
-    pub fn new(timer: Timer, frequency_hz: u32) -> Self {
+    pub fn new(timer: Timer<T>, frequency_hz: u32) -> Self {
         Self::new_with_mode(timer, frequency_hz, CountingMode::EdgeAlignedUp)
     }
 
     /// Configure complementary PWM with an explicit counter alignment.
-    pub fn new_with_mode(mut timer: Timer, frequency_hz: u32, counting_mode: CountingMode) -> Self {
+    pub fn new_with_mode(
+        mut timer: Timer<T>,
+        frequency_hz: u32,
+        counting_mode: CountingMode,
+    ) -> Self {
         timer.stop();
         timer.set_counting_mode(counting_mode);
         for channel in [Channel::Ch1, Channel::Ch2, Channel::Ch3, Channel::Ch4] {
@@ -112,34 +116,34 @@ impl ComplementaryPwm {
         self.arr + 1
     }
 
-    pub fn channel(&mut self, channel: Channel) -> ComplementaryPwmChannel<'_> {
+    pub fn channel(&mut self, channel: Channel) -> ComplementaryPwmChannel<'_, T> {
         ComplementaryPwmChannel { pwm: self, channel }
     }
 
-    pub fn free(mut self) -> Timer {
+    pub fn free(mut self) -> Timer<T> {
         self.timer.stop();
         self.timer.set_main_output(false);
         self.timer
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn into_parts(self) -> (Timer, u16) {
+    pub(crate) fn into_parts(self) -> (Timer<T>, u16) {
         (self.timer, self.arr)
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn timer_mut(&mut self) -> &mut Timer {
+    pub(crate) fn timer_mut(&mut self) -> &mut Timer<T> {
         &mut self.timer
     }
 }
 
 /// Borrowed main/complementary output pair.
-pub struct ComplementaryPwmChannel<'a> {
-    pwm: &'a mut ComplementaryPwm,
+pub struct ComplementaryPwmChannel<'a, T> {
+    pwm: &'a mut ComplementaryPwm<T>,
     channel: Channel,
 }
 
-impl ComplementaryPwmChannel<'_> {
+impl<T> ComplementaryPwmChannel<'_, T> {
     pub fn enable_main(&mut self) {
         self.pwm.timer.set_channel_enabled(self.channel, true);
     }
@@ -185,11 +189,11 @@ impl ComplementaryPwmChannel<'_> {
     }
 }
 
-impl embedded_hal::pwm::ErrorType for ComplementaryPwmChannel<'_> {
+impl<T> embedded_hal::pwm::ErrorType for ComplementaryPwmChannel<'_, T> {
     type Error = Infallible;
 }
 
-impl embedded_hal::pwm::SetDutyCycle for ComplementaryPwmChannel<'_> {
+impl<T> embedded_hal::pwm::SetDutyCycle for ComplementaryPwmChannel<'_, T> {
     fn max_duty_cycle(&self) -> u16 {
         ComplementaryPwmChannel::max_duty_cycle(self)
     }

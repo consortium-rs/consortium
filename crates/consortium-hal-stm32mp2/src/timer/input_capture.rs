@@ -12,12 +12,12 @@ pub struct Capture {
 }
 
 /// Multi-channel polling input-capture driver.
-pub struct InputCapture {
-    timer: Timer,
+pub struct InputCapture<T> {
+    timer: Timer<T>,
 }
 
-impl InputCapture {
-    pub fn new(mut timer: Timer, prescaler: u16, max_period: u32) -> Self {
+impl<T> InputCapture<T> {
+    pub fn new(mut timer: Timer<T>, prescaler: u16, max_period: u32) -> Self {
         timer.stop();
         timer.set_prescaler(prescaler);
         timer.set_auto_reload(max_period);
@@ -62,17 +62,17 @@ impl InputCapture {
         self.timer.stop();
     }
 
-    pub fn free(self) -> Timer {
+    pub fn free(self) -> Timer<T> {
         self.timer
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn timer_mut(&mut self) -> &mut Timer {
+    pub(crate) fn timer_mut(&mut self) -> &mut Timer<T> {
         &mut self.timer
     }
 
     #[cfg(feature = "dma")]
-    pub(crate) fn into_timer(self) -> Timer {
+    pub(crate) fn into_timer(self) -> Timer<T> {
         self.timer
     }
 }

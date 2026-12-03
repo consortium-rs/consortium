@@ -11,6 +11,7 @@
 //! ```
 
 use core::future::Future;
+use core::marker::PhantomData;
 use core::pin::Pin;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::{Context, Poll};
@@ -22,7 +23,7 @@ use pac::peripherals::lptmr::LPTMR;
 use crate::pac;
 
 #[cfg(feature = "dma")]
-use crate::dma::{DmaChannel, DmaRequest, RingError, Transfer, WritableRingBuffer};
+use crate::dma::{DmaChannel, RingError, Transfer, WritableRingBuffer};
 
 /// Prescaler clock source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,14 +122,11 @@ pub(crate) trait SealedInstance {
 /// An LPTMR the [`Lptmr`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
-/// address, DMA request line, and interrupt state stay single-sourced.
+/// address and interrupt state stay single-sourced.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
     /// NVIC line this instance raises, when the chip routes one to this core.
     const IRQ: Option<u16>;
-    /// eDMA request line this instance drives on compare events.
-    #[cfg(feature = "dma")]
-    const DMA_REQUEST: DmaRequest;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
@@ -155,14 +153,16 @@ macro_rules! impl_lptmr {
 
         impl crate::lptmr::Instance for crate::peripherals::$instance {
             const IRQ: ::core::option::Option<u16> = $irq;
-            // The request constants are named after the instances, so the
-            // singleton's own identifier selects the right line.
-            #[cfg(feature = "dma")]
-            const DMA_REQUEST: crate::dma::DmaRequest = crate::dma::request::$instance;
         }
     };
 }
 pub(crate) use impl_lptmr;
+
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s compare request.
+    Dma
+);
 
 /// Handle the LPTMR interrupt of instance `T`.
 ///
@@ -184,46 +184,38 @@ fn program(regs: LPTMR, config: Config) {
     regs.CSR().modify(|w| w.set_TFC(config.free_running));
 }
 
-/// Exclusive LPTMR driver.
-pub struct Lptmr {
+/// Exclusive LPTMR driver over instance `T`.
+pub struct Lptmr<T> {
     regs: LPTMR,
-    #[cfg(feature = "dma")]
-    dma_request: DmaRequest,
     state: &'static State,
+    _instance: PhantomData<T>,
 }
 
-impl Lptmr {
+impl<T: Instance> Lptmr<T> {
     /// Bind and configure an LPTMR from its peripheral singleton.
     ///
     /// The platform must leave the instance clocked. For asynchronous waits,
     /// forward its interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, config: Config) -> Self {
+    pub fn new(peri: Peri<'static, T>, config: Config) -> Self {
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
         let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
-        let regs = T::regs();
-        program(regs, config);
-        Self {
-            regs,
-            #[cfg(feature = "dma")]
-            dma_request: T::DMA_REQUEST,
-            state: T::state(),
-        }
+        Self::over(T::regs(), T::state(), config)
     }
+}
 
-    /// Build a driver over an arbitrary register block, for tests that stand a
-    /// plain array in for the LPTMR.
-    #[cfg(test)]
+impl<T> Lptmr<T> {
+    /// Build a driver over a register block: the singleton's in [`Lptmr::new`],
+    /// or a plain array standing in for the LPTMR in tests.
     fn over(regs: LPTMR, state: &'static State, config: Config) -> Self {
         program(regs, config);
         Self {
             regs,
-            #[cfg(feature = "dma")]
-            dma_request: crate::dma::request::LPTMR1,
             state,
+            _instance: PhantomData,
         }
     }
 
@@ -297,7 +289,7 @@ impl Lptmr {
     }
 
     /// Wait for the next compare interrupt.
-    pub fn wait_compare(&mut self) -> WaitCompare<'_> {
+    pub fn wait_compare(&mut self) -> WaitCompare<'_, T> {
         self.clear_compare();
         self.regs.CSR().modify(|w| {
             w.set_TCF(false);
@@ -309,19 +301,14 @@ impl Lptmr {
         }
     }
 
-    #[cfg(feature = "dma")]
-    fn dma_request(&self) -> DmaRequest {
-        self.dma_request
-    }
-
     /// Write a finite sequence of future compare values at compare events.
     #[cfg(feature = "dma")]
-    pub fn write_compare_dma<'a>(
+    pub fn write_compare_dma<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel,
+        dma: &'a mut DmaChannel<D>,
         values: &'a [u32],
-    ) -> CompareDmaTransfer<'a> {
-        let request = self.dma_request();
+    ) -> CompareDmaTransfer<'a, T> {
+        let request = D::REQUEST;
         let destination = self.regs.CMR().as_ptr().cast::<u32>();
         // SAFETY: CMR is the destination associated with the LPTMR request.
         let transfer = unsafe { dma.write_peripheral_with_request(values, destination, request) };
@@ -337,12 +324,12 @@ impl Lptmr {
 
     /// Construct a circular compare-value stream.
     #[cfg(feature = "dma")]
-    pub fn into_ring_buffered_compare<'a>(
+    pub fn into_ring_buffered_compare<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel,
+        dma: &'a mut DmaChannel<D>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedCompare<'a> {
-        let request = self.dma_request();
+    ) -> RingBufferedCompare<'a, T> {
+        let request = D::REQUEST;
         let destination = self.regs.CMR().as_ptr().cast::<u32>();
         // SAFETY: CMR is the destination associated with the LPTMR request.
         let ring = unsafe { dma.write_circular(buffer, destination, request) };
@@ -370,12 +357,12 @@ impl Lptmr {
 }
 
 /// Future returned by [`Lptmr::wait_compare`].
-pub struct WaitCompare<'a> {
-    timer: &'a mut Lptmr,
+pub struct WaitCompare<'a, T> {
+    timer: &'a mut Lptmr<T>,
     complete: bool,
 }
 
-impl Future for WaitCompare<'_> {
+impl<T> Future for WaitCompare<'_, T> {
     type Output = ();
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
@@ -398,7 +385,7 @@ impl Future for WaitCompare<'_> {
     }
 }
 
-impl Drop for WaitCompare<'_> {
+impl<T> Drop for WaitCompare<'_, T> {
     fn drop(&mut self) {
         if !self.complete {
             self.timer.disable_irq();
@@ -408,13 +395,13 @@ impl Drop for WaitCompare<'_> {
 
 /// Finite LPTMR compare-update DMA transfer.
 #[cfg(feature = "dma")]
-pub struct CompareDmaTransfer<'a> {
-    timer: &'a mut Lptmr,
+pub struct CompareDmaTransfer<'a, T> {
+    timer: &'a mut Lptmr<T>,
     transfer: Option<Transfer<'a>>,
 }
 
 #[cfg(feature = "dma")]
-impl Future for CompareDmaTransfer<'_> {
+impl<T> Future for CompareDmaTransfer<'_, T> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -434,7 +421,7 @@ impl Future for CompareDmaTransfer<'_> {
 }
 
 #[cfg(feature = "dma")]
-impl CompareDmaTransfer<'_> {
+impl<T> CompareDmaTransfer<'_, T> {
     /// Busy-wait for the final compare update.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
         let result = self
@@ -448,7 +435,7 @@ impl CompareDmaTransfer<'_> {
 }
 
 #[cfg(feature = "dma")]
-impl Drop for CompareDmaTransfer<'_> {
+impl<T> Drop for CompareDmaTransfer<'_, T> {
     fn drop(&mut self) {
         drop(self.transfer.take());
         self.timer.disable_dma();
@@ -457,14 +444,14 @@ impl Drop for CompareDmaTransfer<'_> {
 
 /// Circular LPTMR compare-value producer.
 #[cfg(feature = "dma")]
-pub struct RingBufferedCompare<'a> {
-    timer: &'a mut Lptmr,
+pub struct RingBufferedCompare<'a, T> {
+    timer: &'a mut Lptmr<T>,
     ring: Option<WritableRingBuffer<'a, u32>>,
     started: bool,
 }
 
 #[cfg(feature = "dma")]
-impl<'a> RingBufferedCompare<'a> {
+impl<'a, T> RingBufferedCompare<'a, T> {
     /// Prime unused ring slots.
     pub fn write_immediate(&mut self, values: &[u32]) -> Result<(usize, usize), RingError> {
         self.ring_mut().write_immediate(values)
@@ -545,7 +532,7 @@ impl<'a> RingBufferedCompare<'a> {
 }
 
 #[cfg(feature = "dma")]
-impl Drop for RingBufferedCompare<'_> {
+impl<T> Drop for RingBufferedCompare<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.timer.disable_dma();
@@ -563,7 +550,7 @@ mod tests {
         // SAFETY: `registers` is a word-aligned array covering every offset the
         // driver touches, and it outlives the driver built over it.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer = Lptmr::over(
+        let mut timer = Lptmr::<crate::peripherals::LPTMR1>::over(
             regs,
             &STATE,
             Config {
@@ -588,7 +575,7 @@ mod tests {
         // SAFETY: `registers` is a word-aligned array covering every offset the
         // driver touches, and it outlives the driver built over it.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer = Lptmr::over(regs, &STATE, Config::default());
+        let mut timer = Lptmr::<crate::peripherals::LPTMR1>::over(regs, &STATE, Config::default());
         timer.set_compare(1234);
         timer.start();
         assert_eq!(registers[2], 1234);

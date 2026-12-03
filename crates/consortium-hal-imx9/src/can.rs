@@ -264,6 +264,12 @@ macro_rules! impl_can {
 }
 pub(crate) use impl_can;
 
+#[cfg(feature = "dma")]
+crate::dma::dma_trait!(
+    /// A DMA channel that can serve `T`'s FlexCAN receive-FIFO request.
+    RxDma
+);
+
 /// Handle the FlexCAN interrupt of instance `T`.
 ///
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;

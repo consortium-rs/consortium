@@ -5,6 +5,27 @@
 //! vectors, and DMA-coherent buffer placement. Forward the selected channel
 //! interrupt to [`on_interrupt::<T>`](on_interrupt), keyed by the channel's
 //! singleton.
+//!
+//! [`DmaChannel`] keeps the channel's singleton type, so a driver can require at
+//! compile time that the channel serves its request; [`AnyDmaChannel`] forgets
+//! it, for the raw `unsafe` API:
+//!
+//! ```ignore
+//! let p = consortium_hal_stm32mp2::init();
+//! let mut channel = DmaChannel::new(p.HPDMA1_Channel0);
+//! i2c.write_dma(0x50, &bytes, &mut channel)?;
+//! ```
+//!
+//! # Typed requests
+//!
+//! Each driver module declares one trait per HPDMA request its peripheral raises
+//! (`uart::TxDma<T>`, `timer::Dma<T, C>`, …). The generated `peripherals`
+//! module implements them from the `consortium-data` signal database for every
+//! HPDMA channel, since any HPDMA channel can serve any HPDMA request. LPDMA
+//! requests are not generated: this core has no LPDMA channel singletons.
+//!
+//! Only cut 2 silicon is supported, where HPDMA requests 166–183 exist; the
+//! STM32MP23/25 `init()` refuses cut 1.
 
 use core::future::{Future, poll_fn};
 use core::marker::PhantomData;
@@ -92,6 +113,9 @@ pub struct DmaRequest(u8);
 
 impl DmaRequest {
     /// Construct a request from its vendor request number.
+    ///
+    /// Drivers take their requests from the generated request traits; this is
+    /// for the raw `unsafe` [`AnyDmaChannel`] API.
     pub const fn new(request: u8) -> Self {
         Self(request)
     }
@@ -99,87 +123,6 @@ impl DmaRequest {
     /// Raw HPDMA request number.
     pub const fn raw(self) -> u8 {
         self.0
-    }
-}
-
-impl From<u8> for DmaRequest {
-    fn from(value: u8) -> Self {
-        Self(value)
-    }
-}
-
-/// Chip-selected STM32MP2 HPDMA request numbers.
-///
-/// Transcribed from STM32CubeMP2's `stm32mp2xx_hal_dma.h`, whose
-/// `#if defined(LPDMA)` branch is STM32MP23/25 and whose `#else` branch is
-/// STM32MP21.
-pub mod request {
-    use super::DmaRequest;
-
-    macro_rules! requests {
-        ($($name:ident = $value:expr),+ $(,)?) => {
-            $(
-                #[doc = concat!("HPDMA request `", stringify!($name), "`.")]
-                pub const $name: DmaRequest = DmaRequest::new($value);
-            )+
-
-            /// Every request in this table, for consistency tests.
-            #[cfg(test)]
-            pub(crate) const ALL: &[(&str, DmaRequest)] = &[$((stringify!($name), $name)),+];
-        };
-    }
-
-    #[cfg(feature = "stm32mp21x")]
-    requests! {
-        ADC1 = 58, ADC2 = 59,
-        TIM1_CH1 = 60, TIM1_CH2 = 61, TIM1_CH3 = 62, TIM1_CH4 = 63,
-        TIM1_UP = 64, TIM1_TRIG = 65, TIM1_COM = 66,
-        TIM2_CH1 = 67, TIM2_CH2 = 68, TIM2_CH3 = 69, TIM2_CH4 = 70, TIM2_UP = 71,
-        TIM3_CH1 = 72, TIM3_CH2 = 73, TIM3_CH3 = 74, TIM3_CH4 = 75,
-        TIM3_UP = 76, TIM3_TRIG = 77,
-        TIM4_CH1 = 78, TIM4_CH2 = 79, TIM4_CH3 = 80, TIM4_UP = 81,
-        TIM5_CH1 = 82, TIM5_CH2 = 83, TIM5_CH3 = 84, TIM5_CH4 = 85,
-        TIM5_UP = 86, TIM5_TRIG = 87, TIM6_UP = 88, TIM7_UP = 89,
-        TIM8_CH1 = 90, TIM8_CH2 = 91, TIM8_CH3 = 92, TIM8_CH4 = 93,
-        TIM8_UP = 94, TIM8_TRIG = 95, TIM8_COM = 96,
-        TIM15_CH1 = 97, TIM15_UP = 98, TIM15_TRIG = 99, TIM15_COM = 100,
-        TIM16_CH1 = 101, TIM16_UP = 102, TIM17_CH1 = 103, TIM17_UP = 104,
-        TIM4_CH4 = 110, TIM2_TRIG = 117, TIM4_TRIG = 118, TIM15_CH2 = 119,
-        TIM16_COM = 120, TIM17_COM = 121,
-        // STM32CubeMP2's `stm32mp2xx_hal_dma.h` gives `LPTIM2_IC1` and
-        // `LPTIM2_IC2` both 115 and leaves 114 unused. `LPTIM2_IC1` is taken to
-        // be 114, as `scripts/pac/patches/STM32CubeMP2/0002-mp21-hpdma-lptim2-ic1-request.diff`
-        // does for the generated signal database; inferred from the numbering,
-        // not yet checked against the RM0506 HPDMA request table.
-        LPTIM1_IC1 = 111, LPTIM1_IC2 = 112, LPTIM1_UE = 113,
-        LPTIM2_IC1 = 114, LPTIM2_IC2 = 115, LPTIM2_UE = 116,
-        LPTIM3_IC1 = 136, LPTIM3_IC2 = 137, LPTIM3_UE = 138,
-        LPTIM4_IC1 = 139, LPTIM4_IC2 = 140, LPTIM4_UE = 141
-    }
-
-    #[cfg(any(feature = "stm32mp23x", feature = "stm32mp25x"))]
-    requests! {
-        ADC1 = 81, ADC2 = 82, ADC3 = 83,
-        TIM1_CH1 = 84, TIM1_CH2 = 85, TIM1_CH3 = 86, TIM1_CH4 = 87,
-        TIM1_UP = 88, TIM1_TRIG = 89, TIM1_COM = 90,
-        TIM2_CH1 = 91, TIM2_CH2 = 92, TIM2_CH3 = 93, TIM2_CH4 = 94, TIM2_UP = 95,
-        TIM3_CH1 = 96, TIM3_CH2 = 97, TIM3_CH3 = 98, TIM3_CH4 = 99,
-        TIM3_UP = 100, TIM3_TRIG = 101,
-        TIM4_CH1 = 102, TIM4_CH2 = 103, TIM4_CH3 = 104, TIM4_UP = 105,
-        TIM5_CH1 = 106, TIM5_CH2 = 107, TIM5_CH3 = 108, TIM5_CH4 = 109,
-        TIM5_UP = 110, TIM5_TRIG = 111, TIM6_UP = 112, TIM7_UP = 113,
-        TIM8_CH1 = 114, TIM8_CH2 = 115, TIM8_CH3 = 116, TIM8_CH4 = 117,
-        TIM8_UP = 118, TIM8_TRIG = 119, TIM8_COM = 120,
-        TIM15_CH1 = 121, TIM15_UP = 122, TIM15_TRIG = 123, TIM15_COM = 124,
-        TIM16_CH1 = 125, TIM16_UP = 126, TIM17_CH1 = 127, TIM17_UP = 128,
-        TIM20_CH1 = 129, TIM20_CH2 = 130, TIM20_CH3 = 131, TIM20_CH4 = 132,
-        TIM20_UP = 133, TIM20_TRIG = 134, TIM20_COM = 135,
-        TIM4_CH4 = 142, TIM2_TRIG = 149, TIM4_TRIG = 150, TIM15_CH2 = 151,
-        TIM16_COM = 152, TIM17_COM = 153,
-        LPTIM1_IC1 = 143, LPTIM1_IC2 = 144, LPTIM1_UE = 145,
-        LPTIM2_IC1 = 146, LPTIM2_IC2 = 147, LPTIM2_UE = 148,
-        LPTIM3_IC1 = 174, LPTIM3_IC2 = 175, LPTIM3_UE = 176,
-        LPTIM4_IC1 = 177, LPTIM4_IC2 = 178, LPTIM4_UE = 179
     }
 }
 
@@ -232,7 +175,7 @@ impl DmaState {
         if ptr.is_null() {
             return;
         }
-        // SAFETY: installed by `DmaChannel::new` for the channel owning this state.
+        // SAFETY: installed by `AnyDmaChannel::new` for the channel owning this state.
         let ch = unsafe { DMA_Channel::from_ptr(ptr) };
         let sr = ch.CSR().read();
         let pending = sr & (CSR_TCF | CSR_HTF | CSR_ERROR_MASK | CSR_SUSPF);
@@ -293,7 +236,7 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static DmaState;
 }
 
-/// One HPDMA/LPDMA channel the [`DmaChannel`] driver can claim.
+/// One HPDMA/LPDMA channel the [`AnyDmaChannel`] driver can claim.
 ///
 /// Implemented by the generated per-channel singletons; sealed so the channel
 /// page stays single-sourced from the chip database.
@@ -332,6 +275,95 @@ macro_rules! impl_dma_channel {
 }
 pub(crate) use impl_dma_channel;
 
+/// Declare a request trait in a driver module.
+///
+/// The trait is implemented by the channel singletons that can serve the
+/// request, never by hand: [`dma_trait_impl`] invocations in the generated
+/// `peripherals` module are its only impls. `$extra` adds a marker parameter,
+/// such as a timer channel.
+macro_rules! dma_trait {
+    ($(#[$attr:meta])* $name:ident $(, $extra:ident: $bound:path)?) => {
+        $(#[$attr])*
+        ///
+        /// Implemented by the channel singletons that can serve this request
+        /// (see [`crate::dma`]); the impls are generated from the chip's
+        /// signal database.
+        pub trait $name<T $(, $extra: $bound)?>: crate::dma::Instance {
+            /// The HPDMA request line.
+            const REQUEST: crate::dma::DmaRequest;
+        }
+    };
+}
+pub(crate) use dma_trait;
+
+/// Implement a request trait for every HPDMA channel. Invoked only by the
+/// generated `peripherals` module.
+macro_rules! dma_trait_impl {
+    ($module:ident :: $trait:ident, $peri:ident $([$extra:path])?, Hpdma, $request:expr) => {
+        impl<C: crate::dma::Instance> crate::$module::$trait<crate::peripherals::$peri $(, $extra)?>
+            for C
+        {
+            const REQUEST: crate::dma::DmaRequest = crate::dma::DmaRequest::new($request);
+        }
+    };
+}
+pub(crate) use dma_trait_impl;
+
+/// Exclusive handle to one HPDMA channel that remembers which singleton it is.
+///
+/// Drivers take `&mut DmaChannel<D>` with a request bound on `D`, such as
+/// `D: i2c::TxDma<T>`, so passing a channel that cannot serve the request fails
+/// to compile. Every [`AnyDmaChannel`] method is reachable through `Deref`,
+/// including the raw `unsafe` peripheral transfers.
+pub struct DmaChannel<D> {
+    inner: AnyDmaChannel,
+    _channel: PhantomData<D>,
+}
+
+impl<D: Instance> DmaChannel<D> {
+    /// Claim a channel from its peripheral singleton.
+    ///
+    /// The platform must leave the controller clocked and RIF-configured.
+    /// Route the channel's IRQ to [`on_interrupt::<D>`](on_interrupt).
+    pub fn new(peri: Peri<'static, D>) -> Self {
+        Self {
+            inner: AnyDmaChannel::new(peri),
+            _channel: PhantomData,
+        }
+    }
+}
+
+impl<D> DmaChannel<D> {
+    /// Wrap an untyped channel as singleton `D`'s, for tests that build the
+    /// channel over a plain array.
+    #[cfg(test)]
+    pub(crate) fn assume(inner: AnyDmaChannel) -> Self {
+        Self {
+            inner,
+            _channel: PhantomData,
+        }
+    }
+
+    /// Forget which singleton this channel is.
+    pub fn degrade(self) -> AnyDmaChannel {
+        self.inner
+    }
+}
+
+impl<D> core::ops::Deref for DmaChannel<D> {
+    type Target = AnyDmaChannel;
+
+    fn deref(&self) -> &AnyDmaChannel {
+        &self.inner
+    }
+}
+
+impl<D> core::ops::DerefMut for DmaChannel<D> {
+    fn deref_mut(&mut self) -> &mut AnyDmaChannel {
+        &mut self.inner
+    }
+}
+
 /// Handle the HPDMA interrupt of channel `T`.
 ///
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;
@@ -340,13 +372,13 @@ pub fn on_interrupt<T: Instance>() {
     T::state().on_interrupt();
 }
 
-/// Exclusive handle to one HPDMA channel.
-pub struct DmaChannel {
+/// Exclusive handle to one HPDMA channel, of any singleton.
+pub struct AnyDmaChannel {
     ch: DMA_Channel,
     state: &'static DmaState,
 }
 
-impl DmaChannel {
+impl AnyDmaChannel {
     /// Claim a channel from its peripheral singleton.
     ///
     /// The platform must leave the controller clocked and RIF-configured.
@@ -415,7 +447,7 @@ impl DmaChannel {
         &'a mut self,
         src: &'a [W],
         dst: *mut W,
-        request: impl Into<DmaRequest>,
+        request: DmaRequest,
     ) -> Transfer<'a> {
         assert!(!src.is_empty());
         self.setup(
@@ -423,7 +455,7 @@ impl DmaChannel {
             address(dst),
             byte_len::<W>(src.len()),
             widths::<W>() | CTR1_SINC | CTR1_DAP_AHB,
-            CTR2_DREQ | request.into().raw() as u32,
+            CTR2_DREQ | request.raw() as u32,
             CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE,
         );
         Transfer::new(self)
@@ -438,7 +470,7 @@ impl DmaChannel {
         &'a mut self,
         src: *const W,
         dst: &'a mut [W],
-        request: impl Into<DmaRequest>,
+        request: DmaRequest,
     ) -> Transfer<'a> {
         assert!(!dst.is_empty());
         self.setup(
@@ -446,7 +478,7 @@ impl DmaChannel {
             address(dst.as_mut_ptr()),
             byte_len::<W>(dst.len()),
             widths::<W>() | CTR1_DINC | CTR1_SAP_AHB,
-            request.into().raw() as u32,
+            request.raw() as u32,
             CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE,
         );
         Transfer::new(self)
@@ -461,7 +493,7 @@ impl DmaChannel {
         &'a mut self,
         src: *const W,
         buffer: &'a mut [W],
-        request: impl Into<DmaRequest>,
+        request: DmaRequest,
         node: &'a mut DmaNode,
     ) -> ReadableRingBuffer<'a, W> {
         assert!(buffer.len() >= 2 && buffer.len().is_multiple_of(2));
@@ -469,7 +501,7 @@ impl DmaChannel {
             channel: self,
             src,
             buffer,
-            request: request.into(),
+            request,
             node,
             consumed: 0,
             started: false,
@@ -485,7 +517,7 @@ impl DmaChannel {
         &'a mut self,
         buffer: &'a mut [W],
         dst: *mut W,
-        request: impl Into<DmaRequest>,
+        request: DmaRequest,
         node: &'a mut DmaNode,
     ) -> WritableRingBuffer<'a, W> {
         assert!(buffer.len() >= 2 && buffer.len().is_multiple_of(2));
@@ -493,7 +525,7 @@ impl DmaChannel {
             channel: self,
             buffer,
             dst,
-            request: request.into(),
+            request,
             node,
             produced: 0,
             started: false,
@@ -614,11 +646,11 @@ enum Direction {
 pub struct Transfer<'a> {
     ch: DMA_Channel,
     state: &'static DmaState,
-    _channel: PhantomData<&'a mut DmaChannel>,
+    _channel: PhantomData<&'a mut AnyDmaChannel>,
 }
 
 impl<'a> Transfer<'a> {
-    fn new(channel: &'a mut DmaChannel) -> Self {
+    fn new(channel: &'a mut AnyDmaChannel) -> Self {
         Self {
             ch: channel.ch,
             state: channel.state,
@@ -666,7 +698,7 @@ impl Future for Transfer<'_> {
 
 impl Drop for Transfer<'_> {
     fn drop(&mut self) {
-        let channel = DmaChannel {
+        let channel = AnyDmaChannel {
             ch: self.ch,
             state: self.state,
         };
@@ -676,7 +708,7 @@ impl Drop for Transfer<'_> {
 
 /// Circular peripheral-to-memory consumer.
 pub struct ReadableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut DmaChannel,
+    channel: &'a mut AnyDmaChannel,
     src: *const W,
     buffer: &'a mut [W],
     request: DmaRequest,
@@ -798,7 +830,7 @@ impl<W: DmaWord> Drop for ReadableRingBuffer<'_, W> {
 
 /// Circular memory-to-peripheral producer.
 pub struct WritableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut DmaChannel,
+    channel: &'a mut AnyDmaChannel,
     buffer: &'a mut [W],
     dst: *mut W,
     request: DmaRequest,
@@ -963,12 +995,12 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 mod tests {
     use super::*;
 
-    fn channel(registers: &mut [u32; 128], state: &'static DmaState) -> DmaChannel {
+    fn channel(registers: &mut [u32; 128], state: &'static DmaState) -> AnyDmaChannel {
         // SAFETY: fake MMIO is exclusively owned by this test.
         // SAFETY: `registers` is word-aligned, covers every offset the driver
         // touches, and outlives the channel built over it.
         let ch = unsafe { DMA_Channel::from_ptr(registers.as_mut_ptr().cast()) };
-        DmaChannel::over(ch, state)
+        AnyDmaChannel::over(ch, state)
     }
 
     #[test]
@@ -976,7 +1008,7 @@ mod tests {
         static STATE: DmaState = DmaState::new();
         let mut registers = [0u32; 128];
         // Mark idle so setup can reset without waiting.
-        registers[0x60 / 4] = CSR_IDLEF;
+        registers[0x10 / 4] = CSR_IDLEF;
         let mut dma = channel(&mut registers, &STATE);
         let data = [1u16, 2, 3];
         // SAFETY: fake destination is never dereferenced by hardware.
@@ -984,11 +1016,11 @@ mod tests {
             dma.write_peripheral(&data, 0x5000_0000usize as *mut u16, DmaRequest::new(84))
         };
         assert_eq!(
-            registers[0x90 / 4],
+            registers[0x40 / 4],
             1 | (1 << 16) | CTR1_SINC | CTR1_DAP_AHB
         );
-        assert_eq!(registers[0x94 / 4], CTR2_DREQ | 84);
-        assert_eq!(registers[0x98 / 4], 6);
+        assert_eq!(registers[0x44 / 4], CTR2_DREQ | 84);
+        assert_eq!(registers[0x48 / 4], 6);
         core::mem::forget(transfer);
     }
 
@@ -996,7 +1028,7 @@ mod tests {
     fn word_read_sets_source_ahb_port() {
         static STATE: DmaState = DmaState::new();
         let mut registers = [0u32; 128];
-        registers[0x60 / 4] = CSR_IDLEF;
+        registers[0x10 / 4] = CSR_IDLEF;
         let mut dma = channel(&mut registers, &STATE);
         let mut data = [0u32; 2];
         // SAFETY: fake source is never dereferenced by hardware.
@@ -1008,10 +1040,10 @@ mod tests {
             )
         };
         assert_eq!(
-            registers[0x90 / 4],
+            registers[0x40 / 4],
             2 | (2 << 16) | CTR1_DINC | CTR1_SAP_AHB
         );
-        assert_eq!(registers[0x98 / 4], 8);
+        assert_eq!(registers[0x48 / 4], 8);
         core::mem::forget(transfer);
     }
 
@@ -1027,7 +1059,7 @@ mod tests {
     fn circular_transfer_programs_stable_self_link() {
         static STATE: DmaState = DmaState::new();
         let mut registers = [0u32; 128];
-        registers[0x60 / 4] = CSR_IDLEF;
+        registers[0x10 / 4] = CSR_IDLEF;
         let mut dma = channel(&mut registers, &STATE);
         let mut node = DmaNode::default();
         let mut data = [0u16; 4];
@@ -1042,11 +1074,11 @@ mod tests {
         };
         assert_eq!(ring.write_immediate(&[1, 2, 3, 4]), Ok((4, 0)));
         ring.start();
-        assert_eq!(registers[0x98 / 4], 8);
+        assert_eq!(registers[0x48 / 4], 8);
         drop(ring);
         assert_eq!(node.br1, 8);
         assert_eq!(node.llr & !CLLR_LA_MASK, CLLR_LINEAR_UPDATES);
-        assert_ne!(registers[0xcc / 4] & CLLR_LINEAR_UPDATES, 0);
+        assert_ne!(registers[0x7c / 4] & CLLR_LINEAR_UPDATES, 0);
     }
 
     #[test]
@@ -1055,11 +1087,11 @@ mod tests {
         let mut registers = [0u32; 128];
         let _dma = channel(&mut registers, &STATE);
         STATE.mode.store(MODE_CIRCULAR, Ordering::Release);
-        registers[0x64 / 4] = CCR_IRQ_MASK | CCR_EN;
-        registers[0x60 / 4] = CSR_TCF;
+        registers[0x14 / 4] = CCR_IRQ_MASK | CCR_EN;
+        registers[0x10 / 4] = CSR_TCF;
         STATE.on_interrupt();
         assert_eq!(STATE.complete_count.load(Ordering::Acquire), 1);
-        assert_eq!(registers[0x64 / 4] & CCR_IRQ_MASK, CCR_IRQ_MASK);
+        assert_eq!(registers[0x14 / 4] & CCR_IRQ_MASK, CCR_IRQ_MASK);
     }
 
     #[test]
@@ -1068,44 +1100,10 @@ mod tests {
         let mut registers = [0u32; 128];
         let _dma = channel(&mut registers, &STATE);
         STATE.mode.store(MODE_ONESHOT, Ordering::Release);
-        registers[0x64 / 4] = CCR_IRQ_MASK | CCR_EN;
-        registers[0x60 / 4] = CSR_TCF;
+        registers[0x14 / 4] = CCR_IRQ_MASK | CCR_EN;
+        registers[0x10 / 4] = CSR_TCF;
         STATE.on_interrupt();
-        assert_eq!(registers[0x60 / 4] & CSR_TCF, CSR_TCF);
-        assert_eq!(registers[0x64 / 4] & CCR_IRQ_MASK, 0);
-    }
-
-    /// Two requests sharing a number would route one peripheral's DMA onto
-    /// another's line.
-    #[test]
-    fn request_numbers_are_unique() {
-        let all = super::request::ALL;
-        for (i, (a, ra)) in all.iter().enumerate() {
-            for (b, rb) in &all[i + 1..] {
-                assert_ne!(ra.raw(), rb.raw(), "{a} and {b} share a request number");
-            }
-        }
-    }
-
-    #[cfg(any(feature = "stm32mp23x", feature = "stm32mp25x"))]
-    #[test]
-    fn lptim_requests_match_the_mp25_table() {
-        use super::request::*;
-        assert_eq!(LPTIM1_IC1.raw(), 143);
-        assert_eq!(LPTIM2_UE.raw(), 148);
-        assert_eq!(LPTIM3_IC1.raw(), 174);
-        assert_eq!(LPTIM4_UE.raw(), 179);
-    }
-
-    #[cfg(feature = "stm32mp21x")]
-    #[test]
-    fn lptim_requests_match_the_mp21_table() {
-        use super::request::*;
-        assert_eq!(LPTIM1_IC1.raw(), 111);
-        assert_eq!(LPTIM2_IC1.raw(), 114);
-        assert_eq!(LPTIM2_IC2.raw(), 115);
-        assert_eq!(LPTIM2_UE.raw(), 116);
-        assert_eq!(LPTIM3_IC1.raw(), 136);
-        assert_eq!(LPTIM4_UE.raw(), 141);
+        assert_eq!(registers[0x10 / 4] & CSR_TCF, CSR_TCF);
+        assert_eq!(registers[0x14 / 4] & CCR_IRQ_MASK, 0);
     }
 }

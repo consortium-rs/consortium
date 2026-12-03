@@ -70,6 +70,8 @@ embedded-io-async        = { optional = true, version = "0.7" }
 # Supplies a host `critical_section` implementation so the buffered-UART IRQ
 # path can be exercised in unit tests.
 critical-section = { features = ["std"], version = "1.2.0" }
+# Compile-fail checks that a DMA channel serves the driver's request.
+trybuild = "1"
 
 [lints]
 workspace = true

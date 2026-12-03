@@ -40,6 +40,46 @@ Later investigations on the same boards are in the
 over the ring, never from a debugger. A debugger accesses memory as the debug domain,
 which RIF and TRDC let through, so it says nothing about what the core itself can do.
 
+## DMA Check (P2.5)
+
+Each board also has a `Consortium.dma.toml`: the bring-up manifest plus one device in
+`[peripheral.*]` (TPM1 on i.MX 93, LPUART3 on i.MX 95, TIM3 on STM32MP25). Build it with
+`--manifest Consortium.dma.toml --dist dist-dma`, and run it with `run.sh <board> dist-dma`.
+The generated module hands out that device, `mcu/build.rs` sets `cfg(dma_check)`, and
+the firmware runs `mcu/src/dma_check.rs` once after `init()`, before the IPC stages.
+On i.MX 93 and STM32MP25 the timer checks print:
+
+- **typed:** eight PWM duty values streamed into the timer's compare register through
+  the generated request impl (eDMA3 request 23 on i.MX 93; HPDMA3 request
+  96 on the STM32MP25). Passes if it completes in roughly eight 1 kHz periods and the
+  register holds the last value.
+- **control:** the same transfer on a second channel with the neighbouring request, which
+  nothing raises. Passes if it times out.
+
+On i.MX 95, LPUART3 TX request 17 is routed to `EDMA5_2_CH2`. The firmware polls DMA
+completion and compares every byte received through internal UART loopback. The control
+leaves `TDMAE` clear and checks that no bytes arrive. Look for `HWCHK-DMA control PASS`
+and `HWCHK-DMA loopback PASS` in the decoded ring.
+
+The timer checks also report `HWCHK-DMA` lines. Common failures and what they mean:
+
+- **i.MX: the transfer only works with `chie=true`.** The TPM driver doesn't set `CHIE`.
+- **`timeout`.** The request is wrong, or the transfer was never armed.
+- **A DMA error.** The engine can't reach the source or the register.
+- **A `HardFault`.** The core was denied the timer or the channel.
+
+The source values live at the tail of the `sensor` window, since the DMA engines can't
+read the cores' TCM. Each board also needs some setup:
+
+- **i.MX 93:** the secure stage adds TRDC grants for eDMA3 and TPM1.
+- **i.MX 95:** NXP's FRDM RPMsg System Manager configuration grants LPUART3 and eDMA2
+  channel 2 to the M7. The check logs LPUART3's `VERID` before configuring the UART.
+- **STM32MP25:** RIF must assign TIM3 and HPDMA3 channels 0/1 to the M33. A cut 1 chip
+  stops in `init()` before the check runs.
+
+Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` with the DMA
+variant. Restore it with `git checkout` before committing.
+
 ## Board Setup Notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image

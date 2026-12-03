@@ -132,9 +132,90 @@ pub use chip::{Peripherals, peripherals};
 ///
 /// Panics if called more than once — the singletons are exactly that, and
 /// handing them out twice would let two drivers claim the same registers.
+///
+/// On STM32MP23/25 it also panics on cut 1 silicon (`DBGMCU_IDCODE.REV_ID`
+/// `0x1000`), which this HAL does not support: cut 1 lacks HPDMA requests
+/// 166–183 and has 16-entry USART FIFOs where the drivers assume 64. The check
+/// runs on the Cortex-M33 only; the CM0+ skips it, since its reach to DBGMCU is
+/// unverified. STM32MP21 has no cut 1 and is not checked.
 #[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
 pub fn init() -> Peripherals {
+    #[cfg(all(
+        any(feature = "stm32mp23x", feature = "stm32mp25x"),
+        target_arch = "arm",
+        target_os = "none"
+    ))]
+    silicon::refuse_cut1();
     Peripherals::take()
+}
+
+/// STM32MP23/25 silicon-revision check, built for the firmware targets and the
+/// host tests of its decoding.
+#[cfg(all(
+    any(feature = "stm32mp23x", feature = "stm32mp25x"),
+    any(test, all(target_arch = "arm", target_os = "none"))
+))]
+mod silicon {
+    /// `DBGMCU_IDCODE`: `REV_ID` in bits 31:16, `DEV_ID` in bits 11:0.
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    const DBGMCU_IDCODE: usize = 0x4A01_0000;
+    /// Armv6-M/Armv8-M `SCB.CPUID`, readable from either security state.
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    const SCB_CPUID: usize = 0xE000_ED00;
+    /// `CPUID.PARTNO` of the Cortex-M33.
+    const PARTNO_CORTEX_M33: u32 = 0xD21;
+    /// `REV_ID` of cut 1 (ST's `IS_DEVICE_REV_A()`).
+    const REV_ID_CUT1: u32 = 0x1000;
+
+    /// Whether `cpuid` is the Cortex-M33's, the core the check is known to
+    /// work on (read non-secure on an STM32MP257F-DK, 2026-12-02).
+    pub(crate) const fn is_cortex_m33(cpuid: u32) -> bool {
+        (cpuid >> 4) & 0xFFF == PARTNO_CORTEX_M33
+    }
+
+    /// Whether `idcode` names cut 1 silicon.
+    pub(crate) const fn is_cut1(idcode: u32) -> bool {
+        idcode >> 16 == REV_ID_CUT1
+    }
+
+    /// Panic on cut 1, before any driver can program a cut 2 assumption.
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    pub(crate) fn refuse_cut1() {
+        // SAFETY: SCB.CPUID is an architecturally defined, always-present
+        // read-only register; reading it has no side effect.
+        let cpuid = unsafe { core::ptr::read_volatile(SCB_CPUID as *const u32) };
+        if !is_cortex_m33(cpuid) {
+            return;
+        }
+        // SAFETY: DBGMCU_IDCODE is a read-only identification register the
+        // non-secure M33 can read (hardware log, 2026-12-02); no singleton
+        // owns it and the read has no side effect.
+        let idcode = unsafe { core::ptr::read_volatile(DBGMCU_IDCODE as *const u32) };
+        assert!(
+            !is_cut1(idcode),
+            "STM32MP2 cut 1 silicon (DBGMCU_IDCODE.REV_ID 0x1000) is not supported"
+        );
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn recognizes_cut1_by_rev_id() {
+            // Read from an STM32MP257F-DK (cut 2) on 2026-12-02.
+            assert!(!is_cut1(0x2000_6505));
+            assert!(is_cut1(0x1000_6505));
+            assert!(!is_cut1(0x2100_6505));
+        }
+
+        #[test]
+        fn checks_only_the_cortex_m33() {
+            assert!(is_cortex_m33(0x410F_D210));
+            // Cortex-M0+.
+            assert!(!is_cortex_m33(0x410C_C601));
+        }
+    }
 }
 
 /// Interrupt lines for the selected chip, re-exported from the PAC for direct

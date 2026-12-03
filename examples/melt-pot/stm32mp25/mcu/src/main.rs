@@ -39,12 +39,17 @@ use melt_pot_shared::SensorReading;
 // the `defmt::info!` frames below land in the CDBG ring described by `[dbg.cm33]`.
 include!("consortium.gen.rs");
 
+#[cfg(dma_check)]
+mod dma_check;
 mod hil;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
     hil::launched();
+    // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
+    #[cfg(dma_check)]
+    dma_check::run(_p.TIM3).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();
