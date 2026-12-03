@@ -212,6 +212,18 @@ for MSGINTR1/2 (12, 13). Three sources across the range agree, so the rule is: s
 generated `Line::Steered` on i.MX 95 moved six inputs up (EDMA5_3_CH0 is now input 128
 on output 2, line 226). i.MX 952 is assumed to number alike; it has not been measured.
 
+A fourth run used firmware built with the new rule, whose `msgintr` step expects
+MSGINTR1 on input 12:
+
+```text
+HWCHK-IRQ msgintr PASS source=246 input=12 out=0 hits=1 vector=0 seen=0x0000000000001000 MSIR0=0x1 left=0x0
+```
+
+This is the first real steered source carried all the way to the core. The MSGINTR1
+write raised input 12, output 0's vector ran once and found only that input pending
+(`seen` bit 12), its handler read `MSIR0` (bit 0 set), and that read dropped the source
+(`left=0x0`).
+
 ## i.MX 93 and STM32MP25: DMA Interrupt Lines (P2.7)
 
 The same `dist-dma` builds now count entries into the typed transfer's channel vector.
@@ -235,5 +247,6 @@ clear its flags late in the handler.
 - IRQSTEER's register model is right on all 10 i.MX 95 outputs.
 - Steered source _n_ is input `n - 234`, measured with MU7_A (10), MSGINTR1 (12) and
   MSGINTR2 (13). The generated data used `n - 240` and was six inputs low; it is now
-  regenerated with the measured rule. `consortium-cfg` still refuses steered lines until
-  P2.8 generates IRQSTEER vectors.
+  regenerated with the measured rule. With it, MSGINTR1 runs end to end: unmask, output
+  vector, dispatch by `irqsteer::pending`, source cleared. `consortium-cfg` still refuses
+  steered lines until P2.8 generates IRQSTEER vectors.
