@@ -44,10 +44,14 @@ Decided with them, as consequences of the prototype rather than open choices:
 5. **`consortium-cfg` generates only data.** The routine is fixed and reviewed once; the
    manifest-specific part is a table of `{ address, clear_mask, set_bits }`
    read-modify-writes. A wrong table is a host-testable snapshot diff, not new code.
-6. **Pads and clock gates move into the stage.** IOMUXC and CCM stay secure-only, so
-   user code can neither re-mux a pad nor gate a clock it was not given. The HAL's
-   i.MX 93 `clock::ungate` calls in driver constructors go away, and so does the
-   prototype's CCM grant.
+6. **Pads and clock gates move into the stage.** IOMUXC stays secure-only and CCM
+   becomes **read-only** for user code, so user code can neither re-mux a pad nor gate
+   a clock it was not given, but it can read the clock roots for `frequency()`
+   (roadmap P2.3). The read-only grant is a free `TRDC_A` MBC0 policy set to
+   `NP(R) | NU(R)`; it was confirmed on hardware on 2026-12-03
+   ([engineering log, Step 10](../../log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
+   The HAL's i.MX 93 `clock::ungate` calls in driver constructors go away, and the
+   prototype's full CCM grant becomes the read-only one.
 7. **The stage owns the boot section.** NXP's kernel boots the CM33 from the ELF section
    named `.interrupts`. The stage's vector table opens that section at the boot address;
    `cortex-m-rt`'s `.vector_table` keeps its name, one TRDC block group higher.
@@ -64,6 +68,8 @@ which stay secure):
    After its TCM is granted, secure reads of it are refused.
 2. **Apply the op table:**
    - pads (IOMUXC) and clock gates (CCM LPCG), while every block is still secure-only;
+   - the read-only policy (a free MBC0 `GLBAC` slot, `NP(R) | NU(R)`), then CCM's
+     block under it with `NSE`;
    - TRDC grants (`NSE` set for DID 2) for user code's TCM blocks, peripherals and GPIO
      ports, through TRDC's secure alias (`0x5…`);
    - the SAU's non-secure regions, then `SAU_CTRL.ENABLE`;
@@ -84,6 +90,9 @@ The rules the prototype paid for, which the generator and `Session` enforce:
   (block 34) is Linux's.
 - **The stage touches only what it grants, and nothing whose clock gate is closed.**
   Either can stall the bus instead of faulting.
+- **Read-only is a policy, not a bit.** The block word selects one of MBC0's eight
+  shared `GLBAC` policies; TF-A uses 0, 6 and 7, so the stage takes a free one and
+  must not change those three.
 - **Three ways a denial shows up:** a precise BusFault for a peripheral, a silently
   dropped access for OCRAM, and a possible hang from inside the stage. The breadcrumbs
   exist because two of the three are silent.

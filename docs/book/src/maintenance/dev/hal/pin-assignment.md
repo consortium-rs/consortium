@@ -1,7 +1,7 @@
 # Pin Assignment (Step 4 Design Note)
 
 **Date:** 2026-11-05
-**Status:** Decided on 2026-11-30: [option A](#decision-option-a). Not implemented yet; see [Order](#order).
+**Status:** Decided on 2026-11-30: [option A](#decision-option-a); GPIO ownership granularity on 2026-12-03 ([below](#ownership-granularity)). Not implemented yet; see [Order](#order).
 **Builds on:** the signal databases (`crates/consortium-data/database/signal/`), their
 schema checks (`scripts/pac/test_output.py`), and manifest pin validation
 (`consortium_cfg::Session`). These were steps 1–3 of the pin-data work.
@@ -332,6 +332,74 @@ pin.PF2 = { owner = "cm33", mode = "analog" }
   the pin's RGPIO `PCNS` bit while the CM33 runs secure, and a per-port TRDC grant
   under roadmap P6.3; the System Manager's per-port GPIO grant on i.MX 95/952. An
   `ap`-owned pin needs no DTS change beyond the conflict rule.
+
+#### Ownership granularity
+
+Decided on 2026-12-03: **GPIO pins are owned per pin on STM32MP2 and per port on i.MX.
+Signal pins are owned per pad on every family.** The manifest stays per pin
+everywhere; what differs is what `Session` rejects.
+
+The two families put access control in different places:
+
+- **STM32MP2.** GPIOA–Z are _RIF-aware_ peripherals (RM0457, "IAC and RCC indexes for
+  RIF-aware peripherals"): each bank holds its own per-pin secure, privileged and CID
+  settings, rather than one RIFSC (RISUP) entry per instance as UART, I2C or SPI have.
+  The alternate-function mux (`MODER`, `AFRL`/`AFRH`) is in the same bank. So a signal
+  pin and a GPIO pin are the same thing to RIF, one pin's entry, and the core that owns
+  it is the one that muxes it.
+- **i.MX.** RGPIO is TrustZone-aware per pin (`PCNS`, `PCNP`) but has no domain ID. The
+  domain firewall is TRDC (set by the System Manager on i.MX 95/952), whose granule is
+  a whole GPIO instance. The mux is in IOMUXC, a separate block, so a pad muxed to a
+  peripheral function does not involve the GPIO port at all.
+
+| Family      | Peripheral instance         | Signal pin (mux)                                  | GPIO pin                                                                                    |
+| ----------- | --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| STM32MP2    | RIFSC (RISUP), per instance | Per pin, GPIO RIF                                 | Per pin, GPIO RIF                                                                           |
+| i.MX 93     | TRDC, per block             | Per pad, by convention (IOMUXC is one TRDC block) | Per pin by `PCNS` while the CM33 runs secure; per port under P6.3                           |
+| i.MX 95/952 | SM, per resource            | Per pad, enforced by the SM (`PIN_<pad>`)         | Per port (SM GPIO grant); the M7 and Linux are both non-secure, so `PCNS` cannot split them |
+
+Evidence that a per-port rule cannot apply to STM32MP2: ST's RIF configuration for the
+STM32MP257F-DK mixes CID1 and CID2 within a port. Port H carries the LEDs (UM3359 §7.9):
+PH4 and PH5 (red, green) are CID1 and PH6 (orange, the STM32Cube verdict LED) is CID2;
+port G alternates between CID1 (PG2, PG4, PG8) and CID2 (PG5, PG9, PG10, PG13).
+
+`Session` therefore checks:
+
+- **STM32MP2:** every pin, signal or GPIO, lowers to a per-pin RIF entry. A signal pin
+  takes its peripheral's owner and security; it has no owner of its own. Pins of one
+  port may have different owners.
+- **i.MX:** pins used _as GPIO_ are grouped by their GPIO-mode port (from the signal
+  database, since a pad's name does not always say which port it belongs to), and a
+  port with two owners is an error. That includes GPIO-backed pins outside
+  `[peripheral.gpio]`: the GPIO doorbell, and any chip select, reset or interrupt line a
+  driver drives through the GPIO controller. Signal pins keep their per-pad check and
+  ignore the port's owner. A controller-owned port is removed from Linux entirely
+  (roadmap P6.5), so none of its pins can be a Linux GPIO.
+
+The per-port rule is applied on i.MX 93 even while the CM33 runs secure, so a manifest
+stays valid when P6.3 lands.
+
+For the STM32MP2 RIF renderer rather than Phase 2:
+
+1. **Shared pins.** The DK table leaves some pins with no CID (PG3, PG6, PG7, PG12),
+   which looks like CID filtering disabled, i.e. reachable by every core. The manifest
+   has no spelling for a shared pin; until it does, such a pin is not expressible.
+2. **Secure A-core pins.** PH4 is CID1 _and_ secure: the A35's secure world (OP-TEE or
+   TF-A), not Linux. An `ap` pin under a `secure = true` peripheral would lower to that;
+   a GPIO pin has no way to say it yet.
+3. **Bank clocks.** Each GPIO bank's clock is one RCC resource (RCC index 90 for GPIOA
+   to 101 for GPIOZ), however its pins are split. _Answered from ST's DK project
+   (`references/stm32mp257f-dk/stm32mp257f-dk.ioc`):_ a bank with M33 pins shares its
+   RCC resource between both CIDs (`GPIOA/C/F/G/H/I/J_CFGR Cid=1&2`), a bank with only
+   Linux pins gives it to CID1 (`GPIOB/D/E/Z Cid=1`), and GPIOK has no CID. The M33's
+   generated `MX_GPIO_Init` enables no bank clock (its "GPIO Ports Clock Enable" block
+   is empty), so it relies on the A-core side having turned them on. The renderer
+   therefore gives a bank's RCC resource the union of its pins' owners, and generated
+   `init()` does not touch bank clocks. Whether `Cid=1&2` is a static CID list or
+   semaphore sharing is still to read from the generated TF-A/OP-TEE tree.
+
+The privileged bit follows the owner (CID1 pins privileged, CID2 pins unprivileged in
+ST's table) and is derived, not exposed.
 
 ## Order
 

@@ -25,15 +25,18 @@ remoteproc and NXP's TF-A, as before.
    `consortium-cfg` should emit it from the manifest (the i.MX 93 renderer of the
    access-control IR), with the block arithmetic from the
    [TRDC table](../dev/hal/embassy-gap-roadmap.md#trdc-from-the-cm33).
-2. **Keep CCM secure-only.** The prototype grants user code the whole CCM because HAL
-   drivers still open their LPCG gates at runtime. The generated stage should open the
-   gates itself, and the HAL's i.MX 93 `ungate` calls go away.
+2. **Make CCM read-only for user code.** The prototype grants user code the whole CCM
+   because HAL drivers still open their LPCG gates at runtime. The generated stage
+   should open the gates itself and grant CCM read-only (Step 10), so `frequency()` can
+   read the roots; the HAL's i.MX 93 `ungate` calls go away.
 3. **Survive suspend.** TF-A rewrites `TRDC_N` (OCRAM) and `TRDC_W` when NICMIX or
    WAKEUPMIX powers back up, which would take OCRAM back from a running non-secure
    firmware. Needs TF-A's table, or shared memory moved to system TCM (`TRDC_A`).
-4. **Strip the diagnostics.** The breadcrumbs, probes, `HWCHK6` and the `pre_init`
-   marker are bring-up aids; the generated stage keeps only the grants, SAU, core
-   settings and the handover.
+4. **Strip the diagnostics.** The `HWCHK6` and `HWCHK7` checks were removed from the
+   firmware on 2026-12-03 (HWCHK7's probe, stage ops and copy loop are in commit
+   `9ca2671` if it needs re-running). The stage's breadcrumbs and probes, the
+   firmware's HardFault breadcrumb and the `pre_init` marker remain as bring-up aids;
+   the generated stage keeps only the grants, SAU, core settings and the handover.
 5. **Cover the `csti` change.** `objcopy_firmware` now leaves `.vector_table` unrenamed
    when the firmware already links the boot-vector section (Step 1); it has no test of
    its own yet.
@@ -231,6 +234,35 @@ MU path.
 
 The next run printed `HWCHK6 … SCB_NS.CPUID=0x0`.
 
+## Step 10: A Read-Only Grant (December 3)
+
+Roadmap Phase 2 needed to know whether user code can keep reading clock roots once the
+CCM is secure-only. TRDC's per-block word holds only a policy index and `NSE`; the
+policies are MBC0's eight global `GLBAC` registers, shared by all domains. NXP's TF-A
+(`imx-atf` `lf_v2.12`, `plat/imx/imx93/trdc_config.h`) configures only policies 0
+(`0x6666`), 6 and 7 on `TRDC_A` MBC0, and its lock pass rewrites only those, so 1–5
+are free and unlocked.
+
+HWCHK7 tested it on IOMUXC (AIPS1 block 60), standing in for the CCM: same MBC, always
+clocked, and unused by the bring-up firmware, whose drivers still write CCM gates. The
+stage wrote `GLBAC1 = 0x44` (`NP(R) | NU(R)`) and set block 60 to policy 1 with `NSE`.
+User code, non-secure, then read and wrote CAN2's RX input select (`0x443C_0364`,
+unused on the FRDM), with a BusFault handler that steps over a faulting access:
+
+```text
+HWCHK7 TRDC_A MBC0 GLBAC0-7=[0x6666, 0x44, 0x0, 0x0, 0x0, 0x0, 0x0, 0x6000] DID2 blk56-63=0x00090000
+HWCHK7 read  0x443c0364 -> 0x1 ok
+HWCHK7 write 0x443c0364 FAULT cfsr=0x8200 bfar=0x443c0364, now Some(1)
+```
+
+- The policy write held, and policies 2–6 read as zero.
+- The non-secure read succeeded.
+- The non-secure write was refused with a precise BusFault (`PRECISERR | BFARVALID`,
+  `BFAR` the target) and the register kept its value.
+
+So the stage can give user code read-only access to a block. `TRDC_A` is never
+re-initialized by TF-A, so this grant also survives an A-core suspend.
+
 ## What the Generated Stage Must Do
 
 - **Boot from `.interrupts`.** On NXP's kernel that section's address is the CM33's
@@ -246,5 +278,7 @@ The next run printed `HWCHK6 … SCB_NS.CPUID=0x0`.
 - **Expect three failure behaviours:** a denied peripheral access is a precise
   BusFault, a denied OCRAM access is silently dropped, and a gated or ungranted access
   from the stage can hang.
+- **A block can be granted read-only** through a free MBC policy (Step 10): a refused
+  write is a precise BusFault.
 - **Grants outlive the firmware.** `TRDC_A` keeps them until the SoC resets, so an older,
   all-secure firmware will not start again until the board reboots.
