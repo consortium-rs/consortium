@@ -524,7 +524,9 @@ def test_dma_impls():
     for rel_path, family in HAL_PERIPHERAL_MAPS.items():
         try:
             source = (REPO / rel_path).read_text()
-            rows = json.loads((OUTPUT_DIR / "signal" / f"{family}.json").read_text())["dma"]
+            rows = json.loads((OUTPUT_DIR / "signal" / f"{family}.json").read_text())[
+                "dma"
+            ]
         except (OSError, UnicodeError, json.JSONDecodeError, KeyError) as e:
             print(f"❌ {rel_path}: {e}")
             failed += 1
