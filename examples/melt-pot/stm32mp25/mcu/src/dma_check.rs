@@ -247,7 +247,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     let hits = CH0_HITS.load(Ordering::Relaxed);
     defmt::info!(
         "HWCHK-IRQ dma {=str} HPDMA3_Channel0 line={=u16} hits={=u32}",
-        if passed && line.is_some() && hits > 0 {
+        if passed && line.is_some() && hits == 1 {
             "PASS"
         } else {
             "FAIL"

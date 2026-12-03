@@ -234,11 +234,16 @@ MX93: HWCHK-IRQ dma PASS DMA3_CH23 line=118 hits=1
 MP25: HWCHK-IRQ dma PASS HPDMA3_Channel0 line=65 hits=20
 ```
 
-The generated `LINES.ch` is the line each channel raises on both boards. The MP25 vector
-ran 20 times for one eight-element transfer, where the i.MX 93 one ran once. The check
-only requires at least one entry, so this passes, but the extra entries are not
-explained yet. The HPDMA driver may enable more interrupt sources than completion, or
-clear its flags late in the handler.
+The generated `LINES.ch` is the line each channel raises on both boards. The STM32MP25
+vector ran 20 times for one eight-element transfer. The one-shot future enabled the
+half-transfer interrupt every time it polled. The handler masked the interrupt and woke
+the future while leaving the half-transfer flag set. The next poll then re-enabled the
+same pending source. The driver now arms only completion and error interrupts during
+setup, and the STM32MP25 check requires exactly one vector entry. The rerun passed:
+
+```text
+MP25: HWCHK-IRQ dma PASS HPDMA3_Channel0 line=65 hits=1
+```
 
 ## IRQ Result
 

@@ -85,8 +85,8 @@ logs `HWCHK-IRQ` lines:
 
 - **dma (all three boards):** the typed transfer's channel vector counts its entries. The
   line is the generated `LINES.ch`: eDMA3 CH23 on i.MX 93, `EDMA5_2_CH2` (line 129) on
-  i.MX 95, HPDMA3 channel 0 on STM32MP25. Passes if the transfer passed and the vector
-  ran at least once.
+  i.MX 95, HPDMA3 channel 0 on STM32MP25. The transfer must pass and the vector must
+  run at least once on i.MX or exactly once on STM32MP25.
 - **probe (i.MX 95):** a line before the first access to IRQSTEER and to MSGINTR1. A
   hardfault right after one means the System Manager does not grant the M7 that block.
 - **steer (i.MX 95):** `mcu/src/irq_check.rs` forces inputs 3 and 60 of each output's

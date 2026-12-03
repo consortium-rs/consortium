@@ -623,6 +623,12 @@ nor skips. The impls follow each controller's routing:
 - STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
   generated.
 
+A one-shot transfer arms only the completion and error interrupts, once, at setup. Its
+handler masks and wakes but leaves the flags for the future to clear, so a poll that
+re-enables a source (as the STM32MP2 HPDMA future once did with half-transfer) re-fires
+the vector on the still-set flag: MP25 took 20 entries for one transfer before the fix,
+one after (`HWCHK-IRQ dma`, December 2026).
+
 Drivers with DMA paths are generic over their instance (`Adc<T>`, `Pwm<T>`, `I2c<T>`,
 `Lptmr<T>`). Only the constructor bounds `T: Instance`. DMA methods take
 `&mut DmaChannel<D>` with a bound such as `D: TxDma<T>` and read `D::REQUEST`, so a
