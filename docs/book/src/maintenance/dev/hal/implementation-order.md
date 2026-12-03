@@ -1,0 +1,224 @@
+# HAL Implementation Order (Proposal)
+
+**Status:** proposal for discussion, 2026-12-03.
+**Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
+platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
+order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
+a project-wide roadmap that is not settled yet; this page does not try to be it.
+**Builds on:** the [HAL gap roadmap](embassy-gap-roadmap.md), the
+[pin-assignment design](pin-assignment.md), the
+[i.MX 93 secure stage design](../pmi/secure-stage.md) and
+[Re-runs Without a Cold Reset](../hil/rerun-state.md).
+
+## Summary
+
+Every design decision behind Phase 2 is now made, and every pending hardware check is
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. Nothing in Phase 2 is implemented yet.
+The gap roadmap so far ordered its phases one after another. This proposal interleaves
+them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
+
+- **The typed-HAL half of Phase 2** (DMA, interrupts and pins as types, generated from
+  the chip data) needs nothing from Phase 6, so it goes first.
+- **The lowering half of Phase 2** (clock enable, clock frequency, and pin assignment
+  from the manifest) lands on each family in exactly the place a Phase 6 item builds:
+  RIF on STM32MP2, the generated secure stage on i.MX 93, and the System Manager on
+  i.MX 95/952. Doing them apart would mean interim code that is thrown away.
+
+So the order is: the typed HAL, then two shared seams, then **one family at a time**,
+each slice landing its Phase 2 lowering together with its Phase 6 renderer and closing
+with a board run. Phases 3–5 fold into those stages where they touch the same code, and
+the rest follows by demand.
+
+Estimated total to the end of stage C: **about 14–19 weeks** of focused work. That
+covers typed drivers, generated ownership and its enforcement on all three families.
+
+## Where We Are
+
+| Phase                              | State                                                                                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0, 1                               | Done (October 2026)                                                                                                                                              |
+| 2 Metadata and code generation     | All decisions made (2026-12-03), nothing implemented                                                                                                             |
+| 3 Cross-cutting HAL infrastructure | Not started                                                                                                                                                      |
+| 4 Per-driver feature parity        | Not started                                                                                                                                                      |
+| 5 Missing peripherals              | Not started                                                                                                                                                      |
+| 6 Platform plumbing                | P6.1 has its SCMI agent (`consortium-pmi-scmi`); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
+
+Facts this order relies on, all settled:
+
+- **STM32MP2:** cut 2 only; the M33 runs non-secure and reads RCC unfiltered; GPIO and
+  the pin mux are per pin under RIF (GPIOx are RIF-aware), and ST's own DK
+  configuration mixes owners within a port.
+- **i.MX 93:** the CM33 can rewrite its own TRDC record, so a secure stage at reset
+  can grant user code exactly its resources and hand over non-secure; a free TRDC
+  policy gives user code a block read-only (used for CCM, so clock roots stay readable).
+- **i.MX 95/952:** the System Manager owns clocks, pins and power; the M7 asks over
+  SCMI, and its rights come from the SM configuration.
+
+## The Three Layers
+
+1. **Typed HAL:** drivers take typed DMA requests, interrupt bindings and pins,
+   generated from `consortium-data`. Family-independent in shape.
+2. **Ownership:** the manifest says which core owns each peripheral, pin, DMA channel
+   and memory window. `consortium-cfg` lowers that once into a platform-neutral
+   **access-control IR**, and per-family renderers turn it into what actually enforces
+   it, plus the matching `init()` code and Linux device tree.
+3. **Breadth:** more drivers, more driver features, low power.
+
+Layer 1 is independent. Layer 2 is where Phase 2 and Phase 6 meet. Layer 3 is mostly by
+demand once 1 and 2 exist.
+
+## Proposed Order
+
+### Stage A: Typed HAL (about 5–6 weeks)
+
+No Phase 6 dependency. Each step ends with the melt-pot bring-up passing on all three
+boards.
+
+1. **P2.5 Typed DMA.** Generated `TxDma`/`RxDma` traits from `database/signal`
+   replace the six hand-written `requests!` tables; STM32MP2 `init()` refuses cut 1.
+   First because it is mechanical, the data already matches the tables exactly, and it
+   carries the cut 1 check. _3–4 days, including a first DMA test per family._
+2. **P2.1 Generator data, the rest.** Clock enable/reset fields and every interrupt
+   line; register versions deferred until something needs them. _4–6 days._
+3. **P2.7 Every interrupt line**, with the i.MX 95/952 IRQSTEER driver. Its mapping is
+   inferred from the chip dumps and is verified on the FRDM-i.MX95 here. _4–6 days._
+4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
+   driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
+   bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
+5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
+   after step 4. _1–2 days._
+6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
+   the per-vendor `assign`/`assign_pins!`, and `Flex`/`Input`/`Output`/`OutputOpenDrain`
+   with pad configuration. No manifest lowering yet. _7–9 days._
+
+### Track R: Re-runs without a cold reset (about 1 week, before stage C)
+
+Today every hardware result is valid only from a power-on reset. Stage C is board-run
+heavy, so this goes before it, in parallel with the end of stage A if someone is free:
+
+- a per-run session nonce in the shared-memory handshake, so neither side completes on
+  a previous run's descriptor or acknowledgement;
+- the UIO interrupt re-armed when the application opens the device;
+- debug-ring headers that name their run.
+
+The i.MX 93 secure stage's own part (revoking its previous grants first) lands in
+stage C with the generated stage. _4–6 days._
+
+### Stage B: Shared seams (about 1.5–2 weeks; the two steps are independent)
+
+7. **The access-control IR and the manifest schema it needs:** pad-config tables,
+   per-pin `[peripheral.gpio]`, owners on every resource, and the `Session` checks
+   (per-port GPIO on i.MX, per-pin on STM32MP2, the board-DTS conflict error). Every
+   renderer in stage C consumes this. _5–6 days._
+8. **P6.1 i.MX 95 binding:** the System Manager's MU lines and SMT window as a
+   chip-database record, with `Session` reserving that MU. _3–5 days._
+
+### Stage C: One family at a time
+
+Each slice lands that family's P2.2 (clock enable), P2.3 (clock frequency, the
+family's half of P3.4's clock model) and P2.4 lowering together with its Phase 6
+renderer, and closes with a board run of a real peripheral and pin owned by the
+controller core.
+
+9. **STM32MP2 (about 2–2.5 weeks).** First, because it is fully decided, blocked on
+   nothing and has no secure stage, so it builds the shared parts on the family with
+   the fewest unknowns.
+   - P2.2 RCC gating in generated `init()`; P2.3 live `frequency()` from flexgen.
+   - P2.4 controller-core lowering: `assign_pins!` in `init()`.
+   - **P6.2:** the RIF renderer (OP-TEE device-tree fragments for RIFSC, per-pin GPIO,
+     RCC resources, HPDMA channels and RISAF/RISAB regions), plus the CID check at
+     driver construction. Brings in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5
+     and the RIF part of P4.4.
+   - **P6.5 and the A-core side:** disabled nodes, `pinctrl` for `ap`-owned pins,
+     `dma-channel-mask`. This is shared code, so it lands with the first family.
+10. **i.MX 93 (about 2–3 weeks).**
+    - **P6.3, the generated secure stage:** the `consortium-pmi-trustzone` crate, the
+      op table rendered from the IR, the automatic memory-layout shift, the three ELF
+      checks, breadcrumb decoding on the AP, and revoke-first for `remoteproc`
+      restarts. Brings in the TRDC model from Phase 5.
+    - P2.2 and P2.4 land **as stage ops** (pads, clock gates, CCM read-only), and the
+      HAL's runtime `ungate` calls go away. P2.3 reads CCM live.
+11. **i.MX 95/952 (about 1–1.5 weeks).**
+    - P2.2, P2.3 and P2.4 as SCMI calls from `init()`: clock on with
+      `CLOCK_CONFIG_SET`, rate with `CLOCK_RATE_GET`, pins with
+      `PINCTRL_SETTINGS_CONFIGURE`.
+    - **P6.4:** the System Manager `.cfg` emitter, from the record step 8 built.
+    - The first SCMI hardware run, which also checks that the board's SM configuration
+      gives the M7 rights to its clocks.
+
+### Stage D: Cross-cutting runtime (about 2 weeks, then by demand)
+
+12. **P3.2 GPIO edge interrupts.** STM32MP2 needs the EXTI PAC block from Phase 5
+    first; i.MX uses RGPIO's own interrupt path. Builds on stage A's GPIO modes and on
+    P2.7's GPIO interrupt lines. _4–6 days._
+13. **P3.6 Executors and utilities:** `InterruptExecutor`, `uid`, `defmt::Format` on
+    public types. _2–3 days._
+14. **P3.5 Low power**, only once there is a suspend story. It is tied to the
+    A-core-suspend failure in the re-run notes (TF-A takes i.MX 93 grants back on
+    resume) and to P6.3's planned first CMSE service. _By demand._
+
+### Stage E: Breadth, by demand
+
+- **Phase 4 per-driver parity:** UART, SPI, I2C, DMA, CAN, timers. Most of it becomes
+  mechanical once stage A's typed DMA and interrupts exist; pick by what applications
+  need.
+- **Phase 5 missing peripherals:** STM32MP2 PWR/SYSCFG/RTC/CRC/RNG/SAI/OCTOSPI and
+  friends, i.MX SAI/FlexSPI/FlexIO.
+- **P4.7 HSEM mutexes:** low priority; HSEM is frozen in favour of IPCC.
+
+## Estimates
+
+Focused engineer-days for someone who knows the codebase. Code writing compresses with
+help; reading reference manuals and board runs do not.
+
+| Stage   | Contents                                                   | Estimate              |
+| ------- | ---------------------------------------------------------- | --------------------- |
+| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3  | 5–6 weeks             |
+| R       | Session nonce, UIO re-arm, run-named headers               | ~1 week               |
+| B       | Access-control IR and schema; P6.1 binding                 | 1.5–2 weeks           |
+| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4 | 5–7 weeks             |
+| D       | P3.2, P3.6 (P3.5 by demand)                                | ~2 weeks              |
+| **A–C** |                                                            | **about 14–19 weeks** |
+
+The largest uncertainties are the IRQSTEER mapping (step 3), the clock formulas that
+need confirming against the reference manuals (stage C, P2.3), and the breadth of the
+schema change in step 7.
+
+## Why This Order
+
+- **No interim code.** Writing i.MX 93 pads and gates into `init()` first would be
+  replaced by the secure stage's op table; writing STM32MP2 pin lowering without RIF
+  would produce firmware that faults until the RIF configuration exists. Each family's
+  lowering lands once, in its final place.
+- **Every driver constructor changes once,** not twice: P2.6 with P3.1, P2.4 with P3.3.
+- **The easiest family builds the shared parts.** STM32MP2 has no secure stage and no
+  SCMI, so the IR's first renderer, the device-tree side and `init()` pin lowering are
+  built where the fewest unknowns are. i.MX 93 then adds only the stage, and i.MX 95
+  only SCMI.
+- **Board time is protected.** Track R before stage C means each family's closing run
+  does not need a power cycle between attempts.
+
+## Questions for Discussion
+
+1. **Emitting firmware configuration for other projects.** On STM32MP2 the generated
+   RIF configuration goes into OP-TEE's device tree, and on i.MX 95/952 into the System
+   Manager's build. Both mean users rebuild boot firmware from Consortium's output. Is
+   staging those files in `dist/` (and leaving the build to the BSP) the right
+   boundary?
+2. **Shared and secure pins on STM32MP2.** ST's DK configuration has pins with no CID
+   (reachable by every core) and A-core pins in the secure world (OP-TEE). Neither has
+   a manifest spelling yet. Reject them for now, or design the spelling in step 7?
+3. **Suspend.** On i.MX 93, TF-A takes OCRAM and WAKEUPMIX grants back when Linux
+   resumes, so suspend is unsupported for a non-secure CM33. Is "unsupported,
+   documented" acceptable until stage D?
+4. **Register versions.** Deferred out of P2.1 until a driver needs them. Any driver
+   that already does?
+5. **Hardware coverage.** i.MX 952 and STM32MP21/23 are not validated on hardware.
+   Stage C's closing runs cover STM32MP257, i.MX 93 and i.MX 95 only. Is that enough to
+   call each slice done?
+
+## Out of Scope
+
+Deployment to a live target, Yocto integration beyond the existing recipe hand-off,
+RISC-V and RPMI platforms, and CMSE secure services on i.MX 93 (direction only, in the
+secure stage design).

@@ -784,6 +784,10 @@ An MBC's per-domain record is `0x200` bytes; block words start at `+0x40` (`mem0
 
 ## Suggested order
 
+_Superseded by the [HAL implementation order](implementation-order.md) (proposal,
+2026-12-03), which interleaves Phase 2's lowering with Phase 6 one family at a time.
+Kept below for history._
+
 1. ~~Phase 1, which is small and independent.~~ Done.
 2. Phase 2, which is now implementation only: P2.5 first (independent of the pin
    decision, and it carries the cut 1 check), then P2.1's remaining fields, P2.7 and
