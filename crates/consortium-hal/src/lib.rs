@@ -62,6 +62,9 @@
 //! The [`nvic`] module adds interrupt masking for lines known only at runtime, which
 //! typed PAC `Interrupt` enums cannot express. The [`line`] module says how a source
 //! reaches the core: its own NVIC line, or an IRQSTEER input on the i.MX 95/952 CM7.
+//! The [`interrupt`] module holds the typed bindings ([`bind_interrupts!`],
+//! `Binding`, `Handler`) that let an async driver require its interrupt to be
+//! forwarded, and [`mode`] the `Blocking`/`Async` typestate that goes with them.
 //! The [`timeout`] module bounds the
 //! drivers' blocking status polls so a stuck bus surfaces as an error.
 //!
@@ -73,7 +76,9 @@
 //!
 //! `no_std`, no features.
 
+pub mod interrupt;
 pub mod line;
+pub mod mode;
 pub mod nvic;
 pub mod timeout;
 

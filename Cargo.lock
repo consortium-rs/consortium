@@ -726,6 +726,7 @@ dependencies = [
  "cortex-m",
  "critical-section",
  "embassy-hal-internal",
+ "trybuild",
 ]
 
 [[package]]
@@ -734,6 +735,7 @@ version = "0.6.0"
 dependencies = [
  "consortium-hal",
  "consortium-pac-imx9",
+ "cortex-m-rt",
  "critical-section",
  "embassy-hal-internal",
  "embassy-sync",
@@ -756,6 +758,7 @@ dependencies = [
  "consortium-hal",
  "consortium-log",
  "consortium-pac-stm32mp2",
+ "cortex-m-rt",
  "critical-section",
  "defmt",
  "embassy-hal-internal",

@@ -98,7 +98,8 @@ impl Line {
 
 /// Declare a driver's `Lines` struct: one `Option<Line>` field per interrupt
 /// signal the driver's block can raise, plus a `NONE` constant with every field
-/// `None`.
+/// `None`, and a `signal` module with one marker type per field for
+/// [`InterruptSignal`](crate::interrupt::typelevel::InterruptSignal).
 ///
 /// An instance's constant is built with [`lines_value!`] from the line list
 /// `gen_peripherals.py` emits, so a field the generator does not list (a line
@@ -119,6 +120,14 @@ impl Line {
 /// const CAN1: Lines = consortium_hal::lines_value!(Lines { irq: Line::Nvic(8) });
 /// assert_eq!(CAN1.irq, Some(Line::Nvic(8)));
 /// assert_eq!(CAN1.error, None);
+///
+/// // The generated lists also name each line's type; `lines_value!` ignores it.
+/// const CAN2: Lines = consortium_hal::lines_value!(Lines { irq: Line::Nvic(38) => CAN2 });
+/// assert_eq!(CAN2.irq, Some(Line::Nvic(38)));
+///
+/// // One marker per field.
+/// let _: Option<signal::irq> = None;
+/// let _: Option<signal::error> = None;
 /// ```
 #[macro_export]
 macro_rules! lines {
@@ -143,15 +152,32 @@ macro_rules! lines {
                 $($field: ::core::option::Option::None,)*
             };
         }
+
+        /// One uninhabited marker per interrupt signal, named after its
+        /// `Lines` field. A driver bounds an instance with
+        /// `consortium_hal::interrupt::typelevel::InterruptSignal<signal::field>`
+        /// to require that the signal reaches this core.
+        $vis mod signal {
+            $(
+                $(#[$field_meta])*
+                #[allow(non_camel_case_types)]
+                #[derive(Debug)]
+                pub enum $field {}
+            )*
+        }
     };
 }
 
 /// Build a [`lines!`] struct from a `{ field: line, ... }` list, leaving the
 /// fields it does not name `None`. The form generated `impl_*!` invocations
 /// pass their line list through.
+///
+/// Each entry may carry `=> LINE_TYPE`, the line's type-level interrupt, as
+/// the generated lists do for [`impl_signals!`](crate::impl_signals). It is
+/// ignored here.
 #[macro_export]
 macro_rules! lines_value {
-    ($($ty:ident)::+ { $($field:ident: $line:expr),* $(,)? }) => {{
+    ($($ty:ident)::+ { $($field:ident: $line:expr $(=> $irq:ident)?),* $(,)? }) => {{
         // Listing every field leaves the update with nothing to fill.
         #[allow(clippy::needless_update)]
         let lines = $($ty)::+ {
