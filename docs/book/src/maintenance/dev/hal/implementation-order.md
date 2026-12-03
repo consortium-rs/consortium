@@ -95,6 +95,7 @@ boards.
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
+   _Plan (2026-12-03):_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
 5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
    after step 4. _1–2 days._
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,

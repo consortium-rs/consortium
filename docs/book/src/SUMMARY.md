@@ -46,6 +46,7 @@
     - [Peripheral Drivers](maintenance/dev/hal/index.md)
       - [HAL Gap Roadmap](maintenance/dev/hal/embassy-gap-roadmap.md)
       - [HAL Implementation Order](maintenance/dev/hal/implementation-order.md)
+      - [Typed Interrupts and Peri Plan](maintenance/dev/hal/typed-interrupts.md)
       - [Pin Assignment](maintenance/dev/hal/pin-assignment.md)
     - [Platform Management Subsystem](maintenance/dev/pmi/index.md)
       - [Secure Stage (i.MX 93)](maintenance/dev/pmi/secure-stage.md)
