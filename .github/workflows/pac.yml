@@ -91,9 +91,18 @@ jobs:
 
       - name: Run PAC pipeline
         if: steps.gate.outputs.run == 'true'
+        # The data stages of `just pac-regen`, in its order: parse from scratch,
+        # correct the IR, annotate the corrected chip dumps, then the signal
+        # parsers that read them. Keep in step with that recipe.
         run: |
-          python scripts/pac/parse_stm32.py --all
+          rm -rf crates/consortium-data/database/peri crates/consortium-data/database/chip \
+            crates/consortium-data/database/signal
+          python scripts/pac/parse_stm32.py
           python scripts/pac/parse_nxp.py --all
+          for patch in scripts/pac/patches/ir/*.diff; do
+            git apply --whitespace=nowarn "$patch"
+          done
+          python scripts/pac/annotate_chips.py
           python scripts/pac/parse_signals_stm32.py --all
           python scripts/pac/parse_signals_nxp.py --all
           python scripts/pac/test_output.py
