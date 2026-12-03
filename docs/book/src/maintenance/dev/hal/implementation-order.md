@@ -88,10 +88,11 @@ boards.
    [gap roadmap](embassy-gap-roadmap.md#phase-2--metadata-and-code-generation).
 3. **P2.7 Every interrupt line**, with the i.MX 95/952 IRQSTEER driver. Its mapping is
    inferred from the chip dumps and is verified on the FRDM-i.MX95 here. _4–6 days._
-   _Status (2026-12-03):_ implemented. On the FRDM-i.MX95 the generated eDMA line and
-   IRQSTEER's register model passed on every output; MSGINTR1 did not arrive as input 6,
-   so the source numbering is still open, and the i.MX 93 and STM32MP25 IRQ checks have
-   not run ([Dec 3 log](../../log/dec-3-dma-irq.md#imx-95-interrupt-lines-and-irqsteer-p27)).
+   _Status (2026-12-03):_ implemented. The generated DMA lines fired on all three boards,
+   and IRQSTEER's register model passed on every i.MX 95 output. The generated steering
+   is wrong for MSGINTR1/2 (inputs 12/13, not 6/7); the rule needs a second, distant
+   source before the generator changes
+   ([Dec 3 log](../../log/dec-3-dma-irq.md#where-msgintr-lands)).
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._

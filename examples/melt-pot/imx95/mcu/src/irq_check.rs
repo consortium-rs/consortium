@@ -28,6 +28,12 @@
 //! 3. `msgintr`: raise MSGINTR1 (source 246) for real and require it to arrive
 //!    as input 6 on output 0, which is what the generator's `source - 240`
 //!    numbering claims.
+//! 4. `scan`: with every input unmasked and every output's NVIC line off, write
+//!    each MSI channel of MSGINTR1 and MSGINTR2 and report every input whose
+//!    status rose. This finds where a message lands if step 3 fails. If nothing
+//!    rises anywhere and the register at offset 0 (Linux's `CHANCTRL`, reserved
+//!    in the M7 header) reads 0, the check sets its bit 0 and scans MSGINTR1
+//!    once more.
 //!
 //! Each output's handler masks what it saw, releases any forcing, and disables
 //! its own NVIC line, so a wrong guess about the register layout costs one
@@ -39,7 +45,7 @@ use core::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 use consortium_hal_imx9::hal::line::Steered;
 use consortium_hal_imx9::hal::nvic::{self, Irq};
 use consortium_hal_imx9::interrupt;
-use consortium_hal_imx9::irqsteer::{self, INPUTS_PER_OUTPUT, OUTPUTS};
+use consortium_hal_imx9::irqsteer::{self, INPUTS_PER_OUTPUT, OUTPUTS, WORDS};
 use embassy_time::Timer;
 
 /// NVIC line of IRQSTEER output 0 on the i.MX 95 CM7.
@@ -52,6 +58,20 @@ const FORCED: [u16; 2] = [3, 60];
 /// `MSI[0].MSIR`; the source stays asserted until `MSIR` is read.
 const MSGINTR1_MSIIR0: usize = 0x4469_0000;
 const MSGINTR1_MSIR0: usize = 0x4469_0004;
+/// MSGINTR2, the same block at the next window (source 247).
+const MSGINTR2_BASE: usize = 0x446A_0000;
+const MSGINTR1_BASE: usize = MSGINTR1_MSIIR0;
+/// MSI channels per MSGINTR block; channel `n`'s `MSIIR`/`MSIR` pair is at
+/// `8n`/`8n + 4`.
+const MSI_CHANNELS: usize = 3;
+/// The M7's IRQSTEER window, and the registers the scan reads raw. Offset 0
+/// is reserved in the M7 header but is the channel control (`CHANCTRL`) in
+/// Linux's driver for the same IP.
+const IRQSTEER_BASE: usize = 0x4468_0000;
+const CHANCTRL: usize = IRQSTEER_BASE;
+const MASK: usize = IRQSTEER_BASE + 0x04;
+const STATUS: usize = IRQSTEER_BASE + 0xA4;
+const MSTRSTAT: usize = IRQSTEER_BASE + 0xF8;
 /// Source 246 in the chip dump, which the generator numbers as input 6.
 const MSGINTR1: Steered = Steered {
     input: 246 - 240,
@@ -233,4 +253,108 @@ pub async fn run() {
         msir,
         left
     );
+
+    scan().await;
+}
+
+fn rd(address: usize) -> u32 {
+    // SAFETY: an IRQSTEER or MSGINTR register, both of which the probes above
+    // showed the M7 can reach; reads of these have no side effect except
+    // `MSIR`, which the scan reads on purpose to clear a message.
+    unsafe { read_volatile(address as *const u32) }
+}
+
+fn wr(address: usize, value: u32) {
+    // SAFETY: as for `rd`; the scan writes only masks it restores, an MSI
+    // index register, and (once, logged first) `CHANCTRL`.
+    unsafe { write_volatile(address as *mut u32, value) }
+}
+
+fn status_words() -> [u32; WORDS] {
+    core::array::from_fn(|word| rd(STATUS + 4 * word))
+}
+
+/// Raise one MSI channel and log every IRQSTEER input whose status rose.
+/// Returns how many rose.
+async fn scan_one(block: &str, base: usize, channel: usize) -> usize {
+    let msiir = base + 8 * channel;
+    let msir = msiir + 4;
+    let _ = rd(msir);
+    let before = status_words();
+    wr(msiir, 0);
+    Timer::after_micros(200).await;
+    let after = status_words();
+    let held = rd(msir);
+    let mut rose = 0;
+    for word in 0..WORDS {
+        let mut bits = after[word] & !before[word];
+        while bits != 0 {
+            let bit = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            let input = (WORDS - 1 - word) * 32 + bit;
+            rose += 1;
+            defmt::info!(
+                "HWCHK-IRQ scan {=str} MSI{=usize} rose input={=usize} out={=usize} source={=usize}",
+                block,
+                channel,
+                input,
+                input / INPUTS_PER_OUTPUT,
+                input + 240
+            );
+        }
+    }
+    defmt::info!(
+        "HWCHK-IRQ scan {=str} MSI{=usize} done rose={=usize} MSIR={=u32:#x} MSTRSTAT={=u32:#x}",
+        block,
+        channel,
+        rose,
+        held,
+        rd(MSTRSTAT)
+    );
+    rose
+}
+
+/// Step 4: find where an MSGINTR message lands.
+async fn scan() {
+    for output in 0..OUTPUTS as u8 {
+        nvic::disable(output_line(output));
+    }
+    let masks: [u32; WORDS] = core::array::from_fn(|word| rd(MASK + 4 * word));
+    for word in 0..WORDS {
+        wr(MASK + 4 * word, u32::MAX);
+    }
+    let asserted = status_words().iter().map(|w| w.count_ones()).sum::<u32>();
+    let chanctrl = rd(CHANCTRL);
+    defmt::info!(
+        "HWCHK-IRQ scan start asserted={=u32} CHANCTRL={=u32:#x} MSTRSTAT={=u32:#x}",
+        asserted,
+        chanctrl,
+        rd(MSTRSTAT)
+    );
+
+    let mut rose = 0;
+    for channel in 0..MSI_CHANNELS {
+        rose += scan_one("MSGINTR1", MSGINTR1_BASE, channel).await;
+    }
+    defmt::info!("HWCHK-IRQ probe MSGINTR2");
+    let _ = rd(MSGINTR2_BASE + 4);
+    defmt::info!("HWCHK-IRQ probe MSGINTR2 ok");
+    for channel in 0..MSI_CHANNELS {
+        rose += scan_one("MSGINTR2", MSGINTR2_BASE, channel).await;
+    }
+    if rose == 0 && chanctrl & 1 == 0 {
+        defmt::info!("HWCHK-IRQ scan setting CHANCTRL bit 0");
+        wr(CHANCTRL, chanctrl | 1);
+        defmt::info!("HWCHK-IRQ scan CHANCTRL={=u32:#x}", rd(CHANCTRL));
+        scan_one("MSGINTR1", MSGINTR1_BASE, 0).await;
+        wr(CHANCTRL, chanctrl);
+    }
+
+    for (word, mask) in masks.iter().enumerate() {
+        wr(MASK + 4 * word, *mask);
+    }
+    for output in 0..OUTPUTS as u8 {
+        nvic::unpend(output_line(output));
+    }
+    defmt::info!("HWCHK-IRQ scan end");
 }

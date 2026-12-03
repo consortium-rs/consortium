@@ -147,12 +147,73 @@ What this shows:
   still set afterwards), but input 6 never asserted, so output 0 never fired. Forcing
   exercises IRQSTEER alone, so nothing here yet ties a source to an input. Either
   MSGINTR1 is not input 6 on the M7's IRQSTEER (the `source - 240` rule is wrong for
-  it, or for all sources), or MSGINTR1 needs an enable the check does not set. A test
-  that unmasks every input and reports which ones assert after the write would tell
-  them apart.
+  it, or for all sources), or MSGINTR1 needs an enable the check does not set. The
+  scan below tells them apart.
 
 The app's `HIL A*` lines interleave with these because both cores' output is stamped
 when the AP drains the ring; the IPC bring-up then ran as usual.
 
-The i.MX 93 and STM32MP25 `dist-dma` builds also count entries into their DMA vectors
-(`HWCHK-IRQ dma … line=N hits=M`), but have not run yet.
+### Where MSGINTR Lands
+
+A second i.MX 95 run added a `scan` step (see
+[the HIL procedure](../dev/hil/index.md#irq-check-p27)). It switches off the ten output
+lines, unmasks all 640 inputs, then writes each MSI channel of MSGINTR1 and MSGINTR2 and
+logs every input whose status went from 0 to 1. Steps 1–3 repeated the first run's
+results.
+
+```text
+HWCHK-IRQ scan start asserted=0 CHANCTRL=0x0 MSTRSTAT=0x0
+HWCHK-IRQ scan MSGINTR1 MSI0 rose input=12 out=0 source=252
+HWCHK-IRQ scan MSGINTR1 MSI0 done rose=1 MSIR=0x1 MSTRSTAT=0x0
+HWCHK-IRQ scan MSGINTR1 MSI1 rose input=12 out=0 source=252
+HWCHK-IRQ scan MSGINTR1 MSI2 rose input=12 out=0 source=252
+HWCHK-IRQ probe MSGINTR2 ok
+HWCHK-IRQ scan MSGINTR2 MSI0 rose input=13 out=0 source=253
+HWCHK-IRQ scan MSGINTR2 MSI1 rose input=13 out=0 source=253
+HWCHK-IRQ scan MSGINTR2 MSI2 rose input=13 out=0 source=253
+HWCHK-IRQ scan end
+```
+
+(`source=` is the check's own `input + 240`, not the chip dump's number.)
+
+- **MSGINTR needs no enable.** Every MSI channel of each block raises the block's one
+  line, with nothing set beyond the write.
+- **The chip dump's numbers are off by six for these two.** MSGINTR1 is source 246 in
+  MCUX's `IRQn` enum, and so in the chip dump, but it asserts **input 12**. MSGINTR2 is
+  247 and asserts **input 13**. The generator's `source - 240` puts them on inputs 6 and
+  7, so the step-3 failure was the numbering, not the hardware.
+- **Two adjacent points do not give the rule.** `source - 234` fits both, but so does any
+  mapping that just moves these two. A source elsewhere in the range is needed before
+  the generator changes. Sources 240–245 are the MU sides (MU4_A/B, MU5_B, MU6_B, MU7_A,
+  MU8_A), and MU7_A is the side the CM7 rings for the IPC doorbell.
+- **The M7's block needs no channel enable.** Offset 0, Linux's `CHANCTRL`, reads 0, yet
+  forced inputs reached their vectors in step 2 and real sources set their status bits
+  here. The check never had to set it.
+- The firmware MSGINTR2 probe did not fault, so `mx95frdmrpmsg.cfg` grants the M7 that
+  block as well.
+
+## i.MX 93 and STM32MP25: DMA Interrupt Lines (P2.7)
+
+The same `dist-dma` builds now count entries into the typed transfer's channel vector.
+Both typed transfers passed as in the first runs.
+
+```text
+MX93: HWCHK-IRQ dma PASS DMA3_CH23 line=118 hits=1
+MP25: HWCHK-IRQ dma PASS HPDMA3_Channel0 line=65 hits=20
+```
+
+The generated `LINES.ch` is the line each channel raises on both boards. The MP25 vector
+ran 20 times for one eight-element transfer, where the i.MX 93 one ran once. The check
+only requires at least one entry, so this passes, but the extra entries are not
+explained yet. The HPDMA driver may enable more interrupt sources than completion, or
+clear its flags late in the handler.
+
+## IRQ Result
+
+- The generated direct lines are right on all three boards: i.MX 93 eDMA3 (118),
+  i.MX 95 eDMA2 (129) and STM32MP25 HPDMA3 (65).
+- IRQSTEER's register model is right on all 10 i.MX 95 outputs.
+- Which input a steered source drives is **wrong in the generated data** for MSGINTR1/2
+  (inputs 12/13, not 6/7), and unknown for the rest until a second, distant source is
+  measured. Until then every generated `Line::Steered` on i.MX 95/952 is suspect.
+  `consortium-cfg` already refuses steered lines, so no generated bring-up uses one.

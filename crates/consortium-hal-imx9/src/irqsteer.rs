@@ -64,8 +64,9 @@
 //!
 //! An FRDM-i.MX95 confirmed this model on all 10 outputs by forcing inputs
 //! through `SET` (December 3, 2026). Which input a given source drives is the
-//! chip dump's `source - 240`, which hardware has not yet confirmed: a message
-//! written to MSGINTR1 (source 246) did not assert input 6.
+//! chip dump's `source - 240`, and that is wrong for at least MSGINTR1/2:
+//! sources 246/247 assert inputs 12/13 on that board, not 6/7. Until the rule
+//! is measured, a generated [`Steered`] may name the wrong input.
 //!
 //! # Ownership
 //!

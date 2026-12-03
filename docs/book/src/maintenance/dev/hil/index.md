@@ -96,6 +96,10 @@ logs `HWCHK-IRQ` lines:
 - **msgintr (i.MX 95):** writes MSGINTR1's `MSIIR` and expects it on input 6 of output 0
   (source 246 under the generator's `source - 240` numbering). `left` is `MSIR0` after the
   step: non-zero means the message landed but no handler read it.
+- **scan (i.MX 95):** with every input unmasked and the output lines off, writes each MSI
+  channel of MSGINTR1 and MSGINTR2 and logs `rose input=… source=…` for every input whose
+  status rose. If nothing rises and offset 0 (Linux's `CHANCTRL`) reads 0, it sets bit 0
+  and scans MSGINTR1 once more.
 
 Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
 app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before

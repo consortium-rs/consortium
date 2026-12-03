@@ -599,8 +599,10 @@ the input, enables the output and its NVIC line; `pending(output)` yields the as
 unmasked inputs for that output's vector to dispatch. Nothing is acknowledged there:
 sources are level-sensitive and each peripheral's `on_interrupt` clears its own. The
 register model (words indexed from the top, as Linux's `irq-imx-irqsteer.c`) passed on
-all 10 outputs of an FRDM-i.MX95 by forcing inputs through `CHn_SET`; the `source - 240`
-numbering did not yet (MSGINTR1 never asserted input 6), so treat it as unconfirmed.
+all 10 outputs of an FRDM-i.MX95 by forcing inputs through `CHn_SET`, with no channel
+enable needed. The `source - 240` numbering is **wrong** for MSGINTR1/2, which assert
+inputs 12/13 rather than 6/7; the general rule is not yet measured, so treat every
+generated `Line::Steered` as suspect.
 `consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
 generates IRQSTEER vectors.
 
