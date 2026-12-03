@@ -79,7 +79,7 @@ boards.
    First because it is mechanical, the data already matches the tables exactly, and it
    carries the cut 1 check. _3–4 days, including a first DMA test per family._
    _Status (2026-12-03):_ done; DMA verified on all three boards
-   ([Dec 3 log](../../log/dec-3-dma.md)).
+   ([Dec 3 log](../../log/dec-3-dma-irq.md)).
 2. **P2.1 Generator data, the rest.** Clock enable/reset fields and every interrupt
    line; register versions deferred until something needs them. _4–6 days._
    _Status (2026-12-03):_ done. Every chip-dump peripheral carries its interrupt lines
@@ -88,6 +88,10 @@ boards.
    [gap roadmap](embassy-gap-roadmap.md#phase-2--metadata-and-code-generation).
 3. **P2.7 Every interrupt line**, with the i.MX 95/952 IRQSTEER driver. Its mapping is
    inferred from the chip dumps and is verified on the FRDM-i.MX95 here. _4–6 days._
+   _Status (2026-12-03):_ implemented. The generated DMA lines fired on all three boards,
+   and IRQSTEER's register model passed on every i.MX 95 output. Steered source _n_ is
+   input `n - 234` (measured with MU7_A and MSGINTR1/2), and the generated data uses it
+   ([Dec 3 log](../../log/dec-3-dma-irq.md#mu7_a-and-the-rule)).
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._

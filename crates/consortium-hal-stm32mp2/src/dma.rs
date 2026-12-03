@@ -49,7 +49,8 @@ const CCR_DTEIE: u32 = 1 << 10;
 const CCR_ULEIE: u32 = 1 << 11;
 const CCR_USEIE: u32 = 1 << 12;
 const CCR_SUSPIE: u32 = 1 << 13;
-const CCR_IRQ_MASK: u32 = CCR_TCIE | CCR_HTIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE | CCR_SUSPIE;
+const CCR_ONESHOT_IRQS: u32 = CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE;
+const CCR_IRQ_MASK: u32 = CCR_ONESHOT_IRQS | CCR_HTIE | CCR_SUSPIE;
 
 const CSR_IDLEF: u32 = 1 << 0;
 const CSR_TCF: u32 = 1 << 8;
@@ -182,7 +183,8 @@ impl DmaState {
         if pending == 0 {
             return;
         }
-        if self.mode.load(Ordering::Acquire) == MODE_CIRCULAR {
+        let mode = self.mode.load(Ordering::Acquire);
+        if mode == MODE_CIRCULAR {
             if sr & CSR_ERROR_MASK != 0 {
                 self.error_status.store(sr, Ordering::Release);
             }
@@ -192,10 +194,13 @@ impl DmaState {
             if sr & CSR_TCF != 0 {
                 self.complete_count.fetch_add(1, Ordering::AcqRel);
             }
-        } else {
+        } else if mode == MODE_ONESHOT && sr & (CSR_TCF | CSR_ERROR_MASK) != 0 {
+            // Leave completion or error latched for Transfer::status().
             critical_section::with(|_| {
-                ch.CCR().write_value(ch.CCR().read() & !CCR_IRQ_MASK);
+                ch.CCR().write_value(ch.CCR().read() & !CCR_ONESHOT_IRQS);
             });
+        } else {
+            return;
         }
         self.waker.wake();
     }
@@ -236,20 +241,28 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static DmaState;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an HPDMA/LPDMA channel.
+    pub struct Lines {
+        /// The channel's own line.
+        ch,
+    }
+}
+
 /// One HPDMA/LPDMA channel the [`AnyDmaChannel`] driver can claim.
 ///
 /// Implemented by the generated per-channel singletons; sealed so the channel
 /// page stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this channel raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated channel singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_dma_channel {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::dma_channel::DMA_Channel {
@@ -269,7 +282,8 @@ macro_rules! impl_dma_channel {
         }
 
         impl crate::dma::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::dma::Lines =
+                ::consortium_hal::lines_value!(crate::dma::Lines $lines);
         }
     };
 }
@@ -404,7 +418,7 @@ impl AnyDmaChannel {
         self.state.error_status.store(0, Ordering::Release);
     }
 
-    fn setup(&mut self, src: u32, dst: u32, bytes: usize, tr1: u32, tr2: u32, interrupts: u32) {
+    fn setup(&mut self, src: u32, dst: u32, bytes: usize, tr1: u32, tr2: u32) {
         assert!((1..=MAX_TRANSFER).contains(&bytes));
         self.prepare();
         self.ch.CTR1().write_value(tr1);
@@ -415,7 +429,7 @@ impl AnyDmaChannel {
         self.ch.CLLR().write_value(0);
         self.state.mode.store(MODE_ONESHOT, Ordering::Release);
         fence(Ordering::SeqCst);
-        self.ch.CCR().write_value(interrupts | CCR_EN);
+        self.ch.CCR().write_value(CCR_ONESHOT_IRQS | CCR_EN);
     }
 
     /// Copy one equal-length block using a software request.
@@ -433,7 +447,6 @@ impl AnyDmaChannel {
             bytes,
             tr1,
             CTR2_SWREQ,
-            CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE,
         );
         Transfer::new(self)
     }
@@ -456,7 +469,6 @@ impl AnyDmaChannel {
             byte_len::<W>(src.len()),
             widths::<W>() | CTR1_SINC | CTR1_DAP_AHB,
             CTR2_DREQ | request.raw() as u32,
-            CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE,
         );
         Transfer::new(self)
     }
@@ -479,7 +491,6 @@ impl AnyDmaChannel {
             byte_len::<W>(dst.len()),
             widths::<W>() | CTR1_DINC | CTR1_SAP_AHB,
             request.raw() as u32,
-            CCR_TCIE | CCR_DTEIE | CCR_ULEIE | CCR_USEIE,
         );
         Transfer::new(self)
     }
@@ -687,11 +698,8 @@ impl Future for Transfer<'_> {
             return Poll::Ready(result);
         }
         self.state.waker.register(cx.waker());
-        critical_section::with(|_| {
-            self.ch
-                .CCR()
-                .write_value(self.ch.CCR().read() | CCR_IRQ_MASK);
-        });
+        // Setup arms completion and error IRQs. Recheck the latched status in
+        // case an IRQ arrived before the waker was registered.
         self.status().map_or(Poll::Pending, Poll::Ready)
     }
 }
@@ -1095,15 +1103,26 @@ mod tests {
     }
 
     #[test]
-    fn one_shot_irq_preserves_completion_for_future() {
+    fn one_shot_future_arms_only_completion_and_error_irqs() {
+        use core::task::Waker;
+
         static STATE: DmaState = DmaState::new();
         let mut registers = [0u32; 128];
-        let _dma = channel(&mut registers, &STATE);
-        STATE.mode.store(MODE_ONESHOT, Ordering::Release);
-        registers[0x14 / 4] = CCR_IRQ_MASK | CCR_EN;
-        registers[0x10 / 4] = CSR_TCF;
+        registers[0x10 / 4] = CSR_IDLEF;
+        let mut dma = channel(&mut registers, &STATE);
+        let ch = dma.ch;
+        let mut dst = [0u8; 2];
+        let mut transfer = dma.mem_to_mem(&[1u8, 2], &mut dst);
+        let mut cx = Context::from_waker(Waker::noop());
+
+        ch.CSR().write_value(CSR_HTF);
         STATE.on_interrupt();
-        assert_eq!(registers[0x10 / 4] & CSR_TCF, CSR_TCF);
-        assert_eq!(registers[0x14 / 4] & CCR_IRQ_MASK, 0);
+        assert!(Pin::new(&mut transfer).poll(&mut cx).is_pending());
+        assert_eq!(ch.CCR().read(), CCR_EN | CCR_ONESHOT_IRQS);
+
+        ch.CSR().write_value(CSR_IDLEF | CSR_HTF | CSR_TCF);
+        STATE.on_interrupt();
+        assert_eq!(ch.CCR().read() & CCR_IRQ_MASK, 0);
+        assert_eq!(Pin::new(&mut transfer).poll(&mut cx), Poll::Ready(Ok(())));
     }
 }

@@ -43,6 +43,12 @@ PER_DIE_SUFFIX = {
     "consortium-pac-imx9": "mimx952",
     "consortium-pac-stm32mp2": "stm32mp21",
 }
+#: One generated `impl_<driver>!` invocation: singleton name and line list.
+IMPL_LINES = re.compile(
+    r"(?P<macro>crate::\w+::impl_\w+)!\((?P<name>\w+), [^{]*\{(?P<lines>[^}]*)\}\);"
+)
+NVIC_LINE = re.compile(r"Line::Nvic\((\d+)\)")
+STEERED_LINE = re.compile(r"Line::steered\((\d+), (\d+), (\d+)\)")
 DMA_CONTROLLERS = {"Dma3": "DMA3", "Dma4": "DMA4", "Dma5": "DMA5", "Hpdma": "HPDMA"}
 
 
@@ -665,6 +671,118 @@ def test_dma_impls():
     return passed, failed
 
 
+def check_interrupt_lines(source: str, data: dict, target) -> tuple[int, list[str]]:
+    """Check each generated instance's line list against the chip dump.
+
+    Independent of how the generator maps signals to fields: an instance must
+    carry exactly the line numbers the dump attributes to its peripheral (the
+    channels of one eDMA controller together), every bound peripheral must be
+    instantiated, a direct line must sit below the steered range, and a steered
+    line must name the IRQSTEER output, and that output's NVIC line, its source
+    number implies.
+    """
+    issues: list[str] = []
+    numbers = {irq["name"]: irq["value"] for irq in data["irqs"]}
+    peripherals = {p["name"]: p for p in data["peripherals"]}
+    steer = target.steer
+    outputs: dict[int, int] = {}
+    for periph in data["peripherals"]:
+        if periph["block"].split("/")[0] == "irqsteer":
+            for line in periph.get("irqs", []):
+                outputs[int(line["signal"])] = numbers[line["name"]]
+
+    # (macro, dump peripheral) -> line numbers the generated file carries.
+    carried: dict[tuple[str, str], set[int]] = {}
+    count = 0
+    for m in IMPL_LINES.finditer(source):
+        count += 1
+        name = m["name"]
+        dump = name if name in peripherals else re.sub(r"_CH\d+$", "", name)
+        where = f"{name} ({m['macro']})"
+        if dump not in peripherals:
+            issues.append(f"  {where}: no dump peripheral {dump}")
+            continue
+        got = carried.setdefault((m["macro"], dump), set())
+        for line in NVIC_LINE.findall(m["lines"]):
+            number = int(line)
+            if steer is not None and number >= steer.first:
+                issues.append(
+                    f"  {where}: direct line {number} is in the steered range"
+                )
+            got.add(number)
+        for source_input, output, line in STEERED_LINE.findall(m["lines"]):
+            source_input, output, line = int(source_input), int(output), int(line)
+            if steer is None:
+                issues.append(f"  {where}: steered line on a core without IRQSTEER")
+                continue
+            if output != source_input // steer.per_output:
+                issues.append(
+                    f"  {where}: input {source_input} is not on output {output}"
+                )
+            if outputs.get(output) != line:
+                issues.append(
+                    f"  {where}: output {output} drives {outputs.get(output)}, not {line}"
+                )
+            got.add(steer.base + source_input)
+
+    for binding in target.bindings:
+        for periph in data["peripherals"]:
+            if periph["block"].split("/")[0] not in binding.blocks:
+                continue
+            if binding.only and periph["name"] not in binding.only:
+                continue
+            key = (binding.macro, periph["name"])
+            if key not in carried:
+                issues.append(f"  {periph['name']}: no {binding.macro} instance")
+                continue
+            want = {
+                numbers[line["name"]]
+                for line in periph.get("irqs", [])
+                if line["signal"] not in binding.skip_lines
+            }
+            if carried[key] != want:
+                missing = sorted(want - carried[key])
+                extra = sorted(carried[key] - want)
+                issues.append(
+                    f"  {periph['name']} ({binding.macro}): missing {missing}, extra {extra}"
+                )
+    return count, issues
+
+
+def test_interrupt_lines():
+    """Test the interrupt lines of every generated driver instance."""
+    print("\n" + "=" * 70)
+    print("Testing Generated Interrupt Lines")
+    print("=" * 70)
+
+    targets = {Path(t.out).name: t for t in TARGETS}
+    passed = failed = 0
+    for rel_path in HAL_PERIPHERAL_MAPS:
+        target = targets[Path(rel_path).stem]
+        try:
+            source = (REPO / rel_path).read_text()
+            data = json.loads((OUTPUT_DIR / "chip" / f"{target.chip}.json").read_text())
+        except (OSError, UnicodeError, json.JSONDecodeError) as e:
+            print(f"❌ {rel_path}: {e}")
+            failed += 1
+            continue
+        count, issues = check_interrupt_lines(source, data, target)
+        if count == 0:
+            issues.append("  no impl_*! invocations with a line list")
+        if issues:
+            print(f"❌ {rel_path}:")
+            for issue in issues[:10]:
+                print(issue)
+            if len(issues) > 10:
+                print(f"  ... and {len(issues) - 10} more issues")
+            failed += 1
+        else:
+            print(f"✓ {rel_path}: {count} instances")
+            passed += 1
+
+    return passed, failed
+
+
 def test_per_die_modules():
     """Every generated block with a per-die IR file is generated and mounted for that die."""
     print("\n" + "=" * 70)
@@ -713,10 +831,25 @@ def main():
     json_passed, json_failed = test_chip_jsons()
     signal_passed, signal_failed = test_signal_dbs()
     dma_passed, dma_failed = test_dma_impls()
+    line_passed, line_failed = test_interrupt_lines()
     die_passed, die_failed = test_per_die_modules()
 
-    total_passed = yaml_passed + json_passed + signal_passed + dma_passed + die_passed
-    total_failed = yaml_failed + json_failed + signal_failed + dma_failed + die_failed
+    total_passed = (
+        yaml_passed
+        + json_passed
+        + signal_passed
+        + dma_passed
+        + line_passed
+        + die_passed
+    )
+    total_failed = (
+        yaml_failed
+        + json_failed
+        + signal_failed
+        + dma_failed
+        + line_failed
+        + die_failed
+    )
 
     print("\n" + "=" * 70)
     print("Summary")
@@ -725,6 +858,7 @@ def main():
     print(f"Chip JSONs:    {json_passed} passed, {json_failed} failed")
     print(f"Signal DBs:    {signal_passed} passed, {signal_failed} failed")
     print(f"DMA impls:     {dma_passed} passed, {dma_failed} failed")
+    print(f"Interrupts:    {line_passed} passed, {line_failed} failed")
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 

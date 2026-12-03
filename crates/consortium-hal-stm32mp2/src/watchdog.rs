@@ -63,12 +63,26 @@ pub(crate) trait SealedInstance {
     fn regs() -> IWDG;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an IWDG instance.
+    pub struct Lines {
+        /// Early wake-up (`IWDGn`).
+        irq,
+        /// Reset through EXTI (`IWDGn_RST`), on the instances that route it to
+        /// this core.
+        rst,
+    }
+}
+
 /// An IWDG singleton with its database-resolved non-secure register window.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {}
+pub trait Instance: SealedInstance + PeripheralType {
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
+}
 
 macro_rules! impl_watchdog {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::watchdog::SealedInstance for crate::peripherals::$instance {
             fn regs() -> crate::pac::peripherals::iwdg::IWDG {
                 // SAFETY: The generator supplies this IWDG's non-secure base;
@@ -76,7 +90,10 @@ macro_rules! impl_watchdog {
                 unsafe { crate::pac::peripherals::iwdg::IWDG::from_ptr($base as *mut ()) }
             }
         }
-        impl crate::watchdog::Instance for crate::peripherals::$instance {}
+        impl crate::watchdog::Instance for crate::peripherals::$instance {
+            const LINES: crate::watchdog::Lines =
+                ::consortium_hal::lines_value!(crate::watchdog::Lines $lines);
+        }
     };
 }
 pub(crate) use impl_watchdog;

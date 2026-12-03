@@ -529,7 +529,8 @@ family.
 PAC crates (with `default-features = false`), re-export `interrupts`/`Interrupt` and the
 `rt`-gated `#[interrupt]` macro, and expose feature-gated ADC, CAN, DMA, GPIO, I2C, I3C,
 PWM, SPI, timer, UART, and watchdog modules plus the Embassy time driver (all on by
-default alongside the default chip; STM32MP2 adds LPTIM). They also
+default alongside the default chip; STM32MP2 adds LPTIM, and hal-imx9 adds `irqsteer`,
+inert on i.MX 93). They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
 (hal-stm32mp2, default `stm32mp25x`, where `stm32mp23x`/`stm32mp25x` both map to the PAC's
@@ -566,7 +567,7 @@ the safe path discharges.
 `scripts/pac/gen_peripherals.py` from the same `consortium-data` chip dumps that feed
 `gen_interrupts.py`, and mounted by `lib.rs` as the private `chip` module. It declares
 the singletons (`consortium_hal::peripherals!`) and invokes each driver's
-`impl_<driver>!` macro with that instance's base and NVIC line; the driver module owns the
+`impl_<driver>!` macro with that instance's base and interrupt lines; the driver module owns the
 macro, so the generated file is data only. `consortium_hal::peripherals!` is
 `embassy_hal_internal::peripherals!` minus the per-type `defmt::Format` derive (one
 `.defmt.*` link section per marker overruns the Mach-O section limit on `defmt`-enabled
@@ -577,6 +578,34 @@ binary, as they do in the `consortium-cfg` UI tests). Per-instance interrupt sta
 eDMA channels have no dump entry, so the generator synthesizes `<CONTROLLER>_CH<n>`
 singletons from the layout table in `dma.rs`; STM32MP2 dumps list channels directly.
 Re-run the generator (not hand edits) after changing a chip dump.
+
+### Interrupt Lines and IRQSTEER
+
+Each driver's `Instance` carries `const LINES: Lines`, a struct the driver declares with
+`consortium_hal::lines!`: one `Option<Line>` field per interrupt signal its block raises
+(`can::Lines { irq, error }`, STM32MP2 `timer::Lines { irq, up, cc, brk, trg_com }`, …),
+`None` where this core gets no such line. A `consortium_hal::line::Line` is `Nvic(n)` or
+`Steered { input, output, line }`. `gen_peripherals.py` fills the fields from the chip
+dump's `irqs` records through each binding's signal table and fails on a signal no table
+maps; `just pac-test` checks every generated line against the dump. Code that must mask
+only its own source takes `line.nvic()`, which is `None` for a steered line, since masking
+an IRQSTEER output silences every input on it.
+
+On the i.MX 95/952 CM7, NVIC lines 224 and up are the outputs of IRQSTEER, and sources the
+chip dump numbers 240 and up are its inputs, 64 to an output (i.MX 952 routes ordinary
+peripherals such as LPSPI9 and GPT2–5 only this way). `consortium-hal-imx9::irqsteer`
+holds free functions over the chip's one block, not a driver: `enable(Steered)` unmasks
+the input, enables the output and its NVIC line; `pending(output)` yields the asserted,
+unmasked inputs for that output's vector to dispatch. Nothing is acknowledged there:
+sources are level-sensitive and each peripheral's `on_interrupt` clears its own. The
+register model (words indexed from the top, as Linux's `irq-imx-irqsteer.c`) passed on
+all 10 outputs of an FRDM-i.MX95 by forcing inputs through `CHn_SET`, with no channel
+enable needed. Steered source _n_ (240 and up) is input `n - 234`, not `n - 240`:
+MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247) asserted inputs 10, 12 and 13. The
+generator (`Steer(first=240, base=234)`) and `consortium-data` use it; i.MX 952 is
+assumed to number alike.
+`consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
+generates IRQSTEER vectors.
 
 ### Typed DMA Requests
 
@@ -593,6 +622,12 @@ nor skips. The impls follow each controller's routing:
   `Dma4Channel`/`Dma5Channel` markers.
 - STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
   generated.
+
+A one-shot transfer arms only the completion and error interrupts, once, at setup. Its
+handler masks and wakes but leaves the flags for the future to clear, so a poll that
+re-enables a source (as the STM32MP2 HPDMA future once did with half-transfer) re-fires
+the vector on the still-set flag: MP25 took 20 entries for one transfer before the fix,
+one after (`HWCHK-IRQ dma`, December 2026).
 
 Drivers with DMA paths are generic over their instance (`Adc<T>`, `Pwm<T>`, `I2c<T>`,
 `Lptmr<T>`). Only the constructor bounds `T: Instance`. DMA methods take

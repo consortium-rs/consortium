@@ -193,20 +193,28 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static State;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an I3C instance.
+    pub struct Lines {
+        /// This instance's interrupt line.
+        irq,
+    }
+}
+
 /// An I3C instance the [`I3c`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_i3c {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::i3c::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::i3c::I3C {
@@ -224,7 +232,8 @@ macro_rules! impl_i3c {
         }
 
         impl crate::i3c::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::i3c::Lines =
+                ::consortium_hal::lines_value!(crate::i3c::Lines $lines);
         }
     };
 }

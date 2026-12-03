@@ -81,22 +81,26 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static State;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of a GPIO port: none. Edges reach the core through
+    /// EXTI, not the port (P3.2).
+    pub struct Lines {}
+}
+
 /// A GPIO port the [`Gpio`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line, if the chip database names one for this port. GPIO edges
-    /// arrive through EXTI rather than a per-port vector, so this is normally
-    /// `None`.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_gpio {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::gpio::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::gpio::GPIO {
@@ -114,7 +118,8 @@ macro_rules! impl_gpio {
         }
 
         impl crate::gpio::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::gpio::Lines =
+                ::consortium_hal::lines_value!(crate::gpio::Lines $lines);
         }
     };
 }

@@ -20,7 +20,7 @@ plain `read_volatile`/`write_volatile` of a 32-bit register.
    its own non-secure access in TRDC (Step 6); the WAKEUPMIX and NICMIX grants revert
    when TF-A reinitializes those domains.
 3. ~~**STM32MP2 cut 1 check in `init()`**, landing with P2.5 (Step 1).~~ Landed
-   2026-12-03, M33 only; passed on this DK in the [Dec 3 run](dec-3-dma.md).
+   2026-12-03, M33 only; passed on this DK in the [Dec 3 run](dec-3-dma-irq.md).
 
 ## Step 1: Which STM32MP25 Silicon Cut
 

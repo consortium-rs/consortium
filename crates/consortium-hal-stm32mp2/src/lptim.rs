@@ -242,20 +242,28 @@ pub(crate) trait SealedInstance {
     fn state() -> &'static State;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an LPTIM instance.
+    pub struct Lines {
+        /// This instance's interrupt line.
+        irq,
+    }
+}
+
 /// An LPTIM the [`LowPowerTimer`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// NVIC line this instance raises, when the chip routes one to this core.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_lptim {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::lptim::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lptim::LPTIM {
@@ -273,7 +281,8 @@ macro_rules! impl_lptim {
         }
 
         impl crate::lptim::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::lptim::Lines =
+                ::consortium_hal::lines_value!(crate::lptim::Lines $lines);
         }
     };
 }
@@ -298,7 +307,13 @@ crate::dma::dma_trait!(
 /// Call this from the application's `#[interrupt]` handler for `T`'s vector;
 /// the HAL installs no handlers of its own.
 pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs(), T::IRQ);
+    T::state().on_interrupt(T::regs(), nvic_line::<T>());
+}
+
+/// `T`'s NVIC line, as the masking in [`on_interrupt`] and
+/// [`LowPowerTimer::wait_event`] takes it. LPTIM lines are never steered.
+fn nvic_line<T: Instance>() -> Option<u16> {
+    T::LINES.irq.and_then(|line| line.nvic()).map(|irq| irq.0)
 }
 
 /// Low-level LPTIM driver over instance `T`.
@@ -326,7 +341,7 @@ impl<T: Instance> LowPowerTimer<T> {
         // Owning the singleton for the driver's lifetime is what makes exclusive
         // register access safe; it is consumed here and never reissued.
         let _ = peri;
-        Self::over(T::regs(), clock_hz, T::state(), T::IRQ)
+        Self::over(T::regs(), clock_hz, T::state(), nvic_line::<T>())
     }
 }
 

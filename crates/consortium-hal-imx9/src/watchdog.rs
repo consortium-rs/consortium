@@ -72,12 +72,23 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of a WDOG instance.
+    pub struct Lines {
+        /// This instance's interrupt line.
+        irq,
+    }
+}
+
 /// A chip's WDOG singleton, with its database-resolved register window.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {}
+pub trait Instance: SealedInstance + PeripheralType {
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
+}
 
 macro_rules! impl_watchdog {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::watchdog::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -87,7 +98,10 @@ macro_rules! impl_watchdog {
                 unsafe { crate::pac::peripherals::wdog::WDOG::from_ptr($base as *mut ()) }
             }
         }
-        impl crate::watchdog::Instance for crate::peripherals::$instance {}
+        impl crate::watchdog::Instance for crate::peripherals::$instance {
+            const LINES: crate::watchdog::Lines =
+                ::consortium_hal::lines_value!(crate::watchdog::Lines $lines);
+        }
     };
 }
 pub(crate) use impl_watchdog;

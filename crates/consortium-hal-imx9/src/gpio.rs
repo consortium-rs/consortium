@@ -82,20 +82,30 @@ pub(crate) trait SealedInstance {
     const LPCG: Option<u32>;
 }
 
+::consortium_hal::lines! {
+    /// Interrupt lines of an RGPIO port.
+    pub struct Lines {
+        /// Interrupt 0 (`GPIOn_0`), for the pins whose `ICR.IRQS` selects it.
+        int0,
+        /// Interrupt 1 (`GPIOn_1`), for the pins whose `ICR.IRQS` selects it.
+        int1,
+    }
+}
+
 /// An RGPIO port the [`Gpio`] driver can drive.
 ///
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
-    /// First of the port's two NVIC lines (`GPIOn_0`), when this core sees one.
-    const IRQ: Option<u16>;
+    /// Every interrupt line this instance raises toward this core.
+    const LINES: Lines;
 }
 
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_gpio {
-    ($instance:ident, $base:expr, $irq:expr) => {
+    ($instance:ident, $base:expr, $lines:tt) => {
         impl crate::gpio::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -115,7 +125,8 @@ macro_rules! impl_gpio {
         }
 
         impl crate::gpio::Instance for crate::peripherals::$instance {
-            const IRQ: ::core::option::Option<u16> = $irq;
+            const LINES: crate::gpio::Lines =
+                ::consortium_hal::lines_value!(crate::gpio::Lines $lines);
         }
     };
 }

@@ -19,9 +19,16 @@
 //! EDMA2 channels 2/3 and LPUART3 belong to the M7. Route LPUART3 TX
 //! request 17 to EDMA5_2_CH2, poll its TCD completion, and compare the
 //! bytes received through LPUART3's internal loopback.
+//!
+//! The loopback also enables the channel's completion line from the generated
+//! `LINES.ch` (P2.7) and counts entries into its vector, `DMA5_2_2_3`.
+
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_imx9::Peri;
-use consortium_hal_imx9::dma::{AnyDmaChannel, DmaRequest};
+use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaRequest};
+use consortium_hal_imx9::hal::nvic;
+use consortium_hal_imx9::interrupt;
 use consortium_hal_imx9::pac::peripherals::{dma5::DMA5, lpuart::LPUART};
 use consortium_hal_imx9::peripherals::{EDMA5_2_CH2, LPUART3};
 use embassy_time::{Duration, Instant, Timer};
@@ -36,6 +43,17 @@ const TX_REQUEST: u8 = REQUEST.source();
 /// Tail of the non-cacheable sensor IPC window in DDR, reachable by eDMA5.
 const SCRATCH: usize = 0x8830_3F00;
 const PAYLOAD: &[u8] = b"i.MX95 LPUART3 DMA loopback 012345";
+
+/// Entries into the channel pair's vector while the loopback runs.
+static CH2_HITS: AtomicU32 = AtomicU32::new(0);
+
+/// EDMA5_2 channels 2 and 3 share this line; channel 3 is never claimed, so
+/// its state is empty and its `on_interrupt` would return at once.
+#[interrupt]
+fn DMA5_2_2_3() {
+    CH2_HITS.fetch_add(1, Ordering::Relaxed);
+    dma::on_interrupt::<EDMA5_2_CH2>();
+}
 
 /// Run after the debug ring is available and before the IPC bring-up.
 pub async fn run(_uart: Peri<'static, LPUART3>) {
@@ -105,6 +123,15 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
     );
 
     if control_ok {
+        let line = <EDMA5_2_CH2 as dma::Instance>::LINES
+            .ch
+            .and_then(|line| line.nvic());
+        if let Some(line) = line {
+            nvic::unpend(line);
+            // SAFETY: `DMA5_2_2_3` above is this line's vector and clears the
+            // channel's INT flag through the HAL, so the level drops.
+            unsafe { nvic::enable(line) };
+        }
         // SAFETY: same UART data register and request as the control.
         let transfer = unsafe { tx_dma.write_peripheral_with_request(src, data, REQUEST) };
         let mux = dma.CH_MUX(CHANNEL).read().SRC();
@@ -140,6 +167,20 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
         let elapsed = start.elapsed().as_micros();
         uart.BAUD().modify(|w| w.set_TDMAE(false));
         drop(transfer);
+        if let Some(line) = line {
+            nvic::disable(line);
+        }
+        let hits = CH2_HITS.load(Ordering::Relaxed);
+        defmt::info!(
+            "HWCHK-IRQ dma {=str} EDMA5_2_CH2 line={=u16} hits={=u32}",
+            if line.is_some() && hits > 0 && matches!(status, Some(Ok(()))) {
+                "PASS"
+            } else {
+                "FAIL"
+            },
+            line.map_or(u16::MAX, |irq| irq.0),
+            hits
+        );
         if let Some(Err(ref error)) = status {
             defmt::error!("HWCHK-DMA CH_ES={=u32:#010x}", error.raw_es);
         }

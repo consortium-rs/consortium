@@ -914,6 +914,22 @@ impl Session {
             }
             map.irq_by_number(number).map(|entry| entry.name.clone())
         });
+        // A doorbell line is enabled at the NVIC and gets a generated vector,
+        // neither of which a steered source has.
+        for bell in &bella.bells {
+            for (core, line) in &bell.irq {
+                let Some(map) = maps.get(core).and_then(Option::as_ref) else {
+                    continue;
+                };
+                let Some(irq) = u16::try_from(line.number)
+                    .ok()
+                    .and_then(|number| map.irq_by_number(number))
+                else {
+                    continue;
+                };
+                refuse_steered(map, irq, &format!("doorbell '{}'", bell.name), core)?;
+            }
+        }
 
         let peripherals = self.lower_peripherals()?;
         consortium_log::trace!(
@@ -1158,6 +1174,12 @@ impl Session {
                             "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
                         ))
                     })?;
+                    refuse_steered(
+                        &map,
+                        irq,
+                        &format!("i2c peripheral '{name}'"),
+                        &peripheral.owner,
+                    )?;
                     let clock_hz = peripheral.clock.ok_or_else(|| {
                         consortium_log::trace!(
                             "i2c peripheral '{}' missing required `clock` field",
@@ -1370,6 +1392,36 @@ fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
         .iter()
         .find(|alias| alias.secure == secure)
         .map_or(0, |alias| alias.address)
+}
+
+/// Refuse an interrupt that reaches `core` through IRQSTEER (i.MX 95/952 CM7).
+///
+/// Generated bring-up enables each line at the NVIC and installs its
+/// `#[interrupt]` vector. A steered source is neither: its number is not an NVIC
+/// line, and its handler has to run from its IRQSTEER output's vector, which
+/// generated code does not dispatch yet. Refusing it here keeps the manifest
+/// from producing firmware that enables the wrong line and never takes the
+/// interrupt.
+fn refuse_steered(
+    map: &crate::chipmap::ChipMap,
+    irq: &crate::chipmap::IrqEntry,
+    what: &str,
+    core: &VisibleCore,
+) -> Result<(), CfgError> {
+    let Some(steering) = map.steering(irq) else {
+        return Ok(());
+    };
+    consortium_log::trace!(
+        "{} raises steered source '{}' on core '{}'",
+        what,
+        irq.name,
+        core
+    );
+    Err(CfgError::Manifest(format!(
+        "{what} raises '{}', which reaches core '{core}' through IRQSTEER (input {}, output {}, \
+         NVIC line {}); generated bring-up cannot route a steered interrupt yet",
+        irq.name, steering.input, steering.output, steering.line
+    )))
 }
 
 /// Records a doorbell's participating cores, creating the [`HardwareDoorbell`]
@@ -2036,5 +2088,26 @@ mod tests {
         assert!(disable_cache.contains("0u8"));
         assert!(!disable_cache.contains("1u8"));
         assert_eq!(source.matches("enable_dcache").count(), 1);
+    }
+
+    /// A steered source has no NVIC line or vector of its own, so generated
+    /// bring-up refuses it, naming its routing; a direct line passes.
+    #[test]
+    fn steered_interrupts_are_refused() {
+        let map = crate::chipmap::load("imx95", "cm7").unwrap();
+        let msgintr1 = map.irq("MSGINTR1").unwrap();
+        let err = refuse_steered(&map, msgintr1, "doorbell 'probe'", &cm7()).unwrap_err();
+        let message = err.to_string();
+        assert!(
+            message.contains("doorbell 'probe' raises 'MSGINTR1'"),
+            "{message}"
+        );
+        assert!(
+            message.contains("input 12, output 0, NVIC line 224"),
+            "{message}"
+        );
+
+        let mu7_b = map.irq("MU7_B").unwrap();
+        assert!(refuse_steered(&map, mu7_b, "doorbell 'sensor'", &cm7()).is_ok());
     }
 }

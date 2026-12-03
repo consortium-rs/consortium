@@ -5,7 +5,8 @@ fn main() {
 
     // `Consortium.dma.toml` declares `[peripheral.lpuart3]`, so the module
     // `csti build` generates from it hands out `LPUART3`; only that build runs the
-    // P2.5 DMA check (`src/dma_check.rs`). Every other manifest leaves it out.
+    // P2.5 DMA check (`src/dma_check.rs`) and the P2.7 IRQSTEER check
+    // (`src/irq_check.rs`). Every other manifest leaves them out.
     println!("cargo:rustc-check-cfg=cfg(dma_check)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();

@@ -39,10 +39,11 @@
 //! eDMA3 and TPM1 in TRDC (`secure.rs`, under `cfg(dma_check)`).
 
 use core::ptr::{read_volatile, write_volatile};
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_imx9::Peri;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaChannel, DmaController, DmaRequest};
-use consortium_hal_imx9::hal::nvic::{self, Irq};
+use consortium_hal_imx9::hal::nvic;
 use consortium_hal_imx9::interrupt;
 use consortium_hal_imx9::peripherals::{DMA3_CH23, DMA3_CH24, TPM1};
 use consortium_hal_imx9::timer::{Ch0, Channel, Timer};
@@ -63,8 +64,13 @@ const COUNT: usize = 8;
 /// Expected duration, eight PWM periods.
 const EXPECTED_US: u64 = COUNT as u64 * 1_000_000 / PWM_HZ as u64;
 
+/// Entries into channel 23's vector: the P2.7 evidence that the generated
+/// `LINES.ch` is the line the channel raises.
+static CH23_HITS: AtomicU32 = AtomicU32::new(0);
+
 #[interrupt]
 fn DMA3_23() {
+    CH23_HITS.fetch_add(1, Ordering::Relaxed);
     dma::on_interrupt::<DMA3_CH23>();
 }
 
@@ -95,11 +101,11 @@ fn values() -> &'static [u32] {
     unsafe { core::slice::from_raw_parts(base, COUNT) }
 }
 
-fn enable_irq(line: Option<u16>) {
-    if let Some(line) = line {
+fn enable_irq(lines: dma::Lines) {
+    if let Some(line) = lines.ch.and_then(|line| line.nvic()) {
         // SAFETY: the line is the channel's, whose vector above forwards to
         // the HAL; enabling it only lets that handler run.
-        unsafe { nvic::enable(Irq(line)) };
+        unsafe { nvic::enable(line) };
     }
 }
 
@@ -118,8 +124,8 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
     // SAFETY: `Consortium.dma.toml` gives no one else eDMA3 channels 23/24,
     // and this check is their only user.
     let mut typed = DmaChannel::new(unsafe { DMA3_CH23::steal() });
-    enable_irq(<DMA3_CH23 as dma::Instance>::IRQ);
-    enable_irq(<DMA3_CH24 as dma::Instance>::IRQ);
+    enable_irq(<DMA3_CH23 as dma::Instance>::LINES);
+    enable_irq(<DMA3_CH24 as dma::Instance>::LINES);
 
     let mut passed = false;
     for chie in [false, true] {
@@ -167,6 +173,21 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
             break;
         }
     }
+
+    let line = <DMA3_CH23 as dma::Instance>::LINES
+        .ch
+        .and_then(|line| line.nvic());
+    let hits = CH23_HITS.load(Ordering::Relaxed);
+    defmt::info!(
+        "HWCHK-IRQ dma {=str} DMA3_CH23 line={=u16} hits={=u32}",
+        if passed && line.is_some() && hits > 0 {
+            "PASS"
+        } else {
+            "FAIL"
+        },
+        line.map_or(u16::MAX, |irq| irq.0),
+        hits
+    );
 
     // The control: request 24 never comes from channel 0. Keep `CHIE` as the
     // passing variant needed it, so only the request differs.
