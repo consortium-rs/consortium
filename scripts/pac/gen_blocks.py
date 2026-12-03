@@ -20,6 +20,7 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +47,11 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-stm32mp2", "rcc"): "stm32mp/rcc_v1.yaml",
     ("consortium-pac-stm32mp2", "spi"): "stm32mp/spi_v1.yaml",
     ("consortium-pac-stm32mp2", "usart"): "stm32mp/usart_v1.yaml",
+    # STM32MP21 versions of the blocks whose layout differs from the MP25 IR
+    # above; `peripherals/mod.rs` mounts them under the shared module name when
+    # `stm32mp21` is selected. Every other block reuses the shared module.
+    ("consortium-pac-stm32mp2", "i3c_stm32mp21"): "stm32mp/i3c_stm32mp21.yaml",
+    ("consortium-pac-stm32mp2", "rcc_stm32mp21"): "stm32mp/rcc_stm32mp21.yaml",
     ("consortium-pac-imx9", "adc"): "imx9/adc_v1.yaml",
     ("consortium-pac-imx9", "can"): "imx9/can_mimx95.yaml",
     ("consortium-pac-imx9", "ccm"): "imx9/ccm_mimx95.yaml",
@@ -94,8 +100,10 @@ def check_chiptool() -> None:
     listing = subprocess.run(
         ["cargo", "install", "--list"], capture_output=True, text=True, check=True
     ).stdout
-    # `cargo install --list` abbreviates the revision to eight characters.
-    if f"chiptool#{CHIPTOOL_REV[:8]}" not in listing:
+    # `cargo install --list` abbreviates the revision to eight characters, after
+    # the source URL in newer cargo (`chiptool v0.1.0 (https://...?rev=...#bcf538a2)`)
+    # and straight after the name in older ones.
+    if not re.search(rf"^chiptool .*#{CHIPTOOL_REV[:8]}\b", listing, re.MULTILINE):
         sys.exit(
             f"chiptool must be installed from rev {CHIPTOOL_REV[:7]} for reproducible "
             "output; run `just setup-chiptool`"

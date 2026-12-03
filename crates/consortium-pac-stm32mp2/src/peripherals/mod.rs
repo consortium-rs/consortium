@@ -5,9 +5,17 @@ pub mod fdcan;
 pub mod gpio;
 pub mod hsem;
 pub mod i2c;
+#[cfg(not(feature = "stm32mp21"))]
+pub mod i3c;
+#[cfg(feature = "stm32mp21")]
+#[path = "i3c_stm32mp21.rs"]
 pub mod i3c;
 pub mod iwdg;
 pub mod lptim;
+#[cfg(not(feature = "stm32mp21"))]
+pub mod rcc;
+#[cfg(feature = "stm32mp21")]
+#[path = "rcc_stm32mp21.rs"]
 pub mod rcc;
 pub mod spi;
 pub mod timer;

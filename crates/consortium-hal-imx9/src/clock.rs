@@ -35,27 +35,22 @@ const DIRECT_ON: u32 = 1 << 0;
 /// The CCM-relative offset of the LPCG gating peripheral singleton `name`, or
 /// `None` when this core need not (or cannot) open one.
 ///
-/// The i.MX 93 offsets are Linux's `clk-imx93.c` gate table (`ccgr_array`),
-/// covering every singleton a HAL driver or doorbell consumes. Both MU windows
-/// of one side share a gate (`mu1_b`/`mu2_b` are one LPCG under a share count),
-/// so MU1 and MU2 name the same offset. eDMA channel singletons
-/// (`DMA3_CH<n>`, `DMA4_CH<n>`) resolve to their controller's gate: `DMA3` is
-/// Linux's `edma1` at `0x4400_0000`, `DMA4` its `edma2` at `0x4200_0000`.
-/// Unlisted peripherals return `None`: add an entry here when a driver starts
-/// consuming a new one on i.MX 93.
+/// The i.MX 93 offsets are generated into the chip's singleton map
+/// (`peripherals/imx93.rs`, `LPCG`) from the chip dump's `clock` records, which
+/// `scripts/pac/annotate_chips.py` reads from MCUX's `clock_ip_name_t`; `just
+/// pac-test` checks them against Linux's `clk-imx93.c`. Both MU windows of one
+/// side share a gate, so MU1 and MU2 name the same offset. An eDMA channel
+/// singleton (`DMA3_CH<n>`, `DMA4_CH<n>`) resolves to its controller's gate.
 pub const fn lpcg(name: &str) -> Option<u32> {
     #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
     {
-        if starts_with(name, "DMA3_CH") {
-            return Some(0x8540);
-        }
-        if starts_with(name, "DMA4_CH") {
-            return Some(0x8580);
-        }
+        let name = name.as_bytes();
+        let key = gate_key_len(name);
+        let table = crate::chip::LPCG;
         let mut i = 0;
-        while i < IMX93_LPCG.len() {
-            if str_eq(IMX93_LPCG[i].0, name) {
-                return Some(IMX93_LPCG[i].1);
+        while i < table.len() {
+            if prefix_eq(table[i].0.as_bytes(), name, key) {
+                return Some(table[i].1);
             }
             i += 1;
         }
@@ -67,63 +62,6 @@ pub const fn lpcg(name: &str) -> Option<u32> {
         None
     }
 }
-
-/// i.MX 93 LPCG offsets by singleton name, from Linux's `clk-imx93.c`.
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const IMX93_LPCG: &[(&str, u32)] = &[
-    ("ADC1", 0x82c0),
-    ("WDOG1", 0x8300),
-    ("WDOG2", 0x8340),
-    ("WDOG3", 0x8380),
-    ("WDOG4", 0x83c0),
-    ("WDOG5", 0x8400),
-    ("MU1_MUA", 0x84c0),
-    ("MU2_MUA", 0x84c0),
-    ("MU1_MUB", 0x8500),
-    ("MU2_MUB", 0x8500),
-    ("GPIO1", 0x8880),
-    ("GPIO2", 0x88c0),
-    ("GPIO3", 0x8900),
-    ("GPIO4", 0x8940),
-    ("LPIT1", 0x8a00),
-    ("LPIT2", 0x8a40),
-    ("LPTMR1", 0x8a80),
-    ("LPTMR2", 0x8ac0),
-    ("TPM1", 0x8b00),
-    ("TPM2", 0x8b40),
-    ("TPM3", 0x8b80),
-    ("TPM4", 0x8bc0),
-    ("TPM5", 0x8c00),
-    ("TPM6", 0x8c40),
-    ("CAN1", 0x8c80),
-    ("CAN2", 0x8cc0),
-    ("LPUART1", 0x8d00),
-    ("LPUART2", 0x8d40),
-    ("LPUART3", 0x8d80),
-    ("LPUART4", 0x8dc0),
-    ("LPUART5", 0x8e00),
-    ("LPUART6", 0x8e40),
-    ("LPUART7", 0x8e80),
-    ("LPUART8", 0x8ec0),
-    ("LPI2C1", 0x8f00),
-    ("LPI2C2", 0x8f40),
-    ("LPI2C3", 0x8f80),
-    ("LPI2C4", 0x8fc0),
-    ("LPI2C5", 0x9000),
-    ("LPI2C6", 0x9040),
-    ("LPI2C7", 0x9080),
-    ("LPI2C8", 0x90c0),
-    ("LPSPI1", 0x9100),
-    ("LPSPI2", 0x9140),
-    ("LPSPI3", 0x9180),
-    ("LPSPI4", 0x91c0),
-    ("LPSPI5", 0x9200),
-    ("LPSPI6", 0x9240),
-    ("LPSPI7", 0x9280),
-    ("LPSPI8", 0x92c0),
-    ("I3C1", 0x9300),
-    ("I3C2", 0x9340),
-];
 
 /// Opens the LPCG at `offset` (from [`lpcg`]); `None` is a no-op.
 ///
@@ -166,33 +104,36 @@ pub fn ungate(offset: Option<u32>) {
     let _ = offset;
 }
 
-/// `const` prefix test (`str::starts_with` is not `const`).
+/// Length of the gate key in singleton `name`: all of it, less a trailing
+/// `_CH<n>` (an eDMA channel shares its controller's gate).
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const fn starts_with(s: &str, prefix: &str) -> bool {
-    let (s, prefix) = (s.as_bytes(), prefix.as_bytes());
-    if s.len() < prefix.len() {
-        return false;
+const fn gate_key_len(name: &[u8]) -> usize {
+    let mut end = name.len();
+    while end > 0 && name[end - 1].is_ascii_digit() {
+        end -= 1;
     }
-    let mut i = 0;
-    while i < prefix.len() {
-        if s[i] != prefix[i] {
-            return false;
-        }
-        i += 1;
+    if end < name.len()
+        && end >= 3
+        && name[end - 3] == b'_'
+        && name[end - 2] == b'C'
+        && name[end - 1] == b'H'
+    {
+        end - 3
+    } else {
+        name.len()
     }
-    true
 }
 
-/// `const` byte-wise string equality (`str::eq` is not `const`).
+/// Whether `entry` equals the first `len` bytes of `name` (`const`, unlike
+/// slice comparison).
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const fn str_eq(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    if a.len() != b.len() {
+const fn prefix_eq(entry: &[u8], name: &[u8], len: usize) -> bool {
+    if entry.len() != len {
         return false;
     }
     let mut i = 0;
-    while i < a.len() {
-        if a[i] != b[i] {
+    while i < len {
+        if entry[i] != name[i] {
             return false;
         }
         i += 1;
@@ -253,6 +194,8 @@ mod tests {
         assert_eq!(lpcg("LPIT"), None);
         assert_eq!(lpcg("LPIT10"), None);
         assert_eq!(lpcg("GPIO5"), None);
-        assert_eq!(lpcg("DMA3"), None);
+        // Only a numbered channel resolves through its controller.
+        assert_eq!(lpcg("DMA3_CH"), None);
+        assert_eq!(lpcg("DMA5_CH0"), None);
     }
 }

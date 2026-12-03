@@ -138,7 +138,13 @@
     {
       "name": "ADF1",
       "base_address": "0x46220000",
-      "block": "mdf/MDF"
+      "block": "mdf/MDF",
+      "irqs": [
+        {
+          "signal": "FLT",
+          "name": "ADF1_FLT"
+        }
+      ]
     },
     {
       "name": "ADF1_Filter0",
@@ -148,7 +154,17 @@
     {
       "name": "EXTI2",
       "base_address": "0x46230000",
-      "block": "exti/EXTI"
+      "block": "exti/EXTI",
+      "irqs": [
+        {
+          "signal": "L",
+          "name": "EXTI2_L"
+        },
+        {
+          "signal": "H",
+          "name": "EXTI2_H"
+        }
+      ]
     },
     {
       "name": "EXTI2_C1",
@@ -173,52 +189,128 @@
     {
       "name": "HSEM",
       "base_address": "0x46240000",
-      "block": "hsem/HSEM"
+      "block": "hsem/HSEM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "HSEM"
+        }
+      ]
     },
     {
       "name": "I2C8",
       "base_address": "0x46040000",
-      "block": "i2c/I2C"
+      "block": "i2c/I2C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "I2C8"
+        }
+      ]
     },
     {
       "name": "I3C4",
       "base_address": "0x46080000",
-      "block": "i3c/I3C"
+      "block": "i3c/I3C",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "I3C4"
+        }
+      ]
     },
     {
       "name": "IPCC2",
       "base_address": "0x46250000",
-      "block": "ipcc/IPCC"
+      "block": "ipcc/IPCC",
+      "irqs": [
+        {
+          "signal": "RX",
+          "name": "IPCC2_RX"
+        },
+        {
+          "signal": "TX",
+          "name": "IPCC2_TX"
+        }
+      ]
     },
     {
       "name": "IWDG5",
       "base_address": "0x46090000",
-      "block": "iwdg/IWDG"
+      "block": "iwdg/IWDG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "IWDG5"
+        }
+      ]
     },
     {
       "name": "LPDMA",
       "base_address": "0x46210000",
-      "block": "dma/DMA"
+      "block": "dma/DMA",
+      "irqs": [
+        {
+          "signal": "Channel0",
+          "name": "LPDMA_Channel0"
+        },
+        {
+          "signal": "Channel1",
+          "name": "LPDMA_Channel1"
+        },
+        {
+          "signal": "Channel2",
+          "name": "LPDMA_Channel2"
+        },
+        {
+          "signal": "Channel3",
+          "name": "LPDMA_Channel3"
+        }
+      ]
     },
     {
       "name": "LPTIM3",
       "base_address": "0x46050000",
-      "block": "lptim/LPTIM"
+      "block": "lptim/LPTIM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPTIM3"
+        }
+      ]
     },
     {
       "name": "LPTIM4",
       "base_address": "0x46060000",
-      "block": "lptim/LPTIM"
+      "block": "lptim/LPTIM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPTIM4"
+        }
+      ]
     },
     {
       "name": "LPTIM5",
       "base_address": "0x46070000",
-      "block": "lptim/LPTIM"
+      "block": "lptim/LPTIM",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPTIM5"
+        }
+      ]
     },
     {
       "name": "LPUART1",
       "base_address": "0x46030000",
-      "block": "usart/USART"
+      "block": "usart/USART",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPUART1"
+        }
+      ]
     },
     {
       "name": "PWR",
@@ -238,17 +330,35 @@
     {
       "name": "SPI8",
       "base_address": "0x46020000",
-      "block": "spi/SPI"
+      "block": "spi/SPI",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "SPI8"
+        }
+      ]
     },
     {
       "name": "TAMP",
       "base_address": "0x46010000",
-      "block": "tamp/TAMP"
+      "block": "tamp/TAMP",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "TAMP"
+        }
+      ]
     },
     {
       "name": "WWDG2",
       "base_address": "0x460a0000",
-      "block": "wwdg/WWDG"
+      "block": "wwdg/WWDG",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "WWDG2"
+        }
+      ]
     }
   ]
 }

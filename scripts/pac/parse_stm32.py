@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Parse STM32MP CMSIS headers into chiptool IR YAML and chip JSON."""
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -29,6 +28,19 @@ FAMILY_REPRESENTATIVES = {
     "stm32mp25_cm33": "stm32mp257fxx_cm33.h",
     "stm32mp25_cm0p": "stm32mp257fxx_cm0.h",
 }
+
+#: The family whose register layouts are written as `<block>_v1.yaml`. It
+#: declares every block the others do.
+REFERENCE_FAMILY = "stm32mp25_cm33"
+
+#: Families that share the reference die. STM32MP23 is the MP25 die with
+#: instances fused off (RM0457 covers both), and the CM0+ sees the same
+#: peripherals; their headers may only omit what the reference declares.
+SUBSET_FAMILIES = {"stm32mp23_cm33", "stm32mp25_cm0p"}
+
+#: Families on a die of their own (STM32MP21, RM0506), mapped to the suffix of
+#: the IR files written for each block whose layout differs from the reference.
+OWN_FAMILIES = {"stm32mp21_cm33": "stm32mp21"}
 
 # A few CMSIS structs glue their qualifier straight onto `TypeDef` instead of
 # using the usual `_TypeDef` suffix (e.g. `FDCAN_GlobalTypeDef`,
@@ -540,26 +552,21 @@ class STM32HeaderParser:
                 if fieldset_name in self.fieldsets:
                     item["fieldset"] = fieldset_name
 
-    def emit_outputs(self):
-        """Write YAML and JSON files."""
-        # Write register YAMLs
+    def block_layouts(self) -> dict[str, dict[str, Any]]:
+        """Each register block as its IR document: the block plus its fieldsets."""
+        layouts = {}
         for block_name, block_data in self.blocks.items():
-            yaml_path = (
-                OUTPUT_DIR / "peri" / "stm32mp" / f"{block_name.lower()}_v1.yaml"
-            )
             data = {f"block/{block_name}": block_data}
-
-            # Add corresponding fieldsets
             for item in block_data.get("items", []):
                 if "fieldset" in item:
                     fs_name = item["fieldset"]
                     if fs_name in self.fieldsets:
                         data[f"fieldset/{fs_name}"] = self.fieldsets[fs_name]
+            layouts[block_name.lower()] = data
+        return layouts
 
-            write_yaml(data, yaml_path)
-            print(f"Wrote {yaml_path}")
-
-        # Write chip JSON
+    def emit_chip(self):
+        """Write the chip JSON. Register IR is written by `emit_blocks`."""
         chip_name = f"{self.family_prefix}_{self.chip_variant}_{self.core}"
         chip_json = {
             "name": chip_name,
@@ -583,38 +590,110 @@ class STM32HeaderParser:
         self.parse_bitfield_macros()
         self.parse_base_addresses_and_instances()
         self.link_blocks_to_fieldsets()
-        self.emit_outputs()
+        self.emit_chip()
+
+
+def drop_descriptions(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: drop_descriptions(item)
+            for key, item in value.items()
+            if key != "description"
+        }
+    if isinstance(value, list):
+        return [drop_descriptions(item) for item in value]
+    return value
+
+
+def _named(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {item["name"]: item for item in items}
+
+
+def is_layout_subset(layout: dict[str, Any], reference: dict[str, Any]) -> bool:
+    """Whether every register, field and enum in `layout` is in `reference`, unchanged.
+
+    The reference may carry more (registers for instances this part does not
+    bond out), but nothing the part declares may sit elsewhere or differ.
+    """
+    for key, value in layout.items():
+        ref = reference.get(key)
+        if ref is None:
+            return False
+        for list_key in ("items", "fields", "variants"):
+            if list_key in value:
+                ref_items = _named(ref.get(list_key, []))
+                if any(
+                    ref_items.get(n) != i for n, i in _named(value[list_key]).items()
+                ):
+                    return False
+        rest = {
+            k: v for k, v in value.items() if k not in ("items", "fields", "variants")
+        }
+        ref_rest = {
+            k: v for k, v in ref.items() if k not in ("items", "fields", "variants")
+        }
+        if rest != ref_rest:
+            return False
+    return True
+
+
+def emit_blocks(layouts: dict[str, dict[str, dict[str, Any]]]) -> None:
+    """Write one IR file per block layout, `_v1` from `REFERENCE_FAMILY`.
+
+    Families in `SUBSET_FAMILIES` must declare a subset of the reference: the
+    same die, whose header omits what the part does not bond out. They reuse
+    `_v1`. Every block of a family in `OWN_FAMILIES` whose layout differs from
+    the reference (descriptions ignored) is written as `<block>_<family>.yaml`;
+    an identical one reuses `_v1`. Anything else fails the run.
+    """
+    peri = OUTPUT_DIR / "peri" / "stm32mp"
+    reference = layouts[REFERENCE_FAMILY]
+    for block, data in sorted(reference.items()):
+        path = peri / f"{block}_v1.yaml"
+        write_yaml(data, path)
+        print(f"Wrote {path}")
+
+    errors = []
+    for family, blocks in layouts.items():
+        if family == REFERENCE_FAMILY:
+            continue
+        for block, data in sorted(blocks.items()):
+            ref = reference.get(block)
+            if ref is None:
+                errors.append(f"{family}: block {block} is not in {REFERENCE_FAMILY}")
+                continue
+            layout, ref_layout = drop_descriptions(data), drop_descriptions(ref)
+            if layout == ref_layout:
+                continue
+            if family in SUBSET_FAMILIES and is_layout_subset(layout, ref_layout):
+                continue
+            if family in OWN_FAMILIES:
+                path = peri / f"{block}_{OWN_FAMILIES[family]}.yaml"
+                write_yaml(data, path)
+                print(f"Wrote {path}")
+                continue
+            how = (
+                "beyond omissions" if family in SUBSET_FAMILIES else "and has no own IR"
+            )
+            errors.append(
+                f"{family}: block {block} differs from {REFERENCE_FAMILY} {how}"
+            )
+    if errors:
+        sys.exit("\n".join(errors))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Parse STM32MP CMSIS headers")
-    parser.add_argument(
-        "--family", choices=list(FAMILY_REPRESENTATIVES.keys()), help="Family to parse"
-    )
-    parser.add_argument("--all", action="store_true", help="Parse all families")
-    args = parser.parse_args()
-
-    families_to_parse = (
-        FAMILY_REPRESENTATIVES.keys()
-        if args.all
-        else ([args.family] if args.family else [])
-    )
-
-    if not families_to_parse:
-        print("Error: specify --family or --all")
-        sys.exit(1)
-
-    for family in families_to_parse:
-        header_file = FAMILY_REPRESENTATIVES[family]
+    layouts = {}
+    for family, header_file in FAMILY_REPRESENTATIVES.items():
         header_path = DATA_DIR / family / header_file
-
         if not header_path.exists():
-            print(f"Warning: {header_path} not found")
-            continue
+            sys.exit(f"{header_path} not found; run `just pac-prepare`")
 
         print(f"Parsing {family}...")
         p = STM32HeaderParser(header_path)
         p.parse()
+        layouts[family] = p.block_layouts()
+    emit_blocks(layouts)
 
 
 if __name__ == "__main__":

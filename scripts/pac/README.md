@@ -11,13 +11,15 @@ submodules, and `just pac-verify` fails when it is not. The pipeline, in order:
 1. Apply vendor-header patches (`patches/<submodule>/*.diff`), stage the headers into
    `./data` (`prepare.sh`), and revert the patches.
 2. Rewrite `crates/consortium-data/database/{chip,peri}/` from scratch with
-   `parse_stm32.py --all` and `parse_nxp.py --all`.
+   `parse_stm32.py` and `parse_nxp.py --all`.
 3. Apply IR corrections (`patches/ir/*.diff`), before anything reads the chip dumps.
-4. Rewrite `crates/consortium-data/database/signal/` with `parse_signals_stm32.py --all`
+4. `annotate_chips.py` adds each peripheral's interrupt lines and clock gate to the
+   corrected chip dumps.
+5. Rewrite `crates/consortium-data/database/signal/` with `parse_signals_stm32.py --all`
    and `parse_signals_nxp.py --all`, which match signals against the corrected dumps.
-5. `gen_interrupts.py` and `gen_peripherals.py` write the PAC interrupt tables and the
+6. `gen_interrupts.py` and `gen_peripherals.py` write the PAC interrupt tables and the
    HAL singleton maps; `gen_blocks.py` runs the pinned chiptool over the `BLOCKS` map.
-6. Format the Rust (`rustfmt`), apply corrections to it (`patches/generated/*.diff`),
+7. Format the Rust (`rustfmt`), apply corrections to it (`patches/generated/*.diff`),
    and format the IR with `vp fmt`.
 
 Correct the parsers where you can. Where you cannot — a register the header omits, an
@@ -37,9 +39,16 @@ Parses STM32MP2 CMSIS headers (monolithic format).
 **Usage:**
 
 ```bash
-python scripts/parse_stm32.py --family stm32mp21_cm33   # Parse one family
-python scripts/parse_stm32.py --all                     # Parse all families
+uv run --with pyyaml python scripts/pac/parse_stm32.py   # Parse every family
 ```
+
+It parses every family at once because the register IR is written per layout,
+not per family. MP25's CM33 header is the reference and writes `<block>_v1.yaml`.
+MP23 and the CM0+ (the same die) may only omit registers and fields from it;
+anything else fails the run. Each MP21 block whose layout differs, ignoring
+descriptions, is written as `<block>_stm32mp21.yaml`. The generated ones are
+listed in `gen_blocks.BLOCKS` as `<block>_stm32mp21` and mounted under the shared
+module name behind the PAC's `stm32mp21` feature.
 
 **Supported families:**
 
@@ -116,6 +125,36 @@ with a vendor patch (see `patches/STM32CubeMP2/0002-*` and
 `patches/mcux-devices-imx/0002-*`). `STM32_open_pin_data` is ST's BSD-3-Clause export of
 the CubeMX pin database, pinned to the `STM32CubeMX-DB.*` tag it was cut from.
 
+### `annotate_chips.py`
+
+Adds two optional keys to every peripheral of every chip dump, in place:
+
+- `irqs`: each NVIC line of that core the peripheral raises, as `{signal, name}`, where
+  `signal` is the rest of the line's name after the peripheral's (`FDCAN1_IT1` → `IT1`,
+  `DMA4_0_1` → `0_1`, `null` for a line named after the peripheral alone). Lines are
+  matched by exact name, then by the longest `<peripheral>_` prefix, then by the
+  family's `IrqTable` (aliases such as `FDCAN_CAL` → `FDCAN_CCU`, patterns such as
+  `MU<n>_<A|B>` → `MU<n>_MU<A|B>`). Lines no peripheral of the map owns (core, debug,
+  power, interconnect) are listed in the table as `unowned`. **A line that is neither
+  stops the run**, so new vendor data is never dropped silently. Settle an alias from
+  the vendor header's IRQ comment, not from the name alone.
+- `clock`: the gate this core opens for the peripheral, by `kind`:
+
+  | Kind   | Family      | Source                                              | Fields                                               |
+  | ------ | ----------- | --------------------------------------------------- | ---------------------------------------------------- |
+  | `rcc`  | STM32MP2    | each die's own CMSIS header (`RCC_TypeDef`, `_Pos`) | `register`, `offset`, `enable`, `reset`, `lp_enable` |
+  | `lpcg` | i.MX 93     | MCUX `fsl_clock.h` (`clock_ip_name_t`)              | `index`, `offset` (`0x8000 + index * 0x40`)          |
+  | `scmi` | i.MX 95/952 | imx-sm `devices/<SoC>/drivers/fsl_clock.h`          | `id` (`CLOCK_ROOT_<X> + CLOCK_NUM_SRC`)              |
+
+  Every record carries `shared`: whether another peripheral of the same map uses the
+  gate (STM32MP2 `ADC12`, `FDCAN`, HPDMA channels; i.MX 93's MU windows). A core whose
+  map lacks the gate controller (the STM32MP25 CM0+ has no RCC) gets none. On
+  i.MX 95/952 only peripherals with a clock root of their own get one; GPIO, LPIT,
+  TPM1/3, WDOG, eDMA and MU run from bus roots.
+
+The RCC layout is read per die because it differs: MP21 gates ADC1/ADC2 separately and
+moves some registers relative to MP25.
+
 ### `test_output.py`
 
 Checks every generated file (`just pac-test`, and CI's PAC job). For the signal
@@ -126,6 +165,16 @@ addresses well-formed, the input-select pair set together, pad packages declared
 `null` when the family lists none), one request number per DMA controller, and every
 non-null `peripheral`/`signal` an exact split of `function` against that family's chip
 dumps. Functions no dump names are reported per family, not failed.
+
+For the chip dumps it checks `annotate_chips.py`'s output: every listed line exists and
+appears once per peripheral, every unlisted line is one the `IrqTable` marks unowned,
+clock records have their family's kind, every HAL-driven instance has a gate where the
+core reaches the gate controller, and the i.MX 93 LPCG offsets match Linux's
+`clk-imx93.c` (an independent source).
+
+For the PAC crates it checks that every generated block with a per-die IR file
+(`_mimx952`, `_stm32mp21`) has that die's module in `gen_blocks.BLOCKS` and is
+mounted under the shared name in `peripherals/mod.rs`.
 
 ### `check_cubemx.py`
 
@@ -199,11 +248,18 @@ Chip metadata with IRQs and peripheral mappings:
     { "name": "CAN1", "value": 8, "description": "CAN1 interrupt" }
   ],
   "peripherals": [
-    { "name": "LPUART1", "base_address": "0x44380000", "block": "lpuart/LPUART" },
-    { "name": "LPI2C1", "base_address": "0x44340000", "block": "lpi2c/LPI2C" }
+    {
+      "name": "LPUART1",
+      "base_address": "0x44380000",
+      "block": "lpuart/LPUART",
+      "irqs": [{ "signal": null, "name": "LPUART1" }],
+      "clock": { "kind": "lpcg", "index": 52, "offset": 36096, "shared": false }
+    }
   ]
 }
 ```
+
+`irqs` and `clock` are added by `annotate_chips.py`.
 
 ## Statistics
 
@@ -229,7 +285,7 @@ Chip metadata with IRQs and peripheral mappings:
 ## Requirements
 
 - Python 3.14+ (matches the workspace `pyproject.toml` `requires-python`; run via
-  `uv run --with pyyaml python scripts/pac/parse_stm32.py --all`)
+  `uv run --with pyyaml python scripts/pac/parse_stm32.py`)
 - PyYAML
 - Standard library: re, json, pathlib
 

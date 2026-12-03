@@ -8,6 +8,9 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
+from annotate_chips import IRQ_TABLES, attribute, family_of
+from gen_blocks import BLOCKS
+from gen_peripherals import TARGETS
 from signal_db import (
     DMA_KEYS,
     MUX_KINDS,
@@ -34,6 +37,12 @@ DMA_IMPL = re.compile(
     r"dma_trait_impl!\((?P<trait>\w+::\w+), (?P<peri>\w+)(?: ?\[(?P<marker>[\w:]+)\])?, "
     r"(?P<controller>\w+)(?:, (?P<channel>\w+))?, (?P<request>\d+)\);"
 )
+# PAC crate -> the die whose blocks get IR of their own where their layout
+# differs, mounted under the shared module name behind the same-named feature.
+PER_DIE_SUFFIX = {
+    "consortium-pac-imx9": "mimx952",
+    "consortium-pac-stm32mp2": "stm32mp21",
+}
 DMA_CONTROLLERS = {"Dma3": "DMA3", "Dma4": "DMA4", "Dma5": "DMA5", "Hpdma": "HPDMA"}
 
 
@@ -286,6 +295,7 @@ def test_chip_jsons():
             continue
 
         issues = check_chip_json(data)
+        issues.extend(check_annotations(json_file.stem, data))
 
         if issues:
             print(f"⚠️  {rel_path}:")
@@ -298,10 +308,117 @@ def test_chip_jsons():
             # Check IRQ count
             irq_count = len(data.get("irqs", []))
             periph_count = len(data.get("peripherals", []))
-            print(f"✓ {rel_path}: {irq_count} IRQs, {periph_count} peripherals")
+            owned = {
+                line["name"] for p in data["peripherals"] for line in p.get("irqs", [])
+            }
+            gates = sum("clock" in p for p in data["peripherals"])
+            print(
+                f"✓ {rel_path}: {irq_count} IRQs ({len(owned)} attributed), "
+                f"{periph_count} peripherals ({gates} gated)"
+            )
             passed += 1
 
     return passed, failed
+
+
+# Linux `drivers/clk/imx/clk-imx93.c` (`ccgr_array`): the LPCG offsets the
+# i.MX 93 HAL used before they were generated from MCUX `fsl_clock.h`. An
+# independent source, so a parsing slip in either shows up here.
+IMX93_LPCG_LINUX = {
+    "ADC1": 0x82C0,
+    "WDOG1": 0x8300,
+    "WDOG2": 0x8340,
+    "WDOG3": 0x8380,
+    "WDOG4": 0x83C0,
+    "WDOG5": 0x8400,
+    "MU1_MUA": 0x84C0,
+    "MU2_MUA": 0x84C0,
+    "MU1_MUB": 0x8500,
+    "MU2_MUB": 0x8500,
+    "DMA3": 0x8540,
+    "DMA4": 0x8580,
+    "GPIO1": 0x8880,
+    "GPIO2": 0x88C0,
+    "GPIO3": 0x8900,
+    "GPIO4": 0x8940,
+    "LPIT1": 0x8A00,
+    "LPIT2": 0x8A40,
+    "LPTMR1": 0x8A80,
+    "LPTMR2": 0x8AC0,
+    **{f"TPM{n}": 0x8B00 + 0x40 * (n - 1) for n in range(1, 7)},
+    "CAN1": 0x8C80,
+    "CAN2": 0x8CC0,
+    **{f"LPUART{n}": 0x8D00 + 0x40 * (n - 1) for n in range(1, 9)},
+    **{f"LPI2C{n}": 0x8F00 + 0x40 * (n - 1) for n in range(1, 9)},
+    **{f"LPSPI{n}": 0x9100 + 0x40 * (n - 1) for n in range(1, 9)},
+    "I3C1": 0x9300,
+    "I3C2": 0x9340,
+}
+
+#: Clock record kind per chip-dump family prefix.
+CLOCK_KINDS = {"stm32mp2": "rcc", "mimx93": "lpcg", "mimx95": "scmi"}
+
+
+def driven_kinds(stem: str) -> set[str]:
+    """Block kinds the HAL binds an `impl_*!` driver to on this chip."""
+    for target in TARGETS:
+        if target.chip == stem:
+            return {kind for binding in target.bindings for kind in binding.blocks}
+    return set()
+
+
+def check_annotations(stem: str, data: dict) -> list[str]:
+    """Check the `irqs` and `clock` keys `annotate_chips.py` adds."""
+    issues = []
+    table = IRQ_TABLES[family_of(stem)]
+    lines = {irq["name"] for irq in data["irqs"]}
+    names = {p["name"].upper(): p["name"] for p in data["peripherals"]}
+    owned = set()
+    for periph in data["peripherals"]:
+        seen = Counter(line["name"] for line in periph.get("irqs", []))
+        for line, count in seen.items():
+            if line not in lines:
+                issues.append(f"  {periph['name']}: unknown interrupt {line}")
+            if count > 1:
+                issues.append(f"  {periph['name']}: lists {line} {count} times")
+        owned.update(seen)
+    for line in sorted(lines - owned):
+        if attribute(line, names, table) is None:
+            issues.append(f"  {line}: neither attributed nor marked unowned")
+
+    kind = next(v for k, v in CLOCK_KINDS.items() if stem.startswith(k))
+    # A core without the gate controller in its map opens no gate itself.
+    gated = {"rcc": "RCC", "lpcg": "CCM_CTRL"}.get(kind)
+    reaches = gated is None or gated.upper() in names
+    driven = driven_kinds(stem)
+    for periph in data["peripherals"]:
+        clock = periph.get("clock")
+        if clock is None:
+            # SM-owned i.MX 95/952 instances on a bus root have no clock of
+            # their own to request.
+            if reaches and kind != "scmi" and periph["block"].split("/")[0] in driven:
+                issues.append(f"  {periph['name']}: driven but has no clock gate")
+            continue
+        if not reaches:
+            issues.append(f"  {periph['name']}: clock gate on a core without {gated}")
+        if clock["kind"] != kind:
+            issues.append(
+                f"  {periph['name']}: clock kind {clock['kind']}, want {kind}"
+            )
+        if kind == "rcc" and (clock["offset"] % 4 or clock["enable"] is None):
+            issues.append(f"  {periph['name']}: malformed RCC gate {clock}")
+        if kind == "lpcg" and clock["offset"] != 0x8000 + 0x40 * clock["index"]:
+            issues.append(f"  {periph['name']}: LPCG offset disagrees with its index")
+
+    if stem == "mimx93_cm33":
+        gates = {
+            p["name"]: p["clock"]["offset"] for p in data["peripherals"] if "clock" in p
+        }
+        for name, offset in IMX93_LPCG_LINUX.items():
+            if gates.get(name) != offset:
+                got = f"{gates[name]:#x}" if name in gates else "none"
+                issues.append(f"  {name}: LPCG {got}, Linux clk-imx93.c {offset:#x}")
+    return issues
 
 
 REGISTER = re.compile(r"0x[0-9a-f]{8}")
@@ -548,6 +665,44 @@ def test_dma_impls():
     return passed, failed
 
 
+def test_per_die_modules():
+    """Every generated block with a per-die IR file is generated and mounted for that die."""
+    print("\n" + "=" * 70)
+    print("Testing Per-Die PAC Modules")
+    print("=" * 70)
+
+    passed = failed = 0
+    for (crate, module), source in sorted(BLOCKS.items()):
+        suffix = PER_DIE_SUFFIX[crate]
+        if module.endswith(f"_{suffix}"):
+            continue
+        stem = Path(source).name.rsplit("_", 1)[0]
+        die_ir = Path(source).parent / f"{stem}_{suffix}.yaml"
+        if not (OUTPUT_DIR / "peri" / die_ir).exists():
+            continue
+        issues = []
+        die_module = f"{module}_{suffix}"
+        if BLOCKS.get((crate, die_module)) != str(die_ir):
+            issues.append(
+                f"gen_blocks.BLOCKS lacks ({crate!r}, {die_module!r}): {die_ir}"
+            )
+        mod_rs = (
+            REPO / "crates" / crate / "src" / "peripherals" / "mod.rs"
+        ).read_text()
+        mount = f'#[cfg(feature = "{suffix}")]\n#[path = "{die_module}.rs"]\npub mod {module};'
+        if mount not in mod_rs:
+            issues.append(
+                f"peripherals/mod.rs does not mount {die_module}.rs as {module}"
+            )
+        if issues:
+            print(f"❌ {crate}::{module}: " + "; ".join(issues))
+            failed += 1
+        else:
+            print(f"✓ {crate}::{module} has its {suffix} layout")
+            passed += 1
+    return passed, failed
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -558,9 +713,10 @@ def main():
     json_passed, json_failed = test_chip_jsons()
     signal_passed, signal_failed = test_signal_dbs()
     dma_passed, dma_failed = test_dma_impls()
+    die_passed, die_failed = test_per_die_modules()
 
-    total_passed = yaml_passed + json_passed + signal_passed + dma_passed
-    total_failed = yaml_failed + json_failed + signal_failed + dma_failed
+    total_passed = yaml_passed + json_passed + signal_passed + dma_passed + die_passed
+    total_failed = yaml_failed + json_failed + signal_failed + dma_failed + die_failed
 
     print("\n" + "=" * 70)
     print("Summary")
@@ -569,6 +725,7 @@ def main():
     print(f"Chip JSONs:    {json_passed} passed, {json_failed} failed")
     print(f"Signal DBs:    {signal_passed} passed, {signal_failed} failed")
     print(f"DMA impls:     {dma_passed} passed, {dma_failed} failed")
+    print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 
     if total_failed == 0:

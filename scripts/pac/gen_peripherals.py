@@ -10,6 +10,8 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
   * one `impl_<driver>!` invocation per driver-supported instance, binding that
     singleton to its MMIO base and NVIC line. Each driver module defines the
     macro, so the generated file carries data only -- never driver logic.
+  * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
+    CCM clock-gate offset, from the dump's `clock` records.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
     peripheral raises, read from `database/signal/<family>.json`. It implements
     the driver module's request trait (`uart::TxDma<T>`, `timer::Dma<T, C>`, ...)
@@ -479,6 +481,24 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.append("mod " + binding.macro.split("::")[1] + "_bindings {")
         out.extend(f"    {line}" for line in lines)
         out.append("}")
+        out.append("")
+
+    # i.MX 93 LPCG offsets, read by `clock::lpcg` for every driver and doorbell
+    # that opens its own gate. Synthesized eDMA channels resolve through their
+    # controller's entry there, so only dump peripherals are listed.
+    gates = [
+        (p["name"], p["clock"]["offset"])
+        for p in peripherals
+        if p.get("clock", {}).get("kind") == "lpcg"
+    ]
+    if gates:
+        out.append(
+            "/// CCM-relative LPCG offset by singleton name, from the chip dump's"
+        )
+        out.append("/// `clock` records (MCUX `clock_ip_name_t`).")
+        out.append("pub(crate) const LPCG: &[(&str, u32)] = &[")
+        out.extend(f'    ("{n}", {o:#06x}),' for n, o in gates)
+        out.append("];")
         out.append("")
 
     if target.dma is not None and signals is not None:

@@ -56,3 +56,11 @@ cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_iomuxc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_edma_soc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_iomuxc.h ./data/signal/mimx952/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_edma_soc.h ./data/signal/mimx952/
+
+# Clock-gate sources for `annotate_chips.py`: MCUX's LPCG table on i.MX 93, and
+# the System Manager's clock roots on i.MX 95/952. STM32MP2 reads each die's
+# RCC from the CMSIS header staged above.
+mkdir -p ./data/clock/mimx93 ./data/clock/mimx95 ./data/clock/mimx952
+cp "$MCUX"/i.MX93/MIMX9352/drivers/fsl_clock.h ./data/clock/mimx93/
+cp ./submodules/imx-sm/devices/MIMX95/drivers/fsl_clock.h ./data/clock/mimx95/
+cp ./submodules/imx-sm/devices/MIMX952/drivers/fsl_clock.h ./data/clock/mimx952/

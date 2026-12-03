@@ -41,6 +41,11 @@
 //! separate chip for MP23; `consortium-hal-stm32mp2`'s `stm32mp23x` and `stm32mp25x`
 //! features both forward to `stm32mp257` here.
 //!
+//! STM32MP21 is a different die. Where one of its register blocks differs from
+//! MP25's (`rcc` and `i3c` among the generated modules), `stm32mp21` mounts its
+//! own layout under the shared module name, so `peripherals::rcc` always
+//! describes the selected die.
+//!
 //! `rt` should be enabled by the *application*, since it is what owns the vector table.
 
 // Generated register code carries a single SAFETY contract per accessor and is
