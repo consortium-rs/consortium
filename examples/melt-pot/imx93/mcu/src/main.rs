@@ -152,7 +152,6 @@ fn park() -> ! {
 include!("consortium.gen.rs");
 
 mod hil;
-mod hwchk7;
 mod secure;
 
 #[consortium_runtime_mcu::main]
@@ -162,21 +161,6 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     // SAFETY: aligned write to the debug ring's header before the logger exists.
     unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0004) };
     let (_p, c) = init(Config::default());
-    // P6.3 prototype: the secure stage (src/secure.s) handed over to this code.
-    // From non-secure state the SCB's non-secure alias reads as zero.
-    // SAFETY: aligned 32-bit reads of System Control Space registers; no side effects.
-    let (cpuid, cpuid_ns) = unsafe {
-        (
-            core::ptr::read_volatile(0xE000_ED00 as *const u32),
-            core::ptr::read_volatile(0xE002_ED00 as *const u32),
-        )
-    };
-    defmt::info!(
-        "HWCHK6 SCB.CPUID={=u32:#x} SCB_NS.CPUID={=u32:#x}",
-        cpuid,
-        cpuid_ns
-    );
-    hwchk7::run();
     hil::launched();
     spawner.spawn(hil::monitor().unwrap());
 

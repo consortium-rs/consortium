@@ -32,10 +32,11 @@ remoteproc and NXP's TF-A, as before.
 3. **Survive suspend.** TF-A rewrites `TRDC_N` (OCRAM) and `TRDC_W` when NICMIX or
    WAKEUPMIX powers back up, which would take OCRAM back from a running non-secure
    firmware. Needs TF-A's table, or shared memory moved to system TCM (`TRDC_A`).
-4. **Strip the diagnostics.** The breadcrumbs, probes, `HWCHK6`, `HWCHK7` (with its
-   IOMUXC grant and BusFault handler) and the `pre_init`
-   marker are bring-up aids; the generated stage keeps only the grants, SAU, core
-   settings and the handover.
+4. **Strip the diagnostics.** The `HWCHK6` and `HWCHK7` checks were removed from the
+   firmware on 2026-12-03 (HWCHK7's probe, stage ops and copy loop are in commit
+   `9ca2671` if it needs re-running). The stage's breadcrumbs and probes, the
+   firmware's HardFault breadcrumb and the `pre_init` marker remain as bring-up aids;
+   the generated stage keeps only the grants, SAU, core settings and the handover.
 5. **Cover the `csti` change.** `objcopy_firmware` now leaves `.vector_table` unrenamed
    when the firmware already links the boot-vector section (Step 1); it has no test of
    its own yet.
