@@ -63,10 +63,10 @@
 //! `64m..64m + 63`, the two words below `WORDS - 2m`.
 //!
 //! An FRDM-i.MX95 confirmed this model on all 10 outputs by forcing inputs
-//! through `SET` (December 3, 2026). Which input a given source drives is the
-//! chip dump's `source - 240`, and that is wrong for at least MSGINTR1/2:
-//! sources 246/247 assert inputs 12/13 on that board, not 6/7. Until the rule
-//! is measured, a generated [`Steered`] may name the wrong input.
+//! through `SET` (December 3, 2026). Source `n` (240 and up in the chip dump)
+//! is input `n - 234`, not `n - 240`: MU7_A (244), MSGINTR1 (246) and MSGINTR2
+//! (247) asserted inputs 10, 12 and 13 on that board. The generated
+//! [`Steered`] values use that rule; i.MX 952 is assumed to number alike.
 //!
 //! # Ownership
 //!

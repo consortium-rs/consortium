@@ -183,14 +183,34 @@ HWCHK-IRQ scan end
   247 and asserts **input 13**. The generator's `source - 240` puts them on inputs 6 and
   7, so the step-3 failure was the numbering, not the hardware.
 - **Two adjacent points do not give the rule.** `source - 234` fits both, but so does any
-  mapping that just moves these two. A source elsewhere in the range is needed before
-  the generator changes. Sources 240–245 are the MU sides (MU4_A/B, MU5_B, MU6_B, MU7_A,
-  MU8_A), and MU7_A is the side the CM7 rings for the IPC doorbell.
+  mapping that just moves these two. Sources 240–245 are the MU sides (MU4_A/B, MU5_B,
+  MU6_B, MU7_A, MU8_A), and MU7_A is the side the CM7 rings for the IPC doorbell, so it
+  was measured next ([below](#mu7_a-and-the-rule)).
 - **The M7's block needs no channel enable.** Offset 0, Linux's `CHANCTRL`, reads 0, yet
   forced inputs reached their vectors in step 2 and real sources set their status bits
   here. The check never had to set it.
 - The firmware MSGINTR2 probe did not fault, so `mx95frdmrpmsg.cfg` grants the M7 that
   block as well.
+
+### MU7_A and the Rule
+
+A third i.MX 95 run left every input unmasked after the scan. Right after each of the
+first five sensor sends, which ring MU7 side A (source 244), it read the status words
+64 times and logged every asserted input (`ring` in
+[the HIL procedure](../dev/hil/index.md#irq-check-p27)). MU7_A stays asserted only
+until Linux's doorbell service masks it, so a send can come back with nothing seen.
+
+```text
+HWCHK-IRQ ring seq=0 asserted input=10 out=0
+HWCHK-IRQ ring seq=0 done asserted=1
+```
+
+MU7*A asserts **input 10**. `source - 240` gives 4; `source - 234` gives 10, as it does
+for MSGINTR1/2 (12, 13). Three sources across the range agree, so the rule is: source
+\_n* (240 and up) is input `n - 234`. Inputs 0–5 have no MCUX number. The generator and
+`consortium-data` now use base 234, with 240 still the first steered number. Every
+generated `Line::Steered` on i.MX 95 moved six inputs up (EDMA5_3_CH0 is now input 128
+on output 2, line 226). i.MX 952 is assumed to number alike; it has not been measured.
 
 ## i.MX 93 and STM32MP25: DMA Interrupt Lines (P2.7)
 
@@ -213,7 +233,7 @@ clear its flags late in the handler.
 - The generated direct lines are right on all three boards: i.MX 93 eDMA3 (118),
   i.MX 95 eDMA2 (129) and STM32MP25 HPDMA3 (65).
 - IRQSTEER's register model is right on all 10 i.MX 95 outputs.
-- Which input a steered source drives is **wrong in the generated data** for MSGINTR1/2
-  (inputs 12/13, not 6/7), and unknown for the rest until a second, distant source is
-  measured. Until then every generated `Line::Steered` on i.MX 95/952 is suspect.
-  `consortium-cfg` already refuses steered lines, so no generated bring-up uses one.
+- Steered source _n_ is input `n - 234`, measured with MU7_A (10), MSGINTR1 (12) and
+  MSGINTR2 (13). The generated data used `n - 240` and was six inputs low; it is now
+  regenerated with the measured rule. `consortium-cfg` still refuses steered lines until
+  P2.8 generates IRQSTEER vectors.

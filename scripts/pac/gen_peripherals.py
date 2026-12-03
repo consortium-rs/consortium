@@ -115,14 +115,18 @@ class DmaTable:
 class Steer:
     """How a core's IRQSTEER combiner numbers its steered sources.
 
-    MCUX numbers a steered source `base + input`, past the core's last NVIC
-    line, and the IRQSTEER peripheral's own dump lines are its outputs. Each
-    output serves 64 inputs: Linux's `irq-imx-irqsteer.c` sizes one output per
-    64 interrupts for the same IP. That source `base` is input 0 is inferred
-    from the numbering and checked on hardware (FRDM-i.MX95, P2.7).
+    MCUX numbers the sources past the core's last NVIC line (`first` on) from
+    the same counter as its NVIC lines, and the IRQSTEER peripheral's own dump
+    lines are its outputs. Source `n` is input `n - base`. `base` is not
+    `first`: on the FRDM-i.MX95 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247)
+    assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (P2.7,
+    December 3, 2026). Each output serves 64 inputs: Linux's
+    `irq-imx-irqsteer.c` sizes one output per 64 interrupts for the same IP.
     """
 
-    #: First steered source number.
+    #: First source number that is steered rather than an NVIC line.
+    first: int
+    #: Source number of input 0.
     base: int
     #: Inputs per IRQSTEER output.
     per_output: int = 64
@@ -367,7 +371,7 @@ TARGETS = (
         IMX9_BINDINGS,
         "mimx95",
         IMX95_DMA,
-        Steer(base=240),
+        Steer(first=240, base=234),
     ),
     Target(
         "mimx93_cm33",
@@ -385,7 +389,8 @@ TARGETS = (
         IMX9_BINDINGS,
         "mimx952",
         IMX95_DMA,
-        Steer(base=240),
+        # Measured on i.MX 95 only; i.MX 952 is assumed to number them alike.
+        Steer(first=240, base=234),
     ),
     Target(
         "stm32mp25_cm33",
@@ -442,7 +447,7 @@ class Lines:
     def render(self, name: str) -> str:
         """The `Line` expression for interrupt `name`."""
         number = self.numbers[name]
-        if self.steer is None or number < self.steer.base:
+        if self.steer is None or number < self.steer.first:
             return f"Line::Nvic({number})"
         source = number - self.steer.base
         output = source // self.steer.per_output

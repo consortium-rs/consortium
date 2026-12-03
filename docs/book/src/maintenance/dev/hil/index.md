@@ -93,13 +93,16 @@ logs `HWCHK-IRQ` lines:
   group through `CHn_SET`. Passes per step if only that output's vector (lines 224–233)
   ran, once, and `irqsteer::pending` named only the forced input. Expect
   `steer done 20/20`.
-- **msgintr (i.MX 95):** writes MSGINTR1's `MSIIR` and expects it on input 6 of output 0
-  (source 246 under the generator's `source - 240` numbering). `left` is `MSIR0` after the
+- **msgintr (i.MX 95):** writes MSGINTR1's `MSIIR` and expects it on input 12 of output 0
+  (source 246 under the measured `source - 234` numbering). `left` is `MSIR0` after the
   step: non-zero means the message landed but no handler read it.
 - **scan (i.MX 95):** with every input unmasked and the output lines off, writes each MSI
   channel of MSGINTR1 and MSGINTR2 and logs `rose input=… source=…` for every input whose
   status rose. If nothing rises and offset 0 (Linux's `CHANCTRL`) reads 0, it sets bit 0
-  and scans MSGINTR1 once more.
+  and scans MSGINTR1 once more. `source=` is `input + 234`.
+- **ring (i.MX 95):** the masks stay open, and after each of the first five sensor sends
+  the check logs every asserted input. The send rings MU7 side A (source 244), so expect
+  `asserted input=10`; a send may also see nothing if Linux masked MU7_A first.
 
 Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
 app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before

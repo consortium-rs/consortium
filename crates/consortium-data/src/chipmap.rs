@@ -45,9 +45,9 @@ struct Embedded {
     /// must not spell `Interrupt::<name>` for any other core, because the
     /// variant exists but carries the covered core's number.
     pac: bool,
-    /// The first IRQSTEER source number, on a core whose sources past its NVIC
-    /// lines reach it through IRQSTEER (the i.MX 95/952 CM7). MCUX numbers a
-    /// steered source `base + input`.
+    /// The source number of IRQSTEER input 0, on a core whose sources from
+    /// [`FIRST_STEERED`] on reach it through IRQSTEER (the i.MX 95/952 CM7):
+    /// source `n` is input `n - base`.
     steer_base: Option<u16>,
     /// The raw JSON dump.
     json: &'static str,
@@ -56,6 +56,12 @@ struct Embedded {
 /// Inputs per IRQSTEER output, as Linux's `irq-imx-irqsteer.c` sizes them for
 /// the same IP. `scripts/pac/gen_peripherals.py` uses the same figure.
 const INPUTS_PER_OUTPUT: u16 = 64;
+
+/// The first steered source number on the i.MX 95/952 CM7, whose NVIC has 240
+/// lines. Input 0 is not this number: on the FRDM-i.MX95 MU7_A (244),
+/// MSGINTR1 (246) and MSGINTR2 (247) assert inputs 10, 12 and 13, so the
+/// base is 234 (P2.7, December 3, 2026; i.MX 952 assumed alike).
+const FIRST_STEERED: u16 = 240;
 
 /// All bundled per-core chip dumps.
 ///
@@ -98,14 +104,14 @@ const CHIPS: &[Embedded] = &[
         family: "mimx952",
         core: "cm7",
         pac: true,
-        steer_base: Some(240),
+        steer_base: Some(234),
         json: include_str!("../database/chip/mimx952_cm7.json"),
     },
     Embedded {
         family: "mimx95",
         core: "cm7",
         pac: true,
-        steer_base: Some(240),
+        steer_base: Some(234),
         json: include_str!("../database/chip/mimx95_cm7.json"),
     },
     Embedded {
@@ -260,7 +266,7 @@ pub struct Steering {
 /// A core's IRQSTEER source numbering.
 #[derive(Debug, Clone)]
 struct Steer {
-    /// First steered source number.
+    /// Source number of input 0.
     base: u16,
     /// NVIC line of each output, by output index.
     outputs: Vec<u16>,
@@ -338,7 +344,10 @@ impl ChipMap {
     /// refuse it.
     pub fn steering(&self, irq: &IrqEntry) -> Option<Steering> {
         let steer = self.steer.as_ref()?;
-        let input = irq.number.checked_sub(steer.base)?;
+        if irq.number < FIRST_STEERED {
+            return None;
+        }
+        let input = irq.number - steer.base;
         let output = input / INPUTS_PER_OUTPUT;
         // `load` checked every steered line of the map against the outputs.
         let line = *steer.outputs.get(usize::from(output))?;
@@ -498,8 +507,8 @@ fn parse_hex(value: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
-    /// i.MX 95's MSGINTR1 (source 246) is input 6 of output 0, NVIC line 224;
-    /// its eDMA5_3 channels sit on later outputs.
+    /// i.MX 95's MSGINTR1 (source 246) is input 12 of output 0, NVIC line 224,
+    /// as measured; its eDMA5_3 channels sit on later outputs.
     #[test]
     fn imx95_steered_sources_resolve_to_their_output() {
         let map = load("imx95", "cm7").unwrap();
@@ -507,7 +516,7 @@ mod tests {
         assert_eq!(
             map.steering(msgintr1),
             Some(Steering {
-                input: 6,
+                input: 12,
                 output: 0,
                 line: 224
             })
@@ -516,9 +525,9 @@ mod tests {
         assert_eq!(
             map.steering(ch0),
             Some(Steering {
-                input: 122,
-                output: 1,
-                line: 225
+                input: 128,
+                output: 2,
+                line: 226
             })
         );
         // Direct lines, IRQSTEER's own outputs included, are not steered.
@@ -535,7 +544,7 @@ mod tests {
         assert_eq!(
             map.steering(lpspi9),
             Some(Steering {
-                input: 714,
+                input: 720,
                 output: 11,
                 line: 235
             })

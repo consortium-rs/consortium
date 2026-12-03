@@ -175,16 +175,16 @@ mod tests {
         assert_eq!(line.steering(), None);
     }
 
-    /// i.MX 95 MSGINTR1: source 246 is input 6 on output 0 (line 224).
+    /// i.MX 95 MSGINTR1: source 246 is input 12 on output 0 (line 224).
     #[test]
     fn steered_line_reports_its_output() {
         let routing = Steered {
-            input: 6,
+            input: 12,
             output: 0,
             line: 224,
         };
         let line = Line::Steered(routing);
-        assert_eq!(Line::steered(6, 0, 224), line);
+        assert_eq!(Line::steered(12, 0, 224), line);
         assert_eq!(line.cpu_line(), Irq(224));
         assert_eq!(line.nvic(), None);
         assert_eq!(line.steering(), Some(routing));

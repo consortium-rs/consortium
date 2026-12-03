@@ -167,6 +167,8 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
         // Ignore send errors: if the CA55 hasn't consumed the previous slot yet,
         // skip this sample rather than blocking.
         let sent = sensor.send(&reading).await;
+        #[cfg(dma_check)]
+        irq_check::after_ring(reading.seq);
         hil::sent(reading.seq, sent.is_ok());
 
         seq = seq.wrapping_add(1);

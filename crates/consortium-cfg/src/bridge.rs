@@ -2103,7 +2103,7 @@ mod tests {
             "{message}"
         );
         assert!(
-            message.contains("input 6, output 0, NVIC line 224"),
+            message.contains("input 12, output 0, NVIC line 224"),
             "{message}"
         );
 

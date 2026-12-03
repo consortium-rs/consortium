@@ -26,7 +26,7 @@
 //!    output's vector runs and that [`irqsteer::pending`] names exactly that
 //!    input. This checks the from-the-top word indexing on every output.
 //! 3. `msgintr`: raise MSGINTR1 (source 246) for real and require it to arrive
-//!    as input 6 on output 0, which is what the generator's `source - 240`
+//!    as input 12 on output 0, which is what the generator's `source - 234`
 //!    numbering claims.
 //! 4. `scan`: with every input unmasked and every output's NVIC line off, write
 //!    each MSI channel of MSGINTR1 and MSGINTR2 and report every input whose
@@ -34,6 +34,11 @@
 //!    rises anywhere and the register at offset 0 (Linux's `CHANCTRL`, reserved
 //!    in the M7 header) reads 0, the check sets its bit 0 and scans MSGINTR1
 //!    once more.
+//! 5. `ring`: the masks stay open after the scan, and after each of the first
+//!    sensor sends [`after_ring`] logs every asserted input. The send rings
+//!    MU7 side A (source 244), which stays asserted until Linux's handler
+//!    masks it, so the input it lands on is the second data point for the
+//!    source numbering.
 //!
 //! Each output's handler masks what it saw, releases any forcing, and disables
 //! its own NVIC line, so a wrong guess about the register layout costs one
@@ -72,9 +77,9 @@ const CHANCTRL: usize = IRQSTEER_BASE;
 const MASK: usize = IRQSTEER_BASE + 0x04;
 const STATUS: usize = IRQSTEER_BASE + 0xA4;
 const MSTRSTAT: usize = IRQSTEER_BASE + 0xF8;
-/// Source 246 in the chip dump, which the generator numbers as input 6.
+/// Source 246 in the chip dump, which the generator numbers as input 12.
 const MSGINTR1: Steered = Steered {
-    input: 246 - 240,
+    input: 246 - 234,
     output: 0,
     line: FIRST_OUTPUT_LINE,
 };
@@ -299,7 +304,7 @@ async fn scan_one(block: &str, base: usize, channel: usize) -> usize {
                 channel,
                 input,
                 input / INPUTS_PER_OUTPUT,
-                input + 240
+                input + 234
             );
         }
     }
@@ -319,7 +324,6 @@ async fn scan() {
     for output in 0..OUTPUTS as u8 {
         nvic::disable(output_line(output));
     }
-    let masks: [u32; WORDS] = core::array::from_fn(|word| rd(MASK + 4 * word));
     for word in 0..WORDS {
         wr(MASK + 4 * word, u32::MAX);
     }
@@ -350,11 +354,43 @@ async fn scan() {
         wr(CHANCTRL, chanctrl);
     }
 
-    for (word, mask) in masks.iter().enumerate() {
-        wr(MASK + 4 * word, *mask);
-    }
+    // The masks stay open for `after_ring`. Every output's NVIC line is off,
+    // so an asserted input only sets status bits.
     for output in 0..OUTPUTS as u8 {
         nvic::unpend(output_line(output));
     }
     defmt::info!("HWCHK-IRQ scan end");
+}
+
+/// How many sensor sends [`after_ring`] samples.
+const RING_SAMPLES: u32 = 5;
+
+/// Step 5: called right after a sensor send rang MU7 side A. Logs every input
+/// asserted in the next few status reads, before Linux's handler masks MU7_A.
+pub fn after_ring(seq: u32) {
+    if seq >= RING_SAMPLES {
+        return;
+    }
+    let mut seen = [0u32; WORDS];
+    for _ in 0..64 {
+        for (word, bits) in status_words().iter().enumerate() {
+            seen[word] |= bits;
+        }
+    }
+    let mut set = 0;
+    for (word, bits) in seen.iter().enumerate() {
+        let mut bits = *bits;
+        while bits != 0 {
+            let input = (WORDS - 1 - word) * 32 + bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            set += 1;
+            defmt::info!(
+                "HWCHK-IRQ ring seq={=u32} asserted input={=usize} out={=usize}",
+                seq,
+                input,
+                input / INPUTS_PER_OUTPUT
+            );
+        }
+    }
+    defmt::info!("HWCHK-IRQ ring seq={=u32} done asserted={=usize}", seq, set);
 }

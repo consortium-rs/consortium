@@ -705,7 +705,7 @@ def check_interrupt_lines(source: str, data: dict, target) -> tuple[int, list[st
         got = carried.setdefault((m["macro"], dump), set())
         for line in NVIC_LINE.findall(m["lines"]):
             number = int(line)
-            if steer is not None and number >= steer.base:
+            if steer is not None and number >= steer.first:
                 issues.append(
                     f"  {where}: direct line {number} is in the steered range"
                 )
