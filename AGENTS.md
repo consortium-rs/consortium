@@ -213,12 +213,12 @@ pseudo-terminal pairs for tests, and a chip feature (`mimx93`/`mimx95`/`mimx952`
 that chip HAL's interrupt-buffered UART driver (`BufferedUart`, in `imx9`/`stm32mp2`
 submodules); with no chip feature it stays chip-agnostic over any `embedded-io-async`
 driver. The
-`BufferedUart` RX path is IRQ-buffered: the application forwards the UART interrupt into
-`BufferedUartState::on_interrupt`, which drains the FIFO into an
-`embassy_hal_internal::atomic_ring_buffer::RingBuffer` so no bytes are lost before the
-transport polls; TX stays direct interrupt-driven. Per repo convention the crate installs
-no `#[interrupt]` handlers. `consortium-runtime-mcu` re-exports the transport behind its
-`ipc-uart` feature.
+`BufferedUart` RX path is IRQ-buffered: the application binds the UART line to
+`uart::BufferedInterruptHandler<T>` with the HAL's `bind_interrupts!` macro and passes
+the binding to the constructor. The handler drains the FIFO into a ring between
+transport polls; TX stays direct interrupt-driven. Use `BufferedUart::new` with
+static storage or `BufferedUart::with_buffer` for a borrowed receive ring.
+`consortium-runtime-mcu` re-exports the transport behind its `ipc-uart` feature.
 
 ### FDCAN IPC
 

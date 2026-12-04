@@ -198,8 +198,10 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
 - **`Drop`.** Disable the block, clear its interrupt enables, and call `disable_line` on
   every line the constructor enabled. Split drivers (`UartTx`/`UartRx`, `CanTx`/`CanRx`)
   keep a reference count in `State`, and the last half to drop does the cleanup.
-  `BufferedUart` takes `&'d mut [u8]` instead of `&'static mut`. Its drop clears the ring
-  buffer's pointer from `State`. This is what makes the `'d` buffer sound.
+  `BufferedUart::new` takes static receive storage. `BufferedUart::with_buffer`
+  accepts a borrowed ring for the duration of a synchronous callback. The last
+  half clears the ring pointer from `State`, and a guard outside the callback
+  also clears it on exit if either half was forgotten.
 - **`SetConfig`.** Add `embassy-embedded-hal` (MIT OR Apache-2.0,
   `default-features = false`, `no_std`). Implement it for `I2c`, `Spi`, `Uart` and
   `BufferedUart` in both HALs. Each implementation disables the block, reprograms it,
@@ -237,8 +239,8 @@ driver's `on_interrupt`.
   Generating `Irqs` for every other driver is P2.8, which becomes a matter of adding
   rows to that table.
 - **`consortium-ipc-transport-uart`.** The chip re-exports and the documentation
-  example change to `BufferedUart::new(p.USART2, Irqs, …, &mut RX_RING)`, and the
-  transport's driver type gains a lifetime.
+  example use `BufferedUart::new(p.USART2, Irqs, …, RX_RING.init(…))`. The
+  re-exported driver and its halves carry the peripheral borrow lifetime.
 - **`consortium-ipc-transport-fdcan-embedded`.** `CanBusTx`/`CanBusRx` become
   `CanBusTx<'d>`/`CanBusRx<'d>`, and the `split()` helpers take the binding.
 - **`consortium-runtime-mcu`.** Check its re-exports and its `static_buf!` docs against
@@ -276,7 +278,10 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    lifetime, the mode split, the binding, `Drop`, and `SetConfig` where the table lists
    it. It also includes the downstream crate that uses the driver: the UART transport
    with UART, and the FDCAN glue with CAN. It also records the result of the
-   spurious-call audit from decision 4.
+   spurious-call audit from decision 4. For UART, both HALs check the active mode
+   before accessing registers on a shared vector. Plain RX and TX service only
+   asserted, enabled sources. Buffered RX drains only on enabled RX-ready and
+   handles overrun under the same RX interrupt enable.
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
    enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
    is anything the other drivers add.
@@ -288,7 +293,8 @@ The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because
 
 ## Tests
 
-- **trybuild** (`tests/interrupt_trybuild.rs` in each HAL, beside `dma_trybuild.rs`).
+- **Compile-fail tests.** The constructor doctests cover missing and wrong-instance
+  bindings. The `tests/interrupt_trybuild.rs` suites cover driver modes and lifetimes.
   Each of these must fail to compile:
   - an async constructor with no binding;
   - a binding to another instance's handler;

@@ -1,25 +1,30 @@
-//! UART driver backed by an STM32MP2 USART instance.
+//! UART driver backed by an STM32MP2 USART or LPUART instance.
 //!
-//! Any USART/UART/LPUART instance can back a [`Uart`]; select it by handing its
-//! peripheral singleton to [`Uart::new`]. Blocking I/O ([`embedded_io`],
-//! [`embedded_hal_nb::serial`]) works without interrupts. Async I/O
-//! ([`embedded_io_async`]) requires the caller to route the instance's
-//! interrupt to [`on_interrupt`] (or [`on_buffered_interrupt`] for a
-//! [`BufferedUart`]).
+//! Use [`Uart::new_blocking`] for polling I/O, or bind the instance's interrupt
+//! to [`InterruptHandler`] and pass the binding to [`Uart::new`] for async I/O.
+//! [`BufferedUart`] uses [`BufferedInterruptHandler`] to drain RX into a ring.
+//! If an instance needs both async variants, bind both handlers to its line.
 //!
-//! The async reads and writes are cancel-safe: a future moves bytes only in the
-//! poll that completes it, so dropping one loses no data, and the one interrupt
-//! enable it may leave armed is masked by the handler the first time it fires.
+//! Async reads and writes move bytes only in the poll that completes them.
+//! An interrupt left armed by a cancelled operation is masked by the handler
+//! the first time it fires.
 
+use core::cell::Cell;
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::Poll;
 
+use critical_section::Mutex;
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::atomic_ring_buffer::RingBuffer;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::usart::USART;
 
+use crate::hal::line::Line;
+use crate::hal::mode::{Async, Blocking, Mode};
+use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
 /// UART line error.
@@ -79,15 +84,46 @@ impl Default for Config {
     }
 }
 
+/// Invalid UART configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// The baud rate is outside the range of the supplied clock.
+    BaudrateOutOfRange,
+    /// The buffered receiver requires at least one byte of storage.
+    EmptyRxBuffer,
+}
+
+impl core::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::BaudrateOutOfRange => "UART baud rate out of range",
+            Self::EmptyRxBuffer => "UART receive buffer is empty",
+        })
+    }
+}
+
+impl core::error::Error for ConfigError {}
+
+#[derive(Clone, Copy)]
+struct Active {
+    halves: u8,
+    line: Option<Line>,
+    buffered: bool,
+}
+
 /// Per-instance interrupt state shared between a UART driver and its IRQ
 /// handler.
 ///
 /// One `static` per instance is created by `impl_uart` and reached through
-/// the instance type, so callers never supply or name it. The receive ring is only initialized by [`BufferedUart::new`]; the plain [`Uart`] leaves it empty.
+/// the instance type, so callers never supply or name it. The receive ring is
+/// initialized only in buffered mode.
 pub struct State {
+    // Serializes lifetime changes with both handlers, including shared vectors.
+    active: Mutex<Cell<Option<Active>>>,
     rx_waker: AtomicWaker,
     tx_waker: AtomicWaker,
-    /// Receive ring, filled by [`on_buffered_interrupt`] and drained by
+    /// Receive ring, filled by [`BufferedInterruptHandler`] and drained by
     /// [`BufferedUartRx`]. Left uninitialized for the plain [`Uart`].
     rx_ring: RingBuffer,
     /// Latched when the ring overflowed or a line error was seen. Corrupt
@@ -100,11 +136,92 @@ impl State {
     /// Create an empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            active: Mutex::new(Cell::new(None)),
             rx_waker: AtomicWaker::new(),
             tx_waker: AtomicWaker::new(),
             rx_ring: RingBuffer::new(),
             overrun: AtomicBool::new(false),
         }
+    }
+
+    fn prepare(&self, r: USART, baud: Baud, buffered: bool) {
+        critical_section::with(|cs| {
+            // Reinitialization also recovers a previous driver whose halves
+            // were forgotten. No safe code can still use those handles.
+            self.stop(r, cs);
+            reset(r);
+            program(r, baud, false);
+            self.active.borrow(cs).set(Some(Active {
+                halves: 2,
+                line: None,
+                buffered,
+            }));
+        });
+    }
+
+    /// # Safety
+    /// The line must be bound to the handler for the active driver.
+    unsafe fn enable_interrupt(&self, line: Line) {
+        critical_section::with(|cs| {
+            // SAFETY: the caller proved the binding. Keep the handler gated
+            // until the line is configured and recorded.
+            unsafe { crate::interrupt::enable_line(line) };
+            let active = self.active.borrow(cs);
+            let mut current = active.get().unwrap();
+            current.line = Some(line);
+            active.set(Some(current));
+        });
+    }
+
+    fn release_half(&self, r: USART) {
+        critical_section::with(|cs| {
+            let active = self.active.borrow(cs);
+            if let Some(mut current) = active.get() {
+                current.halves -= 1;
+                if current.halves == 0 {
+                    self.stop(r, cs);
+                } else {
+                    active.set(Some(current));
+                }
+            }
+        });
+    }
+
+    fn stop(&self, r: USART, cs: critical_section::CriticalSection<'_>) {
+        let Some(active) = self.active.borrow(cs).take() else {
+            return;
+        };
+        disable(r);
+        if let Some(line) = active.line {
+            crate::interrupt::disable_line(line);
+        }
+        if active.buffered {
+            // SAFETY: the source is disabled and both handlers are excluded by
+            // the critical section. No foreground reader can still run.
+            unsafe { self.rx_ring.deinit() };
+            self.overrun.store(false, Ordering::Relaxed);
+        }
+        self.rx_waker.register(core::task::Waker::noop());
+        self.tx_waker.register(core::task::Waker::noop());
+    }
+
+    fn handle_interrupt(&self, r: USART, buffered: bool) {
+        critical_section::with(|cs| {
+            // A shared vector can call us before construction or after drop.
+            // In particular, an inactive instance may have no peripheral clock.
+            if self
+                .active
+                .borrow(cs)
+                .get()
+                .is_some_and(|active| active.line.is_some() && active.buffered == buffered)
+            {
+                if buffered {
+                    self.on_buffered_interrupt(r);
+                } else {
+                    self.on_interrupt(r);
+                }
+            }
+        });
     }
 
     /// Read and clear the latched overrun/line-error flag.
@@ -118,20 +235,23 @@ impl State {
     /// bytes arrived; then services the transmit half exactly as
     /// `State::on_interrupt` does.
     fn on_buffered_interrupt(&self, r: USART) {
-        critical_section::with(|_| {
-            let isr = r.ISR().read();
-            if isr.PE() || isr.FE() || isr.NE() || isr.ORE() {
-                r.ICR().write(|w| {
-                    w.set_PECF(true);
-                    w.set_FECF(true);
-                    w.set_NECF(true);
-                    w.set_ORECF(true);
-                });
-                self.overrun.store(true, Ordering::Relaxed);
-            }
-
-            // SAFETY: the ring has a single writer, exercised only in this IRQ
-            // path (the reader lives in `BufferedUartRx`).
+        let flags = r.ISR().read();
+        let ctrl = r.CR1().read();
+        // RX-ready and overrun can assert this source. Other receive errors
+        // are latched only when servicing that source.
+        let rx_pending = ctrl.RXFNEIE() && (flags.RXFNE() || flags.ORE());
+        if rx_pending && (flags.PE() || flags.FE() || flags.NE() || flags.ORE()) {
+            r.ICR().write(|w| {
+                w.set_PECF(flags.PE());
+                w.set_FECF(flags.FE());
+                w.set_NECF(flags.NE());
+                w.set_ORECF(flags.ORE());
+            });
+            self.overrun.store(true, Ordering::Relaxed);
+        }
+        if rx_pending && flags.RXFNE() {
+            // SAFETY: the handler runs only with a live buffered driver and
+            // is the sole writer. The receive half owns the sole reader.
             let mut writer = unsafe { self.rx_ring.writer() };
             let mut pushed = false;
             while r.ISR().read().RXFNE() {
@@ -139,8 +259,7 @@ impl State {
                 if writer.push_one(byte) {
                     pushed = true;
                 } else {
-                    // Ring full: the byte is dropped. Reading RDR already
-                    // advanced the FIFO, so the loop still makes progress.
+                    // Reading the data register advanced the FIFO.
                     self.overrun.store(true, Ordering::Relaxed);
                     break;
                 }
@@ -148,25 +267,19 @@ impl State {
             if pushed {
                 self.rx_waker.wake();
             }
-
-            service_tx(r, &self.tx_waker);
-        });
+        }
+        service_tx(r, &self.tx_waker);
     }
 
-    /// Handle the interrupt of the instance at `r`.
-    ///
-    /// Disables the interrupt-enable bit that fired and wakes the pending
-    /// future; the future re-enables it on the next poll if still waiting.
+    /// Mask asserted, enabled interrupts and wake their pending futures.
     fn on_interrupt(&self, r: USART) {
-        let isr = r.ISR().read();
-        critical_section::with(|_| {
-            let cr1 = r.CR1().read();
-            if cr1.RXFNEIE() && (isr.RXFNE() || isr.ORE()) {
-                r.CR1().modify(|w| w.set_RXFNEIE(false));
-                self.rx_waker.wake();
-            }
-            service_tx(r, &self.tx_waker);
-        });
+        let flags = r.ISR().read();
+        let ctrl = r.CR1().read();
+        if ctrl.RXFNEIE() && (flags.RXFNE() || flags.ORE()) {
+            r.CR1().modify(|w| w.set_RXFNEIE(false));
+            self.rx_waker.wake();
+        }
+        service_tx(r, &self.tx_waker);
     }
 }
 
@@ -243,25 +356,28 @@ crate::dma::dma_trait!(
     RxDma
 );
 
-/// Handle the interrupt of instance `T` driven by a plain [`Uart`].
-///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own. Use [`on_buffered_interrupt`]
-/// instead when the instance is driven by a [`BufferedUart`].
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// Plain UART interrupt handler for [`bind_interrupts!`](crate::bind_interrupts).
+pub struct InterruptHandler<T: Instance>(PhantomData<T>);
+
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().handle_interrupt(T::regs(), false);
+    }
 }
 
-/// Handle the interrupt of instance `T` driven by a [`BufferedUart`].
-pub fn on_buffered_interrupt<T: Instance>() {
-    T::state().on_buffered_interrupt(T::regs());
+/// Buffered UART interrupt handler for [`bind_interrupts!`](crate::bind_interrupts).
+pub struct BufferedInterruptHandler<T: Instance>(PhantomData<T>);
+
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt>
+    for BufferedInterruptHandler<T>
+{
+    unsafe fn on_interrupt() {
+        T::state().handle_interrupt(T::regs(), true);
+    }
 }
 
-/// Handle the transmit half of a USART interrupt: disable whichever of the TX
-/// interrupt-enable bits fired and wake the TX future so it can refill.
-///
-/// Shared by [`on_interrupt`] and [`on_buffered_interrupt`]; must run inside a
-/// critical section.
+/// Mask the asserted, enabled TX sources and wake the transmitter.
+/// Called by either handler inside its critical section.
 fn service_tx(r: USART, tx_waker: &AtomicWaker) {
     let isr = r.ISR().read();
     let cr1 = r.CR1().read();
@@ -296,62 +412,136 @@ fn check_and_clear_errors(r: USART) -> Result<(), Error> {
     Ok(())
 }
 
-/// Receive half of a [`Uart`].
-pub struct UartRx {
+// Each half keeps the erased singleton borrow alive until after its drop.
+struct Half<'d, M: Mode> {
     regs: USART,
     state: &'static State,
+    _borrow: PhantomData<(&'d mut (), M)>,
+}
+
+impl<M: Mode> Drop for Half<'_, M> {
+    fn drop(&mut self) {
+        self.state.release_half(self.regs);
+    }
+}
+
+/// Receive half of a [`Uart`].
+pub struct UartRx<'d, M: Mode> {
+    half: Half<'d, M>,
 }
 
 /// Transmit half of a [`Uart`].
-pub struct UartTx {
-    regs: USART,
-    state: &'static State,
+pub struct UartTx<'d, M: Mode> {
+    half: Half<'d, M>,
 }
 
 /// Full-duplex UART over one USART instance.
-pub struct Uart {
-    rx: UartRx,
-    tx: UartTx,
+pub struct Uart<'d, M: Mode> {
+    rx: UartRx<'d, M>,
+    tx: UartTx<'d, M>,
+    clock_hz: u32,
+    lpuart: bool,
 }
 
-impl Uart {
-    /// Initialize a USART instance for 8N1 operation at `config.baudrate`.
+impl<'d> Uart<'d, Blocking> {
+    /// Initialize the UART for polling I/O. The platform must leave the
+    /// instance clocked and pinned out. Invalid rates leave it untouched.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config)
+    }
+}
+
+impl<'d> Uart<'d, Async> {
+    /// Initialize the UART for interrupt-driven I/O. The binding must route
+    /// the instance's interrupt to [`InterruptHandler<T>`].
     ///
-    /// `clock_hz` is the instance's kernel clock; the platform must leave the
-    /// instance clocked and pinned out. For async I/O, forward the instance's
-    /// interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, config: Config) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
-        let r = T::regs();
+    /// ```compile_fail,E0277
+    /// use consortium_hal_stm32mp2::Peri;
+    /// use consortium_hal_stm32mp2::peripherals::USART2;
+    /// use consortium_hal_stm32mp2::uart::{Config, Uart};
+    ///
+    /// fn new(peri: Peri<'_, USART2>) {
+    ///     let _ = Uart::new(peri, (), 24_000_000, Config::default());
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_stm32mp2::peripherals::{USART2, USART3};
+    /// use consortium_hal_stm32mp2::uart::{Config, InterruptHandler, Uart};
+    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     USART3 => InterruptHandler<USART3>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'_, USART2>) {
+    ///     let _ = Uart::new(peri, Irqs, 24_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let uart = Self::new_inner(peri, clock_hz, config)?;
+        // SAFETY: the binding proves the vector calls the plain handler.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(uart)
+    }
+}
+
+impl<'d, M: Mode> Uart<'d, M> {
+    fn new_inner<T: Instance>(
+        _peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let baud = baud_divisor(clock_hz, config.baudrate, T::LPUART)?;
+
+        let regs = T::regs();
         let state = T::state();
-
-        r.CR1().write(|w| w.set_UE(false));
-        set_baudrate(r, T::LPUART, clock_hz, config.baudrate);
-        r.ICR().write(|w| {
-            w.set_PECF(true);
-            w.set_FECF(true);
-            w.set_NECF(true);
-            w.set_ORECF(true);
-            w.set_TCCF(true);
-        });
-        r.CR1().write(|w| {
-            w.set_FIFOEN(true);
-            w.set_TE(true);
-            w.set_RE(true);
-            w.set_UE(true);
-        });
-
-        Self {
-            rx: UartRx { regs: r, state },
-            tx: UartTx { regs: r, state },
-        }
+        state.prepare(regs, baud, false);
+        Ok(Self {
+            rx: UartRx {
+                half: Half {
+                    regs,
+                    state,
+                    _borrow: PhantomData,
+                },
+            },
+            tx: UartTx {
+                half: Half {
+                    regs,
+                    state,
+                    _borrow: PhantomData,
+                },
+            },
+            clock_hz,
+            lpuart: T::LPUART,
+        })
     }
 
-    /// Split into independently owned transmit and receive halves.
-    pub fn split(self) -> (UartTx, UartRx) {
+    /// Split into independently owned transmit and receive halves. The last
+    /// half dropped shuts down the peripheral.
+    pub fn split(self) -> (UartTx<'d, M>, UartRx<'d, M>) {
         (self.tx, self.rx)
+    }
+}
+
+impl<M: Mode> SetConfig for Uart<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    /// Change baud between transfers. Flush TX before calling this method.
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let baud = baud_divisor(self.clock_hz, config.baudrate, self.lpuart)?;
+        critical_section::with(|_| program(self.rx.half.regs, baud, false));
+        Ok(())
     }
 }
 
@@ -359,47 +549,69 @@ impl Uart {
 /// field value.
 const PRESC_DIVS: [u32; 12] = [1, 2, 4, 6, 8, 10, 12, 16, 32, 64, 128, 256];
 
+type Baud = (u8, u32);
+
 /// `(PRESC.PRESCALER, BRR)` for `baudrate` from kernel clock `clock_hz`.
 ///
 /// A USART oversamples by 16, so `BRR = f / baud` and must lie in
 /// `16..=0xffff`. An LPUART has no oversampling and computes
 /// `BRR = 256 · f / baud`, which must lie in `0x300..=0xf_ffff` (a 20-bit
 /// field). The smallest prescaler that brings `BRR` into range is chosen.
-///
-/// # Panics
-///
-/// Panics if `baudrate` is zero, too high for the clock (`BRR` below its
-/// minimum even undivided), or too low (`BRR` above its maximum even at the
-/// largest prescaler).
-const fn baud_divisor(clock_hz: u32, baudrate: u32, lpuart: bool) -> (u8, u32) {
-    assert!(baudrate > 0);
+const fn baud_divisor(clock_hz: u32, baudrate: u32, lpuart: bool) -> Result<Baud, ConfigError> {
+    if baudrate == 0 {
+        return Err(ConfigError::BaudrateOutOfRange);
+    }
     let (mul, brr_min, brr_max) = if lpuart {
         (256u64, 0x300u64, 0xf_ffffu64)
     } else {
         (1u64, 0x10u64, 0xffffu64)
     };
+    let scaled_clock = clock_hz as u64 * mul;
     let mut i = 0;
     while i < PRESC_DIVS.len() {
-        let presc = PRESC_DIVS[i] as u64;
-        let brr = ((clock_hz as u64 / presc) * mul + baudrate as u64 / 2) / baudrate as u64;
-        // Prescaling only lowers BRR, so falling below the minimum here means
-        // no prescaler can reach the baud rate.
-        assert!(brr >= brr_min, "baud rate too high for the kernel clock");
-        if brr <= brr_max {
-            return (i as u8, brr as u32);
+        let divisor = PRESC_DIVS[i] as u64 * baudrate as u64;
+        // Prescaling only lowers BRR.
+        if scaled_clock < brr_min * divisor {
+            break;
+        }
+        if scaled_clock <= brr_max * divisor {
+            let brr = (scaled_clock + divisor / 2) / divisor;
+            return Ok((i as u8, brr as u32));
         }
         i += 1;
     }
-    panic!("baud rate too low for the kernel clock")
+    Err(ConfigError::BaudrateOutOfRange)
 }
 
-/// Program `PRESC` and `BRR` for `baudrate`. The USART must be disabled.
-fn set_baudrate(r: USART, lpuart: bool, clock_hz: u32, baudrate: u32) {
-    let (presc, brr) = baud_divisor(clock_hz, baudrate, lpuart);
+fn disable(r: USART) {
+    r.CR1().write(|_| {});
+}
+
+fn reset(r: USART) {
+    disable(r);
+    r.CR2().write(|_| {});
+    r.CR3().write(|_| {});
+}
+
+fn program(r: USART, (presc, brr): Baud, buffered_rx: bool) {
+    disable(r);
     r.PRESC().write(|w| w.set_PRESCALER(presc));
-    // The generated `set_BRR` covers only the USART's 16 bits; an LPUART's
-    // divider is 20 bits wide, so write the whole register.
+    // The generated BRR field covers only the USART's 16 bits.
     r.BRR().write_value(pac::peripherals::usart::USART_BRR(brr));
+    r.ICR().write(|w| {
+        w.set_PECF(true);
+        w.set_FECF(true);
+        w.set_NECF(true);
+        w.set_ORECF(true);
+        w.set_TCCF(true);
+    });
+    r.CR1().write(|w| {
+        w.set_FIFOEN(true);
+        w.set_TE(true);
+        w.set_RE(true);
+        w.set_RXFNEIE(buffered_rx);
+        w.set_UE(true);
+    });
 }
 
 /// Whether the peripheral singleton `name` is an LPUART, whose baud-rate
@@ -419,35 +631,39 @@ pub(crate) const fn is_lpuart(name: &str) -> bool {
     true
 }
 
-impl UartRx {
+impl<M: Mode> UartRx<'_, M> {
     fn try_read(&self, buf: &mut [u8]) -> Option<Result<usize, Error>> {
-        if let Err(e) = check_and_clear_errors(self.regs) {
+        let regs = self.half.regs;
+        if let Err(e) = check_and_clear_errors(regs) {
             return Some(Err(e));
         }
-        if !self.regs.ISR().read().RXFNE() {
+        if !regs.ISR().read().RXFNE() {
             return None;
         }
         let mut n = 0;
-        while n < buf.len() && self.regs.ISR().read().RXFNE() {
-            buf[n] = self.regs.RDR().read().RDR() as u8;
+        while n < buf.len() && regs.ISR().read().RXFNE() {
+            buf[n] = regs.RDR().read().RDR() as u8;
             n += 1;
         }
         Some(Ok(n))
     }
+}
 
+impl UartRx<'_, Async> {
     /// Read into `buf`, waiting until at least one byte is available.
     pub async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         if buf.is_empty() {
             return Ok(0);
         }
+        let regs = self.half.regs;
         poll_fn(|cx| {
             if let Some(res) = self.try_read(buf) {
                 return Poll::Ready(res);
             }
-            self.state.rx_waker.register(cx.waker());
-            critical_section::with(|_| self.regs.CR1().modify(|w| w.set_RXFNEIE(true)));
+            self.half.state.rx_waker.register(cx.waker());
+            critical_section::with(|_| regs.CR1().modify(|w| w.set_RXFNEIE(true)));
             if let Some(res) = self.try_read(buf) {
-                critical_section::with(|_| self.regs.CR1().modify(|w| w.set_RXFNEIE(false)));
+                critical_section::with(|_| regs.CR1().modify(|w| w.set_RXFNEIE(false)));
                 return Poll::Ready(res);
             }
             Poll::Pending
@@ -456,32 +672,36 @@ impl UartRx {
     }
 }
 
-impl UartTx {
+impl<M: Mode> UartTx<'_, M> {
     fn try_write(&self, buf: &[u8]) -> Option<usize> {
-        if !self.regs.ISR().read().TXFNF() {
+        let regs = self.half.regs;
+        if !regs.ISR().read().TXFNF() {
             return None;
         }
         let mut n = 0;
-        while n < buf.len() && self.regs.ISR().read().TXFNF() {
-            self.regs.TDR().write(|w| w.set_TDR(buf[n] as u16));
+        while n < buf.len() && regs.ISR().read().TXFNF() {
+            regs.TDR().write(|w| w.set_TDR(buf[n] as u16));
             n += 1;
         }
         Some(n)
     }
+}
 
+impl UartTx<'_, Async> {
     /// Write from `buf`, waiting until at least one byte is accepted.
     pub async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         if buf.is_empty() {
             return Ok(0);
         }
+        let regs = self.half.regs;
         poll_fn(|cx| {
             if let Some(n) = self.try_write(buf) {
                 return Poll::Ready(Ok(n));
             }
-            self.state.tx_waker.register(cx.waker());
-            critical_section::with(|_| self.regs.CR1().modify(|w| w.set_TXFNFIE(true)));
+            self.half.state.tx_waker.register(cx.waker());
+            critical_section::with(|_| regs.CR1().modify(|w| w.set_TXFNFIE(true)));
             if let Some(n) = self.try_write(buf) {
-                critical_section::with(|_| self.regs.CR1().modify(|w| w.set_TXFNFIE(false)));
+                critical_section::with(|_| regs.CR1().modify(|w| w.set_TXFNFIE(false)));
                 return Poll::Ready(Ok(n));
             }
             Poll::Pending
@@ -491,14 +711,15 @@ impl UartTx {
 
     /// Wait until all queued data has left the shift register.
     pub async fn flush(&mut self) -> Result<(), Error> {
+        let regs = self.half.regs;
         poll_fn(|cx| {
-            if self.regs.ISR().read().TC() {
+            if regs.ISR().read().TC() {
                 return Poll::Ready(Ok(()));
             }
-            self.state.tx_waker.register(cx.waker());
-            critical_section::with(|_| self.regs.CR1().modify(|w| w.set_TCIE(true)));
-            if self.regs.ISR().read().TC() {
-                critical_section::with(|_| self.regs.CR1().modify(|w| w.set_TCIE(false)));
+            self.half.state.tx_waker.register(cx.waker());
+            critical_section::with(|_| regs.CR1().modify(|w| w.set_TCIE(true)));
+            if regs.ISR().read().TC() {
+                critical_section::with(|_| regs.CR1().modify(|w| w.set_TCIE(false)));
                 return Poll::Ready(Ok(()));
             }
             Poll::Pending
@@ -507,17 +728,17 @@ impl UartTx {
     }
 }
 
-impl embedded_io::ErrorType for Uart {
+impl<M: Mode> embedded_io::ErrorType for Uart<'_, M> {
     type Error = Error;
 }
-impl embedded_io::ErrorType for UartRx {
+impl<M: Mode> embedded_io::ErrorType for UartRx<'_, M> {
     type Error = Error;
 }
-impl embedded_io::ErrorType for UartTx {
+impl<M: Mode> embedded_io::ErrorType for UartTx<'_, M> {
     type Error = Error;
 }
 
-impl embedded_io::Read for UartRx {
+impl<M: Mode> embedded_io::Read for UartRx<'_, M> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         if buf.is_empty() {
             return Ok(0);
@@ -530,14 +751,14 @@ impl embedded_io::Read for UartRx {
     }
 }
 
-impl embedded_io::ReadReady for UartRx {
+impl<M: Mode> embedded_io::ReadReady for UartRx<'_, M> {
     fn read_ready(&mut self) -> Result<bool, Error> {
-        check_and_clear_errors(self.regs)?;
-        Ok(self.regs.ISR().read().RXFNE())
+        check_and_clear_errors(self.half.regs)?;
+        Ok(self.half.regs.ISR().read().RXFNE())
     }
 }
 
-impl embedded_io::Write for UartTx {
+impl<M: Mode> embedded_io::Write for UartTx<'_, M> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         if buf.is_empty() {
             return Ok(0);
@@ -550,30 +771,30 @@ impl embedded_io::Write for UartTx {
     }
 
     fn flush(&mut self) -> Result<(), Error> {
-        while !self.regs.ISR().read().TC() {}
+        while !self.half.regs.ISR().read().TC() {}
         Ok(())
     }
 }
 
-impl embedded_io::WriteReady for UartTx {
+impl<M: Mode> embedded_io::WriteReady for UartTx<'_, M> {
     fn write_ready(&mut self) -> Result<bool, Error> {
-        Ok(self.regs.ISR().read().TXFNF())
+        Ok(self.half.regs.ISR().read().TXFNF())
     }
 }
 
-impl embedded_io::Read for Uart {
+impl<M: Mode> embedded_io::Read for Uart<'_, M> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         embedded_io::Read::read(&mut self.rx, buf)
     }
 }
 
-impl embedded_io::ReadReady for Uart {
+impl<M: Mode> embedded_io::ReadReady for Uart<'_, M> {
     fn read_ready(&mut self) -> Result<bool, Error> {
         embedded_io::ReadReady::read_ready(&mut self.rx)
     }
 }
 
-impl embedded_io::Write for Uart {
+impl<M: Mode> embedded_io::Write for Uart<'_, M> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         embedded_io::Write::write(&mut self.tx, buf)
     }
@@ -583,19 +804,19 @@ impl embedded_io::Write for Uart {
     }
 }
 
-impl embedded_io::WriteReady for Uart {
+impl<M: Mode> embedded_io::WriteReady for Uart<'_, M> {
     fn write_ready(&mut self) -> Result<bool, Error> {
         embedded_io::WriteReady::write_ready(&mut self.tx)
     }
 }
 
-impl embedded_io_async::Read for UartRx {
+impl embedded_io_async::Read for UartRx<'_, Async> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         UartRx::read(self, buf).await
     }
 }
 
-impl embedded_io_async::Write for UartTx {
+impl embedded_io_async::Write for UartTx<'_, Async> {
     async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         UartTx::write(self, buf).await
     }
@@ -605,13 +826,13 @@ impl embedded_io_async::Write for UartTx {
     }
 }
 
-impl embedded_io_async::Read for Uart {
+impl embedded_io_async::Read for Uart<'_, Async> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         UartRx::read(&mut self.rx, buf).await
     }
 }
 
-impl embedded_io_async::Write for Uart {
+impl embedded_io_async::Write for Uart<'_, Async> {
     async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         UartTx::write(&mut self.tx, buf).await
     }
@@ -621,31 +842,31 @@ impl embedded_io_async::Write for Uart {
     }
 }
 
-impl embedded_hal_nb::serial::ErrorType for Uart {
+impl<M: Mode> embedded_hal_nb::serial::ErrorType for Uart<'_, M> {
     type Error = Error;
 }
-impl embedded_hal_nb::serial::ErrorType for UartRx {
+impl<M: Mode> embedded_hal_nb::serial::ErrorType for UartRx<'_, M> {
     type Error = Error;
 }
-impl embedded_hal_nb::serial::ErrorType for UartTx {
+impl<M: Mode> embedded_hal_nb::serial::ErrorType for UartTx<'_, M> {
     type Error = Error;
 }
 
-impl embedded_hal_nb::serial::Read<u8> for UartRx {
+impl<M: Mode> embedded_hal_nb::serial::Read<u8> for UartRx<'_, M> {
     fn read(&mut self) -> embedded_hal_nb::nb::Result<u8, Error> {
-        check_and_clear_errors(self.regs)?;
-        if self.regs.ISR().read().RXFNE() {
-            Ok(self.regs.RDR().read().RDR() as u8)
+        check_and_clear_errors(self.half.regs)?;
+        if self.half.regs.ISR().read().RXFNE() {
+            Ok(self.half.regs.RDR().read().RDR() as u8)
         } else {
             Err(embedded_hal_nb::nb::Error::WouldBlock)
         }
     }
 }
 
-impl embedded_hal_nb::serial::Write<u8> for UartTx {
+impl<M: Mode> embedded_hal_nb::serial::Write<u8> for UartTx<'_, M> {
     fn write(&mut self, word: u8) -> embedded_hal_nb::nb::Result<(), Error> {
-        if self.regs.ISR().read().TXFNF() {
-            self.regs.TDR().write(|w| w.set_TDR(word as u16));
+        if self.half.regs.ISR().read().TXFNF() {
+            self.half.regs.TDR().write(|w| w.set_TDR(word as u16));
             Ok(())
         } else {
             Err(embedded_hal_nb::nb::Error::WouldBlock)
@@ -653,7 +874,7 @@ impl embedded_hal_nb::serial::Write<u8> for UartTx {
     }
 
     fn flush(&mut self) -> embedded_hal_nb::nb::Result<(), Error> {
-        if self.regs.ISR().read().TC() {
+        if self.half.regs.ISR().read().TC() {
             Ok(())
         } else {
             Err(embedded_hal_nb::nb::Error::WouldBlock)
@@ -661,13 +882,13 @@ impl embedded_hal_nb::serial::Write<u8> for UartTx {
     }
 }
 
-impl embedded_hal_nb::serial::Read<u8> for Uart {
+impl<M: Mode> embedded_hal_nb::serial::Read<u8> for Uart<'_, M> {
     fn read(&mut self) -> embedded_hal_nb::nb::Result<u8, Error> {
         embedded_hal_nb::serial::Read::read(&mut self.rx)
     }
 }
 
-impl embedded_hal_nb::serial::Write<u8> for Uart {
+impl<M: Mode> embedded_hal_nb::serial::Write<u8> for Uart<'_, M> {
     fn write(&mut self, word: u8) -> embedded_hal_nb::nb::Result<(), Error> {
         embedded_hal_nb::serial::Write::write(&mut self.tx, word)
     }
@@ -677,83 +898,147 @@ impl embedded_hal_nb::serial::Write<u8> for Uart {
     }
 }
 
-/// Receive half of a [`BufferedUart`]: pops bytes the IRQ handler buffered
-/// into the ring. Pass it to `Channel::<Rx, …>` via the UART transport.
-pub struct BufferedUartRx {
+/// Receive half of a [`BufferedUart`].
+pub struct BufferedUartRx<'d> {
+    half: Half<'d, Async>,
+}
+
+/// Full-duplex UART with an interrupt-buffered receiver and direct TX.
+pub struct BufferedUart<'d> {
+    rx: BufferedUartRx<'d>,
+    tx: UartTx<'d, Async>,
+    clock_hz: u32,
+    lpuart: bool,
+}
+
+// Kept outside the callback so even forgotten halves cannot leave the IRQ
+// holding a pointer into a borrowed buffer.
+struct ScopedBuffer {
+    regs: USART,
     state: &'static State,
 }
 
-/// Full-duplex UART over one USART instance with an interrupt-buffered
-/// receiver and a direct interrupt-driven transmitter.
-pub struct BufferedUart {
-    rx: BufferedUartRx,
-    tx: UartTx,
+impl Drop for ScopedBuffer {
+    fn drop(&mut self) {
+        critical_section::with(|cs| self.state.stop(self.regs, cs));
+    }
 }
 
-impl BufferedUart {
-    /// Initialize a USART instance for buffered 8N1 operation.
-    ///
-    /// Like [`Uart::new`] but the receive interrupt is left enabled so the IRQ
-    /// handler can fill `rx_buf`, which backs the receive ring.
-    ///
-    /// `rx_buf` must be dedicated to this instance, and its interrupt must be
-    /// forwarded to [`on_buffered_interrupt::<T>`](on_buffered_interrupt).
-    pub fn new<T: Instance>(
-        peri: Peri<'static, T>,
+impl<'d> BufferedUart<'d> {
+    /// Initialize buffered UART with static receive storage. The binding must
+    /// route the line to [`BufferedInterruptHandler<T>`].
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, BufferedInterruptHandler<T>>,
         clock_hz: u32,
         config: Config,
         rx_buf: &'static mut [u8],
-    ) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
-        let r = T::regs();
-        let state = T::state();
+    ) -> Result<Self, ConfigError> {
+        // SAFETY: static storage remains valid even if both halves are forgotten.
+        let uart = unsafe { Self::new_inner(peri, clock_hz, config, rx_buf) }?;
+        // SAFETY: the binding proves the vector calls the buffered handler.
+        unsafe { uart.enable_rx(T::LINE) };
+        Ok(uart)
+    }
 
-        r.CR1().write(|w| w.set_UE(false));
-        set_baudrate(r, T::LPUART, clock_hz, config.baudrate);
-        r.ICR().write(|w| {
-            w.set_PECF(true);
-            w.set_FECF(true);
-            w.set_NECF(true);
-            w.set_ORECF(true);
-            w.set_TCCF(true);
-        });
+    /// Use a borrowed receive buffer for the duration of a synchronous callback.
+    ///
+    /// The callback may split the driver and drive its futures before returning.
+    /// On exit the interrupt loses access to the buffer, even if a half was
+    /// forgotten. The callback's return value cannot borrow the driver.
+    pub fn with_buffer<T: Instance + InterruptSignal<signal::irq>, R>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, BufferedInterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+        rx_buf: &'d mut [u8],
+        use_uart: impl for<'scope> FnOnce(BufferedUart<'scope>) -> R,
+    ) -> Result<R, ConfigError> {
+        // SAFETY: the guard removes the IRQ's access before this borrow ends.
+        // It is installed before the line or peripheral source is enabled.
+        let uart = unsafe { Self::new_inner(peri, clock_hz, config, rx_buf) }?;
+        let _guard = ScopedBuffer {
+            regs: T::regs(),
+            state: T::state(),
+        };
+        // SAFETY: the binding proves the vector calls the buffered handler.
+        unsafe { uart.enable_rx(T::LINE) };
+        Ok(use_uart(uart))
+    }
 
-        // SAFETY: `rx_buf` is exclusively owned by this instance's ring and
-        // initialized exactly once here, before any interrupt is routed.
-        unsafe { state.rx_ring.init(rx_buf.as_mut_ptr(), rx_buf.len()) };
-
-        // Enable the receiver interrupt as the USART comes up, once the ring is
-        // live.
-        r.CR1().write(|w| {
-            w.set_FIFOEN(true);
-            w.set_TE(true);
-            w.set_RE(true);
-            w.set_RXFNEIE(true);
-            w.set_UE(true);
-        });
-
-        Self {
-            rx: BufferedUartRx { state },
-            tx: UartTx { regs: r, state },
+    /// The caller keeps the buffer valid until shutdown, even if a half is forgotten.
+    unsafe fn new_inner<T: Instance>(
+        _peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        rx_buf: &mut [u8],
+    ) -> Result<Self, ConfigError> {
+        let baud = baud_divisor(clock_hz, config.baudrate, T::LPUART)?;
+        if rx_buf.is_empty() {
+            return Err(ConfigError::EmptyRxBuffer);
         }
+
+        let regs = T::regs();
+        let state = T::state();
+        state.prepare(regs, baud, true);
+        // SAFETY: the caller owns the storage until shutdown. The handler is
+        // gated off until enable_rx, and no foreground half exists yet.
+        unsafe { state.rx_ring.init(rx_buf.as_mut_ptr(), rx_buf.len()) };
+        Ok(Self {
+            rx: BufferedUartRx {
+                half: Half {
+                    regs,
+                    state,
+                    _borrow: PhantomData,
+                },
+            },
+            tx: UartTx {
+                half: Half {
+                    regs,
+                    state,
+                    _borrow: PhantomData,
+                },
+            },
+            clock_hz,
+            lpuart: T::LPUART,
+        })
+    }
+
+    /// The line must be bound to the buffered handler for this instance.
+    unsafe fn enable_rx(&self, line: Line) {
+        let regs = self.rx.half.regs;
+        // SAFETY: the caller proved the binding.
+        unsafe { self.rx.half.state.enable_interrupt(line) };
+        critical_section::with(|_| regs.CR1().modify(|w| w.set_RXFNEIE(true)));
     }
 
     /// Split into independently owned transmit and receive halves.
-    pub fn split(self) -> (UartTx, BufferedUartRx) {
+    pub fn split(self) -> (UartTx<'d, Async>, BufferedUartRx<'d>) {
         (self.tx, self.rx)
     }
 }
 
-impl BufferedUartRx {
+impl SetConfig for BufferedUart<'_> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    /// Change baud between transfers. Flush TX first. Bytes already in the
+    /// software receive ring remain available.
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let baud = baud_divisor(self.clock_hz, config.baudrate, self.lpuart)?;
+        critical_section::with(|_| program(self.rx.half.regs, baud, true));
+        Ok(())
+    }
+}
+
+impl BufferedUartRx<'_> {
     /// Read and clear the latched overrun/line-error flag.
     ///
     /// Set when the receive ring filled or the USART reported a line error.
     /// Corrupt bytes are caught by the transport's frame CRC, so reads never
     /// fail on this; poll it when you want to observe the loss.
     pub fn take_overrun(&self) -> bool {
-        self.state.take_overrun()
+        self.half.state.take_overrun()
     }
 
     /// Copy from the ring into `buf`, popping the bytes.
@@ -761,7 +1046,7 @@ impl BufferedUartRx {
     /// Returns 0 when the ring is empty.
     fn drain_ring(&self, buf: &mut [u8]) -> usize {
         // SAFETY: the ring has a single reader, held only by this half.
-        let mut reader = unsafe { self.state.rx_ring.reader() };
+        let mut reader = unsafe { self.half.state.rx_ring.reader() };
         let data = reader.pop_slice();
         let n = data.len().min(buf.len());
         if n > 0 {
@@ -781,7 +1066,7 @@ impl BufferedUartRx {
             if n > 0 {
                 return Poll::Ready(Ok(n));
             }
-            self.state.rx_waker.register(cx.waker());
+            self.half.state.rx_waker.register(cx.waker());
             // Re-check after registering so a byte buffered in the gap is not
             // missed until the next interrupt.
             let n = self.drain_ring(buf);
@@ -795,14 +1080,14 @@ impl BufferedUartRx {
     }
 }
 
-impl embedded_io::ErrorType for BufferedUart {
+impl embedded_io::ErrorType for BufferedUart<'_> {
     type Error = Error;
 }
-impl embedded_io::ErrorType for BufferedUartRx {
+impl embedded_io::ErrorType for BufferedUartRx<'_> {
     type Error = Error;
 }
 
-impl embedded_io::Read for BufferedUartRx {
+impl embedded_io::Read for BufferedUartRx<'_> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         if buf.is_empty() {
             return Ok(0);
@@ -816,31 +1101,31 @@ impl embedded_io::Read for BufferedUartRx {
     }
 }
 
-impl embedded_io::ReadReady for BufferedUartRx {
+impl embedded_io::ReadReady for BufferedUartRx<'_> {
     fn read_ready(&mut self) -> Result<bool, Error> {
-        Ok(!self.state.rx_ring.is_empty())
+        Ok(!self.half.state.rx_ring.is_empty())
     }
 }
 
-impl embedded_io_async::Read for BufferedUartRx {
+impl embedded_io_async::Read for BufferedUartRx<'_> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         BufferedUartRx::read(self, buf).await
     }
 }
 
-impl embedded_io::Read for BufferedUart {
+impl embedded_io::Read for BufferedUart<'_> {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         embedded_io::Read::read(&mut self.rx, buf)
     }
 }
 
-impl embedded_io::ReadReady for BufferedUart {
+impl embedded_io::ReadReady for BufferedUart<'_> {
     fn read_ready(&mut self) -> Result<bool, Error> {
         embedded_io::ReadReady::read_ready(&mut self.rx)
     }
 }
 
-impl embedded_io::Write for BufferedUart {
+impl embedded_io::Write for BufferedUart<'_> {
     fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         embedded_io::Write::write(&mut self.tx, buf)
     }
@@ -850,19 +1135,19 @@ impl embedded_io::Write for BufferedUart {
     }
 }
 
-impl embedded_io::WriteReady for BufferedUart {
+impl embedded_io::WriteReady for BufferedUart<'_> {
     fn write_ready(&mut self) -> Result<bool, Error> {
         embedded_io::WriteReady::write_ready(&mut self.tx)
     }
 }
 
-impl embedded_io_async::Read for BufferedUart {
+impl embedded_io_async::Read for BufferedUart<'_> {
     async fn read(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
         BufferedUartRx::read(&mut self.rx, buf).await
     }
 }
 
-impl embedded_io_async::Write for BufferedUart {
+impl embedded_io_async::Write for BufferedUart<'_> {
     async fn write(&mut self, buf: &[u8]) -> Result<usize, Error> {
         UartTx::write(&mut self.tx, buf).await
     }
@@ -876,51 +1161,61 @@ impl embedded_io_async::Write for BufferedUart {
 mod tests {
     extern crate std;
 
+    use core::marker::PhantomData;
+
     use std::boxed::Box;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::{Wake, Waker};
 
-    use super::{State, baud_divisor, is_lpuart};
+    use super::{
+        Active, Async, ConfigError, Half, Line, ScopedBuffer, State, baud_divisor, is_lpuart,
+    };
     use crate::pac::peripherals::usart::USART;
 
     #[test]
     fn usart_brr_rounds_to_nearest() {
-        assert_eq!(baud_divisor(64_000_000, 115_200, false), (0, 556));
-        assert_eq!(baud_divisor(1_000_000, 9_600, false), (0, 104));
+        assert_eq!(baud_divisor(64_000_000, 115_200, false), Ok((0, 556)));
+        assert_eq!(baud_divisor(1_000_000, 9_600, false), Ok((0, 104)));
     }
 
     #[test]
     fn usart_prescales_slow_baud() {
         // 200 MHz / 1200 = 166_667 overflows BRR; /4 (PRESCALER = 2) fits.
-        assert_eq!(baud_divisor(200_000_000, 1_200, false), (2, 41_667));
+        assert_eq!(baud_divisor(200_000_000, 1_200, false), Ok((2, 41_667)));
     }
 
     #[test]
     fn lpuart_brr_is_scaled_by_256() {
         // 256 · 64 MHz / 115200 = 142_222, inside the 20-bit field.
-        assert_eq!(baud_divisor(64_000_000, 115_200, true), (0, 142_222));
+        assert_eq!(baud_divisor(64_000_000, 115_200, true), Ok((0, 142_222)));
         // 256 · 64 MHz / 9600 = 1_706_667 overflows; /2 fits.
-        assert_eq!(baud_divisor(64_000_000, 9_600, true), (1, 853_333));
+        assert_eq!(baud_divisor(64_000_000, 9_600, true), Ok((1, 853_333)));
     }
 
     #[test]
-    #[should_panic]
     fn usart_rejects_too_fast_baud() {
-        baud_divisor(100_000, 115_200, false);
+        assert_eq!(
+            baud_divisor(100_000, 115_200, false),
+            Err(ConfigError::BaudrateOutOfRange)
+        );
     }
 
     #[test]
-    #[should_panic]
     fn lpuart_rejects_too_fast_baud() {
         // 256 · 1 MHz / 1 Mbaud = 256 < 0x300.
-        baud_divisor(1_000_000, 1_000_000, true);
+        assert_eq!(
+            baud_divisor(1_000_000, 1_000_000, true),
+            Err(ConfigError::BaudrateOutOfRange)
+        );
     }
 
     #[test]
-    #[should_panic]
     fn usart_rejects_divider_overflow() {
-        baud_divisor(u32::MAX, 1, false);
+        assert_eq!(
+            baud_divisor(u32::MAX, 1, false),
+            Err(ConfigError::BaudrateOutOfRange)
+        );
     }
 
     #[test]
@@ -968,6 +1263,7 @@ mod tests {
         // A persistent RXFNE with a fixed data word models a FIFO the fake
         // never empties; the drain stops once the ring fills.
         r.ISR().write(|w| w.set_RXFNE(true));
+        r.CR1().write(|w| w.set_RXFNEIE(true));
         r.RDR().write(|w| w.set_RDR(0xab));
 
         let state = State::new();
@@ -1004,5 +1300,113 @@ mod tests {
 
         assert_eq!(state.rx_ring.available(), 0);
         assert!(!state.take_overrun());
+    }
+
+    #[test]
+    fn last_split_half_disables_uart_and_detaches_ring() {
+        static STATE: State = State::new();
+        let mut fake = FakeRegs::new();
+        let regs = fake.regs();
+        let mut ring = [0u8; 4];
+
+        STATE.prepare(regs, (0, 208), true);
+        // SAFETY: IRQ routing is disabled and the storage outlives both halves.
+        unsafe { STATE.rx_ring.init(ring.as_mut_ptr(), ring.len()) };
+        let first = Half::<'_, Async> {
+            regs,
+            state: &STATE,
+            _borrow: PhantomData,
+        };
+        let second = Half::<'_, Async> {
+            regs,
+            state: &STATE,
+            _borrow: PhantomData,
+        };
+
+        drop(first);
+        assert!(regs.CR1().read().TE());
+        drop(second);
+        assert_eq!(regs.CR1().read().0, 0);
+        // SAFETY: no reader or writer exists after the last half drops.
+        assert!(unsafe { STATE.rx_ring.try_reader() }.is_none());
+    }
+
+    #[test]
+    fn scope_cleans_up_a_forgotten_half() {
+        static STATE: State = State::new();
+        let mut fake = FakeRegs::new();
+        let regs = fake.regs();
+        let mut ring = [0u8; 4];
+
+        STATE.prepare(regs, (0, 208), true);
+        let guard = ScopedBuffer {
+            regs,
+            state: &STATE,
+        };
+        // SAFETY: the guard shuts down the ring before the storage expires.
+        unsafe { STATE.rx_ring.init(ring.as_mut_ptr(), ring.len()) };
+        let first = Half::<'_, Async> {
+            regs,
+            state: &STATE,
+            _borrow: PhantomData,
+        };
+        let second = Half::<'_, Async> {
+            regs,
+            state: &STATE,
+            _borrow: PhantomData,
+        };
+
+        drop(first);
+        core::mem::forget(second);
+        drop(guard);
+
+        assert_eq!(regs.CR1().read().0, 0);
+        // SAFETY: the scope ended and no reader or writer can access the ring.
+        assert!(unsafe { STATE.rx_ring.try_reader() }.is_none());
+        STATE.prepare(regs, (0, 208), false);
+        assert!(regs.CR1().read().TE());
+        STATE.release_half(regs);
+        STATE.release_half(regs);
+    }
+
+    #[test]
+    fn shared_vector_obeys_mode_and_rx_enable() {
+        let mut fake = FakeRegs::new();
+        let regs = fake.regs();
+        let state = State::new();
+        regs.CR1().write(|w| w.set_RXFNEIE(true));
+        regs.ISR().write(|w| {
+            w.set_RXFNE(true);
+            w.set_ORE(true);
+        });
+
+        // An inactive handler skips all sources. A buffered handler also skips
+        // a plain UART, even though its receiver has an asserted IRQ.
+        state.handle_interrupt(regs, false);
+        assert!(regs.CR1().read().RXFNEIE());
+        critical_section::with(|cs| {
+            state.active.borrow(cs).set(Some(Active {
+                halves: 2,
+                line: Some(Line::Nvic(0)),
+                buffered: false,
+            }));
+        });
+        state.handle_interrupt(regs, true);
+        assert!(regs.CR1().read().RXFNEIE());
+        state.handle_interrupt(regs, false);
+        assert!(!regs.CR1().read().RXFNEIE());
+
+        // A buffered driver does not clear unrelated receive flags or access
+        // the ring on a shared-vector call while RX is disabled.
+        critical_section::with(|cs| {
+            let active = state.active.borrow(cs);
+            active.set(Some(Active {
+                buffered: true,
+                ..active.get().unwrap()
+            }));
+        });
+        state.handle_interrupt(regs, true);
+        assert!(!state.take_overrun());
+        assert!(regs.ISR().read().ORE());
     }
 }
