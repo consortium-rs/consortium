@@ -13,8 +13,9 @@ export default defineConfig({
     ignorePatterns: ['submodules/**', '**/*.toml', '*.toml'],
   },
   lint: {
-    // Bun-managed project outside the pnpm workspace: its deps are not installed here.
-    ignorePatterns: ['submodules/**', 'examples/pocket-hmi/**'],
+    // Bun-managed PocketJS projects outside the pnpm workspace: their deps are not
+    // installed here, so type-aware lint cannot resolve their imports.
+    ignorePatterns: ['submodules/**', 'examples/pocket-hmi/**', 'examples/melt-pot/*/hmi/**'],
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },
