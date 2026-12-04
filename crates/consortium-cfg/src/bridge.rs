@@ -446,9 +446,9 @@ impl LoweredIr {
         // The doorbell NVIC priority/unpend/enable statements for this core.
         let nvic = self.bella.nvic_enable(&core, &self.peripherals.hal_crate);
 
-        // Peripheral singleton allowlist and interrupt vectors.
+        // Peripheral singleton allowlist and interrupt bindings.
         let peripherals = self.peripherals.initialize(core);
-        let peripheral_vectors = self.peripherals.vectors(core);
+        let peripheral_bindings = self.peripherals.bindings(core);
         let peripheral_arguments = self.peripherals.arguments(core);
         let has_peripherals = !peripheral_arguments.is_empty();
         let peripheral_nvic = self.peripherals.nvic(core);
@@ -510,7 +510,6 @@ impl LoweredIr {
         // Vectors are bare-metal only: the host trybuild harness never links the
         // chip `rt` vector table, matching the `init` gate.
         let mut vectors = self.bella.vectors(&core, &self.peripherals.hal_crate);
-        vectors.extend(peripheral_vectors);
         if !time_isr.is_empty() {
             vectors.insert(0, time_isr);
         }
@@ -533,6 +532,7 @@ impl LoweredIr {
 
             #timestamp
             #vectors
+            #peripheral_bindings
 
             /// Runtime bring-up policy. Enabled manifest steps default on.
             #[cfg(target_arch = "arm")]

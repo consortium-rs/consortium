@@ -33,7 +33,7 @@
 //!
 //! ```rust,ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver takes
@@ -43,8 +43,9 @@
 //! obligation the safe path discharges.
 //!
 //! Per-instance driver state hangs off the marker rather than a named `static`, so an
-//! application forwards an interrupt as
-//! `<hal>::i2c::on_interrupt::<peripherals::LPI2C1>()`.
+//! application binds an interrupt as
+//! `LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>` in
+//! [`bind_interrupts!`] rather than naming a global.
 //!
 //! # Traits
 //!

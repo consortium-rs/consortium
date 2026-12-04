@@ -555,7 +555,7 @@ consumes the one it drives:
 
 ```rust
 let p = consortium_hal_imx9::init();
-let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 let heartbeat = consortium_hal_imx9::gpio::Gpio::new(p.GPIO2).pin(0);
 ```
 
@@ -573,8 +573,9 @@ macro, so the generated file is data only. `consortium_hal::peripherals!` is
 `.defmt.*` link section per marker overruns the Mach-O section limit on `defmt`-enabled
 macOS host builds) and minus the `no_mangle` once-guard (two chip HALs can land in one
 binary, as they do in the `consortium-cfg` UI tests). Per-instance interrupt state lives behind
-`Instance::state()`, so applications forward a vector with
-`<hal>::i2c::on_interrupt::<peripherals::LPI2C1>()` rather than naming a `static`. i.MX9
+`Instance::state()`, and a migrated driver's handler is reached only through a binding
+(`bind_interrupts!(struct Irqs { LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>; })`),
+not a `static` or a public `on_interrupt` function. i.MX9
 eDMA channels have no dump entry, so the generator synthesizes `<CONTROLLER>_CH<n>`
 singletons from the layout table in `dma.rs`; STM32MP2 dumps list channels directly.
 Re-run the generator (not hand edits) after changing a chip dump.
@@ -608,8 +609,15 @@ assumed to number alike.
 generates IRQSTEER vectors.
 
 Typed bindings (P2.6) are in progress; the plan is
-`docs/book/src/maintenance/dev/hal/typed-interrupts.md`. The machinery exists, but no
-driver requires a binding yet. `consortium_hal::interrupt` holds the traits:
+`docs/book/src/maintenance/dev/hal/typed-interrupts.md`. I2C, in both HALs, is the
+reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` one of
+`mode::{Blocking, Async}`, built by `new_blocking(peri, clock_hz, Config)` or
+`new(peri, Irqs, clock_hz, Config)` (both return `Result<_, ConfigError>`). The async
+constructor enables the line and keeps it in the driver, `Drop` disables the block and
+that line, `SetConfig` reprograms it, and the async API exists only on `Async`.
+`tests/interrupt_trybuild.rs` in each HAL covers the compile errors. `consortium-cfg`
+emits one `Irqs` struct per core for the manifest's I2C lines and only sets their
+priority. The other drivers still expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
 `typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
 generated map declares one type per PAC line (`typelevel_interrupts!`). Each
 `impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the

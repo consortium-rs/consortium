@@ -1,18 +1,28 @@
 //! I2C master driver backed by an i.MX9 LPI2C instance.
 //!
-//! Select an instance by handing its peripheral singleton to [`I2c::new`]:
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`I2c::new_blocking`] needs nothing else and gives an `I2c<'d, Blocking>`
+//! with the blocking transfers ([`embedded_hal::i2c::I2c`]). [`I2c::new`] also
+//! takes the binding that proves the instance's vector reaches
+//! [`InterruptHandler`], and gives an `I2c<'d, Async>` that adds the async
+//! transfers ([`embedded_hal_async::i2c::I2c`]):
 //!
 //! ```ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
+//! });
+//!
 //! let p = consortium_hal_imx9::init();
-//! let i2c = I2c::new(p.LPI2C1, 24_000_000, 400_000);
+//! let mut i2c = I2c::new(p.LPI2C1, Irqs, 24_000_000, i2c::Config::default())?;
+//! i2c.write(0x50, &[0x00]).await?;
 //! ```
 //!
-//! The singleton carries the instance's MMIO base and its interrupt state, so
-//! construction is safe and cannot address the wrong block. Blocking transfers
-//! ([`embedded_hal::i2c::I2c`]) work without interrupts. Async transfers
-//! ([`embedded_hal_async::i2c::I2c`]) require the application to forward the
-//! instance's interrupt to [`on_interrupt`] parameterized with the same
-//! singleton type.
+//! The async constructor enables the instance's interrupt line, and dropping
+//! the driver disables the controller and that line again. A driver borrows
+//! its singleton for `'d`, so `I2c::new_blocking(p.LPI2C1.reborrow(), …)` hands
+//! the instance back when the driver goes out of scope.
+//! [`SetConfig`] changes the bus frequency or
+//! the timeout of a live driver.
 //!
 //! A transaction follows the `embedded-hal` contract: each run of consecutive
 //! same-direction operations goes out as one segment, with a repeated START
@@ -25,8 +35,8 @@
 //! without then clocking at least one byte out of it. Zero-length writes are
 //! fine and make a plain address probe.
 //!
-//! Every blocking wait is bounded by the driver's [`Timeout`] (see
-//! [`I2c::set_timeout`]) and fails with [`Error::Timeout`] if the bus stalls.
+//! Every blocking wait is bounded by [`Config::timeout`] and fails with
+//! [`Error::Timeout`] if the bus stalls.
 //!
 //! DMA readiness: the byte primitives below are factored around the LPI2C FIFO
 //! so a DMA-backed transmit/receive can be layered on top using
@@ -36,14 +46,19 @@
 //! and only path today.
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::i2c::{ErrorKind, ErrorType, NoAcknowledgeSource, Operation, SevenBitAddress};
 use pac::peripherals::lpi2c::{LPI2C, LPI2C_MTDR};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
 use crate::hal::timeout::Timeout;
+use crate::mode::{Async, Blocking, Mode};
 use crate::pac;
 
 /// LPI2C `MTDR` command field values (master mode).
@@ -89,6 +104,37 @@ impl embedded_hal::i2c::Error for Error {
     }
 }
 
+/// Bus configuration, applied by the constructors and by
+/// [`SetConfig::set_config`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Config {
+    /// SCL frequency in Hz. Default 100 kHz (standard mode).
+    pub frequency: u32,
+    /// Bound on every blocking wait: one FIFO slot, one byte, the STOP.
+    /// Default [`Timeout::DEFAULT`].
+    pub timeout: Timeout,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            frequency: 100_000,
+            timeout: Timeout::DEFAULT,
+        }
+    }
+}
+
+/// A [`Config`] the instance cannot run at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// No prescaler and SCL counts reach [`Config::frequency`] from the
+    /// functional clock: it is zero, above half the clock, or below what the
+    /// largest prescaler and counts can divide down to.
+    FrequencyOutOfRange,
+}
+
 /// LPI2C clock configuration: prescaler exponent and the high/low SCL counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ClockConfig {
@@ -104,33 +150,49 @@ struct ClockConfig {
 /// low phases are then `CLKHI + 1` and `CLKLO + 1` prescaled cycles. Both
 /// counts are six bits. This picks the smallest prescaler that keeps the counts
 /// in range and splits the period evenly.
-const fn clock_config(clock_hz: u32, frequency: u32) -> ClockConfig {
-    assert!(frequency > 0);
+const fn clock_config(clock_hz: u32, frequency: u32) -> Result<ClockConfig, ConfigError> {
+    if frequency == 0 {
+        return Err(ConfigError::FrequencyOutOfRange);
+    }
     let mut prescale: u8 = 0;
-    loop {
+    while prescale <= 7 {
         let presc_clock = clock_hz >> prescale;
         // Full SCL period in prescaled cycles, split into high + low halves.
-        let period = presc_clock / frequency;
-        let half = period / 2;
+        let half = presc_clock / frequency / 2;
+        if half == 0 {
+            // A larger prescaler only shortens the period further.
+            return Err(ConfigError::FrequencyOutOfRange);
+        }
         // CLKHI/CLKLO are the half-period minus one; must fit in six bits.
-        if half >= 1 && half <= 64 {
+        if half <= 64 {
             let count = (half - 1) as u8;
-            return ClockConfig {
+            return Ok(ClockConfig {
                 prescale,
                 clkhi: count,
                 clklo: count,
-            };
-        }
-        if prescale >= 7 {
-            // Clamp to the slowest achievable configuration.
-            return ClockConfig {
-                prescale: 7,
-                clkhi: 63,
-                clklo: 63,
-            };
+            });
         }
         prescale += 1;
     }
+    Err(ConfigError::FrequencyOutOfRange)
+}
+
+/// Program the timing of a disabled controller, then enable it.
+fn program(r: LPI2C, cfg: ClockConfig) {
+    r.MCFGR1().modify(|w| w.set_PRESCALE(cfg.prescale));
+    r.MCCR0().write(|w| {
+        w.set_CLKHI(cfg.clkhi);
+        w.set_CLKLO(cfg.clklo);
+        // Data valid delay / setup-hold: half the high time is a safe default.
+        w.set_DATAVD(cfg.clkhi / 2);
+        w.set_SETHOLD(cfg.clkhi);
+    });
+    // Assert TX/RX FIFO flags as soon as any space/data exists.
+    r.MFCR().write(|w| {
+        w.set_TXWATER(0);
+        w.set_RXWATER(0);
+    });
+    r.MCR().write(|w| w.set_MEN(true));
 }
 
 /// Per-instance interrupt state shared between an [`I2c`] and its IRQ handler.
@@ -251,68 +313,102 @@ crate::dma::dma_trait!(
     RxDma
 );
 
-/// Handle the LPI2C interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It masks every enabled source whose flag is asserted and wakes the waiting
+/// transfer, and leaves alone any source that is not enabled. A call with
+/// nothing of its own pending (another input on a shared IRQSTEER output, or a
+/// [`Blocking`] driver, which enables none) therefore does nothing.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
 }
 
-/// I2C master over one LPI2C instance.
-pub struct I2c {
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt(T::regs());
+    }
+}
+
+/// I2C master over one LPI2C instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct I2c<'d, M: Mode> {
     regs: LPI2C,
     state: &'static State,
+    clock_hz: u32,
     timeout: Timeout,
+    /// The line [`I2c::new`] enabled, which [`Drop`] disables. `None` for a
+    /// [`Blocking`] driver.
+    line: Option<Line>,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-impl I2c {
-    /// Initialize an LPI2C instance as a master at `frequency` Hz.
+impl<'d> I2c<'d, Blocking> {
+    /// Initialize an LPI2C instance as a polling master.
     ///
     /// `clock_hz` is the instance's functional clock; the platform must leave
-    /// the instance clocked and pinned out. For async transfers, forward the
-    /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, frequency: u32) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// the instance clocked and pinned out. Nothing is touched if `config` is
+    /// out of range.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d> I2c<'d, Async> {
+    /// Initialize an LPI2C instance as an interrupt-driven master, and enable
+    /// its interrupt line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. On i.MX 95/952 a
+    /// steered instance's line is its IRQSTEER output. Otherwise as
+    /// [`I2c::new_blocking`].
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let i2c = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` left every LPI2C interrupt enable clear.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        Ok(i2c)
+    }
+}
+
+impl<'d, M: Mode> I2c<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, ConfigError> {
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
+        let clock = clock_config(clock_hz, config.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         let r = T::regs();
 
-        // Software reset, then configure while disabled.
+        // Software reset, which also clears every interrupt enable.
         r.MCR().write(|w| w.set_RST(true));
         r.MCR().write(|w| w.set_RST(false));
+        program(r, clock);
 
-        let cfg = clock_config(clock_hz, frequency);
-        r.MCFGR1().modify(|w| w.set_PRESCALE(cfg.prescale));
-        r.MCCR0().write(|w| {
-            w.set_CLKHI(cfg.clkhi);
-            w.set_CLKLO(cfg.clklo);
-            // Data valid delay / setup-hold: half the high time is a safe default.
-            w.set_DATAVD(cfg.clkhi / 2);
-            w.set_SETHOLD(cfg.clkhi);
-        });
-        // Assert TX/RX FIFO flags as soon as any space/data exists.
-        r.MFCR().write(|w| {
-            w.set_TXWATER(0);
-            w.set_RXWATER(0);
-        });
-
-        r.MCR().write(|w| w.set_MEN(true));
-
-        Self {
+        Ok(Self {
             regs: r,
             state: T::state(),
-            timeout: Timeout::DEFAULT,
-        }
-    }
-
-    /// Bound every blocking wait (one FIFO slot, one byte, the STOP) to
-    /// `timeout` polls. Defaults to [`Timeout::DEFAULT`].
-    pub fn set_timeout(&mut self, timeout: Timeout) {
-        self.timeout = timeout;
+            clock_hz,
+            timeout: config.timeout,
+            line,
+            _phantom: PhantomData,
+        })
     }
 
     /// Clear the sticky master status flags before a transfer.
@@ -448,9 +544,10 @@ impl I2c {
         guard.defuse();
         Ok(())
     }
+}
 
-    // --- async primitives ---------------------------------------------------
-
+/// Async primitives: only an [`Async`] driver's line reaches the waker.
+impl I2c<'_, Async> {
     /// Await a condition, arming the requested interrupt enables while pending.
     async fn wait_for<F>(&self, arm: fn(&LPI2C), mut ready: F) -> Result<(), Error>
     where
@@ -703,11 +800,50 @@ impl Drop for RecoverGuard {
     }
 }
 
-impl ErrorType for I2c {
+/// Disables the controller and the line [`I2c::new`] enabled. A transfer
+/// cannot be in flight here: it borrows the driver, and a dropped async one
+/// has already recovered the bus through its recovery guard.
+impl<M: Mode> Drop for I2c<'_, M> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+        critical_section::with(|_| {
+            self.regs.MIER().write(|w| {
+                w.set_TDIE(false);
+                w.set_RDIE(false);
+                w.set_NDIE(false);
+                w.set_EPIE(false);
+                w.set_SDIE(false);
+                w.set_ALIE(false);
+            })
+        });
+        self.regs.MCR().write(|w| w.set_MEN(false));
+    }
+}
+
+/// Reprograms the bus frequency and timeout. On error nothing changes; on
+/// success the controller is reset between transactions, so call it only
+/// while no target expects the bus to stay claimed.
+impl<M: Mode> SetConfig for I2c<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let clock = clock_config(self.clock_hz, config.frequency)?;
+        // `MCCR0` and `MCFGR1` are only writable while the master is off.
+        self.regs.MCR().write(|w| w.set_MEN(false));
+        program(self.regs, clock);
+        self.timeout = config.timeout;
+        Ok(())
+    }
+}
+
+impl<M: Mode> ErrorType for I2c<'_, M> {
     type Error = Error;
 }
 
-impl embedded_hal::i2c::I2c<SevenBitAddress> for I2c {
+impl<M: Mode> embedded_hal::i2c::I2c<SevenBitAddress> for I2c<'_, M> {
     fn transaction(
         &mut self,
         address: SevenBitAddress,
@@ -717,7 +853,7 @@ impl embedded_hal::i2c::I2c<SevenBitAddress> for I2c {
     }
 }
 
-impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c {
+impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
     async fn transaction(
         &mut self,
         address: SevenBitAddress,
@@ -731,12 +867,12 @@ impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c {
 mod tests {
     use embedded_hal::i2c::Operation;
 
-    use super::{Error, check_operations, clock_config, group_end};
+    use super::{ConfigError, Error, check_operations, clock_config, group_end};
 
     #[test]
     fn clock_config_standard_mode() {
         // 24 MHz functional clock, 100 kHz bus: ~120 prescaled cycles/period.
-        let cfg = clock_config(24_000_000, 100_000);
+        let cfg = clock_config(24_000_000, 100_000).unwrap();
         assert_eq!(cfg.prescale, 1);
         assert_eq!(cfg.clkhi, cfg.clklo);
         assert!(cfg.clkhi <= 63);
@@ -744,15 +880,27 @@ mod tests {
 
     #[test]
     fn clock_config_fast_mode_fits() {
-        let cfg = clock_config(80_000_000, 400_000);
+        let cfg = clock_config(80_000_000, 400_000).unwrap();
         assert!(cfg.clkhi <= 63 && cfg.clklo <= 63);
     }
 
     #[test]
-    fn clock_config_clamps_slow_clock() {
-        // Unreachable target: clamps rather than looping forever.
-        let cfg = clock_config(1_000_000, 10);
-        assert_eq!(cfg.prescale, 7);
+    fn clock_config_rejects_unreachable_frequencies() {
+        let out_of_range = Err(ConfigError::FrequencyOutOfRange);
+        // Too slow for the largest prescaler and counts.
+        assert_eq!(clock_config(1_000_000, 10), out_of_range);
+        // Faster than half the functional clock: used to walk the prescaler
+        // up and clamp to the slowest setting.
+        assert_eq!(clock_config(1_000_000, 600_000), out_of_range);
+        assert_eq!(clock_config(24_000_000, 0), out_of_range);
+        // The extremes that do fit.
+        assert_eq!(clock_config(1_000_000, 500_000).unwrap().clkhi, 0);
+        assert_eq!(
+            clock_config(1_000_000 << 7, 1_000_000 / 128)
+                .unwrap()
+                .prescale,
+            7
+        );
     }
 
     #[test]

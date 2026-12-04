@@ -24,7 +24,7 @@ one it drives:
 ```rust,ignore
 let p = consortium_hal_stm32mp2::init();
 
-let i2c = consortium_hal_stm32mp2::i2c::I2c::new(p.I2C1, 64_000_000, 400_000);
+let i2c = consortium_hal_stm32mp2::i2c::I2c::new_blocking(p.I2C1, 64_000_000, i2c::Config::default())?;
 ```
 
 Because the base address and NVIC line travel with the singleton, **no driver takes an

@@ -120,9 +120,11 @@ implies, each forwarding to the owning crate's service entry point:
 
 Firmware enables the chip HAL's `rt` feature so the `#[interrupt]` macro and PAC vector
 table are available to that generated code, and writes no doorbell vectors in `main.rs`.
-Peripherals the application drives directly — a buffered UART, I2C, FDCAN — still need a
-handler written by the application that forwards to the HAL's per-instance interrupt
-hook, such as `i2c::on_interrupt::<peripherals::LPI2C1>()`. A core the chip PAC's interrupt table does not describe
+A manifest-owned I2C instance is bound in the generated `Irqs` struct, which its async
+constructor takes (`I2c::new(p.LPI2C1, Irqs, …)`); the constructor enables the line and
+generated `init` only sets its priority. Other peripherals the application drives
+directly — a buffered UART, FDCAN — still need a handler written by the application
+that forwards to the HAL's per-instance interrupt hook. A core the chip PAC's interrupt table does not describe
 (STM32MP2's CM0+) keeps writing its doorbell vectors by hand.
 
 ## Receiving and codecs

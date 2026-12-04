@@ -45,7 +45,7 @@ adc  = []
 can  = ["dep:embassy-sync", "dep:embedded-can", "dep:nb"]
 dma  = ["dep:embassy-sync"]
 gpio = ["dep:embassy-sync", "dep:embedded-hal"]
-i2c  = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
+i2c  = ["dep:embassy-embedded-hal", "dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
 i3c  = ["dep:embassy-sync"]
 # Compatibility alias for the former top-level PWM feature.
 pwm                = ["timer"]
@@ -66,6 +66,7 @@ consortium-log          = { path = "../consortium-log", version = "0.6.0" }
 # replaces.
 cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
+embassy-embedded-hal     = { default-features = false, optional = true, version = "0.6.0" }
 embassy-hal-internal     = { version = "0.5.0" }
 embassy-sync             = { optional = true, version = "0.8.0" }
 embassy-time-driver      = { optional = true, version = "0.2.2" }

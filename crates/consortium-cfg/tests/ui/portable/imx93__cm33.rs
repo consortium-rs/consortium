@@ -135,17 +135,19 @@ mod __consortium_vectors {
             ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 2usize>,
         >();
     }
-    const _: () = ::core::assert!(
-        ::consortium_hal_imx9::Interrupt::LPI2C1 as u16 == 13u16,
-        "LPI2C1 is interrupt 13 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
-    );
-    #[::consortium_hal_imx9::interrupt]
-    fn LPI2C1() {
-        ::consortium_hal_imx9::i2c::on_interrupt::<
-            ::consortium_hal_imx9::peripherals::LPI2C1,
-        >();
-    }
 }
+#[cfg(target_arch = "arm")]
+const _: () = ::core::assert!(
+    ::consortium_hal_imx9::Interrupt::LPI2C1 as u16 == 13u16,
+    "LPI2C1 is interrupt 13 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+);
+#[cfg(target_arch = "arm")]
+::consortium_hal_imx9::bind_interrupts!(
+    #[doc = r" Interrupt bindings for this endpoint's manifest-owned"] #[doc =
+    r" peripherals. Pass `Irqs` to each driver's async constructor."] pub struct Irqs {
+    LPI2C1 => ::consortium_hal_imx9::i2c::InterruptHandler <
+    ::consortium_hal_imx9::peripherals::LPI2C1 >; }
+);
 /// Runtime bring-up policy. Enabled manifest steps default on.
 #[cfg(target_arch = "arm")]
 #[non_exhaustive]
@@ -258,17 +260,14 @@ fn init(config: Config) -> (Peripherals, Channels) {
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
             "MU2_B", 24u32
         );
-        // SAFETY: the interrupt comes from the validated chip map and
-        // its generated handler is installed above.
+        // SAFETY: no driver has enabled the line yet, so no
+        // priority-based critical section depends on it.
         unsafe {
             ::consortium_hal_imx9::hal::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::LPI2C1,
                 0x80u8,
-            );
-            ::consortium_hal_imx9::hal::nvic::enable(
-                ::consortium_hal_imx9::Interrupt::LPI2C1,
-            );
-        }
+            )
+        };
     }
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_imx9::init();

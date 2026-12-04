@@ -21,7 +21,7 @@ and between the two chip families — stays predictable.
 
 - **Construction consumes a peripheral singleton.** `<hal>::init()` hands out the chip's
   singletons once as a `Peripherals` struct, and a driver's `new` constructor takes the
-  one it drives (`I2c::new(p.LPI2C1, …)`). The singleton type carries the instance's
+  one it drives (`I2c::new_blocking(p.LPI2C1, …)`). The singleton type carries the instance's
   register base, NVIC line, and — through the sealed `Instance::state()` — the
   per-instance interrupt bookkeeping (an `embassy_sync::waitqueue::AtomicWaker` and any
   flags), so no constructor takes an address or a `static` and none is `unsafe`. The one

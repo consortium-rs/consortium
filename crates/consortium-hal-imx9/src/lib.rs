@@ -23,7 +23,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver
@@ -88,6 +88,17 @@
 //! }
 //! ```
 //!
+//! A driver with typed bindings (I2C so far; the rest follow) is bound instead of
+//! forwarded. [`bind_interrupts!`] defines the vector and proves the binding to the
+//! async constructor, which then enables the line:
+//!
+//! ```rust,ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
+//! });
+//! let i2c = I2c::new(p.LPI2C1, Irqs, clock_hz, i2c::Config::default())?;
+//! ```
+//!
 //! Enable `rt` so the `#[interrupt]` macro and PAC vector table are available there.
 //!
 //! # Generated code
@@ -106,6 +117,8 @@
 extern crate std;
 
 pub use consortium_hal as hal;
+/// Driver mode typestate: [`mode::Blocking`] or [`mode::Async`].
+pub use consortium_hal::mode;
 /// Ownership handle and marker trait for peripheral singletons, re-exported so
 /// drivers in other crates can name them without depending on Embassy directly.
 pub use consortium_hal::{Peri, PeripheralType};

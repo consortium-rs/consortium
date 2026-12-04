@@ -23,7 +23,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_stm32mp2::init();
-//! let i2c = consortium_hal_stm32mp2::i2c::I2c::new(p.I2C1, 64_000_000, 400_000);
+//! let i2c = consortium_hal_stm32mp2::i2c::I2c::new_blocking(p.I2C1, 64_000_000, i2c::Config::default())?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver
@@ -81,6 +81,17 @@
 //! }
 //! ```
 //!
+//! A driver with typed bindings (I2C so far; the rest follow) is bound instead of
+//! forwarded. [`bind_interrupts!`] defines the vector and proves the binding to the
+//! async constructor, which then enables the line:
+//!
+//! ```rust,ignore
+//! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
+//!     I2C2 => i2c::InterruptHandler<peripherals::I2C2>;
+//! });
+//! let i2c = I2c::new(p.I2C2, Irqs, clock_hz, i2c::Config::default())?;
+//! ```
+//!
 //! Enable `rt` so the `#[interrupt]` macro and PAC vector table are available there.
 //! The same applies to the doorbell crates: HSEM and IPCC RX vectors are forwarded by
 //! application code, not installed here.
@@ -104,6 +115,8 @@
 extern crate std;
 
 pub use consortium_hal as hal;
+/// Driver mode typestate: [`mode::Blocking`] or [`mode::Async`].
+pub use consortium_hal::mode;
 /// Ownership handle and marker trait for peripheral singletons, re-exported so
 /// drivers in other crates can name them without depending on Embassy directly.
 pub use consortium_hal::{Peri, PeripheralType};

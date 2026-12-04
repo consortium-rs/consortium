@@ -1,0 +1,26 @@
+error[E0277]: the trait bound `Irqs: Binding<consortium_hal_imx9::interrupt::typelevel::LPI2C1, InterruptHandler<consortium_hal_imx9::peripherals::LPI2C1>>` is not satisfied
+  --> tests/ui/interrupt/fail/i2c_binding_for_another_instance.rs:12:28
+   |
+12 |     let _ = I2c::new(peri, Irqs, 24_000_000, Config::default());
+   |             --------       ^^^^ unsatisfied trait bound
+   |             |
+   |             required by a bound introduced by this call
+   |
+help: the trait `Binding<consortium_hal_imx9::interrupt::typelevel::LPI2C1, InterruptHandler<consortium_hal_imx9::peripherals::LPI2C1>>` is not implemented for `Irqs`
+      but trait `Binding<consortium_hal_imx9::interrupt::typelevel::LPI2C2, InterruptHandler<consortium_hal_imx9::peripherals::LPI2C2>>` is implemented for it
+  --> tests/ui/interrupt/fail/i2c_binding_for_another_instance.rs:7:1
+   |
+ 7 | / bind_interrupts!(struct Irqs {
+ 8 | |     LPI2C2 => i2c::InterruptHandler<LPI2C2>;
+ 9 | | });
+   | |__^
+note: required by a bound in `consortium_hal_imx9::i2c::I2c::<'d, Async>::new`
+  --> src/i2c.rs
+   |
+   | impl<'d> I2c<'d, Async> {
+...
+   |     pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+   |         peri: Peri<'d, T>,
+   |         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `I2c::<'d, Async>::new`
+   = note: this error originates in the macro `$crate::hal::bind_interrupts` which comes from the expansion of the macro `bind_interrupts` (in Nightly builds, run with -Z macro-backtrace for more info)

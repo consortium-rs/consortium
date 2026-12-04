@@ -183,12 +183,18 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
   `Timer<'d, T>`, `DmaChannel<'d, D>`, and so on. Each driver keeps its current choice
   of generic or erased instance, because the P2.5 DMA methods need `T` on drivers that
   have DMA paths. Generic drivers store `Peri<'d, T>`. Erased drivers store
-  `PhantomData<&'d mut ()>` and a `&'static Info { regs, state, lines }` that the
-  `impl_*!` macro emits next to `state()`. `Drop` needs the lines, and an erased driver
-  cannot get them from `T`.
+  `PhantomData<&'d mut ()>` beside the handles they already keep. _Changed with I2C:_
+  the async constructor stores the line it enabled as `line: Option<Line>` (`None` for
+  `Blocking`), and `Drop` disables that, so no `&'static Info` is needed for the lines.
+  A driver whose erased handles do not fit in its struct can still add `Info`.
 - **Constructors.** `new_blocking(peri, …)` and
   `new(peri, _irqs: impl Binding<…>, …)`. The async constructor calls `enable_line`
-  after the block is configured and its interrupt enables are cleared.
+  after the block is configured and its interrupt enables are cleared. A constructor
+  that takes a `Config` returns `Result<Self, ConfigError>` and touches nothing on error
+  (I2C: `ConfigError::FrequencyOutOfRange`, where the old code clamped silently and, on
+  i.MX 9, turned a too-fast rate into the slowest one). The handler is
+  `InterruptHandler<T>`, bounded `T: Instance + InterruptSignal<signal::field>` only
+  where it is used, so an instance with no line on this core still builds blocking.
 - **`Drop`.** Disable the block, clear its interrupt enables, and call `disable_line` on
   every line the constructor enabled. Split drivers (`UartTx`/`UartRx`, `CanTx`/`CanRx`)
   keep a reference count in `State`, and the last half to drop does the cleanup.
@@ -261,13 +267,19 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    list and the line types in `impl_*!`, regenerate all six maps, and add the `pac-test`
    cross-check. `just pac-verify` must stay clean.
 3. **Driver pass** (about 3–4 days). Work in table order, one commit per driver per HAL,
-   and start with I2C because `consortium-cfg` depends on it. Each commit covers the
+   and start with I2C because `consortium-cfg` depends on it. _I2C done 2026-12-04, in
+   both HALs and in one commit with its step 4 share, since removing
+   `i2c::on_interrupt` breaks the generated vectors. Its spurious-call audit passed: both
+   handlers act only on flags that are enabled and asserted. `SetConfig` comes from
+   `embassy-embedded-hal` 0.6.0, whose crates.io release still depends on
+   `embassy-hal-internal` 0.4, so the lockfile carries both 0.4 and 0.5._ Each commit covers the
    lifetime, the mode split, the binding, `Drop`, and `SetConfig` where the table lists
    it. It also includes the downstream crate that uses the driver: the UART transport
    with UART, and the FDCAN glue with CAN. It also records the result of the
    spurious-call audit from decision 4.
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
-   enable, and update the UI tests and snapshots.
+   enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
+   is anything the other drivers add.
 5. **Examples and docs** (about 0.5 day).
 6. **Hardware run** (about 1 day). See the next section.
 
