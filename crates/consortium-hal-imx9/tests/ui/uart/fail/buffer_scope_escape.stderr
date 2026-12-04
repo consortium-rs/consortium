@@ -1,0 +1,8 @@
+error: lifetime may not live long enough
+  --> tests/ui/uart/fail/buffer_scope_escape.rs:17:16
+   |
+17 |         |uart| uart.split().1,
+   |          ----- ^^^^^^^^^^^^^^ returning this value requires that `'1` must outlive `'2`
+   |          |   |
+   |          |   return type of closure is BufferedUartRx<'2>
+   |          has type `BufferedUart<'1>`

@@ -77,20 +77,17 @@
 //!
 //! # Interrupts are the application's
 //!
-//! This crate installs no `#[interrupt]` handlers. The application owns the vector
-//! table and forwards each vector into the driver's entry point, parameterized with
-//! the same singleton the driver consumed:
+//! The application owns the vector table. I2C and UART use typed bindings,
+//! which define the vector and let the async constructor enable its line.
 //!
 //! ```rust,ignore
-//! #[interrupt]
-//! fn LPUART2() {
-//!     consortium_hal_imx9::uart::on_buffered_interrupt::<peripherals::LPUART2>();
-//! }
+//! consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
+//!     LPUART2 => uart::BufferedInterruptHandler<peripherals::LPUART2>;
+//! });
+//! let uart = uart::BufferedUart::new(p.LPUART2, UartIrqs, clock_hz, uart::Config::default(), rx_ring)?;
 //! ```
 //!
-//! A driver with typed bindings (I2C so far; the rest follow) is bound instead of
-//! forwarded. [`bind_interrupts!`] defines the vector and proves the binding to the
-//! async constructor, which then enables the line:
+//! I2C also uses [`bind_interrupts!`].
 //!
 //! ```rust,ignore
 //! consortium_hal_imx9::bind_interrupts!(struct Irqs {

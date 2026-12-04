@@ -46,12 +46,18 @@ i3c   = ["dep:embassy-sync"]
 # i.MX 95/952 only; inert on i.MX 93, which has no IRQSTEER.
 irqsteer = []
 # Compatibility alias for the former top-level PWM feature.
-pwm              = ["timer"]
-spi              = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
-timer            = ["dep:embassy-sync", "dep:embedded-hal"]
+pwm = ["timer"]
+spi = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
+timer = ["dep:embassy-sync", "dep:embedded-hal"]
 time-driver-lpit = ["dep:embassy-sync", "dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
-uart             = ["dep:embassy-sync", "dep:embedded-hal-nb", "dep:embedded-io", "dep:embedded-io-async"]
-watchdog         = []
+uart = [
+  "dep:embassy-embedded-hal",
+  "dep:embassy-sync",
+  "dep:embedded-hal-nb",
+  "dep:embedded-io",
+  "dep:embedded-io-async",
+]
+watchdog = []
 
 [dependencies]
 consortium-hal      = { path = "../consortium-hal", version = "0.6.0" }

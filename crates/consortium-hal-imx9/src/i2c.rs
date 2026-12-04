@@ -366,6 +366,20 @@ impl<'d> I2c<'d, Async> {
     /// routes the instance's line to [`InterruptHandler<T>`]. On i.MX 95/952 a
     /// steered instance's line is its IRQSTEER output. Otherwise as
     /// [`I2c::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_imx9::i2c::{self, Config, I2c};
+    /// use consortium_hal_imx9::peripherals::{LPI2C1, LPI2C2};
+    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     LPI2C2 => i2c::InterruptHandler<LPI2C2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, LPI2C1>) {
+    ///     let _ = I2c::new(peri, Irqs, 24_000_000, Config::default());
+    /// }
+    /// ```
     pub fn new<T: Instance + InterruptSignal<signal::irq>>(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
