@@ -106,6 +106,7 @@ pub fn plan_application_build(
             release: cargo.release,
             offline: cargo.offline,
             hmi,
+            tee_uuid: session.config.tee.as_ref().map(|tee| tee.uuid.to_string()),
             sysroot,
             workspace: Some(workspace.clone()),
         },

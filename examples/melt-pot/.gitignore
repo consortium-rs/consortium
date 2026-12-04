@@ -4,3 +4,5 @@
 **/dist/
 **/dist-bringup/
 **/dist-dma/
+**/dist-hmi/
+**/dist-tee/

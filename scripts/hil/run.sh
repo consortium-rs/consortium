@@ -11,7 +11,13 @@
 # trace when a stage stalls; this script only loads, runs and summarizes.
 #
 # dist-dir is the copied `dist-bringup/` tree (default: the current directory),
-# holding firmware/<core>.elf and app/<application>.
+# holding firmware/<core>.elf and app/<application>. A tree with an `hmi/`
+# directory (`dist-hmi/`, from `Consortium.hmi.toml`) also installs the
+# PocketJS bundle under $DEPLOY_ROOT/hmi, runs the application against Weston's
+# socket, and grades the `HIL H<n>` stages; Weston must be up, which needs a
+# display attached. A tree with a `ta/` directory (`dist-tee/`, from
+# `Consortium.tee.toml`) installs the signed `<uuid>.ta` in /lib/optee_armtz
+# and grades the `HIL T<n>` stages.
 #
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
@@ -22,7 +28,15 @@ set -u
 
 BOARD="${1:-}"
 DIST="${2:-.}"
-DURATION="${DURATION:-15}"
+HMI=0
+[ -d "$DIST/hmi" ] && HMI=1
+TEE=0
+[ -d "$DIST/ta" ] && TEE=1
+# The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
+if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"; else DURATION="${DURATION:-15}"; fi
+# `[profile] deploy_root` in every melt-pot manifest; the HMI paths are baked
+# into the application beneath it.
+DEPLOY_ROOT="${DEPLOY_ROOT:-/opt/consortium}"
 # CORES lists the remoteproc names the core may carry: NXP's linux-imx reports
 # `imx-rproc`, mainline the device-tree node name.
 case "$BOARD" in
@@ -58,6 +72,17 @@ elif command -v devmem >/dev/null; then
   devmem "$IPC_BASE" 32 0
 elif command -v memtool >/dev/null; then
   memtool -32 "$IPC_BASE=0" >/dev/null
+elif IPC_UIO="$(for u in /sys/class/uio/uio*; do
+    [ "$(cat "$u/maps/map0/addr" 2>/dev/null)" = "$(printf '0x%016x' "$((IPC_BASE))")" ] && basename "$u"
+  done | head -n 1)" && [ -n "$IPC_UIO" ] && command -v python3 >/dev/null; then
+  # NXP's i.MX images ship python3 but no devmem tool, and `dd` on /dev/mem
+  # cannot reach a no-map reserved region; the window's own UIO device can.
+  python3 -c 'import mmap, os, sys
+fd = os.open(sys.argv[1], os.O_RDWR | os.O_SYNC)
+m = mmap.mmap(fd, mmap.PAGESIZE)
+m[0:4] = bytes(4)
+m.close()' "/dev/$IPC_UIO" || die "clearing the descriptor through /dev/$IPC_UIO failed"
+  echo "   cleared through /dev/$IPC_UIO"
 else
   echo "   no devmem2/devmem/memtool: skipped (a stale descriptor can make M6 fail)"
 fi
@@ -72,6 +97,28 @@ sleep 1
 dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
 [ "$(cat "$RPROC/state")" = running ] || die "remoteproc state is '$(cat "$RPROC/state")'"
 
+if [ "$HMI" = 1 ]; then
+  echo "== Install the PocketJS bundle in $DEPLOY_ROOT/hmi"
+  mkdir -p "$DEPLOY_ROOT/hmi" || die "cannot create $DEPLOY_ROOT/hmi"
+  for f in "$DIST"/hmi/*.js "$DIST"/hmi/*.pak; do
+    [ -r "$f" ] || die "$DIST/hmi holds no .js/.pak pair"
+    cp "$f" "$DEPLOY_ROOT/hmi/" || die "copy $f failed"
+  done
+  ls -l "$DEPLOY_ROOT/hmi"
+  # Weston runs as root on these images; its socket is /run/user/0/wayland-0.
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/0}"
+  export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+fi
+
+if [ "$TEE" = 1 ]; then
+  echo "== Install the TA in /lib/optee_armtz"
+  for f in "$DIST"/ta/*.ta; do
+    [ -r "$f" ] || die "$DIST/ta holds no signed .ta (built with --skip-tee-sign?)"
+    cp "$f" /lib/optee_armtz/ || die "copy $f failed"
+    ls -l "/lib/optee_armtz/$(basename "$f")"
+  done
+fi
+
 echo "== Run $APP for ${DURATION}s (log: $LOG)"
 [ -x "$DIST/app/$APP" ] || die "$DIST/app/$APP not found or not executable"
 RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" 2>&1 | tee "$LOG"
@@ -81,16 +128,7 @@ echo "== Stages"
 # <id> <required?> <description>, in protocol order. A6 samples a doorbell
 # that is consumed within microseconds, so they may legitimately be absent.
 failed=0
-while read -r id need what; do
-  line="$(grep -E "HIL $id (PASS|FAIL)" "$LOG" | head -n 1)"
-  case "$line" in
-    *"HIL $id FAIL"*) verdict=FAIL; failed=1 ;;
-    *"HIL $id PASS"*) verdict=PASS ;;
-    *) if [ "$need" = yes ]; then verdict=MISSING; failed=1; else verdict="-"; fi ;;
-  esac
-  printf '  %-4s %-7s %s\n' "$id" "$verdict" "$what"
-done <<'EOF'
-A1 yes application started
+STAGES="A1 yes application started
 A2 yes firmware loaded (remoteproc running)
 M1 yes firmware launched, defmt ring up
 A3 yes UIO windows mapped
@@ -109,7 +147,33 @@ M7 yes M-core message sent
 A10 yes message in the slot
 A11 yes A-core message interrupt fired
 A12 yes A-core message read
-M8 yes M-core saw the message consumed
+M8 yes M-core saw the message consumed"
+if [ "$HMI" = 1 ]; then
+  STAGES="$STAGES
+H1 yes Wayland compositor socket present
+H2 yes PocketJS bundle and pak loaded
+H3 yes UI mounted
+H4 yes UI shows a CM7 reading
+H5 yes UI sustained 600 frames, readings advancing"
+fi
+if [ "$TEE" = 1 ]; then
+  STAGES="$STAGES
+T1 yes /dev/tee0 present, tee-supplicant running
+T2 yes TA installed
+T3 yes TEEC session opened
+T4 yes known-answer verdicts
+T5 yes TA judged 10 live readings"
+fi
+while read -r id need what; do
+  line="$(grep -E "HIL $id (PASS|FAIL)" "$LOG" | head -n 1)"
+  case "$line" in
+    *"HIL $id FAIL"*) verdict=FAIL; failed=1 ;;
+    *"HIL $id PASS"*) verdict=PASS ;;
+    *) if [ "$need" = yes ]; then verdict=MISSING; failed=1; else verdict="-"; fi ;;
+  esac
+  printf '  %-4s %-7s %s\n' "$id" "$verdict" "$what"
+done <<EOF
+$STAGES
 EOF
 
 if grep -q "HIL .* FAIL\|HIL trace" "$LOG"; then

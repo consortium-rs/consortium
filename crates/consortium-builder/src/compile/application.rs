@@ -34,6 +34,8 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::process::Command;
 
+use consortium_cfg_common::config::TEE_UUID_ENV;
+
 use super::Compiler;
 use crate::compile::env::{CstiWorkspace, HmiConfig};
 use crate::compile::utils::{
@@ -176,6 +178,10 @@ impl SdkEnv {
 /// Rustup overrides:
 ///   `CONSORTIUM_RUSTC`, `CONSORTIUM_CARGO`
 ///
+/// TEE (when `tee_uuid` is `Some`):
+///   `CONSORTIUM_TEE_UUID`: the `[tee]` TA UUID, the same value the TA build reads,
+///   so the client application opens sessions on exactly the TA that was built
+///
 /// HMI (when `hmi` is `Some`):
 ///   `CONSORTIUM_HMI_DIST`: absolute path to the compiled frontend dist directory
 ///   `CONSORTIUM_HMI_DEBUG_URL`: dev-server URL (only injected when present)
@@ -193,6 +199,9 @@ pub struct ApplicationConfiguration {
     /// Optional HMI config. `dist` must be an absolute path (resolved by the
     /// caller from the manifest directory before constructing this struct).
     pub hmi: Option<HmiConfig>,
+    /// The `[tee]` TA UUID, injected as `CONSORTIUM_TEE_UUID`; `None` without a
+    /// `[tee]` table.
+    pub tee_uuid: Option<String>,
     /// Target sysroot from `[profile] sysroot`, resolved to an absolute path.
     /// Takes priority over the `SDKTARGETSYSROOT` / `OECORE_TARGET_SYSROOT`
     /// environment variables when present.
@@ -284,6 +293,9 @@ impl ApplicationCompiler {
         }
 
         inject_hmi(&mut cmd, config.hmi.as_ref());
+        if let Some(uuid) = &config.tee_uuid {
+            cmd.env(TEE_UUID_ENV, uuid);
+        }
 
         inject_csti(&mut cmd, config.workspace.as_ref());
 
@@ -353,6 +365,7 @@ impl ApplicationBuilder {
             release: self.release,
             offline: false,
             hmi: self.hmi.clone(),
+            tee_uuid: None,
             sysroot: self.sysroot.clone(),
             workspace: None,
         })
@@ -368,6 +381,7 @@ impl ApplicationBuilder {
             release: self.release,
             offline: false,
             hmi: self.hmi.clone(),
+            tee_uuid: None,
             sysroot: self.sysroot.clone(),
             workspace: None,
         })
