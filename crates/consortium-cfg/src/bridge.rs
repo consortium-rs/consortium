@@ -1161,11 +1161,7 @@ impl Session {
             let (singleton, kind, interrupts) = if let Some(channel) = map.edma_channel(name) {
                 let mut interrupts = Vec::new();
                 if let Some(irq) = channel.completion {
-                    interrupts.push(driver_interrupt(
-                        &map,
-                        irq,
-                        PeripheralHandler::Driver("dma"),
-                    ));
+                    interrupts.push(driver_interrupt(&map, irq, PeripheralHandler::Driver));
                 }
                 if let Some(irq) = channel.error {
                     interrupts.push(driver_interrupt(
@@ -1174,16 +1170,10 @@ impl Session {
                         PeripheralHandler::DmaError(channel.controller.to_string()),
                     ));
                 }
-                (channel.name, PeripheralKind::Other, interrupts)
+                (channel.name, PeripheralKind::DmaChannel, interrupts)
             } else if let Some(entry) = map.peripheral(name) {
-                let interrupts = peripheral_interrupts(&map, entry);
                 let kind = match entry.kind() {
                     "i2c" | "lpi2c" => {
-                        if interrupts.is_empty() {
-                            return Err(CfgError::Manifest(format!(
-                                "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
-                            )));
-                        }
                         let clock_hz = peripheral.clock.ok_or_else(|| {
                             CfgError::Manifest(format!(
                                 "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
@@ -1194,9 +1184,23 @@ impl Session {
                             frequency: peripheral.frequency.unwrap_or(100_000),
                         }
                     }
+                    "i3c" => PeripheralKind::I3c,
+                    "lpuart" | "usart" => PeripheralKind::Uart,
+                    "lpspi" | "spi" => PeripheralKind::Spi,
+                    "can" | "fdcan" => PeripheralKind::Can,
+                    "dma_channel" => PeripheralKind::DmaChannel,
+                    "lptim" => PeripheralKind::Lptim,
+                    "lptmr" => PeripheralKind::Lptmr,
+                    "adc" => PeripheralKind::Adc,
                     "gpio" | "rgpio" => PeripheralKind::Gpio,
                     _ => PeripheralKind::Other,
                 };
+                let interrupts = peripheral_interrupts(&map, entry, &kind);
+                if matches!(kind, PeripheralKind::I2c { .. }) && interrupts.is_empty() {
+                    return Err(CfgError::Manifest(format!(
+                        "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
+                    )));
+                }
                 (entry.name.clone(), kind, interrupts)
             } else {
                 consortium_log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
@@ -1386,31 +1390,25 @@ fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
 fn peripheral_interrupts(
     map: &crate::chipmap::ChipMap,
     entry: &crate::chipmap::PeripheralEntry,
+    kind: &PeripheralKind,
 ) -> Vec<PeripheralInterrupt> {
     // On cores without a PAC table, preserve the legacy raw I2C enable.
-    if !map.has_pac_interrupts() && !matches!(entry.kind(), "i2c" | "lpi2c") {
+    if kind.interrupt_module().is_none()
+        || (!map.has_pac_interrupts() && !matches!(kind, PeripheralKind::I2c { .. }))
+    {
         return Vec::new();
     }
-    let (module, signal) = match entry.kind() {
-        "i2c" | "lpi2c" => ("i2c", None),
-        "lpuart" | "usart" => ("uart", None),
-        "lpspi" | "spi" => ("spi", None),
-        "can" => ("can", None),
-        "fdcan" => ("can", Some("IT0")),
-        "i3c" => ("i3c", None),
-        "dma_channel" => ("dma", None),
-        "lptmr" => ("lptmr", None),
-        "lptim" => ("lptim", None),
-        "adc"
+    let signal = match kind {
+        PeripheralKind::Can if entry.kind() == "fdcan" => Some("IT0"),
+        PeripheralKind::Adc
             if entry
                 .irqs
                 .iter()
                 .any(|line| line.signal.as_deref() == Some("EOC")) =>
         {
-            ("adc", Some("EOC"))
+            Some("EOC")
         }
-        "adc" => ("adc", None),
-        _ => return Vec::new(),
+        _ => None,
     };
     let Some(irq) = entry
         .irqs
@@ -1419,12 +1417,8 @@ fn peripheral_interrupts(
     else {
         return Vec::new();
     };
-    let mut interrupts = vec![driver_interrupt(
-        map,
-        &irq.irq,
-        PeripheralHandler::Driver(module),
-    )];
-    if module == "uart" {
+    let mut interrupts = vec![driver_interrupt(map, &irq.irq, PeripheralHandler::Driver)];
+    if *kind == PeripheralKind::Uart {
         // Both handlers are safe on the same line: each checks the mode of
         // the live driver before touching the peripheral.
         interrupts.push(driver_interrupt(
@@ -2192,6 +2186,12 @@ mod tests {
         assert_eq!(bindings.matches("DMA5_2_0_1 =>").count(), 1);
         assert_eq!(bindings.matches("DMA5_2_ERROR =>").count(), 1);
         for instance in &ir.instances {
+            let kind = if instance.singleton == "LPSPI9" {
+                PeripheralKind::Spi
+            } else {
+                PeripheralKind::DmaChannel
+            };
+            assert_eq!(instance.kind, kind, "{}", instance.singleton);
             assert!(bindings.contains(&format!("peripherals :: {} >", instance.singleton)));
         }
         let nvic = ir.nvic(cm7()).to_string();

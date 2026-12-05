@@ -42,10 +42,43 @@ use crate::components::irq::InterruptLine;
 pub enum PeripheralKind {
     /// I2C master configuration constants.
     I2c { clock_hz: u32, frequency: u32 },
+    /// I3C controller.
+    I3c,
+    /// UART or USART, supporting both plain and buffered async receive.
+    Uart,
+    /// SPI controller.
+    Spi,
+    /// CAN controller, including FDCAN.
+    Can,
+    /// DMA channel, including synthesized i.MX eDMA singletons.
+    DmaChannel,
+    /// STM32 low-power timer.
+    Lptim,
+    /// i.MX low-power timer.
+    Lptmr,
+    /// Analog-to-digital converter.
+    Adc,
     /// GPIO port (no interrupt bring-up yet).
     Gpio,
     /// A declared singleton with no Consortium-owned driver policy.
     Other,
+}
+
+impl PeripheralKind {
+    pub(crate) fn interrupt_module(&self) -> Option<&'static str> {
+        match self {
+            Self::I2c { .. } => Some("i2c"),
+            Self::I3c => Some("i3c"),
+            Self::Uart => Some("uart"),
+            Self::Spi => Some("spi"),
+            Self::Can => Some("can"),
+            Self::DmaChannel => Some("dma"),
+            Self::Lptim => Some("lptim"),
+            Self::Lptmr => Some("lptmr"),
+            Self::Adc => Some("adc"),
+            Self::Gpio | Self::Other => None,
+        }
+    }
 }
 
 /// A driver handler and the CPU line that delivers its interrupt.
@@ -58,7 +91,7 @@ pub struct PeripheralInterrupt {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PeripheralHandler {
-    Driver(&'static str),
+    Driver,
     BufferedUart,
     DmaError(String),
 }
@@ -107,20 +140,17 @@ impl Peripherals {
                 pub #singleton: #hal::Peri<'static, #hal::peripherals::#singleton>
             });
 
-            match &instance.kind {
-                PeripheralKind::I2c {
-                    clock_hz,
-                    frequency,
-                    ..
-                } => {
-                    let clock_const = ident(&format!("{}_CLOCK_HZ", instance.singleton));
-                    let frequency_const = ident(&format!("{}_FREQUENCY", instance.singleton));
-                    constants.push(quote! {
-                        pub const #clock_const: u32 = #clock_hz;
-                        pub const #frequency_const: u32 = #frequency;
-                    });
-                }
-                PeripheralKind::Gpio | PeripheralKind::Other => {}
+            if let PeripheralKind::I2c {
+                clock_hz,
+                frequency,
+            } = &instance.kind
+            {
+                let clock_const = ident(&format!("{}_CLOCK_HZ", instance.singleton));
+                let frequency_const = ident(&format!("{}_FREQUENCY", instance.singleton));
+                constants.push(quote! {
+                    pub const #clock_const: u32 = #clock_hz;
+                    pub const #frequency_const: u32 = #frequency;
+                });
             }
         }
 
@@ -158,8 +188,13 @@ impl Peripherals {
                     continue;
                 };
                 let handler = match &irq.handler {
-                    PeripheralHandler::Driver(module) => {
-                        let module = ident(module);
+                    PeripheralHandler::Driver => {
+                        let module = ident(
+                            instance
+                                .kind
+                                .interrupt_module()
+                                .expect("interrupt-capable peripheral kind"),
+                        );
                         quote! { #hal::#module::InterruptHandler<#hal::peripherals::#singleton> }
                     }
                     PeripheralHandler::BufferedUart => {
@@ -365,7 +400,7 @@ mod tests {
                 interrupts: vec![PeripheralInterrupt {
                     line: irq,
                     steering: None,
-                    handler: PeripheralHandler::Driver("i2c"),
+                    handler: PeripheralHandler::Driver,
                 }],
             }],
         }
