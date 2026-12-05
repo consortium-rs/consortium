@@ -33,7 +33,7 @@
 //!
 //! ```rust,ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver takes
@@ -43,8 +43,9 @@
 //! obligation the safe path discharges.
 //!
 //! Per-instance driver state hangs off the marker rather than a named `static`, so an
-//! application forwards an interrupt as
-//! `<hal>::i2c::on_interrupt::<peripherals::LPI2C1>()`.
+//! application binds an interrupt as
+//! `LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>` in
+//! [`bind_interrupts!`] rather than naming a global.
 //!
 //! # Traits
 //!
@@ -62,6 +63,9 @@
 //! The [`nvic`] module adds interrupt masking for lines known only at runtime, which
 //! typed PAC `Interrupt` enums cannot express. The [`line`] module says how a source
 //! reaches the core: its own NVIC line, or an IRQSTEER input on the i.MX 95/952 CM7.
+//! The [`interrupt`] module holds the typed bindings ([`bind_interrupts!`],
+//! `Binding`, `Handler`) that let an async driver require its interrupt to be
+//! forwarded, and [`mode`] the `Blocking`/`Async` typestate that goes with them.
 //! The [`timeout`] module bounds the
 //! drivers' blocking status polls so a stuck bus surfaces as an error.
 //!
@@ -73,7 +77,9 @@
 //!
 //! `no_std`, no features.
 
+pub mod interrupt;
 pub mod line;
+pub mod mode;
 pub mod nvic;
 pub mod timeout;
 

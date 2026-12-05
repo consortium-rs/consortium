@@ -1,21 +1,33 @@
 //! Classic CAN driver backed by an i.MX9 FlexCAN instance.
 //!
-//! Select an instance by handing its peripheral singleton to [`Can::new`]:
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`Can::new_blocking`] needs nothing else and gives a `Can<'d, Blocking>`
+//! with the blocking transfers ([`embedded_can::nb::Can`]). [`Can::new`] also
+//! takes the binding that proves the instance's vector reaches
+//! [`InterruptHandler`], and gives a `Can<'d, Async>` that adds
+//! [`Can::transmit`] and [`Can::receive`]:
 //!
 //! ```ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     CAN1 => can::InterruptHandler<peripherals::CAN1>;
+//! });
+//!
 //! let p = consortium_hal_imx9::init();
-//! let can = Can::new(p.CAN1, 80_000_000, Config::default());
+//! let mut can = Can::new(p.CAN1, Irqs, 80_000_000, can::Config::default())?;
+//! can.transmit(&frame).await?;
 //! ```
 //!
-//! Blocking transfers ([`embedded_can::nb::Can`]) work without interrupts.
-//! Async [`Can::transmit`]/[`Can::receive`] require the application to forward
-//! the instance's interrupt to [`on_interrupt`] parameterized with the same
-//! singleton type.
+//! The async constructor enables the instance's `irq` line; the `error` line is
+//! not serviced (bus-off is read from `ESR1` before each transmit).
 //!
 //! [`Can::split`] hands out independent [`CanTx`] and [`CanRx`] halves for code
 //! that transmits and receives concurrently, such as a full-duplex IPC
 //! transport. The halves drive disjoint mailboxes and park on separate wakers,
-//! so neither starves the other.
+//! so neither starves the other. Dropping the last of the driver's handles
+//! disables the module and its line. A driver borrows its singleton for `'d`,
+//! so `Can::new_blocking(p.CAN1.reborrow(), …)` hands the instance back once
+//! the driver (or both halves) are gone. [`SetConfig`] changes the bit rate or
+//! loopback of an unsplit driver.
 //!
 //! The driver uses a fixed two-mailbox layout: message buffer 0 transmits and
 //! message buffer 1 receives every frame (the receive global mask is cleared,
@@ -33,14 +45,21 @@
 //! RX FIFO would remove the constraint; until then, keep the bit rate and
 //! message size within what the receiving task can drain.
 
+use core::cell::Cell;
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use critical_section::Mutex;
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_can::{ErrorKind, Id, StandardId};
 use pac::peripherals::can::{CAN, CAN_IFLAG1, CAN_IMASK1};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
+use crate::mode::{Async, Blocking, Mode};
 use crate::pac;
 
 /// Transmit mailbox index.
@@ -153,20 +172,49 @@ impl embedded_can::Frame for Frame {
     }
 }
 
+/// CAN setup error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// The bit rate is zero, or the protocol-engine clock cannot reach it
+    /// with the fixed 16-quantum bit time and the 8-bit prescaler.
+    BitrateOutOfRange,
+}
+
+impl core::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::BitrateOutOfRange => "CAN bit rate out of range",
+        })
+    }
+}
+
+impl core::error::Error for ConfigError {}
+
 /// Compute `CTRL1.PRESDIV` for a target bit rate.
 ///
 /// The driver uses a fixed 16-quantum bit time (`SYNC 1 + PROPSEG 7 + PSEG1 4 +
-/// PSEG2 4`), so `PRESDIV = f_can / (16 * bitrate) - 1`, clamped to the 8-bit
-/// field. Sample point sits at 12/16 = 75%.
-const fn presdiv(clock_hz: u32, bitrate: u32) -> u8 {
-    assert!(bitrate > 0);
-    let div = clock_hz / (bitrate * 16);
-    if div < 1 {
-        0
-    } else {
-        let d = div - 1;
-        if d > 255 { 255 } else { d as u8 }
+/// PSEG2 4`), so `PRESDIV = f_can / (16 * bitrate) - 1`. Sample point sits at
+/// 12/16 = 75%. A rate the 8-bit field cannot reach is an error rather than a
+/// clamp: a node off the bus rate disturbs every other node.
+const fn presdiv(clock_hz: u32, bitrate: u32) -> Result<u8, ConfigError> {
+    if bitrate == 0 {
+        return Err(ConfigError::BitrateOutOfRange);
     }
+    let div = clock_hz as u64 / (bitrate as u64 * 16);
+    if div < 1 || div > 256 {
+        Err(ConfigError::BitrateOutOfRange)
+    } else {
+        Ok((div - 1) as u8)
+    }
+}
+
+/// The live driver's bookkeeping: how many of its handles remain, and the line
+/// [`Can::new`] enabled.
+#[derive(Clone, Copy)]
+struct Active {
+    halves: u8,
+    line: Option<Line>,
 }
 
 /// Per-instance interrupt state shared between a [`Can`] and its IRQ handler.
@@ -175,8 +223,11 @@ const fn presdiv(clock_hz: u32, bitrate: u32) -> u8 {
 /// through the instance type, so callers never supply or name it.
 /// The transmit and receive paths park on separate wakers so the [`CanTx`] and
 /// [`CanRx`] halves can await concurrently. A single waker would let whichever
-/// half registered last clobber the other's, stranding it forever.
+/// half registered last clobber the other's, stranding it forever. The line
+/// and handle count live here, not in the driver, because the halves are
+/// dropped independently and the last one shuts the instance down.
 pub struct State {
+    active: Mutex<Cell<Option<Active>>>,
     tx_waker: AtomicWaker,
     rx_waker: AtomicWaker,
 }
@@ -185,9 +236,81 @@ impl State {
     /// Create an empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            active: Mutex::new(Cell::new(None)),
             tx_waker: AtomicWaker::new(),
             rx_waker: AtomicWaker::new(),
         }
+    }
+
+    /// Record a new driver with two handles. A previous driver whose halves
+    /// were forgotten is shut down first; no safe code can still use them.
+    fn prepare(&self, r: CAN) {
+        critical_section::with(|cs| {
+            self.stop(r, cs);
+            self.active.borrow(cs).set(Some(Active {
+                halves: 2,
+                line: None,
+            }));
+        });
+    }
+
+    /// # Safety
+    /// The line must be bound to [`InterruptHandler`] for this instance.
+    unsafe fn enable_interrupt(&self, line: Line) {
+        critical_section::with(|cs| {
+            // SAFETY: the caller proved the binding. The handler stays gated
+            // until the line is recorded, which happens in this same section.
+            unsafe { crate::interrupt::enable_line(line) };
+            let active = self.active.borrow(cs);
+            if let Some(mut current) = active.get() {
+                current.line = Some(line);
+                active.set(Some(current));
+            }
+        });
+    }
+
+    /// Drop one handle; the last one shuts the instance down.
+    fn release_half(&self, r: CAN) {
+        critical_section::with(|cs| {
+            let active = self.active.borrow(cs);
+            if let Some(mut current) = active.get() {
+                current.halves -= 1;
+                if current.halves == 0 {
+                    self.stop(r, cs);
+                } else {
+                    active.set(Some(current));
+                }
+            }
+        });
+    }
+
+    /// Disable the line, mask every mailbox interrupt, and disable the module.
+    fn stop(&self, r: CAN, cs: critical_section::CriticalSection<'_>) {
+        let Some(active) = self.active.borrow(cs).take() else {
+            return;
+        };
+        if let Some(line) = active.line {
+            crate::interrupt::disable_line(line);
+        }
+        r.IMASK1().write_value(CAN_IMASK1(0));
+        r.MCR().modify(|w| w.set_MDIS(true));
+        self.tx_waker.register(core::task::Waker::noop());
+        self.rx_waker.register(core::task::Waker::noop());
+    }
+
+    /// Service the interrupt only for a live async driver. A shared vector can
+    /// call the handler before construction or after drop.
+    fn handle_interrupt(&self, r: CAN) {
+        critical_section::with(|cs| {
+            if self
+                .active
+                .borrow(cs)
+                .get()
+                .is_some_and(|active| active.line.is_some())
+            {
+                self.on_interrupt(r);
+            }
+        });
     }
 
     /// Handle the interrupt of the FlexCAN instance at `r`.
@@ -249,6 +372,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_can {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, can, $instance, $lines);
+
         impl crate::can::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -275,22 +400,30 @@ macro_rules! impl_can {
 }
 pub(crate) use impl_can;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s FlexCAN receive-FIFO request.
     RxDma
 );
 
-/// Handle the FlexCAN interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It masks every mailbox interrupt that is both enabled and asserted and
+/// wakes the half that owns the mailbox. It does nothing unless an async
+/// driver for `T` is live, and a [`Blocking`] driver enables no mailbox
+/// interrupt.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
+}
+
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().handle_interrupt(T::regs());
+    }
 }
 
 /// FlexCAN configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
     /// Target nominal bit rate in bits per second.
     pub bitrate: u32,
@@ -311,48 +444,123 @@ impl Default for Config {
 ///
 /// Drives the transmit mailbox and parks on the instance's transmit waker, so
 /// it can run concurrently with a [`CanRx`] for the same instance.
-pub struct CanTx {
+pub struct CanTx<'d, M: Mode> {
     regs: CAN,
     state: &'static State,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
 /// Receive half of a FlexCAN instance, produced by [`Can::split`].
 ///
 /// Drives the receive mailbox and parks on the instance's receive waker.
-pub struct CanRx {
+pub struct CanRx<'d, M: Mode> {
     regs: CAN,
     state: &'static State,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-/// Classic CAN controller over one FlexCAN instance.
-pub struct Can {
-    tx: CanTx,
-    rx: CanRx,
+/// The last half dropped disables the module and the line [`Can::new`]
+/// enabled. A dropped transmit future has already withdrawn its frame.
+impl<M: Mode> Drop for CanTx<'_, M> {
+    fn drop(&mut self) {
+        self.state.release_half(self.regs);
+    }
 }
 
-impl Can {
-    /// Initialize a FlexCAN instance for classic CAN.
+/// As for [`CanTx`].
+impl<M: Mode> Drop for CanRx<'_, M> {
+    fn drop(&mut self) {
+        self.state.release_half(self.regs);
+    }
+}
+
+/// Classic CAN controller over one FlexCAN instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct Can<'d, M: Mode> {
+    tx: CanTx<'d, M>,
+    rx: CanRx<'d, M>,
+    clock_hz: u32,
+}
+
+impl<'d> Can<'d, Blocking> {
+    /// Initialize a FlexCAN instance for polling classic CAN.
     ///
     /// `clock_hz` is the CAN protocol-engine clock; the platform must leave the
-    /// instance clocked and pinned out. For async transfers, forward the
-    /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, config: Config) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// instance clocked and pinned out. Nothing is touched if the bit rate is
+    /// out of range.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config)
+    }
+}
+
+impl<'d> Can<'d, Async> {
+    /// Initialize a FlexCAN instance for interrupt-driven classic CAN, and
+    /// enable its `irq` line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. Otherwise as
+    /// [`Can::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_imx9::can::{self, Can, Config};
+    /// use consortium_hal_imx9::peripherals::{CAN1, CAN2};
+    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     CAN2 => can::InterruptHandler<CAN2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, CAN1>) {
+    ///     let _ = Can::new(peri, Irqs, 80_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let can = Self::new_inner(peri, clock_hz, config)?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` left every mailbox interrupt masked.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(can)
+    }
+}
+
+impl<'d, M: Mode> Can<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let div = presdiv(clock_hz, config.bitrate)?;
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         let r = T::regs();
+        let state = T::state();
+        state.prepare(r);
         let this = Self {
             tx: CanTx {
                 regs: r,
-                state: T::state(),
+                state,
+                _phantom: PhantomData,
             },
             rx: CanRx {
                 regs: r,
-                state: T::state(),
+                state,
+                _phantom: PhantomData,
             },
+            clock_hz,
         };
 
         // Enable the module and wait for it to leave low-power mode.
@@ -363,28 +571,14 @@ impl Can {
         r.MCR().modify(|w| w.set_SOFTRST(true));
         while r.MCR().read().SOFTRST() {}
 
-        // Enter freeze mode to program bit timing and the mailboxes.
-        r.MCR().modify(|w| {
-            w.set_FRZ(true);
-            w.set_HALT(true);
-        });
-        while !r.MCR().read().FRZACK() {}
+        // Enter freeze mode to program bit timing and the mailboxes. The soft
+        // reset left every mailbox interrupt masked.
+        freeze(r);
+        program(r, div, config.loopback);
 
-        // Fixed 16-quantum bit timing (75% sample point) at the requested rate.
-        r.CTRL1().modify(|w| {
-            w.set_PRESDIV(presdiv(clock_hz, config.bitrate));
-            w.set_PROPSEG(6);
-            w.set_PSEG1(3);
-            w.set_PSEG2(3);
-            w.set_RJW(3);
-            w.set_LPB(config.loopback);
-        });
-
-        // Two mailboxes; accept every identifier on the receive mailbox. Disable
-        // self-reception unless loopback wants the frames echoed back.
+        // Two mailboxes; accept every identifier on the receive mailbox.
         r.MCR().modify(|w| {
             w.set_MAXMB(RX_MB as u8);
-            w.set_SRXDIS(!config.loopback);
             w.set_IRMQ(false);
         });
         r.RXMGMASK()
@@ -399,24 +593,22 @@ impl Can {
         // Clear any latched flags for our mailboxes and leave freeze mode.
         r.IFLAG1()
             .write_value(CAN_IFLAG1((1 << TX_MB) | (1 << RX_MB)));
-        r.MCR().modify(|w| {
-            w.set_HALT(false);
-            w.set_FRZ(false);
-        });
-        while r.MCR().read().NOTRDY() {}
+        thaw(r);
 
-        this
+        Ok(this)
     }
 
     /// Split into independent transmit and receive halves.
     ///
     /// The halves drive disjoint mailboxes — buffer 0 versus buffer 1 — and park
     /// on separate wakers, so a transport can await a frame and send one at the
-    /// same time.
-    pub fn split(self) -> (CanTx, CanRx) {
+    /// same time. The last half dropped shuts the instance down.
+    pub fn split(self) -> (CanTx<'d, M>, CanRx<'d, M>) {
         (self.tx, self.rx)
     }
+}
 
+impl Can<'_, Async> {
     /// Transmit `frame`, awaiting completion of the transfer.
     pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
         self.tx.transmit(frame).await
@@ -428,7 +620,56 @@ impl Can {
     }
 }
 
-impl CanTx {
+/// Reprograms the bit rate and loopback between transfers, in freeze mode. On
+/// error nothing changes.
+impl<M: Mode> SetConfig for Can<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let div = presdiv(self.clock_hz, config.bitrate)?;
+        let r = self.tx.regs;
+        freeze(r);
+        program(r, div, config.loopback);
+        thaw(r);
+        Ok(())
+    }
+}
+
+/// Request freeze mode and wait for the controller to enter it.
+fn freeze(r: CAN) {
+    r.MCR().modify(|w| {
+        w.set_FRZ(true);
+        w.set_HALT(true);
+    });
+    while !r.MCR().read().FRZACK() {}
+}
+
+/// Leave freeze mode and wait for the controller to rejoin the bus.
+fn thaw(r: CAN) {
+    r.MCR().modify(|w| {
+        w.set_HALT(false);
+        w.set_FRZ(false);
+    });
+    while r.MCR().read().NOTRDY() {}
+}
+
+/// Program the bit timing and loopback. The controller must be frozen.
+fn program(r: CAN, div: u8, loopback: bool) {
+    // Fixed 16-quantum bit timing (75% sample point) at the requested rate.
+    r.CTRL1().modify(|w| {
+        w.set_PRESDIV(div);
+        w.set_PROPSEG(6);
+        w.set_PSEG1(3);
+        w.set_PSEG2(3);
+        w.set_RJW(3);
+        w.set_LPB(loopback);
+    });
+    // Disable self-reception unless loopback wants the frames echoed back.
+    r.MCR().modify(|w| w.set_SRXDIS(!loopback));
+}
+
+impl<M: Mode> CanTx<'_, M> {
     /// True once the transmit mailbox has finished its previous frame (or has
     /// never been loaded).
     fn tx_ready(&self) -> bool {
@@ -454,7 +695,9 @@ impl CanTx {
         }
         write_cs(self.regs, TX_MB, word);
     }
+}
 
+impl CanTx<'_, Async> {
     /// Transmit `frame`, awaiting completion of the transfer.
     pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
         check_bus(self.regs)?;
@@ -508,7 +751,7 @@ impl Drop for TxCancelGuard {
     }
 }
 
-impl CanRx {
+impl<M: Mode> CanRx<'_, M> {
     /// Read the received frame out of the receive mailbox and re-arm it.
     fn drain_rx(&mut self) -> Result<Frame, Error> {
         // Reading the CS word locks the mailbox against engine updates.
@@ -540,7 +783,9 @@ impl CanRx {
     fn rx_pending(&self) -> bool {
         (self.regs.IFLAG1().read().0 & (1 << RX_MB)) != 0
     }
+}
 
+impl CanRx<'_, Async> {
     /// Await and return the next received frame.
     pub async fn receive(&mut self) -> Result<Frame, Error> {
         wait_flag(&self.state.rx_waker, self.regs, RX_MB, || {
@@ -665,7 +910,7 @@ fn decode_id(id_word: u32, extended: bool) -> Id {
     }
 }
 
-impl embedded_can::nb::Can for Can {
+impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
     type Frame = Frame;
     type Error = Error;
 
@@ -688,13 +933,24 @@ impl embedded_can::nb::Can for Can {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_id, encode_id, presdiv};
+    use super::{ConfigError, decode_id, encode_id, presdiv};
     use embedded_can::{ExtendedId, Id, StandardId};
 
     #[test]
     fn presdiv_matches_bit_rate() {
         // 40 MHz / (16 * 500 kbit) = 5 => PRESDIV 4.
-        assert_eq!(presdiv(40_000_000, 500_000), 4);
+        assert_eq!(presdiv(40_000_000, 500_000), Ok(4));
+    }
+
+    #[test]
+    fn unreachable_bit_rate_is_rejected() {
+        let err = Err(ConfigError::BitrateOutOfRange);
+        assert_eq!(presdiv(40_000_000, 0), err);
+        // Faster than one quantum per clock.
+        assert_eq!(presdiv(8_000_000, 1_000_000), err);
+        // Slower than the 8-bit prescaler reaches: 40 MHz / (16 * 256).
+        assert_eq!(presdiv(40_000_000, 9_000), err);
+        assert_eq!(presdiv(40_000_000, 10_000), Ok(249));
     }
 
     #[test]

@@ -1,0 +1,7 @@
+error[E0599]: no method named `write` found for struct `I3c<'_, Blocking>` in the current scope
+ --> tests/ui/i3c/fail/async_on_blocking.rs:9:17
+  |
+9 |     let _ = bus.write(0x30, &[0], BusMode::I3cSdr).await;
+  |                 ^^^^^ method not found in `I3c<'_, Blocking>`
+  |
+  = note: the method was found for `I3c<'_, Async>`

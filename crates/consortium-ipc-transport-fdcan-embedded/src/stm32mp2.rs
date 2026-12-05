@@ -17,9 +17,9 @@
 //! STM32MP2 FDCAN (Bosch M_CAN) glue.
 //!
 //! The whole HAL `can` module is re-exported, so `Can`, `Config`, `Frame`,
-//! `Error`, `REGION_BYTES` and `on_interrupt` are reachable from here without a
+//! `Error`, `REGION_BYTES` and `InterruptHandler` are reachable from here without a
 //! second dependency. [`split`] is the entry point: it takes a configured
-//! [`Can`] and returns halves the transport accepts.
+//! async [`Can`] and returns halves the transport accepts.
 //!
 //! # Message RAM
 //!
@@ -29,6 +29,7 @@
 //! receive FIFO followed by one transmit buffer at each.
 
 use consortium_hal_stm32mp2::can;
+use consortium_hal_stm32mp2::mode::Async;
 use consortium_ipc_transport_fdcan as fdcan;
 
 pub use consortium_hal_stm32mp2::can::*;
@@ -38,42 +39,44 @@ pub use consortium_hal_stm32mp2::can::*;
 /// A newtype rather than an impl on the HAL type directly: both the trait and
 /// the HAL half are foreign to this crate, so the orphan rule requires a local
 /// type to hang the impl on.
-pub struct CanBusTx(can::CanTx);
+pub struct CanBusTx<'d>(can::CanTx<'d, Async>);
 
 /// Receive half of an FDCAN instance, adapted to [`fdcan::CanRx`].
-pub struct CanBusRx(can::CanRx);
+pub struct CanBusRx<'d>(can::CanRx<'d, Async>);
 
 /// Split a configured controller into halves the FDCAN transport accepts.
 ///
 /// ```ignore
+/// bind_interrupts!(struct Irqs { FDCAN1_IT0 => InterruptHandler<peripherals::FDCAN1>; });
+///
 /// // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
-/// let can = unsafe { Can::new(p.FDCAN1, CAN_SRAM, 0, 80_000_000, Config::default()) };
+/// let can = unsafe { Can::new(p.FDCAN1, Irqs, CAN_SRAM, 0, 80_000_000, Config::default())? };
 /// let (tx, rx) = consortium_ipc_transport_fdcan_embedded::stm32mp2::split(can);
 /// ```
-pub fn split(can: can::Can) -> (CanBusTx, CanBusRx) {
+pub fn split(can: can::Can<'_, Async>) -> (CanBusTx<'_>, CanBusRx<'_>) {
     let (tx, rx) = can.split();
     (CanBusTx(tx), CanBusRx(rx))
 }
 
-impl CanBusTx {
+impl<'d> CanBusTx<'d> {
     /// Wrap an already-split transmit half.
-    pub fn new(inner: can::CanTx) -> Self {
+    pub fn new(inner: can::CanTx<'d, Async>) -> Self {
         Self(inner)
     }
 }
 
-impl CanBusRx {
+impl<'d> CanBusRx<'d> {
     /// Wrap an already-split receive half.
-    pub fn new(inner: can::CanRx) -> Self {
+    pub fn new(inner: can::CanRx<'d, Async>) -> Self {
         Self(inner)
     }
 }
 
-impl fdcan::CanErrorType for CanBusTx {
+impl fdcan::CanErrorType for CanBusTx<'_> {
     type Error = can::Error;
 }
 
-impl fdcan::CanTx for CanBusTx {
+impl fdcan::CanTx for CanBusTx<'_> {
     type Frame = can::Frame;
 
     async fn transmit(&mut self, frame: &Self::Frame) -> Result<(), Self::Error> {
@@ -81,11 +84,11 @@ impl fdcan::CanTx for CanBusTx {
     }
 }
 
-impl fdcan::CanErrorType for CanBusRx {
+impl fdcan::CanErrorType for CanBusRx<'_> {
     type Error = can::Error;
 }
 
-impl fdcan::CanRx for CanBusRx {
+impl fdcan::CanRx for CanBusRx<'_> {
     type Frame = can::Frame;
 
     async fn receive(&mut self) -> Result<Self::Frame, Self::Error> {

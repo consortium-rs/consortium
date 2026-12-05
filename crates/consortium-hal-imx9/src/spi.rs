@@ -1,9 +1,29 @@
 //! SPI master driver backed by an i.MX9 LPSPI instance.
 //!
-//! Select an instance by handing its peripheral singleton to [`Spi::new`].
-//! Blocking transfers ([`embedded_hal::spi::SpiBus`]) work without interrupts.
-//! Async transfers ([`embedded_hal_async::spi::SpiBus`]) require the caller to
-//! route the instance's interrupt to [`on_interrupt`].
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`Spi::new_blocking`] needs nothing else and gives an `Spi<'d, Blocking>`
+//! with the blocking transfers ([`embedded_hal::spi::SpiBus`]). [`Spi::new`]
+//! also takes the binding that proves the instance's vector reaches
+//! [`InterruptHandler`], and gives an `Spi<'d, Async>` that adds the async
+//! transfers ([`embedded_hal_async::spi::SpiBus`]):
+//!
+//! ```ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     LPSPI1 => spi::InterruptHandler<peripherals::LPSPI1>;
+//! });
+//!
+//! let p = consortium_hal_imx9::init();
+//! let mut spi = Spi::new(p.LPSPI1, Irqs, 24_000_000, spi::Config::default())?;
+//! spi.write(&[0x9f]).await?;
+//! ```
+//!
+//! On i.MX 952, whose LPSPI9 reaches the CM7 only through IRQSTEER, bind the
+//! IRQSTEER output that carries it instead of a line of its own. The async
+//! constructor enables the line, and dropping the driver disables the module
+//! and that line again. A driver borrows its singleton for `'d`, so
+//! `Spi::new_blocking(p.LPSPI1.reborrow(), …)` hands the instance back when the
+//! driver goes out of scope. [`SetConfig`] changes the clock, mode, bit order,
+//! chip select, or timeout of a live driver.
 //!
 //! This is a byte-oriented full-duplex master: every transferred word clocks
 //! eight bits out on the shifter and eight bits in. The driver drives one
@@ -13,25 +33,30 @@
 //! fails, or an async one dropped mid-flight, soft-resets the module so `PCS`
 //! is released and the FIFOs are empty before control returns.
 //!
-//! Every blocking wait is bounded by the driver's [`Timeout`] (see
-//! [`Spi::set_timeout`]) and fails with [`Error::Timeout`] if the module stops
-//! shifting — for example because its functional clock was gated.
+//! Every blocking wait is bounded by [`Config::timeout`] and fails with
+//! [`Error::Timeout`] if the module stops shifting — for example because its
+//! functional clock was gated.
 //!
 //! DMA readiness: the byte primitives push through `TDR` and drain `RDR`, so a
 //! DMA-backed path can be layered on top by enabling `DER.TDDE`/`DER.RDDE` and
-//! streaming through [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] without changing this driver's
+//! streaming through [`crate::dma::AnyDmaChannel::write_peripheral`] /
+//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
 //! public shape. The FIFO/interrupt path is the default and only path today.
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::spi::{ErrorKind, ErrorType, MODE_0, Mode, Phase, Polarity};
 use pac::peripherals::lpspi::{LPSPI, LPSPI_TDR};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
 use crate::hal::timeout::Timeout;
+use crate::mode::{Async, Blocking};
 use crate::pac;
 
 /// Fixed 8-bit frame size, expressed as `FRAMESZ` (bits minus one).
@@ -58,8 +83,10 @@ impl embedded_hal::spi::Error for Error {
     }
 }
 
-/// SPI master configuration.
+/// SPI master configuration, applied by the constructors and by
+/// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
     /// Target SCK frequency in Hz.
     pub frequency: u32,
@@ -69,6 +96,9 @@ pub struct Config {
     pub lsb_first: bool,
     /// Peripheral chip-select line (`PCS[n]`) asserted during transfers.
     pub pcs: u8,
+    /// Bound on every blocking wait: one FIFO slot, one received word, the
+    /// end of a flush. Default [`Timeout::DEFAULT`].
+    pub timeout: Timeout,
 }
 
 impl Default for Config {
@@ -78,24 +108,55 @@ impl Default for Config {
             mode: MODE_0,
             lsb_first: false,
             pcs: 0,
+            timeout: Timeout::DEFAULT,
         }
     }
 }
 
+/// A [`Config`] the instance cannot run at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// [`Config::frequency`] is zero, or below the slowest SCK the divider
+    /// reaches from the functional clock (`f_clk / 257`). A frequency above
+    /// the fastest (`f_clk / 2`) runs at the fastest, which stays within it.
+    FrequencyOutOfRange,
+}
+
 /// Compute `CCR.SCKDIV` for a target SCK frequency.
 ///
-/// LPSPI derives `f_sck = f_clk / (SCKDIV + 2)`, so `SCKDIV = f_clk/f_sck - 2`,
-/// clamped to the 8-bit field. The result is rounded up so the actual clock
-/// never exceeds the requested frequency.
-const fn sckdiv(clock_hz: u32, frequency: u32) -> u8 {
-    assert!(frequency > 0);
+/// LPSPI derives `f_sck = f_clk / (SCKDIV + 2)`, so `SCKDIV = f_clk/f_sck - 2`
+/// in an 8-bit field. The divider is rounded up so the actual clock never
+/// exceeds the requested frequency.
+const fn sckdiv(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
+    if frequency == 0 {
+        return Err(ConfigError::FrequencyOutOfRange);
+    }
     let div = clock_hz.div_ceil(frequency);
     if div < 2 {
-        0
+        Ok(0)
+    } else if div - 2 > 255 {
+        Err(ConfigError::FrequencyOutOfRange)
     } else {
-        let d = div - 2;
-        if d > 255 { 255 } else { d as u8 }
+        Ok((div - 2) as u8)
     }
+}
+
+/// Program a disabled module as a master with SCK divider `div`, then enable
+/// it. `CFGR1` and `CCR` are only writable while `CR.MEN` is clear.
+fn program(r: LPSPI, div: u8) {
+    r.CR().modify(|w| w.set_MEN(false));
+    // Master mode; leave PCS active-low (`PCSPOL` clear).
+    r.CFGR1().modify(|w| w.set_MASTER(true));
+    r.CCR().modify(|w| w.set_SCKDIV(div));
+    // Watermarks at zero: `TDF` asserts when the TX FIFO is empty and `RDF`
+    // asserts as soon as a word is received, which suits word-at-a-time
+    // full-duplex framing.
+    r.FCR().write(|w| {
+        w.set_TXWATER(0);
+        w.set_RXWATER(0);
+    });
+    r.CR().modify(|w| w.set_MEN(true));
 }
 
 /// Per-instance interrupt state shared between a [`Spi`] and its IRQ handler.
@@ -168,6 +229,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_spi {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, spi, $instance, $lines);
+
         impl crate::spi::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -194,93 +257,140 @@ macro_rules! impl_spi {
 }
 pub(crate) use impl_spi;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPSPI transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPSPI receive request.
     RxDma
 );
 
-/// Handle the interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It masks every enabled source whose flag is asserted and wakes the waiting
+/// transfer, and leaves alone any source that is not enabled. A call with
+/// nothing of its own pending (another input on a shared IRQSTEER output, or a
+/// [`Blocking`] driver, which enables none) therefore does nothing.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
 }
 
-/// SPI master over one LPSPI instance.
-pub struct Spi {
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt(T::regs());
+    }
+}
+
+/// SPI master over one LPSPI instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct Spi<'d, M: crate::mode::Mode> {
     regs: LPSPI,
     state: &'static State,
+    clock_hz: u32,
     cpol: bool,
     cpha: bool,
     lsb_first: bool,
     pcs: u8,
     timeout: Timeout,
+    /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
+    /// [`Blocking`] driver.
+    line: Option<Line>,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-impl Spi {
-    /// Initialize an LPSPI instance as a master.
+impl<'d> Spi<'d, Blocking> {
+    /// Initialize an LPSPI instance as a polling master.
     ///
     /// `clock_hz` is the instance's functional clock; the platform must leave
-    /// the instance clocked and pinned out. For async transfers, forward the
-    /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, config: Config) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// the instance clocked and pinned out. Nothing is touched if `config` is
+    /// out of range.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d> Spi<'d, Async> {
+    /// Initialize an LPSPI instance as an interrupt-driven master, and enable
+    /// its interrupt line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. On i.MX 95/952 a
+    /// steered instance's line is its IRQSTEER output. Otherwise as
+    /// [`Spi::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_imx9::peripherals::{LPSPI1, LPSPI2};
+    /// use consortium_hal_imx9::spi::{self, Config, Spi};
+    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     LPSPI2 => spi::InterruptHandler<LPSPI2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, LPSPI1>) {
+    ///     let _ = Spi::new(peri, Irqs, 24_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner`'s software reset left every LPSPI interrupt enable
+        // clear.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        Ok(spi)
+    }
+}
+
+impl<'d, M: crate::mode::Mode> Spi<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, ConfigError> {
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
+        let div = sckdiv(clock_hz, config.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         let r = T::regs();
 
-        // Software-reset the logic and FIFOs, then release the reset.
+        // Software-reset the logic and FIFOs, then release the reset. The
+        // reset also clears every interrupt enable.
         r.CR().write(|w| w.set_RST(true));
         r.CR().write(|w| {
             w.set_RST(false);
             w.set_RTF(true);
             w.set_RRF(true);
         });
-
-        // Master mode; leave PCS active-low (`PCSPOL` clear).
-        r.CFGR1().modify(|w| w.set_MASTER(true));
-
-        // Serial clock divider for the requested SCK frequency.
-        r.CCR()
-            .modify(|w| w.set_SCKDIV(sckdiv(clock_hz, config.frequency)));
-
-        // Watermarks at zero: `TDF` asserts when the TX FIFO is empty and `RDF`
-        // asserts as soon as a word is received, which suits word-at-a-time
-        // full-duplex framing.
-        r.FCR().write(|w| {
-            w.set_TXWATER(0);
-            w.set_RXWATER(0);
-        });
-
-        // Enable the module.
-        r.CR().modify(|w| w.set_MEN(true));
+        program(r, div);
 
         let (cpol, cpha) = mode_bits(config.mode);
-        Self {
+        Ok(Self {
             regs: r,
             state: T::state(),
+            clock_hz,
             cpol,
             cpha,
             lsb_first: config.lsb_first,
             pcs: config.pcs,
-            timeout: Timeout::DEFAULT,
-        }
-    }
-
-    /// Bound every blocking wait (one FIFO slot, one received word, the end of
-    /// a flush) to `timeout` polls. Defaults to [`Timeout::DEFAULT`].
-    pub fn set_timeout(&mut self, timeout: Timeout) {
-        self.timeout = timeout;
+            timeout: config.timeout,
+            line,
+            _phantom: PhantomData,
+        })
     }
 
     /// Spin until `ready` holds, surfacing a latched FIFO error first.
@@ -360,9 +470,10 @@ impl Spi {
         guard.defuse();
         Ok(())
     }
+}
 
-    // --- async primitives ---------------------------------------------------
-
+/// Async primitives: only an [`Async`] driver's line reaches the waker.
+impl Spi<'_, Async> {
     async fn wait_flag(
         &self,
         arm: fn(&LPSPI),
@@ -511,11 +622,48 @@ fn mode_bits(mode: Mode) -> (bool, bool) {
     )
 }
 
-impl ErrorType for Spi {
+/// Disables the module and the line [`Spi::new`] enabled. A transfer cannot
+/// be in flight here: it borrows the driver, and a dropped async one has
+/// already released `PCS` through its abort guard.
+impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+        critical_section::with(|_| {
+            self.regs.IER().write(|w| {
+                w.set_TDIE(false);
+                w.set_RDIE(false);
+                w.set_TEIE(false);
+                w.set_REIE(false);
+            })
+        });
+        self.regs.CR().modify(|w| w.set_MEN(false));
+    }
+}
+
+/// Reprograms the clock, mode, bit order, chip select, and timeout between
+/// transfers. On error nothing changes.
+impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let div = sckdiv(self.clock_hz, config.frequency)?;
+        program(self.regs, div);
+        (self.cpol, self.cpha) = mode_bits(config.mode);
+        self.lsb_first = config.lsb_first;
+        self.pcs = config.pcs;
+        self.timeout = config.timeout;
+        Ok(())
+    }
+}
+
+impl<M: crate::mode::Mode> ErrorType for Spi<'_, M> {
     type Error = Error;
 }
 
-impl embedded_hal::spi::SpiBus<u8> for Spi {
+impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
     fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.transfer_blocking(words, &[])
     }
@@ -546,7 +694,7 @@ impl embedded_hal::spi::SpiBus<u8> for Spi {
     }
 }
 
-impl embedded_hal_async::spi::SpiBus<u8> for Spi {
+impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
     async fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.transfer_async(words, &[]).await
     }
@@ -579,17 +727,26 @@ impl embedded_hal_async::spi::SpiBus<u8> for Spi {
 
 #[cfg(test)]
 mod tests {
-    use super::sckdiv;
+    use super::{ConfigError, sckdiv};
 
     #[test]
     fn sckdiv_rounds_up_to_stay_within_frequency() {
         // 100 MHz / 1 MHz => divider 100 => SCKDIV 98.
-        assert_eq!(sckdiv(100_000_000, 1_000_000), 98);
+        assert_eq!(sckdiv(100_000_000, 1_000_000), Ok(98));
     }
 
     #[test]
-    fn sckdiv_saturates_and_floors() {
-        assert_eq!(sckdiv(1_000_000, 100_000_000), 0);
-        assert_eq!(sckdiv(u32::MAX, 1), 255);
+    fn sckdiv_floors_fast_and_rejects_slow() {
+        // Faster than f_clk / 2 runs at f_clk / 2, still within the request.
+        assert_eq!(sckdiv(1_000_000, 100_000_000), Ok(0));
+        // The slowest divider, f_clk / 257, and just below it.
+        assert_eq!(sckdiv(257_000_000, 1_000_000), Ok(255));
+        assert_eq!(
+            sckdiv(257_000_001, 1_000_000),
+            Err(ConfigError::FrequencyOutOfRange)
+        );
+        // Used to clamp to 255 and run far faster than asked.
+        assert_eq!(sckdiv(u32::MAX, 1), Err(ConfigError::FrequencyOutOfRange));
+        assert_eq!(sckdiv(24_000_000, 0), Err(ConfigError::FrequencyOutOfRange));
     }
 }

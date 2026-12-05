@@ -44,9 +44,9 @@ use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_stm32mp2::Peri;
+use consortium_hal_stm32mp2::bind_interrupts;
 use consortium_hal_stm32mp2::dma::{self, AnyDmaChannel, DmaChannel, DmaRequest};
-use consortium_hal_stm32mp2::hal::nvic;
-use consortium_hal_stm32mp2::interrupt;
+use consortium_hal_stm32mp2::interrupt::{self, typelevel::Handler};
 use consortium_hal_stm32mp2::pac::peripherals::dma::DMA;
 use consortium_hal_stm32mp2::pac::peripherals::dma_channel::DMA_Channel;
 use consortium_hal_stm32mp2::pac::peripherals::rcc::RCC;
@@ -85,16 +85,18 @@ const REQUEST_CC2: u8 = 97;
 /// `LINES.ch` is the line the channel raises.
 static CH0_HITS: AtomicU32 = AtomicU32::new(0);
 
-#[interrupt]
-fn HPDMA3_Channel0() {
-    CH0_HITS.fetch_add(1, Ordering::Relaxed);
-    dma::on_interrupt::<HPDMA3_Channel0>();
+struct CountCompletion;
+
+impl Handler<interrupt::typelevel::HPDMA3_Channel0> for CountCompletion {
+    unsafe fn on_interrupt() {
+        CH0_HITS.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
-#[interrupt]
-fn HPDMA3_Channel1() {
-    dma::on_interrupt::<HPDMA3_Channel1>();
-}
+bind_interrupts!(struct DmaIrqs {
+    HPDMA3_Channel1 => dma::InterruptHandler<HPDMA3_Channel1>;
+    HPDMA3_Channel0 => CountCompletion, dma::InterruptHandler<HPDMA3_Channel0>;
+});
 
 fn rd(address: usize) -> u32 {
     // SAFETY: a TIM3 or RCC register this check reads for diagnosis; TIM3 is
@@ -117,14 +119,6 @@ fn values() -> &'static [u16] {
     }
     // SAFETY: as above; the slice is only read, by this check and HPDMA.
     unsafe { core::slice::from_raw_parts(base, COUNT) }
-}
-
-fn enable_irq(lines: dma::Lines) {
-    if let Some(line) = lines.ch.and_then(|line| line.nvic()) {
-        // SAFETY: the line is the channel's, whose vector above forwards to
-        // the HAL; enabling it only lets that handler run.
-        unsafe { nvic::enable(line) };
-    }
 }
 
 /// Capture the register state while the request and channel are still armed.
@@ -193,9 +187,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
 
     // SAFETY: `Consortium.dma.toml` gives no one else HPDMA3 channels 0/1,
     // and this check is their only user.
-    let mut typed = DmaChannel::new(unsafe { HPDMA3_Channel0::steal() });
-    enable_irq(<HPDMA3_Channel0 as dma::Instance>::LINES);
-    enable_irq(<HPDMA3_Channel1 as dma::Instance>::LINES);
+    let mut typed = DmaChannel::new(unsafe { HPDMA3_Channel0::steal() }, DmaIrqs);
 
     let start = Instant::now();
     let (outcome, elapsed) = {
@@ -258,7 +250,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
 
     // The control: CC1 raises its request, but the channel listens for CC2's.
     // SAFETY: see the typed channel.
-    let mut wrong = AnyDmaChannel::new(unsafe { HPDMA3_Channel1::steal() });
+    let mut wrong = AnyDmaChannel::new(unsafe { HPDMA3_Channel1::steal() }, DmaIrqs);
     wr(DIER, rd(DIER) | DIER_CC1DE);
     // SAFETY: `CCR1` is a TIM3 data register, and the channel only moves data
     // when request 97 fires, which nothing enables.

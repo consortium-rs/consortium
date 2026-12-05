@@ -53,10 +53,8 @@ consortium-runtime-mcu = { default-features = false, features = [
 ], path = "../../../../crates/consortium-runtime-mcu", version = "0.6.0" }
 consortium-hal-stm32mp2 = { default-features = false, features = [
   "defmt",
-  "dma",
   "rt",
   "time-driver-gp-tim",
-  "timer",
 ], path = "../../../../crates/consortium-hal-stm32mp2", version = "0.6.0" }
 consortium-dbg = { default-features = false, features = [
   "logger",
@@ -66,10 +64,12 @@ consortium-dbg = { default-features = false, features = [
 cortex-m = { features = ["critical-section-single-core"], version = "0.7" }
 cortex-m-rt = "0.7"
 defmt = "1.1.0"
+embassy-embedded-hal = { default-features = false, version = "0.6.0" }
 embassy-executor = { default-features = false, features = [
   "executor-thread",
   "platform-cortex-m",
 ], version = "0.10.0" }
+embedded-hal-async = "1.0.0"
 embassy-time = { default-features = false, features = ["tick-hz-1_000_000"], version = "0.5.1" }
 # panic-halt = "1.0"
 

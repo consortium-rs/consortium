@@ -104,22 +104,24 @@
 //!
 //! # Firmware: interrupt-buffered receive
 //!
-//! The chip HALs' `BufferedUart` receiver is interrupt-driven: its IRQ handler
-//! drains the receive FIFO into a ring so no bytes are lost between the wake and
-//! the next poll of the transport's `recv`. Per repository convention, this crate
-//! does **not** install `#[interrupt]` handlers — the application owns the vector
-//! table and forwards the UART interrupt into `on_buffered_interrupt::<T>`,
-//! parameterized with the same peripheral singleton the driver took. Enable the
-//! *HAL's* `rt` feature for the `#[interrupt]` macro and PAC vector table.
+//! The chip HALs' `BufferedUart` receiver drains the FIFO into a ring between
+//! polls of the transport. Bind the UART vector to `BufferedInterruptHandler<T>`
+//! and pass that binding to the constructor. Enable the HAL's `rt` feature for
+//! the PAC vector table.
 //!
 //! ```ignore
 //! // `stm32mp25x` feature, plus `consortium-hal-stm32mp2/rt`.
+//! use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
 //! use consortium_ipc::Chan;
 //! use consortium_ipc_transport_uart::{
 //!     UartTransport, rx_buf_len, tx_buf_len,
-//!     stm32mp2::{BufferedUart, Config, on_buffered_interrupt},
+//!     stm32mp2::{BufferedInterruptHandler, BufferedUart, Config},
 //! };
 //! use consortium_runtime_mcu::static_buf;
+//!
+//! bind_interrupts!(struct Irqs {
+//!     USART2 => BufferedInterruptHandler<USART2>;
+//! });
 //!
 //! const MTU: usize = 256;
 //!
@@ -130,7 +132,7 @@
 //!
 //! // The platform must leave USART2 clocked and pinned out.
 //! let p = consortium_hal_stm32mp2::init();
-//! let uart = BufferedUart::new(p.USART2, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]));
+//! let uart = BufferedUart::new(p.USART2, Irqs, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]))?;
 //! let (tx_wire, rx_wire) = uart.split();
 //!
 //! let transport = UartTransport::new(
@@ -142,14 +144,11 @@
 //!     MTU,
 //! )?;
 //! let (tx, rx) = transport.split();
-//!
-//! #[interrupt]
-//! fn USART2() {
-//!     on_buffered_interrupt::<consortium_hal_stm32mp2::peripherals::USART2>();
-//! }
 //! ```
 //!
-//! The i.MX9 flow is identical with `imx9::BufferedUart` and an `LPUARTn` vector.
+//! On i.MX9, use `imx9::BufferedUart` and bind the selected `LPUARTn` vector.
+//! For a borrowed receive ring, use `BufferedUart::with_buffer` and construct
+//! and use the transport inside its callback.
 //!
 //! # Example
 //!

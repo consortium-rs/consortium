@@ -30,6 +30,26 @@ use serde::{Deserialize, Serialize};
 
 const MTU: usize = 96;
 
+#[cfg(any(
+    feature = "mimx93",
+    feature = "mimx95",
+    feature = "mimx952",
+    feature = "stm32mp21x",
+    feature = "stm32mp23x",
+    feature = "stm32mp25x"
+))]
+#[test]
+fn buffered_hal_halves_fit_the_transport() {
+    #[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
+    use consortium_ipc_transport_uart::imx9::{BufferedUartRx, UartTx};
+    #[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
+    use consortium_ipc_transport_uart::stm32mp2::{BufferedUartRx, UartTx};
+
+    fn assert_transport<T: SendTransport + RecvTransport>() {}
+
+    assert_transport::<UartTransport<BufferedUartRx<'_>, UartTx<'_, _>>>();
+}
+
 /// One direction of a fake UART wire: a byte queue shared between a write
 /// end and a read end, standing in for the peripheral's shift register path.
 #[derive(Clone, Default)]

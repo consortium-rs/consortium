@@ -30,16 +30,18 @@ const fn compute_prescale_mod(clock_hz: u32, freq_hz: u32) -> (u8, u16) {
 }
 
 /// PWM driver over one TPM instance, `T`, and its four channels.
-pub struct Pwm<T> {
-    pub(crate) timer: Timer<T>,
+///
+/// Dropping this driver stops the timer counter.
+pub struct Pwm<'d, T> {
+    pub(crate) timer: Timer<'d, T>,
     modulo: u16,
 }
 
-impl<T> Pwm<T> {
+impl<'d, T> Pwm<'d, T> {
     /// Configure a timer in edge-aligned PWM mode.
     ///
     /// All channels begin disabled with 0% duty.
-    pub fn new(timer: Timer<T>, freq_hz: u32) -> Self {
+    pub fn new(timer: Timer<'d, T>, freq_hz: u32) -> Self {
         let tpm = timer.regs();
         tpm.SC().modify(|w| w.set_CMOD(0));
         tpm.CNT().write(|w| w.set_COUNT(0));
@@ -85,18 +87,18 @@ impl<T> Pwm<T> {
     }
 
     /// Borrow one output channel.
-    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, T> {
+    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, 'd, T> {
         PwmChannel { pwm: self, channel }
     }
 }
 
 /// A borrowed TPM PWM channel.
-pub struct PwmChannel<'a, T> {
-    pwm: &'a mut Pwm<T>,
+pub struct PwmChannel<'a, 'd, T> {
+    pwm: &'a mut Pwm<'d, T>,
     channel: Channel,
 }
 
-impl<T> PwmChannel<'_, T> {
+impl<T> PwmChannel<'_, '_, T> {
     /// Enable edge-aligned high-true pulses on this channel.
     pub fn enable(&mut self) {
         self.pwm
@@ -152,11 +154,11 @@ impl<T> PwmChannel<'_, T> {
     }
 }
 
-impl<T> embedded_hal::pwm::ErrorType for PwmChannel<'_, T> {
+impl<T> embedded_hal::pwm::ErrorType for PwmChannel<'_, '_, T> {
     type Error = Infallible;
 }
 
-impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
+impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, '_, T> {
     fn max_duty_cycle(&self) -> u16 {
         PwmChannel::max_duty_cycle(self)
     }
@@ -170,6 +172,21 @@ impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::compute_prescale_mod;
+
+    #[test]
+    fn dropping_pwm_stops_the_counter() {
+        use crate::pac::peripherals::tpm::TPM;
+        use crate::peripherals::TPM1;
+        use crate::timer::Timer;
+
+        let mut registers = [0u32; 256];
+        // SAFETY: the array covers the registers used by PWM and outlives the driver.
+        let regs = unsafe { TPM::from_ptr(registers.as_mut_ptr().cast()) };
+        let pwm = Timer::<TPM1>::over(regs, 24_000_000).into_pwm(1_000);
+        assert!(regs.SC().read().CMOD() != 0);
+        drop(pwm);
+        assert_eq!(regs.SC().read().CMOD(), 0);
+    }
 
     #[test]
     fn selects_smallest_prescaler() {

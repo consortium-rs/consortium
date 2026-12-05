@@ -225,77 +225,298 @@
     WWDG1,
 }
 
-#[cfg(feature = "adc")]
+/// One type per line of the chip PAC's interrupt table, re-exported as
+/// `interrupt::typelevel` for `bind_interrupts!`.
+pub mod typelevel {
+    ::consortium_hal::typelevel_interrupts! {
+        crate;
+        PVD,
+        PVM,
+        IWDG3,
+        IWDG4,
+        IWDG1_RST,
+        IWDG2_RST,
+        IWDG4_RST,
+        WWDG1,
+        TAMP,
+        RTC,
+        TAMP_S,
+        RTC_S,
+        RCC,
+        EXTI2_0,
+        EXTI2_1,
+        EXTI2_2,
+        EXTI2_3,
+        EXTI2_4,
+        EXTI2_5,
+        EXTI2_6,
+        EXTI2_7,
+        EXTI2_8,
+        EXTI2_9,
+        EXTI2_10,
+        EXTI2_11,
+        EXTI2_12,
+        EXTI2_13,
+        EXTI2_14,
+        EXTI2_15,
+        HPDMA1_Channel0,
+        HPDMA1_Channel1,
+        HPDMA1_Channel2,
+        HPDMA1_Channel3,
+        HPDMA1_Channel4,
+        HPDMA1_Channel5,
+        HPDMA1_Channel6,
+        HPDMA1_Channel7,
+        HPDMA1_Channel8,
+        HPDMA1_Channel9,
+        HPDMA1_Channel10,
+        HPDMA1_Channel11,
+        HPDMA1_Channel12,
+        HPDMA1_Channel13,
+        HPDMA1_Channel14,
+        HPDMA1_Channel15,
+        HPDMA2_Channel0,
+        HPDMA2_Channel1,
+        HPDMA2_Channel2,
+        HPDMA2_Channel3,
+        HPDMA2_Channel4,
+        HPDMA2_Channel5,
+        HPDMA2_Channel6,
+        HPDMA2_Channel7,
+        HPDMA2_Channel8,
+        HPDMA2_Channel9,
+        HPDMA2_Channel10,
+        HPDMA2_Channel11,
+        HPDMA2_Channel12,
+        HPDMA2_Channel13,
+        HPDMA2_Channel14,
+        HPDMA2_Channel15,
+        HPDMA3_Channel0,
+        HPDMA3_Channel1,
+        HPDMA3_Channel2,
+        HPDMA3_Channel3,
+        HPDMA3_Channel4,
+        HPDMA3_Channel5,
+        HPDMA3_Channel6,
+        HPDMA3_Channel7,
+        HPDMA3_Channel8,
+        HPDMA3_Channel9,
+        HPDMA3_Channel10,
+        HPDMA3_Channel11,
+        HPDMA3_Channel12,
+        HPDMA3_Channel13,
+        HPDMA3_Channel14,
+        HPDMA3_Channel15,
+        ICACHE,
+        DCACHE,
+        ADC1,
+        ADC2,
+        FDCAN_CAL,
+        FDCAN1_IT0,
+        FDCAN2_IT0,
+        FDCAN1_IT1,
+        FDCAN2_IT1,
+        TIM1_BRK,
+        TIM1_UP,
+        TIM1_TRG_COM,
+        TIM1_CC,
+        TIM2,
+        TIM3,
+        TIM4,
+        I2C1,
+        I3C1,
+        I2C2,
+        I3C2,
+        SPI1,
+        SPI2,
+        USART1,
+        USART2,
+        USART3,
+        TIM8_BRK,
+        TIM8_UP,
+        TIM8_TRG_COM,
+        TIM8_CC,
+        FMC,
+        SDMMC1,
+        TIM5,
+        SPI3,
+        UART4,
+        UART5,
+        TIM6,
+        TIM7,
+        ETH1_SBD,
+        ETH1_PMT,
+        ETH1_LPI,
+        ETH2_SBD,
+        ETH2_PMT,
+        ETH2_LPI,
+        USART6,
+        I2C3,
+        I3C3,
+        USBH_EHCI,
+        USBH_OHCI,
+        DCMI_PSSI,
+        CSI2HOST,
+        CRYP1,
+        HASH1,
+        PKA,
+        FPU,
+        UART7,
+        LPUART1,
+        SPI4,
+        SPI5,
+        SPI6,
+        SAI1,
+        LTDC,
+        LTDC_ER,
+        LTDC_SEC,
+        LTDC_SEC_ER,
+        SAI2,
+        OCTOSPI1,
+        OTFDEC1,
+        LPTIM1,
+        USBH_WAKEUP,
+        SPDIFRX,
+        IPCC1_RX,
+        IPCC1_TX,
+        IPCC1_RX_S,
+        IPCC1_TX_S,
+        SAES,
+        CRYP2,
+        OTG_WAKEUP,
+        MDF1_FLT0,
+        MDF1_FLT1,
+        MDF1_FLT2,
+        MDF1_FLT3,
+        SAI3,
+        TIM15,
+        TIM16,
+        TIM17,
+        TIM12,
+        SDMMC2,
+        DCMIPP,
+        nCTIIRQ1,
+        nCTIIRQ2,
+        TIM13,
+        TIM14,
+        TIM10,
+        RNG1,
+        HASH2,
+        SDMMC3,
+        LPTIM2,
+        LPTIM3,
+        LPTIM4,
+        LPTIM5,
+        CPU1_SEV,
+        RCC_WAKEUP,
+        SAI4,
+        DTS,
+        TIM11,
+        CPU2_WAKEUP_PIN,
+        OTG,
+        RNG2,
+        SERF,
+        RAMCFG,
+        DDRCTRL,
+        DDRPHYC,
+        DFI_ERR,
+        IAC,
+        VDDCPU_VD,
+        VDDCORE_VD,
+        HPDMA1_WKUP,
+        HPDMA2_WKUP,
+        HPDMA3_WKUP,
+        DBG_AUTH_HOST,
+        DBG_AUTH_ACK,
+        RCC_HSI_FMON,
+        RCC_MSI_FMON,
+        EXTI1_0,
+        EXTI1_1,
+        EXTI1_2,
+        EXTI1_3,
+        EXTI1_4,
+        EXTI1_5,
+        EXTI1_6,
+        EXTI1_7,
+        EXTI1_8,
+        EXTI1_9,
+        EXTI1_10,
+        EXTI1_11,
+        EXTI1_12,
+        EXTI1_13,
+        EXTI1_14,
+        EXTI1_15,
+        DDRPERFM,
+    }
+}
+
 mod adc_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::adc::impl_adc!(ADC1, 0x404e_0000, { irq: Line::Nvic(81) });
-    crate::adc::impl_adc!(ADC2, 0x404f_0000, { irq: Line::Nvic(82) });
+    crate::adc::impl_adc!(ADC1, 0x404e_0000, { irq: Line::Nvic(81) => ADC1 });
+    crate::adc::impl_adc!(ADC2, 0x404f_0000, { irq: Line::Nvic(82) => ADC2 });
 }
 
-#[cfg(feature = "can")]
 mod can_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::can::impl_can!(FDCAN1, 0x402d_0000, { it0: Line::Nvic(84), it1: Line::Nvic(86) });
-    crate::can::impl_can!(FDCAN2, 0x402e_0000, { it0: Line::Nvic(85), it1: Line::Nvic(87) });
+    crate::can::impl_can!(FDCAN1, 0x402d_0000, { it0: Line::Nvic(84) => FDCAN1_IT0, it1: Line::Nvic(86) => FDCAN1_IT1 });
+    crate::can::impl_can!(FDCAN2, 0x402e_0000, { it0: Line::Nvic(85) => FDCAN2_IT0, it1: Line::Nvic(87) => FDCAN2_IT1 });
 }
 
-#[cfg(feature = "dma")]
 mod dma_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::dma::impl_dma_channel!(HPDMA1_Channel0, 0x4040_0050, { ch: Line::Nvic(31) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel1, 0x4040_00d0, { ch: Line::Nvic(32) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel10, 0x4040_0550, { ch: Line::Nvic(41) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel11, 0x4040_05d0, { ch: Line::Nvic(42) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel12, 0x4040_0650, { ch: Line::Nvic(43) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel13, 0x4040_06d0, { ch: Line::Nvic(44) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel14, 0x4040_0750, { ch: Line::Nvic(45) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel15, 0x4040_07d0, { ch: Line::Nvic(46) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel2, 0x4040_0150, { ch: Line::Nvic(33) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel3, 0x4040_01d0, { ch: Line::Nvic(34) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel4, 0x4040_0250, { ch: Line::Nvic(35) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel5, 0x4040_02d0, { ch: Line::Nvic(36) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel6, 0x4040_0350, { ch: Line::Nvic(37) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel7, 0x4040_03d0, { ch: Line::Nvic(38) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel8, 0x4040_0450, { ch: Line::Nvic(39) });
-    crate::dma::impl_dma_channel!(HPDMA1_Channel9, 0x4040_04d0, { ch: Line::Nvic(40) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel0, 0x4041_0050, { ch: Line::Nvic(47) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel1, 0x4041_00d0, { ch: Line::Nvic(48) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel10, 0x4041_0550, { ch: Line::Nvic(57) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel11, 0x4041_05d0, { ch: Line::Nvic(58) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel12, 0x4041_0650, { ch: Line::Nvic(59) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel13, 0x4041_06d0, { ch: Line::Nvic(60) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel14, 0x4041_0750, { ch: Line::Nvic(61) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel15, 0x4041_07d0, { ch: Line::Nvic(62) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel2, 0x4041_0150, { ch: Line::Nvic(49) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel3, 0x4041_01d0, { ch: Line::Nvic(50) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel4, 0x4041_0250, { ch: Line::Nvic(51) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel5, 0x4041_02d0, { ch: Line::Nvic(52) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel6, 0x4041_0350, { ch: Line::Nvic(53) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel7, 0x4041_03d0, { ch: Line::Nvic(54) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel8, 0x4041_0450, { ch: Line::Nvic(55) });
-    crate::dma::impl_dma_channel!(HPDMA2_Channel9, 0x4041_04d0, { ch: Line::Nvic(56) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel0, 0x4042_0050, { ch: Line::Nvic(63) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel1, 0x4042_00d0, { ch: Line::Nvic(64) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel10, 0x4042_0550, { ch: Line::Nvic(73) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel11, 0x4042_05d0, { ch: Line::Nvic(74) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel12, 0x4042_0650, { ch: Line::Nvic(75) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel13, 0x4042_06d0, { ch: Line::Nvic(76) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel14, 0x4042_0750, { ch: Line::Nvic(77) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel15, 0x4042_07d0, { ch: Line::Nvic(78) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel2, 0x4042_0150, { ch: Line::Nvic(65) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel3, 0x4042_01d0, { ch: Line::Nvic(66) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel4, 0x4042_0250, { ch: Line::Nvic(67) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel5, 0x4042_02d0, { ch: Line::Nvic(68) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel6, 0x4042_0350, { ch: Line::Nvic(69) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel7, 0x4042_03d0, { ch: Line::Nvic(70) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel8, 0x4042_0450, { ch: Line::Nvic(71) });
-    crate::dma::impl_dma_channel!(HPDMA3_Channel9, 0x4042_04d0, { ch: Line::Nvic(72) });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel0, 0x4040_0050, { ch: Line::Nvic(31) => HPDMA1_Channel0 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel1, 0x4040_00d0, { ch: Line::Nvic(32) => HPDMA1_Channel1 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel10, 0x4040_0550, { ch: Line::Nvic(41) => HPDMA1_Channel10 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel11, 0x4040_05d0, { ch: Line::Nvic(42) => HPDMA1_Channel11 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel12, 0x4040_0650, { ch: Line::Nvic(43) => HPDMA1_Channel12 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel13, 0x4040_06d0, { ch: Line::Nvic(44) => HPDMA1_Channel13 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel14, 0x4040_0750, { ch: Line::Nvic(45) => HPDMA1_Channel14 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel15, 0x4040_07d0, { ch: Line::Nvic(46) => HPDMA1_Channel15 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel2, 0x4040_0150, { ch: Line::Nvic(33) => HPDMA1_Channel2 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel3, 0x4040_01d0, { ch: Line::Nvic(34) => HPDMA1_Channel3 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel4, 0x4040_0250, { ch: Line::Nvic(35) => HPDMA1_Channel4 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel5, 0x4040_02d0, { ch: Line::Nvic(36) => HPDMA1_Channel5 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel6, 0x4040_0350, { ch: Line::Nvic(37) => HPDMA1_Channel6 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel7, 0x4040_03d0, { ch: Line::Nvic(38) => HPDMA1_Channel7 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel8, 0x4040_0450, { ch: Line::Nvic(39) => HPDMA1_Channel8 });
+    crate::dma::impl_dma_channel!(HPDMA1_Channel9, 0x4040_04d0, { ch: Line::Nvic(40) => HPDMA1_Channel9 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel0, 0x4041_0050, { ch: Line::Nvic(47) => HPDMA2_Channel0 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel1, 0x4041_00d0, { ch: Line::Nvic(48) => HPDMA2_Channel1 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel10, 0x4041_0550, { ch: Line::Nvic(57) => HPDMA2_Channel10 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel11, 0x4041_05d0, { ch: Line::Nvic(58) => HPDMA2_Channel11 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel12, 0x4041_0650, { ch: Line::Nvic(59) => HPDMA2_Channel12 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel13, 0x4041_06d0, { ch: Line::Nvic(60) => HPDMA2_Channel13 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel14, 0x4041_0750, { ch: Line::Nvic(61) => HPDMA2_Channel14 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel15, 0x4041_07d0, { ch: Line::Nvic(62) => HPDMA2_Channel15 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel2, 0x4041_0150, { ch: Line::Nvic(49) => HPDMA2_Channel2 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel3, 0x4041_01d0, { ch: Line::Nvic(50) => HPDMA2_Channel3 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel4, 0x4041_0250, { ch: Line::Nvic(51) => HPDMA2_Channel4 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel5, 0x4041_02d0, { ch: Line::Nvic(52) => HPDMA2_Channel5 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel6, 0x4041_0350, { ch: Line::Nvic(53) => HPDMA2_Channel6 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel7, 0x4041_03d0, { ch: Line::Nvic(54) => HPDMA2_Channel7 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel8, 0x4041_0450, { ch: Line::Nvic(55) => HPDMA2_Channel8 });
+    crate::dma::impl_dma_channel!(HPDMA2_Channel9, 0x4041_04d0, { ch: Line::Nvic(56) => HPDMA2_Channel9 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel0, 0x4042_0050, { ch: Line::Nvic(63) => HPDMA3_Channel0 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel1, 0x4042_00d0, { ch: Line::Nvic(64) => HPDMA3_Channel1 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel10, 0x4042_0550, { ch: Line::Nvic(73) => HPDMA3_Channel10 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel11, 0x4042_05d0, { ch: Line::Nvic(74) => HPDMA3_Channel11 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel12, 0x4042_0650, { ch: Line::Nvic(75) => HPDMA3_Channel12 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel13, 0x4042_06d0, { ch: Line::Nvic(76) => HPDMA3_Channel13 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel14, 0x4042_0750, { ch: Line::Nvic(77) => HPDMA3_Channel14 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel15, 0x4042_07d0, { ch: Line::Nvic(78) => HPDMA3_Channel15 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel2, 0x4042_0150, { ch: Line::Nvic(65) => HPDMA3_Channel2 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel3, 0x4042_01d0, { ch: Line::Nvic(66) => HPDMA3_Channel3 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel4, 0x4042_0250, { ch: Line::Nvic(67) => HPDMA3_Channel4 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel5, 0x4042_02d0, { ch: Line::Nvic(68) => HPDMA3_Channel5 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel6, 0x4042_0350, { ch: Line::Nvic(69) => HPDMA3_Channel6 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel7, 0x4042_03d0, { ch: Line::Nvic(70) => HPDMA3_Channel7 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel8, 0x4042_0450, { ch: Line::Nvic(71) => HPDMA3_Channel8 });
+    crate::dma::impl_dma_channel!(HPDMA3_Channel9, 0x4042_04d0, { ch: Line::Nvic(72) => HPDMA3_Channel9 });
 }
 
-#[cfg(feature = "gpio")]
 mod gpio_bindings {
     crate::gpio::impl_gpio!(GPIOA, 0x4424_0000, {});
     crate::gpio::impl_gpio!(GPIOB, 0x4425_0000, {});
@@ -309,155 +530,119 @@ mod gpio_bindings {
     crate::gpio::impl_gpio!(GPIOZ, 0x4620_0000, {});
 }
 
-#[cfg(feature = "i2c")]
 mod i2c_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::i2c::impl_i2c!(I2C1, 0x4017_0000, { irq: Line::Nvic(95) });
-    crate::i2c::impl_i2c!(I2C2, 0x4018_0000, { irq: Line::Nvic(97) });
-    crate::i2c::impl_i2c!(I2C3, 0x4604_0000, { irq: Line::Nvic(124) });
+    crate::i2c::impl_i2c!(I2C1, 0x4017_0000, { irq: Line::Nvic(95) => I2C1 });
+    crate::i2c::impl_i2c!(I2C2, 0x4018_0000, { irq: Line::Nvic(97) => I2C2 });
+    crate::i2c::impl_i2c!(I2C3, 0x4604_0000, { irq: Line::Nvic(124) => I2C3 });
 }
 
-#[cfg(feature = "i3c")]
 mod i3c_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::i3c::impl_i3c!(I3C1, 0x4019_0000, { irq: Line::Nvic(96) });
-    crate::i3c::impl_i3c!(I3C2, 0x401a_0000, { irq: Line::Nvic(98) });
-    crate::i3c::impl_i3c!(I3C3, 0x4608_0000, { irq: Line::Nvic(125) });
+    crate::i3c::impl_i3c!(I3C1, 0x4019_0000, { irq: Line::Nvic(96) => I3C1 });
+    crate::i3c::impl_i3c!(I3C2, 0x401a_0000, { irq: Line::Nvic(98) => I3C2 });
+    crate::i3c::impl_i3c!(I3C3, 0x4608_0000, { irq: Line::Nvic(125) => I3C3 });
 }
 
-#[cfg(feature = "lptim")]
 mod lptim_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::lptim::impl_lptim!(LPTIM1, 0x4009_0000, { irq: Line::Nvic(149) });
-    crate::lptim::impl_lptim!(LPTIM2, 0x400a_0000, { irq: Line::Nvic(180) });
-    crate::lptim::impl_lptim!(LPTIM3, 0x4605_0000, { irq: Line::Nvic(181) });
-    crate::lptim::impl_lptim!(LPTIM4, 0x4606_0000, { irq: Line::Nvic(182) });
-    crate::lptim::impl_lptim!(LPTIM5, 0x4607_0000, { irq: Line::Nvic(183) });
+    crate::lptim::impl_lptim!(LPTIM1, 0x4009_0000, { irq: Line::Nvic(149) => LPTIM1 });
+    crate::lptim::impl_lptim!(LPTIM2, 0x400a_0000, { irq: Line::Nvic(180) => LPTIM2 });
+    crate::lptim::impl_lptim!(LPTIM3, 0x4605_0000, { irq: Line::Nvic(181) => LPTIM3 });
+    crate::lptim::impl_lptim!(LPTIM4, 0x4606_0000, { irq: Line::Nvic(182) => LPTIM4 });
+    crate::lptim::impl_lptim!(LPTIM5, 0x4607_0000, { irq: Line::Nvic(183) => LPTIM5 });
 }
 
-#[cfg(feature = "spi")]
 mod spi_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::spi::impl_spi!(SPI1, 0x4023_0000, { irq: Line::Nvic(99) });
-    crate::spi::impl_spi!(SPI2, 0x400b_0000, { irq: Line::Nvic(100) });
-    crate::spi::impl_spi!(SPI3, 0x400c_0000, { irq: Line::Nvic(112) });
-    crate::spi::impl_spi!(SPI4, 0x4024_0000, { irq: Line::Nvic(137) });
-    crate::spi::impl_spi!(SPI5, 0x4028_0000, { irq: Line::Nvic(138) });
-    crate::spi::impl_spi!(SPI6, 0x4602_0000, { irq: Line::Nvic(139) });
+    crate::spi::impl_spi!(SPI1, 0x4023_0000, { irq: Line::Nvic(99) => SPI1 });
+    crate::spi::impl_spi!(SPI2, 0x400b_0000, { irq: Line::Nvic(100) => SPI2 });
+    crate::spi::impl_spi!(SPI3, 0x400c_0000, { irq: Line::Nvic(112) => SPI3 });
+    crate::spi::impl_spi!(SPI4, 0x4024_0000, { irq: Line::Nvic(137) => SPI4 });
+    crate::spi::impl_spi!(SPI5, 0x4028_0000, { irq: Line::Nvic(138) => SPI5 });
+    crate::spi::impl_spi!(SPI6, 0x4602_0000, { irq: Line::Nvic(139) => SPI6 });
 }
 
-#[cfg(feature = "timer")]
 mod timer_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::timer::impl_tim!(TIM1, 0x4020_0000, Bits16, { brk: Line::Nvic(88), up: Line::Nvic(89), trg_com: Line::Nvic(90), cc: Line::Nvic(91) });
-    crate::timer::impl_tim!(TIM10, 0x401c_0000, Bits16, { irq: Line::Nvic(175) });
-    crate::timer::impl_tim!(TIM11, 0x401d_0000, Bits16, { irq: Line::Nvic(189) });
-    crate::timer::impl_tim!(TIM12, 0x4006_0000, Bits16, { irq: Line::Nvic(168) });
-    crate::timer::impl_tim!(TIM13, 0x4007_0000, Bits16, { irq: Line::Nvic(173) });
-    crate::timer::impl_tim!(TIM14, 0x4008_0000, Bits16, { irq: Line::Nvic(174) });
-    crate::timer::impl_tim!(TIM15, 0x4025_0000, Bits16, { irq: Line::Nvic(165) });
-    crate::timer::impl_tim!(TIM16, 0x4026_0000, Bits16, { irq: Line::Nvic(166) });
-    crate::timer::impl_tim!(TIM17, 0x4027_0000, Bits16, { irq: Line::Nvic(167) });
-    crate::timer::impl_tim!(TIM2, 0x4000_0000, Bits32, { irq: Line::Nvic(92) });
-    crate::timer::impl_tim!(TIM3, 0x4001_0000, Bits16, { irq: Line::Nvic(93) });
-    crate::timer::impl_tim!(TIM4, 0x4002_0000, Bits16, { irq: Line::Nvic(94) });
-    crate::timer::impl_tim!(TIM5, 0x4003_0000, Bits32, { irq: Line::Nvic(111) });
-    crate::timer::impl_tim!(TIM6, 0x4004_0000, Bits16, { irq: Line::Nvic(115) });
-    crate::timer::impl_tim!(TIM7, 0x4005_0000, Bits16, { irq: Line::Nvic(116) });
-    crate::timer::impl_tim!(TIM8, 0x4021_0000, Bits16, { brk: Line::Nvic(105), up: Line::Nvic(106), trg_com: Line::Nvic(107), cc: Line::Nvic(108) });
+    crate::timer::impl_tim!(TIM1, 0x4020_0000, Bits16, { brk: Line::Nvic(88) => TIM1_BRK, up: Line::Nvic(89) => TIM1_UP, trg_com: Line::Nvic(90) => TIM1_TRG_COM, cc: Line::Nvic(91) => TIM1_CC });
+    crate::timer::impl_tim!(TIM10, 0x401c_0000, Bits16, { irq: Line::Nvic(175) => TIM10 });
+    crate::timer::impl_tim!(TIM11, 0x401d_0000, Bits16, { irq: Line::Nvic(189) => TIM11 });
+    crate::timer::impl_tim!(TIM12, 0x4006_0000, Bits16, { irq: Line::Nvic(168) => TIM12 });
+    crate::timer::impl_tim!(TIM13, 0x4007_0000, Bits16, { irq: Line::Nvic(173) => TIM13 });
+    crate::timer::impl_tim!(TIM14, 0x4008_0000, Bits16, { irq: Line::Nvic(174) => TIM14 });
+    crate::timer::impl_tim!(TIM15, 0x4025_0000, Bits16, { irq: Line::Nvic(165) => TIM15 });
+    crate::timer::impl_tim!(TIM16, 0x4026_0000, Bits16, { irq: Line::Nvic(166) => TIM16 });
+    crate::timer::impl_tim!(TIM17, 0x4027_0000, Bits16, { irq: Line::Nvic(167) => TIM17 });
+    crate::timer::impl_tim!(TIM2, 0x4000_0000, Bits32, { irq: Line::Nvic(92) => TIM2 });
+    crate::timer::impl_tim!(TIM3, 0x4001_0000, Bits16, { irq: Line::Nvic(93) => TIM3 });
+    crate::timer::impl_tim!(TIM4, 0x4002_0000, Bits16, { irq: Line::Nvic(94) => TIM4 });
+    crate::timer::impl_tim!(TIM5, 0x4003_0000, Bits32, { irq: Line::Nvic(111) => TIM5 });
+    crate::timer::impl_tim!(TIM6, 0x4004_0000, Bits16, { irq: Line::Nvic(115) => TIM6 });
+    crate::timer::impl_tim!(TIM7, 0x4005_0000, Bits16, { irq: Line::Nvic(116) => TIM7 });
+    crate::timer::impl_tim!(TIM8, 0x4021_0000, Bits16, { brk: Line::Nvic(105) => TIM8_BRK, up: Line::Nvic(106) => TIM8_UP, trg_com: Line::Nvic(107) => TIM8_TRG_COM, cc: Line::Nvic(108) => TIM8_CC });
 }
 
 #[cfg(feature = "time-driver-gp-tim")]
 mod timer_driver_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::timer_driver::impl_tim_driver!(TIM12, 0x4006_0000, Bits16, { irq: Line::Nvic(168) });
-    crate::timer_driver::impl_tim_driver!(TIM15, 0x4025_0000, Bits16, { irq: Line::Nvic(165) });
-    crate::timer_driver::impl_tim_driver!(TIM2, 0x4000_0000, Bits32, { irq: Line::Nvic(92) });
-    crate::timer_driver::impl_tim_driver!(TIM3, 0x4001_0000, Bits16, { irq: Line::Nvic(93) });
-    crate::timer_driver::impl_tim_driver!(TIM4, 0x4002_0000, Bits16, { irq: Line::Nvic(94) });
-    crate::timer_driver::impl_tim_driver!(TIM5, 0x4003_0000, Bits32, { irq: Line::Nvic(111) });
+    crate::timer_driver::impl_tim_driver!(TIM12, 0x4006_0000, Bits16, { irq: Line::Nvic(168) => TIM12 });
+    crate::timer_driver::impl_tim_driver!(TIM15, 0x4025_0000, Bits16, { irq: Line::Nvic(165) => TIM15 });
+    crate::timer_driver::impl_tim_driver!(TIM2, 0x4000_0000, Bits32, { irq: Line::Nvic(92) => TIM2 });
+    crate::timer_driver::impl_tim_driver!(TIM3, 0x4001_0000, Bits16, { irq: Line::Nvic(93) => TIM3 });
+    crate::timer_driver::impl_tim_driver!(TIM4, 0x4002_0000, Bits16, { irq: Line::Nvic(94) => TIM4 });
+    crate::timer_driver::impl_tim_driver!(TIM5, 0x4003_0000, Bits32, { irq: Line::Nvic(111) => TIM5 });
 }
 
-#[cfg(feature = "uart")]
 mod uart_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::uart::impl_uart!(LPUART1, 0x4603_0000, { irq: Line::Nvic(136) });
-    crate::uart::impl_uart!(UART4, 0x4010_0000, { irq: Line::Nvic(113) });
-    crate::uart::impl_uart!(UART5, 0x4011_0000, { irq: Line::Nvic(114) });
-    crate::uart::impl_uart!(UART7, 0x4037_0000, { irq: Line::Nvic(135) });
-    crate::uart::impl_uart!(USART1, 0x4033_0000, { irq: Line::Nvic(101) });
-    crate::uart::impl_uart!(USART2, 0x400e_0000, { irq: Line::Nvic(102) });
-    crate::uart::impl_uart!(USART3, 0x400f_0000, { irq: Line::Nvic(103) });
-    crate::uart::impl_uart!(USART6, 0x4022_0000, { irq: Line::Nvic(123) });
+    crate::uart::impl_uart!(LPUART1, 0x4603_0000, { irq: Line::Nvic(136) => LPUART1 });
+    crate::uart::impl_uart!(UART4, 0x4010_0000, { irq: Line::Nvic(113) => UART4 });
+    crate::uart::impl_uart!(UART5, 0x4011_0000, { irq: Line::Nvic(114) => UART5 });
+    crate::uart::impl_uart!(UART7, 0x4037_0000, { irq: Line::Nvic(135) => UART7 });
+    crate::uart::impl_uart!(USART1, 0x4033_0000, { irq: Line::Nvic(101) => USART1 });
+    crate::uart::impl_uart!(USART2, 0x400e_0000, { irq: Line::Nvic(102) => USART2 });
+    crate::uart::impl_uart!(USART3, 0x400f_0000, { irq: Line::Nvic(103) => USART3 });
+    crate::uart::impl_uart!(USART6, 0x4022_0000, { irq: Line::Nvic(123) => USART6 });
 }
 
-#[cfg(feature = "watchdog")]
 mod watchdog_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::watchdog::impl_watchdog!(IWDG1, 0x4401_0000, { rst: Line::Nvic(4) });
-    crate::watchdog::impl_watchdog!(IWDG2, 0x4402_0000, { rst: Line::Nvic(5) });
-    crate::watchdog::impl_watchdog!(IWDG3, 0x4403_0000, { irq: Line::Nvic(2) });
-    crate::watchdog::impl_watchdog!(IWDG4, 0x4404_0000, { irq: Line::Nvic(3), rst: Line::Nvic(6) });
+    crate::watchdog::impl_watchdog!(IWDG1, 0x4401_0000, { rst: Line::Nvic(4) => IWDG1_RST });
+    crate::watchdog::impl_watchdog!(IWDG2, 0x4402_0000, { rst: Line::Nvic(5) => IWDG2_RST });
+    crate::watchdog::impl_watchdog!(IWDG3, 0x4403_0000, { irq: Line::Nvic(2) => IWDG3 });
+    crate::watchdog::impl_watchdog!(IWDG4, 0x4404_0000, { irq: Line::Nvic(3) => IWDG4, rst: Line::Nvic(6) => IWDG4_RST });
 }
 
-#[cfg(all(feature = "dma", feature = "adc"))]
-mod dma_adc_requests {
-    crate::dma::dma_trait_impl!(adc::Dma, ADC1, Hpdma, 58);
-    crate::dma::dma_trait_impl!(adc::Dma, ADC2, Hpdma, 59);
-}
-
-#[cfg(all(feature = "dma", feature = "i2c"))]
-mod dma_i2c_requests {
+mod dma_requests {
+    crate::dma::dma_trait_impl!(uart::RxDma, USART1, Hpdma, 9);
+    crate::dma::dma_trait_impl!(uart::TxDma, USART1, Hpdma, 10);
+    crate::dma::dma_trait_impl!(uart::RxDma, USART2, Hpdma, 11);
+    crate::dma::dma_trait_impl!(uart::TxDma, USART2, Hpdma, 12);
+    crate::dma::dma_trait_impl!(uart::RxDma, USART3, Hpdma, 13);
+    crate::dma::dma_trait_impl!(uart::TxDma, USART3, Hpdma, 14);
+    crate::dma::dma_trait_impl!(uart::RxDma, UART4, Hpdma, 15);
+    crate::dma::dma_trait_impl!(uart::TxDma, UART4, Hpdma, 16);
+    crate::dma::dma_trait_impl!(uart::RxDma, UART5, Hpdma, 17);
+    crate::dma::dma_trait_impl!(uart::TxDma, UART5, Hpdma, 18);
+    crate::dma::dma_trait_impl!(uart::RxDma, USART6, Hpdma, 19);
+    crate::dma::dma_trait_impl!(uart::TxDma, USART6, Hpdma, 20);
+    crate::dma::dma_trait_impl!(uart::RxDma, UART7, Hpdma, 21);
+    crate::dma::dma_trait_impl!(uart::TxDma, UART7, Hpdma, 22);
     crate::dma::dma_trait_impl!(i2c::RxDma, I2C1, Hpdma, 23);
     crate::dma::dma_trait_impl!(i2c::TxDma, I2C1, Hpdma, 24);
     crate::dma::dma_trait_impl!(i2c::RxDma, I2C2, Hpdma, 26);
     crate::dma::dma_trait_impl!(i2c::TxDma, I2C2, Hpdma, 27);
     crate::dma::dma_trait_impl!(i2c::RxDma, I2C3, Hpdma, 29);
     crate::dma::dma_trait_impl!(i2c::TxDma, I2C3, Hpdma, 30);
-}
-
-#[cfg(all(feature = "dma", feature = "i3c"))]
-mod dma_i3c_requests {
-    crate::dma::dma_trait_impl!(i3c::RxDma, I3C1, Hpdma, 122);
-    crate::dma::dma_trait_impl!(i3c::TxDma, I3C1, Hpdma, 123);
-    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C1, Hpdma, 124);
-    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C1, Hpdma, 125);
-    crate::dma::dma_trait_impl!(i3c::RxDma, I3C2, Hpdma, 126);
-    crate::dma::dma_trait_impl!(i3c::TxDma, I3C2, Hpdma, 127);
-    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C2, Hpdma, 128);
-    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C2, Hpdma, 129);
-    crate::dma::dma_trait_impl!(i3c::RxDma, I3C3, Hpdma, 130);
-    crate::dma::dma_trait_impl!(i3c::TxDma, I3C3, Hpdma, 131);
-    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C3, Hpdma, 132);
-    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C3, Hpdma, 133);
-}
-
-#[cfg(all(feature = "dma", feature = "lptim"))]
-mod dma_lptim_requests {
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM1[crate::lptim::Ch1], Hpdma, 111);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM1[crate::lptim::Ch2], Hpdma, 112);
-    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM1, Hpdma, 113);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM2[crate::lptim::Ch1], Hpdma, 114);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM2[crate::lptim::Ch2], Hpdma, 115);
-    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM2, Hpdma, 116);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch1], Hpdma, 136);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch2], Hpdma, 137);
-    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM3, Hpdma, 138);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch1], Hpdma, 139);
-    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch2], Hpdma, 140);
-    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM4, Hpdma, 141);
-}
-
-#[cfg(all(feature = "dma", feature = "spi"))]
-mod dma_spi_requests {
     crate::dma::dma_trait_impl!(spi::RxDma, SPI1, Hpdma, 32);
     crate::dma::dma_trait_impl!(spi::TxDma, SPI1, Hpdma, 33);
     crate::dma::dma_trait_impl!(spi::RxDma, SPI2, Hpdma, 34);
@@ -470,10 +655,8 @@ mod dma_spi_requests {
     crate::dma::dma_trait_impl!(spi::TxDma, SPI5, Hpdma, 41);
     crate::dma::dma_trait_impl!(spi::RxDma, SPI6, Hpdma, 42);
     crate::dma::dma_trait_impl!(spi::TxDma, SPI6, Hpdma, 43);
-}
-
-#[cfg(all(feature = "dma", feature = "timer"))]
-mod dma_timer_requests {
+    crate::dma::dma_trait_impl!(adc::Dma, ADC1, Hpdma, 58);
+    crate::dma::dma_trait_impl!(adc::Dma, ADC2, Hpdma, 59);
     crate::dma::dma_trait_impl!(timer::Dma, TIM1[crate::timer::Ch1], Hpdma, 60);
     crate::dma::dma_trait_impl!(timer::Dma, TIM1[crate::timer::Ch2], Hpdma, 61);
     crate::dma::dma_trait_impl!(timer::Dma, TIM1[crate::timer::Ch3], Hpdma, 62);
@@ -520,29 +703,35 @@ mod dma_timer_requests {
     crate::dma::dma_trait_impl!(timer::Dma, TIM17[crate::timer::Ch1], Hpdma, 103);
     crate::dma::dma_trait_impl!(timer::UpDma, TIM17, Hpdma, 104);
     crate::dma::dma_trait_impl!(timer::Dma, TIM4[crate::timer::Ch4], Hpdma, 110);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM1[crate::lptim::Ch1], Hpdma, 111);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM1[crate::lptim::Ch2], Hpdma, 112);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM1, Hpdma, 113);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM2[crate::lptim::Ch1], Hpdma, 114);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM2[crate::lptim::Ch2], Hpdma, 115);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM2, Hpdma, 116);
     crate::dma::dma_trait_impl!(timer::TriggerDma, TIM2, Hpdma, 117);
     crate::dma::dma_trait_impl!(timer::TriggerDma, TIM4, Hpdma, 118);
     crate::dma::dma_trait_impl!(timer::Dma, TIM15[crate::timer::Ch2], Hpdma, 119);
     crate::dma::dma_trait_impl!(timer::ComDma, TIM16, Hpdma, 120);
     crate::dma::dma_trait_impl!(timer::ComDma, TIM17, Hpdma, 121);
-}
-
-#[cfg(all(feature = "dma", feature = "uart"))]
-mod dma_uart_requests {
-    crate::dma::dma_trait_impl!(uart::RxDma, USART1, Hpdma, 9);
-    crate::dma::dma_trait_impl!(uart::TxDma, USART1, Hpdma, 10);
-    crate::dma::dma_trait_impl!(uart::RxDma, USART2, Hpdma, 11);
-    crate::dma::dma_trait_impl!(uart::TxDma, USART2, Hpdma, 12);
-    crate::dma::dma_trait_impl!(uart::RxDma, USART3, Hpdma, 13);
-    crate::dma::dma_trait_impl!(uart::TxDma, USART3, Hpdma, 14);
-    crate::dma::dma_trait_impl!(uart::RxDma, UART4, Hpdma, 15);
-    crate::dma::dma_trait_impl!(uart::TxDma, UART4, Hpdma, 16);
-    crate::dma::dma_trait_impl!(uart::RxDma, UART5, Hpdma, 17);
-    crate::dma::dma_trait_impl!(uart::TxDma, UART5, Hpdma, 18);
-    crate::dma::dma_trait_impl!(uart::RxDma, USART6, Hpdma, 19);
-    crate::dma::dma_trait_impl!(uart::TxDma, USART6, Hpdma, 20);
-    crate::dma::dma_trait_impl!(uart::RxDma, UART7, Hpdma, 21);
-    crate::dma::dma_trait_impl!(uart::TxDma, UART7, Hpdma, 22);
+    crate::dma::dma_trait_impl!(i3c::RxDma, I3C1, Hpdma, 122);
+    crate::dma::dma_trait_impl!(i3c::TxDma, I3C1, Hpdma, 123);
+    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C1, Hpdma, 124);
+    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C1, Hpdma, 125);
+    crate::dma::dma_trait_impl!(i3c::RxDma, I3C2, Hpdma, 126);
+    crate::dma::dma_trait_impl!(i3c::TxDma, I3C2, Hpdma, 127);
+    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C2, Hpdma, 128);
+    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C2, Hpdma, 129);
+    crate::dma::dma_trait_impl!(i3c::RxDma, I3C3, Hpdma, 130);
+    crate::dma::dma_trait_impl!(i3c::TxDma, I3C3, Hpdma, 131);
+    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C3, Hpdma, 132);
+    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C3, Hpdma, 133);
     crate::dma::dma_trait_impl!(uart::RxDma, LPUART1, Hpdma, 134);
     crate::dma::dma_trait_impl!(uart::TxDma, LPUART1, Hpdma, 135);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch1], Hpdma, 136);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch2], Hpdma, 137);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM3, Hpdma, 138);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch1], Hpdma, 139);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch2], Hpdma, 140);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM4, Hpdma, 141);
 }

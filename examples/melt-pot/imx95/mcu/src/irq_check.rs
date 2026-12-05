@@ -47,9 +47,10 @@
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
+use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::hal::line::Steered;
 use consortium_hal_imx9::hal::nvic::{self, Irq};
-use consortium_hal_imx9::interrupt;
+use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
 use consortium_hal_imx9::irqsteer::{self, INPUTS_PER_OUTPUT, OUTPUTS, WORDS};
 use embassy_time::Timer;
 
@@ -126,14 +127,28 @@ fn on_output(output: u8) {
     HITS.fetch_add(1, Ordering::Release);
 }
 
+/// Handler for IRQSTEER output `N`, bound to that output's line below.
+struct Output<const N: u8>;
+
 macro_rules! output_vectors {
     ($($name:ident = $output:literal),* $(,)?) => {
         $(
-            #[interrupt]
-            fn $name() {
-                on_output($output);
+            impl Handler<interrupt::typelevel::$name> for Output<$output> {
+                unsafe fn on_interrupt() {
+                    on_output($output);
+                }
             }
         )*
+
+        bind_interrupts!(
+            /// The ten output vectors. No driver takes this binding: the check
+            /// drives IRQSTEER through its free functions, so only the vectors
+            /// matter.
+            #[allow(dead_code)]
+            struct OutputIrqs {
+                $($name => Output<$output>;)*
+            }
+        );
     };
 }
 

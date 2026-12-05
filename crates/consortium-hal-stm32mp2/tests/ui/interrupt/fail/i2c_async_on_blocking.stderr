@@ -1,0 +1,31 @@
+error[E0277]: the trait bound `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>: embedded_hal_async::i2c::I2c<_>` is not satisfied
+ --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:9:49
+  |
+9 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50, &[0]).await;
+  |             ----------------------------------- ^^^^^^^^ unsatisfied trait bound
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = note: `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>` implements similarly named trait `embedded_hal::i2c::I2c`, but not `embedded_hal_async::i2c::I2c<_>`
+help: the trait `I2c<_>` is not implemented for `I2c<'_, I2C1, Blocking>`
+      but trait `I2c<u8>` is implemented for `I2c<'_, I2C1, Async>`
+ --> src/i2c.rs
+  |
+  | impl<T: Instance> embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, T, Async> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `Async`, found `Blocking`
+
+error[E0277]: the trait bound `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>: embedded_hal_async::i2c::I2c<{integer}>` is not satisfied
+ --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:9:13
+  |
+9 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50, &[0]).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+  = note: `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>` implements similarly named trait `embedded_hal::i2c::I2c`, but not `embedded_hal_async::i2c::I2c<{integer}>`
+help: the trait `I2c<{integer}>` is not implemented for `I2c<'_, I2C1, Blocking>`
+      but trait `I2c<u8>` is implemented for `I2c<'_, I2C1, Async>`
+ --> src/i2c.rs
+  |
+  | impl<T: Instance> embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, T, Async> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `Async`, found `Blocking`

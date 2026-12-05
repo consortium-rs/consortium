@@ -125,28 +125,28 @@ let transport = UartTransport::new(chan, rx_wire, tx_wire, rx_buf, tx_buf, MTU)?
 Pick at most one, with `default-features = false`; the HAL rejects several at once.
 With none, use any driver implementing the `embedded-io-async` traits.
 
-A raw UART FIFO is a few bytes deep, and with COBS framing a lost byte costs the whole
-frame. `BufferedUart`'s receive path is IRQ-driven, draining the FIFO into a ring on
-every interrupt so bytes accumulate whether or not `recv` has been polled; size the ring
-for the worst-case burst, not the average. **This crate installs no `#[interrupt]`
-handlers**: forward the vector into `on_buffered_interrupt::<T>` with the same
-peripheral singleton the driver took, and enable the _HAL's_ `rt` feature.
+A lost UART byte can cost a full COBS frame. `BufferedUart` drains the FIFO into
+a ring between polls of `recv`, so size the ring for the worst-case burst.
+Bind the UART vector to `BufferedInterruptHandler<T>` and enable the HAL's `rt`
+feature for the PAC vector table.
 
 ```rust,ignore
-use consortium_ipc_transport_uart::stm32mp2::{BufferedUart, Config, on_buffered_interrupt};
+use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
+use consortium_ipc_transport_uart::stm32mp2::{BufferedInterruptHandler, BufferedUart, Config};
+
+bind_interrupts!(struct Irqs {
+    USART2 => BufferedInterruptHandler<USART2>;
+});
 
 let p = consortium_hal_stm32mp2::init();
-let uart = BufferedUart::new(p.USART2, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]));
+let uart = BufferedUart::new(p.USART2, Irqs, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]))?;
 let (tx_wire, rx_wire) = uart.split();
 let transport = UartTransport::new(chan, rx_wire, tx_wire, rx_buf, tx_buf, MTU)?;
-
-#[interrupt]
-fn USART2() {
-    on_buffered_interrupt::<consortium_hal_stm32mp2::peripherals::USART2>();
-}
 ```
 
-The i.MX9 flow is identical with `imx9::BufferedUart` and an `LPUARTn` vector.
+On i.MX9, use `imx9::BufferedUart` and bind the selected `LPUARTn` vector.
+For a borrowed receive ring, use `BufferedUart::with_buffer` and construct
+and use the transport inside its callback.
 `consortium-runtime-mcu` re-exports this crate behind its `ipc-uart` feature.
 
 ## Limitations

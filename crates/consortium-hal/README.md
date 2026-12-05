@@ -27,7 +27,7 @@ drives:
 
 ```rust,ignore
 let p = consortium_hal_imx9::init();
-let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 let heartbeat = consortium_hal_imx9::gpio::Gpio::new(p.GPIO2).pin(0);
 ```
 
@@ -42,8 +42,9 @@ second-stage loader, a test harness). It carries the exclusivity obligation the 
 path discharges.
 
 Per-instance driver state hangs off the marker rather than a named `static`, so an
-application forwards an interrupt as
-`<hal>::i2c::on_interrupt::<peripherals::LPI2C1>()` instead of naming a global.
+application binds an interrupt as
+`LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>` in `bind_interrupts!` instead of
+naming a global (see `interrupt`).
 
 ### Two deliberate divergences from Embassy
 

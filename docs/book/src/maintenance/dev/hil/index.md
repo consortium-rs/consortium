@@ -110,6 +110,33 @@ committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 <deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
 `sync` keeps the old firmware.
 
+## I2C Check (P2.6/P3.1)
+
+On MP25 and i.MX 93 the same `dist-dma` build also runs `mcu/src/i2c_check.rs`. It
+builds an async I2C driver from the `Irqs` struct the generated module binds and logs
+`HWCHK-I2C` lines. The instance is one Linux's device tree leaves alone, declared in the
+DMA manifest: I2C1 on STM32MP25 and LPI2C2 on i.MX 93. Its pads are not muxed and no
+device is wired, so a write to `0x3F` ends in an error the driver sees only through its
+interrupt, normally `Err(Nack)`.
+
+- **first:** the line is masked before construction, `I2c::new(p.X, Irqs, …)` enables
+  it, the probe resolves within 50 ms, and the drop masks it again.
+- **reborrow:** the same singleton builds a second driver, `set_config` moves it to
+  400 kHz, its probe resolves, and the drop masks the line. Expect `done pass=true`.
+
+Each board needs some setup:
+
+- **i.MX 93:** the secure stage adds a TRDC grant for LPI2C2, and the check sets its CCM
+  root to the 24 MHz oscillator, because Linux turns off unclaimed roots (`root=` shows
+  the before and after values).
+- **STM32MP25:** the check enables I2C1's RCC kernel clock; RIF lets the M33 reach it.
+- **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
+  LPI2C1 (a BusFault on its first register access, 2026-12-05), so the check waits for
+  stage C.
+
+A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
+STM32MP25), which tells a stalled bus apart from a missing interrupt.
+
 ## Board Setup Notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image
@@ -126,3 +153,9 @@ committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 HIL results are only valid from a power-on reset. Later runs (application restarts,
 controller-core restarts, warm reboots, A-core suspend) hit the failures recorded in
 [Re-runs Without a Cold Reset](rerun-state.md).
+
+On the STM32MP257F-DK, firmware time runs about 3× fast: the TIM2 time driver assumes a
+64 MHz kernel clock that the board does not have
+([Dec 5 log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
+MP25 durations in `HWCHK` lines are in that time base, and the 1 s sensor period is
+about 0.33 s. The fix is stage C's clock work.

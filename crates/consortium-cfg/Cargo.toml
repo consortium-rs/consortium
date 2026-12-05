@@ -48,19 +48,15 @@ toml                            = "1.2.3"
 consortium-codec = { features = ["alloc", "postcard", "rkyv"], path = "../consortium-codec" }
 # Generated bring-up names the chip HALs' peripheral singletons (`Peri<'static,
 # peripherals::LPI2C1>`), so the UI crates need both HALs even though each
-# generated file only uses one. Only the modules the codegen names are enabled:
-# the HALs' default `defmt` would switch `consortium-log` to its `defmt` backend
-# for every crate in this dev-dependency graph, and `consortium-codec` has no
-# `defmt` to link against.
+# generated file only uses one. Default features stay off so the chip and time
+# driver are named explicitly. Leave `defmt` off too: it would switch
+# `consortium-log` to its `defmt` backend for every crate in this
+# dev-dependency graph, and `consortium-codec` has no `defmt` to link against.
 consortium-hal-imx9 = { default-features = false, features = [
-  "gpio",
-  "i2c",
   "mimx95",
   "time-driver-lpit",
 ], path = "../consortium-hal-imx9" }
 consortium-hal-stm32mp2 = { default-features = false, features = [
-  "gpio",
-  "i2c",
   "stm32mp25x",
   "time-driver-gp-tim",
 ], path = "../consortium-hal-stm32mp2" }

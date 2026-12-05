@@ -7,11 +7,16 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
   * a `consortium_hal::peripherals!` invocation declaring one zero-sized
     singleton type per peripheral the core can reach, plus the `Peripherals`
     struct that owns them, and
+  * a `typelevel` module with one type per line of the chip PAC's interrupt
+    table (`consortium_hal::typelevel_interrupts!`), which `bind_interrupts!`
+    binds to driver handlers.
   * one `impl_<driver>!` invocation per driver-supported instance, binding that
     singleton to its MMIO base and to every interrupt line it raises, as a
-    `{ field: Line::..., }` list the driver's `Lines` struct is built from.
-    Each driver module defines the macro, so the generated file carries data
-    only -- never driver logic.
+    `{ field: Line::... => LINE_TYPE, }` list. The driver's `Lines` struct is
+    built from the values, and `consortium_hal::impl_signals!` implements
+    `InterruptSignal` from the types: a direct line's own, or a steered
+    source's IRQSTEER output's. Each driver module defines the macro, so the
+    generated file carries data only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
@@ -24,8 +29,9 @@ The HAL's `lib.rs` mounts the active chip's file as a private `chip` module and
 re-exports `peripherals` and `Peripherals` from it, so the singletons land at
 `consortium_hal_<family>::peripherals::<NAME>` the way Embassy's do.
 
-The bindings are feature-gated to match the module they bind into, so a HAL
-built with `default-features = false` still compiles. Doorbell peripherals (MU,
+Every driver module is always compiled, as in Embassy, so the bindings are not
+feature-gated; only a time driver's binding is, because the time driver it binds
+into is an opt-in global. Doorbell peripherals (MU,
 HSEM, IPCC) are deliberately absent: their drivers live in `consortium-core`'s
 `bell` module, which depends on the HAL, so it binds the singletons itself
 rather than inverting the dependency.
@@ -41,6 +47,8 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from gen_interrupts import usable_irqs
+
 ROOT = Path(__file__).resolve().parents[2]
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
 SIGNAL_DIR = ROOT / "crates" / "consortium-data" / "database" / "signal"
@@ -52,8 +60,6 @@ class Binding:
 
     #: `macro_rules!` path the generated file invokes, e.g. `crate::i2c::impl_i2c`.
     macro: str
-    #: Cargo feature gating the module that defines `macro`.
-    feature: str
     #: Dump block kinds (the part of `block` before the `/`) this driver claims.
     blocks: tuple[str, ...]
     #: Interrupt signal (the dump `irqs` record's `signal`; `None` for the line
@@ -78,14 +84,15 @@ class Binding:
     #: drivers that need hardware some instances of a block kind lack, such as
     #: the time driver's two capture/compare channels.
     only: tuple[str, ...] = ()
+    #: Cargo feature gating the module that defines `macro`. Only the time
+    #: drivers, which install a global `embassy-time-driver`, are opt-in.
+    feature: str | None = None
 
 
 @dataclass(frozen=True)
 class DmaTraits:
     """Which request traits one dump block kind's DMA rows implement."""
 
-    #: Cargo feature gating the driver module that declares the traits.
-    feature: str
     #: Signal-database `signal` (the function after the peripheral; `None` when
     #: the function is the bare peripheral) to `(module::Trait, marker)` pairs.
     #: A marker is the trait's extra type parameter, such as a timer channel; a
@@ -161,32 +168,25 @@ IMX9_DMA_CHANNELS = {
 IMX9_BINDINGS = (
     Binding(
         "crate::adc::impl_adc",
-        "adc",
         ("adc",),
         lines={"EOC": "eoc", "WD": "wd", "ER": "er"},
     ),
-    Binding(
-        "crate::can::impl_can", "can", ("can",), lines={None: "irq", "ERROR": "error"}
-    ),
+    Binding("crate::can::impl_can", ("can",), lines={None: "irq", "ERROR": "error"}),
     Binding(
         "crate::dma::impl_dma_channel",
-        "dma",
         ("dma", "dma4", "dma5"),
         lines={"ERROR": "error"},
         channels=IMX9_DMA_CHANNELS,
     ),
     # RGPIO raises two lines per port, each fed by the pins whose `ICR.IRQS`
     # selects it.
-    Binding(
-        "crate::gpio::impl_gpio", "gpio", ("rgpio",), lines={"0": "int0", "1": "int1"}
-    ),
-    Binding("crate::i2c::impl_i2c", "i2c", ("lpi2c",)),
+    Binding("crate::gpio::impl_gpio", ("rgpio",), lines={"0": "int0", "1": "int1"}),
+    Binding("crate::i2c::impl_i2c", ("lpi2c",)),
     # The CM7's interrupt combiner (i.MX 95/952). Its outputs are its own
     # lines, but every steered `Line` already carries its output's NVIC line,
     # so the binding takes only the base.
     Binding(
         "crate::irqsteer::impl_irqsteer",
-        "irqsteer",
         ("irqsteer",),
         lines={},
         skip_lines=tuple(str(output) for output in range(12)),
@@ -195,16 +195,15 @@ IMX9_BINDINGS = (
     # ("wakeup irq after double sync" in both).
     Binding(
         "crate::i3c::impl_i3c",
-        "i3c",
         ("i3c",),
         lines={None: "irq", "WAKEUP": "wakeup", "RAW_IRQ_GLUE": "wakeup"},
     ),
-    Binding("crate::lptmr::impl_lptmr", "timer", ("lptmr",)),
-    Binding("crate::spi::impl_spi", "spi", ("lpspi",)),
-    Binding("crate::timer::impl_tpm", "timer", ("tpm",)),
-    Binding("crate::timer_driver::impl_lpit", "time-driver-lpit", ("lpit",)),
-    Binding("crate::uart::impl_uart", "uart", ("lpuart",)),
-    Binding("crate::watchdog::impl_watchdog", "watchdog", ("wdog",)),
+    Binding("crate::lptmr::impl_lptmr", ("lptmr",)),
+    Binding("crate::spi::impl_spi", ("lpspi",)),
+    Binding("crate::timer::impl_tpm", ("tpm",)),
+    Binding("crate::timer_driver::impl_lpit", ("lpit",), feature="time-driver-lpit"),
+    Binding("crate::uart::impl_uart", ("lpuart",)),
+    Binding("crate::watchdog::impl_watchdog", ("wdog",)),
 )
 
 
@@ -218,22 +217,20 @@ def tx_rx(module: str) -> dict[str | None, tuple[tuple[str, str | None], ...]]:
 # table, so a DMA5 request is implemented for all of them.
 IMX9_DMA = DmaTable(
     blocks={
-        "adc": DmaTraits("adc", {"REQUEST": (("adc::Dma", None),)}),
-        "can": DmaTraits("can", {None: (("can::RxDma", None),)}),
+        "adc": DmaTraits({"REQUEST": (("adc::Dma", None),)}),
+        "can": DmaTraits({None: (("can::RxDma", None),)}),
         "i3c": DmaTraits(
-            "i3c",
             {
                 "TO_BUS_REQUEST": (("i3c::TxDma", None),),
                 "FROM_BUS_REQUEST": (("i3c::RxDma", None),),
             },
         ),
-        "lpi2c": DmaTraits("i2c", tx_rx("i2c")),
-        "lpspi": DmaTraits("spi", tx_rx("spi")),
-        "lptmr": DmaTraits("timer", {"REQUEST": (("lptmr::Dma", None),)}),
-        "lpuart": DmaTraits("uart", tx_rx("uart")),
+        "lpi2c": DmaTraits(tx_rx("i2c")),
+        "lpspi": DmaTraits(tx_rx("spi")),
+        "lptmr": DmaTraits({"REQUEST": (("lptmr::Dma", None),)}),
+        "lpuart": DmaTraits(tx_rx("uart")),
         # One TPM request serves a channel pair.
         "tpm": DmaTraits(
-            "timer",
             {
                 "REQUEST0_REQUEST2": (
                     ("timer::Dma", "crate::timer::Ch0"),
@@ -273,25 +270,20 @@ STM32MP2_TIM_LINES = {
 }
 
 STM32MP2_BINDINGS = (
-    Binding("crate::adc::impl_adc", "adc", ("adc",)),
-    Binding(
-        "crate::can::impl_can", "can", ("fdcan",), lines={"IT0": "it0", "IT1": "it1"}
-    ),
+    Binding("crate::adc::impl_adc", ("adc",)),
+    Binding("crate::can::impl_can", ("fdcan",), lines={"IT0": "it0", "IT1": "it1"}),
     # STM32MP2 dumps list every HPDMA/LPDMA channel as its own peripheral at
     # its own page, so no synthesis is needed and each has its own line.
-    Binding(
-        "crate::dma::impl_dma_channel", "dma", ("dma_channel",), lines={None: "ch"}
-    ),
+    Binding("crate::dma::impl_dma_channel", ("dma_channel",), lines={None: "ch"}),
     # GPIO edges reach the core through EXTI, not the port (P3.2).
-    Binding("crate::gpio::impl_gpio", "gpio", ("gpio",)),
-    Binding("crate::i2c::impl_i2c", "i2c", ("i2c",)),
-    Binding("crate::i3c::impl_i3c", "i3c", ("i3c",)),
-    Binding("crate::lptim::impl_lptim", "lptim", ("lptim",)),
-    Binding("crate::spi::impl_spi", "spi", ("spi",)),
+    Binding("crate::gpio::impl_gpio", ("gpio",)),
+    Binding("crate::i2c::impl_i2c", ("i2c",)),
+    Binding("crate::i3c::impl_i3c", ("i3c",)),
+    Binding("crate::lptim::impl_lptim", ("lptim",)),
+    Binding("crate::spi::impl_spi", ("spi",)),
     # Counter width is not in the dump: TIM2 and TIM5 are the 32-bit timers.
     Binding(
         "crate::timer::impl_tim",
-        "timer",
         ("tim",),
         lines=STM32MP2_TIM_LINES,
         variants=STM32MP2_TIM_WIDTHS,
@@ -304,19 +296,18 @@ STM32MP2_BINDINGS = (
     # cannot back it.
     Binding(
         "crate::timer_driver::impl_tim_driver",
-        "time-driver-gp-tim",
         ("tim",),
         lines=STM32MP2_TIM_LINES,
         variants=STM32MP2_TIM_WIDTHS,
         variant_default="Bits16",
         only=("TIM2", "TIM3", "TIM4", "TIM5", "TIM12", "TIM15"),
+        feature="time-driver-gp-tim",
     ),
-    Binding("crate::uart::impl_uart", "uart", ("usart",)),
+    Binding("crate::uart::impl_uart", ("usart",)),
     # The IWDG early-wakeup line, and the reset-request line some instances
     # also raise toward this core.
     Binding(
         "crate::watchdog::impl_watchdog",
-        "watchdog",
         ("iwdg",),
         lines={None: "irq", "RST": "rst"},
     ),
@@ -327,11 +318,10 @@ STM32MP2_BINDINGS = (
 # the dumps give this core no LPDMA channel singletons.
 STM32MP2_DMA = DmaTable(
     blocks={
-        "adc": DmaTraits("adc", {None: (("adc::Dma", None),)}),
+        "adc": DmaTraits({None: (("adc::Dma", None),)}),
         # `EVC` has no driver use, and its meaning is not checked against RM0457.
-        "i2c": DmaTraits("i2c", tx_rx("i2c"), skip=("EVC",)),
+        "i2c": DmaTraits(tx_rx("i2c"), skip=("EVC",)),
         "i3c": DmaTraits(
-            "i3c",
             {
                 **tx_rx("i3c"),
                 "CMD": (("i3c::CmdDma", None),),
@@ -339,16 +329,14 @@ STM32MP2_DMA = DmaTable(
             },
         ),
         "lptim": DmaTraits(
-            "lptim",
             {
                 "IC1": (("lptim::Dma", "crate::lptim::Ch1"),),
                 "IC2": (("lptim::Dma", "crate::lptim::Ch2"),),
                 "UE": (("lptim::UpdateDma", None),),
             },
         ),
-        "spi": DmaTraits("spi", tx_rx("spi")),
+        "spi": DmaTraits(tx_rx("spi")),
         "tim": DmaTraits(
-            "timer",
             {
                 "CH1": (("timer::Dma", "crate::timer::Ch1"),),
                 "CH2": (("timer::Dma", "crate::timer::Ch2"),),
@@ -359,7 +347,7 @@ STM32MP2_DMA = DmaTable(
                 "COM": (("timer::ComDma", None),),
             },
         ),
-        "usart": DmaTraits("uart", tx_rx("uart")),
+        "usart": DmaTraits(tx_rx("uart")),
     },
     controllers={"HPDMA": "Hpdma"},
 )
@@ -430,6 +418,9 @@ class Lines:
 
     def __init__(self, chip: dict, steer: Steer | None) -> None:
         self.numbers = {irq["name"]: irq["value"] for irq in chip["irqs"]}
+        #: NVIC line number to its name in the chip PAC's `Interrupt` enum, which
+        #: is also its type's name in `typelevel`.
+        self.types = {irq["value"]: irq["name"] for irq in usable_irqs(chip)}
         self.steer = steer
         self.outputs: dict[int, int] = {}
         if steer is None:
@@ -445,15 +436,30 @@ class Lines:
             raise SystemExit(f"{chip['name']}: IRQSTEER outputs {sorted(self.outputs)}")
 
     def render(self, name: str) -> str:
-        """The `Line` expression for interrupt `name`."""
+        """`<Line expression> => <line type>` for interrupt `name`.
+
+        The type is the PAC line the core takes the source on: its own, or for
+        a steered source its IRQSTEER output's.
+        """
         number = self.numbers[name]
         if self.steer is None or number < self.steer.first:
-            return f"Line::Nvic({number})"
+            return f"Line::Nvic({number}) => {self.line_type(name, number)}"
         source = number - self.steer.base
         output = source // self.steer.per_output
         if output not in self.outputs:
             raise SystemExit(f"{name}: steered source {number} has no IRQSTEER output")
-        return f"Line::steered({source}, {output}, {self.outputs[output]})"
+        line = self.outputs[output]
+        return (
+            f"Line::steered({source}, {output}, {line}) => {self.line_type(name, line)}"
+        )
+
+    def line_type(self, name: str, number: int) -> str:
+        """The PAC's name for NVIC line `number`, which `name` arrives on."""
+        if number not in self.types:
+            raise SystemExit(
+                f"{name}: line {number} is not in the chip PAC's interrupt table"
+            )
+        return self.types[number]
 
 
 def line_list(fields: dict[str, str]) -> str:
@@ -528,13 +534,13 @@ def singleton_names(peripherals: list[dict], target: Target) -> list[str]:
 
 def dma_lines(
     rows: list[dict], kinds: dict[str, str], singletons: set[str], table: DmaTable
-) -> dict[str, list[str]]:
-    """`dma_trait_impl!` invocations grouped by gating feature.
+) -> list[str]:
+    """`dma_trait_impl!` invocations.
 
     Raises on a signal of a driven block that the table neither maps nor skips,
     and on an eDMA3 request with no channel of its number.
     """
-    grouped: dict[str, list[str]] = {}
+    impls: list[str] = []
     seen: set[tuple[str, str, str | None, str]] = set()
     for row in sorted(rows, key=lambda r: (r["controller"], r["request"])):
         peripheral, signal = row["peripheral"], row["signal"]
@@ -566,10 +572,8 @@ def dma_lines(
                     raise SystemExit(f"{row['function']}: no eDMA3 channel {channel}")
                 arguments.append(channel)
             arguments.append(str(row["request"]))
-            grouped.setdefault(traits.feature, []).append(
-                f"crate::dma::dma_trait_impl!({', '.join(arguments)});"
-            )
-    return grouped
+            impls.append(f"crate::dma::dma_trait_impl!({', '.join(arguments)});")
+    return impls
 
 
 def render(chip: dict, target: Target, signals: dict | None) -> str:
@@ -591,6 +595,18 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     out.append("::consortium_hal::peripherals! {")
     for singleton in singleton_names(peripherals, target):
         out.append(f"    {singleton},")
+    out.append("}")
+    out.append("")
+    out.append(
+        "/// One type per line of the chip PAC's interrupt table, re-exported as"
+    )
+    out.append("/// `interrupt::typelevel` for `bind_interrupts!`.")
+    out.append("pub mod typelevel {")
+    out.append("    ::consortium_hal::typelevel_interrupts! {")
+    out.append("        crate;")
+    for irq in usable_irqs(chip):
+        out.append(f"        {irq['name']},")
+    out.append("    }")
     out.append("}")
     out.append("")
 
@@ -638,7 +654,8 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
             lines.append(f"{binding.macro}!({', '.join(arguments)});")
         if not lines:
             continue
-        out.append(f'#[cfg(feature = "{binding.feature}")]')
+        if binding.feature is not None:
+            out.append(f'#[cfg(feature = "{binding.feature}")]')
         out.append("mod " + binding.macro.split("::")[1] + "_bindings {")
         if any("Line::" in line for line in lines):
             out.append("    use ::consortium_hal::line::Line;")
@@ -668,11 +685,10 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}
         singletons = set(singleton_names(peripherals, target))
-        grouped = dma_lines(signals["dma"], kinds, singletons, target.dma)
-        for feature in sorted(grouped):
-            out.append(f'#[cfg(all(feature = "dma", feature = "{feature}"))]')
-            out.append(f"mod dma_{feature.replace('-', '_')}_requests {{")
-            out.extend(f"    {line}" for line in grouped[feature])
+        impls = dma_lines(signals["dma"], kinds, singletons, target.dma)
+        if impls:
+            out.append("mod dma_requests {")
+            out.extend(f"    {line}" for line in impls)
             out.append("}")
             out.append("")
 

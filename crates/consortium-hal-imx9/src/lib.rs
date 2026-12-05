@@ -23,7 +23,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver
@@ -46,9 +46,11 @@
 //!
 //! # Drivers
 //!
-//! Each is behind a feature, all on by default: `adc`, `can`, `dma`, `gpio`,
-//! `i2c`, `i3c`, `irqsteer`, `lptmr`, `spi`, `timer`, `timer_driver`, `uart`,
-//! `watchdog`.
+//! `adc`, `can`, `dma`, `gpio`, `i2c`, `i3c`, `irqsteer`, `lptmr`, `spi`,
+//! `timer`, `uart`, and `watchdog` are always compiled, as in Embassy: a binary
+//! pays only for the drivers it constructs, and which core owns a peripheral is
+//! the manifest's and the singletons' business, not the feature set's. Only
+//! `timer_driver` is behind a feature.
 //!
 //! `irqsteer` exists on i.MX 95/952 only: it routes the CM7's steered sources
 //! (a driver `Instance`'s `Line::Steered` lines) through the IRQSTEER combiner.
@@ -77,18 +79,30 @@
 //!
 //! # Interrupts are the application's
 //!
-//! This crate installs no `#[interrupt]` handlers. The application owns the vector
-//! table and forwards each vector into the driver's entry point, parameterized with
-//! the same singleton the driver consumed:
+//! The application owns the vector table. Every driver with an async path (ADC,
+//! CAN, DMA, I2C, I3C, the low-power timer, SPI and UART) uses typed bindings,
+//! which define the vector and let the async constructor enable its line. GPIO
+//! edges are not wired yet.
 //!
 //! ```rust,ignore
-//! #[interrupt]
-//! fn LPUART2() {
-//!     consortium_hal_imx9::uart::on_buffered_interrupt::<peripherals::LPUART2>();
-//! }
+//! consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
+//!     LPUART2 => uart::BufferedInterruptHandler<peripherals::LPUART2>;
+//! });
+//! let uart = uart::BufferedUart::new(p.LPUART2, UartIrqs, clock_hz, uart::Config::default(), rx_ring)?;
 //! ```
 //!
-//! Enable `rt` so the `#[interrupt]` macro and PAC vector table are available there.
+//! I2C also uses [`bind_interrupts!`].
+//!
+//! ```rust,ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
+//! });
+//! let i2c = I2c::new(p.LPI2C1, Irqs, clock_hz, i2c::Config::default())?;
+//! ```
+//!
+//! Enable `rt` for the PAC vector table that these vectors land in. Constructors take
+//! `Peri<'d, T>`, so a reborrowed singleton can build a driver, drop it, and build it
+//! again.
 //!
 //! # Generated code
 //!
@@ -106,6 +120,8 @@
 extern crate std;
 
 pub use consortium_hal as hal;
+/// Driver mode typestate: [`mode::Blocking`] or [`mode::Async`].
+pub use consortium_hal::mode;
 /// Ownership handle and marker trait for peripheral singletons, re-exported so
 /// drivers in other crates can name them without depending on Embassy directly.
 pub use consortium_hal::{Peri, PeripheralType};
@@ -155,47 +171,62 @@ pub fn init() -> Peripherals {
 /// HAL consumers.
 pub use pac::interrupts;
 pub use pac::interrupts::Interrupt;
+
 /// The `#[interrupt]` attribute macro, available when the `rt` feature is on.
+///
+/// This is `cortex_m_rt`'s attribute alone. The PAC's `interrupt` re-export also
+/// carries a type alias, and the type-namespace `interrupt` is now
+/// [`mod interrupt`](mod@interrupt), whose re-exported variants satisfy the
+/// attribute's `interrupt::NAME` check.
 #[cfg(feature = "rt")]
-pub use pac::interrupts::interrupt;
+pub use cortex_m_rt::interrupt;
+
+pub mod interrupt;
+
+/// Bind interrupt lines to driver handlers and emit their vectors.
+///
+/// ```rust,ignore
+/// bind_interrupts!(struct Irqs {
+///     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
+/// });
+/// ```
+///
+/// Each entry defines the line's vector, which calls every listed handler in
+/// order, and proves the binding to async constructors through
+/// [`interrupt::typelevel::Binding`]. See `consortium_hal::bind_interrupts!`.
+#[macro_export]
+macro_rules! bind_interrupts {
+    ($($body:tt)*) => {
+        $crate::hal::bind_interrupts!($crate; $($body)*);
+    };
+}
 
 pub mod clock;
 
-#[cfg(feature = "adc")]
 pub mod adc;
 
-#[cfg(feature = "can")]
 pub mod can;
 
-#[cfg(feature = "dma")]
 pub mod dma;
 
-#[cfg(feature = "gpio")]
 pub mod gpio;
 
-#[cfg(feature = "i2c")]
 pub mod i2c;
 
-#[cfg(feature = "i3c")]
 pub mod i3c;
 
-#[cfg(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952")))]
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
 pub mod irqsteer;
 
-#[cfg(feature = "timer")]
 pub mod lptmr;
 
-#[cfg(feature = "spi")]
 pub mod spi;
 
 #[cfg(feature = "time-driver-lpit")]
 pub mod timer_driver;
 
-#[cfg(feature = "timer")]
 pub mod timer;
 
-#[cfg(feature = "uart")]
 pub mod uart;
 
-#[cfg(feature = "watchdog")]
 pub mod watchdog;

@@ -71,10 +71,10 @@
 //! `consortium-cfg` generates the doorbell and time-driver vectors into
 //! `consortium.gen.rs`, each forwarding to its exported wake path —
 //! `bell::service_interrupt::<H>()` for each Type-A bell (`ipcc::Ipcc<S, N>`,
-//! `mu::Mu<S, N>`, `hsem::Hsem<S, 1>`). Vectors for peripherals the application drives
-//! itself, such as `uart::on_buffered_interrupt::<P>()`, stay hand-written. Enable the
-//! chip *HAL's* `rt` feature so the `#[interrupt]` macro and PAC vector table are
-//! available.
+//! `mu::Mu<S, N>`, `hsem::Hsem<S, 1>`). For UART, the application declares the
+//! vector with the HAL's `bind_interrupts!` macro, using
+//! `uart::BufferedInterruptHandler<P>` for buffered receive. Enable the chip
+//! HAL's `rt` feature for the PAC vector table.
 //!
 //! # Scratch buffers
 //!

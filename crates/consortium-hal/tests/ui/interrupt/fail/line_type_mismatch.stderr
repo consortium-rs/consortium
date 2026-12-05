@@ -1,0 +1,7 @@
+error[E0080]: evaluation panicked: LPI2C3's `irq` line is not `LPI2C1` in the chip PAC's interrupt table
+ --> tests/ui/interrupt/fail/line_type_mismatch.rs:9:5
+  |
+9 |     consortium_hal::impl_signals!(crate, i2c, LPI2C3, { irq: Line::Nvic(99) => LPI2C1 });
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `wrong::_` failed here
+  |
+  = note: this error originates in the macro `$crate::panic::panic_2021` which comes from the expansion of the macro `consortium_hal::impl_signals` (in Nightly builds, run with -Z macro-backtrace for more info)

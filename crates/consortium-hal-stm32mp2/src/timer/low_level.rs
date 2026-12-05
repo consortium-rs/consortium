@@ -138,7 +138,7 @@ pub enum LockLevel {
     Level3 = 3,
 }
 
-impl<T> Timer<T> {
+impl<T> Timer<'_, T> {
     /// Largest counter value supported by this timer.
     pub const fn max_counter(&self) -> u32 {
         match self.width() {
@@ -532,10 +532,24 @@ impl<T> Timer<T> {
             .DCR()
             .write_value((base as u32 & 0x3f) | (((transfers - 1) as u32 & 0x1f) << 8));
     }
+}
 
+impl<T> Timer<'static, T> {
     /// Consume the low-level wrapper and return the raw PAC timer.
+    ///
+    /// This requires ownership of the singleton because the raw handle
+    /// has no lifetime parameter. The counter keeps its current state during
+    /// this handoff.
+    ///
+    /// ```compile_fail,E0521
+    /// use consortium_hal_stm32mp2::{Peri, timer::{Instance, Timer}};
+    ///
+    /// fn escape<T: Instance>(timer: Peri<'_, T>) {
+    ///     let _registers = Timer::new(timer, 24_000_000).free();
+    /// }
+    /// ```
     pub fn free(self) -> crate::pac::peripherals::timer::TIM_GP {
-        self.tim
+        core::mem::ManuallyDrop::new(self).tim
     }
 }
 
@@ -553,7 +567,7 @@ mod tests {
     use crate::pac::peripherals::timer::TIM_GP;
     use crate::timer::{Channel, Timer, TimerWidth};
 
-    fn timer(registers: &mut [u32; 256]) -> Timer<crate::peripherals::TIM3> {
+    fn timer(registers: &mut [u32; 256]) -> Timer<'_, crate::peripherals::TIM3> {
         // SAFETY: the test buffer is exclusively borrowed and large enough for
         // every register exposed by TIM_GP.
         unsafe {
@@ -583,6 +597,7 @@ mod tests {
         let mut registers = [0u32; 256];
         let mut timer = timer(&mut registers);
         timer.configure_output(Channel::Ch3, OutputCompareMode::PwmMode2, true, true);
+        drop(timer);
         // CCMR2: CC3S=0, OC3FE=1, OC3PE=1, OC3M=111.
         assert_eq!(registers[0x1c / 4] & 0xff, 0x7c);
     }
@@ -598,6 +613,7 @@ mod tests {
             CapturePrescaler::Div4,
             InputFilter::new(9),
         );
+        drop(timer);
         assert_eq!((registers[0x18 / 4] >> 8) & 0xff, 0x9a);
         assert_eq!((registers[0x20 / 4] >> 4) & 0x0a, 0x0a);
     }
@@ -607,6 +623,7 @@ mod tests {
         let mut registers = [0u32; 256];
         let mut timer = timer(&mut registers);
         timer.set_slave_mode(SlaveMode::Encoder3, TriggerSource::Ti2Filtered);
+        drop(timer);
         assert_eq!(registers[0x08 / 4] & 0x77, 0x63);
     }
 
@@ -615,6 +632,7 @@ mod tests {
         let mut registers = [0u32; 256];
         let mut timer = timer(&mut registers);
         timer.configure_dma_burst(13, 8);
+        drop(timer);
         assert_eq!(registers[0x3dc / 4], 13 | (7 << 8));
     }
 }

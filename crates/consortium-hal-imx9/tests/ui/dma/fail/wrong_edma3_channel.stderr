@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `DMA3_CH0: consortium_hal_imx9::adc::Dma<consortium_hal_imx9::peripherals::ADC>` is not satisfied
- --> tests/ui/dma/fail/wrong_edma3_channel.rs:8:26
+ --> tests/ui/dma/fail/wrong_edma3_channel.rs:9:26
   |
-8 |     let _ = adc.read_dma(dma, 0, samples, DmaTrigger::SoftwareContinuous);
+9 |     let _ = adc.read_dma(dma, 0, samples, DmaTrigger::SoftwareContinuous);
   |                 -------- ^^^ the trait `consortium_hal_imx9::adc::Dma<consortium_hal_imx9::peripherals::ADC>` is not implemented for `DMA3_CH0`
   |                 |
   |                 required by a bound introduced by this call
@@ -17,11 +17,11 @@ help: the trait `consortium_hal_imx9::adc::Dma<consortium_hal_imx9::peripherals:
   |
   |       crate::dma::dma_trait_impl!(adc::Dma, ADC, Dma3, DMA3_CH7, 7);
   |       ------------------------------------------------------------- in this macro invocation
-note: required by a bound in `Adc::<T>::read_dma`
+note: required by a bound in `Adc::<'d, T, M>::read_dma`
  --> src/adc.rs
   |
-  | impl<T> Adc<T> {
+  | impl<'d, T, M> Adc<'d, T, M> {
 ...
-  |     pub fn read_dma<'a, D: Dma<T>>(
-  |                            ^^^^^^ required by this bound in `Adc::<T>::read_dma`
+  |     pub fn read_dma<'a, D: Dma<T>, DM>(
+  |                            ^^^^^^ required by this bound in `Adc::<'d, T, M>::read_dma`
   = note: this error originates in the macro `crate::dma::dma_trait_impl` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -1,0 +1,32 @@
+error[E0271]: type mismatch resolving `<LPI2C1 as InterruptSignal<irq>>::Interrupt == LPI2C2`
+ --> tests/ui/interrupt/fail/handler_on_wrong_line.rs:6:1
+  |
+6 | / consortium_hal::bind_interrupts!(crate; struct Irqs {
+7 | |     LPI2C2 => i2c::InterruptHandler<peripherals::LPI2C1>;
+8 | | });
+  | |__^ type mismatch resolving `<LPI2C1 as InterruptSignal<irq>>::Interrupt == LPI2C2`
+  |
+note: expected this to be `interrupt::typelevel::LPI2C2`
+ --> tests/ui/interrupt/fail/../../../support/mini_hal.rs
+  |
+  |     consortium_hal::impl_signals!(crate, i2c, LPI2C1, { irq: Line::Nvic(23) => LPI2C1 });
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: required by a bound in `Binding`
+ --> src/interrupt.rs
+  |
+  |     pub unsafe trait Binding<I: Interrupt, H: Handler<I>> {}
+  |                                               ^^^^^^^^^^ required by this bound in `Binding`
+  = note: this error originates in the macro `consortium_hal::bind_interrupts` which comes from the expansion of the macro `consortium_hal::impl_signals` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<LPI2C1 as InterruptSignal<irq>>::Interrupt == LPI2C2`
+ --> tests/ui/interrupt/fail/handler_on_wrong_line.rs:7:15
+  |
+7 |     LPI2C2 => i2c::InterruptHandler<peripherals::LPI2C1>;
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ type mismatch resolving `<LPI2C1 as InterruptSignal<irq>>::Interrupt == LPI2C2`
+  |
+note: expected this to be `interrupt::typelevel::LPI2C2`
+ --> tests/ui/interrupt/fail/../../../support/mini_hal.rs
+  |
+  |     consortium_hal::impl_signals!(crate, i2c, LPI2C1, { irq: Line::Nvic(23) => LPI2C1 });
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: this error originates in the macro `consortium_hal::impl_signals` (in Nightly builds, run with -Z macro-backtrace for more info)

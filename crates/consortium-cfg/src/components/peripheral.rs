@@ -17,7 +17,8 @@
 //! Peripheral bring-up code generation.
 //!
 //! Emits the manifest-owned HAL singleton allowlist, configuration constants,
-//! interrupt vectors ([`Peripherals::vectors`]), and NVIC enablement.
+//! the `Irqs` interrupt bindings ([`Peripherals::bindings`]), and NVIC
+//! priorities.
 //!
 //! Drivers take the chip HAL's peripheral singletons rather than MMIO bases, so
 //! generated `init` moves only declared fields out of `hal::init()`. Bases no
@@ -39,8 +40,8 @@ pub enum PeripheralKind {
     /// I2C master: functional clock (Hz), bus frequency (Hz), and its interrupt
     /// line.
     ///
-    /// The line is the single source for both the generated `#[interrupt]`
-    /// vector's name and the NVIC enable. Keeping a second, ungated copy of the
+    /// The line is the single source for both the generated binding's name
+    /// and the NVIC priority. Keeping a second, ungated copy of the
     /// name here is what let the two disagree: the vector would be spelled from
     /// the chip map while the enable came from the PAC-gated
     /// [`InterruptLine`], so a core the PAC does not describe got a handler in
@@ -130,30 +131,33 @@ impl Peripherals {
         })
     }
 
-    /// The interrupt vectors `core`'s owned peripherals need, as bare
-    /// `#[interrupt]` items for the generated vector module.
+    /// The `Irqs` binding struct for `core`'s owned peripherals, or nothing
+    /// when none of them has a line to bind.
     ///
-    /// The handler is named for the line's PAC `Interrupt` variant, which is
-    /// what places it in that slot of the vector table. The driver keeps one
-    /// interrupt state per instance behind the singleton type, so the body only
-    /// names the instance.
+    /// Each entry binds a line's PAC `Interrupt` variant to its driver's
+    /// `InterruptHandler`. The chip HAL's `bind_interrupts!` defines the
+    /// vector and implements the `Binding` the async constructor asks for, so
+    /// firmware writes `I2c::new(p.LPI2C1, Irqs, …)`. The constructor, not
+    /// generated `init`, enables the line, so a driver built blocking leaves
+    /// it masked. Each entry carries the chip-map guard
+    /// ([`InterruptLine::guard`]).
     ///
     /// A core the PAC's shipped interrupt table does not describe is skipped,
     /// exactly as [`BellA::vectors`](crate::components::bella::BellA::vectors)
-    /// skips its doorbells. Emitting the vector there would be worse than
-    /// emitting nothing: `#[interrupt] fn I2C8()` resolves through the *covered*
-    /// core's table (212 on STM32MP2's CM33) while [`nvic`](Self::nvic) enables
-    /// this core's raw line (15 on its CM0+), so the enabled interrupt would
-    /// dispatch somewhere else entirely and the handler would never run. Such a
-    /// core keeps writing its vectors by hand.
-    pub fn vectors(&self, core: VisibleCore) -> Vec<TokenStream> {
+    /// skips its doorbells: its line has no typelevel interrupt to bind, and
+    /// binding the variant would resolve through the *covered* core's table
+    /// (`I2C8` is 212 on STM32MP2's CM33 but 15 on its CM0+). Such a core keeps
+    /// writing its vectors by hand, and [`nvic`](Self::nvic) still enables its
+    /// raw line.
+    pub fn bindings(&self, core: VisibleCore) -> TokenStream {
         let hal: syn::Path =
             syn::parse_str(&self.hal_crate).expect("hal_crate must be a valid path");
         let hal_tokens: TokenStream = self
             .hal_crate
             .parse()
             .expect("hal crate path is a valid token stream");
-        self.instances
+        let (guards, entries): (Vec<_>, Vec<_>) = self
+            .instances
             .iter()
             .filter(|instance| instance.owner == core)
             .filter_map(|instance| {
@@ -162,23 +166,42 @@ impl Peripherals {
                 };
                 let line = ident(irq.variant.as_ref()?);
                 let singleton = ident(&instance.singleton);
-                let guard = irq.guard(&hal_tokens);
-                Some(quote! {
-                    #guard
-                    #[#hal::interrupt]
-                    fn #line() {
-                        #hal::i2c::on_interrupt::<#hal::peripherals::#singleton>();
+                let guard = irq.guard(&hal_tokens).map(|guard| {
+                    quote! {
+                        #[cfg(target_arch = "arm")]
+                        #guard
                     }
-                })
+                });
+                Some((
+                    guard,
+                    quote! {
+                        #line => #hal::i2c::InterruptHandler<#hal::peripherals::#singleton>;
+                    },
+                ))
             })
-            .collect()
+            .unzip();
+        if entries.is_empty() {
+            return quote! {};
+        }
+        quote! {
+            #(#guards)*
+            #[cfg(target_arch = "arm")]
+            #hal::bind_interrupts!(
+                /// Interrupt bindings for this endpoint's manifest-owned
+                /// peripherals. Pass `Irqs` to each driver's async constructor.
+                pub struct Irqs {
+                    #(#entries)*
+                }
+            );
+        }
     }
 
-    /// NVIC priority and enable statements for generated peripheral handlers.
+    /// NVIC statements for the lines of `core`'s owned peripherals.
     ///
-    /// The line is named per [`InterruptLine::tokens`]: the chip HAL's
-    /// re-exported PAC `Interrupt` variant where that describes this core, and
-    /// the HAL's raw-number carrier otherwise.
+    /// A line [`bindings`](Self::bindings) binds only gets its priority: the
+    /// driver's async constructor enables it. A line on a core the PAC does not
+    /// describe has no binding, so it is also enabled here, through the HAL's
+    /// raw-number carrier, for the firmware's hand-written vector.
     pub fn nvic(&self, core: VisibleCore) -> TokenStream {
         let hal: TokenStream = self
             .hal_crate
@@ -192,12 +215,20 @@ impl Peripherals {
                 return None;
             };
             let (line, _) = irq.tokens(&hal)?;
-            Some(quote! {
-                /// SAFETY: the interrupt comes from the validated chip map and
-                /// its generated handler is installed above.
-                unsafe {
-                    #hal::hal::nvic::set_priority(#line, 0x80u8);
-                    #hal::hal::nvic::enable(#line);
+            Some(if irq.variant.is_some() {
+                quote! {
+                    /// SAFETY: no driver has enabled the line yet, so no
+                    /// priority-based critical section depends on it.
+                    unsafe { #hal::hal::nvic::set_priority(#line, 0x80u8) };
+                }
+            } else {
+                quote! {
+                    /// SAFETY: the interrupt comes from the validated chip map,
+                    /// and the firmware installs its vector by hand.
+                    unsafe {
+                        #hal::hal::nvic::set_priority(#line, 0x80u8);
+                        #hal::hal::nvic::enable(#line);
+                    }
                 }
             })
         });
@@ -263,32 +294,45 @@ mod tests {
     }
 
     #[test]
-    fn emits_a_guarded_vector_for_a_pac_covered_core() {
+    fn binds_a_guarded_line_for_a_pac_covered_core() {
         let line = InterruptLine {
             number: 212,
             variant: Some("I2C8".to_string()),
         };
-        let vectors = peripherals(cm33(), line).vectors(cm33());
+        let ir = peripherals(cm33(), line);
+        let tokens = ir.bindings(cm33()).to_string();
 
-        assert_eq!(vectors.len(), 1);
-        let tokens = vectors[0].to_string();
-        assert!(tokens.contains("[:: consortium_hal_stm32mp2 :: interrupt] fn I2C8 ()"));
+        assert!(
+            tokens.contains(":: consortium_hal_stm32mp2 :: bind_interrupts !"),
+            "{tokens}"
+        );
+        assert!(
+            tokens.contains(
+                "I2C8 => :: consortium_hal_stm32mp2 :: i2c :: InterruptHandler < \
+                 :: consortium_hal_stm32mp2 :: peripherals :: I2C8 >"
+            ),
+            "{tokens}"
+        );
         // The guard ties the variant to the number the chip map gave it.
         assert!(
             tokens.contains(":: consortium_hal_stm32mp2 :: Interrupt :: I2C8 as u16 == 212u16")
         );
+        // The constructor enables the line; `init` only sets its priority.
+        let nvic = ir.nvic(cm33()).to_string();
+        assert!(nvic.contains("set_priority"), "{nvic}");
+        assert!(!nvic.contains("nvic :: enable"), "{nvic}");
     }
 
     /// STM32MP2's CM0+ is not described by the PAC's interrupt table: `I2C8` is
-    /// line 15 there and 212 on the CM33 the PAC ships. Emitting
-    /// `#[interrupt] fn I2C8()` would install the handler in the CM33's slot
-    /// while `nvic` enabled the CM0+ line, so the interrupt would be enabled and
-    /// never delivered. No vector may be generated; the firmware installs it.
+    /// line 15 there and 212 on the CM33 the PAC ships. Binding `I2C8` would
+    /// install the handler in the CM33's slot while the CM0+ line fired, so the
+    /// interrupt would never be delivered. Nothing may be bound; the firmware
+    /// installs the vector.
     #[test]
-    fn emits_no_vector_for_a_core_the_pac_does_not_describe() {
+    fn binds_nothing_for_a_core_the_pac_does_not_describe() {
         let ir = peripherals(cm0p(), InterruptLine::new(15));
 
-        assert!(ir.vectors(cm0p()).is_empty());
+        assert!(ir.bindings(cm0p()).is_empty());
         // The NVIC enable still happens, through the raw-number carrier.
         let nvic = ir.nvic(cm0p()).to_string();
         assert!(nvic.contains("hal :: nvic :: enable"), "{nvic}");
@@ -297,11 +341,11 @@ mod tests {
     }
 
     #[test]
-    fn vectors_are_scoped_to_the_owning_core() {
+    fn bindings_are_scoped_to_the_owning_core() {
         let line = InterruptLine {
             number: 212,
             variant: Some("I2C8".to_string()),
         };
-        assert!(peripherals(cm33(), line).vectors(cm0p()).is_empty());
+        assert!(peripherals(cm33(), line).bindings(cm0p()).is_empty());
     }
 }

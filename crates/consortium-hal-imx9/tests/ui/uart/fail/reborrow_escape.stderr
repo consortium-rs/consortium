@@ -1,0 +1,12 @@
+error[E0597]: `peri` does not live long enough
+  --> tests/ui/uart/fail/reborrow_escape.rs:8:39
+   |
+ 6 |     let tx = {
+   |         -- borrow later stored here
+ 7 |         let mut peri = peri;
+   |             -------- binding `peri` declared here
+ 8 |         let uart = Uart::new_blocking(peri.reborrow(), 24_000_000, Config::default()).unwrap();
+   |                                       ^^^^ borrowed value does not live long enough
+ 9 |         uart.split().0
+10 |     };
+   |     - `peri` dropped here while still borrowed

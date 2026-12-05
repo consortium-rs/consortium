@@ -42,9 +42,9 @@ use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_imx9::Peri;
+use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaChannel, DmaController, DmaRequest};
-use consortium_hal_imx9::hal::nvic;
-use consortium_hal_imx9::interrupt;
+use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
 use consortium_hal_imx9::peripherals::{DMA3_CH23, DMA3_CH24, TPM1};
 use consortium_hal_imx9::timer::{Ch0, Channel, Timer};
 use embassy_time::{Duration, Instant, with_timeout};
@@ -68,16 +68,19 @@ const EXPECTED_US: u64 = COUNT as u64 * 1_000_000 / PWM_HZ as u64;
 /// `LINES.ch` is the line the channel raises.
 static CH23_HITS: AtomicU32 = AtomicU32::new(0);
 
-#[interrupt]
-fn DMA3_23() {
-    CH23_HITS.fetch_add(1, Ordering::Relaxed);
-    dma::on_interrupt::<DMA3_CH23>();
+struct CountCompletion;
+
+impl Handler<interrupt::typelevel::DMA3_23> for CountCompletion {
+    unsafe fn on_interrupt() {
+        CH23_HITS.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
-#[interrupt]
-fn DMA3_24() {
-    dma::on_interrupt::<DMA3_CH24>();
-}
+bind_interrupts!(struct DmaIrqs {
+    DMA3_24 => dma::InterruptHandler<DMA3_CH24>;
+    DMA3_23 => CountCompletion, dma::InterruptHandler<DMA3_CH23>;
+    DMA3_ERROR => <DMA3_CH23 as dma::Instance>::ErrorHandler;
+});
 
 fn rd(address: usize) -> u32 {
     // SAFETY: a TPM1 register; TPM1 is this core's (`[peripheral.tpm1]`).
@@ -101,14 +104,6 @@ fn values() -> &'static [u32] {
     unsafe { core::slice::from_raw_parts(base, COUNT) }
 }
 
-fn enable_irq(lines: dma::Lines) {
-    if let Some(line) = lines.ch.and_then(|line| line.nvic()) {
-        // SAFETY: the line is the channel's, whose vector above forwards to
-        // the HAL; enabling it only lets that handler run.
-        unsafe { nvic::enable(line) };
-    }
-}
-
 /// Run the check once, after `init()` (the defmt ring exists from then on).
 pub async fn run(tpm1: Peri<'static, TPM1>) {
     let mut pwm = Timer::new(tpm1, TPM_CLOCK_HZ).into_pwm(PWM_HZ);
@@ -123,9 +118,7 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
 
     // SAFETY: `Consortium.dma.toml` gives no one else eDMA3 channels 23/24,
     // and this check is their only user.
-    let mut typed = DmaChannel::new(unsafe { DMA3_CH23::steal() });
-    enable_irq(<DMA3_CH23 as dma::Instance>::LINES);
-    enable_irq(<DMA3_CH24 as dma::Instance>::LINES);
+    let mut typed = DmaChannel::new(unsafe { DMA3_CH23::steal() }, DmaIrqs);
 
     let mut passed = false;
     for chie in [false, true] {
@@ -192,7 +185,7 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
     // The control: request 24 never comes from channel 0. Keep `CHIE` as the
     // passing variant needed it, so only the request differs.
     // SAFETY: see the typed channel.
-    let mut wrong = AnyDmaChannel::new(unsafe { DMA3_CH24::steal() });
+    let mut wrong = AnyDmaChannel::new(unsafe { DMA3_CH24::steal() }, DmaIrqs);
     wr(C0SC, rd(C0SC) | CNSC_DMA | CNSC_CHIE);
     // SAFETY: `C0V` is a TPM data register and eDMA3 channel 24 hears only
     // request 24, so the transfer writes nothing unless that request fires.

@@ -1,10 +1,30 @@
 //! SPI master driver backed by an STM32MP2 SPI (full-feature "SPI2S v2")
 //! instance.
 //!
-//! Select an instance by handing its peripheral singleton to [`Spi::new`].
-//! Blocking transfers ([`embedded_hal::spi::SpiBus`]) work without interrupts.
-//! Async transfers ([`embedded_hal_async::spi::SpiBus`]) require the caller to
-//! route the instance's interrupt to [`on_interrupt`]. A transaction that fails,
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`Spi::new_blocking`] needs nothing else and gives an `Spi<'d, Blocking>`
+//! with the blocking transfers ([`embedded_hal::spi::SpiBus`]). [`Spi::new`]
+//! also takes the binding that proves the instance's vector reaches
+//! [`InterruptHandler`], and gives an `Spi<'d, Async>` that adds the async
+//! transfers ([`embedded_hal_async::spi::SpiBus`]):
+//!
+//! ```ignore
+//! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
+//!     SPI2 => spi::InterruptHandler<peripherals::SPI2>;
+//! });
+//!
+//! let p = consortium_hal_stm32mp2::init();
+//! let mut spi = Spi::new(p.SPI2, Irqs, SPI2_CLOCK_HZ, spi::Config::default())?;
+//! spi.write(&[0x9f]).await?;
+//! ```
+//!
+//! The async constructor enables the instance's interrupt line, and dropping
+//! the driver disables the peripheral and that line again. A driver borrows
+//! its singleton for `'d`, so `Spi::new_blocking(p.SPI2.reborrow(), …)` hands
+//! the instance back when the driver goes out of scope. [`SetConfig`] changes
+//! the clock, mode, bit order, or timeout of a live driver.
+//!
+//! A transaction that fails,
 //! or an async one dropped mid-flight, is suspended and the peripheral disabled
 //! before control returns, so no half-finished transfer outlives the call.
 //!
@@ -15,26 +35,31 @@
 //! (`CFG2.SSM` + `CR1.SSI`) keeps the peripheral a master without driving a
 //! hardware `NSS`, so chip-select is the caller's to manage.
 //!
-//! Every blocking wait is bounded by the driver's [`Timeout`] (see
-//! [`Spi::set_timeout`]) and fails with [`Error::Timeout`] if the peripheral
-//! stops shifting — for example because its kernel clock was gated.
+//! Every blocking wait is bounded by [`Config::timeout`] and fails with
+//! [`Error::Timeout`] if the peripheral stops shifting — for example because
+//! its kernel clock was gated.
 //!
 //! DMA readiness: the byte primitives push through `TXDR` and drain `RXDR`, so
 //! a DMA-backed path can be layered on top by setting `CFG1.TXDMAEN` /
 //! `CFG1.RXDMAEN` and streaming through
-//! [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] without changing this driver's
+//! [`crate::dma::AnyDmaChannel::write_peripheral`] /
+//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
 //! public shape. The interrupt/polling path is the default and only path today.
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::spi::{ErrorKind, ErrorType, MODE_0, Mode, Phase, Polarity};
 use pac::peripherals::spi::SPI;
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
 use crate::hal::timeout::Timeout;
+use crate::mode::{Async, Blocking};
 use crate::pac;
 
 /// Fixed 8-bit frame size, expressed as `CFG1.DSIZE` (bits minus one).
@@ -68,8 +93,10 @@ impl embedded_hal::spi::Error for Error {
     }
 }
 
-/// SPI master configuration.
+/// SPI master configuration, applied by the constructors and by
+/// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
     /// Target SCK frequency in Hz.
     pub frequency: u32,
@@ -77,6 +104,9 @@ pub struct Config {
     pub mode: Mode,
     /// Transmit the least-significant bit first when `true`.
     pub lsb_first: bool,
+    /// Bound on every blocking wait: one TX slot, one received frame.
+    /// Default [`Timeout::DEFAULT`].
+    pub timeout: Timeout,
 }
 
 impl Default for Config {
@@ -85,8 +115,20 @@ impl Default for Config {
             frequency: 1_000_000,
             mode: MODE_0,
             lsb_first: false,
+            timeout: Timeout::DEFAULT,
         }
     }
+}
+
+/// A [`Config`] the instance cannot run at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// [`Config::frequency`] is zero, or below the slowest SCK the baud
+    /// generator reaches from the kernel clock (`f_clk / 256`). A frequency
+    /// above the fastest (`f_clk / 2`) runs at the fastest, which stays within
+    /// it.
+    FrequencyOutOfRange,
 }
 
 /// Compute `CFG1.MBR` for a target SCK frequency.
@@ -94,13 +136,42 @@ impl Default for Config {
 /// The master baud generator divides the kernel clock by `2^(MBR + 1)`, so this
 /// picks the smallest `MBR` (3-bit field) whose resulting clock does not exceed
 /// the requested frequency.
-const fn mbr(clock_hz: u32, frequency: u32) -> u8 {
-    assert!(frequency > 0);
+const fn mbr(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
+    if frequency == 0 {
+        return Err(ConfigError::FrequencyOutOfRange);
+    }
     let mut mbr = 0u8;
-    while mbr < 7 && clock_hz / (1 << (mbr + 1)) > frequency {
+    while clock_hz / (1 << (mbr + 1)) > frequency {
+        if mbr == 7 {
+            return Err(ConfigError::FrequencyOutOfRange);
+        }
         mbr += 1;
     }
-    mbr
+    Ok(mbr)
+}
+
+/// Program a disabled peripheral as a software-NSS master. `CFG1` and `CFG2`
+/// are only writable while `CR1.SPE` is clear, and are left that way: each
+/// transaction sets `SPE` in [`Spi::start`].
+fn program(r: SPI, mbr: u8, (cpol, cpha): (bool, bool), lsb_first: bool) {
+    r.CR1().modify(|w| w.set_SPE(false));
+    r.CFG1().modify(|w| {
+        w.set_DSIZE(DSIZE_8BIT);
+        w.set_FTHLV(0);
+        w.set_MBR(mbr);
+    });
+    r.CFG2().modify(|w| {
+        w.set_MASTER(true);
+        w.set_CPOL(cpol);
+        w.set_CPHA(cpha);
+        w.set_LSBFRST(lsb_first);
+        // Software slave management: keep the peripheral a master without
+        // driving a hardware NSS. `SSI` high avoids a mode fault.
+        w.set_SSM(true);
+        w.set_COMM(0);
+        w.set_AFCNTR(true);
+    });
+    r.CR1().modify(|w| w.set_SSI(true));
 }
 
 /// Per-instance interrupt state shared between a [`Spi`] and its IRQ handler.
@@ -174,6 +245,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_spi {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, spi, $instance, $lines);
+
         impl crate::spi::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::spi::SPI {
@@ -198,77 +271,120 @@ macro_rules! impl_spi {
 }
 pub(crate) use impl_spi;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s SPI transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s SPI receive request.
     RxDma
 );
 
-/// Handle the interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It masks every enabled source whose flag is asserted and wakes the waiting
+/// transfer, and leaves alone any source that is not enabled. A call with
+/// nothing of its own pending (a [`Blocking`] driver enables none) therefore
+/// does nothing.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
 }
 
-/// SPI master over one SPI instance.
-pub struct Spi {
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt(T::regs());
+    }
+}
+
+/// SPI master over one SPI instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct Spi<'d, M: crate::mode::Mode> {
     regs: SPI,
     state: &'static State,
+    clock_hz: u32,
     timeout: Timeout,
+    /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
+    /// [`Blocking`] driver.
+    line: Option<Line>,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-impl Spi {
-    /// Initialize an SPI instance as a master.
+impl<'d> Spi<'d, Blocking> {
+    /// Initialize an SPI instance as a polling master.
     ///
     /// `clock_hz` is the instance's kernel clock; the platform must leave the
-    /// instance clocked and pinned out. For async transfers, forward the
-    /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, clock_hz: u32, config: Config) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// instance clocked and pinned out. Nothing is touched if `config` is out
+    /// of range.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d> Spi<'d, Async> {
+    /// Initialize an SPI instance as an interrupt-driven master, and enable
+    /// its interrupt line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. Otherwise as
+    /// [`Spi::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_stm32mp2::peripherals::{SPI1, SPI2};
+    /// use consortium_hal_stm32mp2::spi::{self, Config, Spi};
+    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     SPI2 => spi::InterruptHandler<SPI2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, SPI1>) {
+    ///     let _ = Spi::new(peri, Irqs, 64_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` cleared every SPI interrupt enable.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        Ok(spi)
+    }
+}
+
+impl<'d, M: crate::mode::Mode> Spi<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, ConfigError> {
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
+        let mbr = mbr(clock_hz, config.frequency)?;
         let r = T::regs();
+        // Start from a stopped transfer with no interrupt enabled: a previous
+        // driver of this instance may have been forgotten mid-transfer.
+        abort(r);
+        program(r, mbr, mode_bits(config.mode), config.lsb_first);
 
-        // Configure only while the peripheral is disabled.
-        r.CR1().modify(|w| w.set_SPE(false));
-
-        let (cpol, cpha) = mode_bits(config.mode);
-        r.CFG1().modify(|w| {
-            w.set_DSIZE(DSIZE_8BIT);
-            w.set_FTHLV(0);
-            w.set_MBR(mbr(clock_hz, config.frequency));
-        });
-        r.CFG2().modify(|w| {
-            w.set_MASTER(true);
-            w.set_CPOL(cpol);
-            w.set_CPHA(cpha);
-            w.set_LSBFRST(config.lsb_first);
-            // Software slave management: keep the peripheral a master without
-            // driving a hardware NSS. `SSI` high avoids a mode fault.
-            w.set_SSM(true);
-            w.set_COMM(0);
-            w.set_AFCNTR(true);
-        });
-        r.CR1().modify(|w| w.set_SSI(true));
-
-        Self {
+        Ok(Self {
             regs: r,
             state: T::state(),
-            timeout: Timeout::DEFAULT,
-        }
-    }
-
-    /// Bound every blocking wait (one TX slot, one received frame) to
-    /// `timeout` polls. Defaults to [`Timeout::DEFAULT`].
-    pub fn set_timeout(&mut self, timeout: Timeout) {
-        self.timeout = timeout;
+            clock_hz,
+            timeout: config.timeout,
+            line,
+            _phantom: PhantomData,
+        })
     }
 
     /// Spin until `ready` holds, surfacing a latched transfer error first.
@@ -367,9 +483,10 @@ impl Spi {
             write = w_tail;
         }
     }
+}
 
-    // --- async primitives ---------------------------------------------------
-
+/// Async primitives: only an [`Async`] driver's line reaches the waker.
+impl Spi<'_, Async> {
     async fn wait_flag(
         &self,
         arm: fn(&SPI),
@@ -540,11 +657,38 @@ fn mode_bits(mode: Mode) -> (bool, bool) {
     )
 }
 
-impl ErrorType for Spi {
+/// Disables the peripheral and the line [`Spi::new`] enabled. A transfer
+/// cannot be in flight here: it borrows the driver, and a dropped async one
+/// has already been suspended through its abort guard.
+impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+        // Clears every interrupt enable and `SPE`.
+        abort(self.regs);
+    }
+}
+
+/// Reprograms the clock, mode, bit order, and timeout between transfers. On
+/// error nothing changes.
+impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let mbr = mbr(self.clock_hz, config.frequency)?;
+        program(self.regs, mbr, mode_bits(config.mode), config.lsb_first);
+        self.timeout = config.timeout;
+        Ok(())
+    }
+}
+
+impl<M: crate::mode::Mode> ErrorType for Spi<'_, M> {
     type Error = Error;
 }
 
-impl embedded_hal::spi::SpiBus<u8> for Spi {
+impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
     fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.transfer_blocking(words, &[])
     }
@@ -574,7 +718,7 @@ impl embedded_hal::spi::SpiBus<u8> for Spi {
     }
 }
 
-impl Spi {
+impl<M: crate::mode::Mode> Spi<'_, M> {
     fn chunk_in_place_blocking(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.start(words.len());
         let guard = AbortGuard::new(self.regs);
@@ -590,7 +734,9 @@ impl Spi {
         guard.defuse();
         Ok(())
     }
+}
 
+impl Spi<'_, Async> {
     async fn chunk_in_place_async(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.start(words.len());
         let guard = AbortGuard::new(self.regs);
@@ -608,7 +754,7 @@ impl Spi {
     }
 }
 
-impl embedded_hal_async::spi::SpiBus<u8> for Spi {
+impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
     async fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
         self.transfer_async(words, &[]).await
     }
@@ -640,18 +786,27 @@ impl embedded_hal_async::spi::SpiBus<u8> for Spi {
 
 #[cfg(test)]
 mod tests {
-    use super::mbr;
+    use super::{ConfigError, mbr};
 
     #[test]
     fn mbr_picks_divider_within_frequency() {
         // 100 MHz kernel, 1 MHz target: /128 (MBR 6) = 781 kHz <= 1 MHz;
         // /64 (MBR 5) = 1.5 MHz > 1 MHz, so MBR 6 is chosen.
-        assert_eq!(mbr(100_000_000, 1_000_000), 6);
+        assert_eq!(mbr(100_000_000, 1_000_000), Ok(6));
     }
 
     #[test]
-    fn mbr_saturates_and_floors() {
-        assert_eq!(mbr(1_000_000, 100_000_000), 0);
-        assert_eq!(mbr(u32::MAX, 1), 7);
+    fn mbr_floors_fast_and_rejects_slow() {
+        // Faster than f_clk / 2 runs at f_clk / 2, still within the request.
+        assert_eq!(mbr(1_000_000, 100_000_000), Ok(0));
+        // The slowest divider, f_clk / 256, and just below it.
+        assert_eq!(mbr(256_000_000, 1_000_000), Ok(7));
+        assert_eq!(
+            mbr(256_000_256, 1_000_000),
+            Err(ConfigError::FrequencyOutOfRange)
+        );
+        // Used to saturate at MBR 7 and run far faster than asked.
+        assert_eq!(mbr(u32::MAX, 1), Err(ConfigError::FrequencyOutOfRange));
+        assert_eq!(mbr(64_000_000, 0), Err(ConfigError::FrequencyOutOfRange));
     }
 }

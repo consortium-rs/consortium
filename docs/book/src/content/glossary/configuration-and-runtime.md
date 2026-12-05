@@ -20,7 +20,7 @@ to `true` and exist for conditionally enabled initialization steps.
 The generated singleton allowlist returned as `p`. On firmware it contains exactly the
 manifest-owned hardware singletons; on Linux it contains platform resources such as UIO
 owners and the optional debug console. It has no `Drop` implementation, allowing partial
-moves such as `I2c::new(p.LPI2C1, ...)`.
+moves such as `I2c::new(p.LPI2C1, Irqs, ...)`.
 
 **`Channels`**
 The generated take-once IPC singleton bundle returned as `c`. Each uppercase field such

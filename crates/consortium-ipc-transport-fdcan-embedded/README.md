@@ -53,23 +53,26 @@ Clocks, pin muxing and the bit rate are `consortium-cfg`'s job via
 
 ## Interrupts
 
-This crate installs no `#[interrupt]` handlers, per the repository-wide
-convention: the crate exports the entry point, the application decides which
-vector reaches it.
+This crate installs no `#[interrupt]` handlers. Bind the instance's line to the
+chip HAL's `can::InterruptHandler` with that HAL's `bind_interrupts!`, and pass
+the binding to `Can::new`, which enables the line. `split` accepts only that
+async driver, so a transport cannot be built over an unbound instance.
 
 ```rust,ignore
-use consortium_hal_stm32mp2::peripherals;
-use consortium_ipc_transport_fdcan_embedded::stm32mp2::on_interrupt;
+use consortium_hal_stm32mp2::{bind_interrupts, peripherals};
+use consortium_ipc_transport_fdcan_embedded::stm32mp2::{Can, Config, InterruptHandler, split};
 
-#[interrupt]
-fn FDCAN1_IT0() {
-    on_interrupt::<peripherals::FDCAN1>();
-}
+bind_interrupts!(struct Irqs {
+    FDCAN1_IT0 => InterruptHandler<peripherals::FDCAN1>;
+});
+
+// SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
+let can = unsafe { Can::new(p.FDCAN1, Irqs, CAN_SRAM, 0, 80_000_000, Config::default())? };
+let (tx, rx) = split(can);
 ```
 
-The STM32MP2 driver enables interrupt line 0 (`FDCANx_IT0`); i.MX9 raises one
-line per instance. Without that handler the async paths never wake — the
-blocking `embedded_can::nb::Can` paths still work.
+STM32MP2 routes every source to interrupt line 0 (`FDCANx_IT0`); i.MX9 binds
+each instance's `CANn` line.
 
 ## Receive depth
 

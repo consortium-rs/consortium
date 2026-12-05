@@ -17,11 +17,9 @@ use pac::peripherals::tpm::TPM;
 use crate::pac;
 
 pub mod pwm;
-#[cfg(feature = "dma")]
 pub mod ringbuffered;
 
 pub use pwm::{Pwm, PwmChannel};
-#[cfg(feature = "dma")]
 pub use ringbuffered::{
     CaptureEdge, CaptureTransfer, InputCapture, PwmTransfer, RingBufferedCapture, RingBufferedPwm,
 };
@@ -110,6 +108,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_tpm {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, timer, $instance, $lines);
+
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -130,14 +130,12 @@ macro_rules! impl_tpm {
 }
 pub(crate) use impl_tpm;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s request for channel `C`, which the
     /// TPM raises on that channel's compare or capture event.
     Dma,
     C: TimerChannel
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s counter-overflow request.
     OverflowDma
@@ -156,22 +154,22 @@ pub enum Polarity {
 ///
 /// `T` is the TPM singleton the timer was built from; the DMA paths use it to
 /// require a channel that serves `T`'s requests.
-pub struct Timer<T> {
+///
+/// Dropping this handle stops the counter and leaves the channel configuration in place.
+pub struct Timer<'d, T> {
     tpm: TPM,
     clock_hz: u32,
-    _instance: PhantomData<T>,
+    _instance: PhantomData<&'d mut T>,
 }
 
-impl<T: Instance> Timer<T> {
+impl<'d, T: Instance> Timer<'d, T> {
     /// Bind a TPM from its peripheral singleton.
     ///
     /// The platform must leave the instance's clock root enabled; `clock_hz` is
     /// the frequency it runs at.
-    pub fn new(peri: Peri<'static, T>, clock_hz: u32) -> Self {
+    pub fn new(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
+        // The singleton borrow keeps register access exclusive for the handle's lifetime.
         assert!(clock_hz > 0, "timer clock must be non-zero");
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
@@ -183,10 +181,10 @@ impl<T: Instance> Timer<T> {
     }
 }
 
-impl<T> Timer<T> {
+impl<'d, T> Timer<'d, T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the TPM.
-    #[cfg(all(test, feature = "dma"))]
+    #[cfg(test)]
     pub(crate) fn over(tpm: TPM, clock_hz: u32) -> Self {
         Self {
             tpm,
@@ -196,7 +194,7 @@ impl<T> Timer<T> {
     }
 
     /// Consume this timer and configure it for PWM output.
-    pub fn into_pwm(self, freq_hz: u32) -> Pwm<T> {
+    pub fn into_pwm(self, freq_hz: u32) -> Pwm<'d, T> {
         Pwm::new(self, freq_hz)
     }
 
@@ -207,5 +205,15 @@ impl<T> Timer<T> {
 
     pub(crate) const fn regs(&self) -> TPM {
         self.tpm
+    }
+}
+
+impl<T> Drop for Timer<'_, T> {
+    fn drop(&mut self) {
+        self.tpm.SC().modify(|w| {
+            w.set_CMOD(0);
+            // Writing one would acknowledge a pending overflow.
+            w.set_TOF(false);
+        });
     }
 }

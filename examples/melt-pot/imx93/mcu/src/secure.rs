@@ -41,7 +41,7 @@ core::arch::global_asm!(include_str!("secure.s"), options(raw));
 type Op = [u32; 3];
 
 /// Extra grants for the P2.5 DMA check (`Consortium.dma.toml`, see `build.rs`).
-const DMA_CHECK_OPS: usize = if cfg!(dma_check) { 3 } else { 0 };
+const DMA_CHECK_OPS: usize = if cfg!(dma_check) { 4 } else { 0 };
 
 /// Ordered register writes the secure stage applies; ends at address 0.
 #[unsafe(no_mangle)]
@@ -69,13 +69,15 @@ static S_OPS: [Op; 27 + DMA_CHECK_OPS] = [
     // user code gets the CCM. The generated stage opens the gates itself and
     // keeps CCM secure-only.
     [0x5428_0460, 0x0080_0000, 0x0080_0000], // block 69, CCM (0x4445_0000)
-    // P2.5 DMA check only: eDMA3 (0x4400_0000) and TPM1 (0x4431_0000).
+    // DMA build only: eDMA3 (0x4400_0000), TPM1 (0x4431_0000) and LPI2C2.
     #[cfg(dma_check)] // block 0, eDMA3 management page
     [0x5428_0440, 0x0000_0008, 0x0000_0008],
     #[cfg(dma_check)] // blocks 24-25, eDMA3 channel 23/24 TCDs (0x4418_0000, 0x4419_0000)
     [0x5428_044C, 0x0000_0088, 0x0000_0088],
     #[cfg(dma_check)] // block 49, TPM1
     [0x5428_0458, 0x0000_0080, 0x0000_0080],
+    #[cfg(dma_check)] // block 53, LPI2C2 (0x4435_0000), for the P2.6 I2C check
+    [0x5428_0458, 0x0080_0000, 0x0080_0000],
     // OCRAM (TRDC_N MBC3, word 0 of both mem0 and mem1, blocks 0-7 of 16 KiB:
     // the IPC window and the debug ring; the CM33's accesses are checked in mem1)
     // is granted by `secure.s` itself as its last step, so its breadcrumbs in the

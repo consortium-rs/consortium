@@ -27,24 +27,23 @@
 //!
 //! # Interrupts
 //!
-//! This crate installs no `#[interrupt]` handlers, per the repository-wide
-//! convention: the crate exports the entry point, the application decides which
-//! vector reaches it. The chip HAL's `on_interrupt` is parameterized by the
-//! peripheral singleton, so the application writes:
+//! This crate installs no `#[interrupt]` handlers. The application binds the
+//! instance's line to the chip HAL's `can::InterruptHandler` with that HAL's
+//! `bind_interrupts!` and passes the binding to `Can::new`, which enables the
+//! line; each chip module's `split` only accepts the resulting async driver:
 //!
 //! ```ignore
-//! use consortium_hal_stm32mp2::peripherals;
-//! use consortium_ipc_transport_fdcan_embedded::stm32mp2::on_interrupt;
+//! use consortium_hal_stm32mp2::{bind_interrupts, peripherals};
+//! use consortium_ipc_transport_fdcan_embedded::stm32mp2::InterruptHandler;
 //!
-//! #[interrupt]
-//! fn FDCAN1_IT0() {
-//!     on_interrupt::<peripherals::FDCAN1>();
-//! }
+//! bind_interrupts!(struct Irqs {
+//!     FDCAN1_IT0 => InterruptHandler<peripherals::FDCAN1>;
+//! });
 //! ```
 //!
-//! The driver enables interrupt line 0 on STM32MP2 (`FDCANx_IT0`); i.MX9 raises
-//! one line per instance. Without that handler the async paths never wake — the
-//! blocking `embedded_can::nb::Can` paths still work.
+//! STM32MP2 routes every source to interrupt line 0 (`FDCANx_IT0`); i.MX9 binds
+//! each instance's `CANn` line. The blocking `embedded_can::nb::Can` paths need
+//! no binding, but the transport needs the async halves.
 //!
 //! # Bring-up
 //!

@@ -2,7 +2,4 @@
 # `src/consortium.gen.rs` modules are committed.
 **/target/
 **/dist/
-**/dist-bringup/
-**/dist-dma/
-**/dist-hmi/
-**/dist-tee/
+**/dist-*/

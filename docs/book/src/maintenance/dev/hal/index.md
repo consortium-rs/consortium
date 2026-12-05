@@ -21,7 +21,7 @@ and between the two chip families — stays predictable.
 
 - **Construction consumes a peripheral singleton.** `<hal>::init()` hands out the chip's
   singletons once as a `Peripherals` struct, and a driver's `new` constructor takes the
-  one it drives (`I2c::new(p.LPI2C1, …)`). The singleton type carries the instance's
+  one it drives (`I2c::new_blocking(p.LPI2C1, …)`). The singleton type carries the instance's
   register base, NVIC line, and — through the sealed `Instance::state()` — the
   per-instance interrupt bookkeeping (an `embassy_sync::waitqueue::AtomicWaker` and any
   flags), so no constructor takes an address or a `static` and none is `unsafe`. The one
@@ -31,18 +31,26 @@ and between the two chip families — stays predictable.
 - **The blocking path needs no interrupts.** Every driver implements the relevant
   `embedded-hal` (or `embedded-can`) blocking trait, and those methods work purely by
   polling hardware registers. This is the simplest way to bring a peripheral up. Each
-  poll loop is bounded by a `consortium_hal::timeout::Timeout` poll budget (set with the
-  driver's `set_timeout`), so a stuck bus surfaces as `Error::Timeout` instead of a hang.
+  poll loop is bounded by a `consortium_hal::timeout::Timeout` poll budget (the
+  driver's `Config::timeout` or `set_timeout`), so a stuck bus surfaces as `Error::Timeout` instead of a hang.
 - **The async path is opt-in and IRQ-driven.** The same drivers implement the
-  `embedded-hal-async` traits. Async methods park on the driver's waker and expect the
-  peripheral's interrupt to be forwarded to the module's `on_interrupt::<T>()`, keyed by
-  the same singleton type the driver consumed (`can::on_interrupt::<peripherals::CAN1>()`
-  and so on), which wakes the pending future.
+  `embedded-hal-async` traits. Every driver with an async path (ADC, CAN, DMA, I2C, I3C,
+  LPTIM/LPTMR, SPI, UART) has an async constructor, `new`, that takes a
+  `bind_interrupts!` struct routing the instance's line to the module's
+  `InterruptHandler<T>`, enables the line, and gives a `Driver<'d, Async>`;
+  `new_blocking` gives a `Driver<'d, Blocking>` without the async methods. Neither
+  needs a type annotation, but a signature that names the driver spells its mode. GPIO
+  edge interrupts are not wired yet (P3.2), so GPIO keeps its `on_interrupt::<T>()`.
 - **The application owns the vector table.** Per the workspace convention shared with the
-  doorbell crates, no HAL crate installs `#[interrupt]` handlers. Firmware enables the
-  peripheral's interrupt line and, from its own ISR, calls the driver's `on_interrupt`.
-  Enable the chip HAL's `rt` feature to pull in the PAC vector table and the
-  `#[interrupt]` attribute macro for that application code.
+  doorbell crates, no HAL crate installs interrupt handlers. The application's
+  `bind_interrupts!` defines each vector it binds, and the async constructor enables
+  the line. Enable the chip HAL's `rt` feature to pull in the PAC vector table those
+  vectors land in.
+- **Drivers can be rebuilt.** Constructors take `Peri<'d, T>`, so
+  `p.LPI2C1.reborrow()` builds a driver that gives the singleton back when dropped.
+  `Drop` disables the block and the line the constructor enabled, a dropped timer stops
+  its counter, and CAN, I2C, I3C, SPI and UART implement
+  `embassy_embedded_hal::SetConfig` for the shared-bus helpers.
 
 The sections below introduce the two bus drivers that most benefit from a conceptual
 overview. GPIO, I2C, UART, DMA, and the Embassy time driver follow the same construction
@@ -52,8 +60,10 @@ and blocking/async split.
 
 The CAN drivers present a classic (non-FD) 2.0A/2.0B controller through the
 `embedded-can` traits: blocking transfers via `embedded_can::nb::Can`, and async
-`Can::transmit` / `Can::receive` once the instance's interrupt reaches
-`can::on_interrupt::<T>()`. Both drivers deliberately implement a minimal, fixed mailbox
+`Can::transmit` / `Can::receive` on a `Can<'d, Async>`, whose constructor takes the
+binding for `can::InterruptHandler<T>` (i.MX `CANn`, STM32MP2 `FDCANn_IT0`). The bit rate
+must be reachable with the fixed 16-quantum bit time, or the constructor returns
+`ConfigError::BitrateOutOfRange`; `SetConfig` changes it on an unsplit driver. Both drivers deliberately implement a minimal, fixed mailbox
 layout as a first cut; FD frames, extra mailboxes, and hardware acceptance filtering are
 left as room to grow, and the receive filter accepts every identifier.
 
@@ -61,17 +71,17 @@ left as room to grow, and the receive filter accepts every identifier.
 receives concurrently — `consortium-ipc-transport-fdcan` is the motivating caller. The
 halves drive disjoint registers and storage and park on separate wakers in the shared
 per-instance state; a single waker would let whichever half registered last clobber the other's
-registration and strand it.
+registration and strand it. The last half dropped disables the controller and its line.
 
 The two families differ in how message storage is arranged, reflecting the underlying IP:
 
-- **i.MX 9x (FlexCAN).** `Can::new` takes the `CANn` singleton, its clock, and a
-  `Config`.
+- **i.MX 9x (FlexCAN).** `Can::new` takes the `CANn` singleton, the binding, its
+  clock, and a `Config`.
   The driver uses a fixed two-mailbox layout: message buffer 0 transmits and message
   buffer 1 receives every frame. With only one receive mailbox, a frame arriving before
   the previous one is read is reported as `Error::Overrun` and lost, so a burst needs a
   task already parked in `receive`. FlexCAN's RX FIFO would remove the constraint.
-- **STM32MP2 (FDCAN / Bosch M_CAN).** The `unsafe` `Can::new` additionally takes the
+- **STM32MP2 (FDCAN / Bosch M_CAN).** The `unsafe` constructors additionally take the
   shared CAN message-RAM base and this instance's byte offset within it.
   The SoC gives all FDCAN instances one shared `CAN_SRAM` window, so the caller
   partitions that window by handing each instance a distinct message-RAM offset, leaving
@@ -79,14 +89,15 @@ The two families differ in how message storage is arranged, reflecting the under
   eight-element receive FIFO 0 followed by a single dedicated transmit buffer, using
   8-byte classic elements. The FIFO is deep enough that a back-to-back burst — what a
   segmenting transport emits for one large message — survives a receiver that is not
-  already parked. The async path enables interrupt line 0 (`FDCANx_IT0`).
+  already parked. Every source is routed to interrupt line 0 (`FDCANx_IT0`).
 
 ## SPI
 
 The SPI drivers are byte-oriented, full-duplex masters exposed through the
 `embedded-hal` `SpiBus` trait (blocking) and its `embedded-hal-async` counterpart (async,
-once the instance's interrupt reaches `spi::on_interrupt::<T>()`). `Spi::new` takes the
-instance's singleton, its kernel clock, and a `Config`. Frames are eight bits, and chip-select handling
+on an `Spi<'d, Async>`). `Spi::new_blocking` takes the instance's singleton, its kernel
+clock, and a `Config`; `Spi::new` also takes the `bind_interrupts!` struct that routes
+the instance's line to `spi::InterruptHandler<T>`. Frames are eight bits, and chip-select handling
 reflects each IP's model:
 
 - **i.MX 9x (LPSPI).** The driver drives one hardware chip-select (`PCS`) and holds it
@@ -105,11 +116,12 @@ but the interrupt-and-polling path is the default and only path today.
 
 ## I3C
 
-Both chip HALs expose controller-mode I3C through their `i3c` feature. The common public
+Both chip HALs expose controller-mode I3C through their `i3c` module. The common public
 shape supports I3C SDR and legacy-I2C private transfers, repeated-start transactions,
-broadcast CCCs, RSTDAA, and ENTDAA. Blocking operations poll the peripheral; async
-operations require the application to forward the selected I3C interrupt to
-`i3c::on_interrupt::<T>()`.
+broadcast CCCs, RSTDAA, and ENTDAA. `I3c::new_blocking(peri, clock_hz, Config)` gives
+the polling operations; `I3c::new` also takes the binding for `i3c::InterruptHandler<T>`
+on the instance's `irq` line and adds the async ones. `Config` holds the three bus rates
+and the poll `timeout`, and `SetConfig` changes them on a live driver.
 
 The NXP implementation follows Embassy MCXA's controller engine, which uses the same NXP
 I3C IP as i.MX 9. The STM32MP2 implementation follows the STM32CubeMP2 LL/HAL controller

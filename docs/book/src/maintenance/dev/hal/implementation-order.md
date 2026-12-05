@@ -95,6 +95,14 @@ boards.
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
+   _Plan (2026-12-03):_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
+   _Status (2026-12-05):_ implemented in both HALs: every driver with an async path takes
+   a binding, every constructor takes `Peri<'d, T>`, and the melt-pot checks bind
+   through `bind_interrupts!`. The hardware run passed on MP25 and i.MX 93: an async
+   I2C driver from the generated `Irqs`, and a reborrow round trip with `set_config`
+   ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). On i.MX 95 the DMA check passed through `bind_interrupts!`,
+   but the System Manager does not grant the M7 LPI2C1, so the I2C check moves to
+   step 11. A re-run without it passed the IRQSTEER check through `bind_interrupts!`.
 5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
    after step 4. _1–2 days._
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
@@ -134,6 +142,10 @@ controller core.
    nothing and has no secure stage, so it builds the shared parts on the family with
    the fewest unknowns.
    - P2.2 RCC gating in generated `init()`; P2.3 live `frequency()` from flexgen.
+   - The time driver's TIM2 rate from P2.3 instead of `bringup`'s fixed 64 MHz. On the
+     DK, Embassy time ran about 3× fast on Dec 5
+     ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
+     and the TIM3 checks assume the same 64 MHz, so they could not see it.
    - P2.4 controller-core lowering: `assign_pins!` in `init()`.
    - **P6.2:** the RIF renderer (OP-TEE device-tree fragments for RIFSC, per-pin GPIO,
      RCC resources, HPDMA channels and RISAF/RISAB regions), plus the CID check at
@@ -155,6 +167,11 @@ controller core.
     - **P6.4:** the System Manager `.cfg` emitter, from the record step 8 built.
     - The first SCMI hardware run, which also checks that the board's SM configuration
       gives the M7 rights to its clocks.
+    - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
+      `Irqs` and a reborrow round trip, as on MP25 and i.MX 93. On Dec 5 the FRDM's
+      RPMsg configuration faulted the M7's first LPI2C1 access
+      ([Dec 5 log](../../log/dec-5-typed-interrupts.md#imx-95-lpi2c1-is-not-the-m7s)), so it
+      needs a bus the emitted configuration grants.
 
 ### Stage D: Cross-cutting runtime (about 2 weeks, then by demand)
 

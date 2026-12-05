@@ -17,21 +17,11 @@ rust-version.workspace = true
 # but it cannot conjure `defmt::Format` impls those crates gate on their own
 # feature. A default here would enable the backend for every member of a
 # workspace build and demand those impls everywhere. Firmware opts in.
-default = [
-  "adc",
-  "can",
-  "dma",
-  "gpio",
-  "i2c",
-  "i3c",
-  "lptim",
-  "spi",
-  "stm32mp25x",
-  "time-driver-gp-tim",
-  "timer",
-  "uart",
-  "watchdog",
-]
+#
+# Every driver module is always compiled, as in Embassy: a binary pays only for
+# the drivers it constructs, and which core owns a peripheral is settled by the
+# manifest and the singletons, not by what was compiled in.
+default = ["stm32mp25x", "time-driver-gp-tim"]
 # Chip selection — forwarded to the PAC. Choose exactly one. STM32MP23 and
 # STM32MP25 share one interrupt/peripheral layout, so both map to the PAC's
 # `stm32mp257` chip. Dependents that select a different chip must set
@@ -40,39 +30,37 @@ stm32mp21x = ["consortium-pac-stm32mp2/stm32mp21"]
 stm32mp23x = ["consortium-pac-stm32mp2/stm32mp257"]
 stm32mp25x = ["consortium-pac-stm32mp2/stm32mp257"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
-rt   = ["consortium-pac-stm32mp2/rt"]
-adc  = []
-can  = ["dep:embassy-sync", "dep:embedded-can", "dep:nb"]
-dma  = ["dep:embassy-sync"]
-gpio = ["dep:embassy-sync", "dep:embedded-hal"]
-i2c  = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
-i3c  = ["dep:embassy-sync"]
-# Compatibility alias for the former top-level PWM feature.
-pwm                = ["timer"]
-spi                = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
-timer              = ["dep:embedded-hal"]
-lptim              = ["dep:embassy-sync", "timer"]
-time-driver-gp-tim = ["dep:embassy-sync", "dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
-uart               = ["dep:embassy-sync", "dep:embedded-hal-nb", "dep:embedded-io", "dep:embedded-io-async"]
-defmt              = ["consortium-log/defmt", "dep:defmt"]
-watchdog           = []
+rt    = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
+defmt = ["consortium-log?/defmt", "dep:defmt"]
+# The general-purpose-timer Embassy time driver. Opt-in because it installs the
+# global `embassy-time-driver` implementation, of which a binary may have one.
+time-driver-gp-tim = [
+  "dep:consortium-log",
+  "dep:embassy-time-driver",
+  "dep:embassy-time-queue-utils",
+]
 
 [dependencies]
-consortium-hal           = { path = "../consortium-hal", version = "0.6.0" }
-consortium-pac-stm32mp2  = { default-features = false, path = "../consortium-pac-stm32mp2", version = "0.6.0" }
-consortium-log           = { path = "../consortium-log", version = "0.6.0" }
+consortium-hal          = { path = "../consortium-hal", version = "0.6.0" }
+consortium-pac-stm32mp2 = { default-features = false, path = "../consortium-pac-stm32mp2", version = "0.6.0" }
+consortium-log          = { optional = true, path = "../consortium-log", version = "0.6.0" }
+# Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
+# re-export would also bring its `interrupt` type alias, which `mod interrupt`
+# replaces.
+cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
+embassy-embedded-hal     = { default-features = false, version = "0.6.0" }
 embassy-hal-internal     = { version = "0.5.0" }
-embassy-sync             = { optional = true, version = "0.8.0" }
+embassy-sync             = { version = "0.8.0" }
 embassy-time-driver      = { optional = true, version = "0.2.2" }
 embassy-time-queue-utils = { optional = true, version = "0.3.2" }
-embedded-can             = { optional = true, version = "0.4.1" }
-embedded-hal             = { optional = true, version = "1.0.0" }
-embedded-hal-async       = { optional = true, version = "1.0.0" }
-embedded-hal-nb          = { optional = true, version = "1.0.0" }
-nb                       = { optional = true, version = "1.1.0" }
-embedded-io              = { optional = true, version = "0.7" }
-embedded-io-async        = { optional = true, version = "0.7" }
+embedded-can             = { version = "0.4.1" }
+embedded-hal             = { version = "1.0.0" }
+embedded-hal-async       = { version = "1.0.0" }
+embedded-hal-nb          = { version = "1.0.0" }
+nb                       = { version = "1.1.0" }
+embedded-io              = { version = "0.7" }
+embedded-io-async        = { version = "0.7" }
 defmt                    = { optional = true, version = "1" }
 
 [dev-dependencies]

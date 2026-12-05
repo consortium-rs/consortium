@@ -13,7 +13,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let mut channel = DmaChannel::new(p.DMA4_CH3);
+//! let mut channel = DmaChannel::new(p.DMA4_CH3, Irqs);
 //! let transfer = pwm.write_dma(Ch0, &mut channel, &values);
 //! ```
 //!
@@ -27,6 +27,7 @@
 //! whose request `n` is wired to channel `n`. A channel of the wrong controller
 //! therefore does not satisfy the trait.
 
+use core::cell::Cell;
 use core::future::{Future, poll_fn};
 use core::marker::PhantomData;
 use core::pin::Pin;
@@ -36,9 +37,13 @@ use core::task::{Context, Poll};
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 
+use crate::hal::line::Line;
+use crate::hal::mode::{Async, Blocking};
 use crate::hal::timeout::Timeout;
+use crate::interrupt::typelevel::{Binding, Handler, Interrupt, InterruptSignal};
 
 const CH_CSR_ERQ: u32 = 1 << 0;
+const CH_CSR_EEI: u32 = 1 << 2;
 const CH_CSR_DONE: u32 = 1 << 30;
 const CH_CSR_ACTIVE: u32 = 1 << 31;
 const CH_ES_ERR: u32 = 1 << 31;
@@ -143,6 +148,7 @@ pub enum RingError {
 /// One `static` per channel singleton is created by `impl_dma_channel` and
 /// reached through the instance type, so callers never supply or name it.
 pub struct DmaState {
+    active: critical_section::Mutex<Cell<Option<ActiveChannel>>>,
     ch: AtomicPtr<()>,
     layout: AtomicU8,
     mode: AtomicU8,
@@ -155,6 +161,7 @@ impl DmaState {
     /// Create empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            active: critical_section::Mutex::new(Cell::new(None)),
             ch: AtomicPtr::new(core::ptr::null_mut()),
             layout: AtomicU8::new(LAYOUT_DMA3),
             mode: AtomicU8::new(MODE_IDLE),
@@ -164,27 +171,154 @@ impl DmaState {
         }
     }
 
-    /// Clear a channel interrupt, account for circular progress, and wake.
-    pub fn on_interrupt(&self) {
+    fn channel(&self) -> Option<RawChannel> {
         let ptr = self.ch.load(Ordering::Acquire);
-        if ptr.is_null() {
-            return;
-        }
-        let ch = RawChannel {
+        (!ptr.is_null()).then(|| RawChannel {
             ptr: ptr.cast(),
-            layout: self.layout.load(Ordering::Acquire),
+            layout: self.layout.load(Ordering::Relaxed),
+        })
+    }
+
+    fn on_interrupt(&self) {
+        let mode = self.mode.load(Ordering::Acquire);
+        let Some(ch) = self.channel().filter(|_| mode != MODE_IDLE) else {
+            return;
         };
-        let es = ch.read32(0x04);
-        if es & CH_ES_ERR != 0 {
-            self.error_status.store(es, Ordering::Release);
-        }
         if ch.read32(0x08) & CH_INT_INT != 0 {
             ch.write32(0x08, CH_INT_INT);
-            if self.mode.load(Ordering::Acquire) == MODE_CIRCULAR {
+            if mode == MODE_CIRCULAR {
                 self.half_irqs.fetch_add(1, Ordering::AcqRel);
             }
             self.waker.wake();
         }
+    }
+
+    fn on_error(&self) {
+        let Some(ch) = self.channel() else { return };
+        if ch.read32(0x00) & CH_CSR_EEI == 0 {
+            return;
+        }
+        let es = ch.read32(0x04);
+        if es & CH_ES_ERR != 0 {
+            self.error_status.store(es, Ordering::Release);
+            ch.write32(0x04, CH_ES_ERR);
+            self.waker.wake();
+        }
+    }
+
+    unsafe fn attach(&'static self, controller: usize, completion: Line, error: Option<Line>) {
+        critical_section::with(|cs| {
+            for line in self
+                .track(cs, controller, completion, error)
+                .into_iter()
+                .flatten()
+            {
+                // SAFETY: attach requires a binding for each source.
+                unsafe { crate::interrupt::enable_line(line) };
+            }
+        });
+    }
+
+    fn track(
+        &'static self,
+        cs: critical_section::CriticalSection<'_>,
+        controller: usize,
+        completion: Line,
+        error: Option<Line>,
+    ) -> [Option<Line>; 2] {
+        let head = ACTIVE.borrow(cs);
+        let enable = unused_lines(cs, completion, error);
+        self.active.borrow(cs).set(Some(ActiveChannel {
+            controller,
+            completion,
+            error,
+            next: head.get(),
+        }));
+        head.set(Some(self));
+        enable
+    }
+
+    fn detach(&'static self) {
+        critical_section::with(|cs| {
+            for line in self.untrack(cs).into_iter().flatten() {
+                crate::interrupt::disable_line(line);
+            }
+        });
+    }
+
+    fn untrack(&'static self, cs: critical_section::CriticalSection<'_>) -> [Option<Line>; 2] {
+        let Some(active) = self.active.borrow(cs).take() else {
+            return [None; 2];
+        };
+        let head = ACTIVE.borrow(cs);
+        if head.get().is_some_and(|state| core::ptr::eq(state, self)) {
+            head.set(active.next);
+        } else {
+            let (previous, mut channel) = channels(cs)
+                .find(|(_, channel)| channel.next.is_some_and(|state| core::ptr::eq(state, self)))
+                .expect("registered DMA channel");
+            channel.next = active.next;
+            previous.active.borrow(cs).set(Some(channel));
+        }
+        unused_lines(cs, active.completion, active.error)
+    }
+}
+
+fn unused_lines(
+    cs: critical_section::CriticalSection<'_>,
+    completion: Line,
+    error: Option<Line>,
+) -> [Option<Line>; 2] {
+    [Some(completion), error]
+        .map(|line| line.filter(|&line| !channels(cs).any(|(_, channel)| channel.uses(line))))
+}
+
+// Only claimed async channels are listed. A controller handler therefore reads MMIO
+// only for channels this core owns, even when channel pages are protected by TRDC.
+static ACTIVE: critical_section::Mutex<Cell<Option<&'static DmaState>>> =
+    critical_section::Mutex::new(Cell::new(None));
+
+#[derive(Clone, Copy)]
+struct ActiveChannel {
+    controller: usize,
+    completion: Line,
+    error: Option<Line>,
+    next: Option<&'static DmaState>,
+}
+
+impl ActiveChannel {
+    fn uses(self, line: Line) -> bool {
+        self.completion == line || self.error == Some(line)
+    }
+}
+
+fn channels(
+    cs: critical_section::CriticalSection<'_>,
+) -> impl Iterator<Item = (&'static DmaState, ActiveChannel)> + '_ {
+    let entry = move |state: &'static DmaState| Some((state, state.active.borrow(cs).get()?));
+    core::iter::successors(
+        ACTIVE.borrow(cs).get().and_then(entry),
+        move |(_, channel)| channel.next.and_then(entry),
+    )
+}
+
+/// Shared error handler for the eDMA controller at management-page address `BASE`.
+///
+/// Refer to it as `<Channel as Instance>::ErrorHandler` in a binding. Install
+/// it once per controller, alongside any other handlers sharing its CPU vector.
+pub struct ErrorInterruptHandler<const BASE: usize>;
+
+// Async construction requires this handler bound to the generated
+// controller error signal. The handler only visits active channels of BASE.
+impl<I: Interrupt, const BASE: usize> Handler<I> for ErrorInterruptHandler<BASE> {
+    unsafe fn on_interrupt() {
+        critical_section::with(|cs| {
+            for (state, channel) in channels(cs) {
+                if channel.controller == BASE && channel.error.is_some() {
+                    state.on_error();
+                }
+            }
+        });
     }
 }
 
@@ -219,6 +353,9 @@ pub(crate) trait SealedInstance {
 /// database.
 #[allow(private_bounds)]
 pub trait Instance: SealedInstance + PeripheralType {
+    /// Shared error handler for the controller this channel belongs to.
+    type ErrorHandler;
+
     /// Controller class, which selects the TCD layout and mux scheme.
     const CONTROLLER: DmaController;
     /// Zero-based channel index within the controller.
@@ -231,6 +368,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_dma_channel {
     ($instance:ident, $management:expr, $controller:ident, $channel:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, dma, $instance, $lines);
+
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -247,6 +386,7 @@ macro_rules! impl_dma_channel {
         }
 
         impl crate::dma::Instance for crate::peripherals::$instance {
+            type ErrorHandler = crate::dma::ErrorInterruptHandler<{ $management }>;
             const CONTROLLER: crate::dma::DmaController = crate::dma::DmaController::$controller;
             const CHANNEL: usize = $channel;
             const LINES: crate::dma::Lines = ::consortium_hal::lines_value!(crate::dma::Lines $lines);
@@ -332,73 +472,122 @@ pub(crate) use dma_trait_impl;
 
 /// Exclusive handle to one eDMA channel that remembers which singleton it is.
 ///
-/// Drivers take `&mut DmaChannel<D>` with a request bound on `D`, such as
+/// Drivers take `&mut DmaChannel<'_, D, Async>` with a request bound on `D`, such as
 /// `D: uart::TxDma<T>`, so passing a channel that cannot serve the request
 /// fails to compile. Every [`AnyDmaChannel`] method is reachable through
 /// `Deref`, including the raw `unsafe` peripheral transfers.
-pub struct DmaChannel<D> {
-    inner: AnyDmaChannel,
+pub struct DmaChannel<'d, D, M> {
+    inner: AnyDmaChannel<'d, M>,
     _channel: PhantomData<D>,
 }
 
-impl<D: Instance> DmaChannel<D> {
-    /// Claim an eDMA channel from its peripheral singleton.
+impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
+    /// Claim a channel for polling transfers.
     ///
-    /// The platform must leave the controller clocked and RIF/TRDC-configured.
-    /// Route the channel's IRQ to [`on_interrupt::<D>`](on_interrupt).
-    pub fn new(peri: Peri<'static, D>) -> Self {
-        Self {
-            inner: AnyDmaChannel::new(peri),
-            _channel: PhantomData,
-        }
+    /// A polling transfer has no `Future` implementation.
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_imx9::dma::DmaChannel;
+    /// use consortium_hal_imx9::{Peri, peripherals::DMA3_CH0};
+    ///
+    /// async fn copy(peri: Peri<'_, DMA3_CH0>, src: &[u8], dst: &mut [u8]) {
+    ///     let mut channel = DmaChannel::new_blocking(peri);
+    ///     channel.mem_to_mem(src, dst).await.unwrap();
+    /// }
+    /// ```
+    pub fn new_blocking(peri: Peri<'d, D>) -> Self {
+        Self::from_inner(AnyDmaChannel::new_blocking(peri))
     }
 }
 
-impl<D> DmaChannel<D> {
-    /// Wrap an untyped channel as singleton `D`'s, for tests that build the
-    /// channel over a plain array.
-    #[cfg(test)]
-    pub(crate) fn assume(inner: AnyDmaChannel) -> Self {
+impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
+    /// Claim a channel for interrupt-driven transfers, with controller error delivery.
+    pub fn new<E>(
+        peri: Peri<'d, D>,
+        irqs: impl Binding<<D as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<D>>
+        + Binding<E, D::ErrorHandler>,
+    ) -> Self
+    where
+        E: Interrupt,
+        D: InterruptSignal<signal::error, Interrupt = E>,
+        D::ErrorHandler: Handler<E>,
+    {
+        Self::from_inner(AnyDmaChannel::new(peri, irqs))
+    }
+
+    /// Claim a channel whose completion is interrupt-driven and whose errors
+    /// are polled cooperatively. Use this when the core has no controller
+    /// error line, as for EDMA5_3 on i.MX 95.
+    ///
+    /// With no error line, a pending transfer's future re-wakes itself on
+    /// every poll so it can check the error status, so the executor never
+    /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
+    /// controller has an error line.
+    pub fn new_with_polled_errors(
+        peri: Peri<'d, D>,
+        irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
+    ) -> Self {
+        Self::from_inner(AnyDmaChannel::new_with_polled_errors(peri, irqs))
+    }
+}
+
+impl<'d, D, M> DmaChannel<'d, D, M> {
+    fn from_inner(inner: AnyDmaChannel<'d, M>) -> Self {
         Self {
             inner,
             _channel: PhantomData,
         }
     }
 
+    /// Wrap an untyped channel for fake-register tests.
+    #[cfg(test)]
+    pub(crate) fn assume(inner: AnyDmaChannel<'d, M>) -> Self {
+        Self::from_inner(inner)
+    }
+
     /// Forget which singleton this channel is.
-    pub fn degrade(self) -> AnyDmaChannel {
+    pub fn degrade(self) -> AnyDmaChannel<'d, M> {
         self.inner
     }
 }
 
-impl<D> core::ops::Deref for DmaChannel<D> {
-    type Target = AnyDmaChannel;
+impl<'d, D, M> core::ops::Deref for DmaChannel<'d, D, M> {
+    type Target = AnyDmaChannel<'d, M>;
 
-    fn deref(&self) -> &AnyDmaChannel {
+    fn deref(&self) -> &Self::Target {
         &self.inner
     }
 }
 
-impl<D> core::ops::DerefMut for DmaChannel<D> {
-    fn deref_mut(&mut self) -> &mut AnyDmaChannel {
+impl<D, M> core::ops::DerefMut for DmaChannel<'_, D, M> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.inner
     }
 }
 
-/// Handle the eDMA interrupt of channel `T`.
-///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt();
+/// Interrupt handler for the channel's completion line.
+pub struct InterruptHandler<T>(PhantomData<T>);
+
+// Only the line generated for this channel can bind the handler.
+impl<T: Instance + InterruptSignal<signal::ch>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt();
+    }
 }
 
-/// Exclusive handle to one eDMA channel, of any singleton.
-pub struct AnyDmaChannel {
+/// Exclusive handle to a DMA channel with its singleton type erased.
+pub struct AnyDmaChannel<'d, M> {
+    channel: ChannelRegisters,
+    _lifetime: PhantomData<(&'d mut (), M)>,
+}
+
+struct ChannelRegisters {
     ch: RawChannel,
     channel: usize,
     controller: DmaController,
     mux: Option<*mut u32>,
+    interrupts: bool,
+    error_irq: bool,
     state: &'static DmaState,
 }
 
@@ -552,27 +741,102 @@ struct Tcd {
     erq: bool,
 }
 
-impl AnyDmaChannel {
-    /// Claim an eDMA channel from its peripheral singleton.
-    ///
-    /// The platform must leave the controller clocked and RIF/TRDC-configured.
-    /// Route the channel's IRQ to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // channel access safe; it is consumed here and never reissued.
-        let _ = peri;
-        // On i.MX 93 Linux closes the gate of every peripheral no kernel
-        // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
-        Self::claim(T::CONTROLLER, T::management(), T::CHANNEL, T::state())
+impl<'d> AnyDmaChannel<'d, Blocking> {
+    /// Claim a channel for polling without installing an interrupt binding.
+    pub fn new_blocking<T: Instance>(peri: Peri<'d, T>) -> Self {
+        Self::new_inner(peri)
+    }
+}
+
+impl<'d> AnyDmaChannel<'d, Async> {
+    /// Claim a channel with bindings for completion and controller errors.
+    pub fn new<T, E>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<<T as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<T>>
+        + Binding<E, T::ErrorHandler>,
+    ) -> Self
+    where
+        T: Instance + InterruptSignal<signal::ch> + InterruptSignal<signal::error, Interrupt = E>,
+        E: Interrupt,
+        T::ErrorHandler: Handler<E>,
+    {
+        Self::new_async(peri, T::LINES.error)
     }
 
+    /// Claim a channel with a completion binding and poll its errors.
+    ///
+    /// With no error line, a pending transfer's future re-wakes itself on
+    /// every poll so it can check the error status, so the executor never
+    /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
+    /// controller has an error line.
+    pub fn new_with_polled_errors<T: Instance + InterruptSignal<signal::ch>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+    ) -> Self {
+        Self::new_async(peri, None)
+    }
+
+    fn new_async<T: Instance + InterruptSignal<signal::ch>>(
+        peri: Peri<'d, T>,
+        error: Option<Line>,
+    ) -> Self {
+        let mut driver = Self::new_inner(peri);
+        driver.channel.interrupts = true;
+        driver.channel.error_irq = error.is_some();
+        driver.channel.publish();
+        // SAFETY: the caller proved the completion binding and, if present,
+        // the controller error binding. The channel is still halted.
+        unsafe {
+            driver
+                .channel
+                .state
+                .attach(T::management() as usize, T::LINE, error)
+        };
+        driver
+    }
+
+    #[cfg(test)]
+    pub(crate) fn claim(
+        controller: DmaController,
+        base: *mut (),
+        channel: usize,
+        state: &'static DmaState,
+    ) -> Self {
+        let mut channel = ChannelRegisters::claim(controller, base, channel, state);
+        channel.interrupts = true;
+        channel.error_irq = true;
+        channel.publish();
+        Self {
+            channel,
+            _lifetime: PhantomData,
+        }
+    }
+}
+
+impl<'d, M> AnyDmaChannel<'d, M> {
+    fn new_inner<T: Instance>(_peri: Peri<'d, T>) -> Self {
+        // Linux may have closed the gate of an unclaimed peripheral on i.MX 93.
+        crate::clock::ungate(T::LPCG);
+        let channel =
+            ChannelRegisters::claim(T::CONTROLLER, T::management(), T::CHANNEL, T::state());
+        channel.halt();
+        channel.state.detach();
+        channel
+            .state
+            .ch
+            .store(core::ptr::null_mut(), Ordering::Release);
+        Self {
+            channel,
+            _lifetime: PhantomData,
+        }
+    }
+}
+
+impl ChannelRegisters {
     /// Derive the channel page, TCD layout, and request mux from the
     /// controller's management page.
     ///
-    /// `pub(crate)` so tests, and drivers that stand an array in for a
-    /// controller, can build a channel without a singleton.
-    pub(crate) fn claim(
+    fn claim(
         controller: DmaController,
         base: *mut (),
         channel: usize,
@@ -594,20 +858,20 @@ impl AnyDmaChannel {
             DmaController::Dma4 => Some(ch.ptr.wrapping_add(0x14).cast()),
             DmaController::Dma5 => Some(management.wrapping_add(0x200 + channel * 4).cast()),
         };
-        state.layout.store(layout, Ordering::Release);
-        state.ch.store(ch.ptr.cast(), Ordering::Release);
         Self {
             ch,
             channel,
             controller,
             mux,
+            interrupts: false,
+            error_irq: false,
             state,
         }
     }
 
-    /// Controller class of this channel.
-    pub const fn controller(&self) -> DmaController {
-        self.controller
+    fn publish(&self) {
+        self.state.layout.store(self.ch.layout, Ordering::Relaxed);
+        self.state.ch.store(self.ch.ptr.cast(), Ordering::Release);
     }
 
     fn check_request(&self, request: DmaRequest) {
@@ -658,10 +922,26 @@ impl AnyDmaChannel {
         ch.write16(ch.biter_offset(), tcd.major_count);
         self.state.mode.store(mode, Ordering::Release);
         fence(Ordering::SeqCst);
-        ch.write16(ch.tcd_csr_offset(), tcd.csr);
+        ch.write32(0x00, self.error_enable());
+        let irq_mask = TCD_CSR_INTMAJOR | TCD_CSR_INTHALF;
+        ch.write16(
+            ch.tcd_csr_offset(),
+            if self.interrupts {
+                tcd.csr
+            } else {
+                tcd.csr & !irq_mask
+            },
+        );
         if tcd.erq {
-            ch.write32(0x00, CH_CSR_ERQ);
+            ch.write32(0x00, self.error_enable() | CH_CSR_ERQ);
         }
+    }
+}
+
+impl<M> AnyDmaChannel<'_, M> {
+    /// Controller class of this channel.
+    pub const fn controller(&self) -> DmaController {
+        self.channel.controller
     }
 
     /// Copy one equal-length typed block.
@@ -669,10 +949,10 @@ impl AnyDmaChannel {
         &'a mut self,
         src: &'a [W],
         dst: &'a mut [W],
-    ) -> Transfer<'a> {
+    ) -> Transfer<'a, M> {
         assert!(!src.is_empty() && src.len() == dst.len());
         let bytes = byte_len::<W>(src.len(), MAX_MEM_TRANSFER);
-        self.setup(
+        self.channel.setup(
             Tcd {
                 src: address(src.as_ptr()),
                 soff: size_of_word::<W>(),
@@ -688,7 +968,7 @@ impl AnyDmaChannel {
             },
             MODE_ONESHOT,
         );
-        Transfer::new(self)
+        Transfer::new(&mut self.channel)
     }
 
     /// Write a finite typed block to a peripheral register.
@@ -701,7 +981,7 @@ impl AnyDmaChannel {
         &'a mut self,
         src: &'a [W],
         dst: *mut W,
-    ) -> Transfer<'a> {
+    ) -> Transfer<'a, M> {
         // SAFETY: the caller owns request routing and validates the register.
         unsafe { self.write_peripheral_inner(src, dst) }
     }
@@ -717,8 +997,8 @@ impl AnyDmaChannel {
         src: &'a [W],
         dst: *mut W,
         request: DmaRequest,
-    ) -> Transfer<'a> {
-        self.check_request(request);
+    ) -> Transfer<'a, M> {
+        self.channel.check_request(request);
         // SAFETY: forwarded caller contract after request validation.
         unsafe { self.write_peripheral_inner(src, dst) }
     }
@@ -727,9 +1007,9 @@ impl AnyDmaChannel {
         &'a mut self,
         src: &'a [W],
         dst: *mut W,
-    ) -> Transfer<'a> {
+    ) -> Transfer<'a, M> {
         assert!(!src.is_empty() && src.len() <= MAX_PERIPHERAL_TRANSFER);
-        self.setup(
+        self.channel.setup(
             Tcd {
                 src: address(src.as_ptr()),
                 soff: size_of_word::<W>(),
@@ -745,7 +1025,7 @@ impl AnyDmaChannel {
             },
             MODE_ONESHOT,
         );
-        Transfer::new(self)
+        Transfer::new(&mut self.channel)
     }
 
     /// Read a finite typed peripheral stream into memory.
@@ -758,7 +1038,7 @@ impl AnyDmaChannel {
         &'a mut self,
         src: *const W,
         dst: &'a mut [W],
-    ) -> Transfer<'a> {
+    ) -> Transfer<'a, M> {
         // SAFETY: the caller owns request routing and validates the register.
         unsafe { self.read_peripheral_inner(src, dst) }
     }
@@ -774,8 +1054,8 @@ impl AnyDmaChannel {
         src: *const W,
         dst: &'a mut [W],
         request: DmaRequest,
-    ) -> Transfer<'a> {
-        self.check_request(request);
+    ) -> Transfer<'a, M> {
+        self.channel.check_request(request);
         // SAFETY: forwarded caller contract after request validation.
         unsafe { self.read_peripheral_inner(src, dst) }
     }
@@ -784,9 +1064,9 @@ impl AnyDmaChannel {
         &'a mut self,
         src: *const W,
         dst: &'a mut [W],
-    ) -> Transfer<'a> {
+    ) -> Transfer<'a, M> {
         assert!(!dst.is_empty() && dst.len() <= MAX_PERIPHERAL_TRANSFER);
-        self.setup(
+        self.channel.setup(
             Tcd {
                 src: address(src),
                 soff: 0,
@@ -802,9 +1082,11 @@ impl AnyDmaChannel {
             },
             MODE_ONESHOT,
         );
-        Transfer::new(self)
+        Transfer::new(&mut self.channel)
     }
+}
 
+impl AnyDmaChannel<'_, Async> {
     /// Construct a circular peripheral-to-memory ring.
     ///
     /// # Safety
@@ -816,10 +1098,10 @@ impl AnyDmaChannel {
         buffer: &'a mut [W],
         request: DmaRequest,
     ) -> ReadableRingBuffer<'a, W> {
-        self.check_request(request);
+        self.channel.check_request(request);
         validate_ring(buffer.len());
         ReadableRingBuffer {
-            channel: self,
+            channel: &mut self.channel,
             src,
             buffer,
             request,
@@ -839,10 +1121,10 @@ impl AnyDmaChannel {
         dst: *mut W,
         request: DmaRequest,
     ) -> WritableRingBuffer<'a, W> {
-        self.check_request(request);
+        self.channel.check_request(request);
         validate_ring(buffer.len());
         WritableRingBuffer {
-            channel: self,
+            channel: &mut self.channel,
             buffer,
             dst,
             request,
@@ -850,7 +1132,9 @@ impl AnyDmaChannel {
             started: false,
         }
     }
+}
 
+impl ChannelRegisters {
     fn start_circular<W: DmaWord>(
         &mut self,
         memory: *mut W,
@@ -913,8 +1197,21 @@ impl AnyDmaChannel {
         })
     }
 
+    fn register_waker(&self, cx: &Context<'_>) {
+        self.state.waker.register(cx.waker());
+        if !self.error_irq {
+            // Some cores receive completions but lack the controller error line.
+            cx.waker().wake_by_ref();
+        }
+    }
+
+    fn error_status(&self) -> u32 {
+        // Read MMIO first, in case the error ISR clears it concurrently.
+        self.ch.read32(0x04) | self.state.error_status.load(Ordering::Acquire)
+    }
+
     fn circular_error(&self) -> Option<RingError> {
-        let es = self.state.error_status.load(Ordering::Acquire);
+        let es = self.error_status();
         (es & CH_ES_ERR != 0).then_some(RingError::Dma(Error { raw_es: es }))
     }
 
@@ -928,16 +1225,31 @@ impl AnyDmaChannel {
     }
 
     fn pause(&self) {
-        self.ch.write32(0x00, 0);
+        self.ch.write32(0x00, self.error_enable());
         self.ch.wait_inactive();
     }
 
+    fn error_enable(&self) -> u32 {
+        if self.error_irq { CH_CSR_EEI } else { 0 }
+    }
+
     fn resume(&self) {
-        self.ch.write32(0x00, CH_CSR_ERQ);
+        self.ch.write32(0x00, CH_CSR_ERQ | self.error_enable());
     }
 
     fn is_running(&self) -> bool {
         self.ch.read32(0x00) & CH_CSR_ERQ != 0
+    }
+}
+
+impl<M> Drop for AnyDmaChannel<'_, M> {
+    fn drop(&mut self) {
+        self.channel.halt();
+        self.channel.state.detach();
+        self.channel
+            .state
+            .ch
+            .store(core::ptr::null_mut(), Ordering::Release);
     }
 }
 
@@ -948,18 +1260,16 @@ enum Direction {
 
 /// In-flight one-shot DMA transfer.
 #[must_use]
-pub struct Transfer<'a> {
-    ch: RawChannel,
-    state: &'static DmaState,
-    _channel: PhantomData<&'a mut AnyDmaChannel>,
+pub struct Transfer<'a, M> {
+    channel: &'a mut ChannelRegisters,
+    _mode: PhantomData<M>,
 }
 
-impl<'a> Transfer<'a> {
-    fn new(channel: &'a mut AnyDmaChannel) -> Self {
+impl<'a, M> Transfer<'a, M> {
+    fn new(channel: &'a mut ChannelRegisters) -> Self {
         Self {
-            ch: channel.ch,
-            state: channel.state,
-            _channel: PhantomData,
+            channel,
+            _mode: PhantomData,
         }
     }
 
@@ -967,11 +1277,11 @@ impl<'a> Transfer<'a> {
     /// in flight. Lets a peripheral driver wait on the channel and its own
     /// error flags together.
     pub fn status(&self) -> Option<Result<(), Error>> {
-        let es = self.ch.read32(0x04);
+        let es = self.channel.error_status();
         if es & CH_ES_ERR != 0 {
             return Some(Err(Error { raw_es: es }));
         }
-        (self.ch.read32(0x00) & CH_CSR_DONE != 0).then_some(Ok(()))
+        (self.channel.ch.read32(0x00) & CH_CSR_DONE != 0).then_some(Ok(()))
     }
 
     /// Busy-wait for completion.
@@ -984,32 +1294,27 @@ impl<'a> Transfer<'a> {
     }
 }
 
-impl Future for Transfer<'_> {
+impl Future for Transfer<'_, Async> {
     type Output = Result<(), Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         if let Some(result) = self.status() {
             return Poll::Ready(result);
         }
-        self.state.waker.register(cx.waker());
+        self.channel.register_waker(cx);
         self.status().map_or(Poll::Pending, Poll::Ready)
     }
 }
 
-impl Drop for Transfer<'_> {
+impl<M> Drop for Transfer<'_, M> {
     fn drop(&mut self) {
-        self.ch.write32(0x00, 0);
-        self.ch.wait_inactive();
-        self.ch.write32(0x00, CH_CSR_DONE);
-        self.ch.write32(0x08, CH_INT_INT);
-        self.ch.write32(0x04, CH_ES_ERR);
-        self.state.mode.store(MODE_IDLE, Ordering::Release);
+        self.channel.halt();
     }
 }
 
 /// Circular peripheral-to-memory consumer.
 pub struct ReadableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut AnyDmaChannel,
+    channel: &'a mut ChannelRegisters,
     src: *const W,
     buffer: &'a mut [W],
     request: DmaRequest,
@@ -1072,7 +1377,7 @@ impl<W: DmaWord> ReadableRingBuffer<'_, W> {
         let mut offset = 0;
         while offset < output.len() {
             let read = poll_fn(|cx| {
-                self.channel.state.waker.register(cx.waker());
+                self.channel.register_waker(cx);
                 match self.read(&mut output[offset..]) {
                     Ok((0, _)) => Poll::Pending,
                     result => Poll::Ready(result),
@@ -1131,7 +1436,7 @@ impl<W: DmaWord> Drop for ReadableRingBuffer<'_, W> {
 
 /// Circular memory-to-peripheral producer.
 pub struct WritableRingBuffer<'a, W: DmaWord> {
-    channel: &'a mut AnyDmaChannel,
+    channel: &'a mut ChannelRegisters,
     buffer: &'a mut [W],
     dst: *mut W,
     request: DmaRequest,
@@ -1215,7 +1520,7 @@ impl<W: DmaWord> WritableRingBuffer<'_, W> {
         let mut offset = 0;
         while offset < input.len() {
             let written = poll_fn(|cx| {
-                self.channel.state.waker.register(cx.waker());
+                self.channel.register_waker(cx);
                 match self.write(&input[offset..]) {
                     Ok((0, _)) => Poll::Pending,
                     result => Poll::Ready(result),
@@ -1306,10 +1611,49 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 mod tests {
     use super::*;
 
-    fn channel(registers: &mut [u32; 0x4010], state: &'static DmaState) -> AnyDmaChannel {
+    fn channel(
+        registers: &mut [u32; 0x4010],
+        state: &'static DmaState,
+    ) -> AnyDmaChannel<'static, Async> {
         // `registers` stands in for the eDMA3 management page; the `&mut` borrow
         // keeps it alive and unaliased for the returned channel's lifetime.
         AnyDmaChannel::claim(DmaController::Dma3, registers.as_mut_ptr().cast(), 0, state)
+    }
+
+    #[test]
+    fn shared_lines_stay_enabled_for_the_other_channel() {
+        static FIRST: DmaState = DmaState::new();
+        static SECOND: DmaState = DmaState::new();
+        let completion = Line::steered(128, 2, 226);
+        let error = Some(Line::steered(160, 2, 226));
+        critical_section::with(|cs| {
+            assert_eq!(
+                FIRST.track(cs, 1, completion, error),
+                [Some(completion), error]
+            );
+            assert_eq!(SECOND.track(cs, 1, completion, error), [None; 2]);
+            assert_eq!(FIRST.untrack(cs), [None; 2]);
+            assert_eq!(SECOND.untrack(cs), [Some(completion), error]);
+        });
+    }
+
+    #[test]
+    fn controller_errors_preserve_status_after_acknowledgment() {
+        static STATE: DmaState = DmaState::new();
+        let mut registers = [0u32; 0x4010];
+        let dma = channel(&mut registers, &STATE);
+        let ch = dma.channel.ch;
+        let status = CH_ES_ERR | 0x20;
+        ch.write32(0x04, status);
+        STATE.on_error();
+        assert_eq!(STATE.error_status.load(Ordering::Acquire), 0);
+
+        ch.write32(0x00, CH_CSR_EEI);
+        STATE.on_error();
+        assert_eq!(ch.read32(0x04), CH_ES_ERR);
+        // Model the write-one-to-clear effect on the fake register.
+        ch.write32(0x04, 0);
+        assert_eq!(dma.channel.error_status(), status);
     }
 
     #[test]

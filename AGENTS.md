@@ -213,12 +213,12 @@ pseudo-terminal pairs for tests, and a chip feature (`mimx93`/`mimx95`/`mimx952`
 that chip HAL's interrupt-buffered UART driver (`BufferedUart`, in `imx9`/`stm32mp2`
 submodules); with no chip feature it stays chip-agnostic over any `embedded-io-async`
 driver. The
-`BufferedUart` RX path is IRQ-buffered: the application forwards the UART interrupt into
-`BufferedUartState::on_interrupt`, which drains the FIFO into an
-`embassy_hal_internal::atomic_ring_buffer::RingBuffer` so no bytes are lost before the
-transport polls; TX stays direct interrupt-driven. Per repo convention the crate installs
-no `#[interrupt]` handlers. `consortium-runtime-mcu` re-exports the transport behind its
-`ipc-uart` feature.
+`BufferedUart` RX path is IRQ-buffered: the application binds the UART line to
+`uart::BufferedInterruptHandler<T>` with the HAL's `bind_interrupts!` macro and passes
+the binding to the constructor. The handler drains the FIFO into a ring between
+transport polls; TX stays direct interrupt-driven. Use `BufferedUart::new` with
+static storage or `BufferedUart::with_buffer` for a borrowed receive ring.
+`consortium-runtime-mcu` re-exports the transport behind its `ipc-uart` feature.
 
 ### FDCAN IPC
 
@@ -263,9 +263,10 @@ path stages each one on the stack. There is no `tx_buf_len`.
 
 `consortium-ipc-transport-fdcan-embedded` holds the chip glue. Because both the traits and
 the HAL halves are foreign to it, the orphan rule forces local newtypes: `imx9::CanBusTx`/
-`CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`. Per
-repo convention it installs no `#[interrupt]` handlers — forward the vector to the HAL's
-`on_interrupt::<T>()`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
+`CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`, which takes the HAL's
+`Can<'d, Async>`. It installs no `#[interrupt]` handlers: the application binds the line
+(i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler<T>` and passes
+the binding to `Can::new`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
 
 Both chip HALs' `Can` now split into `CanTx`/`CanRx` halves over separate wakers (a single
 `AtomicWaker` would let one half clobber the other's registration). STM32MP2 receives into
@@ -527,10 +528,13 @@ family.
 
 `consortium-hal-imx9` and `consortium-hal-stm32mp2` re-export the shared HAL and their
 PAC crates (with `default-features = false`), re-export `interrupts`/`Interrupt` and the
-`rt`-gated `#[interrupt]` macro, and expose feature-gated ADC, CAN, DMA, GPIO, I2C, I3C,
-PWM, SPI, timer, UART, and watchdog modules plus the Embassy time driver (all on by
-default alongside the default chip; STM32MP2 adds LPTIM, and hal-imx9 adds `irqsteer`,
-inert on i.MX 93). They also
+`rt`-gated `#[interrupt]` macro, and expose ADC, CAN, DMA, GPIO, I2C, I3C, PWM, SPI,
+timer, UART, and watchdog modules (STM32MP2 adds LPTIM; hal-imx9 adds `irqsteer` on
+i.MX 95/952). As in Embassy, driver modules have no features: every one is always
+compiled, and a binary pays only for what it constructs. Which core owns a peripheral is
+settled by the manifest and the singletons, so a feature per driver would isolate
+nothing. Only the Embassy time driver (`time-driver-lpit` / `time-driver-gp-tim`, on by
+default) is a feature, because it installs the global `embassy-time-driver`. They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
 (hal-stm32mp2, default `stm32mp25x`, where `stm32mp23x`/`stm32mp25x` both map to the PAC's
@@ -555,7 +559,7 @@ consumes the one it drives:
 
 ```rust
 let p = consortium_hal_imx9::init();
-let i2c = consortium_hal_imx9::i2c::I2c::new(p.LPI2C1, 24_000_000, 400_000);
+let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
 let heartbeat = consortium_hal_imx9::gpio::Gpio::new(p.GPIO2).pin(0);
 ```
 
@@ -573,8 +577,9 @@ macro, so the generated file is data only. `consortium_hal::peripherals!` is
 `.defmt.*` link section per marker overruns the Mach-O section limit on `defmt`-enabled
 macOS host builds) and minus the `no_mangle` once-guard (two chip HALs can land in one
 binary, as they do in the `consortium-cfg` UI tests). Per-instance interrupt state lives behind
-`Instance::state()`, so applications forward a vector with
-`<hal>::i2c::on_interrupt::<peripherals::LPI2C1>()` rather than naming a `static`. i.MX9
+`Instance::state()`, and a migrated driver's handler is reached only through a binding
+(`bind_interrupts!(struct Irqs { LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>; })`),
+not a `static` or a public `on_interrupt` function. i.MX9
 eDMA channels have no dump entry, so the generator synthesizes `<CONTROLLER>_CH<n>`
 singletons from the layout table in `dma.rs`; STM32MP2 dumps list channels directly.
 Re-run the generator (not hand edits) after changing a chip dump.
@@ -607,6 +612,44 @@ assumed to number alike.
 `consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
 generates IRQSTEER vectors.
 
+Typed bindings (P2.6) cover every driver with an async path, and passed on MP25 and
+i.MX 93 hardware on 2026-12-05; the i.MX 95 I2C check waits for stage C, because its
+System Manager does not grant the M7 LPI2C1. The plan is `docs/book/src/maintenance/dev/hal/typed-interrupts.md`. I2C, in both HALs, is the
+reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` one of
+`mode::{Blocking, Async}`, built by `new_blocking(peri, clock_hz, Config)` or
+`new(peri, Irqs, clock_hz, Config)` (both return `Result<_, ConfigError>`). The async
+constructor enables the line and keeps it in the driver, `Drop` disables the block and
+that line, `SetConfig` reprograms it, and the async API exists only on `Async`.
+`tests/interrupt_trybuild.rs` in each HAL covers the compile errors. `consortium-cfg`
+emits one `Irqs` struct per core for the manifest's I2C lines and only sets their
+priority. SPI (`Spi<'d, M>`), I3C (`I3c<'d, M>`, which takes `clock_hz` as an
+argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in both
+HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
+UART and CAN keep their line and half count in `State` because their halves split, and
+their handlers do nothing unless an async driver is live. DMA, ADC, LPTMR/LPTIM and the
+timer DMA paths are migrated too; only GPIO keeps a public `on_interrupt` (until P3.2).
+The mode parameter has no default on any driver: `new` is defined only on the `Async`
+type and `new_blocking` only on the `Blocking` one, so either infers its mode with no
+annotation, while a signature naming the type spells it (`DmaChannel<'_, D, Async>`).
+`consortium_hal::interrupt` holds the traits:
+`typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
+generated map declares one type per PAC line (`typelevel_interrupts!`). Each
+`impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the
+core takes the source on (a steered source's IRQSTEER output), and
+`impl_signals!` turns that into `InterruptSignal<module::signal::field>`, checked at
+compile time against the `Line`. `lines!` emits those `signal` markers. Each HAL's
+`bind_interrupts!` defines the vectors as `#[unsafe(no_mangle)] extern "C"` functions
+and accepts several handlers per line. `<hal>::interrupt::{enable_line, disable_line}`
+act on a `Line`. Under `rt` the HAL root re-exports `cortex_m_rt::interrupt` (the
+attribute only), since the `interrupt` name in the type namespace is now that module.
+
+GPIO, watchdogs, and the general-purpose timers take `Peri<'d, T>` through
+their existing `new` constructors. GPIO pins keep the port singleton's lifetime
+after the port handle goes out of scope. Timer mode wrappers and DMA rings carry
+the timer's lifetime through conversions. Dropping the timer stops its counter.
+STM32MP2's low-level `Timer::free` requires an owned singleton and hands off
+the raw PAC handle with the counter in its current state.
+
 ### Typed DMA Requests
 
 DMA requests are traits on channel singletons, as in Embassy. Each driver module
@@ -623,20 +666,29 @@ nor skips. The impls follow each controller's routing:
 - STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
   generated.
 
+Async DMA constructors take a typed completion binding. On i.MX, bind the
+controller error vector once to `<Channel as dma::Instance>::ErrorHandler`.
+It records and acknowledges errors for the controller's live async channels.
+A shared eDMA source stays enabled until the last channel using it drops.
+Use `new_with_polled_errors` for i.MX95 EDMA5_3, whose generated map exposes
+completion inputs but lacks an error source; its pending futures re-wake on every
+poll to check the error status, so the executor does not sleep while one is
+outstanding. HPDMA handles completion and errors on the channel vector. Circular
+streams need the interrupt handler to count buffer laps.
+
 A one-shot transfer arms only the completion and error interrupts, once, at setup. Its
 handler masks and wakes but leaves the flags for the future to clear, so a poll that
 re-enables a source (as the STM32MP2 HPDMA future once did with half-transfer) re-fires
 the vector on the still-set flag: MP25 took 20 entries for one transfer before the fix,
 one after (`HWCHK-IRQ dma`, December 2026).
 
-Drivers with DMA paths are generic over their instance (`Adc<T>`, `Pwm<T>`, `I2c<T>`,
-`Lptmr<T>`). Only the constructor bounds `T: Instance`. DMA methods take
-`&mut DmaChannel<D>` with a bound such as `D: TxDma<T>` and read `D::REQUEST`, so a
-channel that cannot serve the request is a compile error. A timer channel whose request
-depends on it is a marker value (`timer::Ch0`, `lptim::Ch1`). `DmaChannel<D>` wraps the
-untyped `AnyDmaChannel`, which keeps the raw `unsafe` transfers that take an explicit
-`DmaRequest`. `just pac-test` checks every generated impl against its signal row, and
-`tests/dma_trybuild.rs` in each HAL covers the compile errors.
+Drivers use `&mut DmaChannel<'_, D, Async>` with a bound such as `D: TxDma<T>` and read
+`D::REQUEST`. A timer channel whose request depends on it is a marker value
+(`timer::Ch0`, `lptim::Ch1`). The erased `AnyDmaChannel<'_, M>` keeps the raw
+`unsafe` transfers that take an explicit `DmaRequest`. Both handles keep the
+peripheral borrow until drop. `just pac-test` checks every generated impl
+against its signal row, and `tests/dma_trybuild.rs` in each HAL covers request
+mismatches.
 
 STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
@@ -872,7 +924,10 @@ carries no lifetime bookkeeping.
 Controller init still resets a configured CDBG ring, configures MPU/NVIC, enables CM7
 data cache for cached windows, and brings up the Embassy time driver (STM32MP2 TIM2 /
 i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
-`consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples.
+`consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
+`bringup` assumes TIM2 at 64 MHz; on the STM32MP257F-DK Embassy time runs about 3× fast
+(Dec 5, 2026), so treat MP25 durations as suspect until stage C takes the rate from
+flexgen.
 
 `consortium-runtime-spl` currently exposes small domain/peripheral/role traits for
 partitioning-oriented code.

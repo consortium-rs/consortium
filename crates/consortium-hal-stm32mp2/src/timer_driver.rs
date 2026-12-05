@@ -327,6 +327,8 @@ macro_rules! impl_tim_driver {
         crate::timer_driver::impl_tim_driver!(@impl $instance, $base, 32, $lines);
     };
     (@impl $instance:ident, $base:expr, $bits:literal, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, timer_driver, $instance, $lines);
+
         impl crate::timer_driver::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::timer::TIM_GP {

@@ -14,7 +14,7 @@
 //! channel must implement this module's request traits for the timer:
 //!
 //! ```ignore
-//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0);
+//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0, Irqs);
 //! pwm.write_dma(Ch1, &mut dma, &values).await?;
 //! ```
 
@@ -34,7 +34,6 @@ pub mod output_compare;
 pub mod pwm;
 pub mod pwm_input;
 pub mod qei;
-#[cfg(feature = "dma")]
 pub mod ringbuffered;
 
 pub use complementary_pwm::{ComplementaryPwm, ComplementaryPwmChannel};
@@ -45,7 +44,6 @@ pub use output_compare::{OutputCompare, OutputCompareChannel};
 pub use pwm::{Pwm, PwmChannel};
 pub use pwm_input::{PwmInput, PwmMeasurement};
 pub use qei::Qei;
-#[cfg(feature = "dma")]
 pub use ringbuffered::{
     RingBufferedCapture, RingBufferedPwmBurst, RingBufferedPwmChannel, TimerDmaWord,
 };
@@ -155,6 +153,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_tim {
     ($instance:ident, $base:expr, $width:ident, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, timer, $instance, $lines);
+
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::timer::TIM_GP {
@@ -174,25 +174,21 @@ macro_rules! impl_tim {
 }
 pub(crate) use impl_tim;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s capture/compare request for channel
     /// `C`.
     Dma,
     C: TimerChannel
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s update request, which also drives
     /// `DMAR` burst transfers.
     UpDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s trigger request.
     TriggerDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s commutation request.
     ComDma
@@ -202,24 +198,24 @@ crate::dma::dma_trait!(
 ///
 /// `T` is the timer singleton the driver was built from; the DMA paths use it
 /// to require a channel that serves `T`'s requests.
-pub struct Timer<T> {
+///
+/// Dropping this handle stops the counter and leaves the channel configuration in place.
+pub struct Timer<'d, T> {
     tim: TIM_GP,
     clock_hz: u32,
     width: TimerWidth,
-    _instance: PhantomData<T>,
+    _instance: PhantomData<&'d mut T>,
 }
 
-impl<T: Instance> Timer<T> {
+impl<'d, T: Instance> Timer<'d, T> {
     /// Bind a timer from its peripheral singleton.
     ///
     /// The counter width comes from the chip database, so 32-bit timers such as
     /// TIM2 and TIM5 are recognized without the caller declaring it. The
     /// platform must leave the instance's RCC kernel clock enabled.
-    pub fn new(peri: Peri<'static, T>, clock_hz: u32) -> Self {
+    pub fn new(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
+        // The singleton borrow keeps register access exclusive for the handle's lifetime.
         assert!(clock_hz > 0, "timer clock must be non-zero");
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
         Self {
             tim: T::regs(),
             clock_hz,
@@ -229,7 +225,7 @@ impl<T: Instance> Timer<T> {
     }
 }
 
-impl<T> Timer<T> {
+impl<'d, T> Timer<'d, T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the timer.
     #[cfg(test)]
@@ -243,7 +239,7 @@ impl<T> Timer<T> {
     }
 
     /// Consume this timer and configure it for PWM output.
-    pub fn into_pwm(self, freq_hz: u32) -> Pwm<T> {
+    pub fn into_pwm(self, freq_hz: u32) -> Pwm<'d, T> {
         Pwm::new(self, freq_hz)
     }
 
@@ -252,7 +248,7 @@ impl<T> Timer<T> {
         self,
         freq_hz: u32,
         counting_mode: low_level::CountingMode,
-    ) -> Pwm<T> {
+    ) -> Pwm<'d, T> {
         Pwm::new_with_mode(self, freq_hz, counting_mode)
     }
 
@@ -268,5 +264,11 @@ impl<T> Timer<T> {
 
     pub(crate) const fn regs(&self) -> TIM_GP {
         self.tim
+    }
+}
+
+impl<T> Drop for Timer<'_, T> {
+    fn drop(&mut self) {
+        self.stop();
     }
 }

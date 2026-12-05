@@ -2,21 +2,47 @@
 //!
 //! The controller engine follows Embassy MCXA's NXP I3C implementation. It
 //! supports controller-mode I3C SDR and legacy I2C private transfers, repeated
-//! starts, broadcast CCCs, and dynamic address assignment. Blocking calls need
-//! no interrupt. Async calls require the application to forward the instance
-//! IRQ to [`on_interrupt::<T>`](on_interrupt).
+//! starts, broadcast CCCs, and dynamic address assignment.
 //!
-//! Every blocking wait is bounded by the driver's [`Timeout`] (see
-//! [`I3c::set_timeout`]) and fails with [`Error::Timeout`] if the bus stalls.
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`I3c::new_blocking`] needs nothing else and gives an `I3c<'d, Blocking>`
+//! with the blocking transfers. [`I3c::new`] also takes the binding that
+//! proves the instance's vector reaches [`InterruptHandler`], and gives an
+//! `I3c<'d, Async>` that adds the async ones:
+//!
+//! ```ignore
+//! consortium_hal_imx9::bind_interrupts!(struct Irqs {
+//!     I3C1 => i3c::InterruptHandler<peripherals::I3C1>;
+//! });
+//!
+//! let p = consortium_hal_imx9::init();
+//! let mut i3c = I3c::new(p.I3C1, Irqs, 24_000_000, i3c::Config::default())?;
+//! i3c.write(0x30, &[0x00], i3c::BusMode::I3cSdr).await?;
+//! ```
+//!
+//! The async constructor enables the instance's `irq` line, and dropping the
+//! driver disables the controller and that line again. The `wakeup` line is
+//! not serviced. A driver borrows its singleton for `'d`, so
+//! `I3c::new_blocking(p.I3C1.reborrow(), …)` hands the instance back when the
+//! driver goes out of scope. [`SetConfig`] changes the bus rates or the
+//! timeout of a live driver.
+//!
+//! Every blocking wait is bounded by [`Config::timeout`] and fails with
+//! [`Error::Timeout`] if the bus stalls.
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::i3c::{I3C, I3C_MWDATAB, I3C_MWDATABE};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
 use crate::hal::timeout::Timeout;
+use crate::mode::{Async, Blocking};
 use crate::pac;
 
 const REQUEST_START: u8 = 1;
@@ -71,6 +97,7 @@ pub struct DeviceInfo {
 
 /// I3C setup error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConfigError {
     /// A requested frequency is zero or cannot fit the hardware dividers.
     InvalidFrequency,
@@ -99,27 +126,31 @@ pub enum Error {
     InvalidArgument,
 }
 
-/// Controller clock configuration.
+/// Controller bus configuration, applied by the constructors and by
+/// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
-    /// Functional clock feeding the I3C instance.
-    pub clock_hz: u32,
     /// I3C push-pull SCL frequency.
     pub push_pull_hz: u32,
     /// I3C open-drain SCL frequency.
     pub open_drain_hz: u32,
     /// Legacy I2C SCL frequency.
     pub i2c_hz: u32,
+    /// Poll budget of every blocking wait (one FIFO slot, one byte, a control
+    /// request, message completion).
+    pub timeout: Timeout,
 }
 
-impl Config {
-    /// A conservative configuration based on a 24 MHz functional clock.
-    pub const fn new(clock_hz: u32) -> Self {
+impl Default for Config {
+    /// 4 MHz push-pull, 1 MHz open-drain, 400 kHz legacy I2C, and
+    /// [`Timeout::DEFAULT`].
+    fn default() -> Self {
         Self {
-            clock_hz,
             push_pull_hz: 4_000_000,
             open_drain_hz: 1_000_000,
             i2c_hz: 400_000,
+            timeout: Timeout::DEFAULT,
         }
     }
 }
@@ -131,25 +162,23 @@ struct Baud {
     i2c: u8,
 }
 
-fn baud(config: Config) -> Result<Baud, ConfigError> {
-    if config.clock_hz == 0
+fn baud(clock_hz: u32, config: &Config) -> Result<Baud, ConfigError> {
+    if clock_hz == 0
         || config.push_pull_hz == 0
         || config.open_drain_hz == 0
         || config.i2c_hz == 0
-        || config.push_pull_hz > config.clock_hz / 2
+        || config.push_pull_hz > clock_hz / 2
     {
         return Err(ConfigError::InvalidFrequency);
     }
 
     // NXP: push-pull frequency is fclk / (2 * (PPBAUD + 1)).
-    let pp_div = config
-        .clock_hz
-        .div_ceil(config.push_pull_hz.saturating_mul(2));
+    let pp_div = clock_hz.div_ceil(config.push_pull_hz.saturating_mul(2));
     if !(1..=16).contains(&pp_div) {
         return Err(ConfigError::InvalidFrequency);
     }
     let pp = pp_div - 1;
-    let actual_pp = config.clock_hz / (2 * (pp + 1));
+    let actual_pp = clock_hz / (2 * (pp + 1));
     if config.open_drain_hz > actual_pp {
         return Err(ConfigError::InvalidFrequency);
     }
@@ -241,6 +270,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_i3c {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, i3c, $instance, $lines);
+
         impl crate::i3c::SealedInstance for crate::peripherals::$instance {
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
@@ -267,41 +298,105 @@ macro_rules! impl_i3c {
 }
 pub(crate) use impl_i3c;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I3C (to-bus/from-bus) transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I3C (to-bus/from-bus) receive request.
     RxDma
 );
 
-/// Handle the interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It clears the enable of every controller source that is both enabled and
+/// asserted (`MINTMASKED`) and wakes the waiting transfer. A call with nothing
+/// of its own pending, such as one on a [`Blocking`] driver, which enables
+/// none, does nothing.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
 }
 
-/// Controller over one i.MX9 I3C instance.
-pub struct I3c {
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt(T::regs());
+    }
+}
+
+/// Controller over one i.MX9 I3C instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct I3c<'d, M: crate::mode::Mode> {
     regs: I3C,
     state: &'static State,
+    clock_hz: u32,
     timeout: Timeout,
+    /// The line [`I3c::new`] enabled, which [`Drop`] disables. `None` for a
+    /// [`Blocking`] driver.
+    line: Option<Line>,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-impl I3c {
-    /// Configure an instance from its peripheral singleton.
+impl<'d> I3c<'d, Blocking> {
+    /// Configure an instance as a polling controller.
     ///
-    /// The platform must leave the instance clocked and pinned out. For async
-    /// transfers, forward its interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, config: Config) -> Result<Self, ConfigError> {
-        let b = baud(config)?;
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// `clock_hz` is the instance's functional clock; the platform must leave
+    /// the instance clocked and pinned out. Nothing is touched if `config` does
+    /// not fit the dividers.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d> I3c<'d, Async> {
+    /// Configure an instance as an interrupt-driven controller, and enable its
+    /// `irq` line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. Otherwise as
+    /// [`I3c::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_imx9::i3c::{self, Config, I3c};
+    /// use consortium_hal_imx9::peripherals::{I3C1, I3C2};
+    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     I3C2 => i3c::InterruptHandler<I3C2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, I3C1>) {
+    ///     let _ = I3c::new(peri, Irqs, 24_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let i3c = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` cleared every controller interrupt enable.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        Ok(i3c)
+    }
+}
+
+impl<'d, M: crate::mode::Mode> I3c<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, ConfigError> {
+        let b = baud(clock_hz, &config)?;
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
@@ -309,6 +404,8 @@ impl I3c {
         let regs = T::regs();
 
         regs.MCONFIG().write(|w| w.set_MSTENA(0));
+        regs.MINTCLR()
+            .write_value(pac::peripherals::i3c::I3C_MINTCLR(u32::MAX));
         regs.MDATACTRL().write(|w| {
             w.set_FLUSHTB(true);
             w.set_FLUSHFB(true);
@@ -316,27 +413,15 @@ impl I3c {
             w.set_TXTRIG(0);
             w.set_RXTRIG(0);
         });
-        regs.MCONFIG().write(|w| {
-            w.set_PPBAUD(b.pp);
-            w.set_ODBAUD(b.od);
-            w.set_I2CBAUD(b.i2c);
-            w.set_ODHPP(true);
-            // `DISTO = 0` keeps the hardware transfer timeout enabled.
-            w.set_DISTO(false);
-            w.set_MSTENA(MASTER_ON);
-        });
+        program(regs, b);
         Ok(Self {
             regs,
             state: T::state(),
-            timeout: Timeout::DEFAULT,
+            clock_hz,
+            timeout: config.timeout,
+            line,
+            _phantom: PhantomData,
         })
-    }
-
-    /// Bound every blocking wait (one FIFO slot, one byte, a control request,
-    /// message completion) to `timeout` polls. Defaults to
-    /// [`Timeout::DEFAULT`].
-    pub fn set_timeout(&mut self, timeout: Timeout) {
-        self.timeout = timeout;
     }
 
     /// Spin until `ready` yields a value, surfacing any error first.
@@ -600,7 +685,9 @@ impl I3c {
         }
         Ok(assigned)
     }
+}
 
+impl I3c<'_, Async> {
     async fn wait_async(
         &self,
         mask: u32,
@@ -791,6 +878,49 @@ impl I3c {
     }
 }
 
+/// Disables the controller and the line [`I3c::new`] enabled. A transfer
+/// cannot be in flight here: it borrows the driver, and a dropped async one
+/// has already returned the controller to idle through its recovery guard.
+impl<M: crate::mode::Mode> Drop for I3c<'_, M> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+        self.regs
+            .MINTCLR()
+            .write_value(pac::peripherals::i3c::I3C_MINTCLR(u32::MAX));
+        self.regs.MCONFIG().write(|w| w.set_MSTENA(0));
+    }
+}
+
+/// Reprograms the bus rates and the timeout between transfers. On error
+/// nothing changes.
+impl<M: crate::mode::Mode> SetConfig for I3c<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let b = baud(self.clock_hz, config)?;
+        self.regs.MCONFIG().write(|w| w.set_MSTENA(0));
+        program(self.regs, b);
+        self.timeout = config.timeout;
+        Ok(())
+    }
+}
+
+/// Program the dividers and enable the controller. `MSTENA` must be clear.
+fn program(r: I3C, b: Baud) {
+    r.MCONFIG().write(|w| {
+        w.set_PPBAUD(b.pp);
+        w.set_ODBAUD(b.od);
+        w.set_I2CBAUD(b.i2c);
+        w.set_ODHPP(true);
+        // `DISTO = 0` keeps the hardware transfer timeout enabled.
+        w.set_DISTO(false);
+        w.set_MSTENA(MASTER_ON);
+    });
+}
+
 /// Upper bound on status polls while waiting for a recovery STOP. Drop cannot
 /// await or read a clock, so this is a spin count: comfortably more than one
 /// open-drain byte plus STOP at the slowest supported I2C rate.
@@ -869,21 +999,25 @@ mod tests {
 
     #[test]
     fn common_clock_plan_fits() {
-        let b = baud(Config::new(24_000_000)).unwrap();
+        let b = baud(24_000_000, &Config::default()).unwrap();
         assert!(b.pp <= 15);
     }
 
     #[test]
     fn impossible_push_pull_rate_is_rejected() {
-        let mut config = Config::new(1_000_000);
-        config.push_pull_hz = 10_000_000;
-        assert!(baud(config).is_err());
+        let config = Config {
+            push_pull_hz: 10_000_000,
+            ..Config::default()
+        };
+        assert!(baud(1_000_000, &config).is_err());
     }
 
     #[test]
     fn open_drain_cannot_exceed_push_pull_clock() {
-        let mut config = Config::new(24_000_000);
-        config.open_drain_hz = 20_000_000;
-        assert!(baud(config).is_err());
+        let config = Config {
+            open_drain_hz: 20_000_000,
+            ..Config::default()
+        };
+        assert!(baud(24_000_000, &config).is_err());
     }
 }

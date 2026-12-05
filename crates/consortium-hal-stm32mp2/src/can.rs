@@ -1,19 +1,36 @@
 //! Classic CAN driver backed by an STM32MP2 FDCAN (Bosch M_CAN) instance.
 //!
-//! Select an instance by handing its peripheral singleton to [`Can::new`],
+//! Select an instance by handing its peripheral singleton to a constructor,
 //! along with the shared CAN message-RAM base and this instance's byte offset
 //! within it. The singleton carries the register base and the per-instance
 //! interrupt [`State`]; the message-RAM window has no singleton yet, which is
-//! why the constructor is still `unsafe`. Blocking transfers
-//! ([`embedded_can::nb::Can`]) work without interrupts. Async
-//! [`Can::transmit`]/[`Can::receive`] require the application to forward one of
-//! the instance's interrupt lines to [`on_interrupt::<T>`](on_interrupt) (the
-//! driver enables interrupt line 0, `FDCANx_IT0`).
+//! why the constructors are still `unsafe`. [`Can::new_blocking`] gives a
+//! `Can<'d, Blocking>` with the blocking transfers
+//! ([`embedded_can::nb::Can`]). [`Can::new`] also takes the binding that
+//! proves the instance's `FDCANx_IT0` vector reaches [`InterruptHandler`], and
+//! gives a `Can<'d, Async>` that adds [`Can::transmit`] and [`Can::receive`]:
+//!
+//! ```ignore
+//! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
+//!     FDCAN1_IT0 => can::InterruptHandler<peripherals::FDCAN1>;
+//! });
+//!
+//! let p = consortium_hal_stm32mp2::init();
+//! // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
+//! let mut can = unsafe { Can::new(p.FDCAN1, Irqs, CAN_SRAM, 0, 80_000_000, can::Config::default())? };
+//! ```
+//!
+//! The driver routes every interrupt group to line 0 (`ILS` reset value) and
+//! enables only that line, so `FDCANx_IT1` is never raised.
 //!
 //! [`Can::split`] hands out independent [`CanTx`] and [`CanRx`] halves for code
 //! that transmits and receives concurrently, such as a full-duplex IPC
 //! transport. The halves drive disjoint registers and message-RAM regions and
-//! park on separate wakers, so neither starves the other.
+//! park on separate wakers, so neither starves the other. Dropping the last of
+//! the driver's handles stops the controller and disables its line. A driver
+//! borrows its singleton for `'d`, so a `p.FDCAN1.reborrow()` comes back once
+//! the driver (or both halves) are gone. [`SetConfig`] changes the bit rate or
+//! loopback of an unsplit driver.
 //!
 //! The message RAM is the SoC's shared `CAN_SRAM` window (`0x4031_0000`, 10 KiB
 //! split across the FDCAN instances). Each instance's start-address registers
@@ -28,14 +45,21 @@
 //! hardware acceptance filters are intentionally out of scope for this first
 //! cut; the element accessors leave room to add them later.
 
+use core::cell::Cell;
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use critical_section::Mutex;
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_can::{ErrorKind, Id, StandardId};
 use pac::peripherals::fdcan::{FDCAN, FDCAN_IR, FDCAN_RXF0A, FDCAN_TXBAR, FDCAN_TXBCR};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
+use crate::mode::{Async, Blocking, Mode};
 use crate::pac;
 
 /// Receive FIFO 0 depth, in elements.
@@ -150,28 +174,60 @@ impl embedded_can::Frame for Frame {
     }
 }
 
+/// CAN setup error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConfigError {
+    /// The bit rate is zero, or the kernel clock cannot reach it with the
+    /// fixed 16-quantum bit time and the 9-bit prescaler.
+    BitrateOutOfRange,
+}
+
+impl core::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::BitrateOutOfRange => "CAN bit rate out of range",
+        })
+    }
+}
+
+impl core::error::Error for ConfigError {}
+
 /// Compute `NBTP.NBRP` for a target nominal bit rate.
 ///
 /// The driver uses a fixed 16-quantum bit time (`SYNC 1 + NTSEG1 12 + NTSEG2
-/// 3`), so `NBRP = f_can / (16 * bitrate) - 1`, clamped to the 9-bit field.
-/// Sample point sits at 13/16 ≈ 81%.
-const fn nbrp(clock_hz: u32, bitrate: u32) -> u16 {
-    assert!(bitrate > 0);
-    let div = clock_hz / (bitrate * 16);
-    if div < 1 {
-        0
-    } else {
-        let d = div - 1;
-        if d > 511 { 511 } else { d as u16 }
+/// 3`), so `NBRP = f_can / (16 * bitrate) - 1`. Sample point sits at 13/16 ≈
+/// 81%. A rate the 9-bit field cannot reach is an error rather than a clamp: a
+/// node off the bus rate disturbs every other node.
+const fn nbrp(clock_hz: u32, bitrate: u32) -> Result<u16, ConfigError> {
+    if bitrate == 0 {
+        return Err(ConfigError::BitrateOutOfRange);
     }
+    let div = clock_hz as u64 / (bitrate as u64 * 16);
+    if div < 1 || div > 512 {
+        Err(ConfigError::BitrateOutOfRange)
+    } else {
+        Ok((div - 1) as u16)
+    }
+}
+
+/// The live driver's bookkeeping: how many of its handles remain, and the line
+/// [`Can::new`] enabled.
+#[derive(Clone, Copy)]
+struct Active {
+    halves: u8,
+    line: Option<Line>,
 }
 
 /// Per-instance interrupt state shared between a [`Can`] and its IRQ handler.
 ///
 /// The transmit and receive paths park on separate wakers so the [`CanTx`] and
 /// [`CanRx`] halves can await concurrently. A single waker would let whichever
-/// half registered last clobber the other's, stranding it forever.
+/// half registered last clobber the other's, stranding it forever. The line
+/// and handle count live here, not in the driver, because the halves are
+/// dropped independently and the last one shuts the instance down.
 pub struct State {
+    active: Mutex<Cell<Option<Active>>>,
     tx_waker: AtomicWaker,
     rx_waker: AtomicWaker,
 }
@@ -180,9 +236,83 @@ impl State {
     /// Create an empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            active: Mutex::new(Cell::new(None)),
             tx_waker: AtomicWaker::new(),
             rx_waker: AtomicWaker::new(),
         }
+    }
+
+    /// Record a new driver with two handles. A previous driver whose halves
+    /// were forgotten is shut down first; no safe code can still use them.
+    fn prepare(&self, r: FDCAN) {
+        critical_section::with(|cs| {
+            self.stop(r, cs);
+            self.active.borrow(cs).set(Some(Active {
+                halves: 2,
+                line: None,
+            }));
+        });
+    }
+
+    /// # Safety
+    /// The line must be bound to [`InterruptHandler`] for this instance.
+    unsafe fn enable_interrupt(&self, line: Line) {
+        critical_section::with(|cs| {
+            // SAFETY: the caller proved the binding. The handler stays gated
+            // until the line is recorded, which happens in this same section.
+            unsafe { crate::interrupt::enable_line(line) };
+            let active = self.active.borrow(cs);
+            if let Some(mut current) = active.get() {
+                current.line = Some(line);
+                active.set(Some(current));
+            }
+        });
+    }
+
+    /// Drop one handle; the last one shuts the instance down.
+    fn release_half(&self, r: FDCAN) {
+        critical_section::with(|cs| {
+            let active = self.active.borrow(cs);
+            if let Some(mut current) = active.get() {
+                current.halves -= 1;
+                if current.halves == 0 {
+                    self.stop(r, cs);
+                } else {
+                    active.set(Some(current));
+                }
+            }
+        });
+    }
+
+    /// Disable the line and every interrupt source, and put the controller
+    /// back into initialization so it leaves the bus.
+    fn stop(&self, r: FDCAN, cs: critical_section::CriticalSection<'_>) {
+        let Some(active) = self.active.borrow(cs).take() else {
+            return;
+        };
+        if let Some(line) = active.line {
+            crate::interrupt::disable_line(line);
+        }
+        r.IE().write(|_| {});
+        r.ILE().write(|_| {});
+        r.CCCR().modify(|w| w.set_INIT(true));
+        self.tx_waker.register(core::task::Waker::noop());
+        self.rx_waker.register(core::task::Waker::noop());
+    }
+
+    /// Service the interrupt only for a live async driver. A shared vector can
+    /// call the handler before construction or after drop.
+    fn handle_interrupt(&self, r: FDCAN) {
+        critical_section::with(|cs| {
+            if self
+                .active
+                .borrow(cs)
+                .get()
+                .is_some_and(|active| active.line.is_some())
+            {
+                self.on_interrupt(r);
+            }
+        });
     }
 
     /// Handle the FDCAN instance's interrupt.
@@ -221,6 +351,7 @@ impl State {
 
 /// FDCAN configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
     /// Target nominal bit rate in bits per second.
     pub bitrate: u32,
@@ -270,6 +401,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_can {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, can, $instance, $lines);
+
         impl crate::can::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::fdcan::FDCAN {
@@ -294,102 +427,176 @@ macro_rules! impl_can {
 }
 pub(crate) use impl_can;
 
-/// Handle the interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// Bind it to the instance's `FDCANx_IT0` line. It masks every interrupt
+/// source that is both enabled and asserted and wakes the half waiting on it.
+/// It does nothing unless an async driver for `T` is live, and a [`Blocking`]
+/// driver enables no source.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
+}
+
+impl<T: Instance + InterruptSignal<signal::it0>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().handle_interrupt(T::regs());
+    }
 }
 
 /// Transmit half of an FDCAN instance, produced by [`Can::split`].
 ///
 /// Drives the dedicated transmit buffer and parks on the instance's transmit
 /// waker, so it can run concurrently with a [`CanRx`] for the same instance.
-pub struct CanTx {
+pub struct CanTx<'d, M: Mode> {
     regs: FDCAN,
     state: &'static State,
     msg_ram: *mut u8,
     ram_offset: usize,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
 /// Receive half of an FDCAN instance, produced by [`Can::split`].
 ///
 /// Drives receive FIFO 0 and parks on the instance's receive waker.
-pub struct CanRx {
+pub struct CanRx<'d, M: Mode> {
     regs: FDCAN,
     state: &'static State,
     msg_ram: *mut u8,
     ram_offset: usize,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-/// Classic CAN controller over one FDCAN instance.
-pub struct Can {
-    tx: CanTx,
-    rx: CanRx,
+/// The last half dropped stops the controller and disables the line
+/// [`Can::new`] enabled. A dropped transmit future has already requested
+/// cancellation of its frame.
+impl<M: Mode> Drop for CanTx<'_, M> {
+    fn drop(&mut self) {
+        self.state.release_half(self.regs);
+    }
 }
 
-impl Can {
-    /// Initialize an FDCAN instance for classic CAN.
+/// As for [`CanTx`].
+impl<M: Mode> Drop for CanRx<'_, M> {
+    fn drop(&mut self) {
+        self.state.release_half(self.regs);
+    }
+}
+
+/// Classic CAN controller over one FDCAN instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct Can<'d, M: Mode> {
+    tx: CanTx<'d, M>,
+    rx: CanRx<'d, M>,
+    clock_hz: u32,
+}
+
+impl<'d> Can<'d, Blocking> {
+    /// Initialize an FDCAN instance for polling classic CAN.
     ///
     /// # Safety
     ///
     /// `msg_ram_base` must be the CPU address of the shared CAN message RAM,
     /// and `[msg_ram_offset, msg_ram_offset + `[`REGION_BYTES`]`)` must be a
-    /// region within it reserved for this instance and no other. The register
-    /// block and interrupt state come from the consumed singleton; the platform
-    /// must leave the instance clocked and pinned out.
+    /// region within it reserved for this instance and no other for `'d`. The
+    /// register block and interrupt state come from the singleton; the
+    /// platform must leave the instance clocked and pinned out.
     ///
-    /// `clock_hz` is the CAN kernel clock. For async use, forward the
-    /// instance's interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub unsafe fn new<T: Instance>(
-        peri: Peri<'static, T>,
+    /// `clock_hz` is the CAN kernel clock. Nothing is touched if the bit rate
+    /// is out of range.
+    pub unsafe fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
         msg_ram_base: *mut (),
         msg_ram_offset: usize,
         clock_hz: u32,
         config: Config,
-    ) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    ) -> Result<Self, ConfigError> {
+        // SAFETY: forwarded from the caller.
+        unsafe { Self::new_inner(peri, msg_ram_base, msg_ram_offset, clock_hz, config) }
+    }
+}
+
+impl<'d> Can<'d, Async> {
+    /// Initialize an FDCAN instance for interrupt-driven classic CAN, and
+    /// enable its `FDCANx_IT0` line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes that line to [`InterruptHandler<T>`].
+    ///
+    /// # Safety
+    ///
+    /// As for [`Can::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_stm32mp2::can::{self, Can, Config};
+    /// use consortium_hal_stm32mp2::peripherals::{FDCAN1, FDCAN2};
+    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     FDCAN2_IT0 => can::InterruptHandler<FDCAN2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, FDCAN1>, ram: *mut ()) {
+    ///     let _ = unsafe { Can::new(peri, Irqs, ram, 0, 80_000_000, Config::default()) };
+    /// }
+    /// ```
+    pub unsafe fn new<T: Instance + InterruptSignal<signal::it0>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        msg_ram_base: *mut (),
+        msg_ram_offset: usize,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        // SAFETY: forwarded from the caller.
+        let can = unsafe { Self::new_inner(peri, msg_ram_base, msg_ram_offset, clock_hz, config)? };
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` cleared every interrupt enable.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(can)
+    }
+}
+
+impl<'d, M: Mode> Can<'d, M> {
+    /// # Safety
+    ///
+    /// As for [`Can::new_blocking`].
+    unsafe fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        msg_ram_base: *mut (),
+        msg_ram_offset: usize,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let prescaler = nbrp(clock_hz, config.bitrate)?;
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
         let r = T::regs();
+        let state = T::state();
+        state.prepare(r);
         let this = Self {
             tx: CanTx {
                 regs: r,
-                state: T::state(),
+                state,
                 msg_ram: msg_ram_base as *mut u8,
                 ram_offset: msg_ram_offset,
+                _phantom: PhantomData,
             },
             rx: CanRx {
                 regs: r,
-                state: T::state(),
+                state,
                 msg_ram: msg_ram_base as *mut u8,
                 ram_offset: msg_ram_offset,
+                _phantom: PhantomData,
             },
+            clock_hz,
         };
 
         // Request initialization and enable configuration changes.
-        r.CCCR().modify(|w| w.set_INIT(true));
-        while !r.CCCR().read().INIT() {}
-        r.CCCR().modify(|w| {
-            w.set_CCE(true);
-            // Classic CAN only: no FD, no bit-rate switching.
-            w.set_FDOE(false);
-            w.set_BRSE(false);
-            w.set_TEST(config.loopback);
-            w.set_MON(config.loopback);
-        });
-        if config.loopback {
-            r.TEST().modify(|w| w.set_LBCK(true));
-        }
-
-        // Nominal bit timing: fixed 16-quantum bit, ~81% sample point.
-        r.NBTP().write(|w| {
-            w.set_NBRP(nbrp(clock_hz, config.bitrate));
-            w.set_NTSEG1(11);
-            w.set_NTSEG2(2);
-            w.set_NSJW(2);
-        });
+        enter_init(r);
+        r.IE().write(|_| {});
+        program(r, prescaler, config.loopback);
 
         // Accept every identifier into FIFO 0; no hardware filter elements.
         r.SIDFC().modify(|w| w.set_LSS(0));
@@ -418,25 +625,23 @@ impl Can {
         // Route all interrupts to line 0 (`ILS` reset default) and enable it.
         r.ILE().write(|w| w.set_EINT0(true));
 
-        // Leave initialization; the core starts synchronizing to the bus.
-        r.CCCR().modify(|w| {
-            w.set_CCE(false);
-            w.set_INIT(false);
-        });
-        while r.CCCR().read().INIT() {}
+        leave_init(r);
 
-        this
+        Ok(this)
     }
 
     /// Split into independent transmit and receive halves.
     ///
     /// The halves touch disjoint registers and disjoint message-RAM regions —
     /// the transmit buffer versus receive FIFO 0 — and park on separate wakers,
-    /// so a transport can await a frame and send one at the same time.
-    pub fn split(self) -> (CanTx, CanRx) {
+    /// so a transport can await a frame and send one at the same time. The
+    /// last half dropped shuts the instance down.
+    pub fn split(self) -> (CanTx<'d, M>, CanRx<'d, M>) {
         (self.tx, self.rx)
     }
+}
 
+impl Can<'_, Async> {
     /// Transmit `frame`, awaiting completion of the transfer.
     pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
         self.tx.transmit(frame).await
@@ -448,7 +653,61 @@ impl Can {
     }
 }
 
-impl CanTx {
+/// Reprograms the bit rate and loopback between transfers, in
+/// initialization mode. On error nothing changes.
+impl<M: Mode> SetConfig for Can<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let prescaler = nbrp(self.clock_hz, config.bitrate)?;
+        let r = self.tx.regs;
+        enter_init(r);
+        program(r, prescaler, config.loopback);
+        leave_init(r);
+        Ok(())
+    }
+}
+
+/// Request initialization and enable configuration changes.
+fn enter_init(r: FDCAN) {
+    r.CCCR().modify(|w| w.set_INIT(true));
+    while !r.CCCR().read().INIT() {}
+    r.CCCR().modify(|w| w.set_CCE(true));
+}
+
+/// Leave initialization; the core starts synchronizing to the bus.
+fn leave_init(r: FDCAN) {
+    r.CCCR().modify(|w| {
+        w.set_CCE(false);
+        w.set_INIT(false);
+    });
+    while r.CCCR().read().INIT() {}
+}
+
+/// Program classic CAN mode, loopback, and the nominal bit timing. The
+/// controller must be in initialization with `CCE` set.
+fn program(r: FDCAN, prescaler: u16, loopback: bool) {
+    r.CCCR().modify(|w| {
+        // Classic CAN only: no FD, no bit-rate switching.
+        w.set_FDOE(false);
+        w.set_BRSE(false);
+        w.set_TEST(loopback);
+        w.set_MON(loopback);
+    });
+    if loopback {
+        r.TEST().modify(|w| w.set_LBCK(true));
+    }
+    // Nominal bit timing: fixed 16-quantum bit, ~81% sample point.
+    r.NBTP().write(|w| {
+        w.set_NBRP(prescaler);
+        w.set_NTSEG1(11);
+        w.set_NTSEG2(2);
+        w.set_NSJW(2);
+    });
+}
+
+impl<M: Mode> CanTx<'_, M> {
     /// True while the transmit buffer still has a pending request.
     fn tx_busy(&self) -> bool {
         self.regs.TXBRP().read().0 & 1 != 0
@@ -480,7 +739,9 @@ impl CanTx {
         // Request transmission of buffer 0.
         self.regs.TXBAR().write_value(FDCAN_TXBAR(1));
     }
+}
 
+impl CanTx<'_, Async> {
     /// Transmit `frame`, awaiting completion of the transfer.
     pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
         check_bus(self.regs)?;
@@ -538,7 +799,7 @@ impl Drop for TxCancelGuard {
     }
 }
 
-impl CanRx {
+impl<M: Mode> CanRx<'_, M> {
     /// True while receive FIFO 0 holds at least one frame.
     fn rx_pending(&self) -> bool {
         self.regs.RXF0S().read().F0FL() > 0
@@ -582,7 +843,9 @@ impl CanRx {
             data,
         })
     }
+}
 
+impl CanRx<'_, Async> {
     /// Await and return the next received frame.
     pub async fn receive(&mut self) -> Result<Frame, Error> {
         wait_flag(
@@ -647,14 +910,10 @@ async fn wait_flag(
 // owned by this instance; `CanTx` carries no thread-local state, so it is safe
 // to move across execution contexts like the other single-owner peripheral
 // drivers.
-unsafe impl Send for CanTx {}
+unsafe impl<M: Mode> Send for CanTx<'_, M> {}
 
 // SAFETY: as `CanTx`, for the disjoint receive-FIFO region.
-unsafe impl Send for CanRx {}
-
-// SAFETY: both halves are `Send` for the reasons above, and `Can` is only their
-// container.
-unsafe impl Send for Can {}
+unsafe impl<M: Mode> Send for CanRx<'_, M> {}
 
 /// `IR` value that clears only the transmission-complete flag (write-1-to-clear).
 fn ir_tc() -> FDCAN_IR {
@@ -691,7 +950,7 @@ fn decode_id(r0: u32, extended: bool) -> Id {
     }
 }
 
-impl embedded_can::nb::Can for Can {
+impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
     type Frame = Frame;
     type Error = Error;
 
@@ -716,13 +975,24 @@ impl embedded_can::nb::Can for Can {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_id, encode_id, nbrp};
+    use super::{ConfigError, decode_id, encode_id, nbrp};
     use embedded_can::{ExtendedId, Id, StandardId};
 
     #[test]
     fn nbrp_matches_bit_rate() {
         // 80 MHz / (16 * 500 kbit) = 10 => NBRP 9.
-        assert_eq!(nbrp(80_000_000, 500_000), 9);
+        assert_eq!(nbrp(80_000_000, 500_000), Ok(9));
+    }
+
+    #[test]
+    fn unreachable_bit_rate_is_rejected() {
+        let err = Err(ConfigError::BitrateOutOfRange);
+        assert_eq!(nbrp(80_000_000, 0), err);
+        // Faster than one quantum per clock.
+        assert_eq!(nbrp(8_000_000, 1_000_000), err);
+        // Slower than the 9-bit prescaler reaches: 80 MHz / (16 * 512).
+        assert_eq!(nbrp(80_000_000, 9_000), err);
+        assert_eq!(nbrp(80_000_000, 10_000), Ok(499));
     }
 
     #[test]

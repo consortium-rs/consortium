@@ -21,6 +21,7 @@
 //! mask to [`on_interrupt`].
 
 use core::convert::Infallible;
+use core::marker::PhantomData;
 
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
@@ -101,6 +102,8 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// generated `peripherals` module.
 macro_rules! impl_gpio {
     ($instance:ident, $base:expr, $lines:tt) => {
+        ::consortium_hal::impl_signals!(crate, gpio, $instance, $lines);
+
         impl crate::gpio::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::gpio::GPIO {
@@ -134,23 +137,53 @@ pub fn on_interrupt<T: Instance>(pending_mask: u32) {
 }
 
 /// A GPIO port. Hand out [`Pin`]s with [`Gpio::pin`].
-pub struct Gpio {
+pub struct Gpio<'d> {
     port: GPIO,
     /// Bit `n` is set once pin `n` has been handed out.
     taken: u32,
+    _lifetime: PhantomData<&'d mut ()>,
 }
 
-impl Gpio {
+impl<'d> Gpio<'d> {
     /// Bind a GPIO port from its peripheral singleton.
     ///
+    /// Pins carry the peripheral's lifetime, so they can outlive the port
+    /// handle and several pins can be used together.
+    ///
     /// The platform must leave the port clocked and its pads muxed.
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
+    ///
+    /// ```no_run
+    /// use consortium_hal_stm32mp2::{Peri, gpio::{Gpio, Instance}};
+    ///
+    /// fn two_pins<T: Instance>(mut port: Peri<'_, T>) {
+    ///     {
+    ///         let mut gpio = Gpio::new(port.reborrow());
+    ///         let mut first = gpio.pin(0);
+    ///         let mut second = gpio.pin(1);
+    ///         first.set_high();
+    ///         second.set_low();
+    ///     }
+    ///     let _gpio = Gpio::new(port);
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0597
+    /// use consortium_hal_stm32mp2::{Peri, gpio::{Gpio, Instance}};
+    ///
+    /// fn escape<T: Instance>(mut port: Peri<'_, T>) {
+    ///     let mut pin = {
+    ///         let mut local = port.reborrow();
+    ///         Gpio::new(local.reborrow()).pin(0)
+    ///     };
+    ///     pin.set_high();
+    /// }
+    /// ```
+    pub fn new<T: Instance>(_peri: Peri<'d, T>) -> Self {
+        // The singleton borrow keeps register access exclusive for the handle's lifetime.
         Self {
             port: T::regs(),
             taken: 0,
+            _lifetime: PhantomData,
         }
     }
 
@@ -159,17 +192,18 @@ impl Gpio {
     /// # Panics
     ///
     /// Panics if `pin >= 16` or if this pin was already taken.
-    pub fn pin(&mut self, pin: u8) -> Pin {
+    pub fn pin(&mut self, pin: u8) -> Pin<'d> {
         self.try_pin(pin)
             .expect("GPIO pin index out of range or already taken")
     }
 
     /// Take the [`Pin`] at index `pin`, or `None` if the index is out of range
     /// or the pin was already taken.
-    pub fn try_pin(&mut self, pin: u8) -> Option<Pin> {
+    pub fn try_pin(&mut self, pin: u8) -> Option<Pin<'d>> {
         claim(&mut self.taken, pin).then_some(Pin {
             port: self.port,
             pin,
+            _lifetime: PhantomData,
         })
     }
 }
@@ -177,10 +211,12 @@ impl Gpio {
 /// A single GPIO pin.
 ///
 /// Owning a `Pin` is the only way to drive its line, so it deliberately
-/// implements neither `Copy` nor `Clone`.
-pub struct Pin {
+/// implements neither `Copy` nor `Clone`. Dropping the pin leaves its mode
+/// and latched output level in place.
+pub struct Pin<'d> {
     port: GPIO,
     pin: u8,
+    _lifetime: PhantomData<&'d mut ()>,
 }
 
 /// Mark `pin` taken in `taken`, returning whether it was free and in range.
@@ -196,7 +232,7 @@ fn claim(taken: &mut u32, pin: u8) -> bool {
     true
 }
 
-impl Pin {
+impl Pin<'_> {
     #[inline]
     fn mask(&self) -> u32 {
         1u32 << self.pin
@@ -266,11 +302,11 @@ impl Pin {
     }
 }
 
-impl embedded_hal::digital::ErrorType for Pin {
+impl embedded_hal::digital::ErrorType for Pin<'_> {
     type Error = Infallible;
 }
 
-impl embedded_hal::digital::OutputPin for Pin {
+impl embedded_hal::digital::OutputPin for Pin<'_> {
     fn set_high(&mut self) -> Result<(), Infallible> {
         Pin::set_high(self);
         Ok(())
@@ -282,7 +318,7 @@ impl embedded_hal::digital::OutputPin for Pin {
     }
 }
 
-impl embedded_hal::digital::StatefulOutputPin for Pin {
+impl embedded_hal::digital::StatefulOutputPin for Pin<'_> {
     fn is_set_high(&mut self) -> Result<bool, Infallible> {
         Ok(Pin::is_set_high(self))
     }
@@ -297,7 +333,7 @@ impl embedded_hal::digital::StatefulOutputPin for Pin {
     }
 }
 
-impl embedded_hal::digital::InputPin for Pin {
+impl embedded_hal::digital::InputPin for Pin<'_> {
     fn is_high(&mut self) -> Result<bool, Infallible> {
         Ok(Pin::is_high(self))
     }
@@ -311,6 +347,7 @@ impl embedded_hal::digital::InputPin for Pin {
 mod tests {
     use super::{Gpio, PIN_COUNT, claim};
     use crate::pac::peripherals::gpio::GPIO;
+    use core::marker::PhantomData;
 
     /// `pin`/`try_pin` touch no registers, so a dangling base suffices.
     fn port() -> GPIO {
@@ -333,6 +370,7 @@ mod tests {
         let mut gpio = Gpio {
             port: port(),
             taken: 0,
+            _lifetime: PhantomData,
         };
         assert!(gpio.try_pin(5).is_some());
         assert!(gpio.try_pin(5).is_none());
@@ -345,6 +383,7 @@ mod tests {
         let mut gpio = Gpio {
             port: port(),
             taken: 0,
+            _lifetime: PhantomData,
         };
         let _a = gpio.pin(1);
         let _b = gpio.pin(1);
