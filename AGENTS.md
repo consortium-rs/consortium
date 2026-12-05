@@ -76,10 +76,9 @@ Run non-Rust-build work on the host by default. This includes Git and GitHub
 operations, Python scripts, `release.py`, `publish.py`, `uv`/`uvx`, Vite+,
 manifest and lockfile updates, formatting, and non-Rust linters.
 
-- On macOS, route Rust builds, tests, Clippy, and publish verification through
-  the Linux container recipes provided by the `justfile` (for example,
-  `just linux '...'` or `just linux-full '...'`). Run everything else directly
-  on the macOS host unless a task explicitly requires Linux.
+- On macOS, always run Rust builds, tests, Clippy, and publish verification
+  through `just linux-full '...'`. Run everything else directly on the macOS
+  host unless a task explicitly requires Linux.
 - On Linux, use the standard host environment and normal `just`/`cargo`
   commands.
 - On Windows, run Rust build transactions inside WSL. Host-capable tooling may
@@ -1092,8 +1091,8 @@ SDK and no cross linker are involved for the 64-bit A-core.
 
 ```bash
 just linux-setup                        # start services + builder with a routable DNS
-just linux-image                        # or: just linux-image-full
-just linux just check-ipc-a64           # run any repo recipe inside the container
+just linux-image-full                   # build the full image
+just linux-full just check-ipc-a64      # run a repo recipe inside the full container
 just linux-full 'cargo build -p cogcore'
 ```
 

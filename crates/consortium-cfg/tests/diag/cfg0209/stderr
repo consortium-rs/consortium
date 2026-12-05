@@ -1,0 +1,5 @@
+error[CFG0209]: ipc channel 'probe' party 'linux' declares an ack_chan, but the channel does not set config.ack
+   ┌─ cfg0209/Consortium.toml:12:38
+   │
+12 │ party.linux = { chan = 0, ack_chan = 2, type = "Ping" }
+   │                                      ^

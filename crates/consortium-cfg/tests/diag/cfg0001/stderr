@@ -1,0 +1,5 @@
+error[CFG0001]: invalid basic string, expected `"`
+  ┌─ cfg0001/Consortium.toml:2:21
+  │
+2 │ chip = "unterminated
+  │                     ^

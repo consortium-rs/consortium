@@ -1,0 +1,8 @@
+error[CFG0404]: dbg.cm33.memory (0x44000..0x46000) overlaps ipc.channel[0].config.memory (0x40000..0x48000)
+   ┌─ cfg0404/Consortium.toml:18:17
+   │
+ 7 │ memory = { base = 0x00044000, length = 0x2000 }
+   │          -------------------------------------- also declared here
+   ·
+18 │ config.memory = { base = 0x00040000, length = 0x8000 }
+   │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

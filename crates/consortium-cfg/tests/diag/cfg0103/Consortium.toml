@@ -1,0 +1,8 @@
+[profile]
+chip = "mimx9596xvt"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[peripheral.lpspi2]
+owner = "ap"
+pin.miso = "UART1_RXD"

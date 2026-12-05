@@ -1,0 +1,5 @@
+error[CFG0206]: ipc channel 'probe' enables controller-side caching on 'cm33', but only Cortex-M7 cores in the supported chip set have an L1 data cache
+   ┌─ cfg0206/Consortium.toml:15:16
+   │
+15 │ config.cache = true
+   │                ^^^^

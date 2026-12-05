@@ -1,0 +1,7 @@
+[profile]
+chip = "stm32mp235fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[peripheral.i2c3]
+owner = "cm33"

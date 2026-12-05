@@ -101,9 +101,11 @@
 
 pub mod bridge;
 pub mod components;
+pub mod diag;
 pub mod error;
 pub mod render;
 pub mod session;
+pub mod source;
 
 pub use render::render;
 

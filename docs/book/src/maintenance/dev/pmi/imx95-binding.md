@@ -1,0 +1,233 @@
+# i.MX 95 System Manager Binding (P6.1 Plan)
+
+**Date:** 2026-12-05
+**Status:** Plan for step 8 of the
+[implementation order](../hal/implementation-order.md#stage-b-shared-seams-about-3545-weeks-the-two-steps-are-independent)
+(stage B's second step; the first is the [Configuration Pipeline](../cfg/pipeline.md)).
+Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; stage B supports
+NXP's official and `rpmsg` System Manager configurations only; the BASE board check
+moves into stage B. No open questions.
+**Scope:** the first item of [What is not built](index.md#what-is-not-built): which MU,
+which lines and which SMT window the System Manager gives the M7, recorded in the chip
+database, with configuration reserving them. Plus the agent changes the record turns
+out to need. Lowering clock and pin settings into SCMI calls (P2.2–P2.4) and the System
+Manager configuration emitter (P6.4) stay in stage C, step 11.
+
+## Supported configurations
+
+Stage B supports these System Manager configurations
+(`submodules/imx-sm/configs/`, tag `android-17.0.0_1.0.0`), and no others:
+
+| Chip     | Official                      | `rpmsg`                                               |
+| -------- | ----------------------------- | ----------------------------------------------------- |
+| i.MX 95  | `mx95evk.cfg`, `mx95frdm.cfg` | `other/mx95evkrpmsg.cfg`, `other/mx95frdmrpmsg.cfg`   |
+| i.MX 952 | `mx952evk.cfg`                | `other/mx952evkrpmsg.cfg`, `other/mx952frdmrpmsg.cfg` |
+
+The `alt`, `android`, `jailhouse`, `netc`, `sof`, `rte` and `frdm-pro` variants are not
+supported. A board running another configuration needs P6.4, which emits the
+configuration from the manifest; until then there is no manifest override for the
+record.
+
+## What the configurations say
+
+All seven declare the same agent for the M7:
+
+```text
+SCMI_AGENT0         name="M7"
+MAILBOX             type=mu, mu=9, test=8, priority=high
+CHANNEL             db=0, xport=smt, check=crc32, rpc=scmi, type=a2p, test=default
+CHANNEL             db=1, xport=smt, check=crc32, rpc=scmi, type=p2a_notify, notify=24
+CHANNEL             db=2, xport=smt, check=crc32, rpc=scmi, type=p2a_priority
+```
+
+What each part means, read from the System Manager's sources:
+
+- **Which MU.** On i.MX 95, `mu=9` indexes the System Manager's `MU_BASE_PTRS` from zero
+  (`devices/MIMX95/MIMX95_MU.h`), and entry 9 is `AON__MUI_A5__MUB`. The System Manager
+  drives MU5's B side, so the M7 drives its A side. On i.MX 952 the reference manual
+  says the same: the M7 takes MU5_A and the M33 takes MU5_B (IMX952RM Rev. 2,
+  2026-10-23, p. 2833). The chip databases already agree: MU5 lists `cm7` on window `a`
+  (IRQ 205, `0x04610000`) and `cm33` on window `b`, on both chips, and MU5_A is one of
+  the M7 vectors `consortium-cfg` can generate.
+- **Which lines.** The System Manager's MU mailbox (`sm/rpc/mb_mu/mb_mu.c`) signals with
+  the MU's general-purpose interrupts: doorbell _n_ is GI line _n_
+  (`MU_TriggerInterrupts(base, kMU_GenInt0InterruptTrigger << db)`). `MuDoorbell`'s
+  channels 0–3 are exactly those lines. GI 1 and GI 2 carry notifications and priority
+  messages from the platform; the agent does not consume them yet, but they are reserved.
+- **How a reply is signalled.** For the request line, the System Manager's SMT transmit
+  path (`RPC_SMT_Tx` in `sm/rpc/smt/rpc_smt.c`), when it answers as callee, sets the
+  free bit and then rings the **same** doorbell (GI 0), **only if** the request's
+  `channelFlags` had `SMT_COMP_INT` set. `consortium-pmi-scmi` sets that flag (bit 0
+  of `flags`, offset `0x10`) exactly when the client uses `Completion::Doorbell`. So:
+  - `Completion::Doorbell(Chan(0))`: the agent rings GI 0 and parks on GI 0. The MU
+    keeps the two directions apart (this side's `GCR` raises the other side's `GSR`), so
+    ringing and waiting on one index is not a loopback. A `MuDoorbell` test checks that
+    one channel can be rung and waited on by the same side;
+  - `Completion::Poll`: no flag, no interrupt; the agent watches the free bit.
+
+  The completion line is a fact about this configuration, so it goes in the record.
+  Stage C's generated `init()` uses the doorbell form from an async context and
+  `blocking_call` with polling from the synchronous one.
+
+- **Which window.** `MB_MU_SmaGet` puts channel _n_'s buffer at the MU's base plus
+  `0x1000` plus _n_ × `SM_MB_MU_BUF_SIZE` (128, `sm/rpc/mb_mu/mb_mu_config.h`), unless
+  the configuration names an address; none of the supported ones does. That is the MU's
+  internal SRAM. Linux's agent on i.MX 95 uses MU2's A side plus `0x1000` as
+  `mmio-sram` (`imx95.dtsi`, `sram@445b1000`), while the System Manager uses MU2's B
+  side plus `0x1000`, so both windows reach the same SRAM. For the M7, channel 0's
+  buffer is at `0x04611000`, 128 bytes; B8.4 confirms it on the board.
+- **The buffer is 128 bytes.** `SMT_BUFFER_SIZE` is 128 with a 24-byte header, and the
+  System Manager rejects a `length` over 104 (the header word and 100 payload bytes)
+  with `SM_ERR_PROTOCOL_ERROR`. The PMI note's "up to ~2 KB" pinctrl requests do not
+  fit; stage C must split `PINCTRL_SETTINGS_CONFIGURE` to the window, and the record's
+  length is what tells the client.
+- **`check=crc32` is required, and the agent does not do it yet.** The System Manager
+  writes the check kind into `impStatus` (offset `0x08`) and a CRC over the header and
+  payload into `impCrc` (`0x0C`) on every message it sends, and checks both on every
+  message it receives. A request that fails the check still gets a reply: the SCMI
+  dispatcher (`RPC_SCMI_A2pTx` in `sm/rpc/scmi/rpc_scmi.c`) puts the System Manager's
+  own error, `SM_ERR_CRC_ERROR` = −129 (`sm/boot/sm.h`), raw into the status word.
+  `consortium-pmi-scmi`'s `smt` treats `0x08` and `0x0C` as reserved, so every request
+  from the M7 would fail today.
+- **Memory type.** The System Manager clears each buffer "+ ECC" with 32-bit stores
+  before use. The MU SRAM is ECC-protected, so the agent should use only aligned 32-bit
+  accesses as well; a byte store becomes a read-modify-write the ECC logic may reject.
+
+## The record
+
+A new top-level `platform` table in each chip database (`database/memory/<chip>.yaml`,
+schema in `consortium-cfg-common/src/database/schema.rs`). The i.MX 95 and i.MX 952
+records are identical except for `source`:
+
+```yaml
+platform:
+  scmi:
+    # SCMI_AGENT0 in mx95evk.cfg, mx95frdm.cfg, other/mx95evkrpmsg.cfg and
+    # other/mx95frdmrpmsg.cfg (imx-sm android-17.0.0_1.0.0).
+    - agent: M7 # checked by BASE_DISCOVER_AGENT
+      core: cm7
+      source: [mx95evk, mx95frdm, mx95evkrpmsg, mx95frdmrpmsg]
+      doorbell: MU5 # a `peripheral.doorbells` entry
+      window: a # the side `core` drives; must match MU5's cm7 party
+      channels:
+        - db: 0
+          kind: a2p
+          completion: doorbell # SMT_COMP_INT honoured, rung on this db
+          shmem: { base: 0x04611000, length: 0x80 }
+          check: crc32
+        - db: 1
+          kind: p2a_notify
+          shmem: { base: 0x04611080, length: 0x80 }
+          check: crc32
+        - db: 2
+          kind: p2a_priority
+          shmem: { base: 0x04611100, length: 0x80 }
+          check: crc32
+```
+
+```rust
+pub struct PlatformDatabase { pub scmi: Vec<ScmiAgentRecord> }      // default: empty
+
+pub struct ScmiAgentRecord {
+    pub agent: String,
+    pub core: VisibleCore,
+    pub source: Vec<String>,            // the supported configurations it was read from
+    pub doorbell: String,
+    pub window: DoorbellWindow,         // the existing a/b type
+    pub channels: Vec<ScmiChannel>,
+}
+
+pub struct ScmiChannel {
+    pub db: u8,
+    pub kind: ScmiChannelKind,          // A2p | P2aNotify | P2aPriority
+    pub completion: Option<ScmiCompletion>,   // a2p only: Doorbell | Poll
+    pub shmem: Window,                  // { base, length }
+    pub check: SmtCheck,                // None | Crc32
+}
+```
+
+Two checks keep the record honest:
+
+- **Rules**, in a `consortium-data` test over every bundled database: `doorbell` names a
+  doorbell whose `parties` include `core` on `window`; each `db` is below the doorbell's
+  `channels` and appears once; each `shmem` lies inside that party's register window
+  (`memory` to `memory + window_length`), is 4-byte aligned, at least the SMT minimum,
+  and does not overlap another; exactly one `a2p` channel, which has a `completion`.
+- **Provenance**, in `just pac-test`, since it reads the `imx-sm` submodule as the PAC
+  scripts do: for every configuration named in `source`, its `SCMI_AGENT0` stanza is
+  parsed and its MU index, doorbells, kinds and checks compared with the record, and
+  `MU_BASE_PTRS[mu]` for i.MX 95 must be MU5's B side. A submodule bump that changes the
+  agent fails there, not on a board.
+
+## Reserving it in configuration
+
+The System Manager owns MU5's B side and uses the A side's lines 0–2 whether or not the
+firmware ever calls it, so the reservation is unconditional on a chip with a record:
+no `[[ipc.channel]]` may use MU5 on the M7.
+
+In the [pipeline](../cfg/pipeline.md#functions) this is the `ScmiAgent` function the
+note already sketches:
+
+- a `scmi` resolver adds the grants `DoorbellWindow { MU5, A }` and
+  `DoorbellChannel { MU5, 0..=2 }` to `Owner::Platform(ScmiAgent)`, with
+  `Reason::Generated { by: ScmiAgent }`, plus a `Memory` resource per SMT buffer;
+- an `[[ipc.channel]]` claiming any of them is a `freeze` conflict, with one label on
+  the channel's `doorbell` key and a note naming the System Manager agent and the
+  record's `source`;
+- `--emit ir` shows the reservation, so the IR snapshots of the i.MX 95 melt-pot
+  manifests change to include it.
+
+That needs M1 of the pipeline (resolvers and `freeze`). The record, the agent changes
+and the board check do not, so B8.1, B8.2 and B8.4 can land first and B8.3 waits for
+M1. If P6.1 has to finish before M1, B8.3 is one more check in `Session::validate` with
+its own diagnostic code, carried into the resolver by M1; that is the fallback, not the
+plan.
+
+No generated code changes in P6.1. Stage C's step 11 is the first to construct the
+agent in generated `init()`.
+
+## Agent changes in `consortium-pmi-scmi`
+
+1. **The SMT check.** `Smt::new` stays as it is (no check).
+   `Smt::with_check(region, SmtCheck::Crc32)` makes the send path write
+   `impStatus = 3` and `impCrc`, and the receive path verify both and report a mismatch
+   as a new error. `status` names −129 as an NXP status (`CrcError`) instead of
+   `Unknown(-129)`, kept apart from the spec's 0 … −10. The CRC variant (polynomial,
+   reflection, initial value, final XOR) comes from `components/crc/sm_crc.c`, with a
+   test vector computed by that code, not from memory. `tests/fake_server.rs` gains a CRC mode and a case where a corrupted
+   reply is rejected.
+2. **ECC-safe access.** Header, payload and CRC writes into the window are aligned
+   32-bit volatile stores; a payload that is not a multiple of 4 is padded in a local
+   word. Reads likewise. A test over a `Region` that records access widths checks it.
+3. **The window bound.** A message whose `length` would exceed the window (104 here) is
+   rejected before anything is written, with tests at 104 and 108.
+4. **Completion on the request line.** A fake-server case where the platform rings the
+   request's own channel only when `SMT_COMP_INT` was set, as `RPC_SMT_Tx` does, for both
+   `Completion` forms.
+
+## Steps
+
+| Step      | Contents                                                                                 | Evidence                                                     | Estimate       |
+| --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- |
+| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                              | `consortium-data` rule test; the `pac-test` provenance check | 1 day          |
+| B8.2      | SMT CRC32, ECC-safe access, window bound, completion; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1 day          |
+| B8.3      | The `scmi` resolver and its conflict (after pipeline M1)                                 | one diagnostic UI test; IR snapshots                         | 0.5–1 day      |
+| B8.4      | BASE check on the FRDM-i.MX95                                                            | see below; a dated log entry                                 | 1 day          |
+| **Total** |                                                                                          |                                                              | **3.5–4 days** |
+
+### B8.4: the BASE check
+
+A hand-written M7 firmware, loaded through the FRDM's TCM layout under
+`mx95frdmrpmsg`, builds the agent from the record's values: `MuDoorbell` on `MU5_MUA`,
+`Smt::with_check` over `0x04611000`/128, request line 0. It calls BASE
+`PROTOCOL_VERSION`, `DISCOVER_VENDOR` and `DISCOVER_AGENT` twice, once with
+`Completion::Poll` and once with `Completion::Doorbell(Chan(0))`, and logs the results
+over the debug ring.
+
+Passes when: the agent name reads back as `M7`, both completion forms return the same
+answers, and one deliberately corrupted CRC comes back with status −129
+(`SM_ERR_CRC_ERROR`), which shows the System Manager checks it.
+
+This brings BASE forward from step 11's "first SCMI hardware run". BASE needs no clock
+or pin rights; step 11 keeps the check that the configuration grants the M7 its clocks.
+i.MX 952 has no board, so its record is checked by the provenance test only.

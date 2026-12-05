@@ -30,7 +30,7 @@ use consortium_builder::pipeline::{
     tee::TeeToolchain,
 };
 
-use crate::reporter::StickyReporter;
+use crate::{CliError, reporter::StickyReporter};
 
 #[derive(Args)]
 pub struct CheckArgs {
@@ -59,10 +59,8 @@ pub struct CheckArgs {
 }
 
 /// Type-checks every Rust endpoint of the given `Consortium.toml` manifest.
-pub async fn run(args: CheckArgs) -> Result<(), String> {
-    let session = pipeline::load_session(&args.manifest)
-        .await
-        .map_err(|e| e.to_string())?;
+pub async fn run(args: CheckArgs) -> Result<(), CliError> {
+    let session = pipeline::load_session(&args.manifest).await?;
 
     let config = CheckConfig {
         manifest_path: args.manifest.clone(),
@@ -73,9 +71,7 @@ pub async fn run(args: CheckArgs) -> Result<(), String> {
         strict_remoteproc: !args.skip_remoteproc_check,
     };
 
-    let plan = check::plan_check(&session, &config)
-        .await
-        .map_err(|e| e.to_string())?;
+    let plan = check::plan_check(&session, &config).await?;
     println!(
         "Checking {} for chip {}",
         args.manifest.display(),
@@ -112,7 +108,7 @@ pub async fn run(args: CheckArgs) -> Result<(), String> {
         Ok(_) => reporter.finish_success("Check complete"),
         Err(error) => {
             reporter.finish_failure("Check failed");
-            return Err(error.to_string());
+            return Err(error.into());
         }
     }
     Ok(())

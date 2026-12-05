@@ -1,6 +1,6 @@
 # Re-runs Without a Cold Reset
 
-**Status:** open, recorded on 2026-12-02. Everything Consortium validates on hardware
+**Status:** open, recorded on 2026-12-02. Planned as Track R: [plan](rerun-plan.md). Everything Consortium validates on hardware
 assumes the first run after a power-on reset. Three known failures appear on any later
 run that does not start from one, on either core. They share a cause: state outlives the
 run that created it, and nothing on either side tells "this run's" state from an earlier
@@ -17,7 +17,9 @@ rather than patched one by one.
 | A-core suspend and resume                             | Kept                                                                  | Depends on the power domain                                                   | `TRDC_N` (OCRAM) and `TRDC_W` (GPIO2–4, AIPS2/3) re-initialized by TF-A on NICMIX/WAKEUPMIX power-up; `TRDC_A` kept |
 | Power-on reset                                        | Cleared                                                               | Reset                                                                         | Reset                                                                                                               |
 
-Only the last row is what every HIL result so far has been measured from.
+Only the last row is what every HIL result so far has been measured from. Warm
+`reboot` is not supported (decided 2026-12-05); its row stays as a record of what was
+seen, and the [plan](rerun-plan.md) targets the first two rows.
 
 ## Issue 1: The Second Handshake Completes on a Stale Session
 

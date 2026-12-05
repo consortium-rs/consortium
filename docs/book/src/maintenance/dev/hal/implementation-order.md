@@ -30,7 +30,7 @@ each slice landing its Phase 2 lowering together with its Phase 6 renderer and c
 with a board run. Phases 3–5 fold into those stages where they touch the same code, and
 the rest follows by demand.
 
-Estimated total to the end of stage C: **about 14–19 weeks** of focused work. That
+Estimated total to the end of stage C: **about 16–21 weeks** of focused work. That
 covers typed drivers, generated ownership and its enforcement on all three families.
 
 ## Where We Are
@@ -132,17 +132,33 @@ heavy, so this goes before it, in parallel with the end of stage A if someone is
 - debug-ring headers that name their run.
 
 The i.MX 93 secure stage's own part (revoking its previous grants first) lands in
-stage C with the generated stage. _4–6 days._
+stage C with the generated stage.
 
-### Stage B: Shared seams (about 1.5–2 weeks; the two steps are independent)
+The plan adds a measured survival matrix by memory placement first: the STM32MP2 and
+i.MX 95 controller cores can run from DDR, which outlives every event short of a
+power-on reset, while i.MX 93 runs from TCM. It also adds detection of a peer that
+restarted after `connect`, recovered by reconnecting through `unsplit`. Warm `reboot`
+is not supported, and i.MX 95 is measured on its TCM layout until P6.4. That makes it
+_6.5–7.5 days_, run beside stage B.
+_Plan:_ [Track R](../hil/rerun-plan.md).
+
+### Stage B: Shared seams (about 3.5–4.5 weeks; the two steps are independent)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
    per-kind peripheral properties, the top-level `[gpio]` section, owners on every
    resource, and the `Session` checks
    (per-port GPIO on i.MX, per-pin on STM32MP2, the board-DTS conflict error). Every
    renderer in stage C consumes this. _5–6 days._
+   It lands on a restructured `consortium-cfg`: phase types, one IR, diagnostics and
+   structured emission, as the [Configuration Pipeline](../cfg/pipeline.md) note
+   describes (its steps M0–M3, about 2–2.5 weeks more, before this schema work).
 8. **P6.1 i.MX 95 binding:** the System Manager's MU lines and SMT window as a
    chip-database record, with `Session` reserving that MU. _3–5 days._
+   _Plan:_ [i.MX 95 System Manager Binding](../pmi/imx95-binding.md). The NXP
+   configurations put the M7's agent on MU5 with CRC32-checked SMT buffers in the MU's
+   own SRAM, so the step also adds the CRC to `consortium-pmi-scmi`. Stage B supports
+   NXP's official and `rpmsg` System Manager configurations only, and closes with a
+   BASE-protocol check on the FRDM-i.MX95 (moved here from step 11).
 
 ### Stage C: One family at a time
 
@@ -214,14 +230,14 @@ controller core.
 Focused engineer-days for someone who knows the codebase. Code writing compresses with
 help; reading reference manuals and board runs do not.
 
-| Stage   | Contents                                                   | Estimate              |
-| ------- | ---------------------------------------------------------- | --------------------- |
-| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3  | 5–6 weeks             |
-| R       | Session nonce, UIO re-arm, run-named headers               | ~1 week               |
-| B       | Access-control IR and schema; P6.1 binding                 | 1.5–2 weeks           |
-| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4 | 5–7 weeks             |
-| D       | P3.2, P3.6 (P3.5 by demand)                                | ~2 weeks              |
-| **A–C** |                                                            | **about 14–19 weeks** |
+| Stage   | Contents                                                                    | Estimate              |
+| ------- | --------------------------------------------------------------------------- | --------------------- |
+| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3                   | 5–6 weeks             |
+| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, beside B  |
+| B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks         |
+| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4                  | 5–7 weeks             |
+| D       | P3.2, P3.6 (P3.5 by demand)                                                 | ~2 weeks              |
+| **A–C** |                                                                             | **about 16–21 weeks** |
 
 The largest uncertainties are the IRQSTEER mapping (step 3), the clock formulas that
 need confirming against the reference manuals (stage C, P2.3), and the breadth of the

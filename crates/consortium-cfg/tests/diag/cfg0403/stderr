@@ -1,0 +1,5 @@
+error[CFG0403]: dbg.cm33.memory spans 0x0..0x2000, which is not contained in any memory region of chip 'stm32mp257fak3'. Check the SRAM memory map in the TRM (https://www.st.com/resource/en/reference_manual/rm0457-stm32mp2325xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf) p. 229
+  ┌─ cfg0403/Consortium.toml:7:10
+  │
+7 │ memory = { base = 0x00000000, length = 0x2000 }
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

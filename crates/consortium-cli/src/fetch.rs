@@ -29,7 +29,7 @@ use consortium_builder::pipeline::{
     fetch::{self, FetchConfig},
 };
 
-use crate::reporter::StickyReporter;
+use crate::{CliError, reporter::StickyReporter};
 
 #[derive(Args)]
 pub struct FetchArgs {
@@ -49,10 +49,8 @@ pub struct FetchArgs {
 }
 
 /// Downloads every dependency a build of the given manifest would need.
-pub async fn run(args: FetchArgs) -> Result<(), String> {
-    let session = pipeline::load_session(&args.manifest)
-        .await
-        .map_err(|e| e.to_string())?;
+pub async fn run(args: FetchArgs) -> Result<(), CliError> {
+    let session = pipeline::load_session(&args.manifest).await?;
     let manifest_dir = args
         .manifest
         .parent()
@@ -62,7 +60,7 @@ pub async fn run(args: FetchArgs) -> Result<(), String> {
     let hmi = if args.skip_hmi {
         None
     } else {
-        fetch::derive_hmi_fetch(&session, &manifest_dir).map_err(|e| e.to_string())?
+        fetch::derive_hmi_fetch(&session, &manifest_dir)?
     };
 
     let config = FetchConfig {
@@ -73,8 +71,7 @@ pub async fn run(args: FetchArgs) -> Result<(), String> {
 
     // Show what will be downloaded before the (long) network work begins, the
     // same way `build` prints its plan.
-    let plan = fetch::plan_fetch(&session, &manifest_dir, config.hmi.clone())
-        .map_err(|e| e.to_string())?;
+    let plan = fetch::plan_fetch(&session, &manifest_dir, config.hmi.clone())?;
     println!(
         "Fetching dependencies for {} (chip {})",
         args.manifest.display(),
@@ -95,7 +92,7 @@ pub async fn run(args: FetchArgs) -> Result<(), String> {
         Ok(_) => reporter.finish_success("Fetch complete"),
         Err(error) => {
             reporter.finish_failure("Fetch failed");
-            return Err(error.to_string());
+            return Err(error.into());
         }
     }
     println!(

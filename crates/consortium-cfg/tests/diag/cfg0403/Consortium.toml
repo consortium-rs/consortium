@@ -1,0 +1,8 @@
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dbg.cm33]
+memory = { base = 0x00000000, length = 0x2000 }
+mtu = 64

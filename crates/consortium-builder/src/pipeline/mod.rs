@@ -97,7 +97,7 @@ pub enum PipelineError {
 
     /// Parsing/validating the manifest or lowering it failed.
     #[error(transparent)]
-    Cfg(#[from] Box<consortium_cfg::CfgError>),
+    Cfg(#[from] consortium_cfg::diag::RenderedDiagnostics),
 
     /// Firmware compilation failed.
     #[error(transparent)]
@@ -193,7 +193,7 @@ pub enum PipelineError {
 
 impl From<consortium_cfg::CfgError> for PipelineError {
     fn from(error: consortium_cfg::CfgError) -> Self {
-        Self::Cfg(Box::new(error))
+        Self::Cfg(error.into())
     }
 }
 
@@ -311,7 +311,7 @@ pub async fn load_session(manifest_path: &Path) -> Result<Session, PipelineError
                 source,
             }
         })?;
-    Ok(Session::from_toml(&toml)?)
+    Ok(Session::from_toml_with_diagnostics(&toml, manifest_path)?)
 }
 
 /// Resolves `[profile] workspace` against the manifest directory into the
@@ -977,6 +977,25 @@ mod tests {
             .unwrap();
         }
         root
+    }
+
+    #[tokio::test]
+    async fn load_session_reports_multiple_source_diagnostics() {
+        let invalid =
+            include_str!("../../../consortium-cfg/tests/diag/multiple-errors/Consortium.toml");
+        let root = fabricate_project("manifest-diagnostics", invalid);
+        let manifest = root.join("Consortium.toml");
+        let result = load_session(&manifest).await;
+        std::fs::remove_dir_all(root).unwrap();
+
+        let Err(PipelineError::Cfg(diagnostics)) = result else {
+            panic!("expected configuration diagnostics");
+        };
+        let message = diagnostics.to_string();
+        assert!(message.contains(&manifest.display().to_string()));
+        for code in ["CFG0201", "CFG0205", "CFG0101"] {
+            assert!(message.contains(code), "{message}");
+        }
     }
 
     fn unified(manifest: &str) -> String {

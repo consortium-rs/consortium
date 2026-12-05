@@ -1,0 +1,8 @@
+error[CFG0208]: ipc channel 'probe' sets config.ack, so party 'linux' must declare an ack_chan. Acknowledgement needs a dedicated doorbell line because each line carries one waiter
+   ┌─ cfg0208/Consortium.toml:12:15
+   │
+12 │ party.linux = { chan = 0, type = "Ping" }
+   │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ·
+15 │ config.ack = true
+   │              ---- also declared here

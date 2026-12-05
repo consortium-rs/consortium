@@ -1,0 +1,5 @@
+error[CFG0101]: peripheral 'i2c1' is owned by 'cm7', which is not a core on chip 'stm32mp257fak3'
+  ┌─ cfg0101/Consortium.toml:7:9
+  │
+7 │ owner = "cm7"
+  │         ^^^^^

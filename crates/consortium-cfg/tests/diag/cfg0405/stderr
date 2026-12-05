@@ -1,0 +1,5 @@
+error[CFG0405]: dbg.cm33.memory has zero length
+  ┌─ cfg0405/Consortium.toml:7:40
+  │
+7 │ memory = { base = 0x00044000, length = 0 }
+  │                                        ^

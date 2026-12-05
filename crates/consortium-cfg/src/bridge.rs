@@ -61,7 +61,7 @@ use crate::components::remoteproc::{
 use crate::components::uio::{ToUio, UioBacking, UioDevice};
 use consortium_data::DataError;
 
-use crate::{Session, error::CfgError};
+use crate::{Session, error::CfgError, session::Report, source::ManifestPath};
 
 /// The `components` IR lowered from a [`Session`].
 ///
@@ -959,129 +959,159 @@ impl Session {
     pub(crate) fn lower_remoteproc(
         &self,
     ) -> Result<HashMap<VisibleCore, RemoteprocMemoryLayout>, CfgError> {
-        for core in self.config.remoteproc.keys() {
+        self.lower_remoteproc_with(&mut |error, _, _| Err(error))
+    }
+
+    pub(crate) fn lower_remoteproc_with(
+        &self,
+        report: &mut Report<'_>,
+    ) -> Result<HashMap<VisibleCore, RemoteprocMemoryLayout>, CfgError> {
+        let remoteproc = ManifestPath::default().key("remoteproc");
+        let mut overrides: Vec<_> = self.config.remoteproc.keys().collect();
+        overrides.sort_unstable();
+        for core in overrides {
+            let core_path = remoteproc.clone().key(core);
             if !self.database.remoteproc.contains_key(core) {
-                return Err(CfgError::Manifest(format!(
-                    "[remoteproc.{core}] has no loader contract for chip '{}'",
-                    self.config.profile.chip
-                )));
+                report(
+                    CfgError::RemoteprocNoContract {
+                        core: core.clone(),
+                        chip: self.config.profile.chip.clone(),
+                    },
+                    core_path,
+                    None,
+                )?;
+                continue;
             }
-            let visible: VisibleCore = core.parse().map_err(|_| {
-                CfgError::Manifest(format!("[remoteproc.{core}] is not a visible core name"))
-            })?;
+            let Ok(visible) = core.parse::<VisibleCore>() else {
+                // The database loop reports the invalid core name.
+                continue;
+            };
             if !self
                 .config
                 .endpoints
                 .keys()
                 .any(|party| party.core() == visible)
             {
-                return Err(CfgError::Manifest(format!(
-                    "[remoteproc.{core}] requires an [endpoints] firmware entry for `{core}`"
-                )));
+                report(
+                    CfgError::RemoteprocNoEndpoint { core: core.clone() },
+                    core_path,
+                    None,
+                )?;
             }
         }
 
-        self.database
-            .remoteproc
-            .iter()
-            .filter_map(|(name, default)| {
-                let core: VisibleCore = match name.parse() {
-                    Ok(core) => core,
-                    Err(_) => {
-                        return Some(Err(CfgError::Manifest(format!(
-                            "chip database remoteproc entry '{name}' is not a visible core"
-                        ))));
-                    }
-                };
-                if !self
-                    .config
-                    .endpoints
-                    .keys()
-                    .any(|party| party.core() == core)
-                {
-                    return None;
+        let mut defaults: Vec<_> = self.database.remoteproc.iter().collect();
+        defaults.sort_unstable_by_key(|(name, _)| *name);
+        let mut layouts = HashMap::new();
+        for (name, default) in defaults {
+            let Ok(core) = name.parse::<VisibleCore>() else {
+                report(
+                    CfgError::RemoteprocInvalidCore { core: name.clone() },
+                    remoteproc.clone().key(name),
+                    None,
+                )?;
+                continue;
+            };
+            if !self
+                .config
+                .endpoints
+                .keys()
+                .any(|party| party.core() == core)
+            {
+                continue;
+            }
+            let overrides = self.config.remoteproc.get(name);
+            let window = |default: consortium_cfg_common::database::RemoteprocWindow,
+                          override_window: Option<
+                &consortium_cfg_common::config::RemoteprocWindowOverride,
+            >| {
+                RemoteprocMemoryWindow {
+                    origin: override_window
+                        .and_then(|value| value.origin)
+                        .unwrap_or(default.origin),
+                    length: override_window
+                        .and_then(|value| value.length)
+                        .unwrap_or(default.length),
+                    reserve: override_window
+                        .and_then(|value| value.reserve)
+                        .unwrap_or(default.reserve),
                 }
-                let overrides = self.config.remoteproc.get(name);
-                let window = |default: consortium_cfg_common::database::RemoteprocWindow,
-                              override_window: Option<
-                    &consortium_cfg_common::config::RemoteprocWindowOverride,
-                >| {
-                    RemoteprocMemoryWindow {
-                        origin: override_window
-                            .and_then(|value| value.origin)
-                            .unwrap_or(default.origin),
-                        length: override_window
-                            .and_then(|value| value.length)
-                            .unwrap_or(default.length),
-                        reserve: override_window
-                            .and_then(|value| value.reserve)
-                            .unwrap_or(default.reserve),
-                    }
-                };
-                let regions = overrides
-                    .into_iter()
-                    .flat_map(|value| &value.regions)
-                    .map(|(region_name, region)| RemoteprocNamedRegion {
-                        name: region_name.clone(),
-                        attributes: LinkerRegionAttributes::new(
-                            region.read,
-                            region.write,
-                            region.execute,
-                        ),
-                        window: RemoteprocMemoryWindow {
-                            origin: region.origin,
-                            length: region.length,
-                            reserve: region.reserve,
-                        },
-                        sections: region
-                            .sections
-                            .iter()
-                            .map(|section| LinkerSectionBinding {
-                                output: section.output.clone(),
-                                inputs: section.inputs.clone(),
-                                keep: section.keep,
-                                insert_after: section.insert_after.clone(),
-                            })
-                            .collect(),
-                    })
-                    .collect();
-                let layout = RemoteprocMemoryLayout {
-                    core,
-                    compatible: default.compatible.clone(),
-                    vector_section: default.vector_section.clone(),
-                    vector_placement: default.vector_placement,
-                    vector: RemoteprocNamedRegion {
-                        name: default.vector.name.clone(),
-                        attributes: LinkerRegionAttributes::new(
-                            default.vector.read,
-                            default.vector.write,
-                            default.vector.execute,
-                        ),
-                        window: window(default.vector.window, overrides.map(|value| &value.vector)),
-                        sections: Vec::new(),
+            };
+            let regions = overrides
+                .into_iter()
+                .flat_map(|value| &value.regions)
+                .map(|(region_name, region)| RemoteprocNamedRegion {
+                    name: region_name.clone(),
+                    attributes: LinkerRegionAttributes::new(
+                        region.read,
+                        region.write,
+                        region.execute,
+                    ),
+                    window: RemoteprocMemoryWindow {
+                        origin: region.origin,
+                        length: region.length,
+                        reserve: region.reserve,
                     },
-                    flash: window(default.flash, overrides.map(|value| &value.flash)),
-                    shmem: RemoteprocNamedRegion {
-                        name: default.shmem.name.clone(),
-                        attributes: LinkerRegionAttributes::new(
-                            default.shmem.read,
-                            default.shmem.write,
-                            default.shmem.execute,
-                        ),
-                        window: window(default.shmem.window, overrides.map(|value| &value.shmem)),
-                        sections: Vec::new(),
-                    },
-                    ram: window(default.ram, overrides.map(|value| &value.ram)),
-                    regions,
+                    sections: region
+                        .sections
+                        .iter()
+                        .map(|section| LinkerSectionBinding {
+                            output: section.output.clone(),
+                            inputs: section.inputs.clone(),
+                            keep: section.keep,
+                            insert_after: section.insert_after.clone(),
+                        })
+                        .collect(),
+                })
+                .collect();
+            let layout = RemoteprocMemoryLayout {
+                core,
+                compatible: default.compatible.clone(),
+                vector_section: default.vector_section.clone(),
+                vector_placement: default.vector_placement,
+                vector: RemoteprocNamedRegion {
+                    name: default.vector.name.clone(),
+                    attributes: LinkerRegionAttributes::new(
+                        default.vector.read,
+                        default.vector.write,
+                        default.vector.execute,
+                    ),
+                    window: window(default.vector.window, overrides.map(|value| &value.vector)),
+                    sections: Vec::new(),
+                },
+                flash: window(default.flash, overrides.map(|value| &value.flash)),
+                shmem: RemoteprocNamedRegion {
+                    name: default.shmem.name.clone(),
+                    attributes: LinkerRegionAttributes::new(
+                        default.shmem.read,
+                        default.shmem.write,
+                        default.shmem.execute,
+                    ),
+                    window: window(default.shmem.window, overrides.map(|value| &value.shmem)),
+                    sections: Vec::new(),
+                },
+                ram: window(default.ram, overrides.map(|value| &value.ram)),
+                regions,
+            };
+            if let Err(error) = layout.validate() {
+                let label = if overrides.is_some() {
+                    remoteproc.clone().key(name)
+                } else {
+                    ManifestPath::default().key("profile").key("chip")
                 };
-                if let Err(error) = layout.validate() {
-                    return Some(Err(CfgError::Manifest(format!(
-                        "[remoteproc.{name}] is invalid: {error}"
-                    ))));
-                }
-                Some(Ok((core, layout)))
-            })
-            .collect()
+                report(
+                    CfgError::RemoteprocInvalidLayout {
+                        core: name.clone(),
+                        detail: error.to_string(),
+                    },
+                    label,
+                    None,
+                )?;
+                continue;
+            }
+            layouts.insert(core, layout);
+        }
+        Ok(layouts)
     }
 
     /// The peripheral instance names each controller core's bundled chip map

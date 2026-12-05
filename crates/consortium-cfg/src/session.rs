@@ -16,14 +16,36 @@
 
 //! Loads a `Consortium.toml` manifest and binds it to its chip-family database.
 
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    path::Path,
+};
 
 use consortium_cfg_common::config::{Config, MemoryRegion, Party, VisibleCore};
 use consortium_cfg_common::database::{ChipDatabase, HardwareDoorbellPeripheral};
 
 use consortium_data::DataError;
 
-use crate::{database, error::CfgError};
+use crate::{
+    database,
+    diag::{Code, DiagCtxt, Diagnostic, ErrorGuaranteed, Label, RenderedDiagnostics},
+    error::CfgError,
+    source::{ManifestPath, Origin, SourceMap},
+};
+
+pub(crate) type Report<'a> =
+    dyn FnMut(CfgError, ManifestPath, Option<ManifestPath>) -> Result<(), CfgError> + 'a;
+
+struct SharedWindow {
+    path: ManifestPath,
+    memory: MemoryRegion,
+    cache: bool,
+    cores: Vec<VisibleCore>,
+}
+
+fn path(key: &str) -> ManifestPath {
+    ManifestPath::default().key(key)
+}
 
 /// A parsed manifest resolved against the database for its target chip.
 #[derive(Debug, Clone)]
@@ -59,22 +81,85 @@ impl Session {
         Ok(session)
     }
 
+    /// Loads a manifest and renders all validation diagnostics with their source labels.
+    pub fn from_toml_with_diagnostics(
+        content: &str,
+        file: &Path,
+    ) -> Result<Self, RenderedDiagnostics> {
+        let mut dcx = DiagCtxt::default();
+        Self::parse_with_diagnostics(content, &mut dcx)
+            .map_err(|_| dcx.render(file, content, &SourceMap::new(content)))
+    }
+
+    /// Loads a manifest, reporting parse and validation errors through the context.
+    pub fn parse_with_diagnostics(
+        content: &str,
+        dcx: &mut DiagCtxt,
+    ) -> Result<Self, ErrorGuaranteed> {
+        let config: Config = toml::from_str(content).map_err(|error| {
+            let mut diagnostic = Diagnostic::error(Code::MANIFEST, error.message());
+            if let Some(span) = error.span() {
+                diagnostic.labels.push(Label {
+                    origin: Origin::Parse(span),
+                    message: String::new(),
+                    primary: true,
+                });
+            }
+            dcx.emit_error(diagnostic)
+        })?;
+        let database = database::load(&config.profile.chip).map_err(|error| {
+            dcx.emit_error(
+                Diagnostic::from_cfg_error(&error.into()).at(path("profile").key("chip")),
+            )
+        })?;
+        let session = Self { config, database };
+        session.validate_with_diagnostics(dcx)?;
+        Ok(session)
+    }
+
+    /// Runs all independent checks and collects their source labels.
+    pub fn validate_with_diagnostics(&self, dcx: &mut DiagCtxt) -> Result<(), ErrorGuaranteed> {
+        let errors = dcx.error_count();
+        self.validate_with(&mut |error, primary, secondary| {
+            let mut diagnostic = Diagnostic::from_cfg_error(&error).at(primary);
+            if let Some(path) = secondary {
+                diagnostic.labels.push(Label {
+                    origin: Origin::Manifest(path),
+                    message: "also declared here".into(),
+                    primary: false,
+                });
+            }
+            dcx.emit(diagnostic);
+            Ok(())
+        })
+        .expect("the diagnostic reporter continues after errors");
+        dcx.result_since(errors)
+    }
+
     /// Checks that every doorbell and peripheral owner named in the manifest
     /// exists on the target chip, and that the shared-memory regions fit within
     /// the chip's SRAM without overlapping.
     pub fn validate(&self) -> Result<(), CfgError> {
+        self.validate_with(&mut |error, _, _| Err(error))
+    }
+
+    fn validate_with(&self, report: &mut Report<'_>) -> Result<(), CfgError> {
         let chip = &self.config.profile.chip;
         consortium_log::trace!("validating manifest against chip '{}'", chip);
 
-        self.validate_memory()?;
-        self.validate_ipc()?;
-        self.validate_dbg()?;
+        let windows = self.shared_windows();
+        let windows = self.validate_memory(&windows, report)?;
+        self.validate_ipc(report)?;
+        self.validate_dbg(report)?;
         // After IPC and dbg, so an unknown core or a doorbell party the chip
         // lacks reports as that rather than as a window the core cannot reach.
-        self.validate_memory_access()?;
-        self.validate_remoteproc()?;
+        self.validate_memory_access(&windows, report)?;
+        self.validate_remoteproc(&windows, report)?;
 
-        for (name, peripheral) in &self.config.peripheral {
+        let mut peripherals: Vec<_> = self.config.peripheral.iter().collect();
+        peripherals.sort_unstable_by_key(|(name, _)| *name);
+        for (name, peripheral) in peripherals {
+            let owner_path = path("peripheral").key(name).key("owner");
             consortium_log::trace!(
                 "validating peripheral '{}' owned by '{}'",
                 name,
@@ -82,11 +167,16 @@ impl Session {
             );
             if !self.is_core(peripheral.owner) {
                 consortium_log::trace!("peripheral '{}' owner not visible on chip", name);
-                return Err(CfgError::OwnerNotVisible(
-                    name.clone(),
-                    peripheral.owner.to_string(),
-                    chip.clone(),
-                ));
+                report(
+                    CfgError::OwnerNotVisible(
+                        name.clone(),
+                        peripheral.owner.to_string(),
+                        chip.clone(),
+                    ),
+                    owner_path,
+                    None,
+                )?;
+                continue;
             }
 
             // A coprocessor may only own a peripheral its core can actually
@@ -106,11 +196,15 @@ impl Session {
                                 name,
                                 core
                             );
-                            return Err(CfgError::PeripheralNotOnCore {
-                                name: name.clone(),
-                                core,
-                                chip: chip.clone(),
-                            });
+                            report(
+                                CfgError::PeripheralNotOnCore {
+                                    name: name.clone(),
+                                    core,
+                                    chip: chip.clone(),
+                                },
+                                owner_path,
+                                None,
+                            )?;
                         }
                     }
                     Err(DataError::ChipMapUnavailable { .. }) => {
@@ -121,13 +215,13 @@ impl Session {
                     }
                     Err(err) => {
                         consortium_log::trace!("chip map load failed for core '{}': {}", core, err);
-                        return Err(err.into());
+                        report(err.into(), owner_path, None)?;
                     }
                 }
             }
         }
 
-        self.validate_pins()
+        self.validate_pins(report)
     }
 
     /// Checks every `[peripheral.<name>] pin.<signal> = "<pad>"` against the
@@ -135,9 +229,8 @@ impl Session {
     /// be bonded out in the chip's package when `[profile] chip` names one, and
     /// may be assigned only once across the manifest.
     ///
-    /// Peripherals are checked in name order, so the first error reported is
-    /// stable. A chip with no bundled signal map is left unchecked.
-    fn validate_pins(&self) -> Result<(), CfgError> {
+    /// A chip with no bundled signal map is left unchecked.
+    fn validate_pins(&self, report: &mut Report<'_>) -> Result<(), CfgError> {
         let chip = &self.config.profile.chip;
         if self.config.peripheral.values().all(|p| p.pin.is_empty()) {
             return Ok(());
@@ -148,39 +241,50 @@ impl Session {
                 consortium_log::trace!("no signal map bundled for '{}'; pins unchecked", chip);
                 return Ok(());
             }
-            Err(err) => return Err(err.into()),
+            Err(err) => return report(err.into(), path("profile").key("chip"), None),
         };
         let package = map.package_of(chip);
 
         let mut names: Vec<&String> = self.config.peripheral.keys().collect();
         names.sort();
-        let mut taken: HashMap<String, String> = HashMap::new();
+        let mut taken = HashMap::new();
         for name in names {
             let mut pins: Vec<(&String, &String)> =
                 self.config.peripheral[name].pin.iter().collect();
             pins.sort();
             for (signal, pad) in pins {
+                let pin = path("peripheral").key(name).key("pin").key(signal);
                 let function = format!("{name}_{signal}").to_ascii_uppercase();
                 let routes = map.signal_routes(name, signal);
                 if routes.is_empty() {
-                    return Err(CfgError::PinSignalUnknown {
-                        peripheral: name.clone(),
-                        signal: signal.clone(),
-                        function,
-                        chip: chip.clone(),
-                    });
+                    report(
+                        CfgError::PinSignalUnknown {
+                            peripheral: name.clone(),
+                            signal: signal.clone(),
+                            function,
+                            chip: chip.clone(),
+                        },
+                        pin,
+                        None,
+                    )?;
+                    continue;
                 }
                 if !routes.iter().any(|r| r.pad.eq_ignore_ascii_case(pad)) {
                     let mut allowed: Vec<&str> = routes.iter().map(|r| r.pad.as_str()).collect();
                     allowed.sort_unstable();
                     allowed.dedup();
-                    return Err(CfgError::PinCannotCarry {
-                        peripheral: name.clone(),
-                        signal: signal.clone(),
-                        pad: pad.clone(),
-                        function,
-                        allowed: allowed.join(", "),
-                    });
+                    report(
+                        CfgError::PinCannotCarry {
+                            peripheral: name.clone(),
+                            signal: signal.clone(),
+                            pad: pad.clone(),
+                            function,
+                            allowed: allowed.join(", "),
+                        },
+                        pin,
+                        None,
+                    )?;
+                    continue;
                 }
                 if let Some(package) = package {
                     let bonded = map
@@ -188,76 +292,86 @@ impl Session {
                         .and_then(|p| p.packages.as_ref())
                         .is_none_or(|packages| packages.contains(&package.name));
                     if !bonded {
-                        return Err(CfgError::PinNotInPackage {
-                            peripheral: name.clone(),
-                            signal: signal.clone(),
-                            pad: pad.clone(),
-                            package: package.name.clone(),
-                            chip: chip.clone(),
-                        });
+                        report(
+                            CfgError::PinNotInPackage {
+                                peripheral: name.clone(),
+                                signal: signal.clone(),
+                                pad: pad.clone(),
+                                package: package.name.clone(),
+                                chip: chip.clone(),
+                            },
+                            pin,
+                            None,
+                        )?;
+                        continue;
                     }
                 }
                 let owner = format!("{name}.{signal}");
-                if let Some(first) = taken.insert(pad.to_ascii_uppercase(), owner.clone()) {
-                    return Err(CfgError::PinConflict {
-                        pad: pad.clone(),
-                        first,
-                        second: owner,
-                    });
+                match taken.entry(pad.to_ascii_uppercase()) {
+                    Entry::Vacant(slot) => {
+                        slot.insert((owner, pin));
+                    }
+                    Entry::Occupied(slot) => {
+                        let (first, first_pin) = slot.get();
+                        report(
+                            CfgError::PinConflict {
+                                pad: pad.clone(),
+                                first: first.clone(),
+                                second: owner,
+                            },
+                            pin,
+                            Some(first_pin.clone()),
+                        )?;
+                    }
                 }
             }
         }
         Ok(())
     }
 
-    fn validate_remoteproc(&self) -> Result<(), CfgError> {
-        let layouts = self.lower_remoteproc()?;
+    fn validate_remoteproc(
+        &self,
+        shared: &[&SharedWindow],
+        report: &mut Report<'_>,
+    ) -> Result<(), CfgError> {
+        let layouts = self.lower_remoteproc_with(report)?;
         if !layouts.is_empty() && self.config.dts.mode.is_overlay() {
-            return Err(CfgError::Manifest(
-                "remoteproc deployment requires `[dts] mode = \"merge\"`".into(),
-            ));
+            report(CfgError::RemoteprocDtsMode, path("dts").key("mode"), None)?;
         }
-        let shared =
-            self.config
-                .dbg
-                .cores
-                .iter()
-                .map(|(core, entry)| (format!("dbg.{core}"), entry.memory))
-                .chain(self.config.ipc.channels.iter().enumerate().filter_map(
-                    |(index, channel)| {
-                        channel
-                            .memory()
-                            .map(|memory| (format!("ipc.channel[{index}].config.memory"), memory))
-                    },
-                ));
-
-        for layout in layouts.values() {
+        let mut layouts: Vec<_> = layouts.values().collect();
+        layouts.sort_by_key(|layout| layout.core.to_string());
+        for layout in layouts {
+            let core_path = path("remoteproc").key(layout.core.to_string());
             let windows = [
-                ("vector".to_string(), layout.vector.window),
-                ("flash".to_string(), layout.flash),
-                ("shmem".to_string(), layout.shmem.window),
-                ("ram".to_string(), layout.ram),
+                (core_path.clone().key("vector"), layout.vector.window),
+                (core_path.clone().key("flash"), layout.flash),
+                (core_path.clone().key("shmem"), layout.shmem.window),
+                (core_path.clone().key("ram"), layout.ram),
             ]
             .into_iter()
-            .chain(
-                layout
-                    .regions
-                    .iter()
-                    .map(|region| (format!("regions.{}", region.name), region.window)),
-            );
+            .chain(layout.regions.iter().map(|region| {
+                (
+                    core_path.clone().key("regions").key(&region.name),
+                    region.window,
+                )
+            }));
             for (window_name, window) in windows {
                 if !window.reserve {
                     continue;
                 }
                 let window_end = window.end().expect("layout is validated");
-                for (name, region) in shared.clone() {
-                    let start = u64::from(region.base);
-                    let end = start + u64::from(region.length);
+                for region in shared {
+                    let start = u64::from(region.memory.base);
+                    let end = start + u64::from(region.memory.length);
                     if window.origin < end && start < window_end {
-                        return Err(CfgError::Manifest(format!(
-                            "[remoteproc.{}].{window_name} overlaps {name} in memory",
-                            layout.core
-                        )));
+                        report(
+                            CfgError::RemoteprocOverlap {
+                                window: window_name.to_string(),
+                                shared: region.path.to_string(),
+                            },
+                            window_name.clone(),
+                            Some(region.path.clone()),
+                        )?;
                     }
                 }
             }
@@ -266,11 +380,12 @@ impl Session {
     }
 
     /// Validates IPC doorbell references, party support, and channel allocation.
-    fn validate_ipc(&self) -> Result<(), CfgError> {
+    fn validate_ipc(&self, report: &mut Report<'_>) -> Result<(), CfgError> {
         let chip = &self.config.profile.chip;
-        let mut used_channels: HashMap<(String, u32), Party> = HashMap::new();
+        let mut used_channels = HashMap::new();
 
-        for channel in &self.config.ipc.channels {
+        for (index, channel) in self.config.ipc.channels.iter().enumerate() {
+            let channel_path = path("ipc").key("channel").index(index);
             consortium_log::trace!(
                 "validating ipc channel '{}' on doorbell '{}'",
                 channel.name,
@@ -287,12 +402,20 @@ impl Session {
                         memory.length,
                         required
                     );
-                    return Err(CfgError::IpcRegionTooSmall {
-                        channel: channel.name.clone(),
-                        length: memory.length,
-                        mtu: channel.mtu,
-                        required,
-                    });
+                    report(
+                        CfgError::IpcRegionTooSmall {
+                            channel: channel.name.clone(),
+                            length: memory.length,
+                            mtu: channel.mtu,
+                            required,
+                        },
+                        channel_path
+                            .clone()
+                            .key("config")
+                            .key("memory")
+                            .key("length"),
+                        Some(channel_path.clone().key("mtu")),
+                    )?;
                 }
             }
 
@@ -313,30 +436,51 @@ impl Session {
                         channel.name,
                         core
                     );
-                    return Err(CfgError::IpcCacheUnsupported {
-                        channel: channel.name.clone(),
-                        core,
-                    });
+                    report(
+                        CfgError::IpcCacheUnsupported {
+                            channel: channel.name.clone(),
+                            core,
+                        },
+                        channel_path.clone().key("config").key("cache"),
+                        None,
+                    )?;
                 }
             }
-            let doorbell = self.doorbell(&channel.doorbell).ok_or_else(|| {
-                consortium_log::trace!("unknown doorbell '{}'", channel.doorbell);
-                self.unknown_doorbell(&channel.doorbell)
-            })?;
+            let Some(doorbell) = self.doorbell(&channel.doorbell) else {
+                report(
+                    self.unknown_doorbell(&channel.doorbell),
+                    channel_path.key("doorbell"),
+                    None,
+                )?;
+                continue;
+            };
 
-            for (party, endpoint) in &channel.endpoints {
+            let mut endpoints: Vec<_> = channel.endpoints.iter().collect();
+            endpoints.sort_by_key(|(party, _)| party.to_string());
+            for (party, endpoint) in endpoints {
+                let party_path = channel_path.clone().key("party").key(party.to_string());
                 if !self.is_party(*party) {
                     consortium_log::trace!("ipc endpoint party '{}' not visible on chip", party);
-                    return Err(CfgError::IpcEndpointNotVisible(
-                        channel.doorbell.clone(),
-                        party.to_string(),
-                        chip.clone(),
-                    ));
+                    report(
+                        CfgError::IpcEndpointNotVisible(
+                            channel.name.clone(),
+                            party.to_string(),
+                            chip.clone(),
+                        ),
+                        party_path,
+                        None,
+                    )?;
+                    continue;
                 }
 
                 if !doorbell.parties.iter().any(|entry| entry.core == *party) {
                     consortium_log::trace!("doorbell '{}' has no party '{}'", doorbell.name, party);
-                    return Err(self.doorbell_party_unavailable(doorbell, *party));
+                    report(
+                        self.doorbell_party_unavailable(doorbell, *party),
+                        party_path,
+                        Some(channel_path.clone().key("doorbell")),
+                    )?;
+                    continue;
                 }
 
                 // An acknowledgement line is a doorbell channel like any other, so it goes
@@ -349,10 +493,14 @@ impl Session {
                             channel.name,
                             party
                         );
-                        return Err(CfgError::IpcAckChannelMissing {
-                            channel: channel.name.clone(),
-                            party: party.to_string(),
-                        });
+                        report(
+                            CfgError::IpcAckChannelMissing {
+                                channel: channel.name.clone(),
+                                party: party.to_string(),
+                            },
+                            party_path.clone(),
+                            Some(channel_path.clone().key("config").key("ack")),
+                        )?;
                     }
                     (false, Some(_)) => {
                         consortium_log::trace!(
@@ -360,18 +508,22 @@ impl Session {
                             channel.name,
                             party
                         );
-                        return Err(CfgError::IpcAckChannelUnexpected {
-                            channel: channel.name.clone(),
-                            party: party.to_string(),
-                        });
+                        report(
+                            CfgError::IpcAckChannelUnexpected {
+                                channel: channel.name.clone(),
+                                party: party.to_string(),
+                            },
+                            party_path.clone().key("ack_chan"),
+                            None,
+                        )?;
                     }
                     _ => {}
                 }
 
-                for chan in [Some(endpoint.chan), endpoint.ack_chan]
-                    .into_iter()
-                    .flatten()
-                {
+                let ack = endpoint.ack_chan.filter(|_| channel.ack());
+                for (key, chan) in [("chan", Some(endpoint.chan)), ("ack_chan", ack)] {
+                    let Some(chan) = chan else { continue };
+                    let chan_path = party_path.clone().key(key);
                     if chan >= doorbell.channels {
                         consortium_log::trace!(
                             "doorbell '{}' channel {} out of bounds ({} channels)",
@@ -379,31 +531,39 @@ impl Session {
                             chan,
                             doorbell.channels
                         );
-                        return Err(CfgError::DoorbellChannelUnavailable {
-                            doorbell: doorbell.name.clone(),
-                            channel: chan,
-                            channels: doorbell.channels,
-                            chip: chip.clone(),
-                            trm: self.database.trm.clone(),
-                            page: doorbell.channel_page,
-                        });
+                        report(
+                            CfgError::DoorbellChannelUnavailable {
+                                doorbell: doorbell.name.clone(),
+                                channel: chan,
+                                channels: doorbell.channels,
+                                chip: chip.clone(),
+                                trm: self.database.trm.clone(),
+                                page: doorbell.channel_page,
+                            },
+                            chan_path,
+                            None,
+                        )?;
+                        continue;
                     }
 
                     let key = (doorbell.name.to_ascii_lowercase(), chan);
-                    if let Some(first_party) = used_channels.insert(key, *party) {
-                        consortium_log::trace!(
-                            "doorbell '{}' channel {} claimed by both '{}' and '{}'",
-                            doorbell.name,
-                            chan,
-                            first_party,
-                            party
-                        );
-                        return Err(CfgError::DoorbellChannelDuplicate {
-                            doorbell: doorbell.name.clone(),
-                            channel: chan,
-                            first_party: first_party.to_string(),
-                            second_party: party.to_string(),
-                        });
+                    match used_channels.entry(key) {
+                        Entry::Vacant(slot) => {
+                            slot.insert((*party, chan_path));
+                        }
+                        Entry::Occupied(slot) => {
+                            let (first_party, first_path) = slot.get();
+                            report(
+                                CfgError::DoorbellChannelDuplicate {
+                                    doorbell: doorbell.name.clone(),
+                                    channel: chan,
+                                    first_party: first_party.to_string(),
+                                    second_party: party.to_string(),
+                                },
+                                chan_path,
+                                Some(first_path.clone()),
+                            )?;
+                        }
                     }
                 }
             }
@@ -415,22 +575,29 @@ impl Session {
     /// Validates `[dbg.<core>]` entries: each must name a coprocessor visible
     /// on the chip. The application processor is always the host that decodes
     /// the logs, so it can never be a logger and `[dbg.ap]` is rejected.
-    fn validate_dbg(&self) -> Result<(), CfgError> {
+    fn validate_dbg(&self, report: &mut Report<'_>) -> Result<(), CfgError> {
         let chip = &self.config.profile.chip;
 
-        for core in self.config.dbg.cores.keys() {
+        let mut cores: Vec<_> = self.config.dbg.cores.keys().collect();
+        cores.sort_by_key(|core| core.to_string());
+        for core in cores {
+            let core_path = path("dbg").key(core.to_string());
             consortium_log::trace!("validating dbg logger on core '{}'", core);
             if *core == VisibleCore::Ap {
                 consortium_log::trace!("dbg core is the AP host, which cannot be a logger");
-                return Err(CfgError::DbgHostNotLoggable);
+                report(CfgError::DbgHostNotLoggable, core_path.clone(), None)?;
             }
 
             if !self.is_core(*core) {
                 consortium_log::trace!("dbg core '{}' not visible on chip", core);
-                return Err(CfgError::DbgCoreNotVisible {
-                    core: core.to_string(),
-                    chip: chip.clone(),
-                });
+                report(
+                    CfgError::DbgCoreNotVisible {
+                        core: core.to_string(),
+                        chip: chip.clone(),
+                    },
+                    core_path,
+                    None,
+                )?;
             }
         }
 
@@ -439,64 +606,89 @@ impl Session {
 
     /// Every shared-memory window in the manifest, with its cache policy and the
     /// cores that access it.
-    fn shared_windows(&self) -> Vec<(String, MemoryRegion, bool, Vec<VisibleCore>)> {
-        let mut regions = Vec::new();
-
-        // A debug ring is written by its core and drained by the AP.
-        for (core, entry) in &self.config.dbg.cores {
-            regions.push((
-                format!("dbg.{core}"),
-                entry.memory,
-                false,
-                vec![*core, VisibleCore::Ap],
-            ));
-        }
+    fn shared_windows(&self) -> Vec<SharedWindow> {
+        let mut cores: Vec<_> = self.config.dbg.cores.iter().collect();
+        cores.sort_by_key(|(core, _)| core.to_string());
+        let mut windows: Vec<_> = cores
+            .into_iter()
+            .map(|(core, entry)| SharedWindow {
+                path: path("dbg").key(core.to_string()).key("memory"),
+                memory: entry.memory,
+                cache: false,
+                cores: vec![*core, VisibleCore::Ap],
+            })
+            .collect();
 
         for (index, channel) in self.config.ipc.channels.iter().enumerate() {
             if let Some(memory) = channel.memory() {
-                regions.push((
-                    format!("ipc.channel[{index}].config.memory"),
+                windows.push(SharedWindow {
+                    path: path("ipc")
+                        .key("channel")
+                        .index(index)
+                        .key("config")
+                        .key("memory"),
                     memory,
-                    channel.cache(),
-                    vec![channel.primary.core(), channel.secondary.core()],
-                ));
+                    cache: channel.cache(),
+                    cores: vec![channel.primary.core(), channel.secondary.core()],
+                });
             }
         }
-        regions
+        windows
     }
 
-    /// Validates shared-memory regions: each must have a non-zero length, lie
-    /// entirely within one of the chip's memory regions, and not overlap another.
-    fn validate_memory(&self) -> Result<(), CfgError> {
-        let regions = self.shared_windows();
-
-        for (name, region, cache, _) in &regions {
-            self.validate_memory_region(name, *region, *cache)?;
-        }
-
-        for (left_index, (left_name, left, _, _)) in regions.iter().enumerate() {
-            let left_end = left.base + left.length;
-            for (right_name, right, _, _) in regions.iter().skip(left_index + 1) {
-                let right_end = right.base + right.length;
-                if left.base < right_end && right.base < left_end {
-                    consortium_log::trace!(
-                        "shared-memory regions '{}' and '{}' overlap",
-                        left_name,
-                        right_name
-                    );
-                    return Err(CfgError::RegionOverlap {
-                        a: left_name.clone(),
-                        a_base: left.base,
-                        a_end: left_end,
-                        b: right_name.clone(),
-                        b_base: right.base,
-                        b_end: right_end,
-                    });
+    /// Checks placement first, then compares only valid windows for overlap.
+    fn validate_memory<'a>(
+        &self,
+        windows: &'a [SharedWindow],
+        report: &mut Report<'_>,
+    ) -> Result<Vec<&'a SharedWindow>, CfgError> {
+        let mut valid = Vec::new();
+        for window in windows {
+            let name = window.path.to_string();
+            match self.validate_memory_region(&name, window.memory, window.cache) {
+                Ok(()) => valid.push(window),
+                Err(error) => {
+                    let label = match &error {
+                        CfgError::RegionEmpty { .. } => window.path.clone().key("length"),
+                        CfgError::RegionNotCacheAligned { requirement, .. }
+                        | CfgError::RegionNotMpuAligned { requirement, .. } => {
+                            window.path.clone().key(if requirement.starts_with("base") {
+                                "base"
+                            } else {
+                                "length"
+                            })
+                        }
+                        _ => window.path.clone(),
+                    };
+                    report(error, label, None)?;
                 }
             }
         }
 
-        Ok(())
+        for (index, left) in valid.iter().enumerate() {
+            let a = left.memory;
+            let a_end = a.base + a.length;
+            for right in valid.iter().skip(index + 1) {
+                let b = right.memory;
+                let b_end = b.base + b.length;
+                if a.base < b_end && b.base < a_end {
+                    report(
+                        CfgError::RegionOverlap {
+                            a: left.path.to_string(),
+                            a_base: a.base,
+                            a_end,
+                            b: right.path.to_string(),
+                            b_base: b.base,
+                            b_end,
+                        },
+                        right.path.clone(),
+                        Some(left.path.clone()),
+                    )?;
+                }
+            }
+        }
+
+        Ok(valid)
     }
 
     fn validate_memory_region(
@@ -511,7 +703,7 @@ impl Session {
             region.base,
             region.length
         );
-        // Exclusive end address; a region that wraps past u64::MAX cannot
+        // Exclusive end address; a region that wraps past u32::MAX cannot
         // fit in any SRAM window, so treat the overflow as out-of-bounds.
         let Some(end) = region.base.checked_add(region.length) else {
             consortium_log::trace!("region '{}' end address overflows", name);
@@ -592,8 +784,13 @@ impl Session {
     /// chip memory region holding it (`visible` in the chip database). On a
     /// System-Manager-partitioned chip a window outside that grant bus-faults
     /// on first touch.
-    fn validate_memory_access(&self) -> Result<(), CfgError> {
-        for (name, region, _, cores) in self.shared_windows() {
+    fn validate_memory_access(
+        &self,
+        windows: &[&SharedWindow],
+        report: &mut Report<'_>,
+    ) -> Result<(), CfgError> {
+        for shared in windows {
+            let region = shared.memory;
             let Some(window) = self
                 .database
                 .memory
@@ -601,10 +798,13 @@ impl Session {
                 .iter()
                 .find(|window| window.contains(region.base, region.length))
             else {
-                // `validate_memory` already rejected it.
                 continue;
             };
-            self.validate_window_access(&name, window, &cores)?;
+            if let Err(error) =
+                self.validate_window_access(&shared.path.to_string(), window, &shared.cores)
+            {
+                report(error, shared.path.clone(), None)?;
+            }
         }
         Ok(())
     }

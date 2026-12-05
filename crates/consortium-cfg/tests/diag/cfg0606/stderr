@@ -1,0 +1,8 @@
+error[CFG0606]: remoteproc.cm33.ram overlaps dbg.cm33.memory in memory
+   ┌─ cfg0606/Consortium.toml:9:1
+   │
+ 9 │ [remoteproc.cm33.ram]
+   │ ^^^^^^^^^^^^^^^^^^^^^
+   ·
+14 │ memory = { base = 0x00044000, length = 0x2000 }
+   │          -------------------------------------- also declared here

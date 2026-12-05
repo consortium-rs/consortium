@@ -1,0 +1,5 @@
+error[CFG0001]: missing field `profile`
+  ┌─ empty-manifest/Consortium.toml:1:1
+  │
+1 │ 
+  │ ^

@@ -1,0 +1,5 @@
+error[CFG0201]: doorbell 'unavailable' is not available on chip 'stm32mp257fak3'. Available doorbells: HSEM (TRM p. 1306), IPCC1 (TRM p. 1341), IPCC2 (TRM p. 1341). Refer to the TRM (https://www.st.com/resource/en/reference_manual/rm0457-stm32mp2325xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf).
+  ┌─ cfg0201/Consortium.toml:8:12
+  │
+8 │ doorbell = "unavailable"
+  │            ^^^^^^^^^^^^^
