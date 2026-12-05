@@ -205,7 +205,7 @@ fn program(regs: LPTMR, config: Config) {
 }
 
 /// Exclusive LPTMR driver over instance `T`.
-pub struct Lptmr<'d, T, M = Blocking> {
+pub struct Lptmr<'d, T, M> {
     regs: LPTMR,
     state: &'static State,
     line: Option<Line>,
@@ -373,7 +373,7 @@ impl<'d, T, M> Lptmr<'d, T, M> {
     /// Construct a circular compare-value stream.
     pub fn into_ring_buffered_compare<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u32],
     ) -> RingBufferedCompare<'a, 'd, T, M> {
         let request = D::REQUEST;
@@ -468,12 +468,12 @@ impl<T> Drop for WaitCompare<'_, '_, T> {
 }
 
 /// Finite LPTMR compare-update DMA transfer.
-pub struct CompareDmaTransfer<'a, 'd, T, M = Blocking, DM = Async> {
+pub struct CompareDmaTransfer<'a, 'd, T, M, DM> {
     timer: &'a mut Lptmr<'d, T, M>,
     transfer: Option<Transfer<'a, DM>>,
 }
 
-impl<T, M> Future for CompareDmaTransfer<'_, '_, T, M> {
+impl<T, M> Future for CompareDmaTransfer<'_, '_, T, M, Async> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -513,7 +513,7 @@ impl<T, M, DM> Drop for CompareDmaTransfer<'_, '_, T, M, DM> {
 }
 
 /// Circular LPTMR compare-value producer.
-pub struct RingBufferedCompare<'a, 'd, T, M = Blocking> {
+pub struct RingBufferedCompare<'a, 'd, T, M> {
     timer: &'a mut Lptmr<'d, T, M>,
     ring: Option<WritableRingBuffer<'a, u32>>,
     started: bool,
@@ -617,7 +617,7 @@ mod tests {
         // SAFETY: `registers` is a word-aligned array covering every offset the
         // driver touches, and it outlives the driver built over it.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer = Lptmr::<crate::peripherals::LPTMR1>::over(
+        let mut timer = Lptmr::<crate::peripherals::LPTMR1, Blocking>::over(
             regs,
             &STATE,
             Config {
@@ -666,8 +666,12 @@ mod tests {
         // SAFETY: `registers` is a word-aligned array covering every offset the
         // driver touches, and it outlives the driver built over it.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer =
-            Lptmr::<crate::peripherals::LPTMR1>::over(regs, &STATE, Config::default(), None);
+        let mut timer = Lptmr::<crate::peripherals::LPTMR1, Blocking>::over(
+            regs,
+            &STATE,
+            Config::default(),
+            None,
+        );
         timer.set_compare(1234);
         timer.start();
         assert_eq!(registers[2], 1234);

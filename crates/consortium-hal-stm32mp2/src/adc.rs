@@ -18,6 +18,7 @@ use pac::peripherals::adc::{ADC, ADC_CFGR1, ADC_CR, ADC_PCSEL, ADC_SMPR1, ADC_SM
 
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking};
+use crate::hal::timeout::Timeout;
 use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
@@ -81,7 +82,7 @@ pub enum Error {
 }
 
 /// Polling ADC driver over instance `T`.
-pub struct Adc<'d, T, M = Blocking> {
+pub struct Adc<'d, T, M> {
     adc: ADC,
     active: bool,
     irq: Option<(&'static State, Line)>,
@@ -302,7 +303,9 @@ impl<'d, T, M> Adc<'d, T, M> {
     fn stop_conversion(&mut self) {
         if self.adc.CR().read().ADSTART() {
             write_control(self.adc, |w| w.set_ADSTP(true));
-            while self.adc.CR().read().ADSTART() {}
+            // Best effort: this also runs from `Drop`, which has no error to report.
+            let adc = self.adc;
+            let _ = Timeout::DEFAULT.spin(|| (!adc.CR().read().ADSTART()).then_some(()));
         }
         self.active = false;
     }
@@ -419,7 +422,8 @@ impl<T, M> Drop for Adc<'_, T, M> {
         self.stop_dma();
         if self.adc.CR().read().ADEN() {
             write_control(self.adc, |w| w.set_ADDIS(true));
-            while self.adc.CR().read().ADEN() {}
+            let adc = self.adc;
+            let _ = Timeout::DEFAULT.spin(|| (!adc.CR().read().ADEN()).then_some(()));
         }
     }
 }
@@ -427,7 +431,7 @@ impl<T, M> Drop for Adc<'_, T, M> {
 mod dma_support {
     use crate::dma::{DmaChannel, DmaNode, Error as TransferError, ReadableRingBuffer, RingError};
 
-    use super::{Adc, Blocking, Dma, Error, write_control};
+    use super::{Adc, Async, Dma, Error, write_control};
 
     /// ADC regular trigger configuration.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -538,7 +542,7 @@ mod dma_support {
         /// Read one or more complete regular scans with HPDMA.
         pub async fn read_dma<D: Dma<T>>(
             &mut self,
-            dma: &mut DmaChannel<'_, D>,
+            dma: &mut DmaChannel<'_, D, Async>,
             channels: &[u8],
             samples: &mut [u16],
         ) -> Result<(), DmaError> {
@@ -576,7 +580,7 @@ mod dma_support {
         /// Consume this ADC into a continuous DMA sampling stream.
         pub fn into_ring_buffered<'a, D: Dma<T>>(
             mut self,
-            dma: &'a mut DmaChannel<'_, D>,
+            dma: &'a mut DmaChannel<'_, D, Async>,
             node: &'a mut DmaNode,
             buffer: &'a mut [u16],
             channels: &[u8],
@@ -601,7 +605,7 @@ mod dma_support {
     }
 
     /// Continuous ADC scan ring.
-    pub struct RingBufferedAdc<'a, 'd, T, M = Blocking> {
+    pub struct RingBufferedAdc<'a, 'd, T, M> {
         adc: Adc<'d, T, M>,
         ring: ReadableRingBuffer<'a, u16>,
         channels: u8,
@@ -658,7 +662,9 @@ mod dma_support {
         use super::{Adc, Trigger, TriggerEdge};
         use crate::pac::peripherals::adc::ADC;
 
-        fn adc(registers: &mut [u32; 128]) -> Adc<'_, crate::peripherals::ADC1> {
+        fn adc(
+            registers: &mut [u32; 128],
+        ) -> Adc<'_, crate::peripherals::ADC1, crate::hal::mode::Blocking> {
             // SAFETY: `registers` is a 512-byte, 4-byte-aligned array standing in
             // for the ADC register block; it covers every offset the driver
             // touches, and the `&mut` borrow keeps it alive and unaliased for the
@@ -743,7 +749,7 @@ mod tests {
         // ADC register block; it covers every offset `configure_sequence` writes, and
         // it outlives `driver`, which is the only holder of the pointer.
         let adc = unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut driver = Adc::<crate::peripherals::ADC1>::over(adc);
+        let mut driver = Adc::<crate::peripherals::ADC1, crate::hal::mode::Blocking>::over(adc);
         let channels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         driver.configure_sequence(&channels).unwrap();
         assert_eq!(registers[0x30 / 4] & 0xf, 15);

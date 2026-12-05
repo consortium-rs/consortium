@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `consortium_hal_stm32mp2::peripherals::HPDMA1_Channel0: consortium_hal_stm32mp2::lptim::Dma<consortium_hal_stm32mp2::peripherals::LPTIM5, consortium_hal_stm32mp2::lptim::Ch1>` is not satisfied
-  --> tests/ui/dma/fail/lptim5_has_no_capture_request.rs:12:32
+  --> tests/ui/dma/fail/lptim5_has_no_capture_request.rs:13:32
    |
-12 |     drop(capture.read_dma(Ch1, dma, values));
+13 |     drop(capture.read_dma(Ch1, dma, values));
    |                  --------      ^^^ unsatisfied trait bound
    |                  |
    |                  required by a bound introduced by this call

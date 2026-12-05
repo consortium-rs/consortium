@@ -18,6 +18,7 @@ use crate::dma::{
 };
 
 use super::{Channel, Dma, Pwm, Timer, TimerChannel};
+use crate::hal::mode::Async;
 
 /// Input-capture edge selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +67,7 @@ impl<T> InputCapture<T> {
     pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u32],
     ) -> RingBufferedCapture<'a, T> {
         let _ = channel;
@@ -77,7 +78,7 @@ impl<T> InputCapture<T> {
     pub fn read_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         values: &'a mut [u32],
     ) -> CaptureTransfer<'a> {
         let _ = channel;
@@ -118,7 +119,7 @@ impl<T> Pwm<T> {
     pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u32],
     ) -> RingBufferedPwm<'a, T> {
         let _ = channel;
@@ -129,7 +130,7 @@ impl<T> Pwm<T> {
     pub fn write_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         values: &'a [u32],
     ) -> PwmTransfer<'a> {
         let _ = channel;
@@ -157,7 +158,7 @@ impl<T> Pwm<T> {
 
 /// Finite PWM DMA transfer which disables the TPM request on cancellation.
 pub struct PwmTransfer<'a> {
-    transfer: Option<Transfer<'a>>,
+    transfer: Option<Transfer<'a, Async>>,
     tpm: crate::pac::peripherals::tpm::TPM,
     channel: Channel,
 }
@@ -209,7 +210,7 @@ impl Drop for PwmTransfer<'_> {
 
 /// Finite input-capture DMA transfer.
 pub struct CaptureTransfer<'a> {
-    transfer: Option<Transfer<'a>>,
+    transfer: Option<Transfer<'a, Async>>,
     tpm: crate::pac::peripherals::tpm::TPM,
     channel: Channel,
 }
@@ -270,7 +271,7 @@ impl<'a, T> RingBufferedPwm<'a, T> {
     fn new(
         pwm: Pwm<T>,
         channel: Channel,
-        dma: &'a mut AnyDmaChannel<'_>,
+        dma: &'a mut AnyDmaChannel<'_, Async>,
         dma_request: DmaRequest,
         buffer: &'a mut [u32],
     ) -> Self {
@@ -361,7 +362,7 @@ impl<'a, T> RingBufferedCapture<'a, T> {
     fn new(
         capture: InputCapture<T>,
         channel: Channel,
-        dma: &'a mut AnyDmaChannel<'_>,
+        dma: &'a mut AnyDmaChannel<'_, Async>,
         dma_request: DmaRequest,
         buffer: &'a mut [u32],
     ) -> Self {
@@ -479,7 +480,7 @@ mod tests {
         };
         let timer = Timer::<TPM1>::over(tpm, 24_000_000);
         let mut pwm = timer.into_pwm(20_000);
-        let mut dma = DmaChannel::<TpmDmaChannel>::assume(AnyDmaChannel::claim(
+        let mut dma = DmaChannel::<TpmDmaChannel, Async>::assume(AnyDmaChannel::claim(
             crate::dma::DmaController::Dma3,
             dma_registers.as_mut_ptr().cast(),
             TPM_DMA_CHANNEL,

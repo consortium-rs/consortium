@@ -625,8 +625,12 @@ priority. SPI (`Spi<'d, M>`), I3C (`I3c<'d, M>`, which takes `clock_hz` as an
 argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in both
 HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
 UART and CAN keep their line and half count in `State` because their halves split, and
-their handlers do nothing unless an async driver is live. The other drivers still
-expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
+their handlers do nothing unless an async driver is live. DMA, ADC, LPTMR/LPTIM and the
+timer DMA paths are migrated too; only GPIO keeps a public `on_interrupt` (until P3.2).
+The mode parameter has no default on any driver: `new` is defined only on the `Async`
+type and `new_blocking` only on the `Blocking` one, so either infers its mode with no
+annotation, while a signature naming the type spells it (`DmaChannel<'_, D, Async>`).
+`consortium_hal::interrupt` holds the traits:
 `typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
 generated map declares one type per PAC line (`typelevel_interrupts!`). Each
 `impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the
@@ -659,13 +663,20 @@ controller error vector once to `<Channel as dma::Instance>::ErrorHandler`.
 It records and acknowledges errors for the controller's live async channels.
 A shared eDMA source stays enabled until the last channel using it drops.
 Use `new_with_polled_errors` for i.MX95 EDMA5_3, whose generated map exposes
-completion inputs but lacks an error source. HPDMA handles completion and errors
-on the channel vector. One-shot transfers arm only completion and error
-interrupts. Circular streams need the interrupt handler to count buffer laps.
+completion inputs but lacks an error source; its pending futures re-wake on every
+poll to check the error status, so the executor does not sleep while one is
+outstanding. HPDMA handles completion and errors on the channel vector. Circular
+streams need the interrupt handler to count buffer laps.
 
-Drivers use `&mut DmaChannel<'_, D>` with a bound such as `D: TxDma<T>` and read
+A one-shot transfer arms only the completion and error interrupts, once, at setup. Its
+handler masks and wakes but leaves the flags for the future to clear, so a poll that
+re-enables a source (as the STM32MP2 HPDMA future once did with half-transfer) re-fires
+the vector on the still-set flag: MP25 took 20 entries for one transfer before the fix,
+one after (`HWCHK-IRQ dma`, December 2026).
+
+Drivers use `&mut DmaChannel<'_, D, Async>` with a bound such as `D: TxDma<T>` and read
 `D::REQUEST`. A timer channel whose request depends on it is a marker value
-(`timer::Ch0`, `lptim::Ch1`). The erased `AnyDmaChannel<'_>` keeps the raw
+(`timer::Ch0`, `lptim::Ch1`). The erased `AnyDmaChannel<'_, M>` keeps the raw
 `unsafe` transfers that take an explicit `DmaRequest`. Both handles keep the
 peripheral borrow until drop. `just pac-test` checks every generated impl
 against its signal row, and `tests/dma_trybuild.rs` in each HAL covers request

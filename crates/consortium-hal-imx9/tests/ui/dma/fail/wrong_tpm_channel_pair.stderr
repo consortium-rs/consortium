@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `DMA3_CH26: consortium_hal_imx9::timer::Dma<consortium_hal_imx9::peripherals::TPM1, consortium_hal_imx9::timer::Ch1>` is not satisfied
- --> tests/ui/dma/fail/wrong_tpm_channel_pair.rs:8:29
+ --> tests/ui/dma/fail/wrong_tpm_channel_pair.rs:9:29
   |
-8 |     drop(pwm.write_dma(Ch1, dma, values));
+9 |     drop(pwm.write_dma(Ch1, dma, values));
   |              ---------      ^^^ unsatisfied trait bound
   |              |
   |              required by a bound introduced by this call

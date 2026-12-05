@@ -317,7 +317,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 }
 
 /// Low-level LPTIM driver over instance `T`.
-pub struct LowPowerTimer<'d, T, M = Blocking> {
+pub struct LowPowerTimer<'d, T, M> {
     regs: LPTIM,
     clock_hz: u32,
     state: &'static State,
@@ -680,7 +680,7 @@ impl<T> Drop for WaitEvent<'_, '_, T> {
 }
 
 /// Two-channel LPTIM PWM.
-pub struct Pwm<'d, T, M = Blocking> {
+pub struct Pwm<'d, T, M> {
     timer: LowPowerTimer<'d, T, M>,
 }
 
@@ -761,7 +761,7 @@ impl<'d, T, M> Pwm<'d, T, M> {
     pub fn into_ring_buffered_channel<'a, D: UpdateDma<T>>(
         self,
         channel: Channel,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u16],
         node: &'a mut DmaNode,
     ) -> RingBufferedPwm<'a, 'd, T, M> {
@@ -797,7 +797,7 @@ impl<'d, T, M> Pwm<'d, T, M> {
 }
 
 /// Borrowed handle to one LPTIM PWM output.
-pub struct PwmChannel<'a, 'd, T, M = Blocking> {
+pub struct PwmChannel<'a, 'd, T, M> {
     pwm: &'a mut Pwm<'d, T, M>,
     channel: Channel,
 }
@@ -845,7 +845,7 @@ impl<T, M> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, '_, T, M> {
 }
 
 /// LPTIM input capture.
-pub struct InputCapture<'d, T, M = Blocking> {
+pub struct InputCapture<'d, T, M> {
     timer: LowPowerTimer<'d, T, M>,
 }
 
@@ -907,7 +907,7 @@ impl<'d, T, M> InputCapture<'d, T, M> {
     pub fn into_ring_buffered_channel<'a, C: LptimChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u16],
         node: &'a mut DmaNode,
     ) -> RingBufferedCapture<'a, 'd, T, M> {
@@ -967,13 +967,13 @@ const fn capture_dma_enable(channel: Channel) -> u32 {
 }
 
 /// Finite LPTIM DMA operation.
-pub struct LptimDmaTransfer<'a, DM = Async> {
+pub struct LptimDmaTransfer<'a, DM> {
     transfer: Option<Transfer<'a, DM>>,
     regs: LPTIM,
     dma_enable: u32,
 }
 
-impl Future for LptimDmaTransfer<'_> {
+impl Future for LptimDmaTransfer<'_, Async> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -1013,7 +1013,7 @@ impl<DM> Drop for LptimDmaTransfer<'_, DM> {
 }
 
 /// Circular LPTIM PWM stream.
-pub struct RingBufferedPwm<'a, 'd, T, M = Blocking> {
+pub struct RingBufferedPwm<'a, 'd, T, M> {
     pwm: Pwm<'d, T, M>,
     channel: Channel,
     ring: Option<WritableRingBuffer<'a, u16>>,
@@ -1104,7 +1104,7 @@ impl<T, M> Drop for RingBufferedPwm<'_, '_, T, M> {
 }
 
 /// Circular LPTIM capture stream.
-pub struct RingBufferedCapture<'a, 'd, T, M = Blocking> {
+pub struct RingBufferedCapture<'a, 'd, T, M> {
     capture: InputCapture<'d, T, M>,
     channel: Channel,
     ring: Option<ReadableRingBuffer<'a, u16>>,
@@ -1222,7 +1222,7 @@ mod tests {
         let mut registers = [0u32; 256];
         // SAFETY: fake MMIO is exclusively owned by the test.
         let timer = unsafe {
-            LowPowerTimer::<crate::peripherals::LPTIM1>::over(
+            LowPowerTimer::<crate::peripherals::LPTIM1, Blocking>::over(
                 LPTIM::from_ptr(registers.as_mut_ptr().cast()),
                 32_768,
                 &STATE,
@@ -1252,7 +1252,7 @@ mod tests {
         dma_registers[0x10 / 4] = 1;
         // SAFETY: fake MMIO is exclusively owned by the test.
         let timer = unsafe {
-            LowPowerTimer::<crate::peripherals::LPTIM1>::over(
+            LowPowerTimer::<crate::peripherals::LPTIM1, Blocking>::over(
                 LPTIM::from_ptr(registers.as_mut_ptr().cast()),
                 32_768,
                 &STATE,
@@ -1262,7 +1262,7 @@ mod tests {
         // SAFETY: the array is word-aligned, covers every channel offset,
         // and outlives the channel built over it.
         let ch = unsafe { DMA_Channel::from_ptr(dma_registers.as_mut_ptr().cast()) };
-        let mut dma = DmaChannel::<crate::peripherals::HPDMA1_Channel0>::assume(
+        let mut dma = DmaChannel::<crate::peripherals::HPDMA1_Channel0, Async>::assume(
             AnyDmaChannel::over(ch, &DMA_STATE),
         );
         let mut pwm = timer.into_pwm(128).unwrap();
@@ -1334,7 +1334,7 @@ mod tests {
         let mut registers = [0u32; 256];
         // SAFETY: fake MMIO is exclusively owned by the test.
         let timer = unsafe {
-            LowPowerTimer::<crate::peripherals::LPTIM1>::over(
+            LowPowerTimer::<crate::peripherals::LPTIM1, Blocking>::over(
                 LPTIM::from_ptr(registers.as_mut_ptr().cast()),
                 100_000_000,
                 &STATE,

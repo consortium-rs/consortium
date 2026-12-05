@@ -21,6 +21,7 @@ use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
 
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking};
+use crate::hal::timeout::Timeout;
 use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
@@ -139,7 +140,7 @@ crate::dma::dma_trait!(
 );
 
 /// ADC driver over instance `T`.
-pub struct Adc<'d, T, M = Blocking> {
+pub struct Adc<'d, T, M> {
     adc: ADC,
     active_channel: Option<u8>,
     irq: Option<(&'static State, Line)>,
@@ -334,7 +335,7 @@ impl<'d, T, M> Adc<'d, T, M> {
     /// Construct a circular DMA sampler for one ADC channel.
     pub fn into_ring_buffered<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         channel: u8,
         samples: &'a mut [u16],
         trigger: DmaTrigger,
@@ -409,7 +410,9 @@ impl<'d, T, M> Adc<'d, T, M> {
     fn stop_conversion(&mut self) {
         if self.adc.MSR().read().NSTART() {
             self.adc.MCR().modify(|w| w.set_ABORTCHAIN(true));
-            while self.adc.MSR().read().NSTART() {}
+            // Best effort: this also runs from `Drop`, which has no error to report.
+            let adc = self.adc;
+            let _ = Timeout::DEFAULT.spin(|| (!adc.MSR().read().NSTART()).then_some(()));
         }
         self.active_channel = None;
     }
@@ -480,7 +483,7 @@ fn channel_masks(channel: u8) -> Result<(u32, u32), Error> {
 }
 
 /// Finite ADC DMA sampling operation.
-pub struct AdcDmaTransfer<'a, 'd, T, M = Blocking, DM = Async> {
+pub struct AdcDmaTransfer<'a, 'd, T, M, DM> {
     adc: &'a mut Adc<'d, T, M>,
     channel: u8,
     transfer: Option<Transfer<'a, DM>>,
@@ -504,7 +507,7 @@ impl<T, M, DM> AdcDmaTransfer<'_, '_, T, M, DM> {
     }
 }
 
-impl<T, M> Future for AdcDmaTransfer<'_, '_, T, M> {
+impl<T, M> Future for AdcDmaTransfer<'_, '_, T, M, Async> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -531,7 +534,7 @@ impl<T, M, DM> Drop for AdcDmaTransfer<'_, '_, T, M, DM> {
 }
 
 /// Circular one-channel ADC sample consumer.
-pub struct RingBufferedAdc<'a, 'd, T, M = Blocking> {
+pub struct RingBufferedAdc<'a, 'd, T, M> {
     adc: &'a mut Adc<'d, T, M>,
     channel: u8,
     trigger: DmaTrigger,
@@ -644,10 +647,11 @@ mod tests {
         // SAFETY: both fake register blocks are exclusively owned by the test.
         // SAFETY: the fake ADC registers are word-aligned, cover every offset
         // the driver touches, and outlive the driver built over them.
-        let mut adc =
-            Adc::<AdcInstance>::over(unsafe { ADC::from_ptr(adc_registers.as_mut_ptr().cast()) });
+        let mut adc = Adc::<AdcInstance, Blocking>::over(unsafe {
+            ADC::from_ptr(adc_registers.as_mut_ptr().cast())
+        });
         // The allocation covers the management page plus every channel page.
-        let mut dma = DmaChannel::<AdcDmaChannel>::assume(AnyDmaChannel::claim(
+        let mut dma = DmaChannel::<AdcDmaChannel, Async>::assume(AnyDmaChannel::claim(
             crate::dma::DmaController::Dma3,
             dma_registers.as_mut_ptr().cast(),
             ADC_DMA_CHANNEL,

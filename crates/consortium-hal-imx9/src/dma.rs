@@ -472,11 +472,11 @@ pub(crate) use dma_trait_impl;
 
 /// Exclusive handle to one eDMA channel that remembers which singleton it is.
 ///
-/// Drivers take `&mut DmaChannel<'_, D>` with a request bound on `D`, such as
+/// Drivers take `&mut DmaChannel<'_, D, Async>` with a request bound on `D`, such as
 /// `D: uart::TxDma<T>`, so passing a channel that cannot serve the request
 /// fails to compile. Every [`AnyDmaChannel`] method is reachable through
 /// `Deref`, including the raw `unsafe` peripheral transfers.
-pub struct DmaChannel<'d, D, M = Async> {
+pub struct DmaChannel<'d, D, M> {
     inner: AnyDmaChannel<'d, M>,
     _channel: PhantomData<D>,
 }
@@ -500,7 +500,7 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     }
 }
 
-impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D> {
+impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     /// Claim a channel for interrupt-driven transfers, with controller error delivery.
     pub fn new<E>(
         peri: Peri<'d, D>,
@@ -518,6 +518,11 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D> {
     /// Claim a channel whose completion is interrupt-driven and whose errors
     /// are polled cooperatively. Use this when the core has no controller
     /// error line, as for EDMA5_3 on i.MX 95.
+    ///
+    /// With no error line, a pending transfer's future re-wakes itself on
+    /// every poll so it can check the error status, so the executor never
+    /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
+    /// controller has an error line.
     pub fn new_with_polled_errors(
         peri: Peri<'d, D>,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
@@ -571,7 +576,7 @@ impl<T: Instance + InterruptSignal<signal::ch>> Handler<T::Interrupt> for Interr
 }
 
 /// Exclusive handle to a DMA channel with its singleton type erased.
-pub struct AnyDmaChannel<'d, M = Async> {
+pub struct AnyDmaChannel<'d, M> {
     channel: ChannelRegisters,
     _lifetime: PhantomData<(&'d mut (), M)>,
 }
@@ -743,7 +748,7 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     }
 }
 
-impl<'d> AnyDmaChannel<'d> {
+impl<'d> AnyDmaChannel<'d, Async> {
     /// Claim a channel with bindings for completion and controller errors.
     pub fn new<T, E>(
         peri: Peri<'d, T>,
@@ -759,6 +764,11 @@ impl<'d> AnyDmaChannel<'d> {
     }
 
     /// Claim a channel with a completion binding and poll its errors.
+    ///
+    /// With no error line, a pending transfer's future re-wakes itself on
+    /// every poll so it can check the error status, so the executor never
+    /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
+    /// controller has an error line.
     pub fn new_with_polled_errors<T: Instance + InterruptSignal<signal::ch>>(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
@@ -1076,7 +1086,7 @@ impl<M> AnyDmaChannel<'_, M> {
     }
 }
 
-impl AnyDmaChannel<'_> {
+impl AnyDmaChannel<'_, Async> {
     /// Construct a circular peripheral-to-memory ring.
     ///
     /// # Safety
@@ -1250,7 +1260,7 @@ enum Direction {
 
 /// In-flight one-shot DMA transfer.
 #[must_use]
-pub struct Transfer<'a, M = Async> {
+pub struct Transfer<'a, M> {
     channel: &'a mut ChannelRegisters,
     _mode: PhantomData<M>,
 }
@@ -1284,7 +1294,7 @@ impl<'a, M> Transfer<'a, M> {
     }
 }
 
-impl Future for Transfer<'_> {
+impl Future for Transfer<'_, Async> {
     type Output = Result<(), Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -1601,7 +1611,10 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 mod tests {
     use super::*;
 
-    fn channel(registers: &mut [u32; 0x4010], state: &'static DmaState) -> AnyDmaChannel<'static> {
+    fn channel(
+        registers: &mut [u32; 0x4010],
+        state: &'static DmaState,
+    ) -> AnyDmaChannel<'static, Async> {
         // `registers` stands in for the eDMA3 management page; the `&mut` borrow
         // keeps it alive and unaliased for the returned channel's lifetime.
         AnyDmaChannel::claim(DmaController::Dma3, registers.as_mut_ptr().cast(), 0, state)

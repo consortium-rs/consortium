@@ -174,7 +174,7 @@ impl DmaState {
     }
 
     /// Clear pending flags, account for circular laps, and wake the waiter.
-    pub fn on_interrupt(&self) {
+    fn on_interrupt(&self) {
         let ptr = self.ch.load(Ordering::Acquire);
         if ptr.is_null() {
             return;
@@ -334,11 +334,11 @@ pub(crate) use dma_trait_impl;
 
 /// Exclusive handle to one HPDMA channel that remembers which singleton it is.
 ///
-/// Drivers take `&mut DmaChannel<'_, D>` with a request bound on `D`, such as
+/// Drivers take `&mut DmaChannel<'_, D, Async>` with a request bound on `D`, such as
 /// `D: i2c::TxDma<T>`, so passing a channel that cannot serve the request fails
 /// to compile. Every [`AnyDmaChannel`] method is reachable through `Deref`,
 /// including the raw `unsafe` peripheral transfers.
-pub struct DmaChannel<'d, D, M = Async> {
+pub struct DmaChannel<'d, D, M> {
     inner: AnyDmaChannel<'d, M>,
     _channel: PhantomData<D>,
 }
@@ -362,7 +362,7 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     }
 }
 
-impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D> {
+impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     /// Claim a channel for interrupt-driven transfers.
     pub fn new(peri: Peri<'d, D>, irqs: impl Binding<D::Interrupt, InterruptHandler<D>>) -> Self {
         Self::from_inner(AnyDmaChannel::new(peri, irqs))
@@ -414,7 +414,7 @@ impl<T: Instance + InterruptSignal<signal::ch>> Handler<T::Interrupt> for Interr
 }
 
 /// Exclusive handle to a DMA channel with its singleton type erased.
-pub struct AnyDmaChannel<'d, M = Async> {
+pub struct AnyDmaChannel<'d, M> {
     channel: ChannelRegisters,
     line: Option<Line>,
     _lifetime: PhantomData<(&'d mut (), M)>,
@@ -433,7 +433,7 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     }
 }
 
-impl<'d> AnyDmaChannel<'d> {
+impl<'d> AnyDmaChannel<'d, Async> {
     /// Claim a channel with a binding for completion and transfer errors.
     pub fn new<T: Instance + InterruptSignal<signal::ch>>(
         peri: Peri<'d, T>,
@@ -573,7 +573,7 @@ impl<M> AnyDmaChannel<'_, M> {
     }
 }
 
-impl AnyDmaChannel<'_> {
+impl AnyDmaChannel<'_, Async> {
     /// Construct a circular peripheral-to-memory ring.
     ///
     /// # Safety
@@ -748,7 +748,7 @@ enum Direction {
 
 /// In-flight one-shot DMA transfer.
 #[must_use]
-pub struct Transfer<'a, M = Async> {
+pub struct Transfer<'a, M> {
     channel: &'a mut ChannelRegisters,
     _mode: PhantomData<M>,
 }
@@ -782,7 +782,7 @@ impl<'a, M> Transfer<'a, M> {
     }
 }
 
-impl Future for Transfer<'_> {
+impl Future for Transfer<'_, Async> {
     type Output = Result<(), Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -1091,7 +1091,10 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 mod tests {
     use super::*;
 
-    fn channel(registers: &mut [u32; 128], state: &'static DmaState) -> AnyDmaChannel<'static> {
+    fn channel(
+        registers: &mut [u32; 128],
+        state: &'static DmaState,
+    ) -> AnyDmaChannel<'static, Async> {
         // SAFETY: fake MMIO is exclusively owned by this test.
         // SAFETY: `registers` is word-aligned, covers every offset the driver
         // touches, and outlives the channel built over it.

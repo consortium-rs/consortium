@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `DMA3_CH0: consortium_hal_imx9::adc::Dma<consortium_hal_imx9::peripherals::ADC>` is not satisfied
- --> tests/ui/dma/fail/wrong_edma3_channel.rs:8:26
+ --> tests/ui/dma/fail/wrong_edma3_channel.rs:9:26
   |
-8 |     let _ = adc.read_dma(dma, 0, samples, DmaTrigger::SoftwareContinuous);
+9 |     let _ = adc.read_dma(dma, 0, samples, DmaTrigger::SoftwareContinuous);
   |                 -------- ^^^ the trait `consortium_hal_imx9::adc::Dma<consortium_hal_imx9::peripherals::ADC>` is not implemented for `DMA3_CH0`
   |                 |
   |                 required by a bound introduced by this call

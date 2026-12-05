@@ -180,7 +180,7 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
 ### Driver shape
 
 - **Lifetimes.** Every driver gets a `'d` lifetime: `I2c<'d, M>`, `Uart<'d, M>`,
-  `Timer<'d, T>`, `DmaChannel<'d, D>`, and so on. Each driver keeps its current choice
+  `Timer<'d, T>`, `DmaChannel<'d, D, M>`, and so on. Each driver keeps its current choice
   of generic or erased instance, because the P2.5 DMA methods need `T` on drivers that
   have DMA paths. Generic drivers store `Peri<'d, T>`. Erased drivers store
   `PhantomData<&'d mut ()>` beside the handles they already keep. _Changed with I2C:_
@@ -195,6 +195,10 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
   i.MX 9, turned a too-fast rate into the slowest one). The handler is
   `InterruptHandler<T>`, bounded `T: Instance + InterruptSignal<signal::field>` only
   where it is used, so an instance with no line on this core still builds blocking.
+  _Changed with DMA:_ the mode parameter has no default on any driver. `new` lives
+  only in the `impl … X<'d, …, Async>` block and `new_blocking` only in the `Blocking`
+  one, so `DmaChannel::new(p.CH, Irqs)` infers `Async` with no annotation, while a
+  signature naming the type spells its mode (`&mut DmaChannel<'_, D, Async>`).
 - **`Drop`.** Disable the block, clear its interrupt enables, and call `disable_line` on
   every line the constructor enabled. Split drivers (`UartTx`/`UartRx`, `CanTx`/`CanRx`)
   keep a reference count in `State`, and the last half to drop does the cleanup.

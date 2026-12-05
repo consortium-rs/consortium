@@ -14,6 +14,7 @@ use crate::dma::{
     DmaChannel, DmaNode, DmaWord, Error as DmaError, ReadableRingBuffer, RingError,
     WritableRingBuffer,
 };
+use crate::hal::mode::Async;
 
 use super::{
     Channel, ComplementaryPwm, Dma, InputCapture, Polarity, Pwm, Timer, TimerChannel, TimerWidth,
@@ -71,7 +72,7 @@ impl<T> Pwm<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedPwmChannel<'a, T, W> {
@@ -97,7 +98,7 @@ impl<T> Pwm<T> {
     pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<'_, D>,
+        dma: &mut DmaChannel<'_, D, Async>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -138,7 +139,7 @@ impl<T> Pwm<T> {
     /// Send a finite TIM update-burst sequence through `DMAR`.
     pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel<'_, D>,
+        dma: &mut DmaChannel<'_, D, Async>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
@@ -159,7 +160,7 @@ impl<T> Pwm<T> {
     /// Stream repeating multi-register frames through TIM `DMAR`.
     pub fn into_ring_buffered_burst<'a, W: TimerDmaWord, D: UpDma<T>>(
         self,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
         base_register: u8,
@@ -187,7 +188,7 @@ impl<T> ComplementaryPwm<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedPwmChannel<'a, T, W> {
@@ -212,7 +213,7 @@ impl<T> ComplementaryPwm<T> {
     pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<'_, D>,
+        dma: &mut DmaChannel<'_, D, Async>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -253,7 +254,7 @@ impl<T> ComplementaryPwm<T> {
     /// Send a finite advanced-TIM update-burst sequence.
     pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel<'_, D>,
+        dma: &mut DmaChannel<'_, D, Async>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
@@ -389,7 +390,7 @@ impl<T> InputCapture<T> {
     pub async fn read_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<'_, D>,
+        dma: &mut DmaChannel<'_, D, Async>,
         values: &mut [W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -409,7 +410,7 @@ impl<T> InputCapture<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<'_, D>,
+        dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedCapture<'a, T, W> {
