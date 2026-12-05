@@ -47,7 +47,7 @@ i3c   = ["dep:embassy-sync"]
 irqsteer = []
 # Compatibility alias for the former top-level PWM feature.
 pwm = ["timer"]
-spi = ["dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
+spi = ["dep:embassy-embedded-hal", "dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
 timer = ["dep:embassy-sync", "dep:embedded-hal"]
 time-driver-lpit = ["dep:embassy-sync", "dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
 uart = [

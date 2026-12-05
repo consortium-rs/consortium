@@ -80,7 +80,7 @@ workspace that depends on a chip HAL does this.
 
 ## Interrupts are the application's
 
-The application owns the vector table. I2C and UART use typed bindings,
+The application owns the vector table. I2C, SPI and UART use typed bindings,
 which define the vector and let the async constructor enable its line.
 
 ```rust,ignore

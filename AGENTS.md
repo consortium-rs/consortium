@@ -617,7 +617,9 @@ constructor enables the line and keeps it in the driver, `Drop` disables the blo
 that line, `SetConfig` reprograms it, and the async API exists only on `Async`.
 `tests/interrupt_trybuild.rs` in each HAL covers the compile errors. `consortium-cfg`
 emits one `Irqs` struct per core for the manifest's I2C lines and only sets their
-priority. The other drivers still expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
+priority. SPI (`Spi<'d, M>` in both HALs, erased) and UART follow the same shape;
+UART keeps its line and half count in `State` because its halves split. The other
+drivers still expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
 `typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
 generated map declares one type per PAC line (`typelevel_interrupts!`). Each
 `impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the

@@ -16,3 +16,11 @@ fn uart_typed_interrupts_trybuild() {
     t.pass("tests/ui/uart/pass/*.rs");
     t.compile_fail("tests/ui/uart/fail/*.rs");
 }
+
+#[cfg(all(feature = "stm32mp25x", feature = "spi"))]
+#[test]
+fn spi_typed_interrupts_trybuild() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/ui/spi/pass/*.rs");
+    t.compile_fail("tests/ui/spi/fail/*.rs");
+}

@@ -281,7 +281,13 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    spurious-call audit from decision 4. For UART, both HALs check the active mode
    before accessing registers on a shared vector. Plain RX and TX service only
    asserted, enabled sources. Buffered RX drains only on enabled RX-ready and
-   handles overrun under the same RX interrupt enable.
+   handles overrun under the same RX interrupt enable. _SPI done 2026-12-05, in both
+   HALs, as `Spi<'d, M>` (both erased; no DMA methods yet). Its spurious-call audit
+   passed: both handlers act only on flags that are enabled and asserted. A frequency
+   below the slowest divider is now `ConfigError::FrequencyOutOfRange`; it used to
+   clamp and run faster than asked. A frequency above the fastest still runs at the
+   fastest, which stays within the request. The i.MX 952 LPSPI9, steered through
+   `IRQSTEER_11`, links with its binding._
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
    enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
    is anything the other drivers add.

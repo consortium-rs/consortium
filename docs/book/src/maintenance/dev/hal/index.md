@@ -85,8 +85,9 @@ The two families differ in how message storage is arranged, reflecting the under
 
 The SPI drivers are byte-oriented, full-duplex masters exposed through the
 `embedded-hal` `SpiBus` trait (blocking) and its `embedded-hal-async` counterpart (async,
-once the instance's interrupt reaches `spi::on_interrupt::<T>()`). `Spi::new` takes the
-instance's singleton, its kernel clock, and a `Config`. Frames are eight bits, and chip-select handling
+on an `Spi<'d, Async>`). `Spi::new_blocking` takes the instance's singleton, its kernel
+clock, and a `Config`; `Spi::new` also takes the `bind_interrupts!` struct that routes
+the instance's line to `spi::InterruptHandler<T>`. Frames are eight bits, and chip-select handling
 reflects each IP's model:
 
 - **i.MX 9x (LPSPI).** The driver drives one hardware chip-select (`PCS`) and holds it
