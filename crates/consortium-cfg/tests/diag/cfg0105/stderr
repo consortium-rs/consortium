@@ -1,0 +1,5 @@
+error[CFG0105]: peripheral 'i2c1' pin 'sda' = "PJ10": pad is not bonded out in chip 'stm32mp257fak3''s VFBGA424 package
+  ┌─ cfg0105/Consortium.toml:8:11
+  │
+8 │ pin.sda = "PJ10"
+  │           ^^^^^^

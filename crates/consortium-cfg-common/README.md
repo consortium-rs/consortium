@@ -71,8 +71,8 @@ The YAML and JSON that populate these types live in `consortium-data`.
 Work outward, because each step's tests depend on the previous:
 
 1. **types here**,
-2. validation in `consortium-cfg`'s `Session::from_toml`,
-3. lowering into the `components` IR (`consortium-cfg/src/bridge.rs`),
+2. validation in `consortium-cfg`'s manifest resolvers,
+3. the resource graph and shared analyses in `consortium-cfg`,
 4. generated code and build artifacts — then update the snapshot tests under
    `crates/consortium-cfg/tests/`.
 

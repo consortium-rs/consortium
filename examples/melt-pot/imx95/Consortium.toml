@@ -24,11 +24,6 @@ kernel_recipe = "linux-imx"
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
 
-# Device-tree generation. The selected board source and all of its includes are
-# read from the kernel checkout passed to `csti build --linux <DIR>`.
-[dts]
-# mode  = "merge"        # or "overlay"
-
 # The CM7 runs from TCM, as in `Consortium.bringup.toml` (the two share
 # `mcu/memory.x`): the FRDM's rpmsg System Manager config lets Linux write the
 # M7 TCM but not the chip default's DDR code carveout. On an EVK, whose rpmsg

@@ -59,7 +59,7 @@ mu2@42430000 {
     linux,uio-name = "mu2";
     reg = <0x0 0x42430000 0x0 0x10000>;
     interrupt-parent = <&gic>;
-    interrupts = <GIC_SPI 23 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 23 4>;
     clocks = <&clk IMX93_CLK_MU2_A_GATE>;
     status = "okay";
 };
@@ -73,7 +73,7 @@ mu1@44220000 {
     linux,uio-name = "mu1";
     reg = <0x0 0x44220000 0x0 0x10000>;
     interrupt-parent = <&gic>;
-    interrupts = <GIC_SPI 21 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 21 4>;
     clocks = <&clk IMX93_CLK_MU1_A_GATE>;
     status = "okay";
 };

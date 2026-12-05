@@ -111,14 +111,15 @@ mtu    = 64
 
 ```toml
 [dts]
-mode      = "merge"
-configfs  = false
+base = "imx95-15x15-lpddr4x-frdm"
 ```
 
-`merge` is the default and emits a full device tree with reserved memory, UIO nodes,
-and remoteproc fixups. `overlay` emits a `.dtso`; it cannot remove existing remoteproc
-mailbox properties, so use merge mode for those fixups. Supply the kernel tree with
-`csti build --linux <DIR>`; it is a build input, not a manifest field.
+`base` optionally selects a different board source from the kernel tree supplied with
+`csti build --linux <DIR>`. The build emits `consortium.dtsi`, which holds Consortium's
+reserved memory, UIO nodes, doorbell and remoteproc edits, and a two-line
+`<board>-consortium.dts` that includes the board source and then `consortium.dtsi`. It
+compiles the wrapper into a DTB. To keep your own board build instead, add
+`#include "consortium.dtsi"` at the end of your board `.dts`.
 
 ### `[peripheral.<name>]`
 

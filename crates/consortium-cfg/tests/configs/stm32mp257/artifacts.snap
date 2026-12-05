@@ -59,7 +59,7 @@ ipcc1@40490000 {
     linux,uio-name = "ipcc1";
     reg = <0x0 0x40490000 0x0 0x400>;
     interrupt-parent = <&intc>;
-    interrupts = <GIC_SPI 171 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 171 4>;
     clocks = <&scmi_clk CK_SCMI_IPCC1>;
     status = "okay";
 };
@@ -73,7 +73,7 @@ ipcc2@46250000 {
     linux,uio-name = "ipcc2";
     reg = <0x0 0x46250000 0x0 0x400>;
     interrupt-parent = <&intc>;
-    interrupts = <GIC_SPI 175 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 175 4>;
     clocks = <&scmi_clk CK_SCMI_IPCC2>;
     status = "okay";
 };

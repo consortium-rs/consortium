@@ -1,0 +1,5 @@
+error[CFG0103]: peripheral 'lpspi2' pin 'miso': no pad on chip 'mimx9596xvt' carries LPSPI2_MISO. Pin keys are the signal names from the datasheet's alternate-function table (e.g. `tx`, `sda`, `mosi`)
+  ┌─ cfg0103/Consortium.toml:8:12
+  │
+8 │ pin.miso = "UART1_RXD"
+  │            ^^^^^^^^^^^

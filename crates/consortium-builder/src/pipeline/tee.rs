@@ -24,7 +24,7 @@
 
 use std::path::PathBuf;
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::Party;
 
 use super::{CargoOptions, PipelineError};
@@ -70,13 +70,13 @@ impl TeeToolchain {
 /// `[tee]` section is present but no toolchain was supplied, or with
 /// [`PipelineError::MissingEndpoint`] when no `optee` endpoint is declared.
 pub fn plan_ta_build(
-    session: &Session,
+    frozen: &Frozen,
     workspace: &CstiWorkspace,
     toolchain: Option<&TeeToolchain>,
     cargo: CargoOptions,
     sign: bool,
 ) -> Result<Option<OpteeConfiguration>, PipelineError> {
-    let Some(tee) = &session.config.tee else {
+    let Some(tee) = &frozen.manifest().tee else {
         return Ok(None);
     };
 
@@ -86,8 +86,8 @@ pub fn plan_ta_build(
         PipelineError::MissingTeeToolchain
     })?;
 
-    let root = session
-        .config
+    let root = frozen
+        .manifest()
         .endpoints
         .get(&Party::AcoreSecure)
         .ok_or_else(|| {
@@ -126,14 +126,14 @@ mod tests {
 
     #[test]
     fn plans_ta_from_manifest_uuid_and_endpoint() {
-        let session = Session::from_toml(STM32).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(STM32).expect("manifest loads");
         let cargo = CargoOptions {
             release: true,
             offline: true,
         };
         let cfg = plan_ta_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             Some(&toolchain()),
             cargo,
             true,
@@ -152,10 +152,10 @@ mod tests {
 
     #[test]
     fn errors_when_toolchain_absent_but_tee_declared() {
-        let session = Session::from_toml(STM32).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(STM32).expect("manifest loads");
         let err = match plan_ta_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             None,
             CargoOptions::default(),
             true,
@@ -173,10 +173,10 @@ mod tests {
             chip = \"stm32mp257fak3\"\n\
             shared = \"./shared\"\n\
             deploy_root = \"/opt/consortium\"\n";
-        let session = Session::from_toml(manifest).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(manifest).expect("manifest loads");
         let plan = plan_ta_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             Some(&toolchain()),
             CargoOptions::default(),
             true,

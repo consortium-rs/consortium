@@ -603,6 +603,13 @@ that IR:
 | i.MX 93                                   | Ops in the generated secure stage (pad muxing, clock gates, `NSE`/`PCNS`)                                                                                                                                   |
 | i.MX 95, i.MX 952 (i.MX 94 and 937 later) | System Manager configuration (`imx-sm` `configs/*.cfg`): resources, pins and clocks owned by each logical machine                                                                                           |
 
+Until [stage D](../cfg/pipeline.md#stage-d-complete-generated-trees) the STM32MP2 and
+i.MX 95/952 outputs are snippets with a report, not complete files: the entries the
+board's `*-rif.dtsi` or `.cfg` must contain, which the user adds to their own file. A
+RIF firewall keeps its setup in one list property and the SM configuration is one file
+per board, so neither can take an include. Stage D generates the complete files as the
+board's file plus the manifest's edits.
+
 The IR is also what a check against an existing board configuration would compare
 against, so emission and checking share one model. The `ap`'s Linux DTS (`pinctrl`
 groups, `gpio-line-names`, consumer nodes, disabled nodes) stays its own backend.

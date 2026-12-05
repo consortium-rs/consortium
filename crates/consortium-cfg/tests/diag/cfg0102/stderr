@@ -1,0 +1,5 @@
+error[CFG0102]: peripheral 'i2c3' is not accessible from core 'cm33' on chip 'stm32mp235fak3'. Only peripherals present in that core's peripheral map may be assigned to it
+  ┌─ cfg0102/Consortium.toml:7:9
+  │
+7 │ owner = "cm33"
+  │         ^^^^^^

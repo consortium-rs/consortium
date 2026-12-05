@@ -1,0 +1,5 @@
+error[CFG0001]: unknown field `mode`, expected `base`
+   ┌─ removed_dts_mode/Consortium.toml:10:1
+   │
+10 │ mode = "overlay"
+   │ ^^^^

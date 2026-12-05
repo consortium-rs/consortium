@@ -1,0 +1,8 @@
+error[CFG0106]: pad "PE4" is assigned twice: to fdcan1.tx and to spi1.mosi
+   ┌─ cfg0106/Consortium.toml:8:12
+   │
+ 8 │ pin.mosi = "PE4"
+   │            ^^^^^
+   ·
+12 │ pin.tx = "PE4"
+   │          ----- also declared here

@@ -76,10 +76,9 @@ Run non-Rust-build work on the host by default. This includes Git and GitHub
 operations, Python scripts, `release.py`, `publish.py`, `uv`/`uvx`, Vite+,
 manifest and lockfile updates, formatting, and non-Rust linters.
 
-- On macOS, route Rust builds, tests, Clippy, and publish verification through
-  the Linux container recipes provided by the `justfile` (for example,
-  `just linux '...'` or `just linux-full '...'`). Run everything else directly
-  on the macOS host unless a task explicitly requires Linux.
+- On macOS, always run Rust builds, tests, Clippy, and publish verification
+  through `just linux-full '...'`. Run everything else directly on the macOS
+  host unless a task explicitly requires Linux.
 - On Linux, use the standard host environment and normal `just`/`cargo`
   commands.
 - On Windows, run Rust build transactions inside WSL. Host-capable tooling may
@@ -464,7 +463,7 @@ from 3.0 on, as Linux does. Message ids and payloads were checked against Linux'
 `drivers/firmware/arm_scmi`; keep them checked against a source, not memory.
 
 Not built yet: the i.MX 95 binding (the SM's MU lines and SMT window, from its
-configuration, as a chip-database record with `Session` reserving that MU),
+configuration, as a chip-database record with a platform grant reserving that MU),
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,
@@ -729,11 +728,18 @@ Current top-level schema:
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a
   `[workspace]` table (`resolve_workspace` checks this). The melt-pot examples use
   `nested`.
-- `[dts]` controls Linux device-tree output: `mode = "merge"` (default) emits a full
-  tree, while `overlay` emits a `.dtso`; `base` overrides the base tree.
-  `csti build --linux <DIR>` supplies all BSP DTS/DTSI sources and dt-bindings.
-  `configfs` opts into `CONFIG_OF_CONFIGFS` for overlay deployment. Overlay mode cannot
-  delete remoteproc mailbox properties, so use merge mode for those fixups.
+- `[dts] base` optionally overrides the board source. `csti build --linux <DIR>`
+  supplies the BSP's DTS/DTSI sources and dt-bindings; use the kernel the board runs
+  (OpenSTLinux, NXP `linux-imx`), not mainline. The pipeline preprocesses and resolves
+  the board source only to look things up (remoteproc node by `compatible`, mailbox
+  node by address, nodes already claiming a shared window) and never reprints it. It
+  emits `consortium.dtsi` (reserved memory, UIO nodes, the doorbell edited in place,
+  the remoteproc fixup) and a wrapper `<board>-consortium.dts` that includes the board
+  source and then that file, which `dtc` compiles. Boot-firmware inputs (STM32MP2 RIF
+  and flexgen, the i.MX 95 SM configuration) are stage-C snippets the user pastes,
+  because their list properties and files cannot take an include. One resolved tree,
+  `[board]`/devkit presets and complete boot-firmware files are deferred to stage D
+  (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
 - `[dbg.<core>]` declares a defmt logger on coprocessor `<core>` (e.g. `[dbg.cm33]`)
   and contains `memory = { base, length }` and `mtu`. The AP is always the host that
@@ -759,12 +765,12 @@ Current top-level schema:
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. Keys are the vendor's
   signal names (`sda`, `tx`; NXP LPSPI uses `sin`/`sout`, not `miso`/`mosi`) and
-  values the vendor's pad names (`PA2`, `UART1_RXD`). `Session` checks them against
+  values the vendor's pad names (`PA2`, `UART1_RXD`). The pin resolver checks them against
   `consortium_data::signal`: the pad must carry `<NAME>_<SIGNAL>`, be bonded out in the
   package the `[profile] chip` part number implies (`stm32mp257fak3` is VFBGA424; a
   shorter chip name skips this), and be assigned once.
 
-`Session::from_toml` parses the manifest, resolves `[profile] chip` through embedded
+`compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
 bounds, duplicate doorbell channels, region bounds/overlap/MPU alignment, debug regions,
 peripheral owners, and peripheral pin assignments. Each shared window must also be
@@ -779,11 +785,11 @@ requests), peripheral descriptions, and memory databases. Its signal data derive
 ST/NXP BSD-3-Clause sources, so the crate is `Apache-2.0 AND BSD-3-Clause` with a
 `NOTICE`. Linux DTS sources are never bundled.
 
-`consortium-cfg` includes lowering, portable/Linux codegen, debug-console and peripheral
-bring-up codegen, UIO/Kconfig generation, vendor-tree DTS merge/overlay rendering,
-remoteproc fixups, and Type-A doorbell interrupt enablement. Keep config changes centered
-on schema types first, then validation and lowering, then generated code and build
-artifacts. Update snapshot tests under
+`consortium-cfg` compiles manifests to `Frozen`. Its shared analyses provide the UIO
+layout, memory contracts, controller setup, and vectors for the Rust and Linux emitters.
+The builder reads build settings through `Frozen::manifest()` and stages the artifacts.
+Keep config changes centered on schema types first, then resolution and validation,
+then analyses and emitters. Update snapshot tests under
 `crates/consortium-cfg/tests/` when generated output intentionally changes.
 
 ### Build and Packaging Pipeline
@@ -1092,8 +1098,8 @@ SDK and no cross linker are involved for the 64-bit A-core.
 
 ```bash
 just linux-setup                        # start services + builder with a routable DNS
-just linux-image                        # or: just linux-image-full
-just linux just check-ipc-a64           # run any repo recipe inside the container
+just linux-image-full                   # build the full image
+just linux-full just check-ipc-a64      # run a repo recipe inside the full container
 just linux-full 'cargo build -p cogcore'
 ```
 

@@ -38,7 +38,7 @@
 //! | Section              | Type                                             |
 //! | -------------------- | ------------------------------------------------ |
 //! | `[profile]`          | [`Profile`](config::Profile)                      |
-//! | `[dts]`              | [`Dts`](config::Dts), [`DtsMode`](config::DtsMode) |
+//! | `[dts]`              | [`Dts`](config::Dts) |
 //! | `[endpoints]`        | [`Endpoints`](config::Endpoints)                   |
 //! | `[dbg.<core>]`       | [`Dbg`](config::Dbg), [`DbgCore`](config::DbgCore) |
 //! | `[[ipc.channel]]`    | [`Ipc`](config::Ipc), [`IpcChannel`](config::IpcChannel) |

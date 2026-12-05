@@ -1,0 +1,5 @@
+error[CFG0406]: dbg.cm33.memory (0x44000, len 0x3000) is not a valid MPU region: size must be a power of two. ARMv7-M/ARMv8-M MPU regions must have a power-of-two size of at least 32 bytes, with the base aligned to the size
+  ┌─ cfg0406/Consortium.toml:7:40
+  │
+7 │ memory = { base = 0x00044000, length = 0x3000 }
+  │                                        ^^^^^^

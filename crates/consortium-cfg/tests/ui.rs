@@ -19,7 +19,7 @@
 //! Where [`conf.rs`](./conf.rs) snapshots the *text* of the generated code,
 //! this test proves it actually **type-checks** against the real runtime crates.
 //! For every `tests/configs/<name>/Consortium.toml`, each participating core's
-//! [`LoweredIr::initialize`] output is written to a standalone `tests/ui/` crate
+//! [`Analyses::initialize`] output is written to a standalone `tests/ui/` crate
 //! and compiled with `trybuild`:
 //!
 //! - `tests/ui/portable/<config>__<core>.rs`: controller cores (M/R). These name
@@ -41,9 +41,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
-use consortium_cfg::bridge::LoweredIr;
-use consortium_cfg::components::dbg::ElfLocation;
+use consortium_cfg::analysis::Analyses;
+use consortium_cfg::emit::rust::debug::ElfLocation;
+use consortium_cfg::{compile_with_diagnostics, emit::rust};
 use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
 use proc_macro2::TokenStream;
 
@@ -61,10 +61,10 @@ fn render_items(tokens: TokenStream) -> String {
 
 /// Every distinct core that participates in any transceiver, AP first then
 /// controller cores sorted by name (mirrors `conf.rs`).
-fn cores(ir: &LoweredIr) -> Vec<VisibleCore> {
+fn cores(ir: &Analyses) -> Vec<VisibleCore> {
     let mut seen: BTreeMap<String, VisibleCore> = BTreeMap::new();
     let mut has_ap = false;
-    for t in ir.ipc_shm.transceivers() {
+    for t in ir.cores.ipc.transceivers() {
         for (core, _) in [&t.channel_primary, &t.channel_secondary] {
             if *core == VisibleCore::Ap {
                 has_ap = true;
@@ -84,9 +84,9 @@ fn cores(ir: &LoweredIr) -> Vec<VisibleCore> {
 
 /// Maps each referenced message type name to the codec of the channel that
 /// carries it, across every transceiver in the manifest.
-fn message_types(ir: &LoweredIr) -> BTreeMap<String, Codec> {
+fn message_types(ir: &Analyses) -> BTreeMap<String, Codec> {
     let mut types = BTreeMap::new();
-    for t in ir.ipc_shm.transceivers() {
+    for t in ir.cores.ipc.transceivers() {
         types.insert(t.channel_primary.1.type_name.clone(), t.codec);
         types.insert(t.channel_secondary.1.type_name.clone(), t.codec);
     }
@@ -122,14 +122,24 @@ fn shared_module(types: &BTreeMap<String, Codec>) -> String {
 }
 
 /// The full standalone UI crate source for one core of one manifest.
-fn ui_file(ir: &LoweredIr, core: VisibleCore, types: &BTreeMap<String, Codec>) -> String {
+fn ui_file(
+    ir: &Analyses,
+    core: VisibleCore,
+    types: &BTreeMap<String, Codec>,
+    elf_paths: &HashMap<VisibleCore, ElfLocation>,
+) -> String {
     let mut file = String::new();
     // The generated code is never executed here; silence the resulting dead-code
     // and unused-unsafe noise so `trybuild` only fails on real type errors.
     file.push_str("#![allow(dead_code, unused, unused_unsafe, non_snake_case)]\n\n");
     file.push_str(&shared_module(types));
     file.push('\n');
-    file.push_str(&render_items(ir.initialize(core, &ty_crate())));
+    let generated = if core == VisibleCore::Ap {
+        rust::initialize_application(ir, &ty_crate(), elf_paths)
+    } else {
+        rust::initialize(ir, core, &ty_crate())
+    };
+    file.push_str(&render_items(generated));
     file.push_str("\nfn main() {}\n");
     file
 }
@@ -184,11 +194,11 @@ fn generated_init_code_compiles() {
         let toml = fs::read_to_string(&manifest)
             .unwrap_or_else(|e| panic!("read {}: {e}", manifest.display()));
 
-        let session = Session::from_toml(&toml)
+        let frozen = compile_with_diagnostics(&toml, &manifest)
             .unwrap_or_else(|e| panic!("parse {}: {e}", manifest.display()));
-        let mut ir = session
-            .lower()
-            .unwrap_or_else(|e| panic!("lower {}: {e}", manifest.display()));
+        let ir = frozen
+            .analyses()
+            .unwrap_or_else(|e| panic!("analyze {}: {e}", manifest.display()));
 
         // The AP codegen `include_bytes!`es each dbg ring's firmware ELF. The
         // real path is a Stage-1 build output the builder substitutes; here we
@@ -197,17 +207,17 @@ fn generated_init_code_compiles() {
         // emitted `tests/ui/linux/*.rs` crate.
         let fixture = PathBuf::from("../../fixtures/placeholder.elf");
         let resolved: HashMap<VisibleCore, ElfLocation> = ir
-            .dbg
+            .cores
+            .debug
             .rings()
             .keys()
             .map(|core| (*core, ElfLocation::verbatim(fixture.clone())))
             .collect();
-        ir.dbg = std::mem::take(&mut ir.dbg).with_resolved_elf_paths(&resolved);
 
-        let types = message_types(&ir);
+        let types = message_types(ir);
 
-        for core in cores(&ir) {
-            let source = ui_file(&ir, core, &types);
+        for core in cores(ir) {
+            let source = ui_file(ir, core, &types, &resolved);
             let file_name = format!("{name}__{core}.rs");
             if core == VisibleCore::Ap {
                 // AP code names the Linux-only `consortium-runtime-app`, so it
@@ -278,9 +288,9 @@ fn generated_interrupt_bindings_compile() {
                 writeln!(manifest, "clock = 24000000").unwrap();
             }
         }
-        let session = Session::from_toml(&manifest).unwrap();
-        session.validate().unwrap();
-        let bindings = session.lower().unwrap().peripherals.bindings(core);
+        let frozen =
+            compile_with_diagnostics(&manifest, std::path::Path::new("Consortium.toml")).unwrap();
+        let bindings = frozen.analyses().unwrap().cores.peripherals.bindings(core);
         let source = render_items(bindings).replace("#[cfg(target_arch = \"arm\")]\n", "");
         assert!(source.contains("pub struct Irqs"));
         let path = work.join(format!("{chip}.rs"));

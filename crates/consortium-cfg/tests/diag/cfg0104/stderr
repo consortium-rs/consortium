@@ -1,0 +1,5 @@
+error[CFG0104]: peripheral 'i2c1' pin 'sda' = "PB0": that pad cannot carry I2C1_SDA. Pads that can: PA2, PI1, PJ10
+  ┌─ cfg0104/Consortium.toml:8:11
+  │
+8 │ pin.sda = "PB0"
+  │           ^^^^^

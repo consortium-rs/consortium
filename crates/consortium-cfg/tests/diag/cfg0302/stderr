@@ -1,0 +1,11 @@
+error[CFG0302]: [dbg.cm7] names core 'cm7', which is not a coprocessor on chip 'stm32mp257fak3'
+  ┌─ cfg0302/Consortium.toml:6:1
+  │
+6 │ [dbg.cm7]
+  │ ^^^^^^^^^
+
+error[CFG0402]: dbg.cm7.memory lies in chip 'stm32mp257fak3' memory region 'SRAM1', which core 'cm7' cannot access (accessible to: ap, cm33); move it to a region every core using it can reach
+  ┌─ cfg0302/Consortium.toml:7:10
+  │
+7 │ memory = { base = 0x00044000, length = 0x2000 }
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

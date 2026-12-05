@@ -18,7 +18,7 @@
 //!
 //! The defmt "ELF map" is the set of build-host paths the AP codegen
 //! `include_bytes!`es (see
-//! [`DebugLogs::with_resolved_elf_paths`](consortium_cfg::components::dbg::DebugLogs::with_resolved_elf_paths)).
+//! [`DebugLogs::with_resolved_elf_paths`](consortium_cfg::emit::rust::debug::DebugLogs::with_resolved_elf_paths)).
 //! Each `[dbg.<core>]` core must have been compiled in Stage 1; if not, there is
 //! nothing to embed and it is a hard error rather than a silent skip.
 //!
@@ -30,7 +30,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use consortium_cfg::components::dbg::ElfLocation;
+use consortium_cfg::emit::rust::debug::ElfLocation;
 use consortium_cfg_common::config::{VisibleCore, Workspace};
 
 use super::PipelineError;

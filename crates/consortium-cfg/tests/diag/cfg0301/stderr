@@ -1,0 +1,5 @@
+error[CFG0301]: [dbg.ap] is not allowed: the application processor is always the debug host, not a logger. Declare a coprocessor logger such as [dbg.cm33] instead
+  ┌─ cfg0301/Consortium.toml:6:1
+  │
+6 │ [dbg.ap]
+  │ ^^^^^^^^

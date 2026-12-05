@@ -40,7 +40,7 @@ pub use acore_name::AcoreName;
 pub use codec::Codec;
 pub use core::{Core, VisibleCore};
 pub use dbg::{Dbg, DbgCore, DbgMode};
-pub use dts::{Dts, DtsMode};
+pub use dts::Dts;
 pub use endpoints::Endpoints;
 pub use hmi::{Hmi, HmiBackend, HmiEngine, HmiLogical};
 pub use ipc::{Ipc, IpcChannel, IpcChannelConfig, IpcEndpoint, IpcPattern};

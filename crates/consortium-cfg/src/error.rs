@@ -38,8 +38,7 @@ pub enum CfgError {
 
     #[error(
         "doorbell '{name}' is not available on chip '{chip}'. Available doorbells: {available}. \
-         Refer to the TRM ({trm}). \
-         Sorry — customized hardware doorbells are not supported yet."
+         Refer to the TRM ({trm})."
     )]
     UnknownDoorbell {
         name: String,
@@ -166,7 +165,7 @@ pub enum CfgError {
     },
 
     #[error(
-        "[memory.{region}] lies in chip '{chip}' memory region '{window}', which core '{core}' cannot access \
+        "{region} lies in chip '{chip}' memory region '{window}', which core '{core}' cannot access \
          (accessible to: {visible}); move it to a region every core using it can reach"
     )]
     RegionNotVisible {
@@ -178,7 +177,7 @@ pub enum CfgError {
     },
 
     #[error(
-        "[memory.{region}] spans {base:#x}..{end:#x}, which is not contained in any memory region of chip '{chip}'. \
+        "{region} spans {base:#x}..{end:#x}, which is not contained in any memory region of chip '{chip}'. \
          Check the SRAM memory map in the TRM ({trm}) p. {pages}"
     )]
     RegionOutOfBounds {
@@ -192,9 +191,7 @@ pub enum CfgError {
         pages: String,
     },
 
-    #[error(
-        "[memory.{a}] ({a_base:#x}..{a_end:#x}) overlaps [memory.{b}] ({b_base:#x}..{b_end:#x})"
-    )]
+    #[error("{a} ({a_base:#x}..{a_end:#x}) overlaps {b} ({b_base:#x}..{b_end:#x})")]
     RegionOverlap {
         a: String,
         a_base: u32,
@@ -204,11 +201,11 @@ pub enum CfgError {
         b_end: u32,
     },
 
-    #[error("[memory.{region}] has zero length")]
+    #[error("{region} has zero length")]
     RegionEmpty { region: String },
 
     #[error(
-        "[memory.{region}] ({base:#x}, len {length:#x}) is not a valid MPU region: {requirement}. \
+        "{region} ({base:#x}, len {length:#x}) is not a valid MPU region: {requirement}. \
          ARMv7-M/ARMv8-M MPU regions must have a power-of-two size of at least 32 bytes, with the \
          base aligned to the size"
     )]
@@ -221,7 +218,7 @@ pub enum CfgError {
     },
 
     #[error(
-        "[memory.{region}] ({base:#x}, len {length:#x}) is not cache-line aligned: {requirement}. \
+        "{region} ({base:#x}, len {length:#x}) is not cache-line aligned: {requirement}. \
          Cached shared-memory regions must start and end on 64-byte boundaries"
     )]
     RegionNotCacheAligned {
@@ -250,12 +247,31 @@ pub enum CfgError {
     },
 
     #[error(
-        "ipc channel '{channel}' sets config.ack, so party '{party}' must declare an ack_chan:          acknowledgement needs a doorbell line of its own, because every line carries exactly          one waiter"
+        "ipc channel '{channel}' sets config.ack, so party '{party}' must declare an ack_chan. \
+         Acknowledgement needs a dedicated doorbell line because each line carries one waiter"
     )]
     IpcAckChannelMissing { channel: String, party: String },
 
     #[error(
-        "ipc channel '{channel}' party '{party}' declares an ack_chan, but the channel does not          set config.ack"
+        "ipc channel '{channel}' party '{party}' declares an ack_chan, but the channel does not set config.ack"
     )]
     IpcAckChannelUnexpected { channel: String, party: String },
+
+    #[error("[remoteproc.{core}] has no loader contract for chip '{chip}'")]
+    RemoteprocNoContract { core: String, chip: String },
+
+    #[error("[remoteproc.{core}] is not a visible core name")]
+    RemoteprocInvalidCore { core: String },
+
+    #[error("[remoteproc.{core}] requires an [endpoints] firmware entry for `{core}`")]
+    RemoteprocNoEndpoint { core: String },
+
+    #[error("[remoteproc.{core}] is invalid: {detail}")]
+    RemoteprocInvalidLayout { core: String, detail: String },
+
+    #[error("{window} overlaps {shared} in memory")]
+    RemoteprocOverlap { window: String, shared: String },
+
+    #[error("multiple claims on {resource}")]
+    ResourceConflict { resource: String },
 }

@@ -30,7 +30,7 @@ each slice landing its Phase 2 lowering together with its Phase 6 renderer and c
 with a board run. Phases 3–5 fold into those stages where they touch the same code, and
 the rest follows by demand.
 
-Estimated total to the end of stage C: **about 14–19 weeks** of focused work. That
+Estimated total to the end of stage C: **about 16–21 weeks** of focused work. That
 covers typed drivers, generated ownership and its enforcement on all three families.
 
 ## Where We Are
@@ -132,17 +132,39 @@ heavy, so this goes before it, in parallel with the end of stage A if someone is
 - debug-ring headers that name their run.
 
 The i.MX 93 secure stage's own part (revoking its previous grants first) lands in
-stage C with the generated stage. _4–6 days._
+stage C with the generated stage.
 
-### Stage B: Shared seams (about 1.5–2 weeks; the two steps are independent)
+The plan adds a measured survival matrix by memory placement first: the STM32MP2 and
+i.MX 95 controller cores can run from DDR, which outlives every event short of a
+power-on reset, while i.MX 93 runs from TCM. It also adds detection of a peer that
+restarted after `connect`, recovered by reconnecting through `unsplit`. Warm `reboot`
+is not supported, and i.MX 95 is measured on its TCM layout until P6.4. That makes it
+_6.5–7.5 days_, run beside stage B.
+_Plan:_ [Track R](../hil/rerun-plan.md).
+
+### Stage B: Shared seams (about 3.5–4.5 weeks; the two steps are independent)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
    per-kind peripheral properties, the top-level `[gpio]` section, owners on every
    resource, and the `Session` checks
    (per-port GPIO on i.MX, per-pin on STM32MP2, the board-DTS conflict error). Every
    renderer in stage C consumes this. _5–6 days._
+   It lands on a restructured `consortium-cfg`: phase types, one IR, diagnostics and
+   structured emission, as the [Configuration Pipeline](../cfg/pipeline.md) note
+   describes (its steps M0–M3, about 2–2.5 weeks more, before this schema work).
 8. **P6.1 i.MX 95 binding:** the System Manager's MU lines and SMT window as a
    chip-database record, with `Session` reserving that MU. _3–5 days._
+   _Plan:_ [i.MX 95 System Manager Binding](../pmi/imx95-binding.md). The NXP
+   configurations put the M7's agent on MU5 with CRC32-checked SMT buffers in the MU's
+   own SRAM, so the step also adds the CRC to `consortium-pmi-scmi`. Stage B supports
+   NXP's official and `rpmsg` System Manager configurations only, and closes with a
+   BASE-protocol check on the FRDM-i.MX95 (moved here from step 11).
+
+Alongside both steps, **CI runs the HAL and PMI host tests**. Today the HALs are only
+linted, so stage A's trybuild suites (`interrupt_`, `dma_` and `pin_trybuild`) never run.
+Add a `just test hal host` recipe that tests each chip HAL once per chip feature
+(`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`), and add it and
+`just test pmi host` to `host-tests.yml`. _Half a day._
 
 ### Stage C: One family at a time
 
@@ -161,13 +183,19 @@ controller core.
      and the TIM3 checks assume the same 64 MHz, so they could not see it.
    - P2.4 controller-core lowering: `assign_pins!`, named GPIO fields and `Assigned`
      peripheral and bus-device fields in `init()`.
-   - **P6.2:** the RIF renderer (OP-TEE device-tree fragments for RIFSC, per-pin GPIO,
-     RCC resources, HPDMA channels and RISAF/RISAB regions), plus the CID check at
-     driver construction. Brings in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5
-     and the RIF part of P4.4.
+   - **P6.2:** the RIF plan, emitted as a snippet plus a report: the OP-TEE entries
+     for RIFSC, per-pin GPIO, RCC resources, HPDMA channels, IPCC channels and
+     RISAF/RISAB regions that the board's own `-rif.dtsi` must contain. Each firewall
+     keeps its setup in one list property, which an include cannot extend, so the
+     complete file waits for step 15. Plus the CID check at driver construction. Brings
+     in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5 and the RIF part of P4.4.
+   - P2.3's flexgen settings for owned peripherals, emitted the same way: the
+     `FLEXGEN_CFG` entries for OP-TEE's `-rcc.dtsi`, from the PLLs the board already
+     runs. A rate those PLLs cannot reach is a manifest error.
    - **P6.5 and the A-core side:** disabled nodes, `pinctrl` for `ap`-owned pins,
      `gpio-line-names` and `gpio-keys`/`gpio-leds` nodes,
-     `dma-channel-mask`. This is shared code, so it lands with the first family.
+     `dma-channel-mask`, all in the generated `consortium.dtsi`. This is shared code,
+     so it lands with the first family.
 10. **i.MX 93 (about 2–3 weeks).**
     - **P6.3, the generated secure stage:** the `consortium-pmi-trustzone` crate, the
       op table rendered from the IR, the automatic memory-layout shift, the three ELF
@@ -175,12 +203,18 @@ controller core.
       restarts. Brings in the TRDC model from Phase 5.
     - P2.2 and P2.4 land **as stage ops** (pads, clock gates, CCM read-only), and the
       HAL's runtime `ungate` calls go away. P2.3 reads CCM live.
+    - Linux owns CCM and turns off clocks it considers unused late in boot, so the
+      CM33's clocks need a guard on the Linux side: the `clk-imx93` `mcore_booted`
+      parameter in the generated boot arguments, or the clocks held by a Linux node in
+      `consortium.dtsi`. Picked on hardware in this step.
 11. **i.MX 95/952 (about 1–1.5 weeks).**
     - P2.2, P2.3 and P2.4 as SCMI calls from `init()`: clock on with
       `CLOCK_CONFIG_SET`, rate with `CLOCK_RATE_GET`, pins with
       `PINCTRL_SETTINGS_CONFIGURE` through the SCMI applier generated `init()` installs,
       so `assign_pins!` is unchanged.
-    - **P6.4:** the System Manager `.cfg` emitter, from the record step 8 built.
+    - **P6.4:** the System Manager plan, from the record step 8 built, emitted as the
+      `.cfg` lines to add (grants and clock defaults) plus a report. The complete
+      configuration waits for step 15.
     - The first SCMI hardware run, which also checks that the board's SM configuration
       gives the M7 rights to its clocks.
     - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
@@ -189,7 +223,7 @@ controller core.
       ([Dec 5 log](../../log/dec-5-typed-interrupts.md#imx-95-lpi2c1-is-not-the-m7s)), so it
       needs a bus the emitted configuration grants.
 
-### Stage D: Cross-cutting runtime (about 2 weeks, then by demand)
+### Stage D: Cross-cutting runtime and complete generated trees (about 4–5 weeks, then by demand)
 
 12. **P3.2 GPIO edge interrupts,** as `Input<'d, Async>` for pins with `interrupt`. STM32MP2 needs the EXTI PAC block from Phase 5
     first; i.MX uses RGPIO's own interrupt path. Builds on stage A's GPIO modes and on
@@ -199,6 +233,17 @@ controller core.
 14. **P3.5 Low power**, only once there is a suspend story. It is tied to the
     A-core-suspend failure in the re-run notes (TF-A takes i.MX 93 grants back on
     resume) and to P6.3's planned first CMSE service. _By demand._
+15. **Complete generated trees.** Stages B and C emit pieces: `consortium.dtsi` with a
+    two-line wrapper on Linux, and snippets for RIF, flexgen and the System Manager
+    configuration. This step generates the complete files from the same inputs: one
+    resolved Linux `/ { }` with nodes placed under the parent that covers their
+    address; a `[board]` section for custom boards and devkit presets in
+    `consortium-data`; OP-TEE's `-rif.dtsi`, `-resmem.dtsi` and `-rcc.dtsi` and the
+    System Manager configuration as the board's file plus the manifest's edits; errors
+    for entries the base locks, keeps secure or gives to another core (the A-core's
+    secure world becomes an owner); snapshots against the vendor kernels. Deferred from
+    stage B on 2026-12-06. _2–3 weeks._
+    _Plan:_ [Configuration Pipeline, stage D](../cfg/pipeline.md#stage-d-complete-generated-trees).
 
 ### Stage E: Breadth, by demand
 
@@ -214,14 +259,14 @@ controller core.
 Focused engineer-days for someone who knows the codebase. Code writing compresses with
 help; reading reference manuals and board runs do not.
 
-| Stage   | Contents                                                   | Estimate              |
-| ------- | ---------------------------------------------------------- | --------------------- |
-| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3  | 5–6 weeks             |
-| R       | Session nonce, UIO re-arm, run-named headers               | ~1 week               |
-| B       | Access-control IR and schema; P6.1 binding                 | 1.5–2 weeks           |
-| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4 | 5–7 weeks             |
-| D       | P3.2, P3.6 (P3.5 by demand)                                | ~2 weeks              |
-| **A–C** |                                                            | **about 14–19 weeks** |
+| Stage   | Contents                                                                    | Estimate              |
+| ------- | --------------------------------------------------------------------------- | --------------------- |
+| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3                   | 5–6 weeks             |
+| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, beside B  |
+| B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks         |
+| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4                  | 5–7 weeks             |
+| D       | P3.2, P3.6, complete generated trees (P3.5 by demand)                       | ~4–5 weeks            |
+| **A–C** |                                                                             | **about 16–21 weeks** |
 
 The largest uncertainties are the IRQSTEER mapping (step 3), the clock formulas that
 need confirming against the reference manuals (stage C, P2.3), and the breadth of the

@@ -56,6 +56,7 @@ mod reporter;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use consortium_builder::pipeline::PipelineError;
 
 use crate::build::BuildArgs;
 use crate::check::CheckArgs;
@@ -87,6 +88,35 @@ enum Command {
     New(NewArgs),
 }
 
+enum CliError {
+    Message(String),
+    Pipeline(Box<PipelineError>),
+}
+
+impl From<String> for CliError {
+    fn from(message: String) -> Self {
+        Self::Message(message)
+    }
+}
+
+impl From<PipelineError> for CliError {
+    fn from(error: PipelineError) -> Self {
+        Self::Pipeline(Box::new(error))
+    }
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Message(message) => write!(f, "error: {message}"),
+            Self::Pipeline(error) => match error.as_ref() {
+                PipelineError::Cfg(diagnostics) => diagnostics.fmt(f),
+                error => write!(f, "error: {error}"),
+            },
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -94,13 +124,13 @@ async fn main() -> ExitCode {
         Command::Build(args) => build::run(args).await,
         Command::Check(args) => check::run(args).await,
         Command::Fetch(args) => fetch::run(args).await,
-        Command::New(args) => new::run(args),
+        Command::New(args) => new::run(args).map_err(CliError::from),
     };
 
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprintln!("error: {err}");
+            eprintln!("{err}");
             ExitCode::FAILURE
         }
     }

@@ -1,0 +1,4 @@
+[profile]
+chip        = "unrecognized-chip"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
