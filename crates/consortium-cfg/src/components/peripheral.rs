@@ -28,7 +28,10 @@
 //! because they reference the chip HAL crate, which the host trybuild harness
 //! never links.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use consortium_cfg_common::config::VisibleCore;
+use consortium_data::chipmap::Steering;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
@@ -37,24 +40,27 @@ use crate::components::irq::InterruptLine;
 /// A codegen-supported peripheral kind, resolved for one instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PeripheralKind {
-    /// I2C master: functional clock (Hz), bus frequency (Hz), and its interrupt
-    /// line.
-    ///
-    /// The line is the single source for both the generated binding's name
-    /// and the NVIC priority. Keeping a second, ungated copy of the
-    /// name here is what let the two disagree: the vector would be spelled from
-    /// the chip map while the enable came from the PAC-gated
-    /// [`InterruptLine`], so a core the PAC does not describe got a handler in
-    /// the wrong table slot.
-    I2c {
-        clock_hz: u32,
-        frequency: u32,
-        irq: InterruptLine,
-    },
+    /// I2C master configuration constants.
+    I2c { clock_hz: u32, frequency: u32 },
     /// GPIO port (no interrupt bring-up yet).
     Gpio,
     /// A declared singleton with no Consortium-owned driver policy.
     Other,
+}
+
+/// A driver handler and the CPU line that delivers its interrupt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeripheralInterrupt {
+    pub(crate) line: InterruptLine,
+    pub(crate) steering: Option<Steering>,
+    pub(crate) handler: PeripheralHandler,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PeripheralHandler {
+    Driver(&'static str),
+    BufferedUart,
+    DmaError(String),
 }
 
 /// One owned peripheral instance to bring up on its core.
@@ -69,6 +75,8 @@ pub struct PeripheralInstance {
     pub singleton: String,
     /// The resolved driver kind and its parameters.
     pub kind: PeripheralKind,
+    /// Interrupt handlers used by the async driver.
+    pub interrupts: Vec<PeripheralInterrupt>,
 }
 
 /// Every owned peripheral instance across cores, plus the chip HAL crate path
@@ -134,54 +142,67 @@ impl Peripherals {
     /// The `Irqs` binding struct for `core`'s owned peripherals, or nothing
     /// when none of them has a line to bind.
     ///
-    /// Each entry binds a line's PAC `Interrupt` variant to its driver's
-    /// `InterruptHandler`. The chip HAL's `bind_interrupts!` defines the
-    /// vector and implements the `Binding` the async constructor asks for, so
-    /// firmware writes `I2c::new(p.LPI2C1, Irqs, …)`. The constructor, not
-    /// generated `init`, enables the line, so a driver built blocking leaves
-    /// it masked. Each entry carries the chip-map guard
-    /// ([`InterruptLine::guard`]).
+    /// Each CPU line gets one vector even when several peripherals share it.
+    /// IRQSTEER vectors dispatch only pending inputs. Handlers on a shared
+    /// input or direct line check their active state and interrupt flags.
     ///
-    /// A core the PAC's shipped interrupt table does not describe is skipped,
-    /// exactly as [`BellA::vectors`](crate::components::bella::BellA::vectors)
-    /// skips its doorbells: its line has no typelevel interrupt to bind, and
-    /// binding the variant would resolve through the *covered* core's table
-    /// (`I2C8` is 212 on STM32MP2's CM33 but 15 on its CM0+). Such a core keeps
-    /// writing its vectors by hand, and [`nvic`](Self::nvic) still enables its
-    /// raw line.
+    /// On cores without a PAC interrupt table the firmware supplies vectors.
     pub fn bindings(&self, core: VisibleCore) -> TokenStream {
-        let hal: syn::Path =
-            syn::parse_str(&self.hal_crate).expect("hal_crate must be a valid path");
-        let hal_tokens: TokenStream = self
-            .hal_crate
-            .parse()
-            .expect("hal crate path is a valid token stream");
-        let (guards, entries): (Vec<_>, Vec<_>) = self
-            .instances
-            .iter()
-            .filter(|instance| instance.owner == core)
-            .filter_map(|instance| {
-                let PeripheralKind::I2c { irq, .. } = &instance.kind else {
-                    return None;
+        let hal: TokenStream = self.hal_crate.parse().expect("valid HAL crate path");
+        let mut vectors = BTreeMap::new();
+        let mut dma_errors = BTreeSet::new();
+        for instance in self.instances.iter().filter(|p| p.owner == core) {
+            let singleton = ident(&instance.singleton);
+            for irq in &instance.interrupts {
+                let Some(variant) = &irq.line.variant else {
+                    continue;
                 };
-                let line = ident(irq.variant.as_ref()?);
-                let singleton = ident(&instance.singleton);
-                let guard = irq.guard(&hal_tokens).map(|guard| {
-                    quote! {
-                        #[cfg(target_arch = "arm")]
-                        #guard
+                let handler = match &irq.handler {
+                    PeripheralHandler::Driver(module) => {
+                        let module = ident(module);
+                        quote! { #hal::#module::InterruptHandler<#hal::peripherals::#singleton> }
                     }
-                });
-                Some((
-                    guard,
-                    quote! {
-                        #line => #hal::i2c::InterruptHandler<#hal::peripherals::#singleton>;
-                    },
-                ))
-            })
-            .unzip();
-        if entries.is_empty() {
-            return quote! {};
+                    PeripheralHandler::BufferedUart => {
+                        quote! { #hal::uart::BufferedInterruptHandler<#hal::peripherals::#singleton> }
+                    }
+                    PeripheralHandler::DmaError(controller) => {
+                        // All channels of a controller use the same associated
+                        // type, so only one Binding impl and call are needed.
+                        if !dma_errors.insert(controller) {
+                            continue;
+                        }
+                        quote! { <#hal::peripherals::#singleton as #hal::dma::Instance>::ErrorHandler }
+                    }
+                };
+                let (_, handlers): &mut (_, Vec<_>) = vectors
+                    .entry(variant)
+                    .or_insert_with(|| (&irq.line, Vec::new()));
+                handlers.push((irq.steering, handler));
+            }
+        }
+        if vectors.is_empty() {
+            return TokenStream::new();
+        }
+        let mut guards = Vec::new();
+        let mut entries = Vec::new();
+        let mut routed = Vec::new();
+        for (variant, (line, handlers)) in vectors {
+            let variant = ident(variant);
+            guards.push(line.guard(&hal).map(|guard| {
+                quote! {
+                    #[cfg(target_arch = "arm")]
+                    #guard
+                }
+            }));
+            if let Some(output) = handlers
+                .iter()
+                .find_map(|(route, _)| route.map(|r| r.output))
+            {
+                routed.push(irqsteer_vector(&hal, &variant, output, handlers));
+            } else {
+                let handlers = handlers.into_iter().map(|(_, handler)| handler);
+                entries.push(quote! { #variant => #(#handlers),*; });
+            }
         }
         quote! {
             #(#guards)*
@@ -193,6 +214,7 @@ impl Peripherals {
                     #(#entries)*
                 }
             );
+            #(#routed)*
         }
     }
 
@@ -207,31 +229,35 @@ impl Peripherals {
             .hal_crate
             .parse()
             .expect("hal crate path is a valid token stream");
-        let statements = self.instances.iter().filter_map(|instance| {
-            if instance.owner != core {
-                return None;
-            }
-            let PeripheralKind::I2c { irq, .. } = &instance.kind else {
-                return None;
-            };
-            let (line, _) = irq.tokens(&hal)?;
-            Some(if irq.variant.is_some() {
-                quote! {
-                    /// SAFETY: no driver has enabled the line yet, so no
-                    /// priority-based critical section depends on it.
-                    unsafe { #hal::hal::nvic::set_priority(#line, 0x80u8) };
+        let mut seen = BTreeSet::new();
+        let statements = self
+            .instances
+            .iter()
+            .filter(|instance| instance.owner == core)
+            .flat_map(|instance| &instance.interrupts)
+            .filter_map(|interrupt| {
+                let irq = &interrupt.line;
+                if !seen.insert(irq.number) {
+                    return None;
                 }
-            } else {
-                quote! {
-                    /// SAFETY: the interrupt comes from the validated chip map,
-                    /// and the firmware installs its vector by hand.
-                    unsafe {
-                        #hal::hal::nvic::set_priority(#line, 0x80u8);
-                        #hal::hal::nvic::enable(#line);
+                let (line, _) = irq.tokens(&hal)?;
+                Some(if irq.variant.is_some() {
+                    quote! {
+                        /// SAFETY: no driver has enabled the line yet, so no
+                        /// priority-based critical section depends on it.
+                        unsafe { #hal::hal::nvic::set_priority(#line, 0x80u8) };
                     }
-                }
-            })
-        });
+                } else {
+                    quote! {
+                        /// SAFETY: the interrupt comes from the validated chip map,
+                        /// and the firmware installs its vector by hand.
+                        unsafe {
+                            #hal::hal::nvic::set_priority(#line, 0x80u8);
+                            #hal::hal::nvic::enable(#line);
+                        }
+                    }
+                })
+            });
         quote! { #(#statements)* }
     }
 
@@ -243,6 +269,54 @@ impl Peripherals {
             .filter(|p| p.owner == core)
             .map(|p| ident(&p.singleton))
             .collect()
+    }
+}
+
+/// Emit one IRQSTEER output vector and its typed bindings.
+fn irqsteer_vector(
+    hal: &TokenStream,
+    variant: &Ident,
+    output: u8,
+    handlers: Vec<(Option<Steering>, TokenStream)>,
+) -> TokenStream {
+    let line = quote! { #hal::interrupt::typelevel::#variant };
+    let traits = quote! { #hal::interrupt::typelevel };
+    let mut inputs: BTreeMap<u16, Vec<_>> = BTreeMap::new();
+    let mut direct = Vec::new();
+    let mut bindings = Vec::new();
+    for (route, handler) in handlers {
+        bindings.push(quote! {
+            /// SAFETY: the vector dispatches this handler whenever its source is pending.
+            unsafe impl #traits::Binding<#line, #handler> for Irqs {}
+        });
+        let call = quote! {
+            /// SAFETY: this is the vector for the handler's CPU line.
+            unsafe { <#handler as #traits::Handler<#line>>::on_interrupt() };
+        };
+        if let Some(route) = route {
+            inputs.entry(route.input).or_default().push(call);
+        } else {
+            direct.push(call);
+        }
+    }
+    let inputs = inputs
+        .into_iter()
+        .map(|(input, calls)| quote! { #input => { #(#calls)* } });
+    quote! {
+        #[cfg(target_arch = "arm")]
+        #[allow(non_snake_case)]
+        #[unsafe(no_mangle)]
+        unsafe extern "C" fn #variant() {
+            #(#direct)*
+            for input in #hal::irqsteer::pending(#output) {
+                match input {
+                    #(#inputs,)*
+                    _ => {}
+                }
+            }
+        }
+        #[cfg(target_arch = "arm")]
+        const _: () = { #(#bindings)* };
     }
 }
 
@@ -287,8 +361,12 @@ mod tests {
                 kind: PeripheralKind::I2c {
                     clock_hz: 24_000_000,
                     frequency: 100_000,
-                    irq,
                 },
+                interrupts: vec![PeripheralInterrupt {
+                    line: irq,
+                    steering: None,
+                    handler: PeripheralHandler::Driver("i2c"),
+                }],
             }],
         }
     }

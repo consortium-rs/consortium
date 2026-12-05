@@ -103,8 +103,10 @@ boards.
    ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). On i.MX 95 the DMA check passed through `bind_interrupts!`,
    but the System Manager does not grant the M7 LPI2C1, so the I2C check moves to
    step 11. A re-run without it passed the IRQSTEER check through `bind_interrupts!`.
-5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
-   after step 4. _1–2 days._
+5. **P2.8 Generated vectors** for the remaining async drivers. _1–2 days._
+   _Status (2026-12-05):_ implemented in `consortium-cfg`, including one vector per
+   shared eDMA line or IRQSTEER output. Hardware verification of the generated
+   IRQSTEER dispatch is pending.
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
    the per-vendor `assign`/`assign_pins!`, and `Flex`/`Input`/`Output`/`OutputOpenDrain`
    with pad configuration. No manifest lowering yet. _7–9 days._
