@@ -14,19 +14,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Type-state entry points for the M1 configuration pipeline.
+//! Type-state entry points for configuration compilation.
 
 use std::{
-    collections::HashMap,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
-use consortium_cfg_common::config::{Config, VisibleCore};
+use consortium_cfg_common::config::Config;
 
 use crate::{
     CfgError,
-    components::remoteproc::RemoteprocMemoryLayout,
-    diag::{Code, DiagCtxt, Diagnostic, ErrorGuaranteed, Label},
+    analysis::{self, Analyses},
+    diag::{Code, DiagCtxt, Diagnostic, ErrorGuaranteed, Label, RenderedDiagnostics},
     freeze,
     ir::{IrBuilder, SystemIr},
     legalize,
@@ -34,8 +34,6 @@ use crate::{
     source::{ManifestPath, Origin, SourceMap},
     target::Target,
 };
-
-type RemoteprocLayouts = HashMap<VisibleCore, RemoteprocMemoryLayout>;
 
 pub struct Parsed {
     manifest: Config,
@@ -54,6 +52,7 @@ pub struct Legalized(Resolved);
 pub struct Frozen {
     manifest: Config,
     ir: SystemIr,
+    analyses: OnceLock<Result<Analyses, CfgError>>,
 }
 
 pub fn parse(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Parsed, ErrorGuaranteed> {
@@ -71,6 +70,18 @@ pub fn compile(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Frozen, Err
         .freeze(dcx)
 }
 
+/// Compiles a manifest and renders any diagnostics against the original source.
+pub fn compile_with_diagnostics(src: &str, path: &Path) -> Result<Frozen, RenderedDiagnostics> {
+    let mut dcx = DiagCtxt::default();
+    let compile_for_report = |dcx: &mut DiagCtxt| {
+        let manifest = parse_manifest(src, dcx)?;
+        let target = load_target(&manifest, dcx)?;
+        let builder = resolve_inputs(&manifest, &target, Validation::SourceOrder, dcx)?;
+        Resolved { manifest, builder }.legalize(dcx)?.freeze(dcx)
+    };
+    compile_for_report(&mut dcx).map_err(|_| dcx.render(path, src, &SourceMap::new(src)))
+}
+
 impl Parsed {
     pub fn manifest(&self) -> &Config {
         &self.manifest
@@ -84,7 +95,7 @@ impl Parsed {
 
     pub fn resolve(self, dcx: &mut DiagCtxt) -> Result<Resolved, ErrorGuaranteed> {
         let target = load_target(&self.manifest, dcx)?;
-        let builder = resolve_inputs(&self.manifest, &target, dcx)?;
+        let builder = resolve_inputs(&self.manifest, &target, Validation::Resolve, dcx)?;
         Ok(Resolved {
             manifest: self.manifest,
             builder,
@@ -105,7 +116,11 @@ impl Legalized {
         let Resolved { manifest, builder } = self.0;
         let ir = collect(dcx, |report| freeze::freeze(builder, report))?;
         freeze::report_unknowns(&ir, dcx);
-        Ok(Frozen { manifest, ir })
+        Ok(Frozen {
+            manifest,
+            ir,
+            analyses: OnceLock::new(),
+        })
     }
 }
 
@@ -116,63 +131,29 @@ impl Frozen {
     pub fn ir(&self) -> &SystemIr {
         &self.ir
     }
-}
 
-pub(crate) fn freeze_inputs(
-    config: &Config,
-    target: Target,
-    dcx: &mut DiagCtxt,
-) -> Result<Frozen, ErrorGuaranteed> {
-    let resolver = Resolver {
-        config,
-        target: &target,
-    };
-    // Keep the Session diagnostic ordering while it remains a builder entry point.
-    let remoteproc = validate(&resolver, dcx)?;
-    let builder = collect(dcx, |report| resolver.resolve(remoteproc, report))?;
-    Resolved {
-        manifest: config.clone(),
-        builder,
+    pub fn target(&self) -> &Target {
+        self.ir.target()
     }
-    .legalize(dcx)?
-    .freeze(dcx)
-}
 
-pub(crate) fn freeze_first_error(config: &Config, target: Target) -> Result<Frozen, CfgError> {
-    let resolver = Resolver {
-        config,
-        target: &target,
-    };
-    let report = &mut |error, _, _| Err(error);
-    let remoteproc = resolver.validate_with(Validation::Resolve, report)?;
-    let mut builder = resolver.resolve(remoteproc, report)?;
-    legalize::apply(config, &mut builder);
-    let ir = freeze::freeze(builder, report)?;
-    Ok(Frozen {
-        manifest: config.clone(),
-        ir,
-    })
+    /// Computes the shared analysis once, then reuses it for each backend.
+    pub fn analyses(&self) -> Result<&Analyses, CfgError> {
+        self.analyses
+            .get_or_init(|| analysis::compute(self))
+            .as_ref()
+            .map_err(Clone::clone)
+    }
 }
 
 fn resolve_inputs(
     config: &Config,
     target: &Target,
+    validation: Validation,
     dcx: &mut DiagCtxt,
 ) -> Result<IrBuilder, ErrorGuaranteed> {
     let resolver = Resolver { config, target };
-    let remoteproc = collect(dcx, |report| {
-        resolver.validate_with(Validation::Resolve, report)
-    })?;
+    let remoteproc = collect(dcx, |report| resolver.validate_with(validation, report))?;
     collect(dcx, |report| resolver.resolve(remoteproc, report))
-}
-
-pub(crate) fn validate(
-    resolver: &Resolver<'_>,
-    dcx: &mut DiagCtxt,
-) -> Result<RemoteprocLayouts, ErrorGuaranteed> {
-    collect(dcx, |report| {
-        resolver.validate_with(Validation::Session, report)
-    })
 }
 
 fn collect<T>(
@@ -204,7 +185,7 @@ fn diagnostic(
     diagnostic
 }
 
-pub(crate) fn parse_manifest(content: &str, dcx: &mut DiagCtxt) -> Result<Config, ErrorGuaranteed> {
+fn parse_manifest(content: &str, dcx: &mut DiagCtxt) -> Result<Config, ErrorGuaranteed> {
     toml::from_str(content).map_err(|error| {
         let mut diagnostic = Diagnostic::error(Code::MANIFEST, error.message());
         if let Some(span) = error.span() {
@@ -218,10 +199,10 @@ pub(crate) fn parse_manifest(content: &str, dcx: &mut DiagCtxt) -> Result<Config
     })
 }
 
-pub(crate) fn load_target(config: &Config, dcx: &mut DiagCtxt) -> Result<Target, ErrorGuaranteed> {
+fn load_target(config: &Config, dcx: &mut DiagCtxt) -> Result<Target, ErrorGuaranteed> {
     Target::load(&config.profile.chip).map_err(|error| report_target_error(&error.into(), dcx))
 }
 
-pub(crate) fn report_target_error(error: &CfgError, dcx: &mut DiagCtxt) -> ErrorGuaranteed {
+fn report_target_error(error: &CfgError, dcx: &mut DiagCtxt) -> ErrorGuaranteed {
     dcx.emit_error(Diagnostic::from_cfg_error(error).at(path("profile").key("chip")))
 }

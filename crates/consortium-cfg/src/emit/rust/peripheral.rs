@@ -35,7 +35,7 @@ use consortium_data::chipmap::Steering;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
-use crate::components::irq::InterruptLine;
+use crate::emit::rust::interrupt::InterruptLine;
 
 /// A codegen-supported peripheral kind, resolved for one instance.
 #[derive(Debug, Clone, PartialEq, Eq)]

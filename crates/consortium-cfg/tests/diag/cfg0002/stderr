@@ -1,5 +1,5 @@
 error[CFG0002]: no chip-family database matches chip 'unrecognized-chip'
-  ┌─ cfg0002/Consortium.toml:2:8
+  ┌─ cfg0002/Consortium.toml:2:15
   │
-2 │ chip = "unrecognized-chip"
-  │        ^^^^^^^^^^^^^^^^^^^
+2 │ chip        = "unrecognized-chip"
+  │               ^^^^^^^^^^^^^^^^^^^

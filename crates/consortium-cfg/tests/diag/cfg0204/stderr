@@ -1,5 +1,5 @@
 error[CFG0204]: doorbell 'IPCC1' channel 64 is unavailable on chip 'stm32mp257fak3'. Valid channels are 0..32. Check the channel table in the TRM (https://www.st.com/resource/en/reference_manual/rm0457-stm32mp2325xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf) p. 1341
-   ┌─ cfg0204/Consortium.toml:12:24
+   ┌─ cfg0204/Consortium.toml:12:26
    │
-12 │ party.linux = { chan = 64, type = "Ping" }
-   │                        ^^
+12 │ party.linux   = { chan = 64, type = "Ping" }
+   │                          ^^

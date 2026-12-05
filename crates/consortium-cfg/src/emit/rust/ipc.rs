@@ -34,7 +34,7 @@ use quote::format_ident;
 use syn::{Ident, Path};
 
 use crate::{
-    components::{address::Address, region::Region},
+    emit::rust::{address::Address, region::Region},
     error::CfgError,
 };
 
@@ -701,7 +701,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::components::address::ApAddress;
+    use crate::emit::rust::address::ApAddress;
     use consortium_cfg_common::database::MemoryRegionType;
     use quote::format_ident;
 

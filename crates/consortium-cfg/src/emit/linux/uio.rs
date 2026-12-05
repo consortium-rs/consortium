@@ -35,33 +35,12 @@
 use consortium_dts::utils::irq_method::IrqMethod;
 use consortium_dts::{Cell, Node, Property, Reference};
 
-use crate::error::CfgError;
+#[cfg(test)]
+use crate::analysis::UioClock;
+use crate::analysis::{UioBacking, UioDevice};
 
 /// `compatible` string matched by the Linux `uio_pdrv_genirq` driver.
 pub const GENERIC_UIO_COMPATIBLE: &str = "generic-uio";
-
-/// Conversion from a configuration or database resource into a [`UioDevice`].
-pub trait ToUio {
-    /// Builds the UIO device that exposes this resource to the Linux side.
-    ///
-    /// Returns `Ok(None)` when the resource exposes nothing, and an error when
-    /// the resource cannot be represented as a UIO device.
-    fn to_uio(&self) -> Result<Option<UioDevice>, CfgError>;
-}
-
-/// How a [`UioDevice`]'s windows are described in the device tree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum UioBacking {
-    /// MMIO peripheral registers, described inline with `reg` (e.g. a doorbell
-    /// register block). These are device registers, not RAM, so they are never
-    /// a `reserved-memory` carveout.
-    #[default]
-    Registers,
-    /// A RAM carveout: each window becomes a `reserved-memory` child node marked
-    /// `no-map`, and the UIO node lists it in `reg` and references it through
-    /// `memory-region`.
-    ReservedMemory,
-}
 
 /// Width of the `reg` address/size cells, set by the parent bus's
 /// `#address-cells` / `#size-cells`.
@@ -81,40 +60,6 @@ pub enum RegLayout {
 pub struct UioOptions {
     /// `reg` cell width. Defaults to [`RegLayout::Wide`] (AArch64).
     pub layout: RegLayout,
-}
-
-/// A device-tree clock reference (`<&provider id>`) attached to a UIO node.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UioClock {
-    /// Device-tree label of the clock provider (e.g. `scmi_clk`).
-    pub provider: String,
-    /// Clock cell, emitted verbatim (a binding macro such as `CK_SCMI_IPCC1`).
-    pub id: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UioDevice {
-    /// address, length
-    pub mmap: Vec<(u32, u32)>,
-    /// irq spi number, starting from 0, not +32
-    pub irq: Option<(u32, IrqMethod)>,
-    /// How the windows are described: inline `reg` registers, or a
-    /// `reserved-memory`/`memory-region` RAM carveout.
-    pub backing: UioBacking,
-    /// Whether each `mmap` entry's `reserved-memory` carveout gets
-    /// `dma-coherent`. Missing entries are treated as `false`. This stays
-    /// per-window because one `ipc-shm` device can aggregate cached and
-    /// uncached controller windows. The property does not change the AP's
-    /// uncached UIO mapping.
-    pub dma_coherent: Vec<bool>,
-    /// Device-tree label of the interrupt controller for [`irq`](Self::irq),
-    /// emitted as `interrupt-parent = <&…>`. Required whenever the node sits
-    /// somewhere the interrupt parent is not inherited (e.g. the STM32MP2 root);
-    /// `None` leaves the parent to be inherited from the surrounding tree.
-    pub interrupt_parent: Option<String>,
-    /// Optional clock kept enabled for this window's register block, emitted as
-    /// `clocks = <&provider id>`.
-    pub clock: Option<UioClock>,
 }
 
 impl UioDevice {

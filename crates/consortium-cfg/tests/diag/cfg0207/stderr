@@ -3,6 +3,6 @@ error[CFG0207]: ipc channel 'probe' shared-memory region is 0x100 bytes, but MTU
    │
 14 │ config.memory = { base = 0x88300000, length = 0x100 }
    │                                               ^^^^^
-15 │ config.cache = true
-16 │ mtu = 128
-   │       --- also declared here
+15 │ config.cache  = true
+16 │ mtu           = 128
+   │                 --- also declared here

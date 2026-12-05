@@ -16,41 +16,12 @@
 
 //! Type-A doorbell interrupt enablement code generation.
 
-use std::collections::HashMap;
-
-use consortium_cfg_common::{
-    config::{Party, VisibleCore},
-    database::{HardwareDoorbellPeripheral, HardwareDoorbellPeripheralType},
-};
-use consortium_dts::utils::irq_method::IrqMethod;
+use consortium_cfg_common::config::VisibleCore;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
-use crate::components::address::Address;
-use crate::components::ipc_shm::{DoorbellMeta, DoorbellRingerSide};
-use crate::components::irq::InterruptLine;
-use crate::components::uio::{ToUio, UioBacking, UioClock, UioDevice};
-use crate::error::CfgError;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HardwareDoorbell {
-    /// Peripheral name.
-    pub name: String,
-    /// Addressing/location information for the doorbell.
-    pub address: Address,
-    /// Type of the doorbell peripheral.
-    pub r#type: HardwareDoorbellPeripheralType,
-    /// 1-based instance number (`mu7` is 7, `ipcc1` is 1). `None` for a block
-    /// with a single instance, such as HSEM.
-    pub id: Option<u8>,
-    /// Doorbell channels used by this configuration.
-    pub channels: Vec<u8>,
-    /// Interrupt lines keyed by visible core.
-    pub irq: HashMap<VisibleCore, InterruptLine>,
-    /// Which IPC side each visible core drives this doorbell from. Decides the
-    /// side marker the generated vector forwards with.
-    pub side: HashMap<VisibleCore, DoorbellRingerSide>,
-}
+use crate::analysis::vector_table::{BellA, HardwareDoorbell};
+use crate::emit::rust::ipc::DoorbellMeta;
 
 impl HardwareDoorbell {
     /// This doorbell's type and instance, as the IPC codegen spells them.
@@ -62,39 +33,7 @@ impl HardwareDoorbell {
     }
 }
 
-/// A collection of doorbells visible to a given core.
-///
-/// Call the doorbell type `Bella` because we classify it as a type-A doorbell. It is
-/// also someone significant to the author.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BellA {
-    pub bells: Vec<HardwareDoorbell>,
-}
-
 impl BellA {
-    /// Fills in each controller-core line's PAC `Interrupt` variant, so
-    /// [`nvic_enable`](Self::nvic_enable) can name it rather than pass a bare
-    /// number.
-    ///
-    /// `resolve` is the per-core lookup — in practice the bundled chip map — and
-    /// returns `None` where no variant applies: a core with no bundled dump, or
-    /// one the PAC's shipped interrupt table does not describe.
-    pub fn resolve_variants(
-        &mut self,
-        mut resolve: impl FnMut(VisibleCore, u16) -> Option<String>,
-    ) {
-        for bell in &mut self.bells {
-            for (core, irq) in &mut bell.irq {
-                if !matches!(core, VisibleCore::Mcore(_)) {
-                    continue;
-                }
-                irq.variant = u16::try_from(irq.number)
-                    .ok()
-                    .and_then(|number| resolve(*core, number));
-            }
-        }
-    }
-
     /// The `#[interrupt]` vectors `core` needs for its doorbells, as bare items
     /// for the generated vector module.
     ///
@@ -201,56 +140,14 @@ impl BellA {
     }
 }
 
-impl ToUio for HardwareDoorbellPeripheral {
-    fn to_uio(&self) -> Result<Option<UioDevice>, CfgError> {
-        // The UIO device is driven from Linux, so use that party's GIC SPI.
-        // GIC SPI doorbell lines are level-high triggered.
-        let linux = self
-            .parties
-            .iter()
-            .find(|party| party.core == Party::AcoreNonSecure);
-        let irq = linux.map(|party| (party.irq, IrqMethod::LevelHigh));
-
-        // Carry the doorbell's Linux-side clock (if the chip DB declares one) so
-        // the generic-uio node keeps its register block clocked. The
-        // `interrupt-parent` label is chip-level, not doorbell-level, so the
-        // bridge fills it in from the resolved chip database.
-        let clock = self.clock.as_ref().map(|clock| UioClock {
-            provider: clock.provider.clone(),
-            id: clock.id.clone(),
-        });
-
-        // A doorbell always exposes its single register window as `map0`, so
-        // there is no `mmap` ordering to violate. These are MMIO peripheral
-        // registers, not RAM, so they are described inline with `reg`.
-        // Map only the window Linux actually drives. An i.MX MU spans both
-        // processor views, and mapping the far side into userspace hands the AP
-        // registers belonging to the coprocessor; the vendor tree maps one
-        // window too. Single-window blocks resolve to the whole thing, and
-        // every party shares that base, so without a Linux party any one will do.
-        let Some(party) = linux.or_else(|| self.parties.first()) else {
-            return Ok(None);
-        };
-        let window = (party.memory, self.party_window_length());
-
-        Ok(Some(UioDevice {
-            mmap: vec![window],
-            irq,
-            backing: UioBacking::Registers,
-            dma_coherent: Vec::new(),
-            interrupt_parent: None,
-            clock,
-        }))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::emit::rust::ipc::DoorbellRingerSide;
+    use crate::emit::rust::{address::Address, interrupt::InterruptLine};
     use consortium_cfg_common::config::McoreName;
-    use consortium_cfg_common::database::{
-        DoorbellWindow, HardwareDoorbellParty, HardwareDoorbellPeripheralType,
-    };
+    use consortium_cfg_common::database::HardwareDoorbellPeripheralType;
+    use std::collections::HashMap;
 
     fn bell(name: &str, core: VisibleCore, irq: u32) -> HardwareDoorbell {
         typed_bell(
@@ -272,7 +169,7 @@ mod tests {
         HardwareDoorbell {
             name: name.to_string(),
             address: Address {
-                ap: crate::components::address::ApAddress {
+                ap: crate::emit::rust::address::ApAddress {
                     uio_id: 0,
                     mmap_id: 0,
                 },
@@ -484,57 +381,5 @@ mod tests {
                 .nvic_enable(&cm7, "::consortium_hal_stm32mp2")
                 .is_none()
         );
-    }
-
-    fn party(core: &str, irq: u32) -> HardwareDoorbellParty {
-        HardwareDoorbellParty {
-            core: core.parse().unwrap(),
-            irq,
-            window: DoorbellWindow::A,
-            memory: 0x0049_0000,
-            page_memory: 0,
-            page_irq: 0,
-        }
-    }
-
-    fn database_doorbell(parties: Vec<HardwareDoorbellParty>) -> HardwareDoorbellPeripheral {
-        HardwareDoorbellPeripheral {
-            name: "IPCC1".to_string(),
-            page: 1305,
-            r#type: HardwareDoorbellPeripheralType::Ipcc,
-            length: 0x400,
-            parties,
-            party_page: 1305,
-            channels: 32,
-            channel_page: 1305,
-            clock: None,
-            window_length: None,
-        }
-    }
-
-    #[test]
-    fn doorbell_uio_uses_linux_party_interrupt() {
-        let uio = database_doorbell(vec![
-            party("optee", 200),
-            party("linux", 199),
-            party("cm33", 199),
-        ])
-        .to_uio()
-        .unwrap()
-        .unwrap();
-
-        assert_eq!(uio.mmap, vec![(0x0049_0000, 0x400)]);
-        assert_eq!(uio.irq, Some((199, IrqMethod::LevelHigh)));
-    }
-
-    #[test]
-    fn doorbell_uio_is_memory_only_without_linux_party() {
-        let uio = database_doorbell(vec![party("cm33", 199), party("cm0p", 21)])
-            .to_uio()
-            .unwrap()
-            .unwrap();
-
-        assert_eq!(uio.mmap, vec![(0x0049_0000, 0x400)]);
-        assert!(uio.irq.is_none());
     }
 }

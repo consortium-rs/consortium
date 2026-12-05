@@ -1,7 +1,7 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** M0 and M1 implemented (2026-12-05); M2–M4 not started. Decided on 2026-12-05: a single IR (resources and functions, owners
+**Status:** M0–M2 implemented (2026-12-05). M3 and M4 remain planned. Decided on 2026-12-05: a single IR (resources and functions, owners
 only on grants); four phase types, `Parsed`, `Resolved`, `Legalized` and `Frozen`;
 spans as manifest paths plus a `SourceMap`; stable diagnostic codes from the start; one
 crate; unit plans as a backend step after `freeze`; `Bsp` imports only the base DTS in

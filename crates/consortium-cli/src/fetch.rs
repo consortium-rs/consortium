@@ -50,7 +50,7 @@ pub struct FetchArgs {
 
 /// Downloads every dependency a build of the given manifest would need.
 pub async fn run(args: FetchArgs) -> Result<(), CliError> {
-    let session = pipeline::load_session(&args.manifest).await?;
+    let frozen = pipeline::load_manifest(&args.manifest).await?;
     let manifest_dir = args
         .manifest
         .parent()
@@ -60,7 +60,7 @@ pub async fn run(args: FetchArgs) -> Result<(), CliError> {
     let hmi = if args.skip_hmi {
         None
     } else {
-        fetch::derive_hmi_fetch(&session, &manifest_dir)?
+        fetch::derive_hmi_fetch(&frozen, &manifest_dir)?
     };
 
     let config = FetchConfig {
@@ -71,11 +71,11 @@ pub async fn run(args: FetchArgs) -> Result<(), CliError> {
 
     // Show what will be downloaded before the (long) network work begins, the
     // same way `build` prints its plan.
-    let plan = fetch::plan_fetch(&session, &manifest_dir, config.hmi.clone())?;
+    let plan = fetch::plan_fetch(&frozen, &manifest_dir, config.hmi.clone())?;
     println!(
         "Fetching dependencies for {} (chip {})",
         args.manifest.display(),
-        session.database.name
+        frozen.target().database.name
     );
     for entry in &plan.cargo {
         println!("  cargo:    {} ({})", entry.label, entry.target);

@@ -52,7 +52,7 @@ pub mod tee;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
 use consortium_cfg_common::database::Coprocessor;
 use thiserror::Error;
@@ -300,7 +300,7 @@ pub struct PipelinePlan {
 }
 
 /// Loads and validates the manifest at `manifest_path`.
-pub async fn load_session(manifest_path: &Path) -> Result<Session, PipelineError> {
+pub async fn load_manifest(manifest_path: &Path) -> Result<Frozen, PipelineError> {
     consortium_log::trace!("loading manifest {}", manifest_path.display());
     let toml = tokio::fs::read_to_string(manifest_path)
         .await
@@ -311,7 +311,15 @@ pub async fn load_session(manifest_path: &Path) -> Result<Session, PipelineError
                 source,
             }
         })?;
-    Ok(Session::from_toml_with_diagnostics(&toml, manifest_path)?)
+    Ok(consortium_cfg::compile_with_diagnostics(
+        &toml,
+        manifest_path,
+    )?)
+}
+
+#[cfg(test)]
+fn compile_manifest(source: &str) -> Result<Frozen, consortium_cfg::diag::RenderedDiagnostics> {
+    consortium_cfg::compile_with_diagnostics(source, Path::new("Consortium.toml"))
 }
 
 /// Resolves `[profile] workspace` against the manifest directory into the
@@ -322,12 +330,12 @@ pub async fn load_session(manifest_path: &Path) -> Result<Session, PipelineError
 /// requires `<manifest dir>/Cargo.toml` to exist and declare `[workspace]`, since
 /// every endpoint's output then lands in the manifest directory's `target/`.
 pub fn resolve_workspace(
-    session: &Session,
+    frozen: &Frozen,
     manifest_dir: &Path,
 ) -> Result<CstiWorkspace, PipelineError> {
     let absolute = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
     let manifest_dir = absolute(manifest_dir);
-    let layout = session.config.profile.workspace;
+    let layout = frozen.manifest().profile.workspace;
 
     if layout == Workspace::Unified {
         let cargo_toml = manifest_dir.join("Cargo.toml");
@@ -345,7 +353,7 @@ pub fn resolve_workspace(
         }
     }
 
-    let firmware = firmware::firmware_endpoints(session)?;
+    let firmware = firmware::firmware_endpoints(frozen)?;
     let mcu_dir = match firmware.as_slice() {
         [(_, _, root)] => Some(absolute(&manifest_dir.join(root))),
         _ => None,
@@ -364,10 +372,10 @@ pub fn resolve_workspace(
 /// directories against the manifest directory and the build command from the
 /// environment/PATH.
 pub fn derive_hmi_configuration(
-    session: &Session,
+    frozen: &Frozen,
     manifest_dir: &Path,
 ) -> Result<Option<HmiConfiguration>, PipelineError> {
-    let Some(hmi) = &session.config.hmi else {
+    let Some(hmi) = &frozen.manifest().hmi else {
         return Ok(None);
     };
     hmi.validate().map_err(PipelineError::Codegen)?;
@@ -395,22 +403,19 @@ pub fn derive_hmi_configuration(
 }
 
 /// Resolves every stage's inputs without building (a dry run).
-pub async fn plan(
-    session: &Session,
-    config: &PipelineConfig,
-) -> Result<PipelinePlan, PipelineError> {
+pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePlan, PipelineError> {
     let manifest_dir = config
         .manifest_path
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
 
-    let ty_crate = resolve_ty_crate(session, &manifest_dir).await?;
+    let ty_crate = resolve_ty_crate(frozen, &manifest_dir).await?;
     let cargo = config.cargo();
-    let workspace = resolve_workspace(session, &manifest_dir)?;
+    let workspace = resolve_workspace(frozen, &manifest_dir)?;
 
     // Stage 1: firmware plans + expected ELF outputs.
-    let mut firmware = firmware::plan_firmware_builds(session, &workspace, cargo, &ty_crate)?;
+    let mut firmware = firmware::plan_firmware_builds(frozen, &workspace, cargo, &ty_crate)?;
     for plan in &mut firmware {
         plan.config.strict_remoteproc = config.strict_remoteproc;
     }
@@ -423,19 +428,20 @@ pub async fn plan(
     // Stage 2: the defmt ELF map (fails fast if a dbg core was not built). The AP
     // decodes defmt from the `*_original.elf` image (the objcopy-stripped deploy
     // ELF has no `.defmt` section), so map each raw output to its original sibling.
-    let ir = session.lower()?;
+    let analyses = frozen.analyses()?;
     let dbg_sources: HashMap<VisibleCore, PathBuf> = firmware_outputs
         .iter()
         .map(|(core, raw)| (*core, crate::compile::firmware::original_elf_path(raw)))
         .collect();
-    let dbg_elfs = elf_map::resolve_dbg_elf_paths(&dbg_sources, ir.dbg.rings().keys().copied())?;
+    let dbg_elfs =
+        elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.rings().keys().copied())?;
 
     // Stage 3: HMI dist directory (built later; recorded here).
     let hmi_dist = config.hmi.as_ref().map(|h| h.dist_dir.clone());
 
     // Stage 4: TA plan.
     let ta = tee::plan_ta_build(
-        session,
+        frozen,
         &workspace,
         config.tee_toolchain.as_ref(),
         cargo,
@@ -444,7 +450,7 @@ pub async fn plan(
 
     // Stage 5: application plan (AP module embeds the resolved firmware ELFs).
     let application = application::plan_application_build(
-        session,
+        frozen,
         &workspace,
         hmi_dist.as_deref(),
         &dbg_elfs,
@@ -454,19 +460,14 @@ pub async fn plan(
 
     // Stage 6: the Linux device tree (merged `.dts` or overlay `.dtso`, built on
     // the vendor base for `[profile] chip`/`devkit`) plus the kernel-side files
-    // enabling its drivers, and the boot-args files — all from the lowered IR.
-    let profile = &session.config.profile;
-    let dts_cfg = &session.config.dts;
+    // enabling its drivers, and the boot-args files from the shared analysis.
+    let profile = &frozen.manifest().profile;
     // The coprocessor cores the build targets, so remoteproc fixups stay scoped.
     let target_cores: Vec<String> = firmware.iter().map(|p| p.core.to_string()).collect();
-    let (dts_files, dts_source_closure) = match dts::render_linux_dts(
-        &profile.chip,
-        profile.devkit.as_deref(),
-        dts_cfg.base.as_deref(),
-        dts_cfg.mode,
-        &ir,
-        &target_cores,
+    let (dts_files, dts_source_closure) = match consortium_cfg::emit::linux::render(
+        frozen,
         &config.linux,
+        &target_cores,
         config.strict_remoteproc,
     )? {
         Some(rendered) => {
@@ -492,10 +493,10 @@ pub async fn plan(
 
     // The kernel config fragment plus, when the manifest names a kernel recipe, a
     // `.bbappend` that merges it into the kernel build. Both land in `dist/kernel/`.
-    let mut kernel_files = dts::render_kernel_kconfig(&profile.chip, &ir)
+    let mut kernel_files = dts::render_kernel_kconfig(&profile.chip, &analyses.linux)
         .map(|contents| vec![(dts::KCONFIG_NAME.to_string(), contents)])
         .unwrap_or_default();
-    if let Some(kernel_recipe) = &session.config.profile.kernel_recipe {
+    if let Some(kernel_recipe) = &frozen.manifest().profile.kernel_recipe {
         let fragment_names: Vec<String> = kernel_files.iter().map(|(n, _)| n.clone()).collect();
         if let Some(bbappend) = dts::render_kernel_bbappend(&fragment_names) {
             kernel_files.push((dts::kernel_bbappend_name(kernel_recipe), bbappend));
@@ -503,10 +504,10 @@ pub async fn plan(
     }
 
     // The family-specific boot-args files under `dist/boot/`.
-    let boot_files = dts::render_boot(&profile.chip, &ir);
+    let boot_files = dts::render_boot(&profile.chip, &analyses.linux);
 
     // Stage 7: systemd unit.
-    let systemd = systemd_config(session, &application.config.path).await?;
+    let systemd = systemd_config(frozen, &application.config.path).await?;
 
     Ok(PipelinePlan {
         manifest_dir,
@@ -544,8 +545,8 @@ async fn run_inner(
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<PathBuf, PipelineError> {
     consortium_log::trace!("pipeline run: manifest {}", config.manifest_path.display());
-    let session = load_session(&config.manifest_path).await?;
-    let plan = plan(&session, &config).await?;
+    let frozen = load_manifest(&config.manifest_path).await?;
+    let plan = plan(&frozen, &config).await?;
     consortium_log::trace!(
         "pipeline plan: {} firmware, ta={}, hmi={}, {} bitbake",
         plan.firmware.len(),
@@ -691,7 +692,7 @@ async fn run_inner(
                 recipe, dry_run, ..
             } if *dry_run => Some(recipe_spec(
                 recipe,
-                &session.config.profile.deploy_root,
+                &frozen.manifest().profile.deploy_root,
                 &application,
                 &firmware_outputs,
                 ta.as_deref(),
@@ -853,10 +854,10 @@ pub(crate) fn core_rust_triple(core: VisibleCore) -> String {
 /// the last component of `[profile] shared` when that file cannot be read (so the
 /// dry-run [`plan`] works without every crate present on disk).
 async fn resolve_ty_crate(
-    session: &Session,
+    frozen: &Frozen,
     manifest_dir: &Path,
 ) -> Result<syn::Path, PipelineError> {
-    let shared_dir = manifest_dir.join(&session.config.profile.shared);
+    let shared_dir = manifest_dir.join(&frozen.manifest().profile.shared);
     let name = match crate::compile::utils::binary_name(&shared_dir).await {
         Ok(name) => name,
         Err(_) => shared_dir
@@ -873,13 +874,13 @@ async fn resolve_ty_crate(
 /// Builds the systemd unit for the application, using its binary name for
 /// `ExecStart=`/`WorkingDirectory=` under the manifest's deploy root.
 async fn systemd_config(
-    session: &Session,
+    frozen: &Frozen,
     app_path: &Path,
 ) -> Result<SystemdUnitConfig, PipelineError> {
     let binary = crate::compile::utils::binary_name(app_path)
         .await
         .map_err(PipelineError::Codegen)?;
-    let deploy_root = &session.config.profile.deploy_root;
+    let deploy_root = &frozen.manifest().profile.deploy_root;
     Ok(SystemdUnitConfig {
         unit_name: "consortium-app".to_string(),
         exec_start: format!("{deploy_root}/app/{binary}"),
@@ -933,10 +934,8 @@ async fn write_generated_memory_x(
             config.path.display()
         ))
     })?;
-    let source = layout
-        .linker_memory()
-        .map_err(|error| PipelineError::Codegen(error.to_string()))?
-        .render();
+    let source = consortium_cfg::emit::rust::memory_x::render(layout)
+        .map_err(|error| PipelineError::Codegen(error.to_string()))?;
     let path = config.path.join(GENERATED_MEMORY_X);
     tokio::fs::write(&path, source)
         .await
@@ -980,12 +979,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn load_session_reports_multiple_source_diagnostics() {
+    async fn load_manifest_reports_multiple_source_diagnostics() {
         let invalid =
-            include_str!("../../../consortium-cfg/tests/diag/multiple-errors/Consortium.toml");
+            include_str!("../../../consortium-cfg/tests/diag/multiple_errors/Consortium.toml");
         let root = fabricate_project("manifest-diagnostics", invalid);
         let manifest = root.join("Consortium.toml");
-        let result = load_session(&manifest).await;
+        let result = load_manifest(&manifest).await;
         std::fs::remove_dir_all(root).unwrap();
 
         let Err(PipelineError::Cfg(diagnostics)) = result else {
@@ -1009,9 +1008,9 @@ mod tests {
     fn unified_workspace_requires_a_root_workspace_manifest() {
         let manifest = unified(STM32);
         let root = fabricate_project("unified-missing", &manifest);
-        let session = Session::from_toml(&manifest).unwrap();
+        let frozen = crate::pipeline::compile_manifest(&manifest).unwrap();
 
-        let err = resolve_workspace(&session, &root).expect_err("no root Cargo.toml");
+        let err = resolve_workspace(&frozen, &root).expect_err("no root Cargo.toml");
         assert!(matches!(
             err,
             PipelineError::UnifiedWorkspace(_, "does not exist")
@@ -1023,7 +1022,7 @@ mod tests {
             "[package]\nname = \"x\"\nversion = \"0.0.0\"\n",
         )
         .unwrap();
-        let err = resolve_workspace(&session, &root).expect_err("no [workspace]");
+        let err = resolve_workspace(&frozen, &root).expect_err("no [workspace]");
         assert!(matches!(
             err,
             PipelineError::UnifiedWorkspace(_, "has no [workspace] table")
@@ -1041,18 +1040,14 @@ mod tests {
             "[workspace]\nmembers = [\"app\", \"firmware\"]\n",
         )
         .unwrap();
-        let session = Session::from_toml(&manifest).unwrap();
+        let frozen = crate::pipeline::compile_manifest(&manifest).unwrap();
 
-        let workspace = resolve_workspace(&session, &root).expect("workspace root present");
+        let workspace = resolve_workspace(&frozen, &root).expect("workspace root present");
         assert_eq!(workspace.layout, Workspace::Unified);
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
-        let firmware = firmware::plan_firmware_builds(
-            &session,
-            &workspace,
-            CargoOptions::default(),
-            &ty_crate,
-        )
-        .unwrap();
+        let firmware =
+            firmware::plan_firmware_builds(&frozen, &workspace, CargoOptions::default(), &ty_crate)
+                .unwrap();
         let elf = firmware::firmware_elf_path(&firmware[0].config)
             .await
             .unwrap();
@@ -1066,7 +1061,7 @@ mod tests {
             crate::compile::firmware::original_elf_path(&elf),
         )]);
         let application = application::plan_application_build(
-            &session,
+            &frozen,
             &workspace,
             None,
             &dbg_elfs,
@@ -1105,7 +1100,7 @@ mod tests {
             };"#,
         )
         .unwrap();
-        let session = Session::from_toml(&manifest).unwrap();
+        let frozen = crate::pipeline::compile_manifest(&manifest).unwrap();
         let config = PipelineConfig {
             manifest_path: root.join("Consortium.toml"),
             dist_root: root.join("dist"),
@@ -1129,7 +1124,7 @@ mod tests {
             bitbake: Vec::new(),
         };
 
-        let plan = plan(&session, &config).await.expect("plan succeeds");
+        let plan = plan(&frozen, &config).await.expect("plan succeeds");
 
         // ty_crate came from the shared crate's Cargo.toml package name
         // (`melt-pot-shared` → `::melt_pot_shared`).

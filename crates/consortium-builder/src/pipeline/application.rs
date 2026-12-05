@@ -26,7 +26,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::{AcoreName, Party, VisibleCore};
 
 use super::{CargoOptions, PipelineError, elf_map};
@@ -50,38 +50,38 @@ pub struct ApplicationBuildPlan {
 /// `deploy_root`, not the build-host dist. `resolved_dbg_elfs` maps each debug
 /// core to the absolute firmware ELF the AP embeds.
 pub fn plan_application_build(
-    session: &Session,
+    frozen: &Frozen,
     workspace: &CstiWorkspace,
     hmi_dist: Option<&Path>,
     resolved_dbg_elfs: &HashMap<VisibleCore, PathBuf>,
     cargo: CargoOptions,
     ty_crate: &syn::Path,
 ) -> Result<ApplicationBuildPlan, PipelineError> {
-    let root = session
-        .config
+    let root = frozen
+        .manifest()
         .endpoints
         .get(&Party::AcoreNonSecure)
         .ok_or_else(|| PipelineError::MissingEndpoint(Party::AcoreNonSecure.to_string()))?;
     let manifest_dir = &workspace.manifest_dir;
     let path = manifest_dir.join(root);
 
-    let target = acore_linux_triple(&session.database.ap)?;
+    let target = acore_linux_triple(&frozen.target().database.ap)?;
 
     // The HMI carrier points the deployed app at its on-target install path
     // under `deploy_root` (Cog: `www/`; PocketJS: `hmi/<app>.{js,pak}`), which a
     // packaging recipe populates from the matching `dist/` subtree.
-    let hmi = match (&session.config.hmi, hmi_dist) {
+    let hmi = match (&frozen.manifest().hmi, hmi_dist) {
         (Some(hmi), Some(_)) => Some(HmiConfig::from_hmi(
             hmi,
-            &session.config.profile.deploy_root,
+            &frozen.manifest().profile.deploy_root,
         )),
         _ => None,
     };
 
     // A relative `[profile] sysroot` is anchored at the manifest directory; an
     // absolute one is used verbatim.
-    let sysroot = session
-        .config
+    let sysroot = frozen
+        .manifest()
         .profile
         .sysroot
         .as_ref()
@@ -89,15 +89,16 @@ pub fn plan_application_build(
 
     // Substitute the resolved firmware ELF paths into the debug IR, then generate
     // the AP init module that `include_bytes!`es them.
-    let mut ir = session.lower()?;
+    let analyses = frozen.analyses()?;
     let embedded = elf_map::embed_locations(resolved_dbg_elfs, workspace);
-    ir.dbg = std::mem::take(&mut ir.dbg).with_resolved_elf_paths(&embedded);
     consortium_log::trace!("rendering AP init module for target {}", target);
-    let generated =
-        consortium_cfg::render(ir.initialize(VisibleCore::Ap, ty_crate)).map_err(|e| {
-            consortium_log::trace!("AP init codegen render failed: {}", e);
-            PipelineError::Codegen(e.to_string())
-        })?;
+    let generated = consortium_cfg::render(consortium_cfg::emit::rust::initialize_application(
+        analyses, ty_crate, &embedded,
+    ))
+    .map_err(|e| {
+        consortium_log::trace!("AP init codegen render failed: {}", e);
+        PipelineError::Codegen(e.to_string())
+    })?;
 
     Ok(ApplicationBuildPlan {
         config: ApplicationConfiguration {
@@ -106,7 +107,11 @@ pub fn plan_application_build(
             release: cargo.release,
             offline: cargo.offline,
             hmi,
-            tee_uuid: session.config.tee.as_ref().map(|tee| tee.uuid.to_string()),
+            tee_uuid: frozen
+                .manifest()
+                .tee
+                .as_ref()
+                .map(|tee| tee.uuid.to_string()),
             sysroot,
             workspace: Some(workspace.clone()),
         },
@@ -156,13 +161,13 @@ mod tests {
 
     #[test]
     fn plans_application_with_hmi_and_embedded_dbg() {
-        let session = Session::from_toml(STM32).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(STM32).expect("manifest loads");
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
         let resolved = HashMap::from([(cm33(), PathBuf::from("/build/cm33.elf"))]);
 
         let plan = plan_application_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             Some(Path::new("/build/website/dist")),
             &resolved,
             CargoOptions {
@@ -206,13 +211,13 @@ mod tests {
         // The usual shape: the ELF sits under the nested firmware crate's
         // `target/`, so the module names it through `CSTI_MCU_PATH` and the build
         // is given that variable.
-        let session = Session::from_toml(STM32).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(STM32).expect("manifest loads");
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
-        let workspace = resolve_workspace(&session, Path::new("/proj")).unwrap();
+        let workspace = resolve_workspace(&frozen, Path::new("/proj")).unwrap();
         let elf = "/proj/firmware/target/thumbv8m.main-none-eabihf/debug/mcu_original.elf";
 
         let plan = plan_application_build(
-            &session,
+            &frozen,
             &workspace,
             None,
             &HashMap::from([(cm33(), PathBuf::from(elf))]),
@@ -240,12 +245,12 @@ mod tests {
             "deploy_root = \"/opt/consortium\"",
             "deploy_root = \"/opt/consortium\"\nsysroot     = \"sdk/sysroot\"",
         );
-        let session = Session::from_toml(&toml).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(&toml).expect("manifest loads");
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
 
         let plan = plan_application_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             None,
             &HashMap::from([(cm33(), PathBuf::from("/build/cm33.elf"))]),
             CargoOptions::default(),
@@ -265,12 +270,12 @@ mod tests {
             "deploy_root = \"/opt/consortium\"",
             "deploy_root = \"/opt/consortium\"\nsysroot     = \"/sdk/target/sysroot\"",
         );
-        let session = Session::from_toml(&toml).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(&toml).expect("manifest loads");
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
 
         let plan = plan_application_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             None,
             &HashMap::from([(cm33(), PathBuf::from("/build/cm33.elf"))]),
             CargoOptions::default(),
@@ -286,11 +291,11 @@ mod tests {
 
     #[test]
     fn omits_hmi_when_frontend_not_built() {
-        let session = Session::from_toml(STM32).expect("manifest loads");
+        let frozen = crate::pipeline::compile_manifest(STM32).expect("manifest loads");
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
         let plan = plan_application_build(
-            &session,
-            &resolve_workspace(&session, Path::new("/proj")).unwrap(),
+            &frozen,
+            &resolve_workspace(&frozen, Path::new("/proj")).unwrap(),
             None,
             &HashMap::from([(cm33(), PathBuf::from("/build/cm33.elf"))]),
             CargoOptions::default(),

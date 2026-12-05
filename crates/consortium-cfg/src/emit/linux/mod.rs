@@ -43,10 +43,13 @@ use consortium_dts::{
     parse_dts,
 };
 
-use crate::bridge::LoweredIr;
-use crate::components::remoteproc::RemoteprocMemoryLayout;
-use crate::components::uio::{RegLayout, UioBacking, reserved_memory_container};
-use crate::error::CfgError;
+use crate::{
+    CfgError, Frozen,
+    analysis::{LinuxLayout, UioBacking, memory_layout::RemoteprocMemoryLayout},
+};
+
+pub mod uio;
+use uio::{RegLayout, reserved_memory_container};
 
 /// A rendered Linux device tree plus any non-fatal warnings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +63,26 @@ pub struct RenderedDts {
     pub warnings: Vec<String>,
     /// The exact BSP sources read from the supplied Linux checkout.
     pub source_closure: Vec<(String, String)>,
+}
+
+/// Renders Linux's device tree from the frozen configuration and shared layout.
+pub fn render(
+    frozen: &Frozen,
+    linux: &Path,
+    target_cores: &[String],
+    strict_remoteproc: bool,
+) -> Result<Option<RenderedDts>, CfgError> {
+    let manifest = frozen.manifest();
+    render_linux_dts(
+        &manifest.profile.chip,
+        manifest.profile.devkit.as_deref(),
+        manifest.dts.base.as_deref(),
+        manifest.dts.mode,
+        &frozen.analyses()?.linux,
+        target_cores,
+        linux,
+        strict_remoteproc,
+    )
 }
 
 /// Resolves the base device tree for a chip, parses it and its local include
@@ -88,17 +111,17 @@ pub fn render_linux_dts(
     devkit: Option<&str>,
     base_override: Option<&str>,
     mode: DtsMode,
-    ir: &LoweredIr,
+    ir: &LinuxLayout,
     target_cores: &[String],
     linux: &Path,
     strict_remoteproc: bool,
 ) -> Result<Option<RenderedDts>, CfgError> {
-    if ir.uio.is_empty() && ir.remoteproc.is_empty() {
+    if ir.uio.devices.is_empty() && ir.memory.remoteproc.is_empty() {
         consortium_log::trace!("no UIO or remoteproc devices in IR; skipping Linux DTS render");
         return Ok(None);
     }
 
-    if mode.is_overlay() && !ir.remoteproc.is_empty() {
+    if mode.is_overlay() && !ir.memory.remoteproc.is_empty() {
         return Err(CfgError::Manifest(
             "remoteproc deployment requires `[dts] mode = \"merge\"`; overlays cannot replace mailbox and memory-region properties".into(),
         ));
@@ -364,7 +387,7 @@ pub struct Analysis {
 /// `target_cores` are the coprocessor core names the build targets (e.g.
 /// `["cm33"]`); only remoteproc nodes matching one of them are fixed up, so a
 /// chip's unused coprocessor is left untouched.
-pub fn analyze(files: &[File], ir: &LoweredIr, target_cores: &[String]) -> Analysis {
+pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Analysis {
     let mut conflicts = Vec::new();
     for name in doorbell_labels(ir) {
         if !conflicts.contains(&name) && files.iter().any(|f| edit::label_exists(f, &name)) {
@@ -405,11 +428,11 @@ pub fn analyze(files: &[File], ir: &LoweredIr, target_cores: &[String]) -> Analy
 
 fn analyze_remoteproc(
     files: &[File],
-    ir: &LoweredIr,
+    ir: &LinuxLayout,
     analysis: &mut Analysis,
     strict: bool,
 ) -> Result<(), CfgError> {
-    if ir.remoteproc.is_empty() {
+    if ir.memory.remoteproc.is_empty() {
         return Ok(());
     }
     analysis.rprocs.clear();
@@ -425,7 +448,7 @@ fn analyze_remoteproc(
     });
     let existing = existing_reserved_ranges(files);
 
-    let mut layouts: Vec<&RemoteprocMemoryLayout> = ir.remoteproc.values().collect();
+    let mut layouts: Vec<&RemoteprocMemoryLayout> = ir.memory.remoteproc.values().collect();
     layouts.sort_by_key(|layout| layout.core.to_string());
     for layout in layouts {
         let target = match find_compatible_target(files, &layout.compatible) {
@@ -689,7 +712,7 @@ fn node_reg(node: &Node) -> Option<(u64, u64)> {
 
 /// Renders the merged full board `.dts`: the parsed base with the UIO layout and
 /// the analysis-driven label overrides appended.
-pub fn render_merge(base: &File, analysis: &Analysis, ir: &LoweredIr) -> String {
+pub fn render_merge(base: &File, analysis: &Analysis, ir: &LinuxLayout) -> String {
     let mut file = base.clone();
     // A merged tree is a full device tree; ensure the `/dts-v1/;` tag even when
     // the base was a `.dtsi` include.
@@ -721,7 +744,7 @@ pub fn render_merge(base: &File, analysis: &Analysis, ir: &LoweredIr) -> String 
 /// Returns the overlay text and a list of human-readable warnings for fixes the
 /// overlay form cannot express (remoteproc mailbox stripping); the caller
 /// surfaces them so the user can switch to [`render_merge`].
-pub fn render_overlay(analysis: &Analysis, ir: &LoweredIr) -> (String, Vec<String>) {
+pub fn render_overlay(analysis: &Analysis, ir: &LinuxLayout) -> (String, Vec<String>) {
     let mut root = Node::root();
     let mut fragment = 0u64;
 
@@ -789,14 +812,15 @@ fn rproc_override(fix: &RprocFix) -> NodeOverlay {
 
 /// The `/` root node holding the aggregate `reserved-memory` container and one
 /// `generic-uio` node per lowered device, or `None` when the IR declares none.
-fn ir_root_node(ir: &LoweredIr, analysis: &Analysis) -> Option<Node> {
-    if ir.uio.is_empty() && analysis.carveouts.is_empty() {
+fn ir_root_node(ir: &LinuxLayout, analysis: &Analysis) -> Option<Node> {
+    if ir.uio.devices.is_empty() && analysis.carveouts.is_empty() {
         return None;
     }
     let mut root = Node::root();
 
     let mut carveouts: Vec<Node> = ir
         .uio
+        .devices
         .iter()
         .flat_map(|(name, device)| device.reserved_memory_nodes(name.as_str()))
         .collect();
@@ -805,7 +829,7 @@ fn ir_root_node(ir: &LoweredIr, analysis: &Analysis) -> Option<Node> {
         root = root.child(container);
     }
 
-    for (name, device) in &ir.uio {
+    for (name, device) in &ir.uio.devices {
         root = root.child(device.to_node(name.as_str()));
     }
     Some(root)
@@ -828,8 +852,9 @@ fn remoteproc_carveout_node(carveout: &RprocCarveout) -> Node {
 
 /// The labels of the register-backed (doorbell) UIO devices — the peripherals
 /// whose base nodes a merged/overlaid tree must disable.
-fn doorbell_labels(ir: &LoweredIr) -> Vec<String> {
+fn doorbell_labels(ir: &LinuxLayout) -> Vec<String> {
     ir.uio
+        .devices
         .iter()
         .filter(|(_, device)| device.backing == UioBacking::Registers)
         .map(|(name, _)| name.clone())
@@ -935,7 +960,7 @@ mod tests {
     use super::*;
     use consortium_dts::parse_dts;
 
-    use crate::components::uio::{UioBacking, UioDevice};
+    use crate::analysis::{UioBacking, UioDevice};
 
     fn test_kernel_tree(vendor: &str, file: &str, contents: &str) -> PathBuf {
         let unique = format!(
@@ -953,10 +978,22 @@ mod tests {
         root
     }
 
-    fn ir_with(uio: Vec<(String, UioDevice)>) -> LoweredIr {
+    fn analyze_manifest(source: &str) -> LinuxLayout {
+        crate::compile_with_diagnostics(source, Path::new("Consortium.toml"))
+            .unwrap()
+            .analyses()
+            .unwrap()
+            .linux
+            .clone()
+    }
+
+    fn ir_with(uio: Vec<(String, UioDevice)>) -> LinuxLayout {
         // Only `uio` is read by this module; the rest is left empty via a helper
-        // the bridge exposes for tests.
-        LoweredIr::empty_with_uio(uio)
+        // used throughout this test module.
+        LinuxLayout {
+            uio: crate::analysis::UioLayout { devices: uio },
+            ..LinuxLayout::default()
+        }
     }
 
     fn shm(name: &str, base: u32, len: u32) -> (String, UioDevice) {
@@ -987,46 +1024,46 @@ mod tests {
         )
     }
 
-    fn remoteproc_ir() -> LoweredIr {
+    fn remoteproc_ir() -> LinuxLayout {
         let mut ir = ir_with(Vec::new());
         let core = "cm7".parse().unwrap();
-        ir.remoteproc.insert(
+        ir.memory.remoteproc.insert(
             core,
             RemoteprocMemoryLayout {
                 core,
                 compatible: "fsl,imx95-cm7".into(),
                 vector_section: ".interrupts".into(),
                 vector_placement: consortium_cfg_common::database::VectorPlacement::Flash,
-                vector: crate::components::remoteproc::RemoteprocNamedRegion {
+                vector: crate::analysis::memory_layout::RemoteprocNamedRegion {
                     name: "m_interrupts".into(),
-                    attributes: crate::components::remoteproc::LinkerRegionAttributes::new(
+                    attributes: crate::analysis::memory_layout::LinkerRegionAttributes::new(
                         true, false, true,
                     ),
-                    window: crate::components::remoteproc::RemoteprocMemoryWindow {
+                    window: crate::analysis::memory_layout::RemoteprocMemoryWindow {
                         origin: 0x8000_0000,
                         length: 0x1000,
                         reserve: true,
                     },
                     sections: Vec::new(),
                 },
-                flash: crate::components::remoteproc::RemoteprocMemoryWindow {
+                flash: crate::analysis::memory_layout::RemoteprocMemoryWindow {
                     origin: 0x8000_1000,
                     length: 0x007f_f000,
                     reserve: true,
                 },
-                shmem: crate::components::remoteproc::RemoteprocNamedRegion {
+                shmem: crate::analysis::memory_layout::RemoteprocNamedRegion {
                     name: "m_rsc_tbl_in_dram".into(),
-                    attributes: crate::components::remoteproc::LinkerRegionAttributes::new(
+                    attributes: crate::analysis::memory_layout::LinkerRegionAttributes::new(
                         true, true, false,
                     ),
-                    window: crate::components::remoteproc::RemoteprocMemoryWindow {
+                    window: crate::analysis::memory_layout::RemoteprocMemoryWindow {
                         origin: 0x8822_0000,
                         length: 0x4000,
                         reserve: true,
                     },
                     sections: Vec::new(),
                 },
-                ram: crate::components::remoteproc::RemoteprocMemoryWindow {
+                ram: crate::analysis::memory_layout::RemoteprocMemoryWindow {
                     origin: 0x8080_0000,
                     length: 0x0080_0000,
                     reserve: true,
@@ -1246,7 +1283,7 @@ mod tests {
 
     #[test]
     fn manifest_origin_override_drives_both_linker_and_dts() {
-        let ir = crate::Session::from_toml(
+        let ir = analyze_manifest(
             r#"
                 [profile]
                 chip = "mimx9596xvt"
@@ -1259,11 +1296,8 @@ mod tests {
                 [remoteproc.cm7]
                 shmem = { origin = 0x90000000, length = 0x00008000 }
             "#,
-        )
-        .unwrap()
-        .lower()
-        .unwrap();
-        let layout = &ir.remoteproc[&"cm7".parse().unwrap()];
+        );
+        let layout = &ir.memory.remoteproc[&"cm7".parse().unwrap()];
         assert!(
             layout
                 .linker_memory()
@@ -1313,7 +1347,7 @@ mod tests {
             };"#,
         )
         .unwrap();
-        let ir = crate::Session::from_toml(
+        let ir = analyze_manifest(
             r#"
                 [profile]
                 chip = "mimx9596xvt"
@@ -1326,10 +1360,7 @@ mod tests {
                 [remoteproc.cm7]
                 shmem = { origin = 0x88220000, length = 0x00001000 }
             "#,
-        )
-        .unwrap()
-        .lower()
-        .unwrap();
+        );
 
         let mut analysis = Analysis::default();
         analyze_remoteproc(std::slice::from_ref(&source), &ir, &mut analysis, true).unwrap();
@@ -1478,10 +1509,14 @@ mod tests {
     #[test]
     fn stm32_tee_only_remoteproc_is_rejected() {
         let mut ir = remoteproc_ir();
-        let mut layout = ir.remoteproc.remove(&"cm7".parse().unwrap()).unwrap();
+        let mut layout = ir
+            .memory
+            .remoteproc
+            .remove(&"cm7".parse().unwrap())
+            .unwrap();
         layout.core = "cm33".parse().unwrap();
         layout.compatible = "st,stm32mp2-m33".into();
-        ir.remoteproc.insert(layout.core, layout);
+        ir.memory.remoteproc.insert(layout.core, layout);
         let tee = parse_dts(
             r#"/dts-v1/;
             / { m33_tee: m33@0 { compatible = "st,stm32mp2-m33-tee"; }; };"#,
@@ -1517,12 +1552,9 @@ mod tests {
 
     #[test]
     fn mandatory_shmem_feeds_dts_as_a_direct_window() {
-        let ir = crate::Session::from_toml(include_str!(
-            "../../../../examples/melt-pot/stm32mp25/Consortium.toml"
-        ))
-        .unwrap()
-        .lower()
-        .unwrap();
+        let ir = analyze_manifest(include_str!(
+            "../../../../../examples/melt-pot/stm32mp25/Consortium.toml"
+        ));
         let base = parse_dts(
             r#"/dts-v1/;
             / { m33: m33@0 { compatible = "st,stm32mp2-m33"; }; };"#,

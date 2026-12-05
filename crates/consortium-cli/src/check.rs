@@ -60,7 +60,7 @@ pub struct CheckArgs {
 
 /// Type-checks every Rust endpoint of the given `Consortium.toml` manifest.
 pub async fn run(args: CheckArgs) -> Result<(), CliError> {
-    let session = pipeline::load_session(&args.manifest).await?;
+    let frozen = pipeline::load_manifest(&args.manifest).await?;
 
     let config = CheckConfig {
         manifest_path: args.manifest.clone(),
@@ -71,11 +71,11 @@ pub async fn run(args: CheckArgs) -> Result<(), CliError> {
         strict_remoteproc: !args.skip_remoteproc_check,
     };
 
-    let plan = check::plan_check(&session, &config).await?;
+    let plan = check::plan_check(&frozen, &config).await?;
     println!(
         "Checking {} for chip {}",
         args.manifest.display(),
-        session.database.name
+        frozen.target().database.name
     );
     for fw in &plan.firmware {
         println!("  firmware: {} ({})", fw.core, fw.config.target);

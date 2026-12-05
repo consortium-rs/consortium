@@ -24,7 +24,9 @@ use consortium_cfg_common::{
 };
 use consortium_data::signal::Mux;
 
-use crate::{components::remoteproc::RemoteprocMemoryLayout, source::ManifestPath, target::Target};
+use crate::{
+    analysis::memory_layout::RemoteprocMemoryLayout, source::ManifestPath, target::Target,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ResourceId(pub(crate) usize);

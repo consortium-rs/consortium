@@ -121,14 +121,14 @@ fn resolve_bitbake(args: &BuildArgs) -> Result<Vec<BitbakeAction>, String> {
 
 /// Runs the end-to-end build pipeline for the given `Consortium.toml` manifest.
 pub async fn run(args: BuildArgs) -> Result<(), CliError> {
-    let session = pipeline::load_session(&args.manifest).await?;
+    let frozen = pipeline::load_manifest(&args.manifest).await?;
     let manifest_dir = args
         .manifest
         .parent()
         .map(std::path::Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
 
-    let hmi = pipeline::derive_hmi_configuration(&session, &manifest_dir)?;
+    let hmi = pipeline::derive_hmi_configuration(&frozen, &manifest_dir)?;
     let tee_toolchain = TeeToolchain::from_env();
     let bitbake = resolve_bitbake(&args)?;
 
@@ -147,18 +147,18 @@ pub async fn run(args: BuildArgs) -> Result<(), CliError> {
 
     // Print a plan summary so the user sees what will be built before the (long)
     // cross-compilation begins.
-    let plan = pipeline::plan(&session, &config).await?;
+    let plan = pipeline::plan(&frozen, &config).await?;
     println!(
         "Building {} for chip {}",
         args.manifest.display(),
-        session.database.name
+        frozen.target().database.name
     );
     for fw in &plan.firmware {
         println!("  firmware: {} ({})", fw.core, fw.config.target);
     }
     if plan.hmi.is_some() {
-        let source = session
-            .config
+        let source = frozen
+            .manifest()
             .hmi
             .as_ref()
             .map(|h| h.source.as_str())

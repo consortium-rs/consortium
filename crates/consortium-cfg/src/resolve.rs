@@ -24,11 +24,11 @@ use consortium_cfg_common::{
 };
 
 use crate::{
-    components::ipc_shm::DoorbellMeta,
-    components::remoteproc::{
+    analysis::memory_layout::{
         LinkerRegionAttributes, LinkerSectionBinding, RemoteprocMemoryLayout,
         RemoteprocMemoryWindow, RemoteprocNamedRegion,
     },
+    emit::rust::ipc::DoorbellMeta,
     error::CfgError,
     ir::{
         Access, Driver, Function, Grant, IpcChannel, IpcEndpoint, IrBuilder, Origin, Owner, Reason,
@@ -54,7 +54,7 @@ pub(crate) fn path(key: &str) -> ManifestPath {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Validation {
-    Session,
+    SourceOrder,
     Resolve,
 }
 
@@ -417,7 +417,7 @@ impl Resolver<'_> {
         if !remoteproc.is_empty() && self.config.dts.mode.is_overlay() {
             report(CfgError::RemoteprocDtsMode, path("dts").key("mode"), None)?;
         }
-        if matches!(validation, Validation::Session) {
+        if matches!(validation, Validation::SourceOrder) {
             self.validate_remoteproc_overlap(&windows, &remoteproc, report)?;
         }
 
@@ -1385,3 +1385,6 @@ pub(crate) fn refuse_steered_doorbell(
         irq.name, steering.input, steering.output, steering.line
     )))
 }
+
+#[cfg(test)]
+mod tests;

@@ -16,7 +16,7 @@
 
 use std::{fs, path::Path};
 
-use consortium_cfg::Session;
+use consortium_cfg::compile_with_diagnostics;
 
 #[test]
 fn diagnostic_ui() {
@@ -33,7 +33,7 @@ fn diagnostic_ui() {
         let source = fs::read_to_string(&manifest).unwrap();
         let name = case.file_name().unwrap().to_str().unwrap();
         let display_path = format!("{name}/Consortium.toml");
-        let actual = Session::from_toml_with_diagnostics(&source, Path::new(&display_path))
+        let actual = compile_with_diagnostics(&source, Path::new(&display_path))
             .unwrap_err()
             .to_string();
         if name.starts_with("cfg") {

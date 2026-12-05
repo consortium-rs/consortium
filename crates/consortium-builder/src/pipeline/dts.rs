@@ -17,16 +17,14 @@
 //! Renders the Linux-side kernel-config and boot artifacts from the lowered IR.
 //!
 //! The device-tree text itself (merged `.dts` or `.dtso` overlay) is rendered by
-//! [`consortium_cfg::components::dts_render`], which owns the vendor-base
+//! [`consortium_cfg::emit::linux`], which owns the vendor-base
 //! resolution and parsing. This module renders the plainer text artifacts that
 //! accompany it — the kernel config fragment enabling the UIO drivers, the
 //! kernel `.bbappend` that merges it, and the boot-args files that put
 //! `uio_pdrv_genirq.of_id=generic-uio` on the kernel command line — and stays
 //! free of filesystem and toolchain concerns (that is [`super::dist`]'s job).
 
-use consortium_cfg::bridge::LoweredIr;
-
-pub use consortium_cfg::components::dts_render::{RenderedDts, render_linux_dts};
+use consortium_cfg::analysis::LinuxLayout;
 
 /// File name of the generated kernel config fragment under `dist/kernel/`.
 pub const KCONFIG_NAME: &str = "consortium.cfg";
@@ -47,16 +45,16 @@ pub const KCONFIG_NAME: &str = "consortium.cfg";
 ///
 /// The resulting `consortium.cfg` is consumed by the integrator's kernel recipe,
 /// not installed into the rootfs. Returns `None` when neither class is present.
-pub fn render_kernel_kconfig(chip: &str, ir: &LoweredIr) -> Option<String> {
+pub fn render_kernel_kconfig(chip: &str, ir: &LinuxLayout) -> Option<String> {
     let mut out = String::new();
-    if !ir.uio.is_empty() {
+    if !ir.uio.devices.is_empty() {
         out.push_str(
             "CONFIG_UIO=y\n\
              CONFIG_UIO_PDRV_GENIRQ=y\n\
              CONFIG_UIO_DMEM_GENIRQ=y\n",
         );
     }
-    if !ir.remoteproc.is_empty() {
+    if !ir.memory.remoteproc.is_empty() {
         let driver = if chip.starts_with("mimx9") {
             Some("CONFIG_IMX_REMOTEPROC=y\n")
         } else if chip.starts_with("stm32mp2") {
@@ -143,8 +141,8 @@ const UIO_BOOTARG: &str = "uio_pdrv_genirq.of_id=generic-uio";
 ///   partition through `IMAGE_BOOT_FILES`.
 ///
 /// Each family also gets a `README` describing the exact integration steps.
-pub fn render_boot(chip: &str, ir: &LoweredIr) -> Vec<(String, String)> {
-    if ir.uio.is_empty() {
+pub fn render_boot(chip: &str, ir: &LinuxLayout) -> Vec<(String, String)> {
+    if ir.uio.devices.is_empty() {
         return Vec::new();
     }
 
@@ -216,8 +214,7 @@ pub fn render_boot(chip: &str, ir: &LoweredIr) -> Vec<(String, String)> {
 }
 
 /// Whether the chip is an STM32 part (ST / OpenSTLinux flow); otherwise it is
-/// treated as NXP i.MX. Mirrors the family split in
-/// `consortium_cfg::bridge::hal_crate_path`.
+/// treated as NXP i.MX.
 fn is_stm32(chip: &str) -> bool {
     chip.to_ascii_lowercase().starts_with("stm32")
 }
@@ -226,19 +223,24 @@ fn is_stm32(chip: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn ir_with_uio() -> LoweredIr {
-        use consortium_cfg::components::uio::{UioBacking, UioDevice};
-        LoweredIr::empty_with_uio(vec![(
-            "ipc-shm".to_string(),
-            UioDevice {
-                mmap: vec![(0x2040_0000, 0x8000)],
-                irq: None,
-                backing: UioBacking::ReservedMemory,
-                dma_coherent: Vec::new(),
-                interrupt_parent: None,
-                clock: None,
+    fn ir_with_uio() -> LinuxLayout {
+        use consortium_cfg::analysis::{UioBacking, UioDevice};
+        LinuxLayout {
+            uio: consortium_cfg::analysis::UioLayout {
+                devices: vec![(
+                    "ipc-shm".to_string(),
+                    UioDevice {
+                        mmap: vec![(0x2040_0000, 0x8000)],
+                        irq: None,
+                        backing: UioBacking::ReservedMemory,
+                        dma_coherent: Vec::new(),
+                        interrupt_parent: None,
+                        clock: None,
+                    },
+                )],
             },
-        )])
+            ..LinuxLayout::default()
+        }
     }
 
     #[test]
@@ -254,13 +256,13 @@ mod tests {
 
     #[test]
     fn kconfig_none_without_uio() {
-        let empty = LoweredIr::empty_with_uio(vec![]);
+        let empty = LinuxLayout::default();
         assert!(render_kernel_kconfig("mimx9596xvt", &empty).is_none());
     }
 
     #[test]
     fn remoteproc_kconfig_tracks_soc_family_without_uio() {
-        let ir = consortium_cfg::Session::from_toml(
+        let ir = crate::pipeline::compile_manifest(
             r#"
                 [profile]
                 chip = "mimx9596xvt"
@@ -272,8 +274,10 @@ mod tests {
             "#,
         )
         .unwrap()
-        .lower()
-        .unwrap();
+        .analyses()
+        .unwrap()
+        .linux
+        .clone();
         let cfg = render_kernel_kconfig("mimx9596xvt", &ir).unwrap();
         assert_eq!(
             cfg,
@@ -309,7 +313,7 @@ mod tests {
 
     #[test]
     fn boot_none_without_uio() {
-        assert!(render_boot("imx95", &LoweredIr::empty_with_uio(vec![])).is_empty());
+        assert!(render_boot("imx95", &LinuxLayout::default()).is_empty());
     }
 
     #[test]

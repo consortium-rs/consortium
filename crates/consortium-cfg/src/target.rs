@@ -97,27 +97,6 @@ impl Target {
         })
     }
 
-    /// Uses the public inputs of a legacy session, which callers may edit.
-    pub(crate) fn for_session(
-        &self,
-        chip: &str,
-        database: &ChipDatabase,
-    ) -> Result<Self, DataError> {
-        if chip != self.chip
-            || !database
-                .cp
-                .iter()
-                .filter_map(|core| core.name.parse().ok())
-                .all(|core: VisibleCore| self.maps.cores.contains_key(&core))
-        {
-            return Self::from_database(chip, database.clone());
-        }
-        Ok(Self {
-            database: database.clone(),
-            ..self.clone()
-        })
-    }
-
     pub fn chipmap(&self, core: VisibleCore) -> Result<Option<&ChipMap>, DataError> {
         self.maps.cores.get(&core).map_or(Ok(None), |map| {
             map.as_ref().map(Option::as_ref).map_err(Clone::clone)

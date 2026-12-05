@@ -15,7 +15,7 @@
 use consortium_cfg_common::{config::VisibleCore, database::MemoryRegionType};
 use syn::Ident;
 
-use crate::components::address::Address;
+use crate::emit::rust::address::Address;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Region {
@@ -62,7 +62,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::*;
-    use crate::components::address::ApAddress;
+    use crate::emit::rust::address::ApAddress;
     use quote::format_ident;
 
     fn ap_region() -> Region {

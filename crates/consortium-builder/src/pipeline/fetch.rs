@@ -43,7 +43,7 @@
 
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::Party;
 use tokio::process::Command;
 
@@ -115,23 +115,23 @@ pub struct FetchConfig {
     pub rust_targets: bool,
 }
 
-/// Resolves every Cargo project a build of `session` would compile.
+/// Resolves every Cargo project a build of `frozen` would compile.
 ///
 /// Mirrors the build plan's project set — one firmware crate per remote
 /// coprocessor with an endpoint, the TA when `[tee]` is declared, and the Linux
 /// application — but resolves only paths and triples.
 pub fn plan_fetch(
-    session: &Session,
+    frozen: &Frozen,
     manifest_dir: &Path,
     hmi: Option<HmiFetch>,
 ) -> Result<FetchPlan, PipelineError> {
     let mut cargo = Vec::new();
 
     // Firmware, one crate per remote coprocessor that declares an endpoint.
-    for cp in remote_coprocessors(&session.database) {
+    for cp in remote_coprocessors(&frozen.target().database) {
         let core = visible_core_of(cp)?;
-        let Some((_, root)) = session
-            .config
+        let Some((_, root)) = frozen
+            .manifest()
             .endpoints
             .iter()
             .find(|(party, _)| party.core() == core)
@@ -148,9 +148,9 @@ pub fn plan_fetch(
     // The TA. Unlike `tee::plan_ta_build` this needs no `TeeToolchain`: the dev
     // kit is a build and signing input, not a dependency-resolution one, so a
     // host can populate the cache before it has an OP-TEE SDK.
-    if session.config.tee.is_some() {
-        let root = session
-            .config
+    if frozen.manifest().tee.is_some() {
+        let root = frozen
+            .manifest()
             .endpoints
             .get(&Party::AcoreSecure)
             .ok_or_else(|| PipelineError::MissingEndpoint(Party::AcoreSecure.to_string()))?;
@@ -162,15 +162,15 @@ pub fn plan_fetch(
     }
 
     // The Linux application.
-    let root = session
-        .config
+    let root = frozen
+        .manifest()
         .endpoints
         .get(&Party::AcoreNonSecure)
         .ok_or_else(|| PipelineError::MissingEndpoint(Party::AcoreNonSecure.to_string()))?;
     cargo.push(CargoFetch {
         label: "app".to_string(),
         path: manifest_dir.join(root),
-        target: acore_linux_triple(&session.database.ap)?,
+        target: acore_linux_triple(&frozen.target().database.ap)?,
     });
 
     Ok(FetchPlan { cargo, hmi })
@@ -182,12 +182,12 @@ pub fn plan_fetch(
 /// resolved per engine (`vp`/`npm install` for Cog, `bun install` for Pocket) and
 /// is overridable with `CONSORTIUM_HMI_FETCH_CMD`.
 pub fn derive_hmi_fetch(
-    session: &Session,
+    frozen: &Frozen,
     manifest_dir: &Path,
 ) -> Result<Option<HmiFetch>, PipelineError> {
     use consortium_cfg_common::config::HmiEngine;
 
-    let Some(hmi) = &session.config.hmi else {
+    let Some(hmi) = &frozen.manifest().hmi else {
         return Ok(None);
     };
     hmi.validate().map_err(PipelineError::Codegen)?;
@@ -221,14 +221,14 @@ async fn run_inner(
     config: FetchConfig,
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<FetchPlan, PipelineError> {
-    let session = super::load_session(&config.manifest_path).await?;
+    let frozen = super::load_manifest(&config.manifest_path).await?;
     let manifest_dir = config
         .manifest_path
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
 
-    let plan = plan_fetch(&session, &manifest_dir, config.hmi)?;
+    let plan = plan_fetch(&frozen, &manifest_dir, config.hmi)?;
     let targets = plan.rust_targets();
     let install_targets = config.rust_targets && !targets.is_empty();
 
@@ -412,13 +412,13 @@ mod tests {
 
     const STM32: &str = include_str!("../../../consortium-cfg/Consortium.example.stm32mp257.toml");
 
-    fn session() -> Session {
-        Session::from_toml(STM32).expect("example manifest loads")
+    fn frozen() -> Frozen {
+        crate::pipeline::compile_manifest(STM32).expect("example manifest loads")
     }
 
     #[test]
     fn plans_one_fetch_per_cargo_project() {
-        let plan = plan_fetch(&session(), Path::new("/proj"), None).expect("plan succeeds");
+        let plan = plan_fetch(&frozen(), Path::new("/proj"), None).expect("plan succeeds");
 
         // The stm32 example declares cm33 firmware, a TA, and the application.
         // cm0p is a manager core, so it is not a firmware target and not fetched.
@@ -448,7 +448,7 @@ mod tests {
     fn rust_targets_are_deduplicated_in_first_use_order() {
         // The TA and the application share aarch64-unknown-linux-gnu; installing
         // that std twice would be wasted work.
-        let plan = plan_fetch(&session(), Path::new("/proj"), None).expect("plan succeeds");
+        let plan = plan_fetch(&frozen(), Path::new("/proj"), None).expect("plan succeeds");
         assert_eq!(
             plan.rust_targets(),
             vec!["thumbv8m.main-none-eabihf", "aarch64-unknown-linux-gnu"]
@@ -462,7 +462,7 @@ mod tests {
             command: HmiBuildCommand::Custom(vec!["pnpm".into(), "install".into()]),
         };
         let plan =
-            plan_fetch(&session(), Path::new("/proj"), Some(hmi.clone())).expect("plan succeeds");
+            plan_fetch(&frozen(), Path::new("/proj"), Some(hmi.clone())).expect("plan succeeds");
         assert_eq!(plan.hmi, Some(hmi));
     }
 
@@ -478,8 +478,8 @@ mod tests {
             \n\
             [endpoints]\n\
             linux = \"./app\"\n";
-        let session = Session::from_toml(manifest).expect("manifest loads");
-        let plan = plan_fetch(&session, Path::new("/proj"), None).expect("plan succeeds");
+        let frozen = crate::pipeline::compile_manifest(manifest).expect("manifest loads");
+        let plan = plan_fetch(&frozen, Path::new("/proj"), None).expect("plan succeeds");
         let labels: Vec<&str> = plan.cargo.iter().map(|e| e.label.as_str()).collect();
         assert_eq!(labels, vec!["app"]);
     }
@@ -491,8 +491,8 @@ mod tests {
             chip = \"stm32mp257fak3\"\n\
             shared = \"./shared\"\n\
             deploy_root = \"/opt/consortium\"\n";
-        let session = Session::from_toml(manifest).expect("manifest loads");
-        let err = plan_fetch(&session, Path::new("/proj"), None)
+        let frozen = crate::pipeline::compile_manifest(manifest).expect("manifest loads");
+        let err = plan_fetch(&frozen, Path::new("/proj"), None)
             .expect_err("a build always needs the Linux application");
         assert!(matches!(err, PipelineError::MissingEndpoint(_)));
     }

@@ -49,7 +49,7 @@ pub struct DebugRing {
     /// Build-host location of this core's compiled firmware ELF, from which the
     /// host resolves the defmt symbol table.
     ///
-    /// [`Session::lower`](crate::Session::lower) seeds this with the manifest's
+    /// [`Frozen::analyses`](crate::Frozen::analyses) seeds this with the manifest's
     /// `[endpoints]` value (a source-directory placeholder). The build pipeline
     /// then overwrites it via [`DebugLogs::with_resolved_elf_paths`] with the
     /// firmware ELF it just compiled, so the AP codegen can `include_bytes!` the
@@ -163,7 +163,7 @@ impl DebugLogs {
     /// Overwrites each ring's [`elf`](DebugRing::elf) with the location of that
     /// core's compiled firmware ELF.
     ///
-    /// [`Session::lower`](crate::Session::lower) seeds `elf_path` with the
+    /// [`Frozen::analyses`](crate::Frozen::analyses) seeds `elf_path` with the
     /// manifest's `[endpoints]` value (a source directory, not an artifact), so
     /// the build pipeline calls this once Stage 1 has produced the real ELFs,
     /// right before generating the AP codegen that `include_bytes!`es them. A

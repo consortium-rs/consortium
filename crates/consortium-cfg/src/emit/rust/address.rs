@@ -12,7 +12,7 @@
 //!
 //! [`Address::memory_lookup`] emits the right one for a given [`VisibleCore`]. The
 //! `uio_id` and `mmap_id` values themselves are assigned once, in
-//! [`bridge`](crate::bridge), so the firmware, NVIC, and DTS outputs cannot drift
+//! [`analysis`](crate::analysis), so the firmware, NVIC, and DTS outputs cannot drift
 //! apart.
 
 use std::collections::HashMap;

@@ -42,14 +42,14 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::VisibleCore;
 
 use super::application::{ApplicationBuildPlan, plan_application_build};
 use super::firmware::{FirmwareBuildPlan, firmware_elf_path, plan_firmware_builds};
 use super::tee::{TeeToolchain, plan_ta_build};
 use super::{
-    CargoOptions, PipelineError, StepRunner, dts, elf_map, load_session, resolve_ty_crate,
+    CargoOptions, PipelineError, StepRunner, elf_map, load_manifest, resolve_ty_crate,
     write_generated_memory_x, write_generated_module,
 };
 use crate::compile::application::ApplicationCompiler;
@@ -128,20 +128,17 @@ pub fn placeholder_elf_path(raw: &Path) -> PathBuf {
 /// Fails exactly where [`plan`](super::plan) would for the same manifest, except
 /// that the device tree is rendered only when [`CheckConfig::linux`] is set and a
 /// missing OP-TEE toolchain skips the TA instead of failing.
-pub async fn plan_check(
-    session: &Session,
-    config: &CheckConfig,
-) -> Result<CheckPlan, PipelineError> {
+pub async fn plan_check(frozen: &Frozen, config: &CheckConfig) -> Result<CheckPlan, PipelineError> {
     let manifest_dir = config
         .manifest_path
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
-    let ty_crate = resolve_ty_crate(session, &manifest_dir).await?;
+    let ty_crate = resolve_ty_crate(frozen, &manifest_dir).await?;
     let cargo = config.cargo();
-    let workspace = super::resolve_workspace(session, &manifest_dir)?;
+    let workspace = super::resolve_workspace(frozen, &manifest_dir)?;
 
-    let firmware = plan_firmware_builds(session, &workspace, cargo, &ty_crate)?;
+    let firmware = plan_firmware_builds(frozen, &workspace, cargo, &ty_crate)?;
 
     // The AP embeds each debug core's original ELF: the real one when a previous
     // build left it on disk, an empty stand-in otherwise.
@@ -156,15 +153,16 @@ pub async fn plan_check(
         };
         dbg_sources.insert(plan.core, source);
     }
-    let ir = session.lower()?;
-    let dbg_elfs = elf_map::resolve_dbg_elf_paths(&dbg_sources, ir.dbg.rings().keys().copied())?;
+    let analyses = frozen.analyses()?;
+    let dbg_elfs =
+        elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.rings().keys().copied())?;
     let placeholder_elfs = dbg_elfs.values().filter(|p| !p.exists()).cloned().collect();
 
-    let (ta, ta_skipped) = match (&session.config.tee, &config.tee_toolchain) {
+    let (ta, ta_skipped) = match (&frozen.manifest().tee, &config.tee_toolchain) {
         (Some(_), None) => (None, Some(TaSkip::NoToolchain)),
         _ => (
             plan_ta_build(
-                session,
+                frozen,
                 &workspace,
                 config.tee_toolchain.as_ref(),
                 cargo,
@@ -176,13 +174,13 @@ pub async fn plan_check(
 
     // Inject the same HMI environment a build would. The on-target serve path is
     // derived from `deploy_root`, so the frontend need not have been built.
-    let hmi_dist = session
-        .config
+    let hmi_dist = frozen
+        .manifest()
         .hmi
         .as_ref()
         .map(|hmi| manifest_dir.join(&hmi.build));
     let application = plan_application_build(
-        session,
+        frozen,
         &workspace,
         hmi_dist.as_deref(),
         &dbg_elfs,
@@ -192,16 +190,11 @@ pub async fn plan_check(
 
     let mut dts_files = Vec::new();
     if let Some(linux) = &config.linux {
-        let profile = &session.config.profile;
         let target_cores: Vec<String> = firmware.iter().map(|p| p.core.to_string()).collect();
-        if let Some(rendered) = dts::render_linux_dts(
-            &profile.chip,
-            profile.devkit.as_deref(),
-            session.config.dts.base.as_deref(),
-            session.config.dts.mode,
-            &ir,
-            &target_cores,
+        if let Some(rendered) = consortium_cfg::emit::linux::render(
+            frozen,
             linux,
+            &target_cores,
             config.strict_remoteproc,
         )? {
             for warning in &rendered.warnings {
@@ -239,8 +232,8 @@ async fn run_inner(
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<CheckPlan, PipelineError> {
     consortium_log::trace!("check run: manifest {}", config.manifest_path.display());
-    let session = load_session(&config.manifest_path).await?;
-    let plan = plan_check(&session, &config).await?;
+    let frozen = load_manifest(&config.manifest_path).await?;
+    let plan = plan_check(&frozen, &config).await?;
 
     let total = plan.firmware.len() + usize::from(plan.ta.is_some()) + 1;
     let mut steps = StepRunner::new(reporter, total);
@@ -344,9 +337,9 @@ mod tests {
     #[tokio::test]
     async fn unbuilt_debug_firmware_gets_a_placeholder() {
         let root = fabricate_project("placeholder");
-        let session = Session::from_toml(STM32).unwrap();
+        let frozen = crate::pipeline::compile_manifest(STM32).unwrap();
 
-        let plan = plan_check(&session, &config(&root, None))
+        let plan = plan_check(&frozen, &config(&root, None))
             .await
             .expect("check plans without --linux or a TEE toolchain");
 
@@ -383,14 +376,14 @@ mod tests {
         let original = original_elf_path(&raw_mcu_elf(&root));
         std::fs::create_dir_all(original.parent().unwrap()).unwrap();
         std::fs::write(&original, b"\x7fELF").unwrap();
-        let session = Session::from_toml(STM32).unwrap();
+        let frozen = crate::pipeline::compile_manifest(STM32).unwrap();
         let toolchain = TeeToolchain {
             ta_dev_kit_dir: PathBuf::from("/opt/optee/export-ta_arm64"),
             optee_signer: PathBuf::from("/opt/optee/scripts/sign_encrypt.py"),
             linker: None,
         };
 
-        let plan = plan_check(&session, &config(&root, Some(toolchain)))
+        let plan = plan_check(&frozen, &config(&root, Some(toolchain)))
             .await
             .expect("check plans");
 

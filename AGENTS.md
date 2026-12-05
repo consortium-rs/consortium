@@ -463,7 +463,7 @@ from 3.0 on, as Linux does. Message ids and payloads were checked against Linux'
 `drivers/firmware/arm_scmi`; keep them checked against a source, not memory.
 
 Not built yet: the i.MX 95 binding (the SM's MU lines and SMT window, from its
-configuration, as a chip-database record with `Session` reserving that MU),
+configuration, as a chip-database record with a platform grant reserving that MU),
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,
@@ -758,12 +758,12 @@ Current top-level schema:
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. Keys are the vendor's
   signal names (`sda`, `tx`; NXP LPSPI uses `sin`/`sout`, not `miso`/`mosi`) and
-  values the vendor's pad names (`PA2`, `UART1_RXD`). `Session` checks them against
+  values the vendor's pad names (`PA2`, `UART1_RXD`). The pin resolver checks them against
   `consortium_data::signal`: the pad must carry `<NAME>_<SIGNAL>`, be bonded out in the
   package the `[profile] chip` part number implies (`stm32mp257fak3` is VFBGA424; a
   shorter chip name skips this), and be assigned once.
 
-`Session::from_toml` parses the manifest, resolves `[profile] chip` through embedded
+`compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
 bounds, duplicate doorbell channels, region bounds/overlap/MPU alignment, debug regions,
 peripheral owners, and peripheral pin assignments. Each shared window must also be
@@ -778,11 +778,11 @@ requests), peripheral descriptions, and memory databases. Its signal data derive
 ST/NXP BSD-3-Clause sources, so the crate is `Apache-2.0 AND BSD-3-Clause` with a
 `NOTICE`. Linux DTS sources are never bundled.
 
-`consortium-cfg` includes lowering, portable/Linux codegen, debug-console and peripheral
-bring-up codegen, UIO/Kconfig generation, vendor-tree DTS merge/overlay rendering,
-remoteproc fixups, and Type-A doorbell interrupt enablement. Keep config changes centered
-on schema types first, then validation and lowering, then generated code and build
-artifacts. Update snapshot tests under
+`consortium-cfg` compiles manifests to `Frozen`. Its shared analyses provide the UIO
+layout, memory contracts, controller setup, and vectors for the Rust and Linux emitters.
+The builder reads build settings through `Frozen::manifest()` and stages the artifacts.
+Keep config changes centered on schema types first, then resolution and validation,
+then analyses and emitters. Update snapshot tests under
 `crates/consortium-cfg/tests/` when generated output intentionally changes.
 
 ### Build and Packaging Pipeline
