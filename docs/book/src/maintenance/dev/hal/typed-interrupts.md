@@ -347,7 +347,15 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    binds its ten IRQSTEER output vectors the same way. AGENTS.md, both HAL `lib.rs`
    docs, the HAL index, the implementation order and the gap roadmap describe the
    finished state._
-6. **Hardware run** (about 1 day). See the next section.
+6. **Hardware run** (about 1 day). See the next section. _Run 2026-12-05
+   ([log](../../log/dec-5-typed-interrupts.md)). MP25 and i.MX 93 passed: the DMA
+   vectors bound through `bind_interrupts!` ran once each, and an async I2C driver
+   built from the generated `Irqs` resolved a NACK probe through its interrupt. Its line
+   was masked before construction and after each drop, and it did the same after a
+   reborrow and `set_config` to 400 kHz. On i.MX 95 the DMA check passed, but the M7's
+   first LPI2C1 access was a BusFault: the RPMsg System Manager configuration does not
+   grant it. That check moves to stage C (step 11 of the implementation order). The
+   IRQSTEER check, which the firmware ran after it, still needs a re-run._
 
 The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because the
 `Drop` work for reborrowing was not counted there.
@@ -384,6 +392,12 @@ image, with md5 checked after `sync`:
   input through `CHn_SET`. No steered source can run a driver end to end yet, because
   the RPMsg SM config grants the M7 no DMA5_3 channel. The run report must say this was
   not covered.
+
+The async driver is I2C on every board, with no device and unmuxed pads, so each probe
+must end in an error the driver only sees through its interrupt
+(`mcu/src/i2c_check.rs`, `HWCHK-I2C` lines). The instances are ones Linux's device tree
+leaves alone: I2C1 on MP25 and LPI2C2 on i.MX 93. i.MX 95's LPI2C1 was tried and is
+deferred to stage C.
 
 ## Risks
 

@@ -105,3 +105,12 @@ mtu           = 128
 # the check builds the HAL driver itself).
 [peripheral.tpm1]
 owner = "cm33"
+
+# The P2.6/P3.1 check (`mcu/src/i2c_check.rs`) builds LPI2C2 from the generated
+# `Irqs`. Linux's FRDM device tree uses only LPI2C1; LPI2C2's pads are not muxed,
+# so the probe expects an error, not data. The check sets the root to 24 MHz.
+[peripheral.lpi2c2]
+owner     = "cm33"
+secure    = false
+clock     = 24000000
+frequency = 100000

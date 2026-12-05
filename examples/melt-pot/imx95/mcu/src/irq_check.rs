@@ -47,9 +47,9 @@
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU8, AtomicU32, Ordering};
 
+use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::hal::line::Steered;
 use consortium_hal_imx9::hal::nvic::{self, Irq};
-use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
 use consortium_hal_imx9::irqsteer::{self, INPUTS_PER_OUTPUT, OUTPUTS, WORDS};
 use embassy_time::Timer;

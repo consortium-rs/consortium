@@ -42,6 +42,8 @@ include!("consortium.gen.rs");
 #[cfg(dma_check)]
 mod dma_check;
 mod hil;
+#[cfg(dma_check)]
+mod i2c_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -50,6 +52,9 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.TIM3).await;
+    // P2.6/P3.1 typed-interrupt check, in the same build.
+    #[cfg(dma_check)]
+    i2c_check::run(_p.I2C1).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

@@ -98,7 +98,11 @@ boards.
    _Plan (2026-12-03):_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
    _Status (2026-12-05):_ implemented in both HALs: every driver with an async path takes
    a binding, every constructor takes `Peri<'d, T>`, and the melt-pot checks bind
-   through `bind_interrupts!`. The hardware run (plan step 6) is left.
+   through `bind_interrupts!`. The hardware run passed on MP25 and i.MX 93: an async
+   I2C driver from the generated `Irqs`, and a reborrow round trip with `set_config`
+   ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). On i.MX 95 the DMA check passed through `bind_interrupts!`,
+   but the System Manager does not grant the M7 LPI2C1, so the I2C check moves to
+   step 11. The IRQSTEER check still needs a re-run.
 5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
    after step 4. _1–2 days._
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
@@ -159,6 +163,11 @@ controller core.
     - **P6.4:** the System Manager `.cfg` emitter, from the record step 8 built.
     - The first SCMI hardware run, which also checks that the board's SM configuration
       gives the M7 rights to its clocks.
+    - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
+      `Irqs` and a reborrow round trip, as on MP25 and i.MX 93. On Dec 5 the FRDM's
+      RPMsg configuration faulted the M7's first LPI2C1 access
+      ([Dec 5 log](../../log/dec-5-typed-interrupts.md#imx-95-lpi2c1-is-not-the-m7s)), so it
+      needs a bus the emitted configuration grants.
 
 ### Stage D: Cross-cutting runtime (about 2 weeks, then by demand)
 

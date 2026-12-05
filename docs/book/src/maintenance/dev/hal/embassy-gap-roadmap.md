@@ -331,8 +331,9 @@ not Phase 2.
 - [ ] **P2.6 Typed interrupts.** Adopt `embassy_hal_internal::interrupt_mod!` and
       `bind_interrupts!` so async constructors require a `Binding` proof and unpend/enable
       their own NVIC line. Today a missing forwarder makes `.await` hang silently.
-      _Status (2026-12-05):_ implemented, hardware run pending
-      ([plan](typed-interrupts.md)). Embassy's model is forked into `consortium-hal`, the
+      _Status (2026-12-05):_ implemented ([plan](typed-interrupts.md)), and passed on MP25
+      and i.MX 93 ([Dec 5 log](../../log/dec-5-typed-interrupts.md)); the i.MX 95 I2C check
+      waits for stage C, because the board's System Manager does not grant the M7 LPI2C1. Embassy's model is forked into `consortium-hal`, the
       generated maps declare one type per line, and every driver with an async path
       (ADC, CAN, DMA, I2C, I3C, LPTIM/LPTMR, SPI, UART) takes a binding and enables its
       own line, steered ones included. GPIO edges wait for P3.2.
@@ -645,7 +646,8 @@ reachable \_only* through IRQSTEER.
       `Peri<'static, T>`, so a driver cannot be rebuilt with a different configuration.
       Take `Peri<'d, T>` (allowing `reborrow()`), and implement
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
-      _Status (2026-12-05):_ implemented with P2.6, hardware run pending. Every driver
+      _Status (2026-12-05):_ implemented with P2.6; the reborrow round trip passed on MP25
+      and i.MX 93 ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). Every driver
       takes `Peri<'d, T>`, `Drop` disables the block and its line (split halves
       refcounted), and CAN and I3C also implement `SetConfig`.
 - [ ] **P3.2 EXTI / GPIO edge interrupts.** Both `gpio.rs` have an unwired `State`. MP2

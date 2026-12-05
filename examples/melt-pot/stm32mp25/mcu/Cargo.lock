@@ -920,8 +920,10 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "defmt",
+ "embassy-embedded-hal",
  "embassy-executor",
  "embassy-time",
+ "embedded-hal-async",
  "melt-pot-shared",
 ]
 
