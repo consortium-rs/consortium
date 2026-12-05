@@ -55,13 +55,9 @@ consortium-runtime-mcu = { default-features = false, features = [
 # to arrive transitively: the HAL's default is `mimx95`, and any sibling that
 # forgot `default-features = false` would otherwise select the wrong chip map.
 consortium-hal-imx9 = { default-features = false, features = [
-  "dma",
-  "gpio",
-  "i2c",
   "mimx93",
   "rt",
   "time-driver-lpit",
-  "timer",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.6.0" }
 
 # Firmware runtime.

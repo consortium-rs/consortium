@@ -400,7 +400,6 @@ macro_rules! impl_can {
 }
 pub(crate) use impl_can;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s FlexCAN receive-FIFO request.
     RxDma

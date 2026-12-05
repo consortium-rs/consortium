@@ -36,21 +36,22 @@ carries the exclusivity obligation the safe path discharges.
 
 ## Drivers
 
-Each behind a feature, all on by default:
+Every driver is always compiled, as in Embassy; only the time driver is behind a
+feature (on by default).
 
-| Feature              | Module           | Covers                                       |
-| -------------------- | ---------------- | -------------------------------------------- |
-| `adc`                | `adc`            | ADC                                          |
-| `can`                | `can`            | FDCAN                                        |
-| `dma`                | `dma`            | DMA (channels come from the chip dump)       |
-| `gpio`               | `gpio`           | GPIO / pin handles                           |
-| `i2c`                | `i2c`            | I2C                                          |
-| `i3c`                | `i3c`            | I3C                                          |
-| `spi`                | `spi`            | SPI                                          |
-| `timer`, `lptim`     | `timer`, `lptim` | General timers, LPTIM (also `pwm` alias)     |
-| `time-driver-gp-tim` | `timer_driver`   | Embassy time driver over TIM2                |
-| `uart`               | `uart`           | USART, including IRQ-buffered `BufferedUart` |
-| `watchdog`           | `watchdog`       | IWDG1–4 (MP21), IWDG1–5 (MP25)               |
+| Module           | Covers                                                       |
+| ---------------- | ------------------------------------------------------------ |
+| `adc`            | ADC                                                          |
+| `can`            | FDCAN                                                        |
+| `dma`            | DMA (channels come from the chip dump)                       |
+| `gpio`           | GPIO / pin handles                                           |
+| `i2c`            | I2C                                                          |
+| `i3c`            | I3C                                                          |
+| `spi`            | SPI                                                          |
+| `timer`, `lptim` | General timers, LPTIM                                        |
+| `timer_driver`   | Embassy time driver over TIM2 (feature `time-driver-gp-tim`) |
+| `uart`           | USART, including IRQ-buffered `BufferedUart`                 |
+| `watchdog`       | IWDG1–4 (MP21), IWDG1–5 (MP25)                               |
 
 `timer_driver` is what `consortium-cfg` brings up in the generated `init()` unless
 `[profile] time_driver = false`. `uart`'s `BufferedUart` is what
@@ -133,7 +134,7 @@ Apache-2.0. See [LICENSE](../../LICENSE).
 
 ## Watchdog
 
-The `watchdog` feature exposes an owned `Watchdog` with `new`, `start`, `feed`,
+The `watchdog` module exposes an owned `Watchdog` with `new`, `start`, `feed`,
 and `is_running`. Construction does not modify hardware. Start explicitly after
 setting up the peripheral's access permissions, clocks and reset routing:
 

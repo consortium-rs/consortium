@@ -528,10 +528,13 @@ family.
 
 `consortium-hal-imx9` and `consortium-hal-stm32mp2` re-export the shared HAL and their
 PAC crates (with `default-features = false`), re-export `interrupts`/`Interrupt` and the
-`rt`-gated `#[interrupt]` macro, and expose feature-gated ADC, CAN, DMA, GPIO, I2C, I3C,
-PWM, SPI, timer, UART, and watchdog modules plus the Embassy time driver (all on by
-default alongside the default chip; STM32MP2 adds LPTIM, and hal-imx9 adds `irqsteer`,
-inert on i.MX 93). They also
+`rt`-gated `#[interrupt]` macro, and expose ADC, CAN, DMA, GPIO, I2C, I3C, PWM, SPI,
+timer, UART, and watchdog modules (STM32MP2 adds LPTIM; hal-imx9 adds `irqsteer` on
+i.MX 95/952). As in Embassy, driver modules have no features: every one is always
+compiled, and a binary pays only for what it constructs. Which core owns a peripheral is
+settled by the manifest and the singletons, so a feature per driver would isolate
+nothing. Only the Embassy time driver (`time-driver-lpit` / `time-driver-gp-tim`, on by
+default) is a feature, because it installs the global `embassy-time-driver`. They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
 (hal-stm32mp2, default `stm32mp25x`, where `stm32mp23x`/`stm32mp25x` both map to the PAC's

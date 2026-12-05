@@ -22,7 +22,6 @@ use pac::peripherals::lptmr::LPTMR;
 
 use crate::pac;
 
-#[cfg(feature = "dma")]
 use crate::dma::{DmaChannel, RingError, Transfer, WritableRingBuffer};
 
 /// Prescaler clock source.
@@ -169,7 +168,6 @@ macro_rules! impl_lptmr {
 }
 pub(crate) use impl_lptmr;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s compare request.
     Dma
@@ -313,7 +311,6 @@ impl<T> Lptmr<T> {
     }
 
     /// Write a finite sequence of future compare values at compare events.
-    #[cfg(feature = "dma")]
     pub fn write_compare_dma<'a, D: Dma<T>>(
         &'a mut self,
         dma: &'a mut DmaChannel<D>,
@@ -334,7 +331,6 @@ impl<T> Lptmr<T> {
     }
 
     /// Construct a circular compare-value stream.
-    #[cfg(feature = "dma")]
     pub fn into_ring_buffered_compare<'a, D: Dma<T>>(
         &'a mut self,
         dma: &'a mut DmaChannel<D>,
@@ -358,7 +354,6 @@ impl<T> Lptmr<T> {
         });
     }
 
-    #[cfg(feature = "dma")]
     fn disable_dma(&mut self) {
         self.regs.CSR().modify(|w| {
             w.set_TCF(false);
@@ -405,13 +400,11 @@ impl<T> Drop for WaitCompare<'_, T> {
 }
 
 /// Finite LPTMR compare-update DMA transfer.
-#[cfg(feature = "dma")]
 pub struct CompareDmaTransfer<'a, T> {
     timer: &'a mut Lptmr<T>,
     transfer: Option<Transfer<'a>>,
 }
 
-#[cfg(feature = "dma")]
 impl<T> Future for CompareDmaTransfer<'_, T> {
     type Output = Result<(), crate::dma::Error>;
 
@@ -431,7 +424,6 @@ impl<T> Future for CompareDmaTransfer<'_, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> CompareDmaTransfer<'_, T> {
     /// Busy-wait for the final compare update.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
@@ -445,7 +437,6 @@ impl<T> CompareDmaTransfer<'_, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for CompareDmaTransfer<'_, T> {
     fn drop(&mut self) {
         drop(self.transfer.take());
@@ -454,14 +445,12 @@ impl<T> Drop for CompareDmaTransfer<'_, T> {
 }
 
 /// Circular LPTMR compare-value producer.
-#[cfg(feature = "dma")]
 pub struct RingBufferedCompare<'a, T> {
     timer: &'a mut Lptmr<T>,
     ring: Option<WritableRingBuffer<'a, u32>>,
     started: bool,
 }
 
-#[cfg(feature = "dma")]
 impl<'a, T> RingBufferedCompare<'a, T> {
     /// Prime unused ring slots.
     pub fn write_immediate(&mut self, values: &[u32]) -> Result<(usize, usize), RingError> {
@@ -542,7 +531,6 @@ impl<'a, T> RingBufferedCompare<'a, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for RingBufferedCompare<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());

@@ -129,7 +129,6 @@ macro_rules! impl_adc {
 }
 pub(crate) use impl_adc;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s regular-conversion request.
     Dma
@@ -296,7 +295,6 @@ impl<T> Adc<T> {
     }
 }
 
-#[cfg(feature = "dma")]
 mod dma_support {
     use crate::dma::{DmaChannel, DmaNode, Error as TransferError, ReadableRingBuffer, RingError};
 
@@ -575,7 +573,6 @@ mod dma_support {
     }
 }
 
-#[cfg(feature = "dma")]
 pub use dma_support::{DmaError, RingBufferedAdc, Trigger, TriggerEdge};
 
 const fn repeat_sample_time(sample_time: u8, channels: u8) -> u32 {

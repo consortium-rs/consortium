@@ -18,13 +18,9 @@ use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
 
 use crate::pac;
 
-#[cfg(feature = "dma")]
 use crate::dma::{DmaChannel, ReadableRingBuffer, RingError, Transfer};
-#[cfg(feature = "dma")]
 use core::future::Future;
-#[cfg(feature = "dma")]
 use core::pin::Pin;
-#[cfg(feature = "dma")]
 use core::task::{Context, Poll};
 
 /// ADC configuration shared by i.MX93 and i.MX95.
@@ -52,7 +48,6 @@ pub enum Error {
 }
 
 /// Normal-conversion trigger used by DMA sampling.
-#[cfg(feature = "dma")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DmaTrigger {
     /// Start immediately and scan continuously.
@@ -121,7 +116,6 @@ macro_rules! impl_adc {
 }
 pub(crate) use impl_adc;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s conversion request.
     Dma
@@ -167,7 +161,7 @@ impl<T: Instance> Adc<T> {
 impl<T> Adc<T> {
     /// Build a driver over an arbitrary register block, for tests that stand a
     /// plain array in for the ADC.
-    #[cfg(all(test, feature = "dma"))]
+    #[cfg(test)]
     fn over(adc: ADC) -> Self {
         Self {
             adc,
@@ -243,7 +237,6 @@ impl<T> Adc<T> {
     /// this operation repeatedly samples one channel. A heterogeneous scan
     /// requires an eDMA scatter/gather sequence with one source register per
     /// channel.
-    #[cfg(feature = "dma")]
     pub fn read_dma<'a, D: Dma<T>>(
         &'a mut self,
         dma: &'a mut DmaChannel<D>,
@@ -266,7 +259,6 @@ impl<T> Adc<T> {
     }
 
     /// Construct a circular DMA sampler for one ADC channel.
-    #[cfg(feature = "dma")]
     pub fn into_ring_buffered<'a, D: Dma<T>>(
         &'a mut self,
         dma: &'a mut DmaChannel<D>,
@@ -288,7 +280,6 @@ impl<T> Adc<T> {
         })
     }
 
-    #[cfg(feature = "dma")]
     fn prepare_dma_channel(&mut self, channel: u8, trigger: DmaTrigger) -> Result<(), Error> {
         if self.active_channel.is_some() || self.adc.MSR().read().NSTART() {
             return Err(Error::Busy);
@@ -315,7 +306,6 @@ impl<T> Adc<T> {
         Ok(())
     }
 
-    #[cfg(feature = "dma")]
     fn channel_data_ptr(&self, channel: u8) -> Result<*const u16, Error> {
         match channel {
             0..=7 => Ok(self.adc.PCDR(channel as usize).as_ptr().cast::<u16>()),
@@ -328,7 +318,6 @@ impl<T> Adc<T> {
         }
     }
 
-    #[cfg(feature = "dma")]
     fn enable_dma_channel(&mut self, channel: u8) {
         if channel < 8 {
             self.adc.DMAR0().modify(|w| w.0 |= 1u32 << channel);
@@ -338,14 +327,12 @@ impl<T> Adc<T> {
         self.adc.DMAE().modify(|w| w.set_DMAEN(true));
     }
 
-    #[cfg(feature = "dma")]
     fn start_dma_conversion(&mut self, trigger: DmaTrigger) {
         if matches!(trigger, DmaTrigger::SoftwareContinuous) {
             self.adc.MCR().modify(|w| w.set_NSTART(true));
         }
     }
 
-    #[cfg(feature = "dma")]
     fn stop_dma(&mut self) {
         self.adc.DMAE().modify(|w| w.set_DMAEN(false));
         self.adc.DMAR0().write(|w| w.0 = 0);
@@ -359,7 +346,6 @@ impl<T> Adc<T> {
     }
 }
 
-#[cfg(feature = "dma")]
 fn channel_masks(channel: u8) -> Result<(u32, u32), Error> {
     match channel {
         0..=7 => Ok((1u32 << channel, 0)),
@@ -369,14 +355,12 @@ fn channel_masks(channel: u8) -> Result<(u32, u32), Error> {
 }
 
 /// Finite ADC DMA sampling operation.
-#[cfg(feature = "dma")]
 pub struct AdcDmaTransfer<'a, T> {
     adc: &'a mut Adc<T>,
     channel: u8,
     transfer: Option<Transfer<'a>>,
 }
 
-#[cfg(feature = "dma")]
 impl<T> AdcDmaTransfer<'_, T> {
     /// Busy-wait for every sample.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
@@ -395,7 +379,6 @@ impl<T> AdcDmaTransfer<'_, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Future for AdcDmaTransfer<'_, T> {
     type Output = Result<(), crate::dma::Error>;
 
@@ -415,7 +398,6 @@ impl<T> Future for AdcDmaTransfer<'_, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for AdcDmaTransfer<'_, T> {
     fn drop(&mut self) {
         drop(self.transfer.take());
@@ -424,7 +406,6 @@ impl<T> Drop for AdcDmaTransfer<'_, T> {
 }
 
 /// Circular one-channel ADC sample consumer.
-#[cfg(feature = "dma")]
 pub struct RingBufferedAdc<'a, T> {
     adc: &'a mut Adc<T>,
     channel: u8,
@@ -433,7 +414,6 @@ pub struct RingBufferedAdc<'a, T> {
     started: bool,
 }
 
-#[cfg(feature = "dma")]
 impl<'a, T> RingBufferedAdc<'a, T> {
     /// Enable the ADC request and begin sampling.
     pub fn start(&mut self) {
@@ -495,7 +475,6 @@ impl<'a, T> RingBufferedAdc<'a, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for RingBufferedAdc<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
@@ -503,7 +482,7 @@ impl<T> Drop for RingBufferedAdc<'_, T> {
     }
 }
 
-#[cfg(all(test, feature = "dma"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::dma::{AnyDmaChannel, DmaState};

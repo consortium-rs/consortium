@@ -46,8 +46,11 @@
 //!
 //! # Drivers
 //!
-//! Each is behind a feature, all on by default: `adc`, `can`, `dma`, `gpio`,
-//! `i2c`, `i3c`, `lptim`, `spi`, `timer`, `timer_driver`, `uart`, `watchdog`.
+//! `adc`, `can`, `dma`, `gpio`, `i2c`, `i3c`, `lptim`, `spi`, `timer`, `uart`,
+//! and `watchdog` are always compiled, as in Embassy: a binary pays only for the
+//! drivers it constructs, and which core owns a peripheral is the manifest's and
+//! the singletons' business, not the feature set's. Only `timer_driver` is
+//! behind a feature.
 //!
 //! `timer_driver` (`time-driver-gp-tim`) is the Embassy time driver over TIM2;
 //! `consortium-cfg` emits its bring-up into the generated `init()` unless
@@ -263,38 +266,27 @@ macro_rules! bind_interrupts {
     };
 }
 
-#[cfg(feature = "adc")]
 pub mod adc;
 
-#[cfg(feature = "can")]
 pub mod can;
 
-#[cfg(feature = "dma")]
 pub mod dma;
 
-#[cfg(feature = "gpio")]
 pub mod gpio;
 
-#[cfg(feature = "i2c")]
 pub mod i2c;
 
-#[cfg(feature = "i3c")]
 pub mod i3c;
 
-#[cfg(feature = "lptim")]
 pub mod lptim;
 
-#[cfg(feature = "spi")]
 pub mod spi;
 
 #[cfg(feature = "time-driver-gp-tim")]
 pub mod timer_driver;
 
-#[cfg(feature = "timer")]
 pub mod timer;
 
-#[cfg(feature = "uart")]
 pub mod uart;
 
-#[cfg(feature = "watchdog")]
 pub mod watchdog;

@@ -34,27 +34,14 @@ defmt = [
   "consortium-hal-stm32mp2?/defmt",
   "consortium-ipc-transport-fdcan/defmt",
 ]
-# Chip selection — pulls in the matching chip HAL (with its `can` driver) and
-# forwards the chip feature so the shared PAC's register/interrupt definitions
-# match the target. Choose exactly one; the HAL rejects several at once.
-mimx93 = ["consortium-hal-imx9/can", "consortium-hal-imx9/mimx93", "dep:consortium-hal-imx9"]
-mimx95 = ["consortium-hal-imx9/can", "consortium-hal-imx9/mimx95", "dep:consortium-hal-imx9"]
-mimx952 = ["consortium-hal-imx9/can", "consortium-hal-imx9/mimx952", "dep:consortium-hal-imx9"]
-stm32mp21x = [
-  "consortium-hal-stm32mp2/can",
-  "consortium-hal-stm32mp2/stm32mp21x",
-  "dep:consortium-hal-stm32mp2",
-]
-stm32mp23x = [
-  "consortium-hal-stm32mp2/can",
-  "consortium-hal-stm32mp2/stm32mp23x",
-  "dep:consortium-hal-stm32mp2",
-]
-stm32mp25x = [
-  "consortium-hal-stm32mp2/can",
-  "consortium-hal-stm32mp2/stm32mp25x",
-  "dep:consortium-hal-stm32mp2",
-]
+# Chip selection — pulls in the matching chip HAL and forwards the chip feature
+# so the shared PAC's register/interrupt definitions match the target. Choose exactly one; the HAL rejects several at once.
+mimx93     = ["consortium-hal-imx9/mimx93", "dep:consortium-hal-imx9"]
+mimx95     = ["consortium-hal-imx9/mimx95", "dep:consortium-hal-imx9"]
+mimx952    = ["consortium-hal-imx9/mimx952", "dep:consortium-hal-imx9"]
+stm32mp21x = ["consortium-hal-stm32mp2/stm32mp21x", "dep:consortium-hal-stm32mp2"]
+stm32mp23x = ["consortium-hal-stm32mp2/stm32mp23x", "dep:consortium-hal-stm32mp2"]
+stm32mp25x = ["consortium-hal-stm32mp2/stm32mp25x", "dep:consortium-hal-stm32mp2"]
 
 [dependencies]
 consortium-hal-imx9            = { default-features = false, optional = true, path = "../consortium-hal-imx9", version = "0.6.0" }

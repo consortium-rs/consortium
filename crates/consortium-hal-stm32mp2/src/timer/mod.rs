@@ -34,7 +34,6 @@ pub mod output_compare;
 pub mod pwm;
 pub mod pwm_input;
 pub mod qei;
-#[cfg(feature = "dma")]
 pub mod ringbuffered;
 
 pub use complementary_pwm::{ComplementaryPwm, ComplementaryPwmChannel};
@@ -45,7 +44,6 @@ pub use output_compare::{OutputCompare, OutputCompareChannel};
 pub use pwm::{Pwm, PwmChannel};
 pub use pwm_input::{PwmInput, PwmMeasurement};
 pub use qei::Qei;
-#[cfg(feature = "dma")]
 pub use ringbuffered::{
     RingBufferedCapture, RingBufferedPwmBurst, RingBufferedPwmChannel, TimerDmaWord,
 };
@@ -176,25 +174,21 @@ macro_rules! impl_tim {
 }
 pub(crate) use impl_tim;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s capture/compare request for channel
     /// `C`.
     Dma,
     C: TimerChannel
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s update request, which also drives
     /// `DMAR` burst transfers.
     UpDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s trigger request.
     TriggerDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s commutation request.
     ComDma

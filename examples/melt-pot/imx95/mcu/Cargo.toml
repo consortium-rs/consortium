@@ -54,15 +54,9 @@ consortium-runtime-mcu = { default-features = false, features = [
 # Name the chip explicitly, as the i.MX 93 sibling does, rather than rely on
 # the HAL's default being `mimx95`.
 consortium-hal-imx9 = { default-features = false, features = [
-  "dma",
-  "gpio",
-  "i2c",
-  "irqsteer",
   "mimx95",
   "rt",
   "time-driver-lpit",
-  "timer",
-  "uart",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.6.0" }
 
 # Firmware runtime.

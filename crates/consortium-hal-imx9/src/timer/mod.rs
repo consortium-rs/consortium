@@ -17,11 +17,9 @@ use pac::peripherals::tpm::TPM;
 use crate::pac;
 
 pub mod pwm;
-#[cfg(feature = "dma")]
 pub mod ringbuffered;
 
 pub use pwm::{Pwm, PwmChannel};
-#[cfg(feature = "dma")]
 pub use ringbuffered::{
     CaptureEdge, CaptureTransfer, InputCapture, PwmTransfer, RingBufferedCapture, RingBufferedPwm,
 };
@@ -132,14 +130,12 @@ macro_rules! impl_tpm {
 }
 pub(crate) use impl_tpm;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s request for channel `C`, which the
     /// TPM raises on that channel's compare or capture event.
     Dma,
     C: TimerChannel
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s counter-overflow request.
     OverflowDma
@@ -188,7 +184,7 @@ impl<T: Instance> Timer<T> {
 impl<T> Timer<T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the TPM.
-    #[cfg(all(test, feature = "dma"))]
+    #[cfg(test)]
     pub(crate) fn over(tpm: TPM, clock_hz: u32) -> Self {
         Self {
             tpm,

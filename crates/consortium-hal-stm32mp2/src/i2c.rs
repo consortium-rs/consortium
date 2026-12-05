@@ -81,7 +81,6 @@ pub enum Error {
     /// A blocking wait ran out of its [`Timeout`] budget.
     Timeout,
     /// The DMA channel reported a transfer error.
-    #[cfg(feature = "dma")]
     Dma(crate::dma::Error),
 }
 
@@ -92,7 +91,6 @@ impl embedded_hal::i2c::Error for Error {
             Error::ArbitrationLoss => ErrorKind::ArbitrationLoss,
             Error::Bus => ErrorKind::Bus,
             Error::Timeout => ErrorKind::Other,
-            #[cfg(feature = "dma")]
             Error::Dma(_) => ErrorKind::Other,
         }
     }
@@ -292,12 +290,10 @@ macro_rules! impl_i2c {
 }
 pub(crate) use impl_i2c;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I2C transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I2C receive request.
     RxDma
@@ -837,7 +833,6 @@ impl Drop for RecoverGuard {
 /// A NACKed target never raises another DMA request, so the channel would never
 /// complete; the wait therefore polls the I2C error flags alongside the
 /// channel status and gives up on either an error or the [`Timeout`].
-#[cfg(feature = "dma")]
 impl<T: Instance, M: Mode> I2c<'_, T, M> {
     /// Wait for `transfer` to complete, failing early on an I2C error flag.
     fn wait_dma(&self, transfer: &crate::dma::Transfer<'_>) -> Result<(), Error> {

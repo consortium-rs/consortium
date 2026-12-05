@@ -420,7 +420,7 @@ check-ipc-m7:
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-shm,mimx952
     cargo check -p consortium-ipc-transport-fdcan-embedded --target {{ m7_target }} --no-default-features --features mimx952
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx952
-    cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt,adc,can,dma,gpio,i2c,i3c,spi,time-driver-lpit,timer,uart,watchdog
+    cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt,time-driver-lpit
 
 build-ipc-m7:
     cargo build -p consortium-ipc --release --target {{ m7_target }}

@@ -257,12 +257,10 @@ macro_rules! impl_spi {
 }
 pub(crate) use impl_spi;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPSPI transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPSPI receive request.
     RxDma

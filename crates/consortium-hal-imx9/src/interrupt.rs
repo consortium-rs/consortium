@@ -38,7 +38,7 @@ pub mod typelevel {
 ///
 /// # Panics
 ///
-/// Panics for a steered source when the `irqsteer` feature is off.
+/// Panics for a steered source on i.MX 93, which has no IRQSTEER.
 pub unsafe fn enable_line(line: Line) {
     match line {
         Line::Nvic(number) => {
@@ -58,7 +58,7 @@ pub unsafe fn enable_line(line: Line) {
 ///
 /// # Panics
 ///
-/// Panics for a steered source when the `irqsteer` feature is off.
+/// Panics for a steered source on i.MX 93, which has no IRQSTEER.
 pub fn disable_line(line: Line) {
     match line {
         Line::Nvic(number) => nvic::disable(Irq(number)),
@@ -66,32 +66,32 @@ pub fn disable_line(line: Line) {
     }
 }
 
-#[cfg(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952")))]
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
 unsafe fn enable_steered(steered: Steered) {
     // SAFETY: forwarded from `enable_line`'s caller.
     unsafe { crate::irqsteer::enable(steered) }
 }
 
-#[cfg(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952")))]
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
 fn disable_steered(steered: Steered) {
     crate::irqsteer::disable(steered);
 }
 
-#[cfg(not(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952"))))]
+#[cfg(not(any(feature = "mimx95", feature = "mimx952")))]
 unsafe fn enable_steered(steered: Steered) {
     no_irqsteer(steered)
 }
 
-#[cfg(not(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952"))))]
+#[cfg(not(any(feature = "mimx95", feature = "mimx952")))]
 fn disable_steered(steered: Steered) {
     no_irqsteer(steered)
 }
 
-#[cfg(not(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952"))))]
+#[cfg(not(any(feature = "mimx95", feature = "mimx952")))]
 #[cold]
 fn no_irqsteer(steered: Steered) -> ! {
     panic!(
-        "IRQSTEER input {} is steered, but the `irqsteer` feature is off",
+        "IRQSTEER input {} is steered, but this chip has no IRQSTEER",
         steered.input
     )
 }

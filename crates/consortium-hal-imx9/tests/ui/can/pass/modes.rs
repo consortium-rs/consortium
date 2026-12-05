@@ -4,7 +4,7 @@
 
 use embassy_embedded_hal::SetConfig;
 use embedded_can::nb::Can as _;
-use consortium_hal_imx9::can::{self, Can, Config, Frame};
+use consortium_hal_imx9::can::{self, Can, Config};
 use consortium_hal_imx9::mode::{Async, Blocking};
 use consortium_hal_imx9::peripherals::CAN1;
 use consortium_hal_imx9::{Peri, bind_interrupts};

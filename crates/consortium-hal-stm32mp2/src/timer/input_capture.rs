@@ -66,12 +66,10 @@ impl<T> InputCapture<T> {
         self.timer
     }
 
-    #[cfg(feature = "dma")]
     pub(crate) fn timer_mut(&mut self) -> &mut Timer<T> {
         &mut self.timer
     }
 
-    #[cfg(feature = "dma")]
     pub(crate) fn into_timer(self) -> Timer<T> {
         self.timer
     }

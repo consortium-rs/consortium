@@ -127,8 +127,8 @@ Each chip HAL now has a hand-written `interrupt` module. It re-exports
 generated types with the binding traits. It also holds `enable_line(Line)`, which
 unpends and enables an NVIC line or calls `irqsteer::enable` for a steered source, and
 `disable_line(Line)`, which masks the NVIC line or only the IRQSTEER input. A steered
-line panics where IRQSTEER is unavailable: on STM32MP2, on i.MX 93, or with the
-`irqsteer` feature off. The generated maps never hold one there.
+line panics where IRQSTEER is unavailable: on STM32MP2 and on i.MX 93. The generated
+maps never hold one there.
 
 With `rt`, the HAL root re-exports `cortex_m_rt::interrupt` (the attribute only)
 instead of the PAC's `interrupt`, which also carried an `interrupt` type alias that

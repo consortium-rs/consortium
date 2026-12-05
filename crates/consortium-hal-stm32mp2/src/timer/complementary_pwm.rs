@@ -126,12 +126,10 @@ impl<T> ComplementaryPwm<T> {
         self.timer
     }
 
-    #[cfg(feature = "dma")]
     pub(crate) fn into_parts(self) -> (Timer<T>, u16) {
         (self.timer, self.arr)
     }
 
-    #[cfg(feature = "dma")]
     pub(crate) fn timer_mut(&mut self) -> &mut Timer<T> {
         &mut self.timer
     }

@@ -1,7 +1,7 @@
 //! Typed interrupt bindings: an async driver without a binding for its own
 //! line, or an async call on a blocking driver, is a compile error.
 
-#[cfg(all(feature = "mimx95", feature = "i2c"))]
+#[cfg(feature = "mimx95")]
 #[test]
 fn typed_interrupts_trybuild() {
     let t = trybuild::TestCases::new();
@@ -9,7 +9,7 @@ fn typed_interrupts_trybuild() {
     t.compile_fail("tests/ui/interrupt/fail/*.rs");
 }
 
-#[cfg(all(feature = "mimx95", feature = "uart"))]
+#[cfg(feature = "mimx95")]
 #[test]
 fn uart_typed_interrupts_trybuild() {
     let t = trybuild::TestCases::new();
@@ -17,7 +17,7 @@ fn uart_typed_interrupts_trybuild() {
     t.compile_fail("tests/ui/uart/fail/*.rs");
 }
 
-#[cfg(all(feature = "mimx95", feature = "spi"))]
+#[cfg(feature = "mimx95")]
 #[test]
 fn spi_typed_interrupts_trybuild() {
     let t = trybuild::TestCases::new();
@@ -25,7 +25,7 @@ fn spi_typed_interrupts_trybuild() {
     t.compile_fail("tests/ui/spi/fail/*.rs");
 }
 
-#[cfg(all(feature = "mimx95", feature = "i3c"))]
+#[cfg(feature = "mimx95")]
 #[test]
 fn i3c_typed_interrupts_trybuild() {
     let t = trybuild::TestCases::new();
@@ -33,7 +33,7 @@ fn i3c_typed_interrupts_trybuild() {
     t.compile_fail("tests/ui/i3c/fail/*.rs");
 }
 
-#[cfg(all(feature = "mimx95", feature = "can"))]
+#[cfg(feature = "mimx95")]
 #[test]
 fn can_typed_interrupts_trybuild() {
     let t = trybuild::TestCases::new();

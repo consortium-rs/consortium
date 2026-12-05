@@ -26,7 +26,6 @@ use pac::peripherals::lptim::LPTIM;
 
 use crate::pac;
 
-#[cfg(feature = "dma")]
 use crate::dma::{
     DmaChannel, DmaNode, ReadableRingBuffer, RingError, Transfer, WritableRingBuffer,
 };
@@ -82,11 +81,8 @@ fn dier_modify(regs: LPTIM, f: impl FnOnce(u32) -> u32) {
     }
 }
 
-#[cfg(feature = "dma")]
 const DIER_CC1DE: u32 = 1 << 16;
-#[cfg(feature = "dma")]
 const DIER_UEDE: u32 = 1 << 23;
-#[cfg(feature = "dma")]
 const DIER_CC2DE: u32 = 1 << 25;
 
 /// Capture/compare channel.
@@ -290,14 +286,12 @@ macro_rules! impl_lptim {
 }
 pub(crate) use impl_lptim;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s input-capture request for channel
     /// `C`. LPTIM5 raises none, so no channel serves it.
     Dma,
     C: LptimChannel
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s update-event request, which drives
     /// compare-value streams.
@@ -705,7 +699,6 @@ impl<T> Pwm<T> {
     ///
     /// The update event paces both channels, so `channel` stays a runtime
     /// choice; `dma` must serve `T`'s update request.
-    #[cfg(feature = "dma")]
     pub fn into_ring_buffered_channel<'a, D: UpdateDma<T>>(
         self,
         channel: Channel,
@@ -725,7 +718,6 @@ impl<T> Pwm<T> {
     }
 
     /// Perform a finite update-event-driven duty transfer.
-    #[cfg(feature = "dma")]
     pub fn write_dma<'a, D: UpdateDma<T>>(
         &'a mut self,
         channel: Channel,
@@ -858,7 +850,6 @@ impl<T> InputCapture<T> {
     }
 
     /// Construct a circular capture stream.
-    #[cfg(feature = "dma")]
     pub fn into_ring_buffered_channel<'a, C: LptimChannel, D: Dma<T, C>>(
         self,
         channel: C,
@@ -879,7 +870,6 @@ impl<T> InputCapture<T> {
     }
 
     /// Perform a finite capture transfer.
-    #[cfg(feature = "dma")]
     pub fn read_dma<'a, C: LptimChannel, D: Dma<T, C>>(
         &'a mut self,
         channel: C,
@@ -901,7 +891,6 @@ impl<T> InputCapture<T> {
     }
 }
 
-#[cfg(feature = "dma")]
 fn compare_ptr(regs: LPTIM, channel: Channel) -> *mut u16 {
     match channel {
         Channel::Ch1 => regs.CCR1().as_ptr().cast(),
@@ -909,7 +898,6 @@ fn compare_ptr(regs: LPTIM, channel: Channel) -> *mut u16 {
     }
 }
 
-#[cfg(feature = "dma")]
 const fn capture_dma_enable(channel: Channel) -> u32 {
     match channel {
         Channel::Ch1 => DIER_CC1DE,
@@ -918,14 +906,12 @@ const fn capture_dma_enable(channel: Channel) -> u32 {
 }
 
 /// Finite LPTIM DMA operation.
-#[cfg(feature = "dma")]
 pub struct LptimDmaTransfer<'a> {
     transfer: Option<Transfer<'a>>,
     regs: LPTIM,
     dma_enable: u32,
 }
 
-#[cfg(feature = "dma")]
 impl Future for LptimDmaTransfer<'_> {
     type Output = Result<(), crate::dma::Error>;
 
@@ -945,7 +931,6 @@ impl Future for LptimDmaTransfer<'_> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl LptimDmaTransfer<'_> {
     /// Busy-wait for completion.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
@@ -959,7 +944,6 @@ impl LptimDmaTransfer<'_> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl Drop for LptimDmaTransfer<'_> {
     fn drop(&mut self) {
         drop(self.transfer.take());
@@ -968,14 +952,12 @@ impl Drop for LptimDmaTransfer<'_> {
 }
 
 /// Circular LPTIM PWM stream.
-#[cfg(feature = "dma")]
 pub struct RingBufferedPwm<'a, T> {
     pwm: Pwm<T>,
     channel: Channel,
     ring: Option<WritableRingBuffer<'a, u16>>,
 }
 
-#[cfg(feature = "dma")]
 impl<'a, T> RingBufferedPwm<'a, T> {
     /// Prime unused ring slots before starting.
     pub fn write_immediate(&mut self, values: &[u16]) -> Result<(usize, usize), RingError> {
@@ -1053,7 +1035,6 @@ impl<'a, T> RingBufferedPwm<'a, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for RingBufferedPwm<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
@@ -1062,14 +1043,12 @@ impl<T> Drop for RingBufferedPwm<'_, T> {
 }
 
 /// Circular LPTIM capture stream.
-#[cfg(feature = "dma")]
 pub struct RingBufferedCapture<'a, T> {
     capture: InputCapture<T>,
     channel: Channel,
     ring: Option<ReadableRingBuffer<'a, u16>>,
 }
 
-#[cfg(feature = "dma")]
 impl<'a, T> RingBufferedCapture<'a, T> {
     /// Enable capture DMA and start the circular transfer.
     pub fn start(&mut self) {
@@ -1144,7 +1123,6 @@ impl<'a, T> RingBufferedCapture<'a, T> {
     }
 }
 
-#[cfg(feature = "dma")]
 impl<T> Drop for RingBufferedCapture<'_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
@@ -1200,7 +1178,6 @@ mod tests {
     /// The update stream's request comes from the channel's `UpdateDma`
     /// impl, generated from the signal database: LPTIM1's UE row is 145 on
     /// STM32MP23/25 and 113 on STM32MP21.
-    #[cfg(feature = "dma")]
     #[test]
     fn typed_update_dma_selects_the_generated_request() {
         use crate::dma::{AnyDmaChannel, DmaChannel, DmaState};

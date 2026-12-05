@@ -298,12 +298,10 @@ macro_rules! impl_i3c {
 }
 pub(crate) use impl_i3c;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I3C (to-bus/from-bus) transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s I3C (to-bus/from-bus) receive request.
     RxDma

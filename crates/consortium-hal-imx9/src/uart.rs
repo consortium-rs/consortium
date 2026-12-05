@@ -349,12 +349,10 @@ macro_rules! impl_uart {
 }
 pub(crate) use impl_uart;
 
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPUART transmit request.
     TxDma
 );
-#[cfg(feature = "dma")]
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s LPUART receive request.
     RxDma

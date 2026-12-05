@@ -46,9 +46,11 @@
 //!
 //! # Drivers
 //!
-//! Each is behind a feature, all on by default: `adc`, `can`, `dma`, `gpio`,
-//! `i2c`, `i3c`, `irqsteer`, `lptmr`, `spi`, `timer`, `timer_driver`, `uart`,
-//! `watchdog`.
+//! `adc`, `can`, `dma`, `gpio`, `i2c`, `i3c`, `irqsteer`, `lptmr`, `spi`,
+//! `timer`, `uart`, and `watchdog` are always compiled, as in Embassy: a binary
+//! pays only for the drivers it constructs, and which core owns a peripheral is
+//! the manifest's and the singletons' business, not the feature set's. Only
+//! `timer_driver` is behind a feature.
 //!
 //! `irqsteer` exists on i.MX 95/952 only: it routes the CM7's steered sources
 //! (a driver `Instance`'s `Line::Steered` lines) through the IRQSTEER combiner.
@@ -198,41 +200,30 @@ macro_rules! bind_interrupts {
 
 pub mod clock;
 
-#[cfg(feature = "adc")]
 pub mod adc;
 
-#[cfg(feature = "can")]
 pub mod can;
 
-#[cfg(feature = "dma")]
 pub mod dma;
 
-#[cfg(feature = "gpio")]
 pub mod gpio;
 
-#[cfg(feature = "i2c")]
 pub mod i2c;
 
-#[cfg(feature = "i3c")]
 pub mod i3c;
 
-#[cfg(all(feature = "irqsteer", any(feature = "mimx95", feature = "mimx952")))]
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
 pub mod irqsteer;
 
-#[cfg(feature = "timer")]
 pub mod lptmr;
 
-#[cfg(feature = "spi")]
 pub mod spi;
 
 #[cfg(feature = "time-driver-lpit")]
 pub mod timer_driver;
 
-#[cfg(feature = "timer")]
 pub mod timer;
 
-#[cfg(feature = "uart")]
 pub mod uart;
 
-#[cfg(feature = "watchdog")]
 pub mod watchdog;

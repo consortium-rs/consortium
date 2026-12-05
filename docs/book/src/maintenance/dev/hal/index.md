@@ -111,7 +111,7 @@ but the interrupt-and-polling path is the default and only path today.
 
 ## I3C
 
-Both chip HALs expose controller-mode I3C through their `i3c` feature. The common public
+Both chip HALs expose controller-mode I3C through their `i3c` module. The common public
 shape supports I3C SDR and legacy-I2C private transfers, repeated-start transactions,
 broadcast CCCs, RSTDAA, and ENTDAA. `I3c::new_blocking(peri, clock_hz, Config)` gives
 the polling operations; `I3c::new` also takes the binding for `i3c::InterruptHandler<T>`
