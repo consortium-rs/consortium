@@ -42,8 +42,8 @@
 //! DMA readiness: the byte primitives push through `TXDR` and drain `RXDR`, so
 //! a DMA-backed path can be layered on top by setting `CFG1.TXDMAEN` /
 //! `CFG1.RXDMAEN` and streaming through
-//! [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] without changing this driver's
+//! [`crate::dma::AnyDmaChannel::write_peripheral`] /
+//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
 //! public shape. The interrupt/polling path is the default and only path today.
 
 use core::future::poll_fn;

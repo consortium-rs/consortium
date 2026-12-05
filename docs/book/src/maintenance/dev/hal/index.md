@@ -34,18 +34,23 @@ and between the two chip families — stays predictable.
   poll loop is bounded by a `consortium_hal::timeout::Timeout` poll budget (the
   driver's `Config::timeout` or `set_timeout`), so a stuck bus surfaces as `Error::Timeout` instead of a hang.
 - **The async path is opt-in and IRQ-driven.** The same drivers implement the
-  `embedded-hal-async` traits. For the migrated drivers (CAN, I2C, I3C, SPI, UART) the
-  async constructor takes a `bind_interrupts!` struct that routes the instance's line to
-  the module's `InterruptHandler<T>`, enables the line, and gives a `Driver<'d, Async>`;
-  `new_blocking` gives a `Driver<'d, Blocking>` without the async methods. The other
-  drivers still expect the interrupt to be forwarded to the module's `on_interrupt::<T>()`.
+  `embedded-hal-async` traits. Every driver with an async path (ADC, CAN, DMA, I2C, I3C,
+  LPTIM/LPTMR, SPI, UART) has an async constructor, `new`, that takes a
+  `bind_interrupts!` struct routing the instance's line to the module's
+  `InterruptHandler<T>`, enables the line, and gives a `Driver<'d, Async>`;
+  `new_blocking` gives a `Driver<'d, Blocking>` without the async methods. Neither
+  needs a type annotation, but a signature that names the driver spells its mode. GPIO
+  edge interrupts are not wired yet (P3.2), so GPIO keeps its `on_interrupt::<T>()`.
 - **The application owns the vector table.** Per the workspace convention shared with the
-  doorbell crates, no HAL crate installs `#[interrupt]` handlers. Firmware enables the
-  peripheral's interrupt line and, from its own ISR, calls the driver's `on_interrupt`;
-  for a migrated driver, `bind_interrupts!` writes that ISR and the constructor enables
-  the line.
-  Enable the chip HAL's `rt` feature to pull in the PAC vector table and the
-  `#[interrupt]` attribute macro for that application code.
+  doorbell crates, no HAL crate installs interrupt handlers. The application's
+  `bind_interrupts!` defines each vector it binds, and the async constructor enables
+  the line. Enable the chip HAL's `rt` feature to pull in the PAC vector table those
+  vectors land in.
+- **Drivers can be rebuilt.** Constructors take `Peri<'d, T>`, so
+  `p.LPI2C1.reborrow()` builds a driver that gives the singleton back when dropped.
+  `Drop` disables the block and the line the constructor enabled, a dropped timer stops
+  its counter, and CAN, I2C, I3C, SPI and UART implement
+  `embassy_embedded_hal::SetConfig` for the shared-bus helpers.
 
 The sections below introduce the two bus drivers that most benefit from a conceptual
 overview. GPIO, I2C, UART, DMA, and the Embassy time driver follow the same construction

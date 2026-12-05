@@ -39,8 +39,8 @@
 //!
 //! DMA readiness: the byte primitives push through `TDR` and drain `RDR`, so a
 //! DMA-backed path can be layered on top by enabling `DER.TDDE`/`DER.RDDE` and
-//! streaming through [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] without changing this driver's
+//! streaming through [`crate::dma::AnyDmaChannel::write_peripheral`] /
+//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
 //! public shape. The FIFO/interrupt path is the default and only path today.
 
 use core::future::poll_fn;

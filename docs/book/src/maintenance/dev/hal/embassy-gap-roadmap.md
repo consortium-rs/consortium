@@ -331,6 +331,11 @@ not Phase 2.
 - [ ] **P2.6 Typed interrupts.** Adopt `embassy_hal_internal::interrupt_mod!` and
       `bind_interrupts!` so async constructors require a `Binding` proof and unpend/enable
       their own NVIC line. Today a missing forwarder makes `.await` hang silently.
+      _Status (2026-12-05):_ implemented, hardware run pending
+      ([plan](typed-interrupts.md)). Embassy's model is forked into `consortium-hal`, the
+      generated maps declare one type per line, and every driver with an async path
+      (ADC, CAN, DMA, I2C, I3C, LPTIM/LPTMR, SPI, UART) takes a binding and enables its
+      own line, steered ones included. GPIO edges wait for P3.2.
 - [ ] **P2.7 Every interrupt signal.** `impl_*!(…, Some(irq))` carries one line. MP2
       TIM1/8/20 bind only `_UP` (BRK/TRG*COM/CC are lost) and FDCAN only IT0.
       \_Scope (2026-12-01):* also fix the generator's lookup of paired eDMA lines (all
@@ -640,6 +645,9 @@ reachable \_only* through IRQSTEER.
       `Peri<'static, T>`, so a driver cannot be rebuilt with a different configuration.
       Take `Peri<'d, T>` (allowing `reborrow()`), and implement
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
+      _Status (2026-12-05):_ implemented with P2.6, hardware run pending. Every driver
+      takes `Peri<'d, T>`, `Drop` disables the block and its line (split halves
+      refcounted), and CAN and I3C also implement `SetConfig`.
 - [ ] **P3.2 EXTI / GPIO edge interrupts.** Both `gpio.rs` have an unwired `State`. MP2
       needs an EXTI driver (no PAC block yet) and `ExtiInput`; i.MX 9 needs the RGPIO
       `ICR`/`ISFR` path on `GPIOn_0/1`. Implement `embedded_hal_async::digital::Wait`.

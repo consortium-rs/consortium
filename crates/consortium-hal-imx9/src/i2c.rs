@@ -40,8 +40,8 @@
 //!
 //! DMA readiness: the byte primitives below are factored around the LPI2C FIFO
 //! so a DMA-backed transmit/receive can be layered on top using
-//! [`crate::dma::DmaChannel::write_peripheral`] /
-//! [`crate::dma::DmaChannel::read_peripheral`] against `MTDR`/`MRDR` without
+//! [`crate::dma::AnyDmaChannel::write_peripheral`] /
+//! [`crate::dma::AnyDmaChannel::read_peripheral`] against `MTDR`/`MRDR` without
 //! changing this driver's public shape. The FIFO/interrupt path is the default
 //! and only path today.
 

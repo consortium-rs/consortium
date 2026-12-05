@@ -612,8 +612,8 @@ assumed to number alike.
 `consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
 generates IRQSTEER vectors.
 
-Typed bindings (P2.6) are in progress; the plan is
-`docs/book/src/maintenance/dev/hal/typed-interrupts.md`. I2C, in both HALs, is the
+Typed bindings (P2.6) cover every driver with an async path; only the hardware run is
+left. The plan is `docs/book/src/maintenance/dev/hal/typed-interrupts.md`. I2C, in both HALs, is the
 reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` one of
 `mode::{Blocking, Async}`, built by `new_blocking(peri, clock_hz, Config)` or
 `new(peri, Irqs, clock_hz, Config)` (both return `Result<_, ConfigError>`). The async

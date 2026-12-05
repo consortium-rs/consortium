@@ -96,6 +96,9 @@ boards.
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
    _Plan (2026-12-03):_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
+   _Status (2026-12-05):_ implemented in both HALs: every driver with an async path takes
+   a binding, every constructor takes `Peri<'d, T>`, and the melt-pot checks bind
+   through `bind_interrupts!`. The hardware run (plan step 6) is left.
 5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
    after step 4. _1–2 days._
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,

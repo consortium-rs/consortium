@@ -73,9 +73,10 @@
 //!
 //! # Interrupts are the application's
 //!
-//! The application owns the vector table. CAN, I2C, I3C, SPI and UART use typed
-//! bindings,
-//! which define the vector and let the async constructor enable its line.
+//! The application owns the vector table. Every driver with an async path (ADC,
+//! CAN, DMA, I2C, I3C, the low-power timer, SPI and UART) uses typed bindings,
+//! which define the vector and let the async constructor enable its line. GPIO
+//! edges are not wired yet.
 //!
 //! ```rust,ignore
 //! consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
@@ -93,7 +94,9 @@
 //! let i2c = I2c::new(p.I2C2, Irqs, clock_hz, i2c::Config::default())?;
 //! ```
 //!
-//! Enable `rt` so the `#[interrupt]` macro and PAC vector table are available there.
+//! Enable `rt` for the PAC vector table that these vectors land in. Constructors take
+//! `Peri<'d, T>`, so a reborrowed singleton can build a driver, drop it, and build it
+//! again.
 //! The same applies to the doorbell crates: HSEM and IPCC RX vectors are forwarded by
 //! application code, not installed here.
 //!

@@ -332,11 +332,21 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    I3C's `clock_hz` moved out of `Config` into the constructor, and `set_timeout` became
    `Config::timeout`, as for SPI. A CAN bit rate the prescaler cannot reach is now
    `ConfigError::BitrateOutOfRange`; it used to clamp. The i.MX error and wakeup lines
-   and the MP2 `it1` line stay unbound, because no handler services them._
+   and the MP2 `it1` line stay unbound, because no handler services them. DMA,
+   LPTIM/LPTMR and ADC done 2026-12-05; i.MX eDMA errors go to a controller-level
+   handler, and a shared error source stays enabled until its last channel drops.
+   The mode parameter then lost its default on every driver: `new` lives only on
+   `Async` and `new_blocking` only on `Blocking`. GPIO, watchdog and timers (the `'d`
+   only tier) done 2026-12-05; a dropped timer stops its counter, and MP2 `Timer::free`
+   needs an owned singleton. Step 3 is complete._
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
    enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
    is anything the other drivers add.
-5. **Examples and docs** (about 0.5 day).
+5. **Examples and docs** (about 0.5 day). _Done 2026-12-05. melt-pot's `dma_check.rs`
+   on all three boards binds through `bind_interrupts!`, and the i.MX 95 `irq_check.rs`
+   binds its ten IRQSTEER output vectors the same way. AGENTS.md, both HAL `lib.rs`
+   docs, the HAL index, the implementation order and the gap roadmap describe the
+   finished state._
 6. **Hardware run** (about 1 day). See the next section.
 
 The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because the
