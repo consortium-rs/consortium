@@ -1,11 +1,13 @@
-error[E0277]: the trait bound `Irqs: Binding<interrupt::typelevel::LPI2C1, i2c::InterruptHandler<peripherals::LPI2C1>>` is not satisfied
+error[E0277]: `Irqs` does not bind interrupt line `interrupt::typelevel::LPI2C1` to `i2c::InterruptHandler<peripherals::LPI2C1>`
   --> tests/ui/interrupt/fail/missing_binding.rs:11:69
    |
 11 |     let _ = i2c::new_async(unsafe { peripherals::LPI2C1::steal() }, Irqs);
-   |             --------------                                          ^^^^ unsatisfied trait bound
+   |             --------------                                          ^^^^ no `bind_interrupts!` entry for this line and handler
    |             |
    |             required by a bound introduced by this call
    |
+   = note: add `<LINE> => <Handler>;` to the `bind_interrupts!` that defines `Irqs`, or use the generated `Irqs`, which binds every manifest-owned async driver
+   = note: the handler must match the driver: for example, a `BufferedUart` needs `uart::BufferedInterruptHandler`, the other async UART drivers `uart::InterruptHandler`
 help: the trait `Binding<interrupt::typelevel::LPI2C1, InterruptHandler<peripherals::LPI2C1>>` is not implemented for `Irqs`
       but trait `Binding<interrupt::typelevel::LPI2C2, InterruptHandler<peripherals::LPI2C2>>` is implemented for it
   --> tests/ui/interrupt/fail/missing_binding.rs:5:1

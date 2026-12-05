@@ -1,14 +1,14 @@
 error[E0599]: no method named `read` found for struct `UartRx<'_, Blocking>` in the current scope
- --> tests/ui/uart/fail/async_on_blocking.rs:8:16
-  |
-8 |     let _ = rx.read(&mut [0]).await;
-  |                ^^^^ method not found in `UartRx<'_, Blocking>`
-  |
-  = note: the method was found for `UartRx<'_, Async>`
-  = help: items from traits can only be used if the trait is in scope
+  --> tests/ui/uart/fail/async_on_blocking.rs:17:16
+   |
+17 |     let _ = rx.read(&mut [0]).await;
+   |                ^^^^ method not found in `UartRx<'_, Blocking>`
+   |
+   = note: the method was found for `UartRx<'_, Async>`
+   = help: items from traits can only be used if the trait is in scope
 help: the following traits which provide `read` are implemented but not in scope; perhaps you want to import one of them
-  |
-1 + use embedded_hal_nb::serial::Read;
-  |
-1 + use embedded_io::Read;
-  |
+   |
+ 1 + use embedded_hal_nb::serial::Read;
+   |
+ 1 + use embedded_io::Read;
+   |

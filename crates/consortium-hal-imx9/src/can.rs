@@ -13,7 +13,7 @@
 //! });
 //!
 //! let p = consortium_hal_imx9::init();
-//! let mut can = Can::new(p.CAN1, Irqs, 80_000_000, can::Config::default())?;
+//! let mut can = Can::new(p.CAN1, Irqs, can::Config::default())?;
 //! can.transmit(&frame).await?;
 //! ```
 //!
@@ -52,7 +52,7 @@ use core::task::Poll;
 
 use critical_section::Mutex;
 use embassy_embedded_hal::SetConfig;
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_can::{ErrorKind, Id, StandardId};
 use pac::peripherals::can::{CAN, CAN_IFLAG1, CAN_IMASK1};
@@ -336,6 +336,12 @@ impl State {
     }
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+}
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -363,7 +369,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -390,6 +396,10 @@ macro_rules! impl_can {
                 static STATE: crate::can::State = crate::can::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::can::HwConfig;
         }
 
         impl crate::can::Instance for crate::peripherals::$instance {
@@ -489,12 +499,28 @@ impl<'d> Can<'d, Blocking> {
     /// `clock_hz` is the CAN protocol-engine clock; the platform must leave the
     /// instance clocked and pinned out. Nothing is touched if the bit rate is
     /// out of range.
-    pub fn new_blocking<T: Instance>(
-        peri: Peri<'d, T>,
-        clock_hz: u32,
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, clock_hz, config)
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw.clock_hz, config)
     }
 }
 
@@ -509,23 +535,40 @@ impl<'d> Can<'d, Async> {
     /// ```compile_fail,E0277
     /// use consortium_hal_imx9::can::{self, Can, Config};
     /// use consortium_hal_imx9::peripherals::{CAN1, CAN2};
-    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    /// use consortium_hal_imx9::{Assigned, bind_interrupts};
     ///
     /// bind_interrupts!(struct Irqs {
     ///     CAN2 => can::InterruptHandler<CAN2>;
     /// });
     ///
-    /// fn new(peri: Peri<'static, CAN1>) {
-    ///     let _ = Can::new(peri, Irqs, 80_000_000, Config::default());
+    /// fn new(peri: Assigned<'static, CAN1>) {
+    ///     let _ = Can::new(peri, Irqs, Config::default());
     /// }
     /// ```
-    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
-        peri: Peri<'d, T>,
-        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        clock_hz: u32,
+    pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let can = Self::new_inner(peri, clock_hz, config)?;
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let can = Self::new_inner(peri, hw.clock_hz, config)?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` left every mailbox interrupt masked.
         unsafe { T::state().enable_interrupt(T::LINE) };

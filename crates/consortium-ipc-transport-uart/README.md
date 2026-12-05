@@ -132,14 +132,16 @@ feature for the PAC vector table.
 
 ```rust,ignore
 use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
-use consortium_ipc_transport_uart::stm32mp2::{BufferedInterruptHandler, BufferedUart, Config};
+use consortium_ipc_transport_uart::stm32mp2::{BufferedInterruptHandler, BufferedUart, Config, HwConfig};
 
 bind_interrupts!(struct Irqs {
     USART2 => BufferedInterruptHandler<USART2>;
 });
 
 let p = consortium_hal_stm32mp2::init();
-let uart = BufferedUart::new(p.USART2, Irqs, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]))?;
+let hw = HwConfig { clock_hz: KERNEL_HZ, swap_rx_tx: false, device: None };
+// SAFETY: The clock and pin swap setting match the platform configuration.
+let uart = unsafe { BufferedUart::new_raw(p.USART2, Irqs, hw, Config::default(), RX_RING.init([0; 512])) }?;
 let (tx_wire, rx_wire) = uart.split();
 let transport = UartTransport::new(chan, rx_wire, tx_wire, rx_buf, tx_buf, MTU)?;
 ```

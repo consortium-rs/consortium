@@ -144,6 +144,12 @@ pub mod typelevel {
     /// The vector of `I` must call `H::on_interrupt()` every time `I` fires
     /// with the handler's source pending. A shared vector can either test the
     /// source before dispatch or let the handler check its own flags.
+    #[diagnostic::on_unimplemented(
+        message = "`{Self}` does not bind interrupt line `{I}` to `{H}`",
+        label = "no `bind_interrupts!` entry for this line and handler",
+        note = "add `<LINE> => <Handler>;` to the `bind_interrupts!` that defines `{Self}`, or use the generated `Irqs`, which binds every manifest-owned async driver",
+        note = "the handler must match the driver: for example, a `BufferedUart` needs `uart::BufferedInterruptHandler`, the other async UART drivers `uart::InterruptHandler`"
+    )]
     pub unsafe trait Binding<I: Interrupt, H: Handler<I>> {}
 
     /// The line a peripheral's interrupt signal `S` reaches this core on.

@@ -95,14 +95,16 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
 
     // SAFETY: only this check uses the sensor window's tail and this DMA
     // channel. The IPC descriptor and slots occupy the start of the window.
-    let (mut tx_dma, src) = unsafe {
+    let (tx_dma, src) = unsafe {
         let scratch = SCRATCH as *mut u8;
         scratch.copy_from_nonoverlapping(PAYLOAD.as_ptr(), PAYLOAD.len());
         (
-            AnyDmaChannel::new(EDMA5_2_CH2::steal(), DmaIrqs),
+            EDMA5_2_CH2::steal(),
             core::slice::from_raw_parts(scratch, PAYLOAD.len()),
         )
     };
+    // SAFETY: The MCU owns the reserved DMA channel for this check.
+    let mut tx_dma = unsafe { AnyDmaChannel::new_raw(tx_dma, dma::HwConfig, DmaIrqs) };
     let data = uart.DATA().as_ptr().cast::<u8>();
 
     // SAFETY: the low byte of DATA is the transmit sink for request 17.

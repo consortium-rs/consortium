@@ -542,10 +542,10 @@ impl<T> Timer<'static, T> {
     /// this handoff.
     ///
     /// ```compile_fail,E0521
-    /// use consortium_hal_stm32mp2::{Peri, timer::{Instance, Timer}};
+    /// use consortium_hal_stm32mp2::{Assigned, timer::{Instance, Timer}};
     ///
-    /// fn escape<T: Instance>(timer: Peri<'_, T>) {
-    ///     let _registers = Timer::new(timer, 24_000_000).free();
+    /// fn escape<T: Instance>(timer: Assigned<'_, T>) {
+    ///     let _registers = Timer::new(timer).free();
     /// }
     /// ```
     pub fn free(self) -> crate::pac::peripherals::timer::TIM_GP {

@@ -22,14 +22,17 @@ macro come straight from the PAC.
 one it drives:
 
 ```rust,ignore
+use consortium_hal_stm32mp2::i2c;
 let p = consortium_hal_stm32mp2::init();
 
-let i2c = consortium_hal_stm32mp2::i2c::I2c::new_blocking(p.I2C1, 64_000_000, i2c::Config::default())?;
+let hw = i2c::HwConfig { clock_hz: 64_000_000, frequency: 100_000 };
+// SAFETY: The clock and SCL rates match this instance's platform setup.
+let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, i2c::Config::default()) }?;
 ```
 
-Because the base address and NVIC line travel with the singleton, **no driver takes an
-MMIO base and no constructor is `unsafe`**. `init()` panics if called twice — handing
-the singletons out again would let two drivers claim the same registers.
+Safe driver constructors take an `Assigned` singleton with the platform's
+hardware settings. A bare singleton from `init()` uses the raw constructor.
+`init()` panics if called twice.
 
 `peripherals::<NAME>::steal()` is the escape hatch for bring-up outside `init()`; it
 carries the exclusivity obligation the safe path discharges.
@@ -85,7 +88,9 @@ which define the vector and let the async constructor enable its line.
 consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
     USART2 => uart::BufferedInterruptHandler<peripherals::USART2>;
 });
-let uart = uart::BufferedUart::new(p.USART2, UartIrqs, clock_hz, uart::Config::default(), rx_ring)?;
+let hw = uart::HwConfig { clock_hz: clock_hz, swap_rx_tx: false, device: None };
+// SAFETY: These settings match the platform setup for this UART.
+let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, uart::Config::default(), rx_ring) }?;
 ```
 
 Enable the `rt` feature so the `#[interrupt]` macro and the PAC vector table are
@@ -139,11 +144,13 @@ and `is_running`. Construction does not modify hardware. Start explicitly after
 setting up the peripheral's access permissions, clocks and reset routing:
 
 ```rust,ignore
-use consortium_hal_stm32mp2::watchdog::{Config, Watchdog};
+use consortium_hal_stm32mp2::watchdog::{Config, HwConfig, Watchdog};
 
 let p = consortium_hal_stm32mp2::init();
-let mut watchdog = Watchdog::new(p.IWDG3);
-watchdog.start(Config { reload: 4095, ..Config::default() }).unwrap();
+let hw = HwConfig { reload: 4095 };
+// SAFETY: The default timeout matches the platform configuration.
+let mut watchdog = unsafe { Watchdog::new_raw(p.IWDG3, hw) };
+watchdog.start(Config::default()).unwrap();
 // Feed periodically after checking that the application is healthy.
 watchdog.feed();
 ```

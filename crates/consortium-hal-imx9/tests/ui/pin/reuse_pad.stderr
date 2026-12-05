@@ -1,0 +1,17 @@
+error[E0382]: use of moved value: `pad`
+ --> tests/ui/pin/reuse_pad.rs:8:13
+  |
+6 | fn assign(owner: Peri<'static, LPUART2>, pad: Peri<'static, UART2_TXD>) {
+  |                                          --- move occurs because `pad` has type `Peri<'_, UART2_TXD>`, which does not implement the `Copy` trait
+7 |     let _ = assign_pins!(&owner, { TX: pad });
+  |             ---------------------------------
+  |             |                          |
+  |             |                          variable moved due to use in closure
+  |             value moved into closure here
+8 |     let _ = assign_pins!(&owner, { TX: pad });
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^---^^^
+  |             |                          |
+  |             |                          use occurs due to use in closure
+  |             value used here after move
+  |
+  = note: this error originates in the macro `$crate::hal::__assign_pins` which comes from the expansion of the macro `assign_pins` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -16,7 +16,7 @@ use core::pin::Pin;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::{Context, Poll};
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lptmr::LPTMR;
 
@@ -112,6 +112,10 @@ impl State {
     }
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HwConfig;
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -137,7 +141,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -164,6 +168,10 @@ macro_rules! impl_lptmr {
                 static STATE: crate::lptmr::State = crate::lptmr::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::lptmr::HwConfig;
         }
 
         impl crate::lptmr::Instance for crate::peripherals::$instance {
@@ -214,7 +222,26 @@ pub struct Lptmr<'d, T, M> {
 
 impl<'d, T: Instance> Lptmr<'d, T, Blocking> {
     /// Configure a timer for polling. The platform must leave its clock available.
-    pub fn new_blocking(peri: Peri<'d, T>, config: Config) -> Self {
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, _hw: HwConfig, config: Config) -> Self {
         Self::new_inner(peri, config, None)
     }
 }
@@ -223,25 +250,25 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Lptmr<'d, T, Async> {
     /// Configure a timer for interrupt-driven waits and enable its bound line.
     ///
     /// ```no_run
-    /// use consortium_hal_imx9::{Peri, bind_interrupts, peripherals::LPTMR1};
+    /// use consortium_hal_imx9::{Assigned, bind_interrupts, peripherals::LPTMR1};
     /// use consortium_hal_imx9::lptmr::{Lptmr, Config, InterruptHandler};
     ///
     /// bind_interrupts!(struct Irqs {
     ///     LPTMR1 => InterruptHandler<LPTMR1>;
     /// });
     ///
-    /// fn rebuild(mut peri: Peri<'_, LPTMR1>) {
+    /// fn rebuild(mut peri: Assigned<'_, LPTMR1>) {
     ///     drop(Lptmr::new(peri.reborrow(), Irqs, Config::default()));
     ///     let _timer = Lptmr::new_blocking(peri, Config::default());
     /// }
     /// ```
     ///
     /// ```compile_fail,E0597
-    /// use consortium_hal_imx9::Peri;
+    /// use consortium_hal_imx9::Assigned;
     /// use consortium_hal_imx9::peripherals::LPTMR1;
     /// use consortium_hal_imx9::lptmr::{Lptmr, Config};
     ///
-    /// fn escape(mut peri: Peri<'_, LPTMR1>) {
+    /// fn escape(mut peri: Assigned<'_, LPTMR1>) {
     ///     let timer = {
     ///         let mut local = peri.reborrow();
     ///         Lptmr::new_blocking(local.reborrow(), Config::default())
@@ -250,7 +277,28 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Lptmr<'d, T, Async> {
     /// }
     /// ```
     pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw, irqs, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw(
         peri: Peri<'d, T>,
+        _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Self {

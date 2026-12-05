@@ -9,9 +9,9 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
     let (p, c) = init(Config::default());
     let mut sensor =
         consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR).await?;
-    let mut config = i2c::Config::default();
-    config.frequency = LPI2C1_FREQUENCY;
-    let bus = I2c::new(p.LPI2C1, Irqs, LPI2C1_CLOCK_HZ, config).expect("LPI2C1 rate");
+    let hw = i2c::HwConfig { clock_hz: LPI2C1_CLOCK_HZ, frequency: LPI2C1_FREQUENCY };
+    // SAFETY: Both constants come from the instance's manifest entry.
+    let bus = unsafe { I2c::new_raw(p.LPI2C1, Irqs, hw, i2c::Config::default()).expect("LPI2C1 rate") };
     Ok(())
 }
 ```

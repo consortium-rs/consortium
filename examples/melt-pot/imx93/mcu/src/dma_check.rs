@@ -106,7 +106,16 @@ fn values() -> &'static [u32] {
 
 /// Run the check once, after `init()` (the defmt ring exists from then on).
 pub async fn run(tpm1: Peri<'static, TPM1>) {
-    let mut pwm = Timer::new(tpm1, TPM_CLOCK_HZ).into_pwm(PWM_HZ);
+    // SAFETY: The board grants this timer and configures its kernel clock.
+    let timer = unsafe {
+        Timer::new_raw(
+            tpm1,
+            consortium_hal_imx9::timer::HwConfig {
+                clock_hz: TPM_CLOCK_HZ,
+            },
+        )
+    };
+    let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch0).enable();
     let values = values();
     defmt::info!(
@@ -118,7 +127,10 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
 
     // SAFETY: `Consortium.dma.toml` gives no one else eDMA3 channels 23/24,
     // and this check is their only user.
-    let mut typed = DmaChannel::new(unsafe { DMA3_CH23::steal() }, DmaIrqs);
+    let typed = unsafe { DMA3_CH23::steal() };
+    // SAFETY: The MCU owns this DMA channel for the duration of the check.
+    let mut typed =
+        unsafe { DmaChannel::new_raw(typed, consortium_hal_imx9::dma::HwConfig, DmaIrqs) };
 
     let mut passed = false;
     for chie in [false, true] {
@@ -185,7 +197,10 @@ pub async fn run(tpm1: Peri<'static, TPM1>) {
     // The control: request 24 never comes from channel 0. Keep `CHIE` as the
     // passing variant needed it, so only the request differs.
     // SAFETY: see the typed channel.
-    let mut wrong = AnyDmaChannel::new(unsafe { DMA3_CH24::steal() }, DmaIrqs);
+    let wrong = unsafe { DMA3_CH24::steal() };
+    // SAFETY: The MCU owns this DMA channel for the duration of the check.
+    let mut wrong =
+        unsafe { AnyDmaChannel::new_raw(wrong, consortium_hal_imx9::dma::HwConfig, DmaIrqs) };
     wr(C0SC, rd(C0SC) | CNSC_DMA | CNSC_CHIE);
     // SAFETY: `C0V` is a TPM data register and eDMA3 channel 24 hears only
     // request 24, so the transfer writes nothing unless that request fires.

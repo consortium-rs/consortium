@@ -48,14 +48,16 @@ help: the following other types implement trait `InterruptSignal<S>`
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `peripherals::LPI2C2`
    = note: this error originates in the macro `consortium_hal::peripherals` which comes from the expansion of the macro `consortium_hal::impl_signals` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `Irqs: Binding<_, i2c::InterruptHandler<LPI2C3>>` is not satisfied
+error[E0277]: `Irqs` does not bind interrupt line `_` to `i2c::InterruptHandler<LPI2C3>`
   --> tests/ui/interrupt/fail/no_line_on_this_core.rs:11:69
    |
 11 |     let _ = i2c::new_async(unsafe { peripherals::LPI2C3::steal() }, Irqs);
-   |             --------------                                          ^^^^ unsatisfied trait bound
+   |             --------------                                          ^^^^ no `bind_interrupts!` entry for this line and handler
    |             |
    |             required by a bound introduced by this call
    |
+   = note: add `<LINE> => <Handler>;` to the `bind_interrupts!` that defines `Irqs`, or use the generated `Irqs`, which binds every manifest-owned async driver
+   = note: the handler must match the driver: for example, a `BufferedUart` needs `uart::BufferedInterruptHandler`, the other async UART drivers `uart::InterruptHandler`
 help: the trait `Binding<_, InterruptHandler<LPI2C3>>` is not implemented for `Irqs`
       but trait `Binding<interrupt::typelevel::LPI2C1, InterruptHandler<peripherals::LPI2C1>>` is implemented for it
   --> tests/ui/interrupt/fail/no_line_on_this_core.rs:5:1

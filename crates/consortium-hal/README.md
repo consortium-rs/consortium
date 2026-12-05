@@ -27,15 +27,18 @@ drives:
 
 ```rust,ignore
 let p = consortium_hal_imx9::init();
-let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
-let heartbeat = consortium_hal_imx9::gpio::Gpio::new(p.GPIO2).pin(0);
+use consortium_hal_imx9::{gpio, i2c};
+let hw = i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+// SAFETY: These rates match the I2C instance's platform setup.
+let i2c = unsafe { i2c::I2c::new_blocking_raw(p.LPI2C1, hw, i2c::Config::default()) }?;
+let heartbeat = gpio::Output::new(unsafe { gpio::assign(
+    p.GPIO_IO00, gpio::Polarity::ActiveHigh, gpio::Initial::Inactive, &[],
+) }?);
 ```
 
-Because the base address and NVIC line travel with the singleton:
-
-- **no driver takes an MMIO base**, and
-- **no constructor is `unsafe`** — the aliasing question is settled by the type
-  system rather than by a comment asking the caller to be careful.
+A safe driver constructor takes an `Assigned` singleton with its hardware settings.
+Raw constructors pair a bare singleton with the platform configuration under an
+explicit safety contract.
 
 `peripherals::<NAME>::steal()` is the escape hatch for bring-up outside `init()` (a
 second-stage loader, a test harness). It carries the exclusivity obligation the safe

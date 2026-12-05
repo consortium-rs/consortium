@@ -254,6 +254,969 @@
     WDOG3,
     WDOG4,
     WDOG5,
+    CCM_CLKO1,
+    CCM_CLKO2,
+    CCM_CLKO3,
+    CCM_CLKO4,
+    DAP_TCLK_SWCLK,
+    DAP_TDI,
+    DAP_TDO_TRACESWO,
+    DAP_TMS_SWDIO,
+    ENET1_MDC,
+    ENET1_MDIO,
+    ENET1_RD0,
+    ENET1_RD1,
+    ENET1_RD2,
+    ENET1_RD3,
+    ENET1_RXC,
+    ENET1_RX_CTL,
+    ENET1_TD0,
+    ENET1_TD1,
+    ENET1_TD2,
+    ENET1_TD3,
+    ENET1_TXC,
+    ENET1_TX_CTL,
+    ENET2_MDC,
+    ENET2_MDIO,
+    ENET2_RD0,
+    ENET2_RD1,
+    ENET2_RD2,
+    ENET2_RD3,
+    ENET2_RXC,
+    ENET2_RX_CTL,
+    ENET2_TD0,
+    ENET2_TD1,
+    ENET2_TD2,
+    ENET2_TD3,
+    ENET2_TXC,
+    ENET2_TX_CTL,
+    GPIO_IO00,
+    GPIO_IO01,
+    GPIO_IO02,
+    GPIO_IO03,
+    GPIO_IO04,
+    GPIO_IO05,
+    GPIO_IO06,
+    GPIO_IO07,
+    GPIO_IO08,
+    GPIO_IO09,
+    GPIO_IO10,
+    GPIO_IO11,
+    GPIO_IO12,
+    GPIO_IO13,
+    GPIO_IO14,
+    GPIO_IO15,
+    GPIO_IO16,
+    GPIO_IO17,
+    GPIO_IO18,
+    GPIO_IO19,
+    GPIO_IO20,
+    GPIO_IO21,
+    GPIO_IO22,
+    GPIO_IO23,
+    GPIO_IO24,
+    GPIO_IO25,
+    GPIO_IO26,
+    GPIO_IO27,
+    GPIO_IO28,
+    GPIO_IO29,
+    I2C1_SCL,
+    I2C1_SDA,
+    I2C2_SCL,
+    I2C2_SDA,
+    PDM_BIT_STREAM0,
+    PDM_BIT_STREAM1,
+    PDM_CLK,
+    SAI1_RXD0,
+    SAI1_TXC,
+    SAI1_TXD0,
+    SAI1_TXFS,
+    SD1_CLK,
+    SD1_CMD,
+    SD1_DATA0,
+    SD1_DATA1,
+    SD1_DATA2,
+    SD1_DATA3,
+    SD1_DATA4,
+    SD1_DATA5,
+    SD1_DATA6,
+    SD1_DATA7,
+    SD1_STROBE,
+    SD2_CD_B,
+    SD2_CLK,
+    SD2_CMD,
+    SD2_DATA0,
+    SD2_DATA1,
+    SD2_DATA2,
+    SD2_DATA3,
+    SD2_RESET_B,
+    SD2_VSELECT,
+    SD3_CLK,
+    SD3_CMD,
+    SD3_DATA0,
+    SD3_DATA1,
+    SD3_DATA2,
+    SD3_DATA3,
+    UART1_RXD,
+    UART1_TXD,
+    UART2_RXD,
+    UART2_TXD,
+    WDOG_ANY,
+}
+
+/// Signal keys from the chip's pad database.
+#[allow(non_camel_case_types)]
+pub mod signal {
+    pub enum ALT1 {}
+    pub enum ALT2 {}
+    pub enum ALT3 {}
+    pub enum BIT_STREAM00 {}
+    pub enum BIT_STREAM01 {}
+    pub enum BIT_STREAM02 {}
+    pub enum BIT_STREAM03 {}
+    pub enum CD_B {}
+    pub enum CH0 {}
+    pub enum CH1 {}
+    pub enum CH2 {}
+    pub enum CH3 {}
+    pub enum CLK {}
+    pub enum CMD {}
+    pub enum CTS_B {}
+    pub enum DATA0 {}
+    pub enum DATA1 {}
+    pub enum DATA2 {}
+    pub enum DATA3 {}
+    pub enum DATA4 {}
+    pub enum DATA5 {}
+    pub enum DATA6 {}
+    pub enum DATA7 {}
+    pub enum DCD_B {}
+    pub enum DSR_B {}
+    pub enum DTR_B {}
+    pub enum EXTCLK {}
+    pub enum FLEXIO00 {}
+    pub enum FLEXIO01 {}
+    pub enum FLEXIO02 {}
+    pub enum FLEXIO03 {}
+    pub enum FLEXIO04 {}
+    pub enum FLEXIO05 {}
+    pub enum FLEXIO06 {}
+    pub enum FLEXIO07 {}
+    pub enum FLEXIO08 {}
+    pub enum FLEXIO09 {}
+    pub enum FLEXIO10 {}
+    pub enum FLEXIO11 {}
+    pub enum FLEXIO12 {}
+    pub enum FLEXIO13 {}
+    pub enum FLEXIO14 {}
+    pub enum FLEXIO15 {}
+    pub enum FLEXIO16 {}
+    pub enum FLEXIO17 {}
+    pub enum FLEXIO18 {}
+    pub enum FLEXIO19 {}
+    pub enum FLEXIO20 {}
+    pub enum FLEXIO21 {}
+    pub enum FLEXIO22 {}
+    pub enum FLEXIO23 {}
+    pub enum FLEXIO24 {}
+    pub enum FLEXIO25 {}
+    pub enum FLEXIO26 {}
+    pub enum FLEXIO27 {}
+    pub enum FLEXIO28 {}
+    pub enum FLEXIO29 {}
+    pub enum FLEXIO30 {}
+    pub enum FLEXIO31 {}
+    pub enum IN {}
+    pub enum IO00 {}
+    pub enum IO01 {}
+    pub enum IO02 {}
+    pub enum IO03 {}
+    pub enum IO04 {}
+    pub enum IO05 {}
+    pub enum IO06 {}
+    pub enum IO07 {}
+    pub enum IO08 {}
+    pub enum IO09 {}
+    pub enum IO10 {}
+    pub enum IO11 {}
+    pub enum IO12 {}
+    pub enum IO13 {}
+    pub enum IO14 {}
+    pub enum IO15 {}
+    pub enum IO16 {}
+    pub enum IO17 {}
+    pub enum IO18 {}
+    pub enum IO19 {}
+    pub enum IO20 {}
+    pub enum IO21 {}
+    pub enum IO22 {}
+    pub enum IO23 {}
+    pub enum IO24 {}
+    pub enum IO25 {}
+    pub enum IO26 {}
+    pub enum IO27 {}
+    pub enum IO28 {}
+    pub enum IO29 {}
+    pub enum IO30 {}
+    pub enum IO31 {}
+    pub enum MCLK {}
+    pub enum MDC {}
+    pub enum MDIO {}
+    pub enum OUT {}
+    pub enum PCS0 {}
+    pub enum PCS1 {}
+    pub enum PCS2 {}
+    pub enum PUR {}
+    pub enum PUR_B {}
+    pub enum RESET_B {}
+    pub enum RGMII_RD0 {}
+    pub enum RGMII_RD1 {}
+    pub enum RGMII_RD2 {}
+    pub enum RGMII_RD3 {}
+    pub enum RGMII_RX_CTL {}
+    pub enum RGMII_TD0 {}
+    pub enum RGMII_TD1 {}
+    pub enum RGMII_TD2 {}
+    pub enum RGMII_TD3 {}
+    pub enum RGMII_TX_CTL {}
+    pub enum RIN_B {}
+    pub enum RTS_B {}
+    pub enum RX {}
+    pub enum RX_BCLK {}
+    pub enum RX_DATA00 {}
+    pub enum RX_DATA01 {}
+    pub enum RX_DATA02 {}
+    pub enum RX_DATA03 {}
+    pub enum RX_ER {}
+    pub enum RX_SYNC {}
+    pub enum SCK {}
+    pub enum SCL {}
+    pub enum SDA {}
+    pub enum SIN {}
+    pub enum SOUT {}
+    pub enum STROBE {}
+    pub enum TX {}
+    pub enum TX_BCLK {}
+    pub enum TX_DATA00 {}
+    pub enum TX_DATA01 {}
+    pub enum TX_DATA02 {}
+    pub enum TX_DATA03 {}
+    pub enum TX_ER {}
+    pub enum TX_SYNC {}
+    pub enum VSELECT {}
+    pub enum WDOG_ANY {}
+    pub enum WP {}
+    pub enum _1588_EVENT0_IN {}
+    pub enum _1588_EVENT0_OUT {}
+}
+
+#[rustfmt::skip]
+mod pad_bindings {
+    ::consortium_hal::__pad!(crate; CCM_CLKO1, None);
+    ::consortium_hal::__pad!(crate; CCM_CLKO2, None);
+    ::consortium_hal::__pad!(crate; CCM_CLKO3, None);
+    ::consortium_hal::__pad!(crate; CCM_CLKO4, None);
+    ::consortium_hal::__pad!(crate; DAP_TCLK_SWCLK, None);
+    ::consortium_hal::__pad!(crate; DAP_TDI, None);
+    ::consortium_hal::__pad!(crate; DAP_TDO_TRACESWO, None);
+    ::consortium_hal::__pad!(crate; DAP_TMS_SWDIO, None);
+    ::consortium_hal::__pad!(crate; ENET1_MDC, None);
+    ::consortium_hal::__pad!(crate; ENET1_MDIO, None);
+    ::consortium_hal::__pad!(crate; ENET1_RD0, None);
+    ::consortium_hal::__pad!(crate; ENET1_RD1, None);
+    ::consortium_hal::__pad!(crate; ENET1_RD2, None);
+    ::consortium_hal::__pad!(crate; ENET1_RD3, None);
+    ::consortium_hal::__pad!(crate; ENET1_RXC, None);
+    ::consortium_hal::__pad!(crate; ENET1_RX_CTL, None);
+    ::consortium_hal::__pad!(crate; ENET1_TD0, None);
+    ::consortium_hal::__pad!(crate; ENET1_TD1, None);
+    ::consortium_hal::__pad!(crate; ENET1_TD2, None);
+    ::consortium_hal::__pad!(crate; ENET1_TD3, None);
+    ::consortium_hal::__pad!(crate; ENET1_TXC, None);
+    ::consortium_hal::__pad!(crate; ENET1_TX_CTL, None);
+    ::consortium_hal::__pad!(crate; ENET2_MDC, None);
+    ::consortium_hal::__pad!(crate; ENET2_MDIO, None);
+    ::consortium_hal::__pad!(crate; ENET2_RD0, None);
+    ::consortium_hal::__pad!(crate; ENET2_RD1, None);
+    ::consortium_hal::__pad!(crate; ENET2_RD2, None);
+    ::consortium_hal::__pad!(crate; ENET2_RD3, None);
+    ::consortium_hal::__pad!(crate; ENET2_RXC, None);
+    ::consortium_hal::__pad!(crate; ENET2_RX_CTL, None);
+    ::consortium_hal::__pad!(crate; ENET2_TD0, None);
+    ::consortium_hal::__pad!(crate; ENET2_TD1, None);
+    ::consortium_hal::__pad!(crate; ENET2_TD2, None);
+    ::consortium_hal::__pad!(crate; ENET2_TD3, None);
+    ::consortium_hal::__pad!(crate; ENET2_TXC, None);
+    ::consortium_hal::__pad!(crate; ENET2_TX_CTL, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO00, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO01, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO02, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO03, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO04, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO05, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO06, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO07, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO08, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO09, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO10, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO11, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO12, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO13, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO14, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO15, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO16, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO17, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO18, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO19, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO20, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO21, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO22, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO23, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO24, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO25, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO26, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO27, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO28, None);
+    ::consortium_hal::__pad!(crate; GPIO_IO29, None);
+    ::consortium_hal::__pad!(crate; I2C1_SCL, None);
+    ::consortium_hal::__pad!(crate; I2C1_SDA, None);
+    ::consortium_hal::__pad!(crate; I2C2_SCL, None);
+    ::consortium_hal::__pad!(crate; I2C2_SDA, None);
+    ::consortium_hal::__pad!(crate; PDM_BIT_STREAM0, None);
+    ::consortium_hal::__pad!(crate; PDM_BIT_STREAM1, None);
+    ::consortium_hal::__pad!(crate; PDM_CLK, None);
+    ::consortium_hal::__pad!(crate; SAI1_RXD0, None);
+    ::consortium_hal::__pad!(crate; SAI1_TXC, None);
+    ::consortium_hal::__pad!(crate; SAI1_TXD0, None);
+    ::consortium_hal::__pad!(crate; SAI1_TXFS, None);
+    ::consortium_hal::__pad!(crate; SD1_CLK, None);
+    ::consortium_hal::__pad!(crate; SD1_CMD, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA0, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA1, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA2, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA3, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA4, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA5, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA6, None);
+    ::consortium_hal::__pad!(crate; SD1_DATA7, None);
+    ::consortium_hal::__pad!(crate; SD1_STROBE, None);
+    ::consortium_hal::__pad!(crate; SD2_CD_B, None);
+    ::consortium_hal::__pad!(crate; SD2_CLK, None);
+    ::consortium_hal::__pad!(crate; SD2_CMD, None);
+    ::consortium_hal::__pad!(crate; SD2_DATA0, None);
+    ::consortium_hal::__pad!(crate; SD2_DATA1, None);
+    ::consortium_hal::__pad!(crate; SD2_DATA2, None);
+    ::consortium_hal::__pad!(crate; SD2_DATA3, None);
+    ::consortium_hal::__pad!(crate; SD2_RESET_B, None);
+    ::consortium_hal::__pad!(crate; SD2_VSELECT, None);
+    ::consortium_hal::__pad!(crate; SD3_CLK, None);
+    ::consortium_hal::__pad!(crate; SD3_CMD, None);
+    ::consortium_hal::__pad!(crate; SD3_DATA0, None);
+    ::consortium_hal::__pad!(crate; SD3_DATA1, None);
+    ::consortium_hal::__pad!(crate; SD3_DATA2, None);
+    ::consortium_hal::__pad!(crate; SD3_DATA3, None);
+    ::consortium_hal::__pad!(crate; UART1_RXD, None);
+    ::consortium_hal::__pad!(crate; UART1_TXD, None);
+    ::consortium_hal::__pad!(crate; UART2_RXD, None);
+    ::consortium_hal::__pad!(crate; UART2_TXD, None);
+    ::consortium_hal::__pad!(crate; WDOG_ANY, None);
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO1, FLEXIO1, FLEXIO26, Iomuxc { mux: 0x88, mode: 4, input: None, config: 0x238, sion: false });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO1, GPIO3, IO26, Iomuxc { mux: 0x88, mode: 5, input: None, config: 0x238, sion: true });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO2, FLEXIO1, FLEXIO27, Iomuxc { mux: 0x8c, mode: 4, input: Some((0x3c8, 1)), config: 0x23c, sion: false });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO2, GPIO3, IO27, Iomuxc { mux: 0x8c, mode: 5, input: None, config: 0x23c, sion: true });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO3, FLEXIO2, FLEXIO28, Iomuxc { mux: 0x90, mode: 4, input: None, config: 0x240, sion: false });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO3, GPIO4, IO28, Iomuxc { mux: 0x90, mode: 5, input: None, config: 0x240, sion: true });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO4, FLEXIO2, FLEXIO29, Iomuxc { mux: 0x94, mode: 4, input: None, config: 0x244, sion: false });
+    ::consortium_hal::__pin_for!(crate; CCM_CLKO4, GPIO4, IO29, Iomuxc { mux: 0x94, mode: 5, input: None, config: 0x244, sion: true });
+    ::consortium_hal::__pin_for!(crate; DAP_TCLK_SWCLK, FLEXIO1, FLEXIO30, Iomuxc { mux: 0x8, mode: 4, input: None, config: 0x1b8, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TCLK_SWCLK, GPIO3, IO30, Iomuxc { mux: 0x8, mode: 5, input: None, config: 0x1b8, sion: true });
+    ::consortium_hal::__pin_for!(crate; DAP_TCLK_SWCLK, LPUART5, CTS_B, Iomuxc { mux: 0x8, mode: 6, input: Some((0x42c, 0)), config: 0x1b8, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDI, CAN2, TX, Iomuxc { mux: 0x0, mode: 3, input: None, config: 0x1b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDI, FLEXIO2, FLEXIO30, Iomuxc { mux: 0x0, mode: 4, input: None, config: 0x1b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDI, GPIO3, IO28, Iomuxc { mux: 0x0, mode: 5, input: None, config: 0x1b0, sion: true });
+    ::consortium_hal::__pin_for!(crate; DAP_TDI, LPUART5, RX, Iomuxc { mux: 0x0, mode: 6, input: Some((0x430, 0)), config: 0x1b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDO_TRACESWO, CAN2, RX, Iomuxc { mux: 0xc, mode: 3, input: Some((0x364, 0)), config: 0x1bc, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDO_TRACESWO, FLEXIO1, FLEXIO31, Iomuxc { mux: 0xc, mode: 4, input: None, config: 0x1bc, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TDO_TRACESWO, GPIO3, IO31, Iomuxc { mux: 0xc, mode: 5, input: None, config: 0x1bc, sion: true });
+    ::consortium_hal::__pin_for!(crate; DAP_TDO_TRACESWO, LPUART5, TX, Iomuxc { mux: 0xc, mode: 6, input: Some((0x434, 0)), config: 0x1bc, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TMS_SWDIO, FLEXIO2, FLEXIO31, Iomuxc { mux: 0x4, mode: 4, input: None, config: 0x1b4, sion: false });
+    ::consortium_hal::__pin_for!(crate; DAP_TMS_SWDIO, GPIO3, IO29, Iomuxc { mux: 0x4, mode: 5, input: None, config: 0x1b4, sion: true });
+    ::consortium_hal::__pin_for!(crate; DAP_TMS_SWDIO, LPUART5, RTS_B, Iomuxc { mux: 0x4, mode: 6, input: None, config: 0x1b4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDC, ENET_QOS, MDC, Iomuxc { mux: 0x98, mode: 0, input: None, config: 0x248, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDC, FLEXIO2, FLEXIO00, Iomuxc { mux: 0x98, mode: 4, input: None, config: 0x248, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDC, GPIO4, IO00, Iomuxc { mux: 0x98, mode: 5, input: None, config: 0x248, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDC, I3C2, SCL, Iomuxc { mux: 0x98, mode: 2, input: Some((0x3cc, 0)), config: 0x248, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDC, LPUART3, DCD_B, Iomuxc { mux: 0x98, mode: 1, input: None, config: 0x248, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDIO, ENET_QOS, MDIO, Iomuxc { mux: 0x9c, mode: 0, input: None, config: 0x24c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDIO, FLEXIO2, FLEXIO01, Iomuxc { mux: 0x9c, mode: 4, input: None, config: 0x24c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDIO, GPIO4, IO01, Iomuxc { mux: 0x9c, mode: 5, input: None, config: 0x24c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDIO, I3C2, SDA, Iomuxc { mux: 0x9c, mode: 2, input: Some((0x3d0, 0)), config: 0x24c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_MDIO, LPUART3, RIN_B, Iomuxc { mux: 0x9c, mode: 1, input: None, config: 0x24c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD0, ENET_QOS, RGMII_RD0, Iomuxc { mux: 0xc0, mode: 0, input: None, config: 0x270, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD0, FLEXIO2, FLEXIO10, Iomuxc { mux: 0xc0, mode: 4, input: None, config: 0x270, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD0, GPIO4, IO10, Iomuxc { mux: 0xc0, mode: 5, input: None, config: 0x270, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD0, LPUART3, RX, Iomuxc { mux: 0xc0, mode: 1, input: Some((0x418, 1)), config: 0x270, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD1, ENET_QOS, RGMII_RD1, Iomuxc { mux: 0xc4, mode: 0, input: None, config: 0x274, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD1, FLEXIO2, FLEXIO11, Iomuxc { mux: 0xc4, mode: 4, input: None, config: 0x274, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD1, GPIO4, IO11, Iomuxc { mux: 0xc4, mode: 5, input: None, config: 0x274, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD1, LPTMR2, ALT1, Iomuxc { mux: 0xc4, mode: 3, input: Some((0x408, 0)), config: 0x274, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD1, LPUART3, CTS_B, Iomuxc { mux: 0xc4, mode: 1, input: Some((0x414, 1)), config: 0x274, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD2, ENET_QOS, RGMII_RD2, Iomuxc { mux: 0xc8, mode: 0, input: None, config: 0x278, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD2, FLEXIO2, FLEXIO12, Iomuxc { mux: 0xc8, mode: 4, input: None, config: 0x278, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD2, GPIO4, IO12, Iomuxc { mux: 0xc8, mode: 5, input: None, config: 0x278, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD2, LPTMR2, ALT2, Iomuxc { mux: 0xc8, mode: 3, input: Some((0x40c, 0)), config: 0x278, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD3, ENET_QOS, RGMII_RD3, Iomuxc { mux: 0xcc, mode: 0, input: None, config: 0x27c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD3, FLEXIO2, FLEXIO13, Iomuxc { mux: 0xcc, mode: 4, input: None, config: 0x27c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD3, GPIO4, IO13, Iomuxc { mux: 0xcc, mode: 5, input: None, config: 0x27c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RD3, LPTMR2, ALT3, Iomuxc { mux: 0xcc, mode: 3, input: Some((0x410, 0)), config: 0x27c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RXC, ENET_QOS, RX_ER, Iomuxc { mux: 0xbc, mode: 1, input: None, config: 0x26c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RXC, FLEXIO2, FLEXIO09, Iomuxc { mux: 0xbc, mode: 4, input: None, config: 0x26c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RXC, GPIO4, IO09, Iomuxc { mux: 0xbc, mode: 5, input: None, config: 0x26c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RX_CTL, ENET_QOS, RGMII_RX_CTL, Iomuxc { mux: 0xb8, mode: 0, input: None, config: 0x268, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RX_CTL, FLEXIO2, FLEXIO08, Iomuxc { mux: 0xb8, mode: 4, input: None, config: 0x268, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_RX_CTL, GPIO4, IO08, Iomuxc { mux: 0xb8, mode: 5, input: None, config: 0x268, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_RX_CTL, LPUART3, DSR_B, Iomuxc { mux: 0xb8, mode: 1, input: None, config: 0x268, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD0, ENET_QOS, RGMII_TD0, Iomuxc { mux: 0xac, mode: 0, input: None, config: 0x25c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD0, FLEXIO2, FLEXIO05, Iomuxc { mux: 0xac, mode: 4, input: None, config: 0x25c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD0, GPIO4, IO05, Iomuxc { mux: 0xac, mode: 5, input: None, config: 0x25c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD0, LPUART3, TX, Iomuxc { mux: 0xac, mode: 1, input: Some((0x41c, 1)), config: 0x25c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, ENET_QOS, RGMII_TD1, Iomuxc { mux: 0xa8, mode: 0, input: None, config: 0x258, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, FLEXIO2, FLEXIO04, Iomuxc { mux: 0xa8, mode: 4, input: None, config: 0x258, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, GPIO4, IO04, Iomuxc { mux: 0xa8, mode: 5, input: None, config: 0x258, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, I3C2, PUR, Iomuxc { mux: 0xa8, mode: 2, input: None, config: 0x258, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, I3C2, PUR_B, Iomuxc { mux: 0xa8, mode: 6, input: None, config: 0x258, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD1, LPUART3, RTS_B, Iomuxc { mux: 0xa8, mode: 1, input: None, config: 0x258, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD2, CAN2, RX, Iomuxc { mux: 0xa4, mode: 2, input: Some((0x364, 2)), config: 0x254, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD2, ENET_QOS, RGMII_TD2, Iomuxc { mux: 0xa4, mode: 0, input: None, config: 0x254, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD2, FLEXIO2, FLEXIO03, Iomuxc { mux: 0xa4, mode: 4, input: None, config: 0x254, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD2, GPIO4, IO03, Iomuxc { mux: 0xa4, mode: 5, input: None, config: 0x254, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD3, CAN2, TX, Iomuxc { mux: 0xa0, mode: 2, input: None, config: 0x250, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD3, ENET_QOS, RGMII_TD3, Iomuxc { mux: 0xa0, mode: 0, input: None, config: 0x250, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD3, FLEXIO2, FLEXIO02, Iomuxc { mux: 0xa0, mode: 4, input: None, config: 0x250, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TD3, GPIO4, IO02, Iomuxc { mux: 0xa0, mode: 5, input: None, config: 0x250, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TXC, ENET_QOS, TX_ER, Iomuxc { mux: 0xb4, mode: 1, input: None, config: 0x264, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TXC, FLEXIO2, FLEXIO07, Iomuxc { mux: 0xb4, mode: 4, input: None, config: 0x264, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TXC, GPIO4, IO07, Iomuxc { mux: 0xb4, mode: 5, input: None, config: 0x264, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TX_CTL, ENET_QOS, RGMII_TX_CTL, Iomuxc { mux: 0xb0, mode: 0, input: None, config: 0x260, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TX_CTL, FLEXIO2, FLEXIO06, Iomuxc { mux: 0xb0, mode: 4, input: None, config: 0x260, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET1_TX_CTL, GPIO4, IO06, Iomuxc { mux: 0xb0, mode: 5, input: None, config: 0x260, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET1_TX_CTL, LPUART3, DTR_B, Iomuxc { mux: 0xb0, mode: 1, input: None, config: 0x260, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDC, FLEXIO2, FLEXIO14, Iomuxc { mux: 0xd0, mode: 4, input: None, config: 0x280, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDC, GPIO4, IO14, Iomuxc { mux: 0xd0, mode: 5, input: None, config: 0x280, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDC, LPUART4, DCD_B, Iomuxc { mux: 0xd0, mode: 1, input: None, config: 0x280, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDC, SAI2, RX_SYNC, Iomuxc { mux: 0xd0, mode: 2, input: None, config: 0x280, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDIO, FLEXIO2, FLEXIO15, Iomuxc { mux: 0xd4, mode: 4, input: None, config: 0x284, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDIO, GPIO4, IO15, Iomuxc { mux: 0xd4, mode: 5, input: None, config: 0x284, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDIO, LPUART4, RIN_B, Iomuxc { mux: 0xd4, mode: 1, input: None, config: 0x284, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_MDIO, SAI2, RX_BCLK, Iomuxc { mux: 0xd4, mode: 2, input: None, config: 0x284, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD0, FLEXIO2, FLEXIO24, Iomuxc { mux: 0xf8, mode: 4, input: None, config: 0x2a8, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD0, GPIO4, IO24, Iomuxc { mux: 0xf8, mode: 5, input: None, config: 0x2a8, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD0, LPUART4, RX, Iomuxc { mux: 0xf8, mode: 1, input: Some((0x424, 1)), config: 0x2a8, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD0, SAI2, TX_DATA02, Iomuxc { mux: 0xf8, mode: 2, input: None, config: 0x2a8, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD1, FLEXIO2, FLEXIO25, Iomuxc { mux: 0xfc, mode: 4, input: None, config: 0x2ac, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD1, GPIO4, IO25, Iomuxc { mux: 0xfc, mode: 5, input: None, config: 0x2ac, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD1, SAI2, TX_DATA03, Iomuxc { mux: 0xfc, mode: 2, input: None, config: 0x2ac, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD1, SPDIF, IN, Iomuxc { mux: 0xfc, mode: 1, input: Some((0x454, 1)), config: 0x2ac, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD2, FLEXIO2, FLEXIO26, Iomuxc { mux: 0x100, mode: 4, input: None, config: 0x2b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD2, GPIO4, IO26, Iomuxc { mux: 0x100, mode: 5, input: None, config: 0x2b0, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD2, LPUART4, CTS_B, Iomuxc { mux: 0x100, mode: 1, input: Some((0x420, 1)), config: 0x2b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD2, SAI2, MCLK, Iomuxc { mux: 0x100, mode: 2, input: None, config: 0x2b0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD3, FLEXIO2, FLEXIO27, Iomuxc { mux: 0x104, mode: 4, input: None, config: 0x2b4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD3, GPIO4, IO27, Iomuxc { mux: 0x104, mode: 5, input: None, config: 0x2b4, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD3, SPDIF, IN, Iomuxc { mux: 0x104, mode: 2, input: Some((0x454, 2)), config: 0x2b4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RD3, SPDIF, OUT, Iomuxc { mux: 0x104, mode: 1, input: None, config: 0x2b4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RXC, FLEXIO2, FLEXIO23, Iomuxc { mux: 0xf4, mode: 4, input: None, config: 0x2a4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RXC, GPIO4, IO23, Iomuxc { mux: 0xf4, mode: 5, input: None, config: 0x2a4, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RXC, SAI2, TX_DATA01, Iomuxc { mux: 0xf4, mode: 2, input: None, config: 0x2a4, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RX_CTL, FLEXIO2, FLEXIO22, Iomuxc { mux: 0xf0, mode: 4, input: None, config: 0x2a0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RX_CTL, GPIO4, IO22, Iomuxc { mux: 0xf0, mode: 5, input: None, config: 0x2a0, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_RX_CTL, LPUART4, DSR_B, Iomuxc { mux: 0xf0, mode: 1, input: None, config: 0x2a0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_RX_CTL, SAI2, TX_DATA00, Iomuxc { mux: 0xf0, mode: 2, input: None, config: 0x2a0, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD0, FLEXIO2, FLEXIO19, Iomuxc { mux: 0xe4, mode: 4, input: None, config: 0x294, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD0, GPIO4, IO19, Iomuxc { mux: 0xe4, mode: 5, input: None, config: 0x294, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD0, LPUART4, TX, Iomuxc { mux: 0xe4, mode: 1, input: Some((0x428, 1)), config: 0x294, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD0, SAI2, RX_DATA03, Iomuxc { mux: 0xe4, mode: 2, input: None, config: 0x294, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD1, FLEXIO2, FLEXIO18, Iomuxc { mux: 0xe0, mode: 4, input: None, config: 0x290, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD1, GPIO4, IO18, Iomuxc { mux: 0xe0, mode: 5, input: None, config: 0x290, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD1, LPUART4, RTS_B, Iomuxc { mux: 0xe0, mode: 1, input: None, config: 0x290, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD1, SAI2, RX_DATA02, Iomuxc { mux: 0xe0, mode: 2, input: None, config: 0x290, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD2, FLEXIO2, FLEXIO17, Iomuxc { mux: 0xdc, mode: 4, input: None, config: 0x28c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD2, GPIO4, IO17, Iomuxc { mux: 0xdc, mode: 5, input: None, config: 0x28c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD2, SAI2, RX_DATA01, Iomuxc { mux: 0xdc, mode: 2, input: None, config: 0x28c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD3, FLEXIO2, FLEXIO16, Iomuxc { mux: 0xd8, mode: 4, input: None, config: 0x288, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD3, GPIO4, IO16, Iomuxc { mux: 0xd8, mode: 5, input: None, config: 0x288, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TD3, SAI2, RX_DATA00, Iomuxc { mux: 0xd8, mode: 2, input: None, config: 0x288, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TXC, FLEXIO2, FLEXIO21, Iomuxc { mux: 0xec, mode: 4, input: None, config: 0x29c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TXC, GPIO4, IO21, Iomuxc { mux: 0xec, mode: 5, input: None, config: 0x29c, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TXC, SAI2, TX_BCLK, Iomuxc { mux: 0xec, mode: 2, input: None, config: 0x29c, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TX_CTL, FLEXIO2, FLEXIO20, Iomuxc { mux: 0xe8, mode: 4, input: None, config: 0x298, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TX_CTL, GPIO4, IO20, Iomuxc { mux: 0xe8, mode: 5, input: None, config: 0x298, sion: true });
+    ::consortium_hal::__pin_for!(crate; ENET2_TX_CTL, LPUART4, DTR_B, Iomuxc { mux: 0xe8, mode: 1, input: None, config: 0x298, sion: false });
+    ::consortium_hal::__pin_for!(crate; ENET2_TX_CTL, SAI2, TX_SYNC, Iomuxc { mux: 0xe8, mode: 2, input: None, config: 0x298, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, FLEXIO1, FLEXIO00, Iomuxc { mux: 0x10, mode: 7, input: Some((0x36c, 0)), config: 0x1c0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, GPIO2, IO00, Iomuxc { mux: 0x10, mode: 0, input: None, config: 0x1c0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, LPI2C3, SDA, Iomuxc { mux: 0x10, mode: 1, input: Some((0x3e4, 0)), config: 0x1c0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, LPI2C5, SDA, Iomuxc { mux: 0x10, mode: 6, input: Some((0x3ec, 0)), config: 0x1c0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, LPSPI6, PCS0, Iomuxc { mux: 0x10, mode: 4, input: None, config: 0x1c0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO00, LPUART5, TX, Iomuxc { mux: 0x10, mode: 5, input: Some((0x434, 1)), config: 0x1c0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, FLEXIO1, FLEXIO01, Iomuxc { mux: 0x14, mode: 7, input: Some((0x370, 0)), config: 0x1c4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, GPIO2, IO01, Iomuxc { mux: 0x14, mode: 0, input: None, config: 0x1c4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, LPI2C3, SCL, Iomuxc { mux: 0x14, mode: 1, input: Some((0x3e0, 0)), config: 0x1c4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, LPI2C5, SCL, Iomuxc { mux: 0x14, mode: 6, input: Some((0x3e8, 0)), config: 0x1c4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, LPSPI6, SIN, Iomuxc { mux: 0x14, mode: 4, input: None, config: 0x1c4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO01, LPUART5, RX, Iomuxc { mux: 0x14, mode: 5, input: Some((0x430, 1)), config: 0x1c4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, FLEXIO1, FLEXIO02, Iomuxc { mux: 0x18, mode: 7, input: Some((0x374, 0)), config: 0x1c8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, GPIO2, IO02, Iomuxc { mux: 0x18, mode: 0, input: None, config: 0x1c8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, LPI2C4, SDA, Iomuxc { mux: 0x18, mode: 1, input: None, config: 0x1c8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, LPI2C6, SDA, Iomuxc { mux: 0x18, mode: 6, input: Some((0x3f4, 0)), config: 0x1c8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, LPSPI6, SOUT, Iomuxc { mux: 0x18, mode: 4, input: None, config: 0x1c8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO02, LPUART5, CTS_B, Iomuxc { mux: 0x18, mode: 5, input: Some((0x42c, 1)), config: 0x1c8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, FLEXIO1, FLEXIO03, Iomuxc { mux: 0x1c, mode: 7, input: Some((0x378, 0)), config: 0x1cc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, GPIO2, IO03, Iomuxc { mux: 0x1c, mode: 0, input: None, config: 0x1cc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, LPI2C4, SCL, Iomuxc { mux: 0x1c, mode: 1, input: None, config: 0x1cc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, LPI2C6, SCL, Iomuxc { mux: 0x1c, mode: 6, input: Some((0x3f0, 0)), config: 0x1cc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, LPSPI6, SCK, Iomuxc { mux: 0x1c, mode: 4, input: None, config: 0x1cc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO03, LPUART5, RTS_B, Iomuxc { mux: 0x1c, mode: 5, input: None, config: 0x1cc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, FLEXIO1, FLEXIO04, Iomuxc { mux: 0x20, mode: 7, input: Some((0x37c, 0)), config: 0x1d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, GPIO2, IO04, Iomuxc { mux: 0x20, mode: 0, input: None, config: 0x1d0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, LPI2C6, SDA, Iomuxc { mux: 0x20, mode: 6, input: Some((0x3f4, 1)), config: 0x1d0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, LPSPI7, PCS0, Iomuxc { mux: 0x20, mode: 4, input: None, config: 0x1d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, LPUART6, TX, Iomuxc { mux: 0x20, mode: 5, input: None, config: 0x1d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, PDM, CLK, Iomuxc { mux: 0x20, mode: 2, input: None, config: 0x1d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO04, TPM3, CH0, Iomuxc { mux: 0x20, mode: 1, input: None, config: 0x1d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, FLEXIO1, FLEXIO05, Iomuxc { mux: 0x24, mode: 7, input: Some((0x380, 0)), config: 0x1d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, GPIO2, IO05, Iomuxc { mux: 0x24, mode: 0, input: None, config: 0x1d4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, LPI2C6, SCL, Iomuxc { mux: 0x24, mode: 6, input: Some((0x3f0, 1)), config: 0x1d4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, LPSPI7, SIN, Iomuxc { mux: 0x24, mode: 4, input: None, config: 0x1d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, LPUART6, RX, Iomuxc { mux: 0x24, mode: 5, input: None, config: 0x1d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, PDM, BIT_STREAM00, Iomuxc { mux: 0x24, mode: 2, input: Some((0x438, 0)), config: 0x1d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO05, TPM4, CH0, Iomuxc { mux: 0x24, mode: 1, input: None, config: 0x1d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, FLEXIO1, FLEXIO06, Iomuxc { mux: 0x28, mode: 7, input: Some((0x384, 0)), config: 0x1d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, GPIO2, IO06, Iomuxc { mux: 0x28, mode: 0, input: None, config: 0x1d8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, LPI2C7, SDA, Iomuxc { mux: 0x28, mode: 6, input: Some((0x3fc, 0)), config: 0x1d8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, LPSPI7, SOUT, Iomuxc { mux: 0x28, mode: 4, input: None, config: 0x1d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, LPUART6, CTS_B, Iomuxc { mux: 0x28, mode: 5, input: None, config: 0x1d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, PDM, BIT_STREAM01, Iomuxc { mux: 0x28, mode: 2, input: Some((0x43c, 0)), config: 0x1d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO06, TPM5, CH0, Iomuxc { mux: 0x28, mode: 1, input: None, config: 0x1d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, FLEXIO1, FLEXIO07, Iomuxc { mux: 0x2c, mode: 7, input: Some((0x388, 0)), config: 0x1dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, GPIO2, IO07, Iomuxc { mux: 0x2c, mode: 0, input: None, config: 0x1dc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, LPI2C7, SCL, Iomuxc { mux: 0x2c, mode: 6, input: Some((0x3f8, 0)), config: 0x1dc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, LPSPI3, PCS1, Iomuxc { mux: 0x2c, mode: 1, input: None, config: 0x1dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, LPSPI7, SCK, Iomuxc { mux: 0x2c, mode: 4, input: None, config: 0x1dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO07, LPUART6, RTS_B, Iomuxc { mux: 0x2c, mode: 5, input: None, config: 0x1dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, FLEXIO1, FLEXIO08, Iomuxc { mux: 0x30, mode: 7, input: Some((0x38c, 0)), config: 0x1e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, GPIO2, IO08, Iomuxc { mux: 0x30, mode: 0, input: None, config: 0x1e0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, LPI2C7, SDA, Iomuxc { mux: 0x30, mode: 6, input: Some((0x3fc, 1)), config: 0x1e0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, LPSPI3, PCS0, Iomuxc { mux: 0x30, mode: 1, input: None, config: 0x1e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, LPUART7, TX, Iomuxc { mux: 0x30, mode: 5, input: None, config: 0x1e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO08, TPM6, CH0, Iomuxc { mux: 0x30, mode: 4, input: None, config: 0x1e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, FLEXIO1, FLEXIO09, Iomuxc { mux: 0x34, mode: 7, input: Some((0x390, 0)), config: 0x1e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, GPIO2, IO09, Iomuxc { mux: 0x34, mode: 0, input: None, config: 0x1e4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, LPI2C7, SCL, Iomuxc { mux: 0x34, mode: 6, input: Some((0x3f8, 1)), config: 0x1e4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, LPSPI3, SIN, Iomuxc { mux: 0x34, mode: 1, input: None, config: 0x1e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, LPUART7, RX, Iomuxc { mux: 0x34, mode: 5, input: None, config: 0x1e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO09, TPM3, EXTCLK, Iomuxc { mux: 0x34, mode: 4, input: None, config: 0x1e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, FLEXIO1, FLEXIO10, Iomuxc { mux: 0x38, mode: 7, input: Some((0x394, 0)), config: 0x1e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, GPIO2, IO10, Iomuxc { mux: 0x38, mode: 0, input: None, config: 0x1e8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, LPI2C8, SDA, Iomuxc { mux: 0x38, mode: 6, input: Some((0x404, 0)), config: 0x1e8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, LPSPI3, SOUT, Iomuxc { mux: 0x38, mode: 1, input: None, config: 0x1e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, LPUART7, CTS_B, Iomuxc { mux: 0x38, mode: 5, input: None, config: 0x1e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO10, TPM4, EXTCLK, Iomuxc { mux: 0x38, mode: 4, input: None, config: 0x1e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, FLEXIO1, FLEXIO11, Iomuxc { mux: 0x3c, mode: 7, input: Some((0x398, 0)), config: 0x1ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, GPIO2, IO11, Iomuxc { mux: 0x3c, mode: 0, input: None, config: 0x1ec, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, LPI2C8, SCL, Iomuxc { mux: 0x3c, mode: 6, input: Some((0x400, 0)), config: 0x1ec, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, LPSPI3, SCK, Iomuxc { mux: 0x3c, mode: 1, input: None, config: 0x1ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, LPUART7, RTS_B, Iomuxc { mux: 0x3c, mode: 5, input: None, config: 0x1ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO11, TPM5, EXTCLK, Iomuxc { mux: 0x3c, mode: 4, input: None, config: 0x1ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, GPIO2, IO12, Iomuxc { mux: 0x40, mode: 0, input: None, config: 0x1f0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, LPI2C8, SDA, Iomuxc { mux: 0x40, mode: 6, input: Some((0x404, 1)), config: 0x1f0, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, LPSPI8, PCS0, Iomuxc { mux: 0x40, mode: 4, input: None, config: 0x1f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, LPUART8, TX, Iomuxc { mux: 0x40, mode: 5, input: None, config: 0x1f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, PDM, BIT_STREAM02, Iomuxc { mux: 0x40, mode: 2, input: Some((0x440, 0)), config: 0x1f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, SAI3, RX_SYNC, Iomuxc { mux: 0x40, mode: 7, input: Some((0x450, 0)), config: 0x1f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO12, TPM3, CH2, Iomuxc { mux: 0x40, mode: 1, input: None, config: 0x1f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, FLEXIO1, FLEXIO13, Iomuxc { mux: 0x44, mode: 7, input: Some((0x39c, 0)), config: 0x1f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, GPIO2, IO13, Iomuxc { mux: 0x44, mode: 0, input: None, config: 0x1f4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, LPI2C8, SCL, Iomuxc { mux: 0x44, mode: 6, input: Some((0x400, 1)), config: 0x1f4, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, LPSPI8, SIN, Iomuxc { mux: 0x44, mode: 4, input: None, config: 0x1f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, LPUART8, RX, Iomuxc { mux: 0x44, mode: 5, input: None, config: 0x1f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, PDM, BIT_STREAM03, Iomuxc { mux: 0x44, mode: 2, input: Some((0x444, 0)), config: 0x1f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO13, TPM4, CH2, Iomuxc { mux: 0x44, mode: 1, input: None, config: 0x1f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, FLEXIO1, FLEXIO14, Iomuxc { mux: 0x48, mode: 7, input: Some((0x3a0, 0)), config: 0x1f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, GPIO2, IO14, Iomuxc { mux: 0x48, mode: 0, input: None, config: 0x1f8, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, LPSPI8, SOUT, Iomuxc { mux: 0x48, mode: 4, input: None, config: 0x1f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, LPUART3, TX, Iomuxc { mux: 0x48, mode: 1, input: Some((0x41c, 0)), config: 0x1f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, LPUART4, TX, Iomuxc { mux: 0x48, mode: 6, input: Some((0x428, 0)), config: 0x1f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO14, LPUART8, CTS_B, Iomuxc { mux: 0x48, mode: 5, input: None, config: 0x1f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, FLEXIO1, FLEXIO15, Iomuxc { mux: 0x4c, mode: 7, input: Some((0x3a4, 0)), config: 0x1fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, GPIO2, IO15, Iomuxc { mux: 0x4c, mode: 0, input: None, config: 0x1fc, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, LPSPI8, SCK, Iomuxc { mux: 0x4c, mode: 4, input: None, config: 0x1fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, LPUART3, RX, Iomuxc { mux: 0x4c, mode: 1, input: Some((0x418, 0)), config: 0x1fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, LPUART4, RX, Iomuxc { mux: 0x4c, mode: 6, input: Some((0x424, 0)), config: 0x1fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO15, LPUART8, RTS_B, Iomuxc { mux: 0x4c, mode: 5, input: None, config: 0x1fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, FLEXIO1, FLEXIO16, Iomuxc { mux: 0x50, mode: 7, input: Some((0x3a8, 0)), config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, GPIO2, IO16, Iomuxc { mux: 0x50, mode: 0, input: None, config: 0x200, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, LPSPI4, PCS2, Iomuxc { mux: 0x50, mode: 5, input: None, config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, LPUART3, CTS_B, Iomuxc { mux: 0x50, mode: 4, input: Some((0x414, 0)), config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, LPUART4, CTS_B, Iomuxc { mux: 0x50, mode: 6, input: Some((0x420, 0)), config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, PDM, BIT_STREAM02, Iomuxc { mux: 0x50, mode: 2, input: Some((0x440, 1)), config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO16, SAI3, TX_BCLK, Iomuxc { mux: 0x50, mode: 1, input: None, config: 0x200, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, FLEXIO1, FLEXIO17, Iomuxc { mux: 0x54, mode: 7, input: Some((0x3ac, 0)), config: 0x204, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, GPIO2, IO17, Iomuxc { mux: 0x54, mode: 0, input: None, config: 0x204, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, LPSPI4, PCS1, Iomuxc { mux: 0x54, mode: 5, input: None, config: 0x204, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, LPUART3, RTS_B, Iomuxc { mux: 0x54, mode: 4, input: None, config: 0x204, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, LPUART4, RTS_B, Iomuxc { mux: 0x54, mode: 6, input: None, config: 0x204, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO17, SAI3, MCLK, Iomuxc { mux: 0x54, mode: 1, input: None, config: 0x204, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, FLEXIO1, FLEXIO18, Iomuxc { mux: 0x58, mode: 7, input: Some((0x3b0, 0)), config: 0x208, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, GPIO2, IO18, Iomuxc { mux: 0x58, mode: 0, input: None, config: 0x208, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, LPSPI4, PCS0, Iomuxc { mux: 0x58, mode: 5, input: None, config: 0x208, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, LPSPI5, PCS0, Iomuxc { mux: 0x58, mode: 4, input: None, config: 0x208, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, SAI3, RX_BCLK, Iomuxc { mux: 0x58, mode: 1, input: Some((0x44c, 0)), config: 0x208, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO18, TPM5, CH2, Iomuxc { mux: 0x58, mode: 6, input: None, config: 0x208, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, GPIO2, IO19, Iomuxc { mux: 0x5c, mode: 0, input: None, config: 0x20c, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, LPSPI4, SIN, Iomuxc { mux: 0x5c, mode: 5, input: None, config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, LPSPI5, SIN, Iomuxc { mux: 0x5c, mode: 4, input: None, config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, PDM, BIT_STREAM03, Iomuxc { mux: 0x5c, mode: 2, input: Some((0x444, 1)), config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, SAI3, RX_SYNC, Iomuxc { mux: 0x5c, mode: 1, input: Some((0x450, 1)), config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, SAI3, TX_DATA00, Iomuxc { mux: 0x5c, mode: 7, input: None, config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO19, TPM6, CH2, Iomuxc { mux: 0x5c, mode: 6, input: None, config: 0x20c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, FLEXIO1, FLEXIO20, Iomuxc { mux: 0x60, mode: 7, input: Some((0x3b4, 0)), config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, GPIO2, IO20, Iomuxc { mux: 0x60, mode: 0, input: None, config: 0x210, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, LPSPI4, SOUT, Iomuxc { mux: 0x60, mode: 5, input: None, config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, LPSPI5, SOUT, Iomuxc { mux: 0x60, mode: 4, input: None, config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, PDM, BIT_STREAM00, Iomuxc { mux: 0x60, mode: 2, input: Some((0x438, 1)), config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, SAI3, RX_DATA00, Iomuxc { mux: 0x60, mode: 1, input: None, config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO20, TPM3, CH1, Iomuxc { mux: 0x60, mode: 6, input: None, config: 0x210, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, GPIO2, IO21, Iomuxc { mux: 0x64, mode: 0, input: None, config: 0x214, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, LPSPI4, SCK, Iomuxc { mux: 0x64, mode: 5, input: None, config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, LPSPI5, SCK, Iomuxc { mux: 0x64, mode: 4, input: None, config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, PDM, CLK, Iomuxc { mux: 0x64, mode: 2, input: None, config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, SAI3, RX_BCLK, Iomuxc { mux: 0x64, mode: 7, input: Some((0x44c, 1)), config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, SAI3, TX_DATA00, Iomuxc { mux: 0x64, mode: 1, input: None, config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO21, TPM4, CH1, Iomuxc { mux: 0x64, mode: 6, input: None, config: 0x214, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, FLEXIO1, FLEXIO22, Iomuxc { mux: 0x68, mode: 7, input: Some((0x3b8, 0)), config: 0x218, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, GPIO2, IO22, Iomuxc { mux: 0x68, mode: 0, input: None, config: 0x218, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, LPI2C5, SDA, Iomuxc { mux: 0x68, mode: 6, input: Some((0x3ec, 1)), config: 0x218, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, SPDIF, IN, Iomuxc { mux: 0x68, mode: 2, input: Some((0x454, 0)), config: 0x218, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, TPM5, CH1, Iomuxc { mux: 0x68, mode: 4, input: None, config: 0x218, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, TPM6, EXTCLK, Iomuxc { mux: 0x68, mode: 5, input: None, config: 0x218, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO22, USDHC3, CLK, Iomuxc { mux: 0x68, mode: 1, input: Some((0x458, 0)), config: 0x218, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, FLEXIO1, FLEXIO23, Iomuxc { mux: 0x6c, mode: 7, input: Some((0x3bc, 0)), config: 0x21c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, GPIO2, IO23, Iomuxc { mux: 0x6c, mode: 0, input: None, config: 0x21c, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, LPI2C5, SCL, Iomuxc { mux: 0x6c, mode: 6, input: Some((0x3e8, 1)), config: 0x21c, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, SPDIF, OUT, Iomuxc { mux: 0x6c, mode: 2, input: None, config: 0x21c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, TPM6, CH1, Iomuxc { mux: 0x6c, mode: 4, input: None, config: 0x21c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO23, USDHC3, CMD, Iomuxc { mux: 0x6c, mode: 1, input: Some((0x45c, 0)), config: 0x21c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO24, FLEXIO1, FLEXIO24, Iomuxc { mux: 0x70, mode: 7, input: Some((0x3c0, 0)), config: 0x220, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO24, GPIO2, IO24, Iomuxc { mux: 0x70, mode: 0, input: None, config: 0x220, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO24, LPSPI6, PCS1, Iomuxc { mux: 0x70, mode: 6, input: None, config: 0x220, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO24, TPM3, CH3, Iomuxc { mux: 0x70, mode: 4, input: None, config: 0x220, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO24, USDHC3, DATA0, Iomuxc { mux: 0x70, mode: 1, input: Some((0x460, 0)), config: 0x220, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, CAN2, TX, Iomuxc { mux: 0x74, mode: 2, input: None, config: 0x224, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, FLEXIO1, FLEXIO25, Iomuxc { mux: 0x74, mode: 7, input: Some((0x3c4, 0)), config: 0x224, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, GPIO2, IO25, Iomuxc { mux: 0x74, mode: 0, input: None, config: 0x224, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, LPSPI7, PCS1, Iomuxc { mux: 0x74, mode: 6, input: None, config: 0x224, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, TPM4, CH3, Iomuxc { mux: 0x74, mode: 4, input: None, config: 0x224, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO25, USDHC3, DATA1, Iomuxc { mux: 0x74, mode: 1, input: Some((0x464, 0)), config: 0x224, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, GPIO2, IO26, Iomuxc { mux: 0x78, mode: 0, input: None, config: 0x228, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, LPSPI8, PCS1, Iomuxc { mux: 0x78, mode: 6, input: None, config: 0x228, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, PDM, BIT_STREAM01, Iomuxc { mux: 0x78, mode: 2, input: Some((0x43c, 1)), config: 0x228, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, SAI3, TX_SYNC, Iomuxc { mux: 0x78, mode: 7, input: None, config: 0x228, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, TPM5, CH3, Iomuxc { mux: 0x78, mode: 4, input: None, config: 0x228, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO26, USDHC3, DATA2, Iomuxc { mux: 0x78, mode: 1, input: Some((0x468, 0)), config: 0x228, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, CAN2, RX, Iomuxc { mux: 0x7c, mode: 2, input: Some((0x364, 1)), config: 0x22c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, FLEXIO1, FLEXIO27, Iomuxc { mux: 0x7c, mode: 7, input: Some((0x3c8, 0)), config: 0x22c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, GPIO2, IO27, Iomuxc { mux: 0x7c, mode: 0, input: None, config: 0x22c, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, LPSPI5, PCS1, Iomuxc { mux: 0x7c, mode: 6, input: None, config: 0x22c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, TPM6, CH3, Iomuxc { mux: 0x7c, mode: 4, input: None, config: 0x22c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO27, USDHC3, DATA3, Iomuxc { mux: 0x7c, mode: 1, input: Some((0x46c, 0)), config: 0x22c, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO28, FLEXIO1, FLEXIO28, Iomuxc { mux: 0x80, mode: 7, input: None, config: 0x230, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO28, GPIO2, IO28, Iomuxc { mux: 0x80, mode: 0, input: None, config: 0x230, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO28, LPI2C3, SDA, Iomuxc { mux: 0x80, mode: 1, input: Some((0x3e4, 1)), config: 0x230, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO29, FLEXIO1, FLEXIO29, Iomuxc { mux: 0x84, mode: 7, input: None, config: 0x234, sion: false });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO29, GPIO2, IO29, Iomuxc { mux: 0x84, mode: 0, input: None, config: 0x234, sion: true });
+    ::consortium_hal::__pin_for!(crate; GPIO_IO29, LPI2C3, SCL, Iomuxc { mux: 0x84, mode: 1, input: Some((0x3e0, 1)), config: 0x234, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SCL, GPIO1, IO00, Iomuxc { mux: 0x170, mode: 5, input: None, config: 0x320, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SCL, I3C1, SCL, Iomuxc { mux: 0x170, mode: 1, input: None, config: 0x320, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SCL, LPI2C1, SCL, Iomuxc { mux: 0x170, mode: 0, input: None, config: 0x320, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SCL, LPUART1, DCD_B, Iomuxc { mux: 0x170, mode: 2, input: None, config: 0x320, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C1_SCL, TPM2, CH0, Iomuxc { mux: 0x170, mode: 3, input: None, config: 0x320, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C1_SDA, GPIO1, IO01, Iomuxc { mux: 0x174, mode: 5, input: None, config: 0x324, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SDA, I3C1, SDA, Iomuxc { mux: 0x174, mode: 1, input: None, config: 0x324, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SDA, LPI2C1, SDA, Iomuxc { mux: 0x174, mode: 0, input: None, config: 0x324, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C1_SDA, LPUART1, RIN_B, Iomuxc { mux: 0x174, mode: 2, input: None, config: 0x324, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C1_SDA, TPM2, CH1, Iomuxc { mux: 0x174, mode: 3, input: None, config: 0x324, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, GPIO1, IO02, Iomuxc { mux: 0x178, mode: 5, input: None, config: 0x328, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, I3C1, PUR, Iomuxc { mux: 0x178, mode: 1, input: None, config: 0x328, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, I3C1, PUR_B, Iomuxc { mux: 0x178, mode: 6, input: None, config: 0x328, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, LPI2C2, SCL, Iomuxc { mux: 0x178, mode: 0, input: None, config: 0x328, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, LPUART2, DCD_B, Iomuxc { mux: 0x178, mode: 2, input: None, config: 0x328, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, SAI1, RX_SYNC, Iomuxc { mux: 0x178, mode: 4, input: None, config: 0x328, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SCL, TPM2, CH2, Iomuxc { mux: 0x178, mode: 3, input: None, config: 0x328, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SDA, GPIO1, IO03, Iomuxc { mux: 0x17c, mode: 5, input: None, config: 0x32c, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SDA, LPI2C2, SDA, Iomuxc { mux: 0x17c, mode: 0, input: None, config: 0x32c, sion: true });
+    ::consortium_hal::__pin_for!(crate; I2C2_SDA, LPUART2, RIN_B, Iomuxc { mux: 0x17c, mode: 2, input: None, config: 0x32c, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SDA, SAI1, RX_BCLK, Iomuxc { mux: 0x17c, mode: 4, input: None, config: 0x32c, sion: false });
+    ::consortium_hal::__pin_for!(crate; I2C2_SDA, TPM2, CH3, Iomuxc { mux: 0x17c, mode: 3, input: None, config: 0x32c, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, CAN1, RX, Iomuxc { mux: 0x194, mode: 6, input: Some((0x360, 0)), config: 0x344, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, GPIO1, IO09, Iomuxc { mux: 0x194, mode: 5, input: None, config: 0x344, sion: true });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, LPSPI1, PCS1, Iomuxc { mux: 0x194, mode: 2, input: None, config: 0x344, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, LPTMR1, ALT2, Iomuxc { mux: 0x194, mode: 4, input: None, config: 0x344, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, PDM, BIT_STREAM00, Iomuxc { mux: 0x194, mode: 0, input: Some((0x438, 2)), config: 0x344, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM0, TPM1, EXTCLK, Iomuxc { mux: 0x194, mode: 3, input: None, config: 0x344, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM1, GPIO1, IO10, Iomuxc { mux: 0x198, mode: 5, input: None, config: 0x348, sion: true });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM1, LPSPI2, PCS1, Iomuxc { mux: 0x198, mode: 2, input: None, config: 0x348, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM1, LPTMR1, ALT3, Iomuxc { mux: 0x198, mode: 4, input: None, config: 0x348, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM1, PDM, BIT_STREAM01, Iomuxc { mux: 0x198, mode: 0, input: Some((0x43c, 2)), config: 0x348, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_BIT_STREAM1, TPM2, EXTCLK, Iomuxc { mux: 0x198, mode: 3, input: None, config: 0x348, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_CLK, CAN1, TX, Iomuxc { mux: 0x190, mode: 6, input: None, config: 0x340, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_CLK, GPIO1, IO08, Iomuxc { mux: 0x190, mode: 5, input: None, config: 0x340, sion: true });
+    ::consortium_hal::__pin_for!(crate; PDM_CLK, LPTMR1, ALT1, Iomuxc { mux: 0x190, mode: 4, input: None, config: 0x340, sion: false });
+    ::consortium_hal::__pin_for!(crate; PDM_CLK, PDM, CLK, Iomuxc { mux: 0x190, mode: 0, input: None, config: 0x340, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_RXD0, GPIO1, IO14, Iomuxc { mux: 0x1a8, mode: 5, input: None, config: 0x358, sion: true });
+    ::consortium_hal::__pin_for!(crate; SAI1_RXD0, LPSPI1, SOUT, Iomuxc { mux: 0x1a8, mode: 2, input: None, config: 0x358, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_RXD0, LPUART2, DSR_B, Iomuxc { mux: 0x1a8, mode: 3, input: None, config: 0x358, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_RXD0, SAI1, MCLK, Iomuxc { mux: 0x1a8, mode: 1, input: Some((0x448, 1)), config: 0x358, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_RXD0, SAI1, RX_DATA00, Iomuxc { mux: 0x1a8, mode: 0, input: None, config: 0x358, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, CAN1, RX, Iomuxc { mux: 0x1a0, mode: 4, input: Some((0x360, 1)), config: 0x350, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, GPIO1, IO12, Iomuxc { mux: 0x1a0, mode: 5, input: None, config: 0x350, sion: true });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, LPSPI1, SIN, Iomuxc { mux: 0x1a0, mode: 2, input: None, config: 0x350, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, LPUART1, DSR_B, Iomuxc { mux: 0x1a0, mode: 3, input: None, config: 0x350, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, LPUART2, CTS_B, Iomuxc { mux: 0x1a0, mode: 1, input: None, config: 0x350, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXC, SAI1, TX_BCLK, Iomuxc { mux: 0x1a0, mode: 0, input: None, config: 0x350, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, CAN1, TX, Iomuxc { mux: 0x1a4, mode: 4, input: None, config: 0x354, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, GPIO1, IO13, Iomuxc { mux: 0x1a4, mode: 5, input: None, config: 0x354, sion: true });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, LPSPI1, SCK, Iomuxc { mux: 0x1a4, mode: 2, input: None, config: 0x354, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, LPUART1, DTR_B, Iomuxc { mux: 0x1a4, mode: 3, input: None, config: 0x354, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, LPUART2, RTS_B, Iomuxc { mux: 0x1a4, mode: 1, input: None, config: 0x354, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXD0, SAI1, TX_DATA00, Iomuxc { mux: 0x1a4, mode: 0, input: None, config: 0x354, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXFS, GPIO1, IO11, Iomuxc { mux: 0x19c, mode: 5, input: None, config: 0x34c, sion: true });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXFS, LPSPI1, PCS0, Iomuxc { mux: 0x19c, mode: 2, input: None, config: 0x34c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXFS, LPUART2, DTR_B, Iomuxc { mux: 0x19c, mode: 3, input: None, config: 0x34c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXFS, SAI1, TX_DATA01, Iomuxc { mux: 0x19c, mode: 1, input: None, config: 0x34c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SAI1_TXFS, SAI1, TX_SYNC, Iomuxc { mux: 0x19c, mode: 0, input: None, config: 0x34c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_CLK, FLEXIO1, FLEXIO08, Iomuxc { mux: 0x108, mode: 4, input: Some((0x38c, 1)), config: 0x2b8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_CLK, GPIO3, IO08, Iomuxc { mux: 0x108, mode: 5, input: None, config: 0x2b8, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_CLK, USDHC1, CLK, Iomuxc { mux: 0x108, mode: 0, input: None, config: 0x2b8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_CMD, FLEXIO1, FLEXIO09, Iomuxc { mux: 0x10c, mode: 4, input: Some((0x390, 1)), config: 0x2bc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_CMD, GPIO3, IO09, Iomuxc { mux: 0x10c, mode: 5, input: None, config: 0x2bc, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_CMD, USDHC1, CMD, Iomuxc { mux: 0x10c, mode: 0, input: None, config: 0x2bc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA0, FLEXIO1, FLEXIO10, Iomuxc { mux: 0x110, mode: 4, input: Some((0x394, 1)), config: 0x2c0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA0, GPIO3, IO10, Iomuxc { mux: 0x110, mode: 5, input: None, config: 0x2c0, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA0, USDHC1, DATA0, Iomuxc { mux: 0x110, mode: 0, input: None, config: 0x2c0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA1, FLEXIO1, FLEXIO11, Iomuxc { mux: 0x114, mode: 4, input: Some((0x398, 1)), config: 0x2c4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA1, GPIO3, IO11, Iomuxc { mux: 0x114, mode: 5, input: None, config: 0x2c4, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA1, USDHC1, DATA1, Iomuxc { mux: 0x114, mode: 0, input: None, config: 0x2c4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA2, FLEXIO1, FLEXIO12, Iomuxc { mux: 0x118, mode: 4, input: None, config: 0x2c8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA2, GPIO3, IO12, Iomuxc { mux: 0x118, mode: 5, input: None, config: 0x2c8, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA2, USDHC1, DATA2, Iomuxc { mux: 0x118, mode: 0, input: None, config: 0x2c8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA3, FLEXIO1, FLEXIO13, Iomuxc { mux: 0x11c, mode: 4, input: Some((0x39c, 1)), config: 0x2cc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA3, GPIO3, IO13, Iomuxc { mux: 0x11c, mode: 5, input: None, config: 0x2cc, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA3, USDHC1, DATA3, Iomuxc { mux: 0x11c, mode: 0, input: None, config: 0x2cc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA4, FLEXIO1, FLEXIO14, Iomuxc { mux: 0x120, mode: 4, input: Some((0x3a0, 1)), config: 0x2d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA4, GPIO3, IO14, Iomuxc { mux: 0x120, mode: 5, input: None, config: 0x2d0, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA4, USDHC1, DATA4, Iomuxc { mux: 0x120, mode: 0, input: None, config: 0x2d0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA5, FLEXIO1, FLEXIO15, Iomuxc { mux: 0x124, mode: 4, input: Some((0x3a4, 1)), config: 0x2d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA5, GPIO3, IO15, Iomuxc { mux: 0x124, mode: 5, input: None, config: 0x2d4, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA5, USDHC1, DATA5, Iomuxc { mux: 0x124, mode: 0, input: None, config: 0x2d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA5, USDHC1, RESET_B, Iomuxc { mux: 0x124, mode: 2, input: None, config: 0x2d4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA6, FLEXIO1, FLEXIO16, Iomuxc { mux: 0x128, mode: 4, input: Some((0x3a8, 1)), config: 0x2d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA6, GPIO3, IO16, Iomuxc { mux: 0x128, mode: 5, input: None, config: 0x2d8, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA6, USDHC1, CD_B, Iomuxc { mux: 0x128, mode: 2, input: None, config: 0x2d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA6, USDHC1, DATA6, Iomuxc { mux: 0x128, mode: 0, input: None, config: 0x2d8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA7, FLEXIO1, FLEXIO17, Iomuxc { mux: 0x12c, mode: 4, input: Some((0x3ac, 1)), config: 0x2dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA7, GPIO3, IO17, Iomuxc { mux: 0x12c, mode: 5, input: None, config: 0x2dc, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA7, USDHC1, DATA7, Iomuxc { mux: 0x12c, mode: 0, input: None, config: 0x2dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_DATA7, USDHC1, WP, Iomuxc { mux: 0x12c, mode: 2, input: None, config: 0x2dc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_STROBE, FLEXIO1, FLEXIO18, Iomuxc { mux: 0x130, mode: 4, input: Some((0x3b0, 1)), config: 0x2e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD1_STROBE, GPIO3, IO18, Iomuxc { mux: 0x130, mode: 5, input: None, config: 0x2e0, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD1_STROBE, USDHC1, STROBE, Iomuxc { mux: 0x130, mode: 0, input: None, config: 0x2e0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CD_B, ENET_QOS, _1588_EVENT0_IN, Iomuxc { mux: 0x150, mode: 1, input: None, config: 0x300, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CD_B, FLEXIO1, FLEXIO00, Iomuxc { mux: 0x150, mode: 4, input: Some((0x36c, 1)), config: 0x300, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CD_B, GPIO3, IO00, Iomuxc { mux: 0x150, mode: 5, input: None, config: 0x300, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CD_B, I3C2, SCL, Iomuxc { mux: 0x150, mode: 2, input: Some((0x3cc, 1)), config: 0x300, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CD_B, USDHC2, CD_B, Iomuxc { mux: 0x150, mode: 0, input: None, config: 0x300, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CLK, ENET_QOS, _1588_EVENT0_OUT, Iomuxc { mux: 0x154, mode: 1, input: None, config: 0x304, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CLK, FLEXIO1, FLEXIO01, Iomuxc { mux: 0x154, mode: 4, input: Some((0x370, 1)), config: 0x304, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CLK, GPIO3, IO01, Iomuxc { mux: 0x154, mode: 5, input: None, config: 0x304, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CLK, I3C2, SDA, Iomuxc { mux: 0x154, mode: 2, input: Some((0x3d0, 1)), config: 0x304, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CLK, USDHC2, CLK, Iomuxc { mux: 0x154, mode: 0, input: None, config: 0x304, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CMD, FLEXIO1, FLEXIO02, Iomuxc { mux: 0x158, mode: 4, input: Some((0x374, 1)), config: 0x308, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_CMD, GPIO3, IO02, Iomuxc { mux: 0x158, mode: 5, input: None, config: 0x308, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CMD, I3C2, PUR, Iomuxc { mux: 0x158, mode: 2, input: None, config: 0x308, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CMD, I3C2, PUR_B, Iomuxc { mux: 0x158, mode: 3, input: None, config: 0x308, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_CMD, USDHC2, CMD, Iomuxc { mux: 0x158, mode: 0, input: None, config: 0x308, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA0, CAN2, TX, Iomuxc { mux: 0x15c, mode: 2, input: None, config: 0x30c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA0, FLEXIO1, FLEXIO03, Iomuxc { mux: 0x15c, mode: 4, input: Some((0x378, 1)), config: 0x30c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA0, GPIO3, IO03, Iomuxc { mux: 0x15c, mode: 5, input: None, config: 0x30c, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA0, USDHC2, DATA0, Iomuxc { mux: 0x15c, mode: 0, input: None, config: 0x30c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA1, CAN2, RX, Iomuxc { mux: 0x160, mode: 2, input: Some((0x364, 3)), config: 0x310, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA1, FLEXIO1, FLEXIO04, Iomuxc { mux: 0x160, mode: 4, input: Some((0x37c, 1)), config: 0x310, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA1, GPIO3, IO04, Iomuxc { mux: 0x160, mode: 5, input: None, config: 0x310, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA1, USDHC2, DATA1, Iomuxc { mux: 0x160, mode: 0, input: None, config: 0x310, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA2, FLEXIO1, FLEXIO05, Iomuxc { mux: 0x164, mode: 4, input: Some((0x380, 1)), config: 0x314, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA2, GPIO3, IO05, Iomuxc { mux: 0x164, mode: 5, input: None, config: 0x314, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA2, USDHC2, DATA2, Iomuxc { mux: 0x164, mode: 0, input: None, config: 0x314, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA3, FLEXIO1, FLEXIO06, Iomuxc { mux: 0x168, mode: 4, input: Some((0x384, 1)), config: 0x318, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA3, GPIO3, IO06, Iomuxc { mux: 0x168, mode: 5, input: None, config: 0x318, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA3, LPTMR2, ALT1, Iomuxc { mux: 0x168, mode: 1, input: Some((0x408, 1)), config: 0x318, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_DATA3, USDHC2, DATA3, Iomuxc { mux: 0x168, mode: 0, input: None, config: 0x318, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_RESET_B, FLEXIO1, FLEXIO07, Iomuxc { mux: 0x16c, mode: 4, input: Some((0x388, 1)), config: 0x31c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_RESET_B, GPIO3, IO07, Iomuxc { mux: 0x16c, mode: 5, input: None, config: 0x31c, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_RESET_B, LPTMR2, ALT2, Iomuxc { mux: 0x16c, mode: 1, input: Some((0x40c, 1)), config: 0x31c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_RESET_B, USDHC2, RESET_B, Iomuxc { mux: 0x16c, mode: 0, input: None, config: 0x31c, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_VSELECT, FLEXIO1, FLEXIO19, Iomuxc { mux: 0x134, mode: 4, input: None, config: 0x2e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_VSELECT, GPIO3, IO19, Iomuxc { mux: 0x134, mode: 5, input: None, config: 0x2e4, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD2_VSELECT, LPTMR2, ALT3, Iomuxc { mux: 0x134, mode: 2, input: Some((0x410, 1)), config: 0x2e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_VSELECT, USDHC2, VSELECT, Iomuxc { mux: 0x134, mode: 0, input: None, config: 0x2e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD2_VSELECT, USDHC2, WP, Iomuxc { mux: 0x134, mode: 1, input: None, config: 0x2e4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_CLK, FLEXIO1, FLEXIO20, Iomuxc { mux: 0x138, mode: 4, input: Some((0x3b4, 1)), config: 0x2e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_CLK, GPIO3, IO20, Iomuxc { mux: 0x138, mode: 5, input: None, config: 0x2e8, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_CLK, USDHC3, CLK, Iomuxc { mux: 0x138, mode: 0, input: Some((0x458, 1)), config: 0x2e8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_CMD, FLEXIO1, FLEXIO21, Iomuxc { mux: 0x13c, mode: 4, input: None, config: 0x2ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_CMD, GPIO3, IO21, Iomuxc { mux: 0x13c, mode: 5, input: None, config: 0x2ec, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_CMD, USDHC3, CMD, Iomuxc { mux: 0x13c, mode: 0, input: Some((0x45c, 1)), config: 0x2ec, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA0, FLEXIO1, FLEXIO22, Iomuxc { mux: 0x140, mode: 4, input: Some((0x3b8, 1)), config: 0x2f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA0, GPIO3, IO22, Iomuxc { mux: 0x140, mode: 5, input: None, config: 0x2f0, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA0, USDHC3, DATA0, Iomuxc { mux: 0x140, mode: 0, input: Some((0x460, 1)), config: 0x2f0, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA1, FLEXIO1, FLEXIO23, Iomuxc { mux: 0x144, mode: 4, input: Some((0x3bc, 1)), config: 0x2f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA1, GPIO3, IO23, Iomuxc { mux: 0x144, mode: 5, input: None, config: 0x2f4, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA1, USDHC3, DATA1, Iomuxc { mux: 0x144, mode: 0, input: Some((0x464, 1)), config: 0x2f4, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA2, FLEXIO1, FLEXIO24, Iomuxc { mux: 0x148, mode: 4, input: Some((0x3c0, 1)), config: 0x2f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA2, GPIO3, IO24, Iomuxc { mux: 0x148, mode: 5, input: None, config: 0x2f8, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA2, USDHC3, DATA2, Iomuxc { mux: 0x148, mode: 0, input: Some((0x468, 1)), config: 0x2f8, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA3, FLEXIO1, FLEXIO25, Iomuxc { mux: 0x14c, mode: 4, input: Some((0x3c4, 1)), config: 0x2fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA3, GPIO3, IO25, Iomuxc { mux: 0x14c, mode: 5, input: None, config: 0x2fc, sion: true });
+    ::consortium_hal::__pin_for!(crate; SD3_DATA3, USDHC3, DATA3, Iomuxc { mux: 0x14c, mode: 0, input: Some((0x46c, 1)), config: 0x2fc, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_RXD, GPIO1, IO04, Iomuxc { mux: 0x180, mode: 5, input: None, config: 0x330, sion: true });
+    ::consortium_hal::__pin_for!(crate; UART1_RXD, LPSPI2, SIN, Iomuxc { mux: 0x180, mode: 2, input: None, config: 0x330, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_RXD, LPUART1, RX, Iomuxc { mux: 0x180, mode: 0, input: None, config: 0x330, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_RXD, TPM1, CH0, Iomuxc { mux: 0x180, mode: 3, input: None, config: 0x330, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_TXD, GPIO1, IO05, Iomuxc { mux: 0x184, mode: 5, input: None, config: 0x334, sion: true });
+    ::consortium_hal::__pin_for!(crate; UART1_TXD, LPSPI2, PCS0, Iomuxc { mux: 0x184, mode: 2, input: None, config: 0x334, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_TXD, LPUART1, TX, Iomuxc { mux: 0x184, mode: 0, input: None, config: 0x334, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART1_TXD, TPM1, CH1, Iomuxc { mux: 0x184, mode: 3, input: None, config: 0x334, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, GPIO1, IO06, Iomuxc { mux: 0x188, mode: 5, input: None, config: 0x338, sion: true });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, LPSPI2, SOUT, Iomuxc { mux: 0x188, mode: 2, input: None, config: 0x338, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, LPUART1, CTS_B, Iomuxc { mux: 0x188, mode: 1, input: None, config: 0x338, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, LPUART2, RX, Iomuxc { mux: 0x188, mode: 0, input: None, config: 0x338, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, SAI1, MCLK, Iomuxc { mux: 0x188, mode: 4, input: Some((0x448, 0)), config: 0x338, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_RXD, TPM1, CH2, Iomuxc { mux: 0x188, mode: 3, input: None, config: 0x338, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_TXD, GPIO1, IO07, Iomuxc { mux: 0x18c, mode: 5, input: None, config: 0x33c, sion: true });
+    ::consortium_hal::__pin_for!(crate; UART2_TXD, LPSPI2, SCK, Iomuxc { mux: 0x18c, mode: 2, input: None, config: 0x33c, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_TXD, LPUART1, RTS_B, Iomuxc { mux: 0x18c, mode: 1, input: None, config: 0x33c, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_TXD, LPUART2, TX, Iomuxc { mux: 0x18c, mode: 0, input: None, config: 0x33c, sion: false });
+    ::consortium_hal::__pin_for!(crate; UART2_TXD, TPM1, CH3, Iomuxc { mux: 0x18c, mode: 3, input: None, config: 0x33c, sion: false });
+    ::consortium_hal::__pin_for!(crate; WDOG_ANY, GPIO1, IO15, Iomuxc { mux: 0x1ac, mode: 5, input: None, config: 0x35c, sion: true });
+    ::consortium_hal::__pin_for!(crate; WDOG_ANY, WDOG1, WDOG_ANY, Iomuxc { mux: 0x1ac, mode: 0, input: None, config: 0x35c, sion: false });
+    crate::gpio::impl_gpio_pin!(CCM_CLKO1, GPIO3, 26, IO26);
+    crate::gpio::impl_gpio_pin!(CCM_CLKO2, GPIO3, 27, IO27);
+    crate::gpio::impl_gpio_pin!(CCM_CLKO3, GPIO4, 28, IO28);
+    crate::gpio::impl_gpio_pin!(CCM_CLKO4, GPIO4, 29, IO29);
+    crate::gpio::impl_gpio_pin!(DAP_TCLK_SWCLK, GPIO3, 30, IO30);
+    crate::gpio::impl_gpio_pin!(DAP_TDI, GPIO3, 28, IO28);
+    crate::gpio::impl_gpio_pin!(DAP_TDO_TRACESWO, GPIO3, 31, IO31);
+    crate::gpio::impl_gpio_pin!(DAP_TMS_SWDIO, GPIO3, 29, IO29);
+    crate::gpio::impl_gpio_pin!(ENET1_MDC, GPIO4, 0, IO00);
+    crate::gpio::impl_gpio_pin!(ENET1_MDIO, GPIO4, 1, IO01);
+    crate::gpio::impl_gpio_pin!(ENET1_RD0, GPIO4, 10, IO10);
+    crate::gpio::impl_gpio_pin!(ENET1_RD1, GPIO4, 11, IO11);
+    crate::gpio::impl_gpio_pin!(ENET1_RD2, GPIO4, 12, IO12);
+    crate::gpio::impl_gpio_pin!(ENET1_RD3, GPIO4, 13, IO13);
+    crate::gpio::impl_gpio_pin!(ENET1_RXC, GPIO4, 9, IO09);
+    crate::gpio::impl_gpio_pin!(ENET1_RX_CTL, GPIO4, 8, IO08);
+    crate::gpio::impl_gpio_pin!(ENET1_TD0, GPIO4, 5, IO05);
+    crate::gpio::impl_gpio_pin!(ENET1_TD1, GPIO4, 4, IO04);
+    crate::gpio::impl_gpio_pin!(ENET1_TD2, GPIO4, 3, IO03);
+    crate::gpio::impl_gpio_pin!(ENET1_TD3, GPIO4, 2, IO02);
+    crate::gpio::impl_gpio_pin!(ENET1_TXC, GPIO4, 7, IO07);
+    crate::gpio::impl_gpio_pin!(ENET1_TX_CTL, GPIO4, 6, IO06);
+    crate::gpio::impl_gpio_pin!(ENET2_MDC, GPIO4, 14, IO14);
+    crate::gpio::impl_gpio_pin!(ENET2_MDIO, GPIO4, 15, IO15);
+    crate::gpio::impl_gpio_pin!(ENET2_RD0, GPIO4, 24, IO24);
+    crate::gpio::impl_gpio_pin!(ENET2_RD1, GPIO4, 25, IO25);
+    crate::gpio::impl_gpio_pin!(ENET2_RD2, GPIO4, 26, IO26);
+    crate::gpio::impl_gpio_pin!(ENET2_RD3, GPIO4, 27, IO27);
+    crate::gpio::impl_gpio_pin!(ENET2_RXC, GPIO4, 23, IO23);
+    crate::gpio::impl_gpio_pin!(ENET2_RX_CTL, GPIO4, 22, IO22);
+    crate::gpio::impl_gpio_pin!(ENET2_TD0, GPIO4, 19, IO19);
+    crate::gpio::impl_gpio_pin!(ENET2_TD1, GPIO4, 18, IO18);
+    crate::gpio::impl_gpio_pin!(ENET2_TD2, GPIO4, 17, IO17);
+    crate::gpio::impl_gpio_pin!(ENET2_TD3, GPIO4, 16, IO16);
+    crate::gpio::impl_gpio_pin!(ENET2_TXC, GPIO4, 21, IO21);
+    crate::gpio::impl_gpio_pin!(ENET2_TX_CTL, GPIO4, 20, IO20);
+    crate::gpio::impl_gpio_pin!(GPIO_IO00, GPIO2, 0, IO00);
+    crate::gpio::impl_gpio_pin!(GPIO_IO01, GPIO2, 1, IO01);
+    crate::gpio::impl_gpio_pin!(GPIO_IO02, GPIO2, 2, IO02);
+    crate::gpio::impl_gpio_pin!(GPIO_IO03, GPIO2, 3, IO03);
+    crate::gpio::impl_gpio_pin!(GPIO_IO04, GPIO2, 4, IO04);
+    crate::gpio::impl_gpio_pin!(GPIO_IO05, GPIO2, 5, IO05);
+    crate::gpio::impl_gpio_pin!(GPIO_IO06, GPIO2, 6, IO06);
+    crate::gpio::impl_gpio_pin!(GPIO_IO07, GPIO2, 7, IO07);
+    crate::gpio::impl_gpio_pin!(GPIO_IO08, GPIO2, 8, IO08);
+    crate::gpio::impl_gpio_pin!(GPIO_IO09, GPIO2, 9, IO09);
+    crate::gpio::impl_gpio_pin!(GPIO_IO10, GPIO2, 10, IO10);
+    crate::gpio::impl_gpio_pin!(GPIO_IO11, GPIO2, 11, IO11);
+    crate::gpio::impl_gpio_pin!(GPIO_IO12, GPIO2, 12, IO12);
+    crate::gpio::impl_gpio_pin!(GPIO_IO13, GPIO2, 13, IO13);
+    crate::gpio::impl_gpio_pin!(GPIO_IO14, GPIO2, 14, IO14);
+    crate::gpio::impl_gpio_pin!(GPIO_IO15, GPIO2, 15, IO15);
+    crate::gpio::impl_gpio_pin!(GPIO_IO16, GPIO2, 16, IO16);
+    crate::gpio::impl_gpio_pin!(GPIO_IO17, GPIO2, 17, IO17);
+    crate::gpio::impl_gpio_pin!(GPIO_IO18, GPIO2, 18, IO18);
+    crate::gpio::impl_gpio_pin!(GPIO_IO19, GPIO2, 19, IO19);
+    crate::gpio::impl_gpio_pin!(GPIO_IO20, GPIO2, 20, IO20);
+    crate::gpio::impl_gpio_pin!(GPIO_IO21, GPIO2, 21, IO21);
+    crate::gpio::impl_gpio_pin!(GPIO_IO22, GPIO2, 22, IO22);
+    crate::gpio::impl_gpio_pin!(GPIO_IO23, GPIO2, 23, IO23);
+    crate::gpio::impl_gpio_pin!(GPIO_IO24, GPIO2, 24, IO24);
+    crate::gpio::impl_gpio_pin!(GPIO_IO25, GPIO2, 25, IO25);
+    crate::gpio::impl_gpio_pin!(GPIO_IO26, GPIO2, 26, IO26);
+    crate::gpio::impl_gpio_pin!(GPIO_IO27, GPIO2, 27, IO27);
+    crate::gpio::impl_gpio_pin!(GPIO_IO28, GPIO2, 28, IO28);
+    crate::gpio::impl_gpio_pin!(GPIO_IO29, GPIO2, 29, IO29);
+    crate::gpio::impl_gpio_pin!(I2C1_SCL, GPIO1, 0, IO00);
+    crate::gpio::impl_gpio_pin!(I2C1_SDA, GPIO1, 1, IO01);
+    crate::gpio::impl_gpio_pin!(I2C2_SCL, GPIO1, 2, IO02);
+    crate::gpio::impl_gpio_pin!(I2C2_SDA, GPIO1, 3, IO03);
+    crate::gpio::impl_gpio_pin!(PDM_BIT_STREAM0, GPIO1, 9, IO09);
+    crate::gpio::impl_gpio_pin!(PDM_BIT_STREAM1, GPIO1, 10, IO10);
+    crate::gpio::impl_gpio_pin!(PDM_CLK, GPIO1, 8, IO08);
+    crate::gpio::impl_gpio_pin!(SAI1_RXD0, GPIO1, 14, IO14);
+    crate::gpio::impl_gpio_pin!(SAI1_TXC, GPIO1, 12, IO12);
+    crate::gpio::impl_gpio_pin!(SAI1_TXD0, GPIO1, 13, IO13);
+    crate::gpio::impl_gpio_pin!(SAI1_TXFS, GPIO1, 11, IO11);
+    crate::gpio::impl_gpio_pin!(SD1_CLK, GPIO3, 8, IO08);
+    crate::gpio::impl_gpio_pin!(SD1_CMD, GPIO3, 9, IO09);
+    crate::gpio::impl_gpio_pin!(SD1_DATA0, GPIO3, 10, IO10);
+    crate::gpio::impl_gpio_pin!(SD1_DATA1, GPIO3, 11, IO11);
+    crate::gpio::impl_gpio_pin!(SD1_DATA2, GPIO3, 12, IO12);
+    crate::gpio::impl_gpio_pin!(SD1_DATA3, GPIO3, 13, IO13);
+    crate::gpio::impl_gpio_pin!(SD1_DATA4, GPIO3, 14, IO14);
+    crate::gpio::impl_gpio_pin!(SD1_DATA5, GPIO3, 15, IO15);
+    crate::gpio::impl_gpio_pin!(SD1_DATA6, GPIO3, 16, IO16);
+    crate::gpio::impl_gpio_pin!(SD1_DATA7, GPIO3, 17, IO17);
+    crate::gpio::impl_gpio_pin!(SD1_STROBE, GPIO3, 18, IO18);
+    crate::gpio::impl_gpio_pin!(SD2_CD_B, GPIO3, 0, IO00);
+    crate::gpio::impl_gpio_pin!(SD2_CLK, GPIO3, 1, IO01);
+    crate::gpio::impl_gpio_pin!(SD2_CMD, GPIO3, 2, IO02);
+    crate::gpio::impl_gpio_pin!(SD2_DATA0, GPIO3, 3, IO03);
+    crate::gpio::impl_gpio_pin!(SD2_DATA1, GPIO3, 4, IO04);
+    crate::gpio::impl_gpio_pin!(SD2_DATA2, GPIO3, 5, IO05);
+    crate::gpio::impl_gpio_pin!(SD2_DATA3, GPIO3, 6, IO06);
+    crate::gpio::impl_gpio_pin!(SD2_RESET_B, GPIO3, 7, IO07);
+    crate::gpio::impl_gpio_pin!(SD2_VSELECT, GPIO3, 19, IO19);
+    crate::gpio::impl_gpio_pin!(SD3_CLK, GPIO3, 20, IO20);
+    crate::gpio::impl_gpio_pin!(SD3_CMD, GPIO3, 21, IO21);
+    crate::gpio::impl_gpio_pin!(SD3_DATA0, GPIO3, 22, IO22);
+    crate::gpio::impl_gpio_pin!(SD3_DATA1, GPIO3, 23, IO23);
+    crate::gpio::impl_gpio_pin!(SD3_DATA2, GPIO3, 24, IO24);
+    crate::gpio::impl_gpio_pin!(SD3_DATA3, GPIO3, 25, IO25);
+    crate::gpio::impl_gpio_pin!(UART1_RXD, GPIO1, 4, IO04);
+    crate::gpio::impl_gpio_pin!(UART1_TXD, GPIO1, 5, IO05);
+    crate::gpio::impl_gpio_pin!(UART2_RXD, GPIO1, 6, IO06);
+    crate::gpio::impl_gpio_pin!(UART2_TXD, GPIO1, 7, IO07);
+    crate::gpio::impl_gpio_pin!(WDOG_ANY, GPIO1, 15, IO15);
 }
 
 /// One type per line of the chip PAC's interrupt table, re-exported as

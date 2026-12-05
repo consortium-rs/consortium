@@ -46,6 +46,8 @@
       - [IPC Design](maintenance/dev/ipc/ipc-design.md)
     - [Peripheral Drivers](maintenance/dev/hal/index.md)
       - [HAL Gap Roadmap](maintenance/dev/hal/embassy-gap-roadmap.md)
+      - [HAL Support Changelogs](maintenance/dev/hal/hal-changelog.md)
+      - [HAL Decisions](maintenance/dev/hal/hal-decisions.md)
       - [HAL Implementation Order](maintenance/dev/hal/implementation-order.md)
       - [Typed Interrupts and Peri Plan](maintenance/dev/hal/typed-interrupts.md)
       - [Pin Assignment](maintenance/dev/hal/pin-assignment.md)

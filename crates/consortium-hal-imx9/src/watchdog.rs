@@ -13,7 +13,7 @@
 use core::marker::PhantomData;
 
 use crate::pac::peripherals::wdog::{WDOG, WDOG_CNT, WDOG_CS, WDOG_TOVAL, WDOG_WIN};
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 
 const UNLOCK: u32 = 0xd928_c520;
 const REFRESH: u32 = 0xb480_a602;
@@ -29,11 +29,17 @@ pub enum ClockSource {
     Source3 = 3,
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub timeout_ticks: u16,
+}
+
 /// Reset watchdog configuration. No window or interrupt is enabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Config {
     /// Timeout in selected-clock ticks after prescaling; must be at least 3.
-    pub timeout_ticks: u16,
+    pub timeout_ticks: Option<u16>,
     pub clock_source: ClockSource,
     /// Divide the selected watchdog clock by 256 instead of 1.
     pub divide_by_256: bool,
@@ -45,7 +51,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            timeout_ticks: u16::MAX,
+            timeout_ticks: None,
             clock_source: ClockSource::Source1,
             divide_by_256: false,
             run_in_wait: true,
@@ -84,7 +90,7 @@ pub(crate) trait SealedInstance {
 
 /// A chip's WDOG singleton, with its database-resolved register window.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -102,6 +108,10 @@ macro_rules! impl_watchdog {
                 unsafe { crate::pac::peripherals::wdog::WDOG::from_ptr($base as *mut ()) }
             }
         }
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::watchdog::HwConfig;
+        }
+
         impl crate::watchdog::Instance for crate::peripherals::$instance {
             const LINES: crate::watchdog::Lines =
                 ::consortium_hal::lines_value!(crate::watchdog::Lines $lines);
@@ -112,19 +122,36 @@ pub(crate) use impl_watchdog;
 
 /// Exclusive watchdog handle. Drop never disables or refreshes the hardware.
 pub struct Watchdog<'d> {
+    hw: HwConfig,
     regs: WDOG,
     _lifetime: PhantomData<&'d mut ()>,
 }
 
 impl<'d> Watchdog<'d> {
     /// Claim a watchdog without changing its current configuration.
-    pub fn new<T: Instance>(_peri: Peri<'d, T>) -> Self {
+    pub fn new<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw<T: Instance>(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         Self {
             regs: T::regs(),
+            hw,
             _lifetime: PhantomData,
         }
     }
@@ -135,7 +162,8 @@ impl<'d> Watchdog<'d> {
     /// are masked through unlock, programming and the completion handshake.
     /// Do not use this to take over a peer's active watchdog.
     pub fn start(&mut self, config: Config) -> Result<(), Error> {
-        if config.timeout_ticks < 3 {
+        let timeout_ticks = config.timeout_ticks.unwrap_or(self.hw.timeout_ticks);
+        if timeout_ticks < 3 {
             return Err(Error::InvalidTimeout);
         }
         let configured = control(config);
@@ -155,7 +183,7 @@ impl<'d> Watchdog<'d> {
             self.regs.WIN().write_value(WDOG_WIN(0));
             self.regs
                 .TOVAL()
-                .write_value(WDOG_TOVAL(u32::from(config.timeout_ticks)));
+                .write_value(WDOG_TOVAL(u32::from(timeout_ticks)));
             self.regs.CS().write_value(configured);
             wait_until(|| self.regs.CS().read().RCS())
         })
@@ -247,12 +275,15 @@ mod tests {
         // SAFETY: The aligned backing array covers WDOG and outlives the handle.
         let regs = unsafe { WDOG::from_ptr(words.as_mut_ptr().cast()) };
         let mut watchdog = Watchdog {
+            hw: HwConfig {
+                timeout_ticks: u16::MAX,
+            },
             regs,
             _lifetime: PhantomData,
         };
         assert_eq!(
             watchdog.start(Config {
-                timeout_ticks: 2,
+                timeout_ticks: Some(2),
                 ..Config::default()
             }),
             Err(Error::InvalidTimeout)

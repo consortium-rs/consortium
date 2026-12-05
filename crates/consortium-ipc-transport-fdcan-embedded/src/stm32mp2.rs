@@ -49,8 +49,9 @@ pub struct CanBusRx<'d>(can::CanRx<'d, Async>);
 /// ```ignore
 /// bind_interrupts!(struct Irqs { FDCAN1_IT0 => InterruptHandler<peripherals::FDCAN1>; });
 ///
-/// // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
-/// let can = unsafe { Can::new(p.FDCAN1, Irqs, CAN_SRAM, 0, 80_000_000, Config::default())? };
+/// let hw = HwConfig { msg_ram_base: CAN_SRAM, msg_ram_offset: 0, clock_hz: 80_000_000 };
+/// // SAFETY: The platform grants the FDCAN instance, its clock, and its message RAM.
+/// let can = unsafe { Can::new_raw(p.FDCAN1, Irqs, hw, Config::default()) }?;
 /// let (tx, rx) = consortium_ipc_transport_fdcan_embedded::stm32mp2::split(can);
 /// ```
 pub fn split(can: can::Can<'_, Async>) -> (CanBusTx<'_>, CanBusRx<'_>) {

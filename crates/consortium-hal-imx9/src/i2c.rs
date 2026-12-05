@@ -13,17 +13,20 @@
 //! });
 //!
 //! let p = consortium_hal_imx9::init();
-//! let mut i2c = I2c::new(p.LPI2C1, Irqs, 24_000_000, i2c::Config::default())?;
-//! i2c.write(0x50, &[0x00]).await?;
+//! let hw = i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+//! // SAFETY: The clock and SCL rates match this instance's platform setup.
+//! let mut i2c = unsafe { I2c::new_raw(p.LPI2C1, Irqs, hw, i2c::Config::default()) }?;
+//! i2c.write(0x50u8, &[0x00]).await?;
 //! ```
 //!
 //! The async constructor enables the instance's interrupt line, and dropping
 //! the driver disables the controller and that line again. A driver borrows
 //! its singleton for `'d`, so `I2c::new_blocking(p.LPI2C1.reborrow(), …)` hands
 //! the instance back when the driver goes out of scope.
-//! [`SetConfig`] changes the bus frequency or
+//! [`SetConfig`] changes
 //! the timeout of a live driver.
 //!
+//! The controller accepts seven-bit (`u8`) and ten-bit (`u16`) addresses.
 //! A transaction follows the `embedded-hal` contract: each run of consecutive
 //! same-direction operations goes out as one segment, with a repeated START
 //! only where the direction changes, and a single STOP at the end. A transfer
@@ -50,9 +53,11 @@ use core::marker::PhantomData;
 use core::task::Poll;
 
 use embassy_embedded_hal::SetConfig;
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
-use embedded_hal::i2c::{ErrorKind, ErrorType, NoAcknowledgeSource, Operation, SevenBitAddress};
+use embedded_hal::i2c::{
+    ErrorKind, ErrorType, NoAcknowledgeSource, Operation, SevenBitAddress, TenBitAddress,
+};
 use pac::peripherals::lpi2c::{LPI2C, LPI2C_MTDR};
 
 use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
@@ -73,13 +78,44 @@ mod cmd {
     pub const START: u8 = 0b100;
 }
 
+/// Build the address phase for a transfer segment. The second octet of a
+/// ten-bit address is sent after the write header. A read then uses a repeated
+/// START with the read header, or just that header if the target is selected.
+fn address_commands(
+    address: Address,
+    read: bool,
+    repeated: bool,
+) -> impl Iterator<Item = (u8, u8)> {
+    let mut commands = [None; 3];
+    match address {
+        Address::Seven(value) => commands[0] = Some((cmd::START, (value << 1) | u8::from(read))),
+        Address::Ten(value) => {
+            let header = 0xf0 | ((value >> 7) as u8 & 0x06);
+            if !read || !repeated {
+                commands[0] = Some((cmd::START, header));
+                commands[1] = Some((cmd::TRANSMIT, value as u8));
+            }
+            if read {
+                commands[2] = Some((cmd::START, header | 1));
+            }
+        }
+    }
+    commands.into_iter().flatten()
+}
+
 /// Maximum byte count a single `RECEIVE` command can request.
 const MAX_RX_RUN: usize = 256;
+
+use consortium_hal::bus::i2c::Address;
+pub use consortium_hal::bus::i2c::{Device, DeviceHwConfig, I2cDevice};
+pub use consortium_hal::bus::{DeviceError, SharedBus};
 
 /// I2C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
+    /// The address does not fit the selected address mode.
+    InvalidAddress,
     /// A byte was not acknowledged by the target.
     Nack,
     /// Arbitration was lost to another master.
@@ -99,9 +135,16 @@ impl embedded_hal::i2c::Error for Error {
             Error::Nack => ErrorKind::NoAcknowledge(NoAcknowledgeSource::Unknown),
             Error::ArbitrationLoss => ErrorKind::ArbitrationLoss,
             Error::Fifo => ErrorKind::Overrun,
-            Error::Timeout | Error::ZeroLengthTransfer => ErrorKind::Other,
+            Error::InvalidAddress | Error::Timeout | Error::ZeroLengthTransfer => ErrorKind::Other,
         }
     }
+}
+
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+    pub frequency: u32,
 }
 
 /// Bus configuration, applied by the constructors and by
@@ -109,8 +152,6 @@ impl embedded_hal::i2c::Error for Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Config {
-    /// SCL frequency in Hz. Default 100 kHz (standard mode).
-    pub frequency: u32,
     /// Bound on every blocking wait: one FIFO slot, one byte, the STOP.
     /// Default [`Timeout::DEFAULT`].
     pub timeout: Timeout,
@@ -119,7 +160,6 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            frequency: 100_000,
             timeout: Timeout::DEFAULT,
         }
     }
@@ -129,7 +169,7 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// No prescaler and SCL counts reach [`Config::frequency`] from the
+    /// No prescaler and SCL counts reach [`HwConfig::frequency`] from the
     /// functional clock: it is zero, above half the clock, or below what the
     /// largest prescaler and counts can divide down to.
     FrequencyOutOfRange,
@@ -265,7 +305,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -292,6 +332,10 @@ macro_rules! impl_i2c {
                 static STATE: crate::i2c::State = crate::i2c::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::i2c::HwConfig;
         }
 
         impl crate::i2c::Instance for crate::peripherals::$instance {
@@ -333,7 +377,6 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 pub struct I2c<'d, M: Mode> {
     regs: LPI2C,
     state: &'static State,
-    clock_hz: u32,
     timeout: Timeout,
     /// The line [`I2c::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -344,15 +387,31 @@ pub struct I2c<'d, M: Mode> {
 impl<'d> I2c<'d, Blocking> {
     /// Initialize an LPI2C instance as a polling master.
     ///
-    /// `clock_hz` is the instance's functional clock; the platform must leave
+    /// `hw` supplies the instance's functional clock; the platform must leave
     /// the instance clocked and pinned out. Nothing is touched if `config` is
     /// out of range.
-    pub fn new_blocking<T: Instance>(
-        peri: Peri<'d, T>,
-        clock_hz: u32,
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, clock_hz, config, None)
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw, config, None)
     }
 }
 
@@ -375,16 +434,35 @@ impl<'d> I2c<'d, Async> {
     /// });
     ///
     /// fn new(peri: Peri<'static, LPI2C1>) {
-    ///     let _ = I2c::new(peri, Irqs, 24_000_000, Config::default());
+    ///     let hw = consortium_hal_imx9::i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+    ///     // SAFETY: These are the fixture’s clock and SCL rates.
+    ///     let _ = unsafe { I2c::new_raw(peri, Irqs, hw, Config::default()) };
     /// }
     /// ```
-    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
-        peri: Peri<'d, T>,
-        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        clock_hz: u32,
+    pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let i2c = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let i2c = Self::new_inner(peri, hw, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` left every LPI2C interrupt enable clear.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -395,14 +473,14 @@ impl<'d> I2c<'d, Async> {
 impl<'d, M: Mode> I2c<'d, M> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
-        clock_hz: u32,
+        hw: HwConfig,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
-        let clock = clock_config(clock_hz, config.frequency)?;
+        let clock = clock_config(hw.clock_hz, hw.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
@@ -416,7 +494,6 @@ impl<'d, M: Mode> I2c<'d, M> {
         Ok(Self {
             regs: r,
             state: T::state(),
-            clock_hz,
             timeout: config.timeout,
             line,
             _phantom: PhantomData,
@@ -524,9 +601,12 @@ impl<'d, M: Mode> I2c<'d, M> {
     /// single START, then every operation's bytes back to back.
     fn transaction_blocking(
         &mut self,
-        address: u8,
+        address: Address,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
+        if !address.is_valid() {
+            return Err(Error::InvalidAddress);
+        }
         if operations.is_empty() {
             return Ok(());
         }
@@ -537,8 +617,10 @@ impl<'d, M: Mode> I2c<'d, M> {
         while start < operations.len() {
             let end = group_end(operations, start);
             let read = is_read(&operations[start]);
-            self.wait_tx_ready()?;
-            self.push(cmd::START, (address << 1) | u8::from(read));
+            for (command, data) in address_commands(address, read, start > 0) {
+                self.wait_tx_ready()?;
+                self.push(command, data);
+            }
             for op in &mut operations[start..end] {
                 match op {
                     Operation::Write(bytes) => {
@@ -649,9 +731,12 @@ impl I2c<'_, Async> {
 
     async fn transaction_async(
         &mut self,
-        address: u8,
+        address: Address,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
+        if !address.is_valid() {
+            return Err(Error::InvalidAddress);
+        }
         if operations.is_empty() {
             return Ok(());
         }
@@ -663,8 +748,10 @@ impl I2c<'_, Async> {
         while start < operations.len() {
             let end = group_end(operations, start);
             let read = is_read(&operations[start]);
-            self.wait_tx_ready_async().await?;
-            self.push(cmd::START, (address << 1) | u8::from(read));
+            for (command, data) in address_commands(address, read, start > 0) {
+                self.wait_tx_ready_async().await?;
+                self.push(command, data);
+            }
             for op in &mut operations[start..end] {
                 match op {
                     Operation::Write(bytes) => {
@@ -834,18 +921,12 @@ impl<M: Mode> Drop for I2c<'_, M> {
     }
 }
 
-/// Reprograms the bus frequency and timeout. On error nothing changes; on
-/// success the controller is reset between transactions, so call it only
-/// while no target expects the bus to stay claimed.
+/// Updates the poll budget for runtime operations.
 impl<M: Mode> SetConfig for I2c<'_, M> {
     type Config = Config;
-    type ConfigError = ConfigError;
+    type ConfigError = core::convert::Infallible;
 
-    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
-        let clock = clock_config(self.clock_hz, config.frequency)?;
-        // `MCCR0` and `MCFGR1` are only writable while the master is off.
-        self.regs.MCR().write(|w| w.set_MEN(false));
-        program(self.regs, clock);
+    fn set_config(&mut self, config: &Config) -> Result<(), Self::ConfigError> {
         self.timeout = config.timeout;
         Ok(())
     }
@@ -861,7 +942,7 @@ impl<M: Mode> embedded_hal::i2c::I2c<SevenBitAddress> for I2c<'_, M> {
         address: SevenBitAddress,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
-        self.transaction_blocking(address, operations)
+        self.transaction_blocking(Address::Seven(address), operations)
     }
 }
 
@@ -871,7 +952,29 @@ impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
         address: SevenBitAddress,
         operations: &mut [Operation<'_>],
     ) -> Result<(), Error> {
-        self.transaction_async(address, operations).await
+        self.transaction_async(Address::Seven(address), operations)
+            .await
+    }
+}
+
+impl<M: Mode> embedded_hal::i2c::I2c<TenBitAddress> for I2c<'_, M> {
+    fn transaction(
+        &mut self,
+        address: TenBitAddress,
+        operations: &mut [Operation<'_>],
+    ) -> Result<(), Error> {
+        self.transaction_blocking(Address::Ten(address), operations)
+    }
+}
+
+impl embedded_hal_async::i2c::I2c<TenBitAddress> for I2c<'_, Async> {
+    async fn transaction(
+        &mut self,
+        address: TenBitAddress,
+        operations: &mut [Operation<'_>],
+    ) -> Result<(), Error> {
+        self.transaction_async(Address::Ten(address), operations)
+            .await
     }
 }
 
@@ -880,6 +983,21 @@ mod tests {
     use embedded_hal::i2c::Operation;
 
     use super::{ConfigError, Error, check_operations, clock_config, group_end};
+
+    #[test]
+    fn ten_bit_address_headers_include_the_read_restart() {
+        use super::{Address, address_commands, cmd};
+        let addr = Address::Ten(0x2ab);
+        assert!(
+            address_commands(addr, false, false).eq([(cmd::START, 0xf4), (cmd::TRANSMIT, 0xab)])
+        );
+        assert!(address_commands(addr, true, false).eq([
+            (cmd::START, 0xf4),
+            (cmd::TRANSMIT, 0xab),
+            (cmd::START, 0xf5),
+        ]));
+        assert!(address_commands(addr, true, true).eq([(cmd::START, 0xf5)]));
+    }
 
     #[test]
     fn clock_config_standard_mode() {

@@ -1,31 +1,31 @@
 error[E0277]: the trait bound `Spi<'_, Blocking>: SpiBus<_>` is not satisfied
- --> tests/ui/spi/fail/async_on_blocking.rs:9:52
-  |
-9 |     let _ = embedded_hal_async::spi::SpiBus::write(&mut spi, &[0]).await;
-  |             -------------------------------------- ^^^^^^^^ the trait `SpiBus<_>` is not implemented for `Spi<'_, Blocking>`
-  |             |
-  |             required by a bound introduced by this call
-  |
-  = note: `Spi<'_, Blocking>` implements similarly named trait `embedded_hal::spi::SpiBus`, but not `SpiBus<_>`
+  --> tests/ui/spi/fail/async_on_blocking.rs:13:52
+   |
+13 |     let _ = embedded_hal_async::spi::SpiBus::write(&mut spi, &[0]).await;
+   |             -------------------------------------- ^^^^^^^^ the trait `SpiBus<_>` is not implemented for `Spi<'_, Blocking>`
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = note: `Spi<'_, Blocking>` implements similarly named trait `embedded_hal::spi::SpiBus`, but not `SpiBus<_>`
 help: the trait `SpiBus<_>` is not implemented for `Spi<'_, Blocking>`
       but trait `SpiBus<u8>` is implemented for `Spi<'_, Async>`
- --> src/spi.rs
-  |
-  | impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  = help: for that trait implementation, expected `Async`, found `Blocking`
+  --> src/spi.rs
+   |
+   | impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Async`, found `Blocking`
 
 error[E0277]: the trait bound `Spi<'_, Blocking>: SpiBus<{integer}>` is not satisfied
- --> tests/ui/spi/fail/async_on_blocking.rs:9:13
-  |
-9 |     let _ = embedded_hal_async::spi::SpiBus::write(&mut spi, &[0]).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `SpiBus<{integer}>` is not implemented for `Spi<'_, Blocking>`
-  |
-  = note: `Spi<'_, Blocking>` implements similarly named trait `embedded_hal::spi::SpiBus`, but not `SpiBus<{integer}>`
+  --> tests/ui/spi/fail/async_on_blocking.rs:13:13
+   |
+13 |     let _ = embedded_hal_async::spi::SpiBus::write(&mut spi, &[0]).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `SpiBus<{integer}>` is not implemented for `Spi<'_, Blocking>`
+   |
+   = note: `Spi<'_, Blocking>` implements similarly named trait `embedded_hal::spi::SpiBus`, but not `SpiBus<{integer}>`
 help: the trait `SpiBus<{integer}>` is not implemented for `Spi<'_, Blocking>`
       but trait `SpiBus<u8>` is implemented for `Spi<'_, Async>`
- --> src/spi.rs
-  |
-  | impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  = help: for that trait implementation, expected `Async`, found `Blocking`
+  --> src/spi.rs
+   |
+   | impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `Async`, found `Blocking`
