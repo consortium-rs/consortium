@@ -28,8 +28,8 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-core = { path = "../consortium-core", version = "0.6.0" }
-consortium-hal  = { path = "../consortium-hal", version = "0.6.0" }
+consortium-core = { path = "../consortium-core", version = "0.7.0" }
+consortium-hal  = { path = "../consortium-hal", version = "0.7.0" }
 defmt           = { optional = true, version = "1" }
 
 [features]

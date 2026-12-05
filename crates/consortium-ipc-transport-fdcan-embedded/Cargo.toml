@@ -44,9 +44,9 @@ stm32mp23x = ["consortium-hal-stm32mp2/stm32mp23x", "dep:consortium-hal-stm32mp2
 stm32mp25x = ["consortium-hal-stm32mp2/stm32mp25x", "dep:consortium-hal-stm32mp2"]
 
 [dependencies]
-consortium-hal-imx9            = { default-features = false, optional = true, path = "../consortium-hal-imx9", version = "0.6.0" }
-consortium-hal-stm32mp2        = { default-features = false, optional = true, path = "../consortium-hal-stm32mp2", version = "0.6.0" }
-consortium-ipc-transport-fdcan = { default-features = false, path = "../consortium-ipc-transport-fdcan", version = "0.6.0" }
+consortium-hal-imx9            = { default-features = false, optional = true, path = "../consortium-hal-imx9", version = "0.7.0" }
+consortium-hal-stm32mp2        = { default-features = false, optional = true, path = "../consortium-hal-stm32mp2", version = "0.7.0" }
+consortium-ipc-transport-fdcan = { default-features = false, path = "../consortium-ipc-transport-fdcan", version = "0.7.0" }
 
 [lints]
 workspace = true

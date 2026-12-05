@@ -31,7 +31,7 @@ rust-version.workspace = true
 proc-macro = true
 
 [dependencies]
-consortium-tee-macros-impl = { path = "../consortium-tee-macros-impl", version = "0.6.0" }
+consortium-tee-macros-impl = { path = "../consortium-tee-macros-impl", version = "0.7.0" }
 
 [lints]
 workspace = true

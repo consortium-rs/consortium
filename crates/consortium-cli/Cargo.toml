@@ -43,7 +43,7 @@ pkg-fmt = "zip"
 
 [dependencies]
 clap               = { features = ["derive"], version = "4.6" }
-consortium-builder = { path = "../consortium-builder", version = "0.6.0" }
+consortium-builder = { path = "../consortium-builder", version = "0.7.0" }
 dialoguer          = { default-features = false, version = "0.12" }
 tokio              = { features = ["macros", "rt-multi-thread"], version = "1.54.1" }
 

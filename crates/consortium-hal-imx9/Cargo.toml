@@ -31,8 +31,8 @@ defmt = ["consortium-pac-imx9/defmt"]
 time-driver-lpit = ["dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
 
 [dependencies]
-consortium-hal      = { path = "../consortium-hal", version = "0.6.0" }
-consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9", version = "0.6.0" }
+consortium-hal      = { path = "../consortium-hal", version = "0.7.0" }
+consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9", version = "0.7.0" }
 # Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
 # re-export would also bring its `interrupt` type alias, which `mod interrupt`
 # replaces.

@@ -34,4 +34,4 @@ workspace = true
 proc-macro = true
 
 [dependencies]
-consortium-codec-macros-impl = { path = "../consortium-codec-macros-impl", version = "0.6.0" }
+consortium-codec-macros-impl = { path = "../consortium-codec-macros-impl", version = "0.7.0" }

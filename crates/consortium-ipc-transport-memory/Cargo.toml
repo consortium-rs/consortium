@@ -38,10 +38,10 @@ defmt = ["consortium-core/defmt", "consortium-ipc/defmt", "consortium-log/defmt"
 std   = ["alloc", "consortium-core/std", "consortium-log/tracing", "dep:uio"]
 
 [dependencies]
-consortium-codec     = { default-features = false, path = "../consortium-codec", version = "0.6.0" }
-consortium-ipc       = { default-features = false, path = "../consortium-ipc", version = "0.6.0" }
-consortium-log       = { default-features = false, path = "../consortium-log", version = "0.6.0" }
-consortium-core      = { path = "../consortium-core", version = "0.6.0" }
+consortium-codec     = { default-features = false, path = "../consortium-codec", version = "0.7.0" }
+consortium-ipc       = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
+consortium-log       = { default-features = false, path = "../consortium-log", version = "0.7.0" }
+consortium-core      = { path = "../consortium-core", version = "0.7.0" }
 critical-section     = "1.2.0"
 crc32fast            = { default-features = false, version = "1.5.6" }
 defmt                = { optional = true, version = "1.2.0" }

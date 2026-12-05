@@ -23,7 +23,7 @@ description = "melt-pot Linux application for i.MX95 Cortex-A55"
 edition     = "2024"
 license     = "Apache-2.0"
 name        = "melt-pot-imx95-app"
-version     = "0.6.0"
+version     = "0.7.0"
 
 # Cross-compile target: aarch64-unknown-linux-gnu  (Cortex-A55, 64-bit Linux)
 # Built via `consortium build --manifest ../Consortium.toml`.
@@ -33,38 +33,38 @@ name = "melt-pot-imx95-app"
 path = "src/main.rs"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-melt-pot-shared = { path = "../../shared", version = "0.6.0" }
+melt-pot-shared = { path = "../../shared", version = "0.7.0" }
 # melt-pot-imx95-ta = { default-features = false, features = ["ca"], path = "../ta" }
 
 # Named directly by the generated `consortium.gen.rs`.
 consortium-codec = { features = [
   "postcard",
-], path = "../../../../crates/consortium-codec", version = "0.6.0" }
+], path = "../../../../crates/consortium-codec", version = "0.7.0" }
 consortium-ipc = { features = [
   "std",
-], path = "../../../../crates/consortium-ipc", version = "0.6.0" }
+], path = "../../../../crates/consortium-ipc", version = "0.7.0" }
 consortium-ipc-transport-memory = { default-features = false, features = [
   "std",
-], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.6.0" }
+], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.7.0" }
 consortium-core = { features = [
   "mimx95",
   "std",
-], path = "../../../../crates/consortium-core", version = "0.6.0" }
+], path = "../../../../crates/consortium-core", version = "0.7.0" }
 consortium-runtime-app = { features = [
   "mimx95",
-], path = "../../../../crates/consortium-runtime-app", version = "0.6.0" }
+], path = "../../../../crates/consortium-runtime-app", version = "0.7.0" }
 # The OP-TEE client (`src/tee.rs`), compiled in only for `Consortium.tee.toml`
 # (see `build.rs`). `ca` gives the TA crate's generated `call_*` functions; the
 # link needs `libteec` (`OPTEE_CLIENT_EXPORT` in the full Linux image).
-melt-pot-imx95-ta = { features = ["ca"], path = "../ta", version = "0.6.0" }
+melt-pot-imx95-ta = { features = ["ca"], path = "../ta", version = "0.7.0" }
 optee-teec        = "0.10.0"
 # The PocketJS HMI (`src/hmi.rs`), compiled in only for `Consortium.hmi.toml`
 # (see `build.rs`); Cargo cannot gate a dependency on that, so other builds
 # carry these unused.
-consortium-hmi = { path = "../../../../crates/consortium-hmi", version = "0.6.0" }
+consortium-hmi = { path = "../../../../crates/consortium-hmi", version = "0.7.0" }
 consortium-hmi-pocket = { features = [
   "shell",
-], path = "../../../../crates/consortium-hmi-pocket", version = "0.6.0" }
+], path = "../../../../crates/consortium-hmi-pocket", version = "0.7.0" }
 
 # Application runtime.
 # consortium-tee = { default-features = false, features = [

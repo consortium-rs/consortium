@@ -12,7 +12,7 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-log-macros = { path = "../consortium-log-macros", version = "0.6.0" }
+consortium-log-macros = { path = "../consortium-log-macros", version = "0.7.0" }
 defmt                 = { optional = true, version = "1.2.0" }
 tracing               = { default-features = false, optional = true, version = "0.1" }
 
