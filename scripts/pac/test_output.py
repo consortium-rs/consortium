@@ -858,9 +858,13 @@ def test_pin_impls():
     passed = failed = 0
     for target in TARGETS:
         chip = json.loads((OUTPUT_DIR / "chip" / f"{target.chip}.json").read_text())
-        database = json.loads((OUTPUT_DIR / "signal" / f"{target.signal}.json").read_text())
+        database = json.loads(
+            (OUTPUT_DIR / "signal" / f"{target.signal}.json").read_text()
+        )
         source = (REPO / f"{target.out}.rs").read_text()
-        singleton_body = source.split("::consortium_hal::peripherals! {", 1)[1].split("}", 1)[0]
+        singleton_body = source.split("::consortium_hal::peripherals! {", 1)[1].split(
+            "}", 1
+        )[0]
         singleton_names = Counter(re.findall(r"(\w+),", singleton_body))
         pads = {row["name"] for row in database["pads"]}
         emitted_pads = Counter(re.findall(r"__pad!\(crate; (\w+),", source))
@@ -892,18 +896,24 @@ def test_pin_impls():
                 route = mux["kind"].capitalize()
             expected[row["pad"], owner, key, route] += 1
 
-        actual = Counter(re.findall(r"__pin_for!\(crate; (\w+), (\w+), (\w+), (.+)\);", source))
+        actual = Counter(
+            re.findall(r"__pin_for!\(crate; (\w+), (\w+), (\w+), (.+)\);", source)
+        )
         if (
             emitted_pads != Counter(pads)
             or any(singleton_names[pad] != 1 for pad in pads)
             or actual != expected
         ):
-            print(f"❌ {target.chip}: pad inventory or pin routes differ from signal data")
+            print(
+                f"❌ {target.chip}: pad inventory or pin routes differ from signal data"
+            )
             print(f"  missing routes: {list(expected - actual)[:5]}")
             print(f"  extra routes: {list(actual - expected)[:5]}")
             failed += 1
         else:
-            print(f"✓ {target.chip}: {len(pads)} pad singletons, {len(actual)} typed routes")
+            print(
+                f"✓ {target.chip}: {len(pads)} pad singletons, {len(actual)} typed routes"
+            )
             passed += 1
     return passed, failed
 

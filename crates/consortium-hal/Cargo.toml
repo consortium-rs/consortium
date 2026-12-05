@@ -19,7 +19,7 @@ defmt   = ["dep:defmt"]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
 cortex-m             = { version = "0.7" }
-defmt                 = { optional = true, version = "1" }
+defmt                = { optional = true, version = "1" }
 critical-section     = { version = "1.2.0" }
 embassy-hal-internal = { version = "0.5.0" }
 embassy-sync         = { version = "0.8.0" }

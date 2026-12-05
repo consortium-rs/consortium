@@ -616,8 +616,7 @@ def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
             if is_gpio:
                 pin = int(re.search(r"\d+$", signal).group())
                 gpio.append(
-                    f"    crate::gpio::impl_gpio_pin!({pad}, {owner}, {pin}, "
-                    f"{marker});"
+                    f"    crate::gpio::impl_gpio_pin!({pad}, {owner}, {pin}, {marker});"
                 )
         elif kind == "af":
             expr = f"Af({mux['af']})"
@@ -627,8 +626,11 @@ def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
             f"    ::consortium_hal::__pin_for!(crate; {pad}, {owner}, {marker}, {expr});"
         )
 
-    out = ["/// Signal keys from the chip's pad database.", "#[allow(non_camel_case_types)]",
-           "pub mod signal {"]
+    out = [
+        "/// Signal keys from the chip's pad database.",
+        "#[allow(non_camel_case_types)]",
+        "pub mod signal {",
+    ]
     out.extend(f"    pub enum {marker} {{}}" for marker in sorted(markers))
     out.extend(["}", "", "#[rustfmt::skip]", "mod pad_bindings {"])
     for pad in signals["pads"]:
