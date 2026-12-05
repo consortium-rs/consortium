@@ -32,7 +32,7 @@ pub trait TimerDmaWord: DmaWord + sealed::Sealed {}
 impl TimerDmaWord for u16 {}
 impl TimerDmaWord for u32 {}
 
-fn validate_width<W: TimerDmaWord, T>(timer: &Timer<T>) {
+fn validate_width<W: TimerDmaWord, T>(timer: &Timer<'_, T>) {
     let expected = match timer.width() {
         TimerWidth::Bits16 => 2,
         TimerWidth::Bits32 => 4,
@@ -44,30 +44,30 @@ fn validate_width<W: TimerDmaWord, T>(timer: &Timer<T>) {
     );
 }
 
-fn compare_pointer<W, T>(timer: &Timer<T>, channel: Channel) -> *mut W {
+fn compare_pointer<W, T>(timer: &Timer<'_, T>, channel: Channel) -> *mut W {
     timer.regs().CCR(channel.index()).as_ptr().cast()
 }
 
-struct ChannelDmaGuard<'a, T> {
-    timer: &'a mut Timer<T>,
+struct ChannelDmaGuard<'a, 'd, T> {
+    timer: &'a mut Timer<'d, T>,
     channel: Channel,
 }
 
-impl<T> Drop for ChannelDmaGuard<'_, T> {
+impl<T> Drop for ChannelDmaGuard<'_, '_, T> {
     fn drop(&mut self) {
         self.timer.set_capture_dma(self.channel, false);
     }
 }
 
-struct UpdateDmaGuard<'a, T>(&'a mut Timer<T>);
+struct UpdateDmaGuard<'a, 'd, T>(&'a mut Timer<'d, T>);
 
-impl<T> Drop for UpdateDmaGuard<'_, T> {
+impl<T> Drop for UpdateDmaGuard<'_, '_, T> {
     fn drop(&mut self) {
         self.0.set_update_dma(false);
     }
 }
 
-impl<T> Pwm<T> {
+impl<'d, T> Pwm<'d, T> {
     /// Stream compare values continuously into one PWM channel.
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
@@ -75,7 +75,7 @@ impl<T> Pwm<T> {
         dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedPwmChannel<'a, T, W> {
+    ) -> RingBufferedPwmChannel<'a, 'd, T, W> {
         let _ = channel;
         let channel = C::CHANNEL;
         let (mut timer, max_duty) = self.into_parts();
@@ -165,7 +165,7 @@ impl<T> Pwm<T> {
         buffer: &'a mut [W],
         base_register: u8,
         transfers_per_update: u8,
-    ) -> RingBufferedPwmBurst<'a, T, W> {
+    ) -> RingBufferedPwmBurst<'a, 'd, T, W> {
         assert!(transfers_per_update > 0);
         assert_eq!(buffer.len() % transfers_per_update as usize, 0);
         let (mut timer, _) = self.into_parts();
@@ -183,7 +183,7 @@ impl<T> Pwm<T> {
     }
 }
 
-impl<T> ComplementaryPwm<T> {
+impl<'d, T> ComplementaryPwm<'d, T> {
     /// Stream compare values continuously into an advanced PWM channel.
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
@@ -191,7 +191,7 @@ impl<T> ComplementaryPwm<T> {
         dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedPwmChannel<'a, T, W> {
+    ) -> RingBufferedPwmChannel<'a, 'd, T, W> {
         let _ = channel;
         let channel = C::CHANNEL;
         let (mut timer, max_duty) = self.into_parts();
@@ -274,15 +274,15 @@ impl<T> ComplementaryPwm<T> {
 }
 
 /// DMA-driven PWM channel.
-pub struct RingBufferedPwmChannel<'a, T, W: TimerDmaWord> {
-    timer: Timer<T>,
+pub struct RingBufferedPwmChannel<'a, 'd, T, W: TimerDmaWord> {
+    timer: Timer<'d, T>,
     ring: WritableRingBuffer<'a, W>,
     channel: Channel,
     max_duty: u32,
     advanced: bool,
 }
 
-impl<T, W: TimerDmaWord> RingBufferedPwmChannel<'_, T, W> {
+impl<T, W: TimerDmaWord> RingBufferedPwmChannel<'_, '_, T, W> {
     pub fn write_immediate(&mut self, values: &[W]) -> Result<(usize, usize), RingError> {
         self.ring.write_immediate(values)
     }
@@ -331,7 +331,7 @@ impl<T, W: TimerDmaWord> RingBufferedPwmChannel<'_, T, W> {
     }
 }
 
-impl<T, W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, T, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, '_, T, W> {
     fn drop(&mut self) {
         self.timer.set_channel_enabled(self.channel, false);
         self.timer.set_capture_dma(self.channel, false);
@@ -342,13 +342,13 @@ impl<T, W: TimerDmaWord> Drop for RingBufferedPwmChannel<'_, T, W> {
 }
 
 /// Circular TIM update-burst stream for synchronized register frames.
-pub struct RingBufferedPwmBurst<'a, T, W: TimerDmaWord> {
-    timer: Timer<T>,
+pub struct RingBufferedPwmBurst<'a, 'd, T, W: TimerDmaWord> {
+    timer: Timer<'d, T>,
     ring: WritableRingBuffer<'a, W>,
     transfers_per_update: u8,
 }
 
-impl<T, W: TimerDmaWord> RingBufferedPwmBurst<'_, T, W> {
+impl<T, W: TimerDmaWord> RingBufferedPwmBurst<'_, '_, T, W> {
     pub fn write_immediate(&mut self, frames: &[W]) -> Result<(usize, usize), RingError> {
         assert_eq!(frames.len() % self.transfers_per_update as usize, 0);
         self.ring.write_immediate(frames)
@@ -379,13 +379,13 @@ impl<T, W: TimerDmaWord> RingBufferedPwmBurst<'_, T, W> {
     }
 }
 
-impl<T, W: TimerDmaWord> Drop for RingBufferedPwmBurst<'_, T, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedPwmBurst<'_, '_, T, W> {
     fn drop(&mut self) {
         self.timer.set_update_dma(false);
     }
 }
 
-impl<T> InputCapture<T> {
+impl<'d, T> InputCapture<'d, T> {
     /// Capture one finite sequence of edge timestamps using DMA.
     pub async fn read_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
@@ -413,7 +413,7 @@ impl<T> InputCapture<T> {
         dma: &'a mut DmaChannel<'_, D, Async>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
-    ) -> RingBufferedCapture<'a, T, W> {
+    ) -> RingBufferedCapture<'a, 'd, T, W> {
         let _ = channel;
         let channel = C::CHANNEL;
         let mut timer = self.into_timer();
@@ -431,13 +431,13 @@ impl<T> InputCapture<T> {
 }
 
 /// DMA-backed input-capture stream.
-pub struct RingBufferedCapture<'a, T, W: TimerDmaWord> {
-    timer: Timer<T>,
+pub struct RingBufferedCapture<'a, 'd, T, W: TimerDmaWord> {
+    timer: Timer<'d, T>,
     ring: ReadableRingBuffer<'a, W>,
     channel: Channel,
 }
 
-impl<T, W: TimerDmaWord> RingBufferedCapture<'_, T, W> {
+impl<T, W: TimerDmaWord> RingBufferedCapture<'_, '_, T, W> {
     pub fn start(&mut self) {
         self.ring.start();
         self.timer.set_capture_dma(self.channel, true);
@@ -468,7 +468,7 @@ impl<T, W: TimerDmaWord> RingBufferedCapture<'_, T, W> {
     }
 }
 
-impl<T, W: TimerDmaWord> Drop for RingBufferedCapture<'_, T, W> {
+impl<T, W: TimerDmaWord> Drop for RingBufferedCapture<'_, '_, T, W> {
     fn drop(&mut self) {
         self.timer.stop();
         self.timer.set_capture_dma(self.channel, false);

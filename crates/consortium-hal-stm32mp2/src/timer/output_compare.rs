@@ -4,13 +4,13 @@ use super::low_level::{CountingMode, OutputCompareMode};
 use super::{Channel, Polarity, Timer};
 
 /// Multi-channel output-compare driver.
-pub struct OutputCompare<T> {
-    timer: Timer<T>,
+pub struct OutputCompare<'d, T> {
+    timer: Timer<'d, T>,
 }
 
-impl<T> OutputCompare<T> {
+impl<'d, T> OutputCompare<'d, T> {
     /// Configure a stopped output-compare timer.
-    pub fn new(mut timer: Timer<T>, prescaler: u16, period: u32, mode: CountingMode) -> Self {
+    pub fn new(mut timer: Timer<'d, T>, prescaler: u16, period: u32, mode: CountingMode) -> Self {
         timer.stop();
         timer.set_counting_mode(mode);
         timer.set_prescaler(prescaler);
@@ -25,7 +25,7 @@ impl<T> OutputCompare<T> {
         channel: Channel,
         mode: OutputCompareMode,
         compare: u32,
-    ) -> OutputCompareChannel<'_, T> {
+    ) -> OutputCompareChannel<'_, 'd, T> {
         self.timer.configure_output(channel, mode, false, false);
         self.timer.set_compare(channel, compare);
         OutputCompareChannel {
@@ -45,18 +45,18 @@ impl<T> OutputCompare<T> {
     }
 
     /// Recover the underlying timer.
-    pub fn free(self) -> Timer<T> {
+    pub fn free(self) -> Timer<'d, T> {
         self.timer
     }
 }
 
 /// Borrowed output-compare channel.
-pub struct OutputCompareChannel<'a, T> {
-    driver: &'a mut OutputCompare<T>,
+pub struct OutputCompareChannel<'a, 'd, T> {
+    driver: &'a mut OutputCompare<'d, T>,
     channel: Channel,
 }
 
-impl<T> OutputCompareChannel<'_, T> {
+impl<T> OutputCompareChannel<'_, '_, T> {
     pub fn enable(&mut self) {
         self.driver.timer.set_channel_enabled(self.channel, true);
     }

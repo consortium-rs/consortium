@@ -12,7 +12,7 @@ fn adc(adc: &mut Adc<ADC, Async>, dma: &mut DmaChannel<DMA3_CH7, Async>, samples
 }
 
 fn tpm1(
-    pwm: &mut Pwm<consortium_hal_imx9::peripherals::TPM1>,
+    pwm: &mut Pwm<'_, consortium_hal_imx9::peripherals::TPM1>,
     even: &mut DmaChannel<DMA3_CH26, Async>,
     odd: &mut DmaChannel<DMA3_CH27, Async>,
     values: &[u32],
@@ -23,7 +23,7 @@ fn tpm1(
     drop(pwm.write_dma(Ch1, odd, values));
 }
 
-fn tpm3(pwm: &mut Pwm<TPM3>, dma: &mut DmaChannel<EDMA5_2_CH4, Async>, values: &[u32]) {
+fn tpm3(pwm: &mut Pwm<'_, TPM3>, dma: &mut DmaChannel<EDMA5_2_CH4, Async>, values: &[u32]) {
     drop(pwm.write_dma(Ch0, dma, values));
 }
 

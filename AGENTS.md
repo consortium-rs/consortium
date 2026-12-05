@@ -642,6 +642,13 @@ and accepts several handlers per line. `<hal>::interrupt::{enable_line, disable_
 act on a `Line`. Under `rt` the HAL root re-exports `cortex_m_rt::interrupt` (the
 attribute only), since the `interrupt` name in the type namespace is now that module.
 
+GPIO, watchdogs, and the general-purpose timers take `Peri<'d, T>` through
+their existing `new` constructors. GPIO pins keep the port singleton's lifetime
+after the port handle goes out of scope. Timer mode wrappers and DMA rings carry
+the timer's lifetime through conversions. Dropping the timer stops its counter.
+STM32MP2's low-level `Timer::free` requires an owned singleton and hands off
+the raw PAC handle with the counter in its current state.
+
 ### Typed DMA Requests
 
 DMA requests are traits on channel singletons, as in Embassy. Each driver module

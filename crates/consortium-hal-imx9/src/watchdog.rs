@@ -10,6 +10,8 @@
 //! A critical-section implementation that masks this core's interrupts is
 //! required: the unlock/write sequence has a hardware time limit.
 
+use core::marker::PhantomData;
+
 use crate::pac::peripherals::wdog::{WDOG, WDOG_CNT, WDOG_CS, WDOG_TOVAL, WDOG_WIN};
 use embassy_hal_internal::{Peri, PeripheralType};
 
@@ -109,18 +111,22 @@ macro_rules! impl_watchdog {
 pub(crate) use impl_watchdog;
 
 /// Exclusive watchdog handle. Drop never disables or refreshes the hardware.
-pub struct Watchdog {
+pub struct Watchdog<'d> {
     regs: WDOG,
+    _lifetime: PhantomData<&'d mut ()>,
 }
 
-impl Watchdog {
+impl<'d> Watchdog<'d> {
     /// Claim a watchdog without changing its current configuration.
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        let _ = peri;
+    pub fn new<T: Instance>(_peri: Peri<'d, T>) -> Self {
+        // The singleton borrow keeps register access exclusive for the handle's lifetime.
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
-        Self { regs: T::regs() }
+        Self {
+            regs: T::regs(),
+            _lifetime: PhantomData,
+        }
     }
 
     /// Start or reconfigure the watchdog, keeping future updates enabled.
@@ -240,7 +246,10 @@ mod tests {
         let mut words = [0u32; 4];
         // SAFETY: The aligned backing array covers WDOG and outlives the handle.
         let regs = unsafe { WDOG::from_ptr(words.as_mut_ptr().cast()) };
-        let mut watchdog = Watchdog { regs };
+        let mut watchdog = Watchdog {
+            regs,
+            _lifetime: PhantomData,
+        };
         assert_eq!(
             watchdog.start(Config {
                 timeout_ticks: 2,

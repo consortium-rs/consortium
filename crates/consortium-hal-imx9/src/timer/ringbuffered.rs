@@ -29,13 +29,13 @@ pub enum CaptureEdge {
 }
 
 /// TPM input-capture mode over TPM `T`.
-pub struct InputCapture<T> {
-    timer: Timer<T>,
+pub struct InputCapture<'d, T> {
+    timer: Timer<'d, T>,
 }
 
-impl<T> InputCapture<T> {
+impl<'d, T> InputCapture<'d, T> {
     /// Configure a TPM for free-running input capture.
-    pub fn new(timer: Timer<T>) -> Self {
+    pub fn new(timer: Timer<'d, T>) -> Self {
         let tpm = timer.regs();
         tpm.SC().modify(|w| w.set_CMOD(0));
         tpm.CNT().write(|w| w.set_COUNT(0));
@@ -69,7 +69,7 @@ impl<T> InputCapture<T> {
         channel: C,
         dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedCapture<'a, T> {
+    ) -> RingBufferedCapture<'a, 'd, T> {
         let _ = channel;
         RingBufferedCapture::new(self, C::CHANNEL, dma, D::REQUEST, buffer)
     }
@@ -107,21 +107,40 @@ impl<T> InputCapture<T> {
     }
 }
 
-impl<T> Timer<T> {
+impl<'d, T> Timer<'d, T> {
     /// Consume this timer into input-capture mode.
-    pub fn into_input_capture(self) -> InputCapture<T> {
+    pub fn into_input_capture(self) -> InputCapture<'d, T> {
         InputCapture::new(self)
     }
 }
 
-impl<T> Pwm<T> {
+impl<'d, T> Pwm<'d, T> {
     /// Consume PWM mode into an eDMA-backed compare channel.
+    ///
+    /// ```compile_fail,E0597
+    /// use consortium_hal_imx9::{Peri, dma::DmaChannel, hal::mode::Async};
+    /// use consortium_hal_imx9::timer::{Ch0, Dma, Instance, Timer};
+    ///
+    /// fn escape<T: Instance, D: Dma<T, Ch0>>(
+    ///     mut timer: Peri<'_, T>,
+    ///     dma: &mut DmaChannel<'_, D, Async>,
+    ///     buffer: &mut [u32],
+    /// ) {
+    ///     let stream = {
+    ///         let mut local = timer.reborrow();
+    ///         Timer::new(local.reborrow(), 24_000_000)
+    ///             .into_pwm(1_000)
+    ///             .into_ring_buffered_channel(Ch0, dma, buffer)
+    ///     };
+    ///     drop(stream);
+    /// }
+    /// ```
     pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
         dma: &'a mut DmaChannel<'_, D, Async>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedPwm<'a, T> {
+    ) -> RingBufferedPwm<'a, 'd, T> {
         let _ = channel;
         RingBufferedPwm::new(self, C::CHANNEL, dma, D::REQUEST, buffer)
     }
@@ -261,15 +280,15 @@ impl Drop for CaptureTransfer<'_> {
 }
 
 /// Circular TPM compare stream.
-pub struct RingBufferedPwm<'a, T> {
-    pwm: Pwm<T>,
+pub struct RingBufferedPwm<'a, 'd, T> {
+    pwm: Pwm<'d, T>,
     channel: Channel,
     ring: Option<WritableRingBuffer<'a, u32>>,
 }
 
-impl<'a, T> RingBufferedPwm<'a, T> {
+impl<'a, 'd, T> RingBufferedPwm<'a, 'd, T> {
     fn new(
-        pwm: Pwm<T>,
+        pwm: Pwm<'d, T>,
         channel: Channel,
         dma: &'a mut AnyDmaChannel<'_, Async>,
         dma_request: DmaRequest,
@@ -344,7 +363,7 @@ impl<'a, T> RingBufferedPwm<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedPwm<'_, T> {
+impl<T> Drop for RingBufferedPwm<'_, '_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.disable_request();
@@ -352,15 +371,15 @@ impl<T> Drop for RingBufferedPwm<'_, T> {
 }
 
 /// Circular TPM input-capture stream.
-pub struct RingBufferedCapture<'a, T> {
-    capture: InputCapture<T>,
+pub struct RingBufferedCapture<'a, 'd, T> {
+    capture: InputCapture<'d, T>,
     channel: Channel,
     ring: Option<ReadableRingBuffer<'a, u32>>,
 }
 
-impl<'a, T> RingBufferedCapture<'a, T> {
+impl<'a, 'd, T> RingBufferedCapture<'a, 'd, T> {
     fn new(
-        capture: InputCapture<T>,
+        capture: InputCapture<'d, T>,
         channel: Channel,
         dma: &'a mut AnyDmaChannel<'_, Async>,
         dma_request: DmaRequest,
@@ -438,7 +457,7 @@ impl<'a, T> RingBufferedCapture<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedCapture<'_, T> {
+impl<T> Drop for RingBufferedCapture<'_, '_, T> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.disable_request();

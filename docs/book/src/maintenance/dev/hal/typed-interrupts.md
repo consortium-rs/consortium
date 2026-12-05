@@ -182,8 +182,9 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
 - **Lifetimes.** Every driver gets a `'d` lifetime: `I2c<'d, M>`, `Uart<'d, M>`,
   `Timer<'d, T>`, `DmaChannel<'d, D, M>`, and so on. Each driver keeps its current choice
   of generic or erased instance, because the P2.5 DMA methods need `T` on drivers that
-  have DMA paths. Generic drivers store `Peri<'d, T>`. Erased drivers store
-  `PhantomData<&'d mut ()>` beside the handles they already keep. _Changed with I2C:_
+  have DMA paths. Generic drivers retain the lifetime with `Peri<'d, T>` or
+  `PhantomData<&'d mut T>`. Erased drivers store `PhantomData<&'d mut ()>` beside
+  their register handles. _Changed with I2C:_
   the async constructor stores the line it enabled as `line: Option<Line>` (`None` for
   `Blocking`), and `Drop` disables that, so no `&'static Info` is needed for the lines.
   A driver whose erased handles do not fit in its struct can still add `Info`.
@@ -232,6 +233,20 @@ driver's `on_interrupt`.
 | ADC (both)                         | MP2 `irq`; i.MX `eoc` for regular conversions                                    |           |             |
 | Timer and its modes (both)         | none: MP2 modes poll (P4.6), i.MX capture is DMA-backed                          | Yes       |             |
 | GPIO, watchdog (both)              | none (GPIO edges are P3.2)                                                       | Yes       |             |
+
+### GPIO, watchdog, and timer lifetimes
+
+GPIO ports and their pins share the singleton lifetime. Taking a pin borrows
+the port handle only for the call, so separate pins can be used together.
+Timer modes and DMA ring buffers carry the timer's lifetime through conversions.
+On STM32MP2, `Timer::free` is available for an owned singleton because it
+returns a raw PAC handle without a lifetime parameter.
+
+When a reborrow ends, GPIO pins retain their configured mode and latched output
+level, and running watchdogs continue counting. Dropping a general-purpose timer
+stops its counter, including when a PWM or capture mode owns the timer. Channel
+configuration stays programmed, and DMA stream wrappers run their own cleanup
+on drop.
 
 ### DMA interrupt ownership
 

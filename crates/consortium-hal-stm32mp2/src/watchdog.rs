@@ -9,6 +9,8 @@
 //! and early-warning interrupt, and requires no interrupt handler. WWDG is a
 //! separate peripheral and is not handled by this module.
 
+use core::marker::PhantomData;
+
 use crate::pac::peripherals::iwdg::IWDG;
 use embassy_hal_internal::{Peri, PeripheralType};
 
@@ -101,15 +103,19 @@ macro_rules! impl_watchdog {
 pub(crate) use impl_watchdog;
 
 /// Exclusive IWDG handle. Drop never stops or refreshes the watchdog.
-pub struct Watchdog {
+pub struct Watchdog<'d> {
     regs: IWDG,
+    _lifetime: PhantomData<&'d mut ()>,
 }
 
-impl Watchdog {
+impl<'d> Watchdog<'d> {
     /// Claim an IWDG without modifying it or starting a stopped watchdog.
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        let _ = peri;
-        Self { regs: T::regs() }
+    pub fn new<T: Instance>(_peri: Peri<'d, T>) -> Self {
+        // The singleton borrow keeps register access exclusive for the handle's lifetime.
+        Self {
+            regs: T::regs(),
+            _lifetime: PhantomData,
+        }
     }
 
     /// Configure and start reset-on-expiry operation, then reload the counter.
@@ -181,7 +187,10 @@ mod tests {
         // SAFETY: This aligned array covers all registers accessed by the driver
         // and outlives the handle. Zero SR models completed synchronization.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
-        let mut watchdog = Watchdog { regs };
+        let mut watchdog = Watchdog {
+            regs,
+            _lifetime: PhantomData,
+        };
         watchdog
             .start(Config {
                 prescaler: Prescaler::Divide1024,
@@ -204,7 +213,10 @@ mod tests {
         // SAFETY: The aligned array covers IWDG's accessed registers and lives
         // longer than the handle.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
-        let mut watchdog = Watchdog { regs };
+        let mut watchdog = Watchdog {
+            regs,
+            _lifetime: PhantomData,
+        };
         assert_eq!(
             watchdog.start(Config {
                 reload: 4096,
@@ -222,7 +234,10 @@ mod tests {
         // SAFETY: The aligned array covers IWDG's accessed registers and lives
         // longer than the handle.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
-        let mut watchdog = Watchdog { regs };
+        let mut watchdog = Watchdog {
+            regs,
+            _lifetime: PhantomData,
+        };
         assert_eq!(watchdog.start(Config::default()), Err(Error::SyncTimeout));
         assert!(watchdog.is_running());
         watchdog.feed();

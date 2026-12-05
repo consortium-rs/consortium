@@ -25,12 +25,17 @@ impl PwmMeasurement {
 }
 
 /// PWM period and high-time capture using channels 1 and 2.
-pub struct PwmInput<T> {
-    timer: Timer<T>,
+pub struct PwmInput<'d, T> {
+    timer: Timer<'d, T>,
 }
 
-impl<T> PwmInput<T> {
-    pub fn new(mut timer: Timer<T>, prescaler: u16, max_period: u32, filter: InputFilter) -> Self {
+impl<'d, T> PwmInput<'d, T> {
+    pub fn new(
+        mut timer: Timer<'d, T>,
+        prescaler: u16,
+        max_period: u32,
+        filter: InputFilter,
+    ) -> Self {
         timer.stop();
         timer.set_prescaler(prescaler);
         timer.set_auto_reload(max_period);
@@ -69,7 +74,7 @@ impl<T> PwmInput<T> {
         Some(measurement)
     }
 
-    pub fn free(self) -> Timer<T> {
+    pub fn free(self) -> Timer<'d, T> {
         self.timer
     }
 }

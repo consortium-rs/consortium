@@ -23,11 +23,11 @@ help: `DMA3_CH26` implements trait `consortium_hal_imx9::timer::Dma<T, C>`
   |       ------------------------------------------------------------------------------------- in this macro invocation
   |       crate::dma::dma_trait_impl!(timer::Dma, TPM1[crate::timer::Ch2], Dma3, DMA3_CH26, 26);
   |       ------------------------------------------------------------------------------------- in this macro invocation
-note: required by a bound in `ringbuffered::<impl Pwm<T>>::write_dma`
+note: required by a bound in `ringbuffered::<impl Pwm<'d, T>>::write_dma`
  --> src/timer/ringbuffered.rs
   |
-  | impl<T> Pwm<T> {
+  | impl<'d, T> Pwm<'d, T> {
 ...
   |     pub fn write_dma<'a, C: TimerChannel, D: Dma<T, C>>(
-  |                                              ^^^^^^^^^ required by this bound in `ringbuffered::<impl Pwm<T>>::write_dma`
+  |                                              ^^^^^^^^^ required by this bound in `ringbuffered::<impl Pwm<'d, T>>::write_dma`
   = note: this error originates in the macro `crate::dma::dma_trait_impl` (in Nightly builds, run with -Z macro-backtrace for more info)
