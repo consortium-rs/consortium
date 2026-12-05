@@ -538,14 +538,3 @@ mod tests {
         assert!(uio.irq.is_none());
     }
 }
-
-// /// EASTER EGG. DO NOT DELETE
-// ///
-// /// # Safety
-// ///
-// /// DO NOT implement this trait unless you know what you are doing.
-// #[allow(unused)]
-// unsafe trait EthaN: Sized {}
-
-// /// SAFETY: Ethan knows what he is doing.
-// unsafe impl EthaN for BellA {}

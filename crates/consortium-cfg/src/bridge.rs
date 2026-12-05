@@ -40,9 +40,7 @@
 use std::collections::HashMap;
 
 use consortium_cfg_common::config::{McoreName, Party, VisibleCore};
-use consortium_cfg_common::database::{
-    ChipDatabase, DoorbellWindow, HardwareDoorbellPeripheral, MemoryRegionType,
-};
+use consortium_cfg_common::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
 
 use crate::components::address::{Address, ApAddress};
 use crate::components::bella::{BellA, HardwareDoorbell};
@@ -54,14 +52,15 @@ use crate::components::peripheral::{
     PeripheralHandler, PeripheralInstance, PeripheralInterrupt, PeripheralKind, Peripherals,
 };
 use crate::components::region::Region;
-use crate::components::remoteproc::{
-    LinkerRegionAttributes, LinkerSectionBinding, RemoteprocMemoryLayout, RemoteprocMemoryWindow,
-    RemoteprocNamedRegion,
-};
+use crate::components::remoteproc::RemoteprocMemoryLayout;
 use crate::components::uio::{ToUio, UioBacking, UioDevice};
-use consortium_data::DataError;
 
-use crate::{Session, error::CfgError, session::Report, source::ManifestPath};
+use crate::{
+    Frozen, Session,
+    error::CfgError,
+    ir::{Function, Owner, ResourceKey, SystemIr, WindowSide},
+    target::Target,
+};
 
 /// The `components` IR lowered from a [`Session`].
 ///
@@ -617,26 +616,18 @@ fn hal_crate_path(chip: &str) -> String {
 }
 
 impl Session {
-    /// Lowers the validated manifest into the [`components`](crate::components)
-    /// IR.
-    ///
-    /// Assumes the session is already validated by [`Session::from_toml`]:
-    /// doorbells exist, parties are visible, channels are in bounds, and
-    /// regions fit SRAM. Only topology the validator does not constrain is
-    /// rejected here.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CfgError::Manifest`] when a channel's `primary`/`secondary`
-    /// party has no declared endpoint, when its doorbell name cannot be typed,
-    /// or when a memory-pattern channel has no `config.memory`.
+    /// Adapts the frozen hardware graph to the existing component emitters.
     pub fn lower(&self) -> Result<LoweredIr, CfgError> {
-        consortium_log::trace!(
-            "lowering manifest: {} ipc channels, {} peripherals",
-            self.config.ipc.channels.len(),
-            self.config.peripheral.len()
-        );
-        let remoteproc = self.lower_remoteproc()?;
+        LoweredIr::from_frozen(&self.freeze()?)
+    }
+}
+
+impl LoweredIr {
+    /// Builds the existing emitter inputs from a validated, frozen configuration.
+    pub fn from_frozen(frozen: &Frozen) -> Result<Self, CfgError> {
+        let ir = frozen.ir();
+        let target = ir.target();
+        let database = &target.database;
         let mut transceivers = Vec::new();
         let mut regions: Vec<SharedWindow> = Vec::new();
 
@@ -646,54 +637,40 @@ impl Session {
         let mut doorbell_order: Vec<String> = Vec::new();
         let mut bells: Vec<HardwareDoorbell> = Vec::new();
 
-        for channel in &self.config.ipc.channels {
+        let mut channels: Vec<_> = ir
+            .functions()
+            .iter()
+            .filter_map(|function| match function {
+                Function::IpcChannel(channel) => Some(channel),
+                _ => None,
+            })
+            .collect();
+        channels.sort_by_key(|channel| channel.declaration);
+        for channel in channels {
             consortium_log::trace!("lowering ipc channel '{}'", channel.name);
-            let primary_party = channel.primary;
-            let secondary_party = channel.secondary;
-            let primary = endpoint(channel, primary_party, "primary")?;
-            let secondary = endpoint(channel, secondary_party, "secondary")?;
+            let [primary, secondary] = &channel.endpoints;
+            let primary_party = primary.party;
+            let secondary_party = secondary.party;
             let primary_core = primary_party.core();
             let secondary_core = secondary_party.core();
-
-            let meta: DoorbellMeta = channel.doorbell.parse().map_err(|err: CfgError| {
-                consortium_log::trace!(
-                    "cannot type doorbell '{}' for channel '{}': {}",
-                    channel.doorbell,
-                    channel.name,
-                    err
-                );
-                CfgError::Manifest(err.to_string())
-            })?;
-            let db_doorbell = self.doorbell(&channel.doorbell).ok_or_else(|| {
-                consortium_log::trace!(
-                    "unknown doorbell '{}' for channel '{}'",
-                    channel.doorbell,
-                    channel.name
-                );
-                CfgError::Manifest(format!("unknown doorbell '{}'", channel.doorbell))
-            })?;
-
-            let memory = channel.memory().ok_or_else(|| {
-                consortium_log::trace!(
-                    "channel '{}' uses memory pattern but sets no config.memory",
-                    channel.name
-                );
-                CfgError::Manifest(format!(
-                    "ipc channel '{}' uses the memory pattern but sets no config.memory",
-                    channel.name
-                ))
-            })?;
-
+            let db_doorbell = ir.doorbell(primary.window);
+            let meta = DoorbellMeta {
+                r#type: db_doorbell.r#type,
+                id: channel.instance,
+            };
+            let memory = ir.memory(channel.memory);
+            let primary_window = bank(&ir[primary.window].key, DoorbellRingerSide::Primary);
+            let secondary_window = bank(&ir[secondary.window].key, DoorbellRingerSide::Secondary);
             // Region lives in `uio0`; its mmap slot is its declaration order.
             let region_mmap = regions.len();
             regions.push(SharedWindow {
                 memory,
-                cache: channel.cache(),
+                cache: channel.cached,
             });
 
             // Reserve / reuse this doorbell's provisional `uioN` device (offset
             // by 1 for the shared-memory device at pre-sort `uio0`).
-            let doorbell_key = channel.doorbell.to_ascii_lowercase();
+            let doorbell_key = db_doorbell.name.to_ascii_lowercase();
             let doorbell_uio = match doorbell_order.iter().position(|n| *n == doorbell_key) {
                 Some(index) => index + 1,
                 None => {
@@ -710,12 +687,12 @@ impl Session {
             // controllers, aliased to that party's world.
             let region_cp =
                 controller_bases([primary_party, secondary_party], memory.base, |secure| {
-                    memory_alias(&self.database, memory.base, secure)
+                    memory_alias(database, memory.base, secure)
                 });
             let doorbell_cp = controller_doorbell_bases(
                 db_doorbell,
                 [primary_party, secondary_party],
-                |secure| peripheral_alias(&self.database, secure),
+                |secure| peripheral_alias(database, secure),
             );
 
             let region_address = Address {
@@ -734,15 +711,15 @@ impl Session {
             };
 
             let channel_primary = Channel {
-                doorbell_chan: primary.chan as u8,
-                ack_chan: primary.ack_chan.map(|chan| chan as u8),
-                type_name: primary.r#type.clone(),
+                doorbell_chan: ir.line(primary.data) as u8,
+                ack_chan: primary.ack.map(|id| ir.line(id) as u8),
+                type_name: primary.message.clone(),
                 buffer_name: format!("{}_tx_buf", channel.name),
             };
             let channel_secondary = Channel {
-                doorbell_chan: secondary.chan as u8,
-                ack_chan: secondary.ack_chan.map(|chan| chan as u8),
-                type_name: secondary.r#type.clone(),
+                doorbell_chan: ir.line(secondary.data) as u8,
+                ack_chan: secondary.ack.map(|id| ir.line(id) as u8),
+                type_name: secondary.message.clone(),
                 buffer_name: format!("{}_rx_buf", channel.name),
             };
 
@@ -759,14 +736,14 @@ impl Session {
                     (
                         primary_core,
                         party_irq(db_doorbell, primary_party),
-                        primary.chan as u8,
-                        party_window(db_doorbell, primary_party, DoorbellRingerSide::Primary),
+                        ir.line(primary.data) as u8,
+                        primary_window,
                     ),
                     (
                         secondary_core,
                         party_irq(db_doorbell, secondary_party),
-                        secondary.chan as u8,
-                        party_window(db_doorbell, secondary_party, DoorbellRingerSide::Secondary),
+                        ir.line(secondary.data) as u8,
+                        secondary_window,
                     ),
                 ],
             );
@@ -777,18 +754,15 @@ impl Session {
                 mtu: channel.mtu,
                 codec: channel.codec,
                 region: Region {
-                    r#type: memory_type(&self.database, memory.base),
-                    cache: channel.cache(),
+                    r#type: memory_type(database, memory.base),
+                    cache: channel.cached,
                     address: region_address,
                     length: memory.length,
                 },
                 channel_primary: (primary_core, channel_primary),
                 channel_secondary: (secondary_core, channel_secondary),
                 doorbell: meta,
-                doorbell_window: (
-                    party_window(db_doorbell, primary_party, DoorbellRingerSide::Primary),
-                    party_window(db_doorbell, secondary_party, DoorbellRingerSide::Secondary),
-                ),
+                doorbell_window: (primary_window, secondary_window),
             });
         }
 
@@ -800,14 +774,14 @@ impl Session {
         consortium_log::trace!("lowering {} shared-memory regions to UIO", regions.len());
         if let Some(mut device) = regions.as_slice().to_uio()? {
             for window in &mut device.mmap {
-                window.0 += memory_alias(&self.database, window.0, false);
+                window.0 += memory_alias(database, window.0, false);
             }
             uio.push(("ipc-shm".to_string(), device));
         }
-        let doorbell_alias = peripheral_alias(&self.database, false);
+        let doorbell_alias = peripheral_alias(database, false);
         for name in &doorbell_order {
             consortium_log::trace!("lowering doorbell '{}' to UIO", name);
-            let db_doorbell = self.doorbell(name).ok_or_else(|| {
+            let db_doorbell = target.doorbell(name).ok_or_else(|| {
                 consortium_log::trace!("unknown doorbell '{}' during UIO assembly", name);
                 CfgError::Manifest(format!("unknown doorbell '{name}'"))
             })?;
@@ -818,7 +792,7 @@ impl Session {
                 // The interrupt-parent (GIC) label is a chip-level property; the
                 // STM32MP2 root sets no default, so a root-level doorbell node
                 // needs it explicit or its IRQ never binds.
-                device.interrupt_parent = Some(self.database.interrupt_parent.clone());
+                device.interrupt_parent = Some(database.interrupt_parent.clone());
                 uio.push((name.clone(), device));
             }
         }
@@ -833,24 +807,27 @@ impl Session {
         // window order is deterministic and agrees with the host codegen, which
         // sorts the same way.
         let dbg_uio_id = uio.len();
-        let mut dbg_cores: Vec<_> = self.config.dbg.cores.iter().collect();
-        dbg_cores.sort_by_key(|(core, _)| core.to_string());
-
+        let dbg_cores = ir.functions().iter().filter_map(|function| match function {
+            Function::DebugRing { core, memory, mtu } => Some((*core, ir.memory(*memory), *mtu)),
+            _ => None,
+        });
         let mut dbg_windows = Vec::new();
         let mut dbg_rings = HashMap::new();
-        for (mmap_id, (core, entry)) in dbg_cores.into_iter().enumerate() {
-            let dbg_alias = memory_alias(&self.database, entry.memory.base, false);
-            let base = u64::from(entry.memory.base) + u64::from(dbg_alias);
-            dbg_windows.push((base as u32, entry.memory.length));
+        for (mmap_id, (core, memory, mtu)) in dbg_cores.enumerate() {
+            let dbg_alias = memory_alias(database, memory.base, false);
+            let base = u64::from(memory.base) + u64::from(dbg_alias);
+            dbg_windows.push((base as u32, memory.length));
             dbg_rings.insert(
-                *core,
+                core,
                 DebugRing {
                     base,
-                    length: u64::from(entry.memory.length),
-                    mtu: entry.mtu,
+                    length: u64::from(memory.length),
+                    mtu,
                     ap_uio_id: dbg_uio_id,
                     ap_mmap_id: mmap_id,
-                    elf: ElfLocation::verbatim(self.endpoint_artifact(*core).unwrap_or_default()),
+                    elf: ElfLocation::verbatim(
+                        endpoint_artifact(frozen.manifest(), core).unwrap_or_default(),
+                    ),
                 },
             );
         }
@@ -903,215 +880,31 @@ impl Session {
         // table does not describe (`has_pac_interrupts`) keeps the raw number,
         // because there the variant of that name carries another core's line.
         let mut bella = BellA { bells };
-        let mut maps: HashMap<VisibleCore, Option<crate::chipmap::ChipMap>> = HashMap::new();
         bella.resolve_variants(|core, number| {
-            let map = maps
-                .entry(core)
-                .or_insert_with(|| {
-                    crate::chipmap::load(&self.config.profile.chip, &core.to_string()).ok()
-                })
-                .as_ref()?;
+            let map = target.chipmap(core).ok().flatten()?;
             if !map.has_pac_interrupts() {
                 return None;
             }
             map.irq_by_number(number).map(|entry| entry.name.clone())
         });
-        // A doorbell line is enabled at the NVIC and gets a generated vector,
-        // neither of which a steered source has.
-        for bell in &bella.bells {
-            for (core, line) in &bell.irq {
-                let Some(map) = maps.get(core).and_then(Option::as_ref) else {
-                    continue;
-                };
-                let Some(irq) = u16::try_from(line.number)
-                    .ok()
-                    .and_then(|number| map.irq_by_number(number))
-                else {
-                    continue;
-                };
-                refuse_steered_doorbell(map, irq, &format!("doorbell '{}'", bell.name), core)?;
-            }
-        }
-
-        let peripherals = self.lower_peripherals()?;
+        let peripherals = Self::lower_peripherals(ir)?;
         consortium_log::trace!(
             "lowering complete: {} transceivers, {} uio devices, {} peripheral instances",
             transceivers.len(),
             uio.len(),
             peripherals.instances.len()
         );
-        let core_peripherals =
-            Self::lower_core_peripherals(&self.config.profile.chip, &transceivers, &peripherals);
+        let core_peripherals = Self::lower_core_peripherals(target, &transceivers, &peripherals);
         Ok(LoweredIr {
             ipc_shm: ShmNode::new(transceivers),
             bella,
             uio,
-            dbg: DebugLogs::new(dbg_rings, self.config.dbg.mode),
+            dbg: DebugLogs::new(dbg_rings, ir.debug_mode),
             peripherals,
             core_peripherals,
-            remoteproc,
-            time_driver: self.config.profile.time_driver,
+            remoteproc: ir.remoteproc.clone(),
+            time_driver: ir.time_driver,
         })
-    }
-
-    /// Applies optional manifest fields to the chip database's remoteproc
-    /// defaults and produces the single layout consumed by every later stage.
-    pub(crate) fn lower_remoteproc(
-        &self,
-    ) -> Result<HashMap<VisibleCore, RemoteprocMemoryLayout>, CfgError> {
-        self.lower_remoteproc_with(&mut |error, _, _| Err(error))
-    }
-
-    pub(crate) fn lower_remoteproc_with(
-        &self,
-        report: &mut Report<'_>,
-    ) -> Result<HashMap<VisibleCore, RemoteprocMemoryLayout>, CfgError> {
-        let remoteproc = ManifestPath::default().key("remoteproc");
-        let mut overrides: Vec<_> = self.config.remoteproc.keys().collect();
-        overrides.sort_unstable();
-        for core in overrides {
-            let core_path = remoteproc.clone().key(core);
-            if !self.database.remoteproc.contains_key(core) {
-                report(
-                    CfgError::RemoteprocNoContract {
-                        core: core.clone(),
-                        chip: self.config.profile.chip.clone(),
-                    },
-                    core_path,
-                    None,
-                )?;
-                continue;
-            }
-            let Ok(visible) = core.parse::<VisibleCore>() else {
-                // The database loop reports the invalid core name.
-                continue;
-            };
-            if !self
-                .config
-                .endpoints
-                .keys()
-                .any(|party| party.core() == visible)
-            {
-                report(
-                    CfgError::RemoteprocNoEndpoint { core: core.clone() },
-                    core_path,
-                    None,
-                )?;
-            }
-        }
-
-        let mut defaults: Vec<_> = self.database.remoteproc.iter().collect();
-        defaults.sort_unstable_by_key(|(name, _)| *name);
-        let mut layouts = HashMap::new();
-        for (name, default) in defaults {
-            let Ok(core) = name.parse::<VisibleCore>() else {
-                report(
-                    CfgError::RemoteprocInvalidCore { core: name.clone() },
-                    remoteproc.clone().key(name),
-                    None,
-                )?;
-                continue;
-            };
-            if !self
-                .config
-                .endpoints
-                .keys()
-                .any(|party| party.core() == core)
-            {
-                continue;
-            }
-            let overrides = self.config.remoteproc.get(name);
-            let window = |default: consortium_cfg_common::database::RemoteprocWindow,
-                          override_window: Option<
-                &consortium_cfg_common::config::RemoteprocWindowOverride,
-            >| {
-                RemoteprocMemoryWindow {
-                    origin: override_window
-                        .and_then(|value| value.origin)
-                        .unwrap_or(default.origin),
-                    length: override_window
-                        .and_then(|value| value.length)
-                        .unwrap_or(default.length),
-                    reserve: override_window
-                        .and_then(|value| value.reserve)
-                        .unwrap_or(default.reserve),
-                }
-            };
-            let regions = overrides
-                .into_iter()
-                .flat_map(|value| &value.regions)
-                .map(|(region_name, region)| RemoteprocNamedRegion {
-                    name: region_name.clone(),
-                    attributes: LinkerRegionAttributes::new(
-                        region.read,
-                        region.write,
-                        region.execute,
-                    ),
-                    window: RemoteprocMemoryWindow {
-                        origin: region.origin,
-                        length: region.length,
-                        reserve: region.reserve,
-                    },
-                    sections: region
-                        .sections
-                        .iter()
-                        .map(|section| LinkerSectionBinding {
-                            output: section.output.clone(),
-                            inputs: section.inputs.clone(),
-                            keep: section.keep,
-                            insert_after: section.insert_after.clone(),
-                        })
-                        .collect(),
-                })
-                .collect();
-            let layout = RemoteprocMemoryLayout {
-                core,
-                compatible: default.compatible.clone(),
-                vector_section: default.vector_section.clone(),
-                vector_placement: default.vector_placement,
-                vector: RemoteprocNamedRegion {
-                    name: default.vector.name.clone(),
-                    attributes: LinkerRegionAttributes::new(
-                        default.vector.read,
-                        default.vector.write,
-                        default.vector.execute,
-                    ),
-                    window: window(default.vector.window, overrides.map(|value| &value.vector)),
-                    sections: Vec::new(),
-                },
-                flash: window(default.flash, overrides.map(|value| &value.flash)),
-                shmem: RemoteprocNamedRegion {
-                    name: default.shmem.name.clone(),
-                    attributes: LinkerRegionAttributes::new(
-                        default.shmem.read,
-                        default.shmem.write,
-                        default.shmem.execute,
-                    ),
-                    window: window(default.shmem.window, overrides.map(|value| &value.shmem)),
-                    sections: Vec::new(),
-                },
-                ram: window(default.ram, overrides.map(|value| &value.ram)),
-                regions,
-            };
-            if let Err(error) = layout.validate() {
-                let label = if overrides.is_some() {
-                    remoteproc.clone().key(name)
-                } else {
-                    ManifestPath::default().key("profile").key("chip")
-                };
-                report(
-                    CfgError::RemoteprocInvalidLayout {
-                        core: name.clone(),
-                        detail: error.to_string(),
-                    },
-                    label,
-                    None,
-                )?;
-                continue;
-            }
-            layouts.insert(core, layout);
-        }
-        Ok(layouts)
     }
 
     /// The peripheral instance names each controller core's bundled chip map
@@ -1119,7 +912,7 @@ impl Session {
     /// peripheral singleton. Cores with no bundled map get no entry, and their
     /// generated code keeps the address-based construction.
     fn lower_core_peripherals(
-        chip: &str,
+        target: &Target,
         transceivers: &[Transceiver],
         peripherals: &Peripherals,
     ) -> HashMap<VisibleCore, Vec<String>> {
@@ -1137,7 +930,7 @@ impl Session {
         cores
             .into_iter()
             .filter_map(|core| {
-                let map = crate::chipmap::load(chip, &core.to_string()).ok()?;
+                let map = target.chipmap(core).ok().flatten()?;
                 Some((core, map.peripheral_names()))
             })
             .collect()
@@ -1149,76 +942,42 @@ impl Session {
     ///
     /// The HAL owns driver construction. Lowering supplies singletons, async
     /// bindings, and the manifest rates used by I2C.
-    fn lower_peripherals(&self) -> Result<Peripherals, CfgError> {
-        let chip = &self.config.profile.chip;
+    fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
+        let target = ir.target();
         let mut instances = Vec::new();
 
-        for (name, peripheral) in &self.config.peripheral {
-            let VisibleCore::Mcore(_) = peripheral.owner else {
+        for function in ir.functions() {
+            let Function::Driver(peripheral) = function else {
                 continue;
             };
-            let core = peripheral.owner.to_string();
-            consortium_log::trace!("lowering peripheral '{}' on core '{}'", name, core);
-            let map = match crate::chipmap::load(chip, &core) {
-                Ok(map) => map,
-                Err(DataError::ChipMapUnavailable { .. }) => {
-                    consortium_log::trace!(
-                        "no chip map for core '{}'; peripheral '{}' gets no bring-up",
-                        core,
-                        name
-                    );
-                    continue;
-                }
-                Err(err) => {
-                    consortium_log::trace!("chip map load failed for core '{}': {}", core, err);
-                    return Err(err.into());
-                }
+            let Owner::Core(owner @ VisibleCore::Mcore(_)) =
+                ir[peripheral.instance].grants[0].owner
+            else {
+                continue;
             };
-            // The HAL's peripheral singletons carry the non-secure base the
-            // chip dump lists. A secure owner used to be rebased onto the secure
-            // alias here; refuse rather than hand the driver the wrong window.
-            if peripheral.secure {
-                consortium_log::trace!(
-                    "peripheral '{}' is secure; the singleton path has no secure alias",
-                    name
-                );
-                return Err(CfgError::Manifest(format!(
-                    "peripheral '{name}' sets `secure = true`, but generated bring-up takes the \
-                     chip HAL's peripheral singleton, which names only the non-secure alias; \
-                     drive secure peripherals from firmware instead"
-                )));
-            }
+            let name = &peripheral.name;
+            let core = owner.to_string();
+            let Some(map) = target.chipmap(owner)? else {
+                continue;
+            };
             let (singleton, kind, interrupts) = if let Some(channel) = map.edma_channel(name) {
                 let mut interrupts = Vec::new();
                 if let Some(irq) = channel.completion {
-                    interrupts.push(driver_interrupt(
-                        &map,
-                        irq,
-                        PeripheralHandler::Driver("dma"),
-                    ));
+                    interrupts.push(driver_interrupt(map, irq, PeripheralHandler::Driver("dma")));
                 }
                 if let Some(irq) = channel.error {
                     interrupts.push(driver_interrupt(
-                        &map,
+                        map,
                         irq,
                         PeripheralHandler::DmaError(channel.controller.to_string()),
                     ));
                 }
                 (channel.name, PeripheralKind::Other, interrupts)
             } else if let Some(entry) = map.peripheral(name) {
-                let interrupts = peripheral_interrupts(&map, entry);
+                let interrupts = peripheral_interrupts(map, entry);
                 let kind = match entry.kind() {
                     "i2c" | "lpi2c" => {
-                        if interrupts.is_empty() {
-                            return Err(CfgError::Manifest(format!(
-                                "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
-                            )));
-                        }
-                        let clock_hz = peripheral.clock.ok_or_else(|| {
-                            CfgError::Manifest(format!(
-                                "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
-                            ))
-                        })?;
+                        let clock_hz = peripheral.clock.expect("resolved I2C clock");
                         PeripheralKind::I2c {
                             clock_hz,
                             frequency: peripheral.frequency.unwrap_or(100_000),
@@ -1234,7 +993,7 @@ impl Session {
             };
 
             instances.push(PeripheralInstance {
-                owner: peripheral.owner,
+                owner,
                 key: name.clone(),
                 singleton,
                 kind,
@@ -1246,53 +1005,22 @@ impl Session {
         instances.sort_by(|a, b| a.key.cmp(&b.key));
 
         Ok(Peripherals {
-            hal_crate: hal_crate_path(chip),
+            hal_crate: hal_crate_path(&target.chip),
             instances,
         })
     }
-
-    /// The `[endpoints]` artifact root declared for `core`, used to *seed* that
-    /// coprocessor's debug-ring [`elf`](crate::components::dbg::DebugRing::elf).
-    ///
-    /// This is only a placeholder: it names the firmware's source directory, not
-    /// its compiled ELF. The build pipeline overwrites it with the real
-    /// build-host artifact path via
-    /// [`DebugLogs::with_resolved_elf_paths`](crate::components::dbg::DebugLogs::with_resolved_elf_paths)
-    /// once Stage 1 has compiled the firmware, before generating the AP codegen
-    /// that `include_bytes!`es the image. Keeping `lower` a pure function of the
-    /// manifest means the substitution happens in the builder, not here.
-    ///
-    /// A core may correspond to a secure and a non-secure party; the ring is per
-    /// core, so the first endpoint whose party projects to `core` is used.
-    fn endpoint_artifact(&self, core: VisibleCore) -> Option<String> {
-        self.config
-            .endpoints
-            .iter()
-            .find(|(party, _)| party.core() == core)
-            .map(|(_, root)| root.clone())
-    }
 }
 
-/// Resolves the endpoint a channel declares for `party`, named by `role` for
-/// the error message.
-fn endpoint<'c>(
-    channel: &'c consortium_cfg_common::config::IpcChannel,
-    party: Party,
-    role: &str,
-) -> Result<&'c consortium_cfg_common::config::IpcEndpoint, CfgError> {
-    channel.endpoints.get(&party).ok_or_else(|| {
-        consortium_log::trace!(
-            "channel '{}' names {} party '{}' with no matching [party.{}]",
-            channel.name,
-            role,
-            party,
-            party
-        );
-        CfgError::Manifest(format!(
-            "ipc channel '{}' names {role} party '{party}' but has no matching [party.{party}]",
-            channel.name
-        ))
-    })
+/// The endpoint root seeds the debug ELF path until the builder knows the artifact path.
+fn endpoint_artifact(
+    config: &consortium_cfg_common::config::Config,
+    core: VisibleCore,
+) -> Option<String> {
+    config
+        .endpoints
+        .iter()
+        .find(|(party, _)| party.core() == core)
+        .map(|(_, root)| root.clone())
 }
 
 /// The IRQ a doorbell assigns to `party`, if the database lists that exact party
@@ -1305,28 +1033,22 @@ fn party_irq(doorbell: &HardwareDoorbellPeripheral, party: Party) -> Option<u32>
         .map(|entry| entry.irq)
 }
 
-/// The doorbell register window `party` drives, as the codegen's side marker.
-///
-/// Only a block that declares a `window_length` has per-side windows. For a
-/// single-window doorbell (HSEM, IPCC) the marker means the *core bank* rather
-/// than a window, and the bank is the descriptor role — so those fall back to
-/// `role` and their generated output is unchanged by this mapping.
-fn party_window(
-    doorbell: &HardwareDoorbellPeripheral,
-    party: Party,
-    role: DoorbellRingerSide,
-) -> DoorbellRingerSide {
-    if doorbell.window_length.is_none() {
-        return role;
-    }
-    let window = doorbell
-        .parties
-        .iter()
-        .find(|entry| entry.core == party)
-        .map_or(DoorbellWindow::A, |entry| entry.window);
+/// Single-window bells use the descriptor role to select the register bank.
+fn bank(window: &ResourceKey, role: DoorbellRingerSide) -> DoorbellRingerSide {
     match window {
-        DoorbellWindow::A => DoorbellRingerSide::Primary,
-        DoorbellWindow::B => DoorbellRingerSide::Secondary,
+        ResourceKey::DoorbellWindow {
+            side: WindowSide::Shared,
+            ..
+        } => role,
+        ResourceKey::DoorbellWindow {
+            side: WindowSide::A,
+            ..
+        } => DoorbellRingerSide::Primary,
+        ResourceKey::DoorbellWindow {
+            side: WindowSide::B,
+            ..
+        } => DoorbellRingerSide::Secondary,
+        _ => unreachable!("verified doorbell window"),
     }
 }
 
@@ -1490,33 +1212,6 @@ fn driver_interrupt(
     }
 }
 
-/// Refuse a doorbell interrupt that reaches the core through IRQSTEER.
-///
-/// Generated bring-up enables each line at the NVIC and installs its
-/// `#[interrupt]` vector. A steered source is neither: its number is not an NVIC
-/// line, and the generated Type-A doorbell path has no IRQSTEER forwarder.
-fn refuse_steered_doorbell(
-    map: &crate::chipmap::ChipMap,
-    irq: &crate::chipmap::IrqEntry,
-    what: &str,
-    core: &VisibleCore,
-) -> Result<(), CfgError> {
-    let Some(steering) = map.steering(irq) else {
-        return Ok(());
-    };
-    consortium_log::trace!(
-        "{} raises steered source '{}' on core '{}'",
-        what,
-        irq.name,
-        core
-    );
-    Err(CfgError::Manifest(format!(
-        "{what} raises '{}', which reaches core '{core}' through IRQSTEER (input {}, output {}, \
-         NVIC line {}); generated bring-up cannot route a steered interrupt yet",
-        irq.name, steering.input, steering.output, steering.line
-    )))
-}
-
 /// Records a doorbell's participating cores, creating the [`HardwareDoorbell`]
 /// on first sight and merging later hits. Each entry is a
 /// `(core, irq, channel, side)`: the channel is added to the doorbell's used
@@ -1560,6 +1255,7 @@ fn record_bell(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::resolve::refuse_steered_doorbell;
     use consortium_cfg_common::config::{Codec, McoreName};
     use consortium_cfg_common::database::VectorPlacement;
 

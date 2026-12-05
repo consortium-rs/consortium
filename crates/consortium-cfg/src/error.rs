@@ -274,4 +274,7 @@ pub enum CfgError {
 
     #[error("{window} overlaps {shared} in memory")]
     RemoteprocOverlap { window: String, shared: String },
+
+    #[error("multiple claims on {resource}")]
+    ResourceConflict { resource: String },
 }

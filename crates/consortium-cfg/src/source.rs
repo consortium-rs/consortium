@@ -36,6 +36,13 @@ impl ManifestPath {
         self
     }
 
+    pub(crate) fn key_at(&self, index: usize) -> Option<&str> {
+        match self.0.get(index)? {
+            PathPart::Key(key) => Some(key),
+            PathPart::Index(_) => None,
+        }
+    }
+
     pub fn index(mut self, index: usize) -> Self {
         self.0.push(PathPart::Index(index));
         self

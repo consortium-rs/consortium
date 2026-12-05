@@ -1,7 +1,7 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** Draft. Decided on 2026-12-05: a single IR (resources and functions, owners
+**Status:** M0 and M1 implemented (2026-12-05); M2–M4 not started. Decided on 2026-12-05: a single IR (resources and functions, owners
 only on grants); four phase types, `Parsed`, `Resolved`, `Legalized` and `Frozen`;
 spans as manifest paths plus a `SourceMap`; stable diagnostic codes from the start; one
 crate; unit plans as a backend step after `freeze`; `Bsp` imports only the base DTS in
@@ -109,9 +109,11 @@ always explained why, and warnings travel in the `DiagCtxt` alongside an `Ok`.
 A phase keeps going after an error, so one run reports every problem. Two rules stop
 one mistake from producing a cascade:
 
-- **Error resources.** A name that fails to resolve becomes a resource whose
+- **Error resources** (from M4). A name that fails to resolve becomes a resource whose
   `info` is `ResourceInfo::Error`. Conflict analysis and later checks skip it, as
-  rustc's error type is skipped by type checking.
+  rustc's error type is skipped by type checking. In M1 the checks still run before
+  `resolve` and stop the pipeline on any error, so a resolver never sees an unresolved
+  name; the error resource arrives with M4, when checks move into the resolvers.
 - **Unknown is not an error.** A chip with no bundled chip map or signal map yields
   `ResourceInfo::Unknown`. The checks that need the data are skipped, as today, but
   `freeze` emits one note per kind it could not check, rather than skipping silently.
@@ -584,6 +586,7 @@ pub struct Diagnostic {
 | `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.     |
 | `CFG0002` | The chip database, chip map, or signal map could not be loaded.                      |
 | `CFG0003` | The vendor device-tree source could not be parsed.                                   |
+| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked. |
 | `CFG0101` | The peripheral owner names a core the chip does not expose.                          |
 | `CFG0102` | The owning core cannot access the peripheral.                                        |
 | `CFG0103` | The chip signal map has no route for the named peripheral signal.                    |
@@ -615,6 +618,7 @@ pub struct Diagnostic {
 | `CFG0604` | The remoteproc linker layout is invalid.                                             |
 | `CFG0605` | Remoteproc deployment requires merge mode for the device tree.                       |
 | `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                  |
+| `CFG0701` | Multiple claims require the same exclusive hardware resource.                        |
 
 ## Dumps
 

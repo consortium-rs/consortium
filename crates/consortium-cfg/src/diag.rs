@@ -31,6 +31,7 @@ pub struct Code(&'static str);
 
 impl Code {
     pub(crate) const MANIFEST: Self = Self("CFG0001");
+    pub(crate) const UNKNOWN_RESOURCE: Self = Self("CFG0004");
 
     pub fn as_str(self) -> &'static str {
         self.0
@@ -74,6 +75,7 @@ impl CfgError {
             Self::RemoteprocInvalidLayout { .. } => "CFG0604",
             Self::RemoteprocDtsMode => "CFG0605",
             Self::RemoteprocOverlap { .. } => "CFG0606",
+            Self::ResourceConflict { .. } => "CFG0701",
         })
     }
 }

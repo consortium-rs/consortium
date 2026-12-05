@@ -103,9 +103,15 @@ pub mod bridge;
 pub mod components;
 pub mod diag;
 pub mod error;
+mod freeze;
+pub mod ir;
+mod legalize;
+pub mod pipeline;
 pub mod render;
+mod resolve;
 pub mod session;
 pub mod source;
+pub mod target;
 
 pub use render::render;
 
@@ -116,4 +122,5 @@ pub use consortium_data::{chipmap, database, signal};
 
 pub use consortium_cfg_common::config;
 pub use error::CfgError;
+pub use pipeline::{Frozen, Legalized, Parsed, Resolved, compile, parse};
 pub use session::Session;
