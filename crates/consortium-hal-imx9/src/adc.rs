@@ -1,21 +1,27 @@
-//! Polling ADC driver for the i.MX 9 SAR ADC.
+//! ADC driver for the i.MX 9 SAR ADC.
 //!
 //! Select an instance by handing its peripheral singleton to [`Adc::new`]:
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let adc = Adc::new(p.ADC, Config::default());
-//! let mut dma = DmaChannel::new(p.DMA3_CH7); // the ADC request's eDMA3 channel
+//! let adc = Adc::new_blocking(p.ADC, Config::default());
+//! let mut dma = DmaChannel::new(p.DMA3_CH7, Irqs); // the ADC request's eDMA3 channel
 //! let transfer = adc.read_dma(&mut dma, 3, &mut samples, DmaTrigger::SoftwareContinuous)?;
 //! ```
 //!
 //! Clock-root and pin-mux configuration are intentionally left to the caller.
 
+use core::future::poll_fn;
 use core::marker::PhantomData;
+use core::sync::atomic::{AtomicBool, Ordering};
 
 use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
 
+use crate::hal::line::Line;
+use crate::hal::mode::{Async, Blocking};
+use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
 use crate::dma::{DmaChannel, ReadableRingBuffer, RingError, Transfer};
@@ -58,11 +64,17 @@ pub enum DmaTrigger {
     ExternalFalling,
 }
 
+pub(crate) struct State {
+    waiting: AtomicBool,
+    waker: AtomicWaker,
+}
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> ADC;
+    fn state() -> &'static State;
     /// The CCM gate the constructor opens before the first register access
     /// (see [`crate::clock`]); `None` where this core need not open one.
     const LPCG: Option<u32>;
@@ -106,6 +118,11 @@ macro_rules! impl_adc {
                 // can be held by only one driver at a time.
                 unsafe { crate::pac::peripherals::adc::ADC::from_ptr($base as *mut ()) }
             }
+
+            fn state() -> &'static crate::adc::State {
+                static STATE: crate::adc::State = crate::adc::State::new();
+                &STATE
+            }
         }
 
         impl crate::adc::Instance for crate::peripherals::$instance {
@@ -121,27 +138,74 @@ crate::dma::dma_trait!(
     Dma
 );
 
-/// Polling ADC driver over instance `T`.
-pub struct Adc<T> {
+/// ADC driver over instance `T`.
+pub struct Adc<'d, T, M = Blocking> {
     adc: ADC,
     active_channel: Option<u8>,
-    _instance: PhantomData<T>,
+    irq: Option<(&'static State, Line)>,
+    _instance: PhantomData<(&'d mut T, M)>,
 }
 
-impl<T: Instance> Adc<T> {
-    /// Bind and power up an ADC instance from its peripheral singleton.
-    ///
-    /// The platform must leave the instance's clock root enabled.
-    pub fn new(peri: Peri<'static, T>, config: Config) -> Self {
+impl State {
+    pub(crate) const fn new() -> Self {
+        Self {
+            waiting: AtomicBool::new(false),
+            waker: AtomicWaker::new(),
+        }
+    }
+}
+
+/// Handler for the ADC's regular conversion completion interrupt.
+pub struct InterruptHandler<T>(PhantomData<T>);
+
+// Only the line generated for this ADC can bind the handler.
+impl<T: Instance + InterruptSignal<signal::eoc>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        let state = T::state();
+        if !state.waiting.load(Ordering::Acquire) {
+            return;
+        }
+        let adc = T::regs();
+        if adc.IMR().read().MSKECH() && adc.ISR().read().ECH() {
+            adc.IMR().modify(|w| w.set_MSKECH(false));
+            adc.ISR().write(|w| w.set_ECH(true));
+            state.waker.wake();
+        }
+    }
+}
+
+impl<'d, T: Instance> Adc<'d, T, Blocking> {
+    /// Configure the ADC for polling. The platform supplies its clock.
+    pub fn new_blocking(peri: Peri<'d, T>, config: Config) -> Self {
+        Self::new_inner(peri, config)
+    }
+}
+
+impl<'d, T: Instance + InterruptSignal<signal::eoc>> Adc<'d, T, Async> {
+    /// Configure the ADC for interrupt-driven reads and enable its bound line.
+    pub fn new(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Self {
+        let mut adc = Self::new_inner(peri, config);
+        adc.irq = Some((T::state(), T::LINE));
+        // SAFETY: the binding proves the vector calls this ADC's handler.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        adc
+    }
+}
+
+impl<'d, T: Instance, M> Adc<'d, T, M> {
+    fn new_inner(_peri: Peri<'d, T>, config: Config) -> Self {
         assert!(config.sample_time <= 3);
         assert!(config.sample_count <= 3);
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         let adc = T::regs();
+        adc.IMR().write_value(Default::default());
+        adc.ISR().write(|w| w.set_ECH(true));
         adc.MCR().modify(|w| {
             w.set_PWDN(false);
             w.set_ADCLKSE(config.full_speed_clock);
@@ -153,12 +217,13 @@ impl<T: Instance> Adc<T> {
         Self {
             adc,
             active_channel: None,
+            irq: None,
             _instance: PhantomData,
         }
     }
 }
 
-impl<T> Adc<T> {
+impl<'d, T, M> Adc<'d, T, M> {
     /// Build a driver over an arbitrary register block, for tests that stand a
     /// plain array in for the ADC.
     #[cfg(test)]
@@ -166,6 +231,7 @@ impl<T> Adc<T> {
         Self {
             adc,
             active_channel: None,
+            irq: None,
             _instance: PhantomData,
         }
     }
@@ -201,6 +267,13 @@ impl<T> Adc<T> {
             }
             _ => return Err(Error::InvalidChannel),
         }
+        // Drain a sample left by a cancelled conversion before rearming.
+        if channel < 8 {
+            let _ = self.adc.PCDR(channel as usize).read();
+        } else {
+            let _ = self.adc.ICDR((channel - 32) as usize).read();
+        }
+        self.adc.ISR().write(|w| w.set_ECH(true));
         self.active_channel = Some(channel);
         self.adc.MCR().modify(|w| w.set_NSTART(true));
         Ok(())
@@ -237,13 +310,13 @@ impl<T> Adc<T> {
     /// this operation repeatedly samples one channel. A heterogeneous scan
     /// requires an eDMA scatter/gather sequence with one source register per
     /// channel.
-    pub fn read_dma<'a, D: Dma<T>>(
+    pub fn read_dma<'a, D: Dma<T>, DM>(
         &'a mut self,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D, DM>,
         channel: u8,
         samples: &'a mut [u16],
         trigger: DmaTrigger,
-    ) -> Result<AdcDmaTransfer<'a, T>, Error> {
+    ) -> Result<AdcDmaTransfer<'a, 'd, T, M, DM>, Error> {
         self.prepare_dma_channel(channel, trigger)?;
         let register = self.channel_data_ptr(channel)?;
         // SAFETY: the selected PCDR/ICDR is the data register of `T`'s
@@ -261,11 +334,11 @@ impl<T> Adc<T> {
     /// Construct a circular DMA sampler for one ADC channel.
     pub fn into_ring_buffered<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         channel: u8,
         samples: &'a mut [u16],
         trigger: DmaTrigger,
-    ) -> Result<RingBufferedAdc<'a, T>, Error> {
+    ) -> Result<RingBufferedAdc<'a, 'd, T, M>, Error> {
         self.prepare_dma_channel(channel, trigger)?;
         let register = self.channel_data_ptr(channel)?;
         // SAFETY: the selected PCDR/ICDR is the data register of `T`'s
@@ -333,16 +406,68 @@ impl<T> Adc<T> {
         }
     }
 
+    fn stop_conversion(&mut self) {
+        if self.adc.MSR().read().NSTART() {
+            self.adc.MCR().modify(|w| w.set_ABORTCHAIN(true));
+            while self.adc.MSR().read().NSTART() {}
+        }
+        self.active_channel = None;
+    }
+
     fn stop_dma(&mut self) {
         self.adc.DMAE().modify(|w| w.set_DMAEN(false));
         self.adc.DMAR0().write(|w| w.0 = 0);
         self.adc.DMAR1().write(|w| w.0 = 0);
+        self.stop_conversion();
         self.adc.MCR().modify(|w| {
             w.set_NSTART(false);
             w.set_TRGEN(false);
             w.set_MODE(false);
         });
         self.active_channel = None;
+    }
+}
+
+impl<T> Adc<'_, T, Async> {
+    /// Start one regular conversion and wait for its result.
+    pub async fn read(&mut self, channel: u8) -> Result<u16, Error> {
+        self.start_conversion(channel)?;
+        let (state, _) = self.irq.expect("async ADC has an interrupt binding");
+        let conversion = Conversion { adc: self, state };
+        state.waiting.store(true, Ordering::Release);
+        conversion.adc.adc.IMR().modify(|w| w.set_MSKECH(true));
+        Ok(poll_fn(|cx| {
+            state.waker.register(cx.waker());
+            conversion.adc.try_read().map_or(Poll::Pending, Poll::Ready)
+        })
+        .await)
+    }
+}
+
+struct Conversion<'a, 'd, T> {
+    adc: &'a mut Adc<'d, T, Async>,
+    state: &'static State,
+}
+
+impl<T> Drop for Conversion<'_, '_, T> {
+    fn drop(&mut self) {
+        self.state.waiting.store(false, Ordering::Release);
+        self.adc.adc.IMR().modify(|w| w.set_MSKECH(false));
+        if self.adc.active_channel.is_some() {
+            self.adc.stop_conversion();
+        }
+    }
+}
+
+impl<T, M> Drop for Adc<'_, T, M> {
+    fn drop(&mut self) {
+        if let Some((state, line)) = self.irq {
+            state.waiting.store(false, Ordering::Release);
+            crate::interrupt::disable_line(line);
+        }
+        self.adc.IMR().write_value(Default::default());
+        self.stop_dma();
+        self.adc.MCR().modify(|w| w.set_PWDN(true));
     }
 }
 
@@ -355,13 +480,13 @@ fn channel_masks(channel: u8) -> Result<(u32, u32), Error> {
 }
 
 /// Finite ADC DMA sampling operation.
-pub struct AdcDmaTransfer<'a, T> {
-    adc: &'a mut Adc<T>,
+pub struct AdcDmaTransfer<'a, 'd, T, M = Blocking, DM = Async> {
+    adc: &'a mut Adc<'d, T, M>,
     channel: u8,
-    transfer: Option<Transfer<'a>>,
+    transfer: Option<Transfer<'a, DM>>,
 }
 
-impl<T> AdcDmaTransfer<'_, T> {
+impl<T, M, DM> AdcDmaTransfer<'_, '_, T, M, DM> {
     /// Busy-wait for every sample.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
         let result = self
@@ -379,7 +504,7 @@ impl<T> AdcDmaTransfer<'_, T> {
     }
 }
 
-impl<T> Future for AdcDmaTransfer<'_, T> {
+impl<T, M> Future for AdcDmaTransfer<'_, '_, T, M> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -398,7 +523,7 @@ impl<T> Future for AdcDmaTransfer<'_, T> {
     }
 }
 
-impl<T> Drop for AdcDmaTransfer<'_, T> {
+impl<T, M, DM> Drop for AdcDmaTransfer<'_, '_, T, M, DM> {
     fn drop(&mut self) {
         drop(self.transfer.take());
         self.adc.stop_dma();
@@ -406,15 +531,15 @@ impl<T> Drop for AdcDmaTransfer<'_, T> {
 }
 
 /// Circular one-channel ADC sample consumer.
-pub struct RingBufferedAdc<'a, T> {
-    adc: &'a mut Adc<T>,
+pub struct RingBufferedAdc<'a, 'd, T, M = Blocking> {
+    adc: &'a mut Adc<'d, T, M>,
     channel: u8,
     trigger: DmaTrigger,
     ring: Option<ReadableRingBuffer<'a, u16>>,
     started: bool,
 }
 
-impl<'a, T> RingBufferedAdc<'a, T> {
+impl<'a, 'd, T, M> RingBufferedAdc<'a, 'd, T, M> {
     /// Enable the ADC request and begin sampling.
     pub fn start(&mut self) {
         if !self.started {
@@ -475,7 +600,7 @@ impl<'a, T> RingBufferedAdc<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedAdc<'_, T> {
+impl<T, M> Drop for RingBufferedAdc<'_, '_, T, M> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.adc.stop_dma();

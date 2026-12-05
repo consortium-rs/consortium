@@ -3,11 +3,11 @@
 //! LPTMR is a compare timer or external pulse counter. It has no waveform
 //! output channel, so PWM belongs to TPM rather than this module.
 //!
-//! Select an instance by handing its peripheral singleton to [`Lptmr::new`]:
+//! Select an instance by handing its peripheral singleton to [`Lptmr::new_blocking`]:
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let timer = Lptmr::new(p.LPTMR1, Config::default());
+//! let timer = Lptmr::new_blocking(p.LPTMR1, Config::default());
 //! ```
 
 use core::future::Future;
@@ -20,6 +20,9 @@ use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lptmr::LPTMR;
 
+use crate::hal::line::Line;
+use crate::hal::mode::{Async, Blocking};
+use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
 use crate::dma::{DmaChannel, RingError, Transfer, WritableRingBuffer};
@@ -80,6 +83,7 @@ impl Default for Config {
 /// One `static` per LPTMR is created by `impl_lptmr` and reached through the
 /// instance type, so callers never supply or name it.
 pub struct State {
+    waiting: AtomicBool,
     pending: AtomicBool,
     waker: AtomicWaker,
 }
@@ -88,6 +92,7 @@ impl State {
     /// Create empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            waiting: AtomicBool::new(false),
             pending: AtomicBool::new(false),
             waker: AtomicWaker::new(),
         }
@@ -95,7 +100,8 @@ impl State {
 
     /// Handle the interrupt of the LPTMR at `regs`.
     fn on_interrupt(&self, regs: LPTMR) {
-        if regs.CSR().read().TCF() {
+        let csr = regs.CSR().read();
+        if csr.TIE() && csr.TCF() {
             self.pending.store(true, Ordering::Release);
             regs.CSR().modify(|w| {
                 w.set_TIE(false);
@@ -173,12 +179,17 @@ crate::dma::dma_trait!(
     Dma
 );
 
-/// Handle the LPTMR interrupt of instance `T`.
-///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// Handler for the LPTMR interrupt of instance `T`.
+pub struct InterruptHandler<T>(PhantomData<T>);
+
+// Only the line generated for T can bind this handler.
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        let state = T::state();
+        if state.waiting.load(Ordering::Acquire) {
+            state.on_interrupt(T::regs());
+        }
+    }
 }
 
 /// Program `regs` from `config`, leaving the timer stopped.
@@ -194,36 +205,78 @@ fn program(regs: LPTMR, config: Config) {
 }
 
 /// Exclusive LPTMR driver over instance `T`.
-pub struct Lptmr<T> {
+pub struct Lptmr<'d, T, M = Blocking> {
     regs: LPTMR,
     state: &'static State,
-    _instance: PhantomData<T>,
+    line: Option<Line>,
+    _instance: PhantomData<(&'d mut T, M)>,
 }
 
-impl<T: Instance> Lptmr<T> {
-    /// Bind and configure an LPTMR from its peripheral singleton.
-    ///
-    /// The platform must leave the instance clocked. For asynchronous waits,
-    /// forward its interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new(peri: Peri<'static, T>, config: Config) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
-        // On i.MX 93 Linux closes the gate of every peripheral no kernel
-        // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
-        Self::over(T::regs(), T::state(), config)
+impl<'d, T: Instance> Lptmr<'d, T, Blocking> {
+    /// Configure a timer for polling. The platform must leave its clock available.
+    pub fn new_blocking(peri: Peri<'d, T>, config: Config) -> Self {
+        Self::new_inner(peri, config, None)
     }
 }
 
-impl<T> Lptmr<T> {
+impl<'d, T: Instance + InterruptSignal<signal::irq>> Lptmr<'d, T, Async> {
+    /// Configure a timer for interrupt-driven waits and enable its bound line.
+    ///
+    /// ```no_run
+    /// use consortium_hal_imx9::{Peri, bind_interrupts, peripherals::LPTMR1};
+    /// use consortium_hal_imx9::lptmr::{Lptmr, Config, InterruptHandler};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     LPTMR1 => InterruptHandler<LPTMR1>;
+    /// });
+    ///
+    /// fn rebuild(mut peri: Peri<'_, LPTMR1>) {
+    ///     drop(Lptmr::new(peri.reborrow(), Irqs, Config::default()));
+    ///     let _timer = Lptmr::new_blocking(peri, Config::default());
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0597
+    /// use consortium_hal_imx9::Peri;
+    /// use consortium_hal_imx9::peripherals::LPTMR1;
+    /// use consortium_hal_imx9::lptmr::{Lptmr, Config};
+    ///
+    /// fn escape(mut peri: Peri<'_, LPTMR1>) {
+    ///     let timer = {
+    ///         let mut local = peri.reborrow();
+    ///         Lptmr::new_blocking(local.reborrow(), Config::default())
+    ///     };
+    ///     drop(timer);
+    /// }
+    /// ```
+    pub fn new(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Self {
+        let timer = Self::new_inner(peri, config, Some(T::LINE));
+        // SAFETY: the binding proves the vector calls this timer's handler.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        timer
+    }
+}
+
+impl<'d, T: Instance, M> Lptmr<'d, T, M> {
+    fn new_inner(_peri: Peri<'d, T>, config: Config, line: Option<Line>) -> Self {
+        crate::clock::ungate(T::LPCG);
+        Self::over(T::regs(), T::state(), config, line)
+    }
+}
+
+impl<'d, T, M> Lptmr<'d, T, M> {
     /// Build a driver over a register block: the singleton's in [`Lptmr::new`],
     /// or a plain array standing in for the LPTMR in tests.
-    fn over(regs: LPTMR, state: &'static State, config: Config) -> Self {
+    fn over(regs: LPTMR, state: &'static State, config: Config, line: Option<Line>) -> Self {
         program(regs, config);
         Self {
             regs,
             state,
+            line,
             _instance: PhantomData,
         }
     }
@@ -297,25 +350,12 @@ impl<T> Lptmr<T> {
         self.state.pending.store(false, Ordering::Release);
     }
 
-    /// Wait for the next compare interrupt.
-    pub fn wait_compare(&mut self) -> WaitCompare<'_, T> {
-        self.clear_compare();
-        self.regs.CSR().modify(|w| {
-            w.set_TCF(false);
-            w.set_TIE(true);
-        });
-        WaitCompare {
-            timer: self,
-            complete: false,
-        }
-    }
-
     /// Write a finite sequence of future compare values at compare events.
-    pub fn write_compare_dma<'a, D: Dma<T>>(
+    pub fn write_compare_dma<'a, D: Dma<T>, DM>(
         &'a mut self,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D, DM>,
         values: &'a [u32],
-    ) -> CompareDmaTransfer<'a, T> {
+    ) -> CompareDmaTransfer<'a, 'd, T, M, DM> {
         let request = D::REQUEST;
         let destination = self.regs.CMR().as_ptr().cast::<u32>();
         // SAFETY: CMR is the destination associated with the LPTMR request.
@@ -333,9 +373,9 @@ impl<T> Lptmr<T> {
     /// Construct a circular compare-value stream.
     pub fn into_ring_buffered_compare<'a, D: Dma<T>>(
         &'a mut self,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         buffer: &'a mut [u32],
-    ) -> RingBufferedCompare<'a, T> {
+    ) -> RingBufferedCompare<'a, 'd, T, M> {
         let request = D::REQUEST;
         let destination = self.regs.CMR().as_ptr().cast::<u32>();
         // SAFETY: CMR is the destination associated with the LPTMR request.
@@ -348,6 +388,7 @@ impl<T> Lptmr<T> {
     }
 
     fn disable_irq(&mut self) {
+        self.state.waiting.store(false, Ordering::Release);
         self.regs.CSR().modify(|w| {
             w.set_TCF(false);
             w.set_TIE(false);
@@ -362,13 +403,40 @@ impl<T> Lptmr<T> {
     }
 }
 
+impl<'d, T> Lptmr<'d, T, Async> {
+    /// Wait for the next compare interrupt.
+    pub fn wait_compare(&mut self) -> WaitCompare<'_, 'd, T> {
+        self.clear_compare();
+        self.state.waiting.store(true, Ordering::Release);
+        self.regs.CSR().modify(|w| {
+            w.set_TCF(false);
+            w.set_TIE(true);
+        });
+        WaitCompare {
+            timer: self,
+            complete: false,
+        }
+    }
+}
+
+impl<T, M> Drop for Lptmr<'_, T, M> {
+    fn drop(&mut self) {
+        self.state.waiting.store(false, Ordering::Release);
+        self.regs.CSR().write(|w| w.set_TCF(true));
+        self.state.pending.store(false, Ordering::Release);
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+    }
+}
+
 /// Future returned by [`Lptmr::wait_compare`].
-pub struct WaitCompare<'a, T> {
-    timer: &'a mut Lptmr<T>,
+pub struct WaitCompare<'a, 'd, T> {
+    timer: &'a mut Lptmr<'d, T, Async>,
     complete: bool,
 }
 
-impl<T> Future for WaitCompare<'_, T> {
+impl<T> Future for WaitCompare<'_, '_, T> {
     type Output = ();
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
@@ -391,7 +459,7 @@ impl<T> Future for WaitCompare<'_, T> {
     }
 }
 
-impl<T> Drop for WaitCompare<'_, T> {
+impl<T> Drop for WaitCompare<'_, '_, T> {
     fn drop(&mut self) {
         if !self.complete {
             self.timer.disable_irq();
@@ -400,12 +468,12 @@ impl<T> Drop for WaitCompare<'_, T> {
 }
 
 /// Finite LPTMR compare-update DMA transfer.
-pub struct CompareDmaTransfer<'a, T> {
-    timer: &'a mut Lptmr<T>,
-    transfer: Option<Transfer<'a>>,
+pub struct CompareDmaTransfer<'a, 'd, T, M = Blocking, DM = Async> {
+    timer: &'a mut Lptmr<'d, T, M>,
+    transfer: Option<Transfer<'a, DM>>,
 }
 
-impl<T> Future for CompareDmaTransfer<'_, T> {
+impl<T, M> Future for CompareDmaTransfer<'_, '_, T, M> {
     type Output = Result<(), crate::dma::Error>;
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -424,7 +492,7 @@ impl<T> Future for CompareDmaTransfer<'_, T> {
     }
 }
 
-impl<T> CompareDmaTransfer<'_, T> {
+impl<T, M, DM> CompareDmaTransfer<'_, '_, T, M, DM> {
     /// Busy-wait for the final compare update.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
         let result = self
@@ -437,7 +505,7 @@ impl<T> CompareDmaTransfer<'_, T> {
     }
 }
 
-impl<T> Drop for CompareDmaTransfer<'_, T> {
+impl<T, M, DM> Drop for CompareDmaTransfer<'_, '_, T, M, DM> {
     fn drop(&mut self) {
         drop(self.transfer.take());
         self.timer.disable_dma();
@@ -445,13 +513,13 @@ impl<T> Drop for CompareDmaTransfer<'_, T> {
 }
 
 /// Circular LPTMR compare-value producer.
-pub struct RingBufferedCompare<'a, T> {
-    timer: &'a mut Lptmr<T>,
+pub struct RingBufferedCompare<'a, 'd, T, M = Blocking> {
+    timer: &'a mut Lptmr<'d, T, M>,
     ring: Option<WritableRingBuffer<'a, u32>>,
     started: bool,
 }
 
-impl<'a, T> RingBufferedCompare<'a, T> {
+impl<'a, 'd, T, M> RingBufferedCompare<'a, 'd, T, M> {
     /// Prime unused ring slots.
     pub fn write_immediate(&mut self, values: &[u32]) -> Result<(usize, usize), RingError> {
         self.ring_mut().write_immediate(values)
@@ -531,7 +599,7 @@ impl<'a, T> RingBufferedCompare<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedCompare<'_, T> {
+impl<T, M> Drop for RingBufferedCompare<'_, '_, T, M> {
     fn drop(&mut self) {
         drop(self.ring.take());
         self.timer.disable_dma();
@@ -558,6 +626,7 @@ mod tests {
                 prescaler: 3,
                 free_running: true,
             },
+            None,
         );
         assert_eq!(registers[1] & 0x7f, 2 | (3 << 3));
         timer.configure_pulse_counter(PulseInput::Input2, PulsePolarity::Falling);
@@ -568,13 +637,37 @@ mod tests {
     }
 
     #[test]
+    fn compare_wait_ignores_disabled_irq_and_disarms_on_drop() {
+        static STATE: State = State::new();
+        let mut registers = [0u32; 4];
+        // SAFETY: the fake register block remains available for the timer.
+        let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
+        let mut timer =
+            Lptmr::<crate::peripherals::LPTMR1, Async>::over(regs, &STATE, Config::default(), None);
+        regs.CSR().write(|w| w.set_TCF(true));
+        STATE.on_interrupt(regs);
+        assert!(!STATE.pending.load(Ordering::Acquire));
+
+        let wait = timer.wait_compare();
+        assert!(regs.CSR().read().TIE());
+        drop(wait);
+        assert!(!regs.CSR().read().TIE());
+        assert!(!STATE.waiting.load(Ordering::Acquire));
+
+        timer.start();
+        drop(timer);
+        assert!(!regs.CSR().read().TEN());
+    }
+
+    #[test]
     fn start_stop_and_compare() {
         static STATE: State = State::new();
         let mut registers = [0u32; 4];
         // SAFETY: `registers` is a word-aligned array covering every offset the
         // driver touches, and it outlives the driver built over it.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer = Lptmr::<crate::peripherals::LPTMR1>::over(regs, &STATE, Config::default());
+        let mut timer =
+            Lptmr::<crate::peripherals::LPTMR1>::over(regs, &STATE, Config::default(), None);
         timer.set_compare(1234);
         timer.start();
         assert_eq!(registers[2], 1234);

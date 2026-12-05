@@ -26,9 +26,9 @@
 use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_imx9::Peri;
+use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaRequest};
-use consortium_hal_imx9::hal::nvic;
-use consortium_hal_imx9::interrupt;
+use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
 use consortium_hal_imx9::pac::peripherals::{dma5::DMA5, lpuart::LPUART};
 use consortium_hal_imx9::peripherals::{EDMA5_2_CH2, LPUART3};
 use embassy_time::{Duration, Instant, Timer};
@@ -47,13 +47,18 @@ const PAYLOAD: &[u8] = b"i.MX95 LPUART3 DMA loopback 012345";
 /// Entries into the channel pair's vector while the loopback runs.
 static CH2_HITS: AtomicU32 = AtomicU32::new(0);
 
-/// EDMA5_2 channels 2 and 3 share this line; channel 3 is never claimed, so
-/// its state is empty and its `on_interrupt` would return at once.
-#[interrupt]
-fn DMA5_2_2_3() {
-    CH2_HITS.fetch_add(1, Ordering::Relaxed);
-    dma::on_interrupt::<EDMA5_2_CH2>();
+struct CountCompletion;
+
+impl Handler<interrupt::typelevel::DMA5_2_2_3> for CountCompletion {
+    unsafe fn on_interrupt() {
+        CH2_HITS.fetch_add(1, Ordering::Relaxed);
+    }
 }
+
+bind_interrupts!(struct DmaIrqs {
+    DMA5_2_2_3 => CountCompletion, dma::InterruptHandler<EDMA5_2_CH2>;
+    DMA5_2_ERROR => <EDMA5_2_CH2 as dma::Instance>::ErrorHandler;
+});
 
 /// Run after the debug ring is available and before the IPC bring-up.
 pub async fn run(_uart: Peri<'static, LPUART3>) {
@@ -94,7 +99,7 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
         let scratch = SCRATCH as *mut u8;
         scratch.copy_from_nonoverlapping(PAYLOAD.as_ptr(), PAYLOAD.len());
         (
-            AnyDmaChannel::new(EDMA5_2_CH2::steal()),
+            AnyDmaChannel::new(EDMA5_2_CH2::steal(), DmaIrqs),
             core::slice::from_raw_parts(scratch, PAYLOAD.len()),
         )
     };
@@ -126,12 +131,6 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
         let line = <EDMA5_2_CH2 as dma::Instance>::LINES
             .ch
             .and_then(|line| line.nvic());
-        if let Some(line) = line {
-            nvic::unpend(line);
-            // SAFETY: `DMA5_2_2_3` above is this line's vector and clears the
-            // channel's INT flag through the HAL, so the level drops.
-            unsafe { nvic::enable(line) };
-        }
         // SAFETY: same UART data register and request as the control.
         let transfer = unsafe { tx_dma.write_peripheral_with_request(src, data, REQUEST) };
         let mux = dma.CH_MUX(CHANNEL).read().SRC();
@@ -167,9 +166,6 @@ pub async fn run(_uart: Peri<'static, LPUART3>) {
         let elapsed = start.elapsed().as_micros();
         uart.BAUD().modify(|w| w.set_TDMAE(false));
         drop(transfer);
-        if let Some(line) = line {
-            nvic::disable(line);
-        }
         let hits = CH2_HITS.load(Ordering::Relaxed);
         defmt::info!(
             "HWCHK-IRQ dma {=str} EDMA5_2_CH2 line={=u16} hits={=u32}",

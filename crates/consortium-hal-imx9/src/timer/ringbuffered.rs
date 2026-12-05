@@ -4,7 +4,7 @@
 //! the eDMA channel must implement [`Dma<T, C>`] for that TPM channel:
 //!
 //! ```ignore
-//! let mut dma = DmaChannel::new(p.DMA3_CH23); // TPM1 channels 0/2 on i.MX 93
+//! let mut dma = DmaChannel::new(p.DMA3_CH23, Irqs); // TPM1 channels 0/2 on i.MX 93
 //! let transfer = pwm.write_dma(Ch0, &mut dma, &values);
 //! ```
 
@@ -66,7 +66,7 @@ impl<T> InputCapture<T> {
     pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         buffer: &'a mut [u32],
     ) -> RingBufferedCapture<'a, T> {
         let _ = channel;
@@ -77,7 +77,7 @@ impl<T> InputCapture<T> {
     pub fn read_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         values: &'a mut [u32],
     ) -> CaptureTransfer<'a> {
         let _ = channel;
@@ -118,7 +118,7 @@ impl<T> Pwm<T> {
     pub fn into_ring_buffered_channel<'a, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         buffer: &'a mut [u32],
     ) -> RingBufferedPwm<'a, T> {
         let _ = channel;
@@ -129,7 +129,7 @@ impl<T> Pwm<T> {
     pub fn write_dma<'a, C: TimerChannel, D: Dma<T, C>>(
         &'a mut self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         values: &'a [u32],
     ) -> PwmTransfer<'a> {
         let _ = channel;
@@ -270,7 +270,7 @@ impl<'a, T> RingBufferedPwm<'a, T> {
     fn new(
         pwm: Pwm<T>,
         channel: Channel,
-        dma: &'a mut AnyDmaChannel,
+        dma: &'a mut AnyDmaChannel<'_>,
         dma_request: DmaRequest,
         buffer: &'a mut [u32],
     ) -> Self {
@@ -361,7 +361,7 @@ impl<'a, T> RingBufferedCapture<'a, T> {
     fn new(
         capture: InputCapture<T>,
         channel: Channel,
-        dma: &'a mut AnyDmaChannel,
+        dma: &'a mut AnyDmaChannel<'_>,
         dma_request: DmaRequest,
         buffer: &'a mut [u32],
     ) -> Self {

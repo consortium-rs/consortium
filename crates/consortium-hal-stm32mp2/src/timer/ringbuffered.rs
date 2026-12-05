@@ -3,7 +3,7 @@
 //! For a hardware smoke test, route one PWM pin to a capture pin, stream a
 //! known compare pattern, and verify the captured edge intervals. Place the
 //! buffers and [`DmaNode`] in DMA-coherent SRAM and forward the HPDMA channel
-//! IRQ to [`crate::dma::on_interrupt`].
+//! IRQ to [`crate::dma::InterruptHandler`].
 //!
 //! Compare and capture streams name their channel by type ([`Ch1`](super::Ch1)
 //! …[`Ch4`](super::Ch4)), so the HPDMA channel must implement
@@ -71,7 +71,7 @@ impl<T> Pwm<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedPwmChannel<'a, T, W> {
@@ -97,7 +97,7 @@ impl<T> Pwm<T> {
     pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -115,10 +115,10 @@ impl<T> Pwm<T> {
     }
 
     /// Send a finite compare sequence and busy-wait for completion.
-    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
+    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>, M>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D, M>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -138,7 +138,7 @@ impl<T> Pwm<T> {
     /// Send a finite TIM update-burst sequence through `DMAR`.
     pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
@@ -159,7 +159,7 @@ impl<T> Pwm<T> {
     /// Stream repeating multi-register frames through TIM `DMAR`.
     pub fn into_ring_buffered_burst<'a, W: TimerDmaWord, D: UpDma<T>>(
         self,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
         base_register: u8,
@@ -187,7 +187,7 @@ impl<T> ComplementaryPwm<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedPwmChannel<'a, T, W> {
@@ -212,7 +212,7 @@ impl<T> ComplementaryPwm<T> {
     pub async fn write_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -230,10 +230,10 @@ impl<T> ComplementaryPwm<T> {
     }
 
     /// Busy-waiting form of [`ComplementaryPwm::write_dma`].
-    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
+    pub fn write_dma_blocking<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>, M>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D, M>,
         values: &[W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -253,7 +253,7 @@ impl<T> ComplementaryPwm<T> {
     /// Send a finite advanced-TIM update-burst sequence.
     pub async fn write_dma_burst<W: TimerDmaWord, D: UpDma<T>>(
         &mut self,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D>,
         base_register: u8,
         transfers_per_update: u8,
         values: &[W],
@@ -389,7 +389,7 @@ impl<T> InputCapture<T> {
     pub async fn read_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
         channel: C,
-        dma: &mut DmaChannel<D>,
+        dma: &mut DmaChannel<'_, D>,
         values: &mut [W],
     ) -> Result<(), DmaError> {
         let _ = channel;
@@ -409,7 +409,7 @@ impl<T> InputCapture<T> {
     pub fn into_ring_buffered_channel<'a, W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         node: &'a mut DmaNode,
         buffer: &'a mut [W],
     ) -> RingBufferedCapture<'a, T, W> {

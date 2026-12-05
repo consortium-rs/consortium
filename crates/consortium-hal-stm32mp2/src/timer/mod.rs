@@ -14,7 +14,7 @@
 //! channel must implement this module's request traits for the timer:
 //!
 //! ```ignore
-//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0);
+//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0, Irqs);
 //! pwm.write_dma(Ch1, &mut dma, &values).await?;
 //! ```
 

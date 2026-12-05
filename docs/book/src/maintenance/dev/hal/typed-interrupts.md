@@ -223,11 +223,26 @@ driver's `on_interrupt`.
 | UART, BufferedUart (both)          | `irq` (separate `InterruptHandler` / `BufferedInterruptHandler`)                 |           | Yes         |
 | CAN (i.MX FlexCAN, STM32MP2 FDCAN) | i.MX `irq` (`error` is not serviced); MP2 `it0` (`ILS` routes every group there) |           | Yes         |
 | I3C (both)                         | `irq` (i.MX `wakeup` is not serviced)                                            |           | Yes         |
-| DMA channels (both)                | `ch`; the shared `error` line gets a controller-level handler                    |           |             |
+| DMA channels (both)                | `ch`; i.MX also binds the controller's shared `error` line                       |           |             |
 | LPTIM (MP2), LPTMR (i.MX)          | `irq`                                                                            |           |             |
-| ADC (both)                         | MP2 `irq`; i.MX `eoc`, plus `er`/`wd` if serviced                                |           |             |
+| ADC (both)                         | MP2 `irq`; i.MX `eoc` for regular conversions                                    |           |             |
 | Timer and its modes (both)         | none: MP2 modes poll (P4.6), i.MX capture is DMA-backed                          | Yes       |             |
 | GPIO, watchdog (both)              | none (GPIO edges are P3.2)                                                       | Yes       |             |
+
+### DMA interrupt ownership
+
+On i.MX, bind each channel's `InterruptHandler<Channel>` to its completion vector
+and bind `<Channel as dma::Instance>::ErrorHandler` once to its controller's
+error vector. The error handler visits the controller's live async channels,
+records their errors before acknowledging them, and wakes their waiters.
+A shared eDMA completion or error source stays enabled until its last channel
+drops. For i.MX95 EDMA5_3, the chip map has completion inputs but no error
+source, so `new_with_polled_errors` uses the completion binding and checks for
+errors on each poll. STM32MP2 HPDMA carries completion and errors on the
+channel's one vector.
+
+Blocking DMA channels support finite polling transfers. Circular DMA requires
+the async channel because the interrupt handler keeps track of buffer laps.
 
 ## Downstream changes
 

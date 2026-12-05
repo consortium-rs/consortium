@@ -27,25 +27,18 @@
 //! # Using a steered source
 //!
 //! [`enable`] unmasks the input, enables its output, and enables the output's
-//! NVIC line. The output's vector then dispatches: [`pending`] yields every
-//! input of that output that is asserted and unmasked, and the handler calls
-//! each owning peripheral's `on_interrupt`, which clears the source at the
-//! peripheral.
+//! NVIC line. Bind the CPU output to each driver handler that uses it. The
+//! handler checks its own peripheral for enabled, asserted flags.
 //!
 //! ```rust,ignore
-//! #[interrupt]
-//! fn IRQSTEER_1() {
-//!     const CH0: Steered = /* EDMA5_3_CH0's `LINES.ch` */;
-//!     for input in irqsteer::pending(CH0.output) {
-//!         if input == CH0.input {
-//!             dma::on_interrupt::<peripherals::EDMA5_3_CH0>();
-//!         }
-//!     }
-//! }
-//! ```
+//! use crate::{bind_interrupts, dma, peripherals::EDMA5_3_CH0};
 //!
-//! Generated vectors (P2.8) will emit that dispatch for the outputs a manifest's
-//! peripherals use.
+//! bind_interrupts!(struct Irqs {
+//!     IRQSTEER_2 => dma::InterruptHandler<EDMA5_3_CH0>;
+//! });
+//!
+//! let channel = dma::DmaChannel::new_with_polled_errors(p.EDMA5_3_CH0, Irqs);
+//! ```
 //!
 //! # Nothing is acknowledged here
 //!

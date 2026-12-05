@@ -10,20 +10,23 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_stm32mp2::init();
-//! let timer = LowPowerTimer::new(p.LPTIM1, 64_000_000);
+//! let timer = LowPowerTimer::new_blocking(p.LPTIM1, 64_000_000);
 //! ```
 
 use core::convert::Infallible;
 use core::future::Future;
 use core::marker::PhantomData;
 use core::pin::Pin;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use core::task::{Context, Poll};
 
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lptim::LPTIM;
 
+use crate::hal::line::Line;
+use crate::hal::mode::{Async, Blocking};
+use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::pac;
 
 use crate::dma::{
@@ -184,6 +187,7 @@ pub enum Error {
 /// One `static` per instance is created by `impl_lptim` and reached through
 /// the instance type, so callers never supply or name it.
 pub struct State {
+    waiting: AtomicBool,
     pending: AtomicU32,
     waker: AtomicWaker,
 }
@@ -192,6 +196,7 @@ impl State {
     /// Create empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            waiting: AtomicBool::new(false),
             pending: AtomicU32::new(0),
             waker: AtomicWaker::new(),
         }
@@ -216,13 +221,13 @@ impl State {
     ///
     /// The line is masked only when something was latched, so a stale pend
     /// with nothing enabled cannot mask the line under the next wait.
-    fn on_interrupt(&self, regs: LPTIM, irq: Option<u16>) {
+    fn on_interrupt(&self, regs: LPTIM, line: Option<Line>) {
         let pending = regs.ISR().read().0 & regs.DIER().read().0 & 0x0000_ffff;
         if pending != 0 {
             self.pending.fetch_or(pending, Ordering::AcqRel);
             regs.ICR().write(|w| w.0 = pending);
-            if let Some(line) = irq {
-                crate::hal::nvic::disable(crate::hal::nvic::Irq(line));
+            if let Some(line) = line {
+                crate::interrupt::disable_line(line);
             }
             self.waker.wake();
         }
@@ -298,54 +303,91 @@ crate::dma::dma_trait!(
     UpdateDma
 );
 
-/// Handle the LPTIM interrupt of instance `T`.
-///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs(), nvic_line::<T>());
-}
+/// Handler for the LPTIM interrupt of instance `T`.
+pub struct InterruptHandler<T>(PhantomData<T>);
 
-/// `T`'s NVIC line, as the masking in [`on_interrupt`] and
-/// [`LowPowerTimer::wait_event`] takes it. LPTIM lines are never steered.
-fn nvic_line<T: Instance>() -> Option<u16> {
-    T::LINES.irq.and_then(|line| line.nvic()).map(|irq| irq.0)
-}
-
-/// Low-level LPTIM driver over instance `T`.
-pub struct LowPowerTimer<T> {
-    regs: LPTIM,
-    clock_hz: u32,
-    state: &'static State,
-    /// This instance's NVIC line, which [`on_interrupt`] masks after each event
-    /// and [`wait_event`](Self::wait_event) unmasks.
-    irq: Option<u16>,
-    /// Counting continuously, so a configuration change that has to disable
-    /// the timer restarts it.
-    continuous: bool,
-    _instance: PhantomData<T>,
-}
-
-impl<T: Instance> LowPowerTimer<T> {
-    /// Bind an LPTIM from its peripheral singleton.
-    ///
-    /// The platform must leave the instance clocked and RIF-configured. For
-    /// interrupt-driven waits, forward its interrupt to
-    /// [`on_interrupt::<T>`](on_interrupt) before the first
-    /// [`wait_event`](Self::wait_event), which unmasks the line.
-    pub fn new(peri: Peri<'static, T>, clock_hz: u32) -> Self {
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
-        let _ = peri;
-        Self::over(T::regs(), clock_hz, T::state(), nvic_line::<T>())
+// Only the line generated for T can bind this handler.
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        let state = T::state();
+        if state.waiting.load(Ordering::Acquire) {
+            state.on_interrupt(T::regs(), T::LINES.irq);
+        }
     }
 }
 
-impl<T> LowPowerTimer<T> {
+/// Low-level LPTIM driver over instance `T`.
+pub struct LowPowerTimer<'d, T, M = Blocking> {
+    regs: LPTIM,
+    clock_hz: u32,
+    state: &'static State,
+    line: Option<Line>,
+    /// Counting continuously, so a configuration change that has to disable
+    /// the timer restarts it.
+    continuous: bool,
+    _instance: PhantomData<(&'d mut T, M)>,
+}
+
+impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
+    /// Configure a timer for polling. The platform must leave its clock available.
+    pub fn new_blocking(peri: Peri<'d, T>, clock_hz: u32) -> Self {
+        Self::new_inner(peri, clock_hz, None)
+    }
+}
+
+impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async> {
+    /// Configure a timer for interrupt-driven waits and enable its bound line.
+    ///
+    /// ```no_run
+    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts, peripherals::LPTIM1};
+    /// use consortium_hal_stm32mp2::lptim::{LowPowerTimer, InterruptHandler};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     LPTIM1 => InterruptHandler<LPTIM1>;
+    /// });
+    ///
+    /// fn rebuild(mut peri: Peri<'_, LPTIM1>) {
+    ///     drop(LowPowerTimer::new(peri.reborrow(), Irqs, 24_000_000));
+    ///     let _timer = LowPowerTimer::new_blocking(peri, 24_000_000);
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0597
+    /// use consortium_hal_stm32mp2::Peri;
+    /// use consortium_hal_stm32mp2::peripherals::LPTIM1;
+    /// use consortium_hal_stm32mp2::lptim::{LowPowerTimer};
+    ///
+    /// fn escape(mut peri: Peri<'_, LPTIM1>) {
+    ///     let timer = {
+    ///         let mut local = peri.reborrow();
+    ///         LowPowerTimer::new_blocking(local.reborrow(), 24_000_000)
+    ///     };
+    ///     drop(timer);
+    /// }
+    /// ```
+    pub fn new(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+    ) -> Self {
+        let timer = Self::new_inner(peri, clock_hz, Some(T::LINE));
+        // SAFETY: the binding proves the vector calls this timer's handler.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        timer
+    }
+}
+
+impl<'d, T: Instance, M> LowPowerTimer<'d, T, M> {
+    fn new_inner(_peri: Peri<'d, T>, clock_hz: u32, line: Option<Line>) -> Self {
+        Self::over(T::regs(), clock_hz, T::state(), line)
+    }
+}
+
+impl<'d, T, M> LowPowerTimer<'d, T, M> {
     /// Build a timer over a register block: the singleton's in
     /// [`LowPowerTimer::new`], or a plain array standing in for the LPTIM in
     /// tests.
-    fn over(regs: LPTIM, clock_hz: u32, state: &'static State, irq: Option<u16>) -> Self {
+    fn over(regs: LPTIM, clock_hz: u32, state: &'static State, line: Option<Line>) -> Self {
         assert!(clock_hz > 0);
         // DIER is written while enabled, CFGR and CCMR1 while disabled.
         regs.CR().write(|w| w.0 = CR_ENABLE);
@@ -359,7 +401,7 @@ impl<T> LowPowerTimer<T> {
             regs,
             clock_hz,
             state,
-            irq,
+            line,
             continuous: false,
             _instance: PhantomData,
         }
@@ -529,28 +571,8 @@ impl<T> LowPowerTimer<T> {
         });
     }
 
-    /// Wait asynchronously for a timer event.
-    pub fn wait_event(&mut self, event: Event) -> WaitEvent<'_, T> {
-        let mask = event.mask();
-        self.state.pending.fetch_and(!mask, Ordering::AcqRel);
-        self.regs.ICR().write(|w| w.0 = mask);
-        dier_modify(self.regs, |dier| dier | mask);
-        if let Some(line) = self.irq {
-            // SAFETY: `new` documents that the application forwards this
-            // instance's vector to `on_interrupt` before waiting, so a handler is
-            // installed. The handler only latches flags and masks this same line,
-            // so unmasking it cannot break a mask-based critical section.
-            unsafe { crate::hal::nvic::enable(crate::hal::nvic::Irq(line)) };
-        }
-        WaitEvent {
-            timer: self,
-            event,
-            complete: false,
-        }
-    }
-
     /// Consume the timer into two-channel PWM mode.
-    pub fn into_pwm(mut self, frequency_hz: u32) -> Result<Pwm<T>, Error> {
+    pub fn into_pwm(mut self, frequency_hz: u32) -> Result<Pwm<'d, T, M>, Error> {
         let (prescaler, autoreload) = compute_period(self.clock_hz, frequency_hz)?;
         self.while_disabled(|r| {
             r.CFGR().modify(|w| {
@@ -569,25 +591,62 @@ impl<T> LowPowerTimer<T> {
     }
 
     /// Consume the timer into input-capture mode.
-    pub fn into_input_capture(mut self) -> InputCapture<T> {
+    pub fn into_input_capture(mut self) -> InputCapture<'d, T, M> {
         self.set_period(0, u16::MAX);
         self.start_continuous();
         InputCapture { timer: self }
     }
 
     fn disable_event(&mut self, event: Event) {
+        self.state.waiting.store(false, Ordering::Release);
         dier_modify(self.regs, |dier| dier & !event.mask());
     }
 }
 
+impl<'d, T> LowPowerTimer<'d, T, Async> {
+    /// Wait asynchronously for a timer event.
+    pub fn wait_event(&mut self, event: Event) -> WaitEvent<'_, 'd, T> {
+        let mask = event.mask();
+        self.state.pending.fetch_and(!mask, Ordering::AcqRel);
+        self.regs.ICR().write(|w| w.0 = mask);
+        self.state.waiting.store(true, Ordering::Release);
+        if let Some(line) = self.line {
+            // SAFETY: construction proved the binding. The previous wait
+            // may have masked the line; the event is still disabled in DIER.
+            unsafe { crate::interrupt::enable_line(line) };
+        }
+        dier_modify(self.regs, |dier| dier | mask);
+        WaitEvent {
+            timer: self,
+            event,
+            complete: false,
+        }
+    }
+}
+
+impl<T, M> Drop for LowPowerTimer<'_, T, M> {
+    fn drop(&mut self) {
+        self.state.waiting.store(false, Ordering::Release);
+        if self.is_enabled() {
+            dier_modify(self.regs, |_| 0);
+        }
+        self.disable();
+        self.regs.ICR().write(|w| w.0 = 0x01ff_ffff);
+        self.state.pending.store(0, Ordering::Release);
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+    }
+}
+
 /// Future returned by [`LowPowerTimer::wait_event`].
-pub struct WaitEvent<'a, T> {
-    timer: &'a mut LowPowerTimer<T>,
+pub struct WaitEvent<'a, 'd, T> {
+    timer: &'a mut LowPowerTimer<'d, T, Async>,
     event: Event,
     complete: bool,
 }
 
-impl<T> Future for WaitEvent<'_, T> {
+impl<T> Future for WaitEvent<'_, '_, T> {
     type Output = ();
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
@@ -612,7 +671,7 @@ impl<T> Future for WaitEvent<'_, T> {
     }
 }
 
-impl<T> Drop for WaitEvent<'_, T> {
+impl<T> Drop for WaitEvent<'_, '_, T> {
     fn drop(&mut self) {
         if !self.complete {
             self.timer.disable_event(self.event);
@@ -621,11 +680,11 @@ impl<T> Drop for WaitEvent<'_, T> {
 }
 
 /// Two-channel LPTIM PWM.
-pub struct Pwm<T> {
-    timer: LowPowerTimer<T>,
+pub struct Pwm<'d, T, M = Blocking> {
+    timer: LowPowerTimer<'d, T, M>,
 }
 
-impl<T> Pwm<T> {
+impl<'d, T, M> Pwm<'d, T, M> {
     /// Maximum duty value.
     pub fn max_duty_cycle(&self) -> u16 {
         self.timer.autoreload().saturating_add(1)
@@ -685,12 +744,12 @@ impl<T> Pwm<T> {
     }
 
     /// Borrow one output channel for `embedded-hal` PWM control.
-    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, T> {
+    pub fn channel(&mut self, channel: Channel) -> PwmChannel<'_, 'd, T, M> {
         PwmChannel { pwm: self, channel }
     }
 
     /// Stop PWM and recover the low-power timer.
-    pub fn free(mut self) -> LowPowerTimer<T> {
+    pub fn free(mut self) -> LowPowerTimer<'d, T, M> {
         self.timer.disable();
         self.timer
     }
@@ -702,10 +761,10 @@ impl<T> Pwm<T> {
     pub fn into_ring_buffered_channel<'a, D: UpdateDma<T>>(
         self,
         channel: Channel,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         buffer: &'a mut [u16],
         node: &'a mut DmaNode,
-    ) -> RingBufferedPwm<'a, T> {
+    ) -> RingBufferedPwm<'a, 'd, T, M> {
         let destination = compare_ptr(self.timer.regs, channel);
         // SAFETY: CCR is updated from memory on this LPTIM's UE request, which
         // `D` serves.
@@ -718,12 +777,12 @@ impl<T> Pwm<T> {
     }
 
     /// Perform a finite update-event-driven duty transfer.
-    pub fn write_dma<'a, D: UpdateDma<T>>(
+    pub fn write_dma<'a, D: UpdateDma<T>, DM>(
         &'a mut self,
         channel: Channel,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D, DM>,
         values: &'a [u16],
-    ) -> LptimDmaTransfer<'a> {
+    ) -> LptimDmaTransfer<'a, DM> {
         let destination = compare_ptr(self.timer.regs, channel);
         // SAFETY: CCR is updated from memory on this LPTIM's UE request, which
         // `D` serves.
@@ -738,12 +797,12 @@ impl<T> Pwm<T> {
 }
 
 /// Borrowed handle to one LPTIM PWM output.
-pub struct PwmChannel<'a, T> {
-    pwm: &'a mut Pwm<T>,
+pub struct PwmChannel<'a, 'd, T, M = Blocking> {
+    pwm: &'a mut Pwm<'d, T, M>,
     channel: Channel,
 }
 
-impl<T> PwmChannel<'_, T> {
+impl<T, M> PwmChannel<'_, '_, T, M> {
     /// Enable the channel output.
     pub fn enable(&mut self) {
         self.pwm.enable(self.channel);
@@ -770,11 +829,11 @@ impl<T> PwmChannel<'_, T> {
     }
 }
 
-impl<T> embedded_hal::pwm::ErrorType for PwmChannel<'_, T> {
+impl<T, M> embedded_hal::pwm::ErrorType for PwmChannel<'_, '_, T, M> {
     type Error = Infallible;
 }
 
-impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
+impl<T, M> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, '_, T, M> {
     fn max_duty_cycle(&self) -> u16 {
         PwmChannel::max_duty_cycle(self)
     }
@@ -786,11 +845,11 @@ impl<T> embedded_hal::pwm::SetDutyCycle for PwmChannel<'_, T> {
 }
 
 /// LPTIM input capture.
-pub struct InputCapture<T> {
-    timer: LowPowerTimer<T>,
+pub struct InputCapture<'d, T, M = Blocking> {
+    timer: LowPowerTimer<'d, T, M>,
 }
 
-impl<T> InputCapture<T> {
+impl<'d, T, M> InputCapture<'d, T, M> {
     /// Configure a capture channel.
     pub fn configure_channel(
         &mut self,
@@ -844,19 +903,14 @@ impl<T> InputCapture<T> {
             != 0
     }
 
-    /// Wait for the next capture.
-    pub fn wait_capture(&mut self, channel: Channel) -> WaitEvent<'_, T> {
-        self.timer.wait_event(channel.event())
-    }
-
     /// Construct a circular capture stream.
     pub fn into_ring_buffered_channel<'a, C: LptimChannel, D: Dma<T, C>>(
         self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D>,
         buffer: &'a mut [u16],
         node: &'a mut DmaNode,
-    ) -> RingBufferedCapture<'a, T> {
+    ) -> RingBufferedCapture<'a, 'd, T, M> {
         let _ = channel;
         let channel = C::CHANNEL;
         let source = compare_ptr(self.timer.regs, channel).cast_const();
@@ -870,12 +924,12 @@ impl<T> InputCapture<T> {
     }
 
     /// Perform a finite capture transfer.
-    pub fn read_dma<'a, C: LptimChannel, D: Dma<T, C>>(
+    pub fn read_dma<'a, C: LptimChannel, D: Dma<T, C>, DM>(
         &'a mut self,
         channel: C,
-        dma: &'a mut DmaChannel<D>,
+        dma: &'a mut DmaChannel<'_, D, DM>,
         values: &'a mut [u16],
-    ) -> LptimDmaTransfer<'a> {
+    ) -> LptimDmaTransfer<'a, DM> {
         let _ = channel;
         let channel = C::CHANNEL;
         let source = compare_ptr(self.timer.regs, channel).cast_const();
@@ -888,6 +942,13 @@ impl<T> InputCapture<T> {
             regs: self.timer.regs,
             dma_enable: enable,
         }
+    }
+}
+
+impl<'d, T> InputCapture<'d, T, Async> {
+    /// Wait for the next capture.
+    pub fn wait_capture(&mut self, channel: Channel) -> WaitEvent<'_, 'd, T> {
+        self.timer.wait_event(channel.event())
     }
 }
 
@@ -906,8 +967,8 @@ const fn capture_dma_enable(channel: Channel) -> u32 {
 }
 
 /// Finite LPTIM DMA operation.
-pub struct LptimDmaTransfer<'a> {
-    transfer: Option<Transfer<'a>>,
+pub struct LptimDmaTransfer<'a, DM = Async> {
+    transfer: Option<Transfer<'a, DM>>,
     regs: LPTIM,
     dma_enable: u32,
 }
@@ -931,7 +992,7 @@ impl Future for LptimDmaTransfer<'_> {
     }
 }
 
-impl LptimDmaTransfer<'_> {
+impl<DM> LptimDmaTransfer<'_, DM> {
     /// Busy-wait for completion.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
         let result = self
@@ -944,7 +1005,7 @@ impl LptimDmaTransfer<'_> {
     }
 }
 
-impl Drop for LptimDmaTransfer<'_> {
+impl<DM> Drop for LptimDmaTransfer<'_, DM> {
     fn drop(&mut self) {
         drop(self.transfer.take());
         dier_modify(self.regs, |dier| dier & !self.dma_enable);
@@ -952,13 +1013,13 @@ impl Drop for LptimDmaTransfer<'_> {
 }
 
 /// Circular LPTIM PWM stream.
-pub struct RingBufferedPwm<'a, T> {
-    pwm: Pwm<T>,
+pub struct RingBufferedPwm<'a, 'd, T, M = Blocking> {
+    pwm: Pwm<'d, T, M>,
     channel: Channel,
     ring: Option<WritableRingBuffer<'a, u16>>,
 }
 
-impl<'a, T> RingBufferedPwm<'a, T> {
+impl<'a, 'd, T, M> RingBufferedPwm<'a, 'd, T, M> {
     /// Prime unused ring slots before starting.
     pub fn write_immediate(&mut self, values: &[u16]) -> Result<(usize, usize), RingError> {
         self.ring_mut().write_immediate(values)
@@ -1035,7 +1096,7 @@ impl<'a, T> RingBufferedPwm<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedPwm<'_, T> {
+impl<T, M> Drop for RingBufferedPwm<'_, '_, T, M> {
     fn drop(&mut self) {
         drop(self.ring.take());
         dier_modify(self.pwm.timer.regs, |dier| dier & !DIER_UEDE);
@@ -1043,13 +1104,13 @@ impl<T> Drop for RingBufferedPwm<'_, T> {
 }
 
 /// Circular LPTIM capture stream.
-pub struct RingBufferedCapture<'a, T> {
-    capture: InputCapture<T>,
+pub struct RingBufferedCapture<'a, 'd, T, M = Blocking> {
+    capture: InputCapture<'d, T, M>,
     channel: Channel,
     ring: Option<ReadableRingBuffer<'a, u16>>,
 }
 
-impl<'a, T> RingBufferedCapture<'a, T> {
+impl<'a, 'd, T, M> RingBufferedCapture<'a, 'd, T, M> {
     /// Enable capture DMA and start the circular transfer.
     pub fn start(&mut self) {
         let enable = capture_dma_enable(self.channel);
@@ -1123,7 +1184,7 @@ impl<'a, T> RingBufferedCapture<'a, T> {
     }
 }
 
-impl<T> Drop for RingBufferedCapture<'_, T> {
+impl<T, M> Drop for RingBufferedCapture<'_, '_, T, M> {
     fn drop(&mut self) {
         drop(self.ring.take());
         let enable = capture_dma_enable(self.channel);
@@ -1237,6 +1298,31 @@ mod tests {
             "only the enabled flag is cleared"
         );
         assert_eq!(registers[0x08 / 4], arrm, "DIER is left to the waiter");
+    }
+
+    #[test]
+    fn cancelled_wait_disarms_event_and_drop_stops_timer() {
+        static STATE: State = State::new();
+        let mut registers = [0u32; 256];
+        // SAFETY: the fake register block remains available for the timer.
+        let regs = unsafe { LPTIM::from_ptr(registers.as_mut_ptr().cast()) };
+        let mut timer = LowPowerTimer::<crate::peripherals::LPTIM1, Async>::over(
+            regs,
+            100_000_000,
+            &STATE,
+            None,
+        );
+        regs.ISR().write(|w| w.0 = ISR_DIEROK);
+        timer.start_continuous();
+        let event = Event::AutoReloadMatch;
+        let wait = timer.wait_event(event);
+        assert_eq!(regs.DIER().read().0, event.mask());
+
+        drop(wait);
+        assert_eq!(regs.DIER().read().0, 0);
+        assert!(!STATE.waiting.load(Ordering::Acquire));
+        drop(timer);
+        assert_eq!(regs.CR().read().0, 0);
     }
 
     /// `CFGR` is written with `ENABLE` clear and `ARR` with it set (RM0457),

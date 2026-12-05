@@ -34,7 +34,7 @@
 //! Every blocking wait, including the DMA paths, is bounded by
 //! [`Config::timeout`] and fails with [`Error::Timeout`] if the bus stalls.
 //!
-//! With the `dma` feature, [`I2c::write_dma`] and [`I2c::read_dma`] stream a
+//! [`I2c::write_dma`] and [`I2c::read_dma`] stream a
 //! transfer through an HPDMA channel instead of byte by byte, in either mode.
 //! The channel must implement [`TxDma<T>`] or [`RxDma<T>`] for the instance, so
 //! the request line comes from the chip's signal database rather than the
@@ -42,7 +42,7 @@
 //!
 //! ```ignore
 //! let mut i2c = I2c::new_blocking(p.I2C2, I2C2_CLOCK_HZ, i2c::Config::default())?;
-//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0);
+//! let mut dma = DmaChannel::new_blocking(p.HPDMA1_Channel0);
 //! i2c.write_dma(0x50, &bytes, &mut dma)?;
 //! ```
 
@@ -835,7 +835,7 @@ impl Drop for RecoverGuard {
 /// channel status and gives up on either an error or the [`Timeout`].
 impl<T: Instance, M: Mode> I2c<'_, T, M> {
     /// Wait for `transfer` to complete, failing early on an I2C error flag.
-    fn wait_dma(&self, transfer: &crate::dma::Transfer<'_>) -> Result<(), Error> {
+    fn wait_dma<DM>(&self, transfer: &crate::dma::Transfer<'_, DM>) -> Result<(), Error> {
         let mut deadline = self.timeout.start();
         loop {
             self.check_error()?;
@@ -853,11 +853,11 @@ impl<T: Instance, M: Mode> I2c<'_, T, M> {
     /// # Panics
     ///
     /// Panics if `bytes` is empty or longer than 255 (a single-shot `NBYTES`).
-    pub fn write_dma<D: TxDma<T>>(
+    pub fn write_dma<D: TxDma<T>, DM>(
         &mut self,
         address: SevenBitAddress,
         bytes: &[u8],
-        dma: &mut crate::dma::DmaChannel<D>,
+        dma: &mut crate::dma::DmaChannel<'_, D, DM>,
     ) -> Result<(), Error> {
         assert!(!bytes.is_empty() && bytes.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);
@@ -886,11 +886,11 @@ impl<T: Instance, M: Mode> I2c<'_, T, M> {
     /// # Panics
     ///
     /// Panics if `buffer` is empty or longer than 255 (a single-shot `NBYTES`).
-    pub fn read_dma<D: RxDma<T>>(
+    pub fn read_dma<D: RxDma<T>, DM>(
         &mut self,
         address: SevenBitAddress,
         buffer: &mut [u8],
-        dma: &mut crate::dma::DmaChannel<D>,
+        dma: &mut crate::dma::DmaChannel<'_, D, DM>,
     ) -> Result<(), Error> {
         assert!(!buffer.is_empty() && buffer.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);

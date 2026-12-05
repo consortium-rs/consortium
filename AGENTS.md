@@ -654,20 +654,22 @@ nor skips. The impls follow each controller's routing:
 - STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
   generated.
 
-A one-shot transfer arms only the completion and error interrupts, once, at setup. Its
-handler masks and wakes but leaves the flags for the future to clear, so a poll that
-re-enables a source (as the STM32MP2 HPDMA future once did with half-transfer) re-fires
-the vector on the still-set flag: MP25 took 20 entries for one transfer before the fix,
-one after (`HWCHK-IRQ dma`, December 2026).
+Async DMA constructors take a typed completion binding. On i.MX, bind the
+controller error vector once to `<Channel as dma::Instance>::ErrorHandler`.
+It records and acknowledges errors for the controller's live async channels.
+A shared eDMA source stays enabled until the last channel using it drops.
+Use `new_with_polled_errors` for i.MX95 EDMA5_3, whose generated map exposes
+completion inputs but lacks an error source. HPDMA handles completion and errors
+on the channel vector. One-shot transfers arm only completion and error
+interrupts. Circular streams need the interrupt handler to count buffer laps.
 
-Drivers with DMA paths are generic over their instance (`Adc<T>`, `Pwm<T>`, `I2c<T>`,
-`Lptmr<T>`). Only the constructor bounds `T: Instance`. DMA methods take
-`&mut DmaChannel<D>` with a bound such as `D: TxDma<T>` and read `D::REQUEST`, so a
-channel that cannot serve the request is a compile error. A timer channel whose request
-depends on it is a marker value (`timer::Ch0`, `lptim::Ch1`). `DmaChannel<D>` wraps the
-untyped `AnyDmaChannel`, which keeps the raw `unsafe` transfers that take an explicit
-`DmaRequest`. `just pac-test` checks every generated impl against its signal row, and
-`tests/dma_trybuild.rs` in each HAL covers the compile errors.
+Drivers use `&mut DmaChannel<'_, D>` with a bound such as `D: TxDma<T>` and read
+`D::REQUEST`. A timer channel whose request depends on it is a marker value
+(`timer::Ch0`, `lptim::Ch1`). The erased `AnyDmaChannel<'_>` keeps the raw
+`unsafe` transfers that take an explicit `DmaRequest`. Both handles keep the
+peripheral borrow until drop. `just pac-test` checks every generated impl
+against its signal row, and `tests/dma_trybuild.rs` in each HAL covers request
+mismatches.
 
 STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no

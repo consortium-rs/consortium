@@ -7,10 +7,10 @@ error[E0277]: the trait bound `consortium_hal_stm32mp2::peripherals::HPDMA1_Chan
    |                  required by a bound introduced by this call
    |
    = help: the trait `consortium_hal_stm32mp2::lptim::Dma<consortium_hal_stm32mp2::peripherals::LPTIM5, consortium_hal_stm32mp2::lptim::Ch1>` is not implemented for `consortium_hal_stm32mp2::peripherals::HPDMA1_Channel0`
-note: required by a bound in `consortium_hal_stm32mp2::lptim::InputCapture::<T>::read_dma`
+note: required by a bound in `consortium_hal_stm32mp2::lptim::InputCapture::<'d, T, M>::read_dma`
   --> src/lptim.rs
    |
-   | impl<T> InputCapture<T> {
+   | impl<'d, T, M> InputCapture<'d, T, M> {
 ...
-   |     pub fn read_dma<'a, C: LptimChannel, D: Dma<T, C>>(
-   |                                             ^^^^^^^^^ required by this bound in `InputCapture::<T>::read_dma`
+   |     pub fn read_dma<'a, C: LptimChannel, D: Dma<T, C>, DM>(
+   |                                             ^^^^^^^^^ required by this bound in `InputCapture::<'d, T, M>::read_dma`
