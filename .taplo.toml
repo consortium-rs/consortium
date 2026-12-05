@@ -1,4 +1,4 @@
-exclude = ["submodules/**", "target/**"]
+exclude = ["crates/consortium-cfg/tests/diag/cfg0001/**", "submodules/**", "target/**"]
 include = ["**/*.toml"]
 
 [formatting]

@@ -160,6 +160,12 @@ _Plan:_ [Track R](../hil/rerun-plan.md).
    NXP's official and `rpmsg` System Manager configurations only, and closes with a
    BASE-protocol check on the FRDM-i.MX95 (moved here from step 11).
 
+Alongside both steps, **CI runs the HAL and PMI host tests**. Today the HALs are only
+linted, so stage A's trybuild suites (`interrupt_`, `dma_` and `pin_trybuild`) never run.
+Add a `just test hal host` recipe that tests each chip HAL once per chip feature
+(`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`), and add it and
+`just test pmi host` to `host-tests.yml`. _Half a day._
+
 ### Stage C: One family at a time
 
 Each slice lands that family's P2.2 (clock enable), P2.3 (clock frequency, the
