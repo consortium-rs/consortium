@@ -329,3 +329,9 @@ changed. The work landed in data, platform plumbing and new chips:
   method on a `Blocking` driver keeps rustc's own message, since a method-level bound
   repeats the custom one three times per call; a reborrow escaping its scope is a
   borrow-check error, documented on `Assigned::reborrow` instead.
+- **Stage A.** _Complete_ (PR #97). With P2.4's HAL side and P3.3 landed, every step of
+  the [implementation order](implementation-order.md#stage-a-typed-hal-complete-2026-12-05)'s
+  Stage A is done: P2.5, P2.1, P2.7, P2.6 with P3.1, P2.8, and P2.4's HAL side with
+  P3.3. Roadmap P3.1 and P3.3 are checked; P2.4 stays open for its schema (Stage B) and
+  lowering (Stage C). Carried to the stage C board runs: a physical run of the pins and
+  GPIO modes, and the generated i.MX 95 IRQSTEER dispatch check. Stage B is next.

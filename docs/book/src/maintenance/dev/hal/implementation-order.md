@@ -1,6 +1,6 @@
 # HAL Implementation Order (Proposal)
 
-**Status:** proposal for discussion, 2026-12-03.
+**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97).
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -13,7 +13,8 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 ## Summary
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
-settled, on STM32MP2, i.MX 93 and i.MX 95/952. P2.5 and P2.1 are implemented.
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
+Stage B is next.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -37,8 +38,8 @@ covers typed drivers, generated ownership and its enforcement on all three famil
 | Phase                              | State                                                                                                                                                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0, 1                               | Done (October 2026)                                                                                                                                              |
-| 2 Metadata and code generation     | All decisions made (2026-12-03); P2.5 and P2.1 done                                                                                                              |
-| 3 Cross-cutting HAL infrastructure | Not started                                                                                                                                                      |
+| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                |
+| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                     |
 | 4 Per-driver feature parity        | Not started                                                                                                                                                      |
 | 5 Missing peripherals              | Not started                                                                                                                                                      |
 | 6 Platform plumbing                | P6.1 has its SCMI agent (`consortium-pmi-scmi`); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
@@ -69,7 +70,11 @@ demand once 1 and 2 exist.
 
 ## Proposed Order
 
-### Stage A: Typed HAL (about 5–6 weeks)
+### Stage A: Typed HAL (complete, 2026-12-05)
+
+_All six steps landed; the last two merged as PR #97. Carried forward to the stage C
+board runs: a physical run of step 6's pins and GPIO modes, and the generated i.MX 95
+IRQSTEER dispatch check._
 
 No Phase 6 dependency. Each step ends with the melt-pot bring-up passing on all three
 boards.
@@ -96,6 +101,9 @@ boards.
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
    _Plan:_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
+   _Status (2026-12-05):_ done; async I2C from the generated `Irqs` and the reborrow
+   round trip passed on MP25 and i.MX 93 ([Dec 5 log](../../log/dec-5-typed-interrupts.md)).
+   The i.MX 95 I2C check moves to step 11.
 5. **P2.8 Generated vectors** for the remaining async drivers. _1–2 days._
    _Status (2026-12-05):_ implemented in `consortium-cfg`, including one vector per
    shared eDMA line or IRQSTEER output. Hardware verification of the generated
@@ -105,9 +113,12 @@ boards.
    register appliers and `assign_pins!`, named GPIO pins built into `Output`/`Flex`/
    `Input`, the polarity API, `Assigned` controller constructors, and shared-bus
    device handles. Manifest lowering starts in Stage C.
-   _Status (2026-12-05):_ HAL implementation and compile checks are complete. The
-   i.MX 93, i.MX 95, and STM32MP25 melt-pot DMA configurations built. Physical
-   Stage A board runs and the generated i.MX 95 IRQSTEER dispatch check remain open.
+   _Status (2026-12-05):_ done (PR #97). HAL, SCMI and configuration tests, trybuild,
+   strict Clippy and the six Cortex-M target checks pass in `just linux-full`; the
+   i.MX 93, i.MX 95 and STM32MP25 melt-pot DMA configurations build, and PAC validation
+   passes all 468 checks. Constructors take `Assigned` singletons, with compile errors
+   that name the fix for a bare `Peri`, an unroutable DMA channel and a missing
+   interrupt binding. The physical board run moves to stage C.
    _Plan:_ [Pin Assignment](pin-assignment.md#implementation-plan). _8–10 days._
 
 ### Track R: Re-runs without a cold reset (about 1 week, before stage C)

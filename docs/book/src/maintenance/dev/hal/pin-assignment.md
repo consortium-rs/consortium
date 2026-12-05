@@ -614,6 +614,8 @@ family's lowering lands once, in its final place, as that page requires.
 
 ### Stage A, step 6: HAL side, with P3.3 GPIO modes
 
+_Done on 2026-12-05 (PR #97); the physical board run of these items moves to stage C._
+
 The HAL work is testable on the host. The STM32MP2 ADC clock is configured at the
 platform level because it is shared between ADC instances. The i.MX ADC driver takes the
 bus-clock selection through `HwConfig`. GPIO analog mode is available on STM32MP2,

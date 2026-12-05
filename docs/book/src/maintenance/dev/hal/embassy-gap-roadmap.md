@@ -146,10 +146,15 @@ instance.
       generated `frequency()` read from the live mux/divider registers (Embassy's
       `ClockGen::gen_mux`). Keep an override for clocks the core cannot read.
 
-- [ ] **P2.4 Typed pins.** Generate `TxPin<T>`, `SckPin<T>`, etc. with AF (MP2) or IOMUXC
-      mux + input-select (i.MX 9), used by generated `init()` to apply the manifest's pins
-      (constructors do not take pins; see the decision below). Reference: Embassy's
+- [ ] **P2.4 Typed pins.** Generate pad singletons and `PinFor<T, S>` impls with AF (MP2)
+      or IOMUXC mux + input-select (i.MX 9), applied by `assign_pins!` from generated
+      `init()` (constructors do not take signal pins; see the
+      [pin-assignment design](pin-assignment.md)). Reference: Embassy's
       `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
+      _Status (2026-12-05):_ HAL side done with Stage A (PR #97): pad singletons,
+      `PinFor`, `PadApplier` and `assign_pins!`, `Assigned` singletons carrying each
+      instance's `HwConfig`, and per-device bus settings. Manifest schema (Stage B) and
+      per-family lowering (Stage C) remain.
 
 - [x] **P2.5 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
@@ -174,17 +179,26 @@ instance.
 
 ## Phase 3 — Cross-cutting HAL infrastructure
 
-- [ ] **P3.1 `Peri<'d, T>` lifetimes and reconfiguration.** Constructors take
-      `Peri<'static, T>`, so a driver cannot be rebuilt with a different configuration.
+- [x] **P3.1 `Peri<'d, T>` lifetimes and reconfiguration.** Constructors took
+      `Peri<'static, T>`, so a driver could not be rebuilt with a different configuration.
       Take `Peri<'d, T>` (allowing `reborrow()`), and implement
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
+      _Status:_ done with P2.6 (2026-12-05); the reborrow round trip passed on MP25 and
+      i.MX 93. Since P2.4's HAL side, safe constructors take `Assigned<'d, T>` (which
+      reborrows with its `HwConfig`), and a bare `Peri<'d, T>` goes through the `unsafe`
+      `*_raw` constructors.
 - [ ] **P3.2 EXTI / GPIO edge interrupts.** Both `gpio.rs` have an unwired `State`. MP2
       needs an EXTI driver (no PAC block yet) and `ExtiInput`; i.MX 9 needs the RGPIO
       `ICR`/`ISFR` path on `GPIOn_0/1`. Implement `embedded_hal_async::digital::Wait`.
       Reference: `embassy-stm32/src/exti`, `embassy-nxp/src/gpio/rt1xxx.rs`.
-- [ ] **P3.3 GPIO modes.** MP2 lacks pull, speed, open-drain, alternate-function and analog;
-      i.MX 9 lacks IOMUXC pad control (mux, pull, drive, `SION`, input select). Model them
-      as Embassy's `Flex`/`Input`/`Output`/`OutputOpenDrain`, plus `AfType`.
+- [x] **P3.3 GPIO modes.** MP2 lacked pull, speed, open-drain, alternate-function and
+      analog; i.MX 9 lacked IOMUXC pad control (mux, pull, drive, `SION`, input select).
+      _Status:_ done with P2.4's HAL side (2026-12-05, PR #97). `Output`, `Flex`,
+      `Input<'d, Blocking>` and STM32MP2 analog are built from `gpio::Assigned<'d, M>`,
+      which carries mode, polarity, `initial` and pad config (`PinConfig`: bias, drive,
+      speed). Open-drain is pad config (`drive = "open-drain"`), so there is no separate
+      `OutputOpenDrain`, and alternate functions are applied by `assign_pins!` rather
+      than an `AfType`. `Input<'d, Async>` waits for P3.2.
 - [ ] **P3.4 Clock model.** A read-only view of the clock tree (MP2 flexgen
       `XBAR`/`FINDIV`/`PREDIV`; i.MX 9 `CLOCK_ROOT`) with a `clocks()` accessor, following
       `embassy-mcxa/src/clocks`.
