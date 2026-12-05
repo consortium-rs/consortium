@@ -60,14 +60,16 @@ async driver, so a transport cannot be built over an unbound instance.
 
 ```rust,ignore
 use consortium_hal_stm32mp2::{bind_interrupts, peripherals};
-use consortium_ipc_transport_fdcan_embedded::stm32mp2::{Can, Config, InterruptHandler, split};
+use consortium_ipc_transport_fdcan_embedded::stm32mp2::{Can, Config, HwConfig, InterruptHandler, split};
 
 bind_interrupts!(struct Irqs {
     FDCAN1_IT0 => InterruptHandler<peripherals::FDCAN1>;
 });
 
 // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
-let can = unsafe { Can::new(p.FDCAN1, Irqs, CAN_SRAM, 0, 80_000_000, Config::default())? };
+let hw = HwConfig { msg_ram_base: CAN_SRAM, msg_ram_offset: 0, clock_hz: 80_000_000 };
+// SAFETY: The platform grants the FDCAN instance, its clock, and its message RAM.
+let can = unsafe { Can::new_raw(p.FDCAN1, Irqs, hw, Config::default()) }?;
 let (tx, rx) = split(can);
 ```
 

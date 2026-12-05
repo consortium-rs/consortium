@@ -12,7 +12,7 @@ use core::marker::PhantomData;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::Poll;
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::adc::{ADC, ADC_CFGR1, ADC_CR, ADC_PCSEL, ADC_SMPR1, ADC_SMPR2};
 
@@ -46,6 +46,10 @@ impl Resolution {
         }
     }
 }
+
+/// The shared ADC clock is configured by the platform.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HwConfig;
 
 /// ADC setup for single regular conversions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -115,7 +119,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -139,6 +143,10 @@ macro_rules! impl_adc {
                 static STATE: crate::adc::State = crate::adc::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::adc::HwConfig;
         }
 
         impl crate::adc::Instance for crate::peripherals::$instance {
@@ -193,7 +201,26 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 
 impl<'d, T: Instance> Adc<'d, T, Blocking> {
     /// Configure the ADC for polling. The platform supplies its clock.
-    pub fn new_blocking(peri: Peri<'d, T>, config: Config) -> Self {
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, _hw: HwConfig, config: Config) -> Self {
         Self::new_inner(peri, config)
     }
 }
@@ -201,8 +228,29 @@ impl<'d, T: Instance> Adc<'d, T, Blocking> {
 impl<'d, T: Instance + InterruptSignal<signal::irq>> Adc<'d, T, Async> {
     /// Configure the ADC for interrupt-driven reads and enable its bound line.
     pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        _hw: HwConfig,
         config: Config,
     ) -> Self {
         let mut adc = Self::new_inner(peri, config);

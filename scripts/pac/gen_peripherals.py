@@ -19,6 +19,7 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
     generated file carries data only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
+  * pad singletons, signal markers and typed pin routes from the signal database.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
     peripheral raises, read from `database/signal/<family>.json`. It implements
     the driver module's request trait (`uart::TxDma<T>`, `timer::Dma<T, C>`, ...)
@@ -44,6 +45,7 @@ Run from the repository root:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -564,7 +566,7 @@ def dma_lines(
             if key in seen:
                 raise SystemExit(f"{row['function']}: duplicate {key}")
             seen.add(key)
-            target = peripheral if marker is None else f"{peripheral} [{marker}]"
+            target = peripheral if marker is None else f"{peripheral}[{marker}]"
             arguments = [trait, target, controller]
             if controller == "Dma3":
                 channel = f"DMA3_CH{row['request']}"
@@ -574,6 +576,76 @@ def dma_lines(
             arguments.append(str(row["request"]))
             impls.append(f"crate::dma::dma_trait_impl!({', '.join(arguments)});")
     return impls
+
+
+def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
+    """Pad identities, typed signal routes, and GPIO matches from the databases."""
+    banks = {
+        p["name"]: hex_literal(p["base_address"])
+        for p in peripherals
+        if p["block"].split("/")[0] in {"gpio", "rgpio"}
+    }
+    instances = {p["name"] for p in peripherals}
+    stm32 = family.startswith("stm32")
+    routes = []
+    gpio = []
+    markers = set()
+    for row in signals["signals"]:
+        owner, signal = row["peripheral"], row["signal"]
+        if owner not in instances or signal is None:
+            continue
+        marker = signal if not signal[0].isdigit() else f"_{signal}"
+        markers.add(marker)
+        pad = row["pad"]
+        mux = row["mux"]
+        kind = mux["kind"]
+        if kind == "iomuxc":
+            base = 0x543C0000 if signals["family"] == "mimx93" else 0x443C0000
+            mux_offset = int(mux["mux_register"], 16) - base
+            config = int(mux["config_register"], 16) - base
+            input_select = "None"
+            if mux["input_register"] is not None:
+                offset = int(mux["input_register"], 16) - base
+                input_select = f"Some(({offset:#x}, {mux['input_daisy']}))"
+            is_gpio = owner in banks
+            sion = str(is_gpio or owner.startswith(("LPI2C", "I3C"))).lower()
+            expr = (
+                f"Iomuxc {{ mux: {mux_offset:#x}, mode: {mux['mux_mode']}, "
+                f"input: {input_select}, config: {config:#x}, sion: {sion} }}"
+            )
+            if is_gpio:
+                pin = int(re.search(r"\d+$", signal).group())
+                gpio.append(
+                    f"    crate::gpio::impl_gpio_pin!({pad}, {owner}, {pin}, {marker});"
+                )
+        elif kind == "af":
+            expr = f"Af({mux['af']})"
+        else:
+            expr = {"analog": "Analog", "additional": "Additional"}[kind]
+        routes.append(
+            f"    ::consortium_hal::__pin_for!(crate; {pad}, {owner}, {marker}, {expr});"
+        )
+
+    out = [
+        "/// Signal keys from the chip's pad database.",
+        "#[allow(non_camel_case_types)]",
+        "pub mod signal {",
+    ]
+    out.extend(f"    pub enum {marker} {{}}" for marker in sorted(markers))
+    out.extend(["}", "", "#[rustfmt::skip]", "mod pad_bindings {"])
+    for pad in signals["pads"]:
+        name = pad["name"]
+        bank = "None"
+        if stm32 and f"GPIO{name[1]}" in banks:
+            port = f"GPIO{name[1]}"
+            pin = int(name[2:])
+            bank = f"Some(({banks[port]}, {pin}))"
+            gpio.append(f"    crate::gpio::impl_gpio_pin!({name}, {port}, {pin});")
+        out.append(f"    ::consortium_hal::__pad!(crate; {name}, {bank});")
+    out.extend(routes)
+    out.extend(gpio)
+    out.extend(["}", ""])
+    return out
 
 
 def render(chip: dict, target: Target, signals: dict | None) -> str:
@@ -595,8 +667,12 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     out.append("::consortium_hal::peripherals! {")
     for singleton in singleton_names(peripherals, target):
         out.append(f"    {singleton},")
+    if signals is not None:
+        out.extend(f"    {pad['name']}," for pad in signals["pads"])
     out.append("}")
     out.append("")
+    if signals is not None:
+        out.extend(pin_lines(signals, peripherals, family))
     out.append(
         "/// One type per line of the chip PAC's interrupt table, re-exported as"
     )

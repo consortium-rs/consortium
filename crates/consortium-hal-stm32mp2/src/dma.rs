@@ -32,7 +32,7 @@ use core::pin::Pin;
 use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, AtomicUsize, Ordering, fence};
 use core::task::{Context, Poll};
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::dma_channel::DMA_Channel;
 
@@ -239,6 +239,10 @@ impl DmaNode {
     }
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HwConfig;
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -261,7 +265,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated per-channel singletons; sealed so the channel
 /// page stays single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -290,6 +294,10 @@ macro_rules! impl_dma_channel {
             }
         }
 
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::dma::HwConfig;
+        }
+
         impl crate::dma::Instance for crate::peripherals::$instance {
             const LINES: crate::dma::Lines =
                 ::consortium_hal::lines_value!(crate::dma::Lines $lines);
@@ -311,6 +319,11 @@ macro_rules! dma_trait {
         /// Implemented by the channel singletons that can serve this request
         /// (see [`crate::dma`]); the impls are generated from the chip's
         /// signal database.
+        #[diagnostic::on_unimplemented(
+            message = "`{T}` has no such DMA request on this chip",
+            label = "no HPDMA channel can serve this request",
+            note = "every HPDMA channel can carry any request, so the peripheral itself lacks this request line; check the request table of the chip's reference manual"
+        )]
         pub trait $name<T $(, $extra: $bound)?>: crate::dma::Instance {
             /// The HPDMA request line.
             const REQUEST: crate::dma::DmaRequest;
@@ -350,22 +363,63 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     ///
     /// ```compile_fail,E0277
     /// use consortium_hal_stm32mp2::dma::DmaChannel;
-    /// use consortium_hal_stm32mp2::{Peri, peripherals::HPDMA1_Channel0};
+    /// use consortium_hal_stm32mp2::{Assigned, peripherals::HPDMA1_Channel0};
     ///
-    /// async fn copy(peri: Peri<'_, HPDMA1_Channel0>, src: &[u8], dst: &mut [u8]) {
+    /// async fn copy(peri: Assigned<'_, HPDMA1_Channel0>, src: &[u8], dst: &mut [u8]) {
     ///     let mut channel = DmaChannel::new_blocking(peri);
     ///     channel.mem_to_mem(src, dst).await.unwrap();
     /// }
     /// ```
-    pub fn new_blocking(peri: Peri<'d, D>) -> Self {
-        Self::from_inner(AnyDmaChannel::new_blocking(peri))
+    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>) -> Self
+    where
+        D: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, D>, _hw: HwConfig) -> Self {
+        // SAFETY: The caller supplies the configuration for this DMA channel.
+        Self::from_inner(unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) })
     }
 }
 
 impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     /// Claim a channel for interrupt-driven transfers.
-    pub fn new(peri: Peri<'d, D>, irqs: impl Binding<D::Interrupt, InterruptHandler<D>>) -> Self {
-        Self::from_inner(AnyDmaChannel::new(peri, irqs))
+    pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
+        irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
+    ) -> Self
+    where
+        D: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw(
+        peri: Peri<'d, D>,
+        _hw: HwConfig,
+        irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
+    ) -> Self {
+        // SAFETY: The caller supplies the configuration for this DMA channel.
+        Self::from_inner(unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) })
     }
 }
 
@@ -428,15 +482,47 @@ struct ChannelRegisters {
 
 impl<'d> AnyDmaChannel<'d, Blocking> {
     /// Claim a channel for polling without installing an interrupt binding.
-    pub fn new_blocking<T: Instance>(peri: Peri<'d, T>) -> Self {
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw<T: Instance>(peri: Peri<'d, T>, _hw: HwConfig) -> Self {
         Self::new_inner(peri)
     }
 }
 
 impl<'d> AnyDmaChannel<'d, Async> {
     /// Claim a channel with a binding for completion and transfer errors.
-    pub fn new<T: Instance + InterruptSignal<signal::ch>>(
+    pub fn new<T: Instance + InterruptSignal<signal::ch> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::ch>>(
         peri: Peri<'d, T>,
+        _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
     ) -> Self {
         let mut driver = Self::new_inner(peri);

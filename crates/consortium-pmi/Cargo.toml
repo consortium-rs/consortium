@@ -29,11 +29,12 @@ rust-version.workspace = true
 
 [dependencies]
 consortium-core = { path = "../consortium-core", version = "0.6.0" }
+consortium-hal  = { path = "../consortium-hal", version = "0.6.0" }
 defmt           = { optional = true, version = "1" }
 
 [features]
 # Derive `defmt::Format` on the identifier and configuration types.
-defmt = ["consortium-core/defmt", "dep:defmt"]
+defmt = ["consortium-core/defmt", "consortium-hal/defmt", "dep:defmt"]
 # Provider futures must be `Send` (`MaybeSend` requires it).
 std = ["consortium-core/std"]
 

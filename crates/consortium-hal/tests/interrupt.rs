@@ -46,12 +46,11 @@ fn signals_name_their_line_and_type() {
 #[test]
 fn vectors_call_every_bound_handler() {
     let before = calls();
-    // SAFETY: host test; the "vectors" are plain functions here, and their
-    // handlers only count.
-    unsafe {
-        LPI2C1();
-        IRQSTEER_3();
-        IRQSTEER_3();
+    // SAFETY: The host vector is a plain function whose handler only counts.
+    unsafe { LPI2C1() };
+    for _ in 0..2 {
+        // SAFETY: The host IRQSTEER vector only calls handlers that count.
+        unsafe { IRQSTEER_3() };
     }
     let after = calls();
     assert_eq!(after[0] - before[0], 1, "LPI2C1's handler");

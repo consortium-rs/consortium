@@ -6,12 +6,12 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let pwm = Timer::new(p.TPM1, 24_000_000).into_pwm(1_000);
+//! let pwm = Timer::new(p.TPM1).into_pwm(1_000);
 //! ```
 
 use core::marker::PhantomData;
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use pac::peripherals::tpm::TPM;
 
 use crate::pac;
@@ -76,6 +76,12 @@ macro_rules! timer_channels {
 
 timer_channels!(Ch0 => Ch0, Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3);
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+}
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -99,7 +105,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -120,6 +126,10 @@ macro_rules! impl_tpm {
                 // can be held by only one driver at a time.
                 unsafe { crate::pac::peripherals::tpm::TPM::from_ptr($base as *mut ()) }
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::timer::HwConfig;
         }
 
         impl crate::timer::Instance for crate::peripherals::$instance {
@@ -167,15 +177,31 @@ impl<'d, T: Instance> Timer<'d, T> {
     ///
     /// The platform must leave the instance's clock root enabled; `clock_hz` is
     /// the frequency it runs at.
-    pub fn new(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
+    pub fn new(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
-        assert!(clock_hz > 0, "timer clock must be non-zero");
+        assert!(hw.clock_hz > 0, "timer clock must be non-zero");
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
         Self {
             tpm: T::regs(),
-            clock_hz,
+            clock_hz: hw.clock_hz,
             _instance: PhantomData,
         }
     }

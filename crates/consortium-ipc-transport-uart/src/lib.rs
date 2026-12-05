@@ -115,7 +115,7 @@
 //! use consortium_ipc::Chan;
 //! use consortium_ipc_transport_uart::{
 //!     UartTransport, rx_buf_len, tx_buf_len,
-//!     stm32mp2::{BufferedInterruptHandler, BufferedUart, Config},
+//!     stm32mp2::{BufferedInterruptHandler, BufferedUart, Config, HwConfig},
 //! };
 //! use consortium_runtime_mcu::static_buf;
 //!
@@ -132,7 +132,9 @@
 //!
 //! // The platform must leave USART2 clocked and pinned out.
 //! let p = consortium_hal_stm32mp2::init();
-//! let uart = BufferedUart::new(p.USART2, Irqs, KERNEL_HZ, Config::default(), RX_RING.init([0; 512]))?;
+//! let hw = HwConfig { clock_hz: KERNEL_HZ, swap_rx_tx: false, device: None };
+//! // SAFETY: The clock and pin swap setting match the platform configuration.
+//! let uart = unsafe { BufferedUart::new_raw(p.USART2, Irqs, hw, Config::default(), RX_RING.init([0; 512])) }?;
 //! let (tx_wire, rx_wire) = uart.split();
 //!
 //! let transport = UartTransport::new(

@@ -162,7 +162,16 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     });
     let tim3cfgr = rcc.TIM3CFGR().read().0;
 
-    let mut pwm = Timer::new(tim3, TIM_CLOCK_HZ).into_pwm(PWM_HZ);
+    // SAFETY: The board grants this timer and configures its kernel clock.
+    let timer = unsafe {
+        Timer::new_raw(
+            tim3,
+            consortium_hal_stm32mp2::timer::HwConfig {
+                clock_hz: TIM_CLOCK_HZ,
+            },
+        )
+    };
+    let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch1).enable();
     let cr1 = rd(CR1);
     let psc = rd(PSC);
@@ -187,7 +196,10 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
 
     // SAFETY: `Consortium.dma.toml` gives no one else HPDMA3 channels 0/1,
     // and this check is their only user.
-    let mut typed = DmaChannel::new(unsafe { HPDMA3_Channel0::steal() }, DmaIrqs);
+    let typed = unsafe { HPDMA3_Channel0::steal() };
+    // SAFETY: The MCU owns this DMA channel for the duration of the check.
+    let mut typed =
+        unsafe { DmaChannel::new_raw(typed, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) };
 
     let start = Instant::now();
     let (outcome, elapsed) = {
@@ -250,7 +262,10 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
 
     // The control: CC1 raises its request, but the channel listens for CC2's.
     // SAFETY: see the typed channel.
-    let mut wrong = AnyDmaChannel::new(unsafe { HPDMA3_Channel1::steal() }, DmaIrqs);
+    let wrong = unsafe { HPDMA3_Channel1::steal() };
+    // SAFETY: The MCU owns this DMA channel for the duration of the check.
+    let mut wrong =
+        unsafe { AnyDmaChannel::new_raw(wrong, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) };
     wr(DIER, rd(DIER) | DIER_CC1DE);
     // SAFETY: `CCR1` is a TIM3 data register, and the channel only moves data
     // when request 97 fires, which nothing enables.

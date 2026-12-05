@@ -29,7 +29,7 @@
 //! 3. the probe resolves (with any result) before [`DEADLINE`];
 //! 4. dropping the driver masks the line again;
 //! 5. the same singleton, reborrowed, builds a second driver, `set_config`
-//!    moves it to 400 kHz, and its probe also resolves; dropping it masks the
+//!    moves it to a different poll budget, and its probe also resolves; dropping it masks the
 //!    line.
 //!
 //! A timeout logs `ISR`, which separates a stalled bus (`BUSY`) from a missing
@@ -59,7 +59,7 @@ const ISR: usize = 0x4012_0018;
 const RCC_BASE_NS: usize = 0x4420_0000;
 
 /// Run after the DMA check, before the IPC bring-up.
-pub async fn run(mut peri: Peri<'static, I2C1>) {
+pub async fn run(peri: Peri<'static, I2C1>) {
     // SAFETY: the non-secure RCC block; only I2C1's own configuration
     // register is written.
     let rcc = unsafe { RCC::from_ptr(RCC_BASE_NS as *mut ()) };
@@ -74,9 +74,15 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
     );
     let before = Line::is_enabled();
 
-    let mut config = i2c::Config::default();
-    config.frequency = crate::I2C1_FREQUENCY;
-    let first = match I2c::new(peri.reborrow(), crate::Irqs, crate::I2C1_CLOCK_HZ, config) {
+    let config = i2c::Config::default();
+    let hw = i2c::HwConfig {
+        clock_hz: crate::I2C1_CLOCK_HZ,
+        frequency: crate::I2C1_FREQUENCY,
+    };
+    // SAFETY: The board grants this instance to the MCU. Its clock and pads
+    // match the generated manifest configuration.
+    let mut peri = unsafe { consortium_hal_stm32mp2::Assigned::new(peri, hw) };
+    let first = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
             defmt::info!("HWCHK-I2C probe I2C1 ok");
             let enabled = Line::is_enabled();
@@ -96,12 +102,12 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
         !Line::is_enabled()
     );
 
-    let second = match I2c::new(peri.reborrow(), crate::Irqs, crate::I2C1_CLOCK_HZ, config) {
+    let second = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
             let enabled = Line::is_enabled();
-            let mut fast = config;
-            fast.frequency = 400_000;
-            let reconfigured = i2c.set_config(&fast).is_ok();
+            let mut runtime = config;
+            runtime.timeout = consortium_hal_stm32mp2::hal::timeout::Timeout::polls(400_000);
+            let reconfigured = i2c.set_config(&runtime).is_ok();
             let resolved = probe(&mut i2c, "second").await;
             drop(i2c);
             enabled && reconfigured && resolved && !Line::is_enabled()
@@ -112,7 +118,7 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
         }
     };
     defmt::info!(
-        "HWCHK-I2C reborrow {=str} set_config=400kHz masked_after={=bool}",
+        "HWCHK-I2C reborrow {=str} set_config=timeout masked_after={=bool}",
         verdict(second),
         !Line::is_enabled()
     );

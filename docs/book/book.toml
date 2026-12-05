@@ -20,3 +20,6 @@ language = "en"
 # multilingual = false
 src   = "src"
 title = "Consortium Book"
+
+[output.html]
+mathjax-support = true

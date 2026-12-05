@@ -1,6 +1,6 @@
 # HAL Implementation Order (Proposal)
 
-**Status:** proposal for discussion, 2026-12-03.
+**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97).
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -13,7 +13,8 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 ## Summary
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
-settled, on STM32MP2, i.MX 93 and i.MX 95/952. P2.5 and P2.1 are implemented.
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
+Stage B is next.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -37,8 +38,8 @@ covers typed drivers, generated ownership and its enforcement on all three famil
 | Phase                              | State                                                                                                                                                            |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0, 1                               | Done (October 2026)                                                                                                                                              |
-| 2 Metadata and code generation     | All decisions made (2026-12-03); P2.5 and P2.1 done                                                                                                              |
-| 3 Cross-cutting HAL infrastructure | Not started                                                                                                                                                      |
+| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                |
+| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                     |
 | 4 Per-driver feature parity        | Not started                                                                                                                                                      |
 | 5 Missing peripherals              | Not started                                                                                                                                                      |
 | 6 Platform plumbing                | P6.1 has its SCMI agent (`consortium-pmi-scmi`); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
@@ -69,7 +70,11 @@ demand once 1 and 2 exist.
 
 ## Proposed Order
 
-### Stage A: Typed HAL (about 5–6 weeks)
+### Stage A: Typed HAL (complete, 2026-12-05)
+
+_All six steps landed; the last two merged as PR #97. Carried forward to the stage C
+board runs: a physical run of step 6's pins and GPIO modes, and the generated i.MX 95
+IRQSTEER dispatch check._
 
 No Phase 6 dependency. Each step ends with the melt-pot bring-up passing on all three
 boards.
@@ -95,21 +100,26 @@ boards.
 4. **P2.6 Typed interrupts together with P3.1 `Peri<'d, T>`.** Both change every
    driver constructor in both HALs, so they land as one pass: `bind_interrupts!`
    bindings and reborrowable peripherals with `SetConfig`. _5–7 days._
-   _Plan (2026-12-03):_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
-   _Status (2026-12-05):_ implemented in both HALs: every driver with an async path takes
-   a binding, every constructor takes `Peri<'d, T>`, and the melt-pot checks bind
-   through `bind_interrupts!`. The hardware run passed on MP25 and i.MX 93: an async
-   I2C driver from the generated `Irqs`, and a reborrow round trip with `set_config`
-   ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). On i.MX 95 the DMA check passed through `bind_interrupts!`,
-   but the System Manager does not grant the M7 LPI2C1, so the I2C check moves to
-   step 11. A re-run without it passed the IRQSTEER check through `bind_interrupts!`.
+   _Plan:_ [Typed Interrupts with `Peri<'d, T>`](typed-interrupts.md).
+   _Status (2026-12-05):_ done; async I2C from the generated `Irqs` and the reborrow
+   round trip passed on MP25 and i.MX 93 ([Dec 5 log](../../log/dec-5-typed-interrupts.md)).
+   The i.MX 95 I2C check moves to step 11.
 5. **P2.8 Generated vectors** for the remaining async drivers. _1–2 days._
    _Status (2026-12-05):_ implemented in `consortium-cfg`, including one vector per
    shared eDMA line or IRQSTEER output. Hardware verification of the generated
    IRQSTEER dispatch is pending.
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
-   the per-vendor `assign`/`assign_pins!`, and `Flex`/`Input`/`Output`/`OutputOpenDrain`
-   with pad configuration. No manifest lowering yet. _7–9 days._
+   `PinConfig` moved into `consortium-hal`, `PadApplier` with the STM32MP2 and i.MX 93
+   register appliers and `assign_pins!`, named GPIO pins built into `Output`/`Flex`/
+   `Input`, the polarity API, `Assigned` controller constructors, and shared-bus
+   device handles. Manifest lowering starts in Stage C.
+   _Status (2026-12-05):_ done (PR #97). HAL, SCMI and configuration tests, trybuild,
+   strict Clippy and the six Cortex-M target checks pass in `just linux-full`; the
+   i.MX 93, i.MX 95 and STM32MP25 melt-pot DMA configurations build, and PAC validation
+   passes all 468 checks. Constructors take `Assigned` singletons, with compile errors
+   that name the fix for a bare `Peri`, an unroutable DMA channel and a missing
+   interrupt binding. The physical board run moves to stage C.
+   _Plan:_ [Pin Assignment](pin-assignment.md#implementation-plan). _8–10 days._
 
 ### Track R: Re-runs without a cold reset (about 1 week, before stage C)
 
@@ -127,7 +137,8 @@ stage C with the generated stage. _4–6 days._
 ### Stage B: Shared seams (about 1.5–2 weeks; the two steps are independent)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
-   per-pin `[peripheral.gpio]`, owners on every resource, and the `Session` checks
+   per-kind peripheral properties, the top-level `[gpio]` section, owners on every
+   resource, and the `Session` checks
    (per-port GPIO on i.MX, per-pin on STM32MP2, the board-DTS conflict error). Every
    renderer in stage C consumes this. _5–6 days._
 8. **P6.1 i.MX 95 binding:** the System Manager's MU lines and SMT window as a
@@ -148,12 +159,14 @@ controller core.
      DK, Embassy time ran about 3× fast on Dec 5
      ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
      and the TIM3 checks assume the same 64 MHz, so they could not see it.
-   - P2.4 controller-core lowering: `assign_pins!` in `init()`.
+   - P2.4 controller-core lowering: `assign_pins!`, named GPIO fields and `Assigned`
+     peripheral and bus-device fields in `init()`.
    - **P6.2:** the RIF renderer (OP-TEE device-tree fragments for RIFSC, per-pin GPIO,
      RCC resources, HPDMA channels and RISAF/RISAB regions), plus the CID check at
      driver construction. Brings in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5
      and the RIF part of P4.4.
    - **P6.5 and the A-core side:** disabled nodes, `pinctrl` for `ap`-owned pins,
+     `gpio-line-names` and `gpio-keys`/`gpio-leds` nodes,
      `dma-channel-mask`. This is shared code, so it lands with the first family.
 10. **i.MX 93 (about 2–3 weeks).**
     - **P6.3, the generated secure stage:** the `consortium-pmi-trustzone` crate, the
@@ -165,7 +178,8 @@ controller core.
 11. **i.MX 95/952 (about 1–1.5 weeks).**
     - P2.2, P2.3 and P2.4 as SCMI calls from `init()`: clock on with
       `CLOCK_CONFIG_SET`, rate with `CLOCK_RATE_GET`, pins with
-      `PINCTRL_SETTINGS_CONFIGURE`.
+      `PINCTRL_SETTINGS_CONFIGURE` through the SCMI applier generated `init()` installs,
+      so `assign_pins!` is unchanged.
     - **P6.4:** the System Manager `.cfg` emitter, from the record step 8 built.
     - The first SCMI hardware run, which also checks that the board's SM configuration
       gives the M7 rights to its clocks.
@@ -177,7 +191,7 @@ controller core.
 
 ### Stage D: Cross-cutting runtime (about 2 weeks, then by demand)
 
-12. **P3.2 GPIO edge interrupts.** STM32MP2 needs the EXTI PAC block from Phase 5
+12. **P3.2 GPIO edge interrupts,** as `Input<'d, Async>` for pins with `interrupt`. STM32MP2 needs the EXTI PAC block from Phase 5
     first; i.MX uses RGPIO's own interrupt path. Builds on stage A's GPIO modes and on
     P2.7's GPIO interrupt lines. _4–6 days._
 13. **P3.6 Executors and utilities:** `InterruptExecutor`, `uid`, `defmt::Format` on

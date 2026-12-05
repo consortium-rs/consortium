@@ -1,0 +1,23 @@
+error[E0271]: type mismatch resolving `<Assigned<'_, RawPin, PinHw<'_, InputMode>> as IntoAssigned>::Assigned == Assigned<'_, RawPin, PinHw<'_, OutputMode>>`
+ --> tests/ui/pin/wrong_mode.rs:4:25
+  |
+4 |     let _ = Output::new(pin);
+  |             ----------- ^^^ expected `OutputMode`, found `InputMode`
+  |             |
+  |             required by a bound introduced by this call
+  |
+  = note: expected struct `Assigned<'_, RawPin, PinHw<'_, OutputMode>>`
+             found struct `Assigned<'_, RawPin, PinHw<'_, InputMode>>`
+note: required by a bound in `consortium_hal_stm32mp2::gpio::Output::<'d>::new`
+ --> $WORKSPACE/crates/consortium-hal/src/gpio.rs
+  |
+  |         impl<'d> Output<'d> {
+  |             /// Preload the assigned initial level and enable the output.
+  |             pub fn new(pin: impl $crate::IntoAssigned<Assigned = Assigned<'d, OutputMode>>) -> Self {
+  |                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Output::<'d>::new`
+  |
+ ::: src/gpio.rs
+  |
+  | consortium_hal::__gpio_modes!();
+  | ------------------------------- in this macro invocation
+  = note: this error originates in the macro `consortium_hal::__gpio_modes` (in Nightly builds, run with -Z macro-backtrace for more info)

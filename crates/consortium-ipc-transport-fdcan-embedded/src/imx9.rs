@@ -51,7 +51,9 @@ pub struct CanBusRx<'d>(can::CanRx<'d, Async>);
 /// ```ignore
 /// bind_interrupts!(struct Irqs { CAN1 => InterruptHandler<peripherals::CAN1>; });
 ///
-/// let can = Can::new(p.CAN1, Irqs, 80_000_000, Config::default())?;
+/// let hw = HwConfig { clock_hz: 80_000_000 };
+/// // SAFETY: The platform grants this instance and configures its pins and clock.
+/// let can = unsafe { Can::new_raw(p.CAN1, Irqs, hw, Config::default()) }?;
 /// let (tx, rx) = consortium_ipc_transport_fdcan_embedded::imx9::split(can);
 /// ```
 pub fn split(can: can::Can<'_, Async>) -> (CanBusTx<'_>, CanBusRx<'_>) {

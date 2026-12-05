@@ -21,15 +21,20 @@ macro come straight from the PAC.
 one it drives:
 
 ```rust,ignore
+use consortium_hal_imx9::i2c;
 let p = consortium_hal_imx9::init();
 
-let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
-let heartbeat = consortium_hal_imx9::gpio::Gpio::new(p.GPIO2).pin(0);
+let hw = i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+// SAFETY: The clock and SCL rates match this instance's platform setup.
+let i2c = unsafe { consortium_hal_imx9::i2c::I2c::new_blocking_raw(p.LPI2C1, hw, i2c::Config::default()) }?;
+use consortium_hal_imx9::gpio::{self, Initial, Output, Polarity};
+// SAFETY: The platform grants the controller ownership of GPIO_IO00.
+let heartbeat = Output::new(unsafe { gpio::assign(p.GPIO_IO00, Polarity::ActiveHigh, Initial::Inactive, &[]) }?);
 ```
 
-Because the base address and NVIC line travel with the singleton, **no driver takes an
-MMIO base and no constructor is `unsafe`**. `init()` panics if called twice — handing
-the singletons out again would let two drivers claim the same registers.
+Safe driver constructors take an `Assigned` singleton with the platform's
+hardware settings. A bare singleton from `init()` uses the raw constructor.
+`init()` panics if called twice.
 
 `peripherals::<NAME>::steal()` is the escape hatch for bring-up outside `init()`; it
 carries the exclusivity obligation the safe path discharges.
@@ -88,7 +93,9 @@ which define the vector and let the async constructor enable its line.
 consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
     LPUART2 => uart::BufferedInterruptHandler<peripherals::LPUART2>;
 });
-let uart = uart::BufferedUart::new(p.LPUART2, UartIrqs, clock_hz, uart::Config::default(), rx_ring)?;
+let hw = uart::HwConfig { clock_hz: clock_hz, device: None };
+// SAFETY: These settings match the platform setup for this UART.
+let uart = unsafe { uart::BufferedUart::new_raw(p.LPUART2, UartIrqs, hw, uart::Config::default(), rx_ring) }?;
 ```
 
 Enable the `rt` feature so the `#[interrupt]` macro and the PAC vector table are
@@ -134,10 +141,12 @@ and `is_running`. Construction does not modify hardware. Start explicitly after
 setting up the peripheral's access permissions, clocks and reset routing:
 
 ```rust,ignore
-use consortium_hal_imx9::watchdog::{Config, Watchdog};
+use consortium_hal_imx9::watchdog::{Config, HwConfig, Watchdog};
 
 let p = consortium_hal_imx9::init();
-let mut watchdog = Watchdog::new(p.WDOG3);
+let hw = HwConfig { timeout_ticks: u16::MAX };
+// SAFETY: The default timeout matches the platform configuration.
+let mut watchdog = unsafe { Watchdog::new_raw(p.WDOG3, hw) };
 watchdog.start(Config { timeout_ticks: 32_000, ..Config::default() }).unwrap();
 // Feed periodically after checking that the application is healthy.
 watchdog.feed();

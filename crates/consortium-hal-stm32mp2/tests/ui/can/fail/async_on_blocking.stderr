@@ -1,7 +1,7 @@
 error[E0599]: no method named `transmit` found for struct `Can<'_, Blocking>` in the current scope
-  --> tests/ui/can/fail/async_on_blocking.rs:12:17
+  --> tests/ui/can/fail/async_on_blocking.rs:16:17
    |
-12 |     let _ = bus.transmit(&frame).await;
+16 |     let _ = bus.transmit(&frame).await;
    |                 ^^^^^^^^ method not found in `Can<'_, Blocking>`
    |
   ::: $CARGO/embedded-can-$VERSION/src/nb.rs

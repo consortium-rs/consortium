@@ -33,12 +33,15 @@
 //!
 //! ```rust,ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
+//! use consortium_hal_imx9::i2c;
+//! let hw = i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+//! // SAFETY: These rates match the I2C instance's platform setup.
+//! let i2c = unsafe { i2c::I2c::new_blocking_raw(p.LPI2C1, hw, i2c::Config::default()) }?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver takes
-//! an MMIO pointer and no constructor is `unsafe` — the aliasing question is settled
-//! by the type system instead of by a comment. `peripherals::<NAME>::steal()` is the
+//! its peripheral base as an argument. Safe constructors take an [`Assigned`]
+//! singleton. `peripherals::<NAME>::steal()` is the
 //! escape hatch for bring-up outside `init()`, and it carries the exclusivity
 //! obligation the safe path discharges.
 //!
@@ -77,10 +80,15 @@
 //!
 //! `no_std`, no features.
 
+mod assigned;
+pub use assigned::{Assigned, Instance, IntoAssigned};
+pub mod bus;
+pub mod gpio;
 pub mod interrupt;
 pub mod line;
 pub mod mode;
 pub mod nvic;
+pub mod pinctrl;
 pub mod timeout;
 
 /// Ownership handle and marker trait for peripheral singletons, re-exported so

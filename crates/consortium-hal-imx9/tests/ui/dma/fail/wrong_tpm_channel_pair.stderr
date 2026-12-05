@@ -1,12 +1,14 @@
-error[E0277]: the trait bound `DMA3_CH26: consortium_hal_imx9::timer::Dma<consortium_hal_imx9::peripherals::TPM1, consortium_hal_imx9::timer::Ch1>` is not satisfied
+error[E0277]: DMA channel `DMA3_CH26` cannot serve this request of `consortium_hal_imx9::peripherals::TPM1`
  --> tests/ui/dma/fail/wrong_tpm_channel_pair.rs:9:29
   |
 9 |     drop(pwm.write_dma(Ch1, dma, values));
-  |              ---------      ^^^ unsatisfied trait bound
+  |              ---------      ^^^ this channel cannot carry the request
   |              |
   |              required by a bound introduced by this call
   |
   = help: the trait `consortium_hal_imx9::timer::Dma<consortium_hal_imx9::peripherals::TPM1, consortium_hal_imx9::timer::Ch1>` is not implemented for `DMA3_CH26`
+  = note: eDMA3 routes request n only to `DMA3_CH<n>`; eDMA4 and eDMA5 channels take any request of their controller
+  = note: if no channel is listed below, `consortium_hal_imx9::peripherals::TPM1` has no such DMA request on this chip
 help: `DMA3_CH26` implements trait `consortium_hal_imx9::timer::Dma<T, C>`
  --> src/dma.rs
   |

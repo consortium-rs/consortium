@@ -20,7 +20,7 @@ use core::pin::Pin;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use core::task::{Context, Poll};
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lptim::LPTIM;
 
@@ -234,6 +234,12 @@ impl State {
     }
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+}
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -256,7 +262,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -281,6 +287,10 @@ macro_rules! impl_lptim {
                 static STATE: crate::lptim::State = crate::lptim::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::lptim::HwConfig;
         }
 
         impl crate::lptim::Instance for crate::peripherals::$instance {
@@ -330,8 +340,24 @@ pub struct LowPowerTimer<'d, T, M> {
 
 impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
     /// Configure a timer for polling. The platform must leave its clock available.
-    pub fn new_blocking(peri: Peri<'d, T>, clock_hz: u32) -> Self {
-        Self::new_inner(peri, clock_hz, None)
+    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, hw: HwConfig) -> Self {
+        Self::new_inner(peri, hw.clock_hz, None)
     }
 }
 
@@ -339,38 +365,57 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
     /// Configure a timer for interrupt-driven waits and enable its bound line.
     ///
     /// ```no_run
-    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts, peripherals::LPTIM1};
+    /// use consortium_hal_stm32mp2::{Assigned, bind_interrupts, peripherals::LPTIM1};
     /// use consortium_hal_stm32mp2::lptim::{LowPowerTimer, InterruptHandler};
     ///
     /// bind_interrupts!(struct Irqs {
     ///     LPTIM1 => InterruptHandler<LPTIM1>;
     /// });
     ///
-    /// fn rebuild(mut peri: Peri<'_, LPTIM1>) {
-    ///     drop(LowPowerTimer::new(peri.reborrow(), Irqs, 24_000_000));
-    ///     let _timer = LowPowerTimer::new_blocking(peri, 24_000_000);
+    /// fn rebuild(mut peri: Assigned<'_, LPTIM1>) {
+    ///     drop(LowPowerTimer::new(peri.reborrow(), Irqs));
+    ///     let _timer = LowPowerTimer::new_blocking(peri);
     /// }
     /// ```
     ///
     /// ```compile_fail,E0597
-    /// use consortium_hal_stm32mp2::Peri;
+    /// use consortium_hal_stm32mp2::Assigned;
     /// use consortium_hal_stm32mp2::peripherals::LPTIM1;
     /// use consortium_hal_stm32mp2::lptim::{LowPowerTimer};
     ///
-    /// fn escape(mut peri: Peri<'_, LPTIM1>) {
+    /// fn escape(mut peri: Assigned<'_, LPTIM1>) {
     ///     let timer = {
     ///         let mut local = peri.reborrow();
-    ///         LowPowerTimer::new_blocking(local.reborrow(), 24_000_000)
+    ///         LowPowerTimer::new_blocking(local.reborrow())
     ///     };
     ///     drop(timer);
     /// }
     /// ```
     pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        clock_hz: u32,
+        hw: HwConfig,
     ) -> Self {
-        let timer = Self::new_inner(peri, clock_hz, Some(T::LINE));
+        let timer = Self::new_inner(peri, hw.clock_hz, Some(T::LINE));
         // SAFETY: the binding proves the vector calls this timer's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
         timer

@@ -13,7 +13,7 @@
 //! });
 //!
 //! let p = consortium_hal_imx9::init();
-//! let mut spi = Spi::new(p.LPSPI1, Irqs, 24_000_000, spi::Config::default())?;
+//! let mut spi = Spi::new(p.LPSPI1, Irqs, spi::Config::default())?;
 //! spi.write(&[0x9f]).await?;
 //! ```
 //!
@@ -48,7 +48,7 @@ use core::marker::PhantomData;
 use core::task::Poll;
 
 use embassy_embedded_hal::SetConfig;
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::spi::{ErrorKind, ErrorType, MODE_0, Mode, Phase, Polarity};
 use pac::peripherals::lpspi::{LPSPI, LPSPI_TDR};
@@ -61,6 +61,12 @@ use crate::pac;
 
 /// Fixed 8-bit frame size, expressed as `FRAMESZ` (bits minus one).
 const FRAMESZ_8BIT: u16 = 7;
+
+use consortium_hal::bus::spi::{AsyncDeviceBus, DeviceBus, Frame, frames, word_count};
+
+consortium_hal::__spi_device!(crate);
+
+type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +87,16 @@ impl embedded_hal::spi::Error for Error {
             Error::Underrun | Error::Timeout => ErrorKind::Other,
         }
     }
+}
+
+/// Platform clock and chip-select routing for the controller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+    /// Unrouted hardware PCS used while a GPIO controls chip select.
+    pub gpio_pcs: Option<u8>,
+    /// Active-high hardware PCS lines. Initialize their idle polarity together.
+    pub active_high_pcs: u8,
 }
 
 /// SPI master configuration, applied by the constructors and by
@@ -117,6 +133,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// The PCS index or polarity mask is outside this controller's capabilities.
+    InvalidChipSelect,
     /// [`Config::frequency`] is zero, or below the slowest SCK the divider
     /// reaches from the functional clock (`f_clk / 257`). A frequency above
     /// the fastest (`f_clk / 2`) runs at the fastest, which stays within it.
@@ -144,10 +162,12 @@ const fn sckdiv(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
 
 /// Program a disabled module as a master with SCK divider `div`, then enable
 /// it. `CFGR1` and `CCR` are only writable while `CR.MEN` is clear.
-fn program(r: LPSPI, div: u8) {
+fn program(r: LPSPI, div: u8, active_high_pcs: u8) {
     r.CR().modify(|w| w.set_MEN(false));
-    // Master mode; leave PCS active-low (`PCSPOL` clear).
-    r.CFGR1().modify(|w| w.set_MASTER(true));
+    r.CFGR1().modify(|w| {
+        w.set_MASTER(true);
+        w.set_PCSPOL(active_high_pcs);
+    });
     r.CCR().modify(|w| w.set_SCKDIV(div));
     // Watermarks at zero: `TDF` asserts when the TX FIFO is empty and `RDF`
     // asserts as soon as a word is received, which suits word-at-a-time
@@ -198,6 +218,7 @@ impl State {
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
+    const PCS_COUNT: u8;
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPSPI;
     /// This instance's dedicated interrupt state.
@@ -220,7 +241,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -232,6 +253,10 @@ macro_rules! impl_spi {
         ::consortium_hal::impl_signals!(crate, spi, $instance, $lines);
 
         impl crate::spi::SealedInstance for crate::peripherals::$instance {
+            const PCS_COUNT: u8 = match stringify!($instance).as_bytes() {
+                b"LPSPI4" => 3,
+                _ => 2,
+            };
             const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
             #[inline]
@@ -247,6 +272,10 @@ macro_rules! impl_spi {
                 static STATE: crate::spi::State = crate::spi::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::spi::HwConfig;
         }
 
         impl crate::spi::Instance for crate::peripherals::$instance {
@@ -289,10 +318,13 @@ pub struct Spi<'d, M: crate::mode::Mode> {
     regs: LPSPI,
     state: &'static State,
     clock_hz: u32,
+    pcs_count: u8,
     cpol: bool,
     cpha: bool,
     lsb_first: bool,
     pcs: u8,
+    gpio_pcs: Option<u8>,
+    active_high_pcs: u8,
     timeout: Timeout,
     /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -306,12 +338,28 @@ impl<'d> Spi<'d, Blocking> {
     /// `clock_hz` is the instance's functional clock; the platform must leave
     /// the instance clocked and pinned out. Nothing is touched if `config` is
     /// out of range.
-    pub fn new_blocking<T: Instance>(
-        peri: Peri<'d, T>,
-        clock_hz: u32,
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, clock_hz, config, None)
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw, config, None)
     }
 }
 
@@ -327,23 +375,40 @@ impl<'d> Spi<'d, Async> {
     /// ```compile_fail,E0277
     /// use consortium_hal_imx9::peripherals::{LPSPI1, LPSPI2};
     /// use consortium_hal_imx9::spi::{self, Config, Spi};
-    /// use consortium_hal_imx9::{Peri, bind_interrupts};
+    /// use consortium_hal_imx9::{Assigned, bind_interrupts};
     ///
     /// bind_interrupts!(struct Irqs {
     ///     LPSPI2 => spi::InterruptHandler<LPSPI2>;
     /// });
     ///
-    /// fn new(peri: Peri<'static, LPSPI1>) {
-    ///     let _ = Spi::new(peri, Irqs, 24_000_000, Config::default());
+    /// fn new(peri: Assigned<'static, LPSPI1>) {
+    ///     let _ = Spi::new(peri, Irqs, Config::default());
     /// }
     /// ```
-    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
-        peri: Peri<'d, T>,
-        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        clock_hz: u32,
+    pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let spi = Self::new_inner(peri, hw, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner`'s software reset left every LPSPI interrupt enable
         // clear.
@@ -355,14 +420,20 @@ impl<'d> Spi<'d, Async> {
 impl<'d, M: crate::mode::Mode> Spi<'d, M> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
-        clock_hz: u32,
+        hw: HwConfig,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
-        let div = sckdiv(clock_hz, config.frequency)?;
+        if config.pcs >= T::PCS_COUNT
+            || hw.gpio_pcs.is_some_and(|pcs| pcs >= T::PCS_COUNT)
+            || hw.active_high_pcs >= 1 << T::PCS_COUNT
+        {
+            return Err(ConfigError::InvalidChipSelect);
+        }
+        let div = sckdiv(hw.clock_hz, config.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         crate::clock::ungate(T::LPCG);
@@ -376,17 +447,20 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
             w.set_RTF(true);
             w.set_RRF(true);
         });
-        program(r, div);
+        program(r, div, hw.active_high_pcs);
 
         let (cpol, cpha) = mode_bits(config.mode);
         Ok(Self {
             regs: r,
             state: T::state(),
-            clock_hz,
+            clock_hz: hw.clock_hz,
+            pcs_count: T::PCS_COUNT,
             cpol,
             cpha,
             lsb_first: config.lsb_first,
             pcs: config.pcs,
+            gpio_pcs: hw.gpio_pcs,
+            active_high_pcs: hw.active_high_pcs,
             timeout: config.timeout,
             line,
             _phantom: PhantomData,
@@ -417,7 +491,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 
     /// Program `TCR` for one 8-bit frame, choosing whether to keep `PCS`
     /// asserted afterward (`cont`).
-    fn set_frame(&self, cont: bool) {
+    fn set_frame(&self, cont: bool, continuing: bool) {
         self.regs.TCR().write(|w| {
             w.set_FRAMESZ(FRAMESZ_8BIT);
             w.set_CPOL(self.cpol);
@@ -425,6 +499,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
             w.set_LSBF(self.lsb_first);
             w.set_PCS(self.pcs);
             w.set_CONT(cont);
+            w.set_CONTC(continuing);
         });
     }
 
@@ -449,7 +524,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         // Wait for transmit-FIFO space.
         let depth = self.tx_fifo_len();
         self.wait_blocking(|r| u32::from(r.FSR().read().TXCOUNT()) < depth)?;
-        self.set_frame(cont);
+        self.set_frame(cont, false);
         self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
         // Wait for the received word.
         self.wait_blocking(|r| r.FSR().read().RXCOUNT() > 0)?;
@@ -533,7 +608,7 @@ impl Spi<'_, Async> {
 
     async fn transfer_word_async(&mut self, tx: u8, cont: bool) -> Result<u8, Error> {
         self.wait_tx_space().await?;
-        self.set_frame(cont);
+        self.set_frame(cont, false);
         self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
         self.wait_rx().await?;
         Ok(self.regs.RDR().read().DATA() as u8)
@@ -649,8 +724,11 @@ impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        if config.pcs >= self.pcs_count {
+            return Err(ConfigError::InvalidChipSelect);
+        }
         let div = sckdiv(self.clock_hz, config.frequency)?;
-        program(self.regs, div);
+        program(self.regs, div, self.active_high_pcs);
         (self.cpol, self.cpha) = mode_bits(config.mode);
         self.lsb_first = config.lsb_first;
         self.pcs = config.pcs;
@@ -722,6 +800,133 @@ impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
         // Every async transfer already awaited its last received word, so the
         // shifter drains within a word time; no interrupt signals `MBF` clear.
         self.flush_blocking()
+    }
+}
+
+impl<M: crate::mode::Mode> DeviceBus for Spi<'_, M> {
+    type ConfigError = ConfigError;
+
+    fn configure_device(
+        &mut self,
+        hw: DeviceHwConfig,
+        select: Option<u8>,
+        operations: &[embedded_hal::spi::Operation<'_, u8>],
+    ) -> DeviceResult {
+        let pcs = select
+            .or(self.gpio_pcs)
+            .ok_or(DeviceError::UnsupportedChipSelect)?;
+        if pcs >= self.pcs_count || (select.is_some() && Some(pcs) == self.gpio_pcs) {
+            return Err(DeviceError::UnsupportedChipSelect);
+        }
+        if select.is_some() {
+            use embedded_hal::spi::Operation;
+            let active_high = self.active_high_pcs & (1 << pcs) != 0;
+            if hw.polarity.apply(true) != active_high {
+                return Err(DeviceError::UnsupportedChipSelect);
+            }
+            // Native PCS asserts with the first frame, so it cannot supply
+            // a leading delay while selected.
+            if operations
+                .iter()
+                .take_while(|op| word_count(op) == 0)
+                .any(|op| matches!(op, Operation::DelayNs(ns) if *ns != 0))
+            {
+                return Err(DeviceError::UnsupportedDelay);
+            }
+        }
+        self.flush_blocking().map_err(DeviceError::Bus)?;
+        self.set_config(&Config {
+            mode: hw.mode,
+            frequency: hw.frequency,
+            lsb_first: hw.lsb_first,
+            pcs,
+            timeout: self.timeout,
+        })
+        .map_err(DeviceError::Configuration)
+    }
+
+    fn device_transaction<D: embedded_hal::delay::DelayNs>(
+        &mut self,
+        operations: &mut [embedded_hal::spi::Operation<'_, u8>],
+        delay: &mut Option<D>,
+    ) -> DeviceResult {
+        let guard = AbortGuard::new(self.regs);
+        let mut continuing = false;
+        for frame in frames(operations) {
+            match frame {
+                Frame::Delay(ns) => {
+                    if let Some(delay) = delay {
+                        delay.delay_ns(ns)
+                    }
+                }
+                Frame::Word(tx, rx) => {
+                    let depth = self.tx_fifo_len();
+                    self.wait_blocking(|r| u32::from(r.FSR().read().TXCOUNT()) < depth)
+                        .map_err(DeviceError::Bus)?;
+                    self.set_frame(true, continuing);
+                    self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
+                    continuing = true;
+                    self.wait_blocking(|r| r.FSR().read().RXCOUNT() > 0)
+                        .map_err(DeviceError::Bus)?;
+                    let value = self.regs.RDR().read().DATA() as u8;
+                    if let Some(rx) = rx {
+                        *rx = value;
+                    }
+                }
+            }
+        }
+        self.finish_device(continuing)?;
+        guard.defuse();
+        Ok(())
+    }
+}
+
+impl<M: crate::mode::Mode> Spi<'_, M> {
+    fn finish_device(&self, started: bool) -> DeviceResult {
+        if started {
+            // MCUX LPSPI_MasterTransferBlocking uses this terminating TCR command
+            // to release continuous PCS without clocking another word.
+            let depth = self.tx_fifo_len();
+            self.wait_blocking(|r| u32::from(r.FSR().read().TXCOUNT()) < depth)
+                .map_err(DeviceError::Bus)?;
+            self.set_frame(false, false);
+            self.flush_blocking().map_err(DeviceError::Bus)?;
+        }
+        Ok(())
+    }
+}
+
+impl AsyncDeviceBus for Spi<'_, Async> {
+    async fn device_transaction_async<D: embedded_hal_async::delay::DelayNs>(
+        &mut self,
+        operations: &mut [embedded_hal::spi::Operation<'_, u8>],
+        delay: &mut Option<D>,
+    ) -> DeviceResult {
+        let guard = AbortGuard::new(self.regs);
+        let mut continuing = false;
+        for frame in frames(operations) {
+            match frame {
+                Frame::Delay(ns) => {
+                    if let Some(delay) = delay {
+                        delay.delay_ns(ns).await
+                    }
+                }
+                Frame::Word(tx, rx) => {
+                    self.wait_tx_space().await.map_err(DeviceError::Bus)?;
+                    self.set_frame(true, continuing);
+                    self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
+                    continuing = true;
+                    self.wait_rx().await.map_err(DeviceError::Bus)?;
+                    let value = self.regs.RDR().read().DATA() as u8;
+                    if let Some(rx) = rx {
+                        *rx = value;
+                    }
+                }
+            }
+        }
+        self.finish_device(continuing)?;
+        guard.defuse();
+        Ok(())
     }
 }
 

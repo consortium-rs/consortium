@@ -34,7 +34,7 @@ use core::pin::Pin;
 use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, AtomicUsize, Ordering, fence};
 use core::task::{Context, Poll};
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 
 use crate::hal::line::Line;
@@ -322,6 +322,10 @@ impl<I: Interrupt, const BASE: usize> Handler<I> for ErrorInterruptHandler<BASE>
     }
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HwConfig;
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -352,7 +356,7 @@ pub(crate) trait SealedInstance {
 /// controller base, class, and channel index stay single-sourced from the chip
 /// database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Shared error handler for the controller this channel belongs to.
     type ErrorHandler;
 
@@ -383,6 +387,10 @@ macro_rules! impl_dma_channel {
                 static STATE: crate::dma::DmaState = crate::dma::DmaState::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::dma::HwConfig;
         }
 
         impl crate::dma::Instance for crate::peripherals::$instance {
@@ -429,6 +437,12 @@ macro_rules! dma_trait {
         /// Implemented by the channel singletons that can serve this request
         /// (see [`crate::dma`]); the impls are generated from the chip's
         /// signal database.
+        #[diagnostic::on_unimplemented(
+            message = "DMA channel `{Self}` cannot serve this request of `{T}`",
+            label = "this channel cannot carry the request",
+            note = "eDMA3 routes request n only to `DMA3_CH<n>`; eDMA4 and eDMA5 channels take any request of their controller",
+            note = "if no channel is listed below, `{T}` has no such DMA request on this chip"
+        )]
         pub trait $name<T $(, $extra: $bound)?>: crate::dma::Instance {
             /// The request line, with the controller that routes it.
             const REQUEST: crate::dma::DmaRequest;
@@ -488,22 +502,63 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     ///
     /// ```compile_fail,E0277
     /// use consortium_hal_imx9::dma::DmaChannel;
-    /// use consortium_hal_imx9::{Peri, peripherals::DMA3_CH0};
+    /// use consortium_hal_imx9::{Assigned, peripherals::DMA3_CH0};
     ///
-    /// async fn copy(peri: Peri<'_, DMA3_CH0>, src: &[u8], dst: &mut [u8]) {
+    /// async fn copy(peri: Assigned<'_, DMA3_CH0>, src: &[u8], dst: &mut [u8]) {
     ///     let mut channel = DmaChannel::new_blocking(peri);
     ///     channel.mem_to_mem(src, dst).await.unwrap();
     /// }
     /// ```
-    pub fn new_blocking(peri: Peri<'d, D>) -> Self {
-        Self::from_inner(AnyDmaChannel::new_blocking(peri))
+    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>) -> Self
+    where
+        D: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, D>, _hw: HwConfig) -> Self {
+        // SAFETY: The caller supplies the configuration for this DMA channel.
+        Self::from_inner(unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) })
     }
 }
 
 impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     /// Claim a channel for interrupt-driven transfers, with controller error delivery.
     pub fn new<E>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
+        irqs: impl Binding<<D as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<D>>
+        + Binding<E, D::ErrorHandler>,
+    ) -> Self
+    where
+        E: Interrupt,
+        D: InterruptSignal<signal::error, Interrupt = E>,
+        D::ErrorHandler: Handler<E>,
+        D: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw<E>(
         peri: Peri<'d, D>,
+        _hw: HwConfig,
         irqs: impl Binding<<D as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<D>>
         + Binding<E, D::ErrorHandler>,
     ) -> Self
@@ -512,7 +567,8 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
         D: InterruptSignal<signal::error, Interrupt = E>,
         D::ErrorHandler: Handler<E>,
     {
-        Self::from_inner(AnyDmaChannel::new(peri, irqs))
+        // SAFETY: The caller supplies the configuration for this DMA channel.
+        Self::from_inner(unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) })
     }
 
     /// Claim a channel whose completion is interrupt-driven and whose errors
@@ -524,10 +580,31 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
     /// controller has an error line.
     pub fn new_with_polled_errors(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
+        irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
+    ) -> Self
+    where
+        D: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_with_polled_errors_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_with_polled_errors_raw(
         peri: Peri<'d, D>,
+        _hw: HwConfig,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
     ) -> Self {
-        Self::from_inner(AnyDmaChannel::new_with_polled_errors(peri, irqs))
+        // SAFETY: The caller supplies the configuration for this DMA channel.
+        Self::from_inner(unsafe { AnyDmaChannel::new_with_polled_errors_raw(peri, _hw, irqs) })
     }
 }
 
@@ -743,7 +820,22 @@ struct Tcd {
 
 impl<'d> AnyDmaChannel<'d, Blocking> {
     /// Claim a channel for polling without installing an interrupt binding.
-    pub fn new_blocking<T: Instance>(peri: Peri<'d, T>) -> Self {
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_blocking_raw<T: Instance>(peri: Peri<'d, T>, _hw: HwConfig) -> Self {
         Self::new_inner(peri)
     }
 }
@@ -751,7 +843,31 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
 impl<'d> AnyDmaChannel<'d, Async> {
     /// Claim a channel with bindings for completion and controller errors.
     pub fn new<T, E>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<<T as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<T>>
+        + Binding<E, T::ErrorHandler>,
+    ) -> Self
+    where
+        T: Instance + InterruptSignal<signal::ch> + InterruptSignal<signal::error, Interrupt = E>,
+        E: Interrupt,
+        T::ErrorHandler: Handler<E>,
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw<T, E>(
         peri: Peri<'d, T>,
+        _hw: HwConfig,
         _irqs: impl Binding<<T as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<T>>
         + Binding<E, T::ErrorHandler>,
     ) -> Self
@@ -769,8 +885,25 @@ impl<'d> AnyDmaChannel<'d, Async> {
     /// every poll so it can check the error status, so the executor never
     /// sleeps while one is outstanding. Prefer [`Self::new`] wherever the
     /// controller has an error line.
-    pub fn new_with_polled_errors<T: Instance + InterruptSignal<signal::ch>>(
+    pub fn new_with_polled_errors<T: Instance + InterruptSignal<signal::ch> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_with_polled_errors_raw(peri, hw, irqs) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_with_polled_errors_raw<T: Instance + InterruptSignal<signal::ch>>(
         peri: Peri<'d, T>,
+        _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
     ) -> Self {
         Self::new_async(peri, None)

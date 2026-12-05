@@ -14,7 +14,7 @@
 //! });
 //!
 //! let p = consortium_hal_stm32mp2::init();
-//! let mut spi = Spi::new(p.SPI2, Irqs, SPI2_CLOCK_HZ, spi::Config::default())?;
+//! let mut spi = Spi::new(p.SPI2, Irqs, spi::Config::default())?;
 //! spi.write(&[0x9f]).await?;
 //! ```
 //!
@@ -51,7 +51,7 @@ use core::marker::PhantomData;
 use core::task::Poll;
 
 use embassy_embedded_hal::SetConfig;
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::spi::{ErrorKind, ErrorType, MODE_0, Mode, Phase, Polarity};
 use pac::peripherals::spi::SPI;
@@ -67,6 +67,12 @@ const DSIZE_8BIT: u8 = 7;
 
 /// Largest frame count a single `CR2.TSIZE` transaction can request.
 const MAX_TSIZE: usize = u16::MAX as usize;
+
+use consortium_hal::bus::spi::{AsyncDeviceBus, DeviceBus, Frame, frames, word_count};
+
+consortium_hal::__spi_device!(crate);
+
+type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +97,12 @@ impl embedded_hal::spi::Error for Error {
             Error::Timeout => ErrorKind::Other,
         }
     }
+}
+
+/// Platform clock and chip-select routing for the controller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
 }
 
 /// SPI master configuration, applied by the constructors and by
@@ -168,6 +180,7 @@ fn program(r: SPI, mbr: u8, (cpol, cpha): (bool, bool), lsb_first: bool) {
         // Software slave management: keep the peripheral a master without
         // driving a hardware NSS. `SSI` high avoids a mode fault.
         w.set_SSM(true);
+        w.set_SSOE(false);
         w.set_COMM(0);
         w.set_AFCNTR(true);
     });
@@ -217,6 +230,7 @@ impl State {
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
+    const DEVICE_WORDS: usize;
     /// This instance's register block, at its database-resolved base.
     fn regs() -> SPI;
     /// This instance's dedicated interrupt state.
@@ -236,7 +250,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -248,6 +262,10 @@ macro_rules! impl_spi {
         ::consortium_hal::impl_signals!(crate, spi, $instance, $lines);
 
         impl crate::spi::SealedInstance for crate::peripherals::$instance {
+            const DEVICE_WORDS: usize = match stringify!($instance).as_bytes() {
+                b"SPI8" => 1023,
+                _ => u16::MAX as usize,
+            };
             #[inline]
             fn regs() -> crate::pac::peripherals::spi::SPI {
                 // SAFETY: `$base` is this instance's base as extracted from the
@@ -261,6 +279,10 @@ macro_rules! impl_spi {
                 static STATE: crate::spi::State = crate::spi::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::spi::HwConfig;
         }
 
         impl crate::spi::Instance for crate::peripherals::$instance {
@@ -303,6 +325,7 @@ pub struct Spi<'d, M: crate::mode::Mode> {
     regs: SPI,
     state: &'static State,
     clock_hz: u32,
+    device_words: usize,
     timeout: Timeout,
     /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -316,12 +339,28 @@ impl<'d> Spi<'d, Blocking> {
     /// `clock_hz` is the instance's kernel clock; the platform must leave the
     /// instance clocked and pinned out. Nothing is touched if `config` is out
     /// of range.
-    pub fn new_blocking<T: Instance>(
-        peri: Peri<'d, T>,
-        clock_hz: u32,
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, clock_hz, config, None)
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw, config, None)
     }
 }
 
@@ -336,23 +375,40 @@ impl<'d> Spi<'d, Async> {
     /// ```compile_fail,E0277
     /// use consortium_hal_stm32mp2::peripherals::{SPI1, SPI2};
     /// use consortium_hal_stm32mp2::spi::{self, Config, Spi};
-    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts};
+    /// use consortium_hal_stm32mp2::{Assigned, bind_interrupts};
     ///
     /// bind_interrupts!(struct Irqs {
     ///     SPI2 => spi::InterruptHandler<SPI2>;
     /// });
     ///
-    /// fn new(peri: Peri<'static, SPI1>) {
-    ///     let _ = Spi::new(peri, Irqs, 64_000_000, Config::default());
+    /// fn new(peri: Assigned<'static, SPI1>) {
+    ///     let _ = Spi::new(peri, Irqs, Config::default());
     /// }
     /// ```
-    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
-        peri: Peri<'d, T>,
-        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        clock_hz: u32,
+    pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let spi = Self::new_inner(peri, hw, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every SPI interrupt enable.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -363,14 +419,14 @@ impl<'d> Spi<'d, Async> {
 impl<'d, M: crate::mode::Mode> Spi<'d, M> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
-        clock_hz: u32,
+        hw: HwConfig,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
-        let mbr = mbr(clock_hz, config.frequency)?;
+        let mbr = mbr(hw.clock_hz, config.frequency)?;
         let r = T::regs();
         // Start from a stopped transfer with no interrupt enabled: a previous
         // driver of this instance may have been forgotten mid-transfer.
@@ -380,7 +436,8 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         Ok(Self {
             regs: r,
             state: T::state(),
-            clock_hz,
+            clock_hz: hw.clock_hz,
+            device_words: T::DEVICE_WORDS,
             timeout: config.timeout,
             line,
             _phantom: PhantomData,
@@ -780,6 +837,139 @@ impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
     }
 
     async fn flush(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+impl<M: crate::mode::Mode> DeviceBus for Spi<'_, M> {
+    type ConfigError = ConfigError;
+
+    fn configure_device(
+        &mut self,
+        hw: DeviceHwConfig,
+        select: Option<u8>,
+        operations: &[embedded_hal::spi::Operation<'_, u8>],
+    ) -> DeviceResult {
+        if select.is_some_and(|index| index != 0) {
+            return Err(DeviceError::UnsupportedChipSelect);
+        }
+        let count = device_word_count(operations);
+        if count > self.device_words {
+            return Err(DeviceError::TransactionTooLong);
+        }
+        if count == 0
+            && select.is_some()
+            && operations
+                .iter()
+                .any(|op| matches!(op, embedded_hal::spi::Operation::DelayNs(ns) if *ns != 0))
+        {
+            return Err(DeviceError::UnsupportedDelay);
+        }
+        self.set_config(&Config {
+            mode: hw.mode,
+            frequency: hw.frequency,
+            lsb_first: hw.lsb_first,
+            timeout: self.timeout,
+        })
+        .map_err(DeviceError::Configuration)?;
+        self.regs.CFG2().modify(|w| {
+            w.set_SSM(select.is_none());
+            w.set_SSOE(select.is_some());
+            w.set_SSIOP(hw.polarity.apply(true));
+            w.set_SSOM(false);
+        });
+        Ok(())
+    }
+
+    fn device_transaction<D: embedded_hal::delay::DelayNs>(
+        &mut self,
+        operations: &mut [embedded_hal::spi::Operation<'_, u8>],
+        delay: &mut Option<D>,
+    ) -> DeviceResult {
+        let count = device_word_count(operations);
+        let guard = AbortGuard::new(self.regs);
+        if count != 0 {
+            self.start(count);
+        }
+        for frame in frames(operations) {
+            match frame {
+                Frame::Delay(ns) => {
+                    if let Some(delay) = delay {
+                        delay.delay_ns(ns);
+                    }
+                }
+                Frame::Word(tx, rx) => {
+                    self.wait_blocking(|r| r.SR().read().TXP())
+                        .map_err(DeviceError::Bus)?;
+                    // SAFETY: A byte store to TXDR transmits one 8-bit frame.
+                    unsafe { self.txdr().write_volatile(tx) };
+                    self.wait_blocking(|r| r.SR().read().RXP())
+                        .map_err(DeviceError::Bus)?;
+                    // SAFETY: A byte load from RXDR pops the received frame.
+                    let value = unsafe { self.rxdr().read_volatile() };
+                    if let Some(rx) = rx {
+                        *rx = value;
+                    }
+                }
+            }
+        }
+        self.finish_device(count)?;
+        guard.defuse();
+        Ok(())
+    }
+}
+
+fn device_word_count(operations: &[embedded_hal::spi::Operation<'_, u8>]) -> usize {
+    operations
+        .iter()
+        .map(word_count)
+        .fold(0, usize::saturating_add)
+}
+
+impl<M: crate::mode::Mode> Spi<'_, M> {
+    fn finish_device(&self, count: usize) -> DeviceResult {
+        if count != 0 {
+            self.wait_blocking(|r| r.SR().read().EOT())
+                .map_err(DeviceError::Bus)?;
+            self.finish();
+        }
+        Ok(())
+    }
+}
+
+impl AsyncDeviceBus for Spi<'_, Async> {
+    async fn device_transaction_async<D: embedded_hal_async::delay::DelayNs>(
+        &mut self,
+        operations: &mut [embedded_hal::spi::Operation<'_, u8>],
+        delay: &mut Option<D>,
+    ) -> DeviceResult {
+        let count = device_word_count(operations);
+        let guard = AbortGuard::new(self.regs);
+        if count != 0 {
+            self.start(count);
+        }
+        for frame in frames(operations) {
+            match frame {
+                Frame::Delay(ns) => {
+                    if let Some(delay) = delay {
+                        delay.delay_ns(ns).await;
+                    }
+                }
+                Frame::Word(tx, rx) => {
+                    self.wait_txp().await.map_err(DeviceError::Bus)?;
+                    // SAFETY: A byte store to TXDR transmits one 8-bit frame.
+                    unsafe { self.txdr().write_volatile(tx) };
+                    self.wait_rxp().await.map_err(DeviceError::Bus)?;
+                    // SAFETY: A byte load from RXDR pops the received frame.
+                    let value = unsafe { self.rxdr().read_volatile() };
+                    if let Some(rx) = rx {
+                        *rx = value;
+                    }
+                }
+            }
+        }
+        self.finish_device(count)?;
+        guard.defuse();
         Ok(())
     }
 }

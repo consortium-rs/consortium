@@ -12,7 +12,7 @@
 use core::marker::PhantomData;
 
 use crate::pac::peripherals::iwdg::IWDG;
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 
 const START: u16 = 0xcccc;
 const WRITE_ACCESS: u16 = 0x5555;
@@ -34,20 +34,26 @@ pub enum Prescaler {
     Divide1024 = 8,
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub reload: u16,
+}
+
 /// Independent watchdog timeout. Window and early-warning modes are disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Config {
     pub prescaler: Prescaler,
     /// Twelve-bit reload value (`0..=4095`). Nominal timeout is
     /// `(reload + 1) * prescaler / LSI_Hz` seconds; account for LSI tolerance.
-    pub reload: u16,
+    pub reload: Option<u16>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             prescaler: Prescaler::Divide256,
-            reload: 4095,
+            reload: None,
         }
     }
 }
@@ -78,7 +84,7 @@ pub(crate) trait SealedInstance {
 
 /// An IWDG singleton with its database-resolved non-secure register window.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -94,6 +100,10 @@ macro_rules! impl_watchdog {
                 unsafe { crate::pac::peripherals::iwdg::IWDG::from_ptr($base as *mut ()) }
             }
         }
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::watchdog::HwConfig;
+        }
+
         impl crate::watchdog::Instance for crate::peripherals::$instance {
             const LINES: crate::watchdog::Lines =
                 ::consortium_hal::lines_value!(crate::watchdog::Lines $lines);
@@ -104,16 +114,33 @@ pub(crate) use impl_watchdog;
 
 /// Exclusive IWDG handle. Drop never stops or refreshes the watchdog.
 pub struct Watchdog<'d> {
+    hw: HwConfig,
     regs: IWDG,
     _lifetime: PhantomData<&'d mut ()>,
 }
 
 impl<'d> Watchdog<'d> {
     /// Claim an IWDG without modifying it or starting a stopped watchdog.
-    pub fn new<T: Instance>(_peri: Peri<'d, T>) -> Self {
+    pub fn new<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Self {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw<T: Instance>(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
         Self {
             regs: T::regs(),
+            hw,
             _lifetime: PhantomData,
         }
     }
@@ -124,7 +151,8 @@ impl<'d> Watchdog<'d> {
     /// failure the watchdog remains active; the caller retains this handle.
     /// Do not use this to take over a peer's watchdog.
     pub fn start(&mut self, config: Config) -> Result<(), Error> {
-        if config.reload > 4095 {
+        let reload = config.reload.unwrap_or(self.hw.reload);
+        if reload > 4095 {
             return Err(Error::InvalidReload);
         }
         self.key(START);
@@ -132,7 +160,7 @@ impl<'d> Watchdog<'d> {
         // Wait for any updates left by a previous owner before writing again.
         self.wait_ready()?;
         self.regs.PR().write(|w| w.set_PR(config.prescaler as u8));
-        self.regs.RLR().write(|w| w.set_RL(config.reload));
+        self.regs.RLR().write(|w| w.set_RL(reload));
         self.wait_ready()?;
         self.regs.ICR().write(|w| w.set_EWIC(true));
         self.regs.EWCR().write_value(Default::default());
@@ -188,13 +216,14 @@ mod tests {
         // and outlives the handle. Zero SR models completed synchronization.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
         let mut watchdog = Watchdog {
+            hw: HwConfig { reload: 4095 },
             regs,
             _lifetime: PhantomData,
         };
         watchdog
             .start(Config {
                 prescaler: Prescaler::Divide1024,
-                reload: 1234,
+                reload: Some(1234),
             })
             .unwrap();
         assert_eq!(words[1], 8);
@@ -214,12 +243,13 @@ mod tests {
         // longer than the handle.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
         let mut watchdog = Watchdog {
+            hw: HwConfig { reload: 4095 },
             regs,
             _lifetime: PhantomData,
         };
         assert_eq!(
             watchdog.start(Config {
-                reload: 4096,
+                reload: Some(4096),
                 ..Config::default()
             }),
             Err(Error::InvalidReload)
@@ -235,6 +265,7 @@ mod tests {
         // longer than the handle.
         let regs = unsafe { IWDG::from_ptr(words.as_mut_ptr().cast()) };
         let mut watchdog = Watchdog {
+            hw: HwConfig { reload: 4095 },
             regs,
             _lifetime: PhantomData,
         };

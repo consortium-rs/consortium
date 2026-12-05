@@ -1,0 +1,22 @@
+error[E0277]: the trait bound `PA10: PinFor<consortium_hal_stm32mp2::peripherals::USART2, TX>` is not satisfied
+ --> tests/ui/pin/wrong_signal.rs:7:13
+  |
+7 |     let _ = assign_pins!(&owner, { TX: rx_pad });
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `PinFor<consortium_hal_stm32mp2::peripherals::USART2, TX>` is not implemented for `PA10`
+  |
+  = help: `PA10` implements trait `PinFor<T, S>`:
+            PinFor<ETH1, MDIO>
+            PinFor<PSSI, D15>
+            PinFor<consortium_hal_stm32mp2::peripherals::DCMIPP, D15>
+            PinFor<consortium_hal_stm32mp2::peripherals::LPTIM5, IN1>
+            PinFor<consortium_hal_stm32mp2::peripherals::LTDC, R6>
+            PinFor<consortium_hal_stm32mp2::peripherals::SAI2, SD_B>
+            PinFor<consortium_hal_stm32mp2::peripherals::SPI4, MISO>
+            PinFor<consortium_hal_stm32mp2::peripherals::TIM2, CH2>
+            PinFor<consortium_hal_stm32mp2::peripherals::USART2, RX>
+note: required by a bound in `consortium_hal_stm32mp2::pinctrl::assign`
+ --> src/pinctrl.rs
+  |
+  | pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
+  |                                        ^^^^^^^^^^^^ required by this bound in `assign`
+  = note: this error originates in the macro `$crate::hal::__assign_pins` which comes from the expansion of the macro `assign_pins` (in Nightly builds, run with -Z macro-backtrace for more info)

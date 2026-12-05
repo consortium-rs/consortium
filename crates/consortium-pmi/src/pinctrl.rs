@@ -28,39 +28,7 @@ crate::resource_id! {
     FunctionId
 }
 
-/// One electrical setting for a pin.
-///
-/// The common subset every backend is expected to understand, plus
-/// [`Vendor`](Self::Vendor) for anything platform-specific.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "defmt", derive(defmt::Format))]
-#[non_exhaustive]
-pub enum PinConfig {
-    /// No pull resistor.
-    BiasDisable,
-    /// Enable the pull-up.
-    PullUp,
-    /// Enable the pull-down.
-    PullDown,
-    /// Open-drain output.
-    OpenDrain,
-    /// Push-pull output.
-    PushPull,
-    /// Drive strength, in the backend's unit.
-    DriveStrength(u32),
-    /// Slew rate, in the backend's unit.
-    SlewRate(u32),
-    /// Schmitt-trigger input on or off.
-    InputSchmitt(bool),
-    /// A platform-specific setting: `kind` and `value` are passed to the
-    /// backend unchanged (an SCMI backend sends them as one type/value pair).
-    Vendor {
-        /// Backend-defined configuration type.
-        kind: u8,
-        /// Backend-defined value.
-        value: u32,
-    },
-}
+pub use consortium_hal::pinctrl::PinConfig;
 
 /// Muxes pins and configures their electrical properties.
 pub trait PinctrlProvider {

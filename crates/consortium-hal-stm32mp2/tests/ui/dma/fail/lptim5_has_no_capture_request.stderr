@@ -1,12 +1,13 @@
-error[E0277]: the trait bound `consortium_hal_stm32mp2::peripherals::HPDMA1_Channel0: consortium_hal_stm32mp2::lptim::Dma<consortium_hal_stm32mp2::peripherals::LPTIM5, consortium_hal_stm32mp2::lptim::Ch1>` is not satisfied
+error[E0277]: `consortium_hal_stm32mp2::peripherals::LPTIM5` has no such DMA request on this chip
   --> tests/ui/dma/fail/lptim5_has_no_capture_request.rs:13:32
    |
 13 |     drop(capture.read_dma(Ch1, dma, values));
-   |                  --------      ^^^ unsatisfied trait bound
+   |                  --------      ^^^ no HPDMA channel can serve this request
    |                  |
    |                  required by a bound introduced by this call
    |
    = help: the trait `consortium_hal_stm32mp2::lptim::Dma<consortium_hal_stm32mp2::peripherals::LPTIM5, consortium_hal_stm32mp2::lptim::Ch1>` is not implemented for `consortium_hal_stm32mp2::peripherals::HPDMA1_Channel0`
+   = note: every HPDMA channel can carry any request, so the peripheral itself lacks this request line; check the request table of the chip's reference manual
 note: required by a bound in `consortium_hal_stm32mp2::lptim::InputCapture::<'d, T, M>::read_dma`
   --> src/lptim.rs
    |

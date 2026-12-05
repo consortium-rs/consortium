@@ -23,11 +23,14 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let i2c = consortium_hal_imx9::i2c::I2c::new_blocking(p.LPI2C1, 24_000_000, i2c::Config::default())?;
+//! let hw = i2c::HwConfig { clock_hz: 24_000_000, frequency: 100_000 };
+//! // SAFETY: The clock and SCL rates match this instance's platform setup.
+//! let i2c = unsafe { consortium_hal_imx9::i2c::I2c::new_blocking_raw(p.LPI2C1, hw, i2c::Config::default()) }?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver
-//! takes an MMIO pointer and no constructor is `unsafe`. Bring-up that runs
+//! takes its peripheral base as an argument. Safe constructors take an
+//! [`Assigned`] singleton. Bring-up that runs
 //! outside [`init`] — a second-stage loader, a test harness — can still reach a
 //! peripheral through `peripherals::<NAME>::steal()`, which carries the
 //! exclusivity obligation the safe path discharges.
@@ -88,7 +91,9 @@
 //! consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
 //!     LPUART2 => uart::BufferedInterruptHandler<peripherals::LPUART2>;
 //! });
-//! let uart = uart::BufferedUart::new(p.LPUART2, UartIrqs, clock_hz, uart::Config::default(), rx_ring)?;
+//! let hw = uart::HwConfig { clock_hz: clock_hz, device: None };
+//! // SAFETY: These settings match the platform setup for this UART.
+//! let uart = unsafe { uart::BufferedUart::new_raw(p.LPUART2, UartIrqs, hw, uart::Config::default(), rx_ring) }?;
 //! ```
 //!
 //! I2C also uses [`bind_interrupts!`].
@@ -97,7 +102,9 @@
 //! consortium_hal_imx9::bind_interrupts!(struct Irqs {
 //!     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
 //! });
-//! let i2c = I2c::new(p.LPI2C1, Irqs, clock_hz, i2c::Config::default())?;
+//! let hw = i2c::HwConfig { clock_hz: clock_hz, frequency: 100_000 };
+//! // SAFETY: The clock and SCL rates match this instance's platform setup.
+//! let i2c = unsafe { I2c::new_raw(p.LPI2C1, Irqs, hw, i2c::Config::default()) }?;
 //! ```
 //!
 //! Enable `rt` for the PAC vector table that these vectors land in. Constructors take
@@ -124,7 +131,7 @@ pub use consortium_hal as hal;
 pub use consortium_hal::mode;
 /// Ownership handle and marker trait for peripheral singletons, re-exported so
 /// drivers in other crates can name them without depending on Embassy directly.
-pub use consortium_hal::{Peri, PeripheralType};
+pub use consortium_hal::{Assigned, IntoAssigned, Peri, PeripheralType};
 pub use consortium_pac_imx9 as pac;
 
 // Peripheral singletons and their driver bindings, generated from the chip
@@ -154,7 +161,7 @@ mod chip;
 mod chip;
 
 #[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
-pub use chip::{Peripherals, peripherals};
+pub use chip::{Peripherals, peripherals, signal};
 
 /// Take the chip's peripheral singletons.
 ///
@@ -210,6 +217,7 @@ pub mod can;
 pub mod dma;
 
 pub mod gpio;
+pub mod pinctrl;
 
 pub mod i2c;
 

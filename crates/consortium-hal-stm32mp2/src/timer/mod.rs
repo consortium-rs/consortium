@@ -6,7 +6,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_stm32mp2::init();
-//! let pwm = Timer::new(p.TIM3, 64_000_000).into_pwm(1_000);
+//! let pwm = Timer::new(p.TIM3).into_pwm(1_000);
 //! ```
 //!
 //! The mode drivers are polling/synchronous. With the `dma` feature,
@@ -20,7 +20,7 @@
 
 use core::marker::PhantomData;
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use pac::peripherals::timer::TIM_GP;
 
 use crate::pac;
@@ -114,6 +114,12 @@ pub enum TimerWidth {
     Bits32,
 }
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub clock_hz: u32,
+}
+
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
@@ -142,7 +148,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
     /// Whether this timer's counter and auto-reload register are 32 bits wide.
@@ -163,6 +169,10 @@ macro_rules! impl_tim {
                 // to can be held by only one driver at a time.
                 unsafe { crate::pac::peripherals::timer::TIM_GP::from_ptr($base as *mut ()) }
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::timer::HwConfig;
         }
 
         impl crate::timer::Instance for crate::peripherals::$instance {
@@ -213,12 +223,28 @@ impl<'d, T: Instance> Timer<'d, T> {
     /// The counter width comes from the chip database, so 32-bit timers such as
     /// TIM2 and TIM5 are recognized without the caller declaring it. The
     /// platform must leave the instance's RCC kernel clock enabled.
-    pub fn new(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
+    pub fn new(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, hw) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The singleton must have its platform access grants, clock, and resources
+    /// configured as specified by `hw`.
+    pub unsafe fn new_raw(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
-        assert!(clock_hz > 0, "timer clock must be non-zero");
+        assert!(hw.clock_hz > 0, "timer clock must be non-zero");
         Self {
             tim: T::regs(),
-            clock_hz,
+            clock_hz: hw.clock_hz,
             width: T::WIDTH,
             _instance: PhantomData,
         }

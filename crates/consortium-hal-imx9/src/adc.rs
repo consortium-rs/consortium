@@ -4,7 +4,9 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_imx9::init();
-//! let adc = Adc::new_blocking(p.ADC, Config::default());
+//! let hw = adc::HwConfig { full_speed_clock: false };
+//! // SAFETY: The platform configures the ADC to use its divided bus clock.
+//! let adc = unsafe { Adc::new_blocking_raw(p.ADC, hw, Config::default()) };
 //! let mut dma = DmaChannel::new(p.DMA3_CH7, Irqs); // the ADC request's eDMA3 channel
 //! let transfer = adc.read_dma(&mut dma, 3, &mut samples, DmaTrigger::SoftwareContinuous)?;
 //! ```
@@ -15,7 +17,7 @@ use core::future::poll_fn;
 use core::marker::PhantomData;
 use core::sync::atomic::{AtomicBool, Ordering};
 
-use embassy_hal_internal::{Peri, PeripheralType};
+use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::adc::{ADC, ADC_NCMR0, ADC_NCMR1};
 
@@ -30,11 +32,15 @@ use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll};
 
+/// Platform-owned hardware configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HwConfig {
+    pub full_speed_clock: bool,
+}
+
 /// ADC configuration shared by i.MX93 and i.MX95.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Config {
-    /// Use the bus clock directly instead of bus clock divided by two.
-    pub full_speed_clock: bool,
     /// Sampling-time selector (`0..=3`).
     pub sample_time: u8,
     /// Number-of-samples selector (`0..=3`).
@@ -98,7 +104,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -124,6 +130,10 @@ macro_rules! impl_adc {
                 static STATE: crate::adc::State = crate::adc::State::new();
                 &STATE
             }
+        }
+
+        impl ::consortium_hal::Instance for crate::peripherals::$instance {
+            type Hw = crate::adc::HwConfig;
         }
 
         impl crate::adc::Instance for crate::peripherals::$instance {
@@ -177,19 +187,59 @@ impl<T: Instance + InterruptSignal<signal::eoc>> Handler<T::Interrupt> for Inter
 
 impl<'d, T: Instance> Adc<'d, T, Blocking> {
     /// Configure the ADC for polling. The platform supplies its clock.
-    pub fn new_blocking(peri: Peri<'d, T>, config: Config) -> Self {
-        Self::new_inner(peri, config)
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, hw: HwConfig, config: Config) -> Self {
+        Self::new_inner(peri, hw, config)
     }
 }
 
 impl<'d, T: Instance + InterruptSignal<signal::eoc>> Adc<'d, T, Async> {
     /// Configure the ADC for interrupt-driven reads and enable its bound line.
     pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Self
+    where
+        T: 'd,
+    {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_raw(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
         config: Config,
     ) -> Self {
-        let mut adc = Self::new_inner(peri, config);
+        let mut adc = Self::new_inner(peri, hw, config);
         adc.irq = Some((T::state(), T::LINE));
         // SAFETY: the binding proves the vector calls this ADC's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -198,7 +248,7 @@ impl<'d, T: Instance + InterruptSignal<signal::eoc>> Adc<'d, T, Async> {
 }
 
 impl<'d, T: Instance, M> Adc<'d, T, M> {
-    fn new_inner(_peri: Peri<'d, T>, config: Config) -> Self {
+    fn new_inner(_peri: Peri<'d, T>, hw: HwConfig, config: Config) -> Self {
         assert!(config.sample_time <= 3);
         assert!(config.sample_count <= 3);
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
@@ -209,7 +259,7 @@ impl<'d, T: Instance, M> Adc<'d, T, M> {
         adc.ISR().write(|w| w.set_ECH(true));
         adc.MCR().modify(|w| {
             w.set_PWDN(false);
-            w.set_ADCLKSE(config.full_speed_clock);
+            w.set_ADCLKSE(hw.full_speed_clock);
             w.set_TSAMP(config.sample_time);
             w.set_NRSMPL(config.sample_count);
             w.set_AVGEN(config.averaging);

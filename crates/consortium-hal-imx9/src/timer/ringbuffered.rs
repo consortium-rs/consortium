@@ -118,17 +118,17 @@ impl<'d, T> Pwm<'d, T> {
     /// Consume PWM mode into an eDMA-backed compare channel.
     ///
     /// ```compile_fail,E0597
-    /// use consortium_hal_imx9::{Peri, dma::DmaChannel, hal::mode::Async};
+    /// use consortium_hal_imx9::{Assigned, dma::DmaChannel, hal::mode::Async};
     /// use consortium_hal_imx9::timer::{Ch0, Dma, Instance, Timer};
     ///
     /// fn escape<T: Instance, D: Dma<T, Ch0>>(
-    ///     mut timer: Peri<'_, T>,
+    ///     mut timer: Assigned<'_, T>,
     ///     dma: &mut DmaChannel<'_, D, Async>,
     ///     buffer: &mut [u32],
     /// ) {
     ///     let stream = {
     ///         let mut local = timer.reborrow();
-    ///         Timer::new(local.reborrow(), 24_000_000)
+    ///         Timer::new(local.reborrow())
     ///             .into_pwm(1_000)
     ///             .into_ring_buffered_channel(Ch0, dma, buffer)
     ///     };

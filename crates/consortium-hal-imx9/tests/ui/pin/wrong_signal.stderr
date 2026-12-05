@@ -1,0 +1,19 @@
+error[E0277]: the trait bound `UART2_RXD: PinFor<consortium_hal_imx9::peripherals::LPUART2, TX>` is not satisfied
+ --> tests/ui/pin/wrong_signal.rs:7:13
+  |
+7 |     let _ = assign_pins!(&owner, { TX: rx_pad });
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `PinFor<consortium_hal_imx9::peripherals::LPUART2, TX>` is not implemented for `UART2_RXD`
+  |
+  = help: `UART2_RXD` implements trait `PinFor<T, S>`:
+            PinFor<GPIO1, IO_BIT6>
+            PinFor<consortium_hal_imx9::peripherals::LPSPI2, SOUT>
+            PinFor<consortium_hal_imx9::peripherals::LPUART1, CTS_B>
+            PinFor<consortium_hal_imx9::peripherals::LPUART2, RX>
+            PinFor<consortium_hal_imx9::peripherals::SAI1, MCLK>
+            PinFor<consortium_hal_imx9::peripherals::TPM1, CH2>
+note: required by a bound in `consortium_hal_imx9::pinctrl::assign`
+ --> src/pinctrl.rs
+  |
+  | pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
+  |                                        ^^^^^^^^^^^^ required by this bound in `assign`
+  = note: this error originates in the macro `$crate::hal::__assign_pins` which comes from the expansion of the macro `assign_pins` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -853,6 +853,71 @@ def test_per_die_modules():
     return passed, failed
 
 
+def test_pin_impls():
+    """Compare the generated pad inventory and signal routes to each chip's data."""
+    passed = failed = 0
+    for target in TARGETS:
+        chip = json.loads((OUTPUT_DIR / "chip" / f"{target.chip}.json").read_text())
+        database = json.loads(
+            (OUTPUT_DIR / "signal" / f"{target.signal}.json").read_text()
+        )
+        source = (REPO / f"{target.out}.rs").read_text()
+        singleton_body = source.split("::consortium_hal::peripherals! {", 1)[1].split(
+            "}", 1
+        )[0]
+        singleton_names = Counter(re.findall(r"(\w+),", singleton_body))
+        pads = {row["name"] for row in database["pads"]}
+        emitted_pads = Counter(re.findall(r"__pad!\(crate; (\w+),", source))
+        instances = {p["name"] for p in chip["peripherals"]}
+        expected = Counter()
+        for row in database["signals"]:
+            owner, key = row["peripheral"], row["signal"]
+            if owner not in instances or key is None:
+                continue
+            if key[0].isdigit():
+                key = f"_{key}"
+            mux = row["mux"]
+            if mux["kind"] == "iomuxc":
+                base = 0x543C0000 if target.signal == "mimx93" else 0x443C0000
+                offset = int(mux["mux_register"], 16) - base
+                config = int(mux["config_register"], 16) - base
+                daisy = "None"
+                if mux["input_register"]:
+                    daisy_offset = int(mux["input_register"], 16) - base
+                    daisy = f"Some(({daisy_offset:#x}, {mux['input_daisy']}))"
+                sion = str(owner.startswith(("GPIO", "LPI2C", "I3C"))).lower()
+                route = (
+                    f"Iomuxc {{ mux: {offset:#x}, mode: {mux['mux_mode']}, "
+                    f"input: {daisy}, config: {config:#x}, sion: {sion} }}"
+                )
+            elif mux["kind"] == "af":
+                route = f"Af({mux['af']})"
+            else:
+                route = mux["kind"].capitalize()
+            expected[row["pad"], owner, key, route] += 1
+
+        actual = Counter(
+            re.findall(r"__pin_for!\(crate; (\w+), (\w+), (\w+), (.+)\);", source)
+        )
+        if (
+            emitted_pads != Counter(pads)
+            or any(singleton_names[pad] != 1 for pad in pads)
+            or actual != expected
+        ):
+            print(
+                f"❌ {target.chip}: pad inventory or pin routes differ from signal data"
+            )
+            print(f"  missing routes: {list(expected - actual)[:5]}")
+            print(f"  extra routes: {list(actual - expected)[:5]}")
+            failed += 1
+        else:
+            print(
+                f"✓ {target.chip}: {len(pads)} pad singletons, {len(actual)} typed routes"
+            )
+            passed += 1
+    return passed, failed
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -863,6 +928,7 @@ def main():
     json_passed, json_failed = test_chip_jsons()
     signal_passed, signal_failed = test_signal_dbs()
     dma_passed, dma_failed = test_dma_impls()
+    pin_passed, pin_failed = test_pin_impls()
     line_passed, line_failed = test_interrupt_lines()
     die_passed, die_failed = test_per_die_modules()
 
@@ -871,6 +937,7 @@ def main():
         + json_passed
         + signal_passed
         + dma_passed
+        + pin_passed
         + line_passed
         + die_passed
     )
@@ -879,6 +946,7 @@ def main():
         + json_failed
         + signal_failed
         + dma_failed
+        + pin_failed
         + line_failed
         + die_failed
     )
@@ -890,6 +958,7 @@ def main():
     print(f"Chip JSONs:    {json_passed} passed, {json_failed} failed")
     print(f"Signal DBs:    {signal_passed} passed, {signal_failed} failed")
     print(f"DMA impls:     {dma_passed} passed, {dma_failed} failed")
+    print(f"Pin impls:     {pin_passed} passed, {pin_failed} failed")
     print(f"Interrupts:    {line_passed} passed, {line_failed} failed")
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")

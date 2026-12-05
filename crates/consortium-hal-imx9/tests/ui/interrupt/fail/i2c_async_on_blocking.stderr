@@ -1,31 +1,29 @@
 error[E0277]: the trait bound `consortium_hal_imx9::i2c::I2c<'_, Blocking>: embedded_hal_async::i2c::I2c<_>` is not satisfied
- --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:9:49
-  |
-9 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50, &[0]).await;
-  |             ----------------------------------- ^^^^^^^^ the trait `embedded_hal_async::i2c::I2c<_>` is not implemented for `consortium_hal_imx9::i2c::I2c<'_, Blocking>`
-  |             |
-  |             required by a bound introduced by this call
-  |
-  = note: `consortium_hal_imx9::i2c::I2c<'_, Blocking>` implements similarly named trait `embedded_hal::i2c::I2c`, but not `embedded_hal_async::i2c::I2c<_>`
-help: the trait `I2c<_>` is not implemented for `I2c<'_, Blocking>`
-      but trait `I2c<u8>` is implemented for `I2c<'_, Async>`
- --> src/i2c.rs
-  |
-  | impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  = help: for that trait implementation, expected `Async`, found `Blocking`
+  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:18:49
+   |
+18 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
+   |             ----------------------------------- ^^^^^^^^ the trait `embedded_hal_async::i2c::I2c<_>` is not implemented for `consortium_hal_imx9::i2c::I2c<'_, Blocking>`
+   |             |
+   |             required by a bound introduced by this call
+   |
+help: `consortium_hal_imx9::i2c::I2c<'_, Async>` implements trait `embedded_hal_async::i2c::I2c<A>`
+  --> src/i2c.rs
+   |
+   | impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `embedded_hal_async::i2c::I2c`
+...
+   | impl embedded_hal_async::i2c::I2c<TenBitAddress> for I2c<'_, Async> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `embedded_hal_async::i2c::I2c<u16>`
 
-error[E0277]: the trait bound `consortium_hal_imx9::i2c::I2c<'_, Blocking>: embedded_hal_async::i2c::I2c<{integer}>` is not satisfied
- --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:9:13
-  |
-9 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50, &[0]).await;
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `embedded_hal_async::i2c::I2c<{integer}>` is not implemented for `consortium_hal_imx9::i2c::I2c<'_, Blocking>`
-  |
-  = note: `consortium_hal_imx9::i2c::I2c<'_, Blocking>` implements similarly named trait `embedded_hal::i2c::I2c`, but not `embedded_hal_async::i2c::I2c<{integer}>`
-help: the trait `I2c<{integer}>` is not implemented for `I2c<'_, Blocking>`
-      but trait `I2c<u8>` is implemented for `I2c<'_, Async>`
- --> src/i2c.rs
-  |
-  | impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  = help: for that trait implementation, expected `Async`, found `Blocking`
+error[E0277]: the trait bound `consortium_hal_imx9::i2c::I2c<'_, Blocking>: embedded_hal_async::i2c::I2c` is not satisfied
+  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:18:13
+   |
+18 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `embedded_hal_async::i2c::I2c` is not implemented for `consortium_hal_imx9::i2c::I2c<'_, Blocking>`
+   |
+   = note: `consortium_hal_imx9::i2c::I2c<'_, Blocking>` implements similarly named trait `embedded_hal::i2c::I2c`, but not `embedded_hal_async::i2c::I2c`
+help: the trait `embedded_hal_async::i2c::I2c` is implemented for `consortium_hal_imx9::i2c::I2c<'_, Async>`
+  --> src/i2c.rs
+   |
+   | impl embedded_hal_async::i2c::I2c<SevenBitAddress> for I2c<'_, Async> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
