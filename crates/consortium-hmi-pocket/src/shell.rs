@@ -39,7 +39,7 @@ use winit::event::{
 };
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId};
 
 use crate::error::{PocketError, Result};
 use crate::{FrameRenderer, PocketApp, TICK_HZ};
@@ -60,6 +60,11 @@ pub struct ShellConfig {
     pub resizable: bool,
     /// Draw window chrome (title bar, borders).
     pub decorations: bool,
+    /// Ask the compositor for a borderless fullscreen window on the current
+    /// output, replacing `size`. A kiosk wants this: a desktop shell such as
+    /// Weston's keeps its panel over ordinary windows and hides it only for
+    /// fullscreen ones.
+    pub fullscreen: bool,
 }
 
 impl Default for ShellConfig {
@@ -69,6 +74,7 @@ impl Default for ShellConfig {
             size: (960, 544),
             resizable: true,
             decorations: true,
+            fullscreen: false,
         }
     }
 }
@@ -143,7 +149,12 @@ impl Shell {
             .with_title(self.config.title.clone())
             .with_inner_size(LogicalSize::new(self.config.size.0, self.config.size.1))
             .with_resizable(self.config.resizable)
-            .with_decorations(self.config.decorations);
+            .with_decorations(self.config.decorations)
+            .with_fullscreen(
+                self.config
+                    .fullscreen
+                    .then_some(Fullscreen::Borderless(None)),
+            );
         let window = Arc::new(
             event_loop
                 .create_window(attrs)

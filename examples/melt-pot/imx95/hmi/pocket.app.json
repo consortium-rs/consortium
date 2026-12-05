@@ -1,0 +1,19 @@
+{
+  "pocket": 2,
+  "id": "rs.consortium.melt-pot.imx95",
+  "title": "melt-pot i.MX 95",
+  "version": "0.6.0",
+  "engine": {
+    "capabilities": {
+      "requires": ["text.glyphs.baked", "input.buttons"]
+    }
+  },
+  "app": {
+    "entry": "melt-pot-main.tsx",
+    "output": "melt-pot-main",
+    "framework": "solid",
+    "viewport": {
+      "fixed": { "logical": [512, 300], "presentation": "integer-fit" }
+    }
+  }
+}
