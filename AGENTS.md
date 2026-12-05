@@ -263,9 +263,10 @@ path stages each one on the stack. There is no `tx_buf_len`.
 
 `consortium-ipc-transport-fdcan-embedded` holds the chip glue. Because both the traits and
 the HAL halves are foreign to it, the orphan rule forces local newtypes: `imx9::CanBusTx`/
-`CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`. Per
-repo convention it installs no `#[interrupt]` handlers — forward the vector to the HAL's
-`on_interrupt::<T>()`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
+`CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`, which takes the HAL's
+`Can<'d, Async>`. It installs no `#[interrupt]` handlers: the application binds the line
+(i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler<T>` and passes
+the binding to `Can::new`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
 
 Both chip HALs' `Can` now split into `CanTx`/`CanRx` halves over separate wakers (a single
 `AtomicWaker` would let one half clobber the other's registration). STM32MP2 receives into
@@ -617,9 +618,12 @@ constructor enables the line and keeps it in the driver, `Drop` disables the blo
 that line, `SetConfig` reprograms it, and the async API exists only on `Async`.
 `tests/interrupt_trybuild.rs` in each HAL covers the compile errors. `consortium-cfg`
 emits one `Irqs` struct per core for the manifest's I2C lines and only sets their
-priority. SPI (`Spi<'d, M>` in both HALs, erased) and UART follow the same shape;
-UART keeps its line and half count in `State` because its halves split. The other
-drivers still expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
+priority. SPI (`Spi<'d, M>`), I3C (`I3c<'d, M>`, which takes `clock_hz` as an
+argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in both
+HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
+UART and CAN keep their line and half count in `State` because their halves split, and
+their handlers do nothing unless an async driver is live. The other drivers still
+expose `on_interrupt` until they are migrated. `consortium_hal::interrupt` holds the traits:
 `typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
 generated map declares one type per PAC line (`typelevel_interrupts!`). Each
 `impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the

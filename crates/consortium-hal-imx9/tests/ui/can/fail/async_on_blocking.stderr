@@ -1,0 +1,17 @@
+error[E0599]: no method named `transmit` found for struct `Can<'_, Blocking>` in the current scope
+ --> tests/ui/can/fail/async_on_blocking.rs:9:17
+  |
+9 |     let _ = bus.transmit(&frame).await;
+  |                 ^^^^^^^^ method not found in `Can<'_, Blocking>`
+  |
+ ::: $CARGO/embedded-can-$VERSION/src/nb.rs
+  |
+  |     fn transmit(&mut self, frame: &Self::Frame) -> nb::Result<Option<Self::Frame>, Self::Error>;
+  |        -------- the method is available for `Can<'_, Blocking>` here
+  |
+  = note: the method was found for `Can<'_, Async>`
+  = help: items from traits can only be used if the trait is in scope
+help: trait `Can` which provides `transmit` is implemented but not in scope; perhaps you want to import it
+  |
+3 + use embedded_can::nb::Can;
+  |

@@ -42,11 +42,11 @@ stm32mp25x = ["consortium-pac-stm32mp2/stm32mp257"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt   = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
 adc  = []
-can  = ["dep:embassy-sync", "dep:embedded-can", "dep:nb"]
+can  = ["dep:embassy-embedded-hal", "dep:embassy-sync", "dep:embedded-can", "dep:nb"]
 dma  = ["dep:embassy-sync"]
 gpio = ["dep:embassy-sync", "dep:embedded-hal"]
 i2c  = ["dep:embassy-embedded-hal", "dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]
-i3c  = ["dep:embassy-sync"]
+i3c  = ["dep:embassy-embedded-hal", "dep:embassy-sync"]
 # Compatibility alias for the former top-level PWM feature.
 pwm = ["timer"]
 spi = ["dep:embassy-embedded-hal", "dep:embassy-sync", "dep:embedded-hal", "dep:embedded-hal-async"]

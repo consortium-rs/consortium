@@ -1,0 +1,17 @@
+//! A blocking driver has no async transfers: nothing forwards its interrupt.
+
+use consortium_hal_stm32mp2::Peri;
+use consortium_hal_stm32mp2::can::{Can, Config, Frame};
+use consortium_hal_stm32mp2::peripherals::FDCAN1;
+
+// Stands in for the `CAN_SRAM` window; nothing here runs.
+const RAM: *mut () = 0x4031_0000 as *mut ();
+
+async fn transmit(peri: Peri<'static, FDCAN1>, frame: Frame) {
+    let mut bus = unsafe { Can::new_blocking(peri, RAM, 0, 80_000_000, Config::default()) }.unwrap();
+    let _ = bus.transmit(&frame).await;
+}
+
+fn main() {
+    let _ = transmit;
+}

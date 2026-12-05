@@ -24,3 +24,19 @@ fn spi_typed_interrupts_trybuild() {
     t.pass("tests/ui/spi/pass/*.rs");
     t.compile_fail("tests/ui/spi/fail/*.rs");
 }
+
+#[cfg(all(feature = "mimx95", feature = "i3c"))]
+#[test]
+fn i3c_typed_interrupts_trybuild() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/ui/i3c/pass/*.rs");
+    t.compile_fail("tests/ui/i3c/fail/*.rs");
+}
+
+#[cfg(all(feature = "mimx95", feature = "can"))]
+#[test]
+fn can_typed_interrupts_trybuild() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/ui/can/pass/*.rs");
+    t.compile_fail("tests/ui/can/fail/*.rs");
+}

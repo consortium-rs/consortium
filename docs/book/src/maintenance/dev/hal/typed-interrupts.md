@@ -12,8 +12,8 @@ HALs. When this pass is done:
   IRQSTEER input;
 - constructors take `Peri<'d, T>`, so `p.LPI2C1.reborrow()` can build a driver, drop
   it, and build it again with a different configuration;
-- I2C, SPI and UART implement `embassy_embedded_hal::SetConfig`, so the shared-bus
-  helpers work.
+- CAN, I2C, I3C, SPI and UART implement `embassy_embedded_hal::SetConfig`, so the
+  shared-bus helpers work.
 
 ## Where things stand
 
@@ -216,18 +216,18 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
 The bindings column is the starting point. Step 3 confirms each entry against the
 driver's `on_interrupt`.
 
-| Driver                             | Async binding(s)                                                                         | `'d` only | `SetConfig` |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- | --------- | ----------- |
-| I2C (both)                         | `irq`                                                                                    |           | Yes         |
-| SPI (both)                         | `irq`                                                                                    |           | Yes         |
-| UART, BufferedUart (both)          | `irq` (separate `InterruptHandler` / `BufferedInterruptHandler`)                         |           | Yes         |
-| CAN (i.MX FlexCAN, STM32MP2 FDCAN) | i.MX `irq`, plus `error` if it is serviced; MP2 `it0` (check what `ILS` routes to `it1`) |           |             |
-| I3C (both)                         | `irq` (i.MX `wakeup`: check)                                                             |           |             |
-| DMA channels (both)                | `ch`; the shared `error` line gets a controller-level handler                            |           |             |
-| LPTIM (MP2), LPTMR (i.MX)          | `irq`                                                                                    |           |             |
-| ADC (both)                         | MP2 `irq`; i.MX `eoc`, plus `er`/`wd` if serviced                                        |           |             |
-| Timer and its modes (both)         | none: MP2 modes poll (P4.6), i.MX capture is DMA-backed                                  | Yes       |             |
-| GPIO, watchdog (both)              | none (GPIO edges are P3.2)                                                               | Yes       |             |
+| Driver                             | Async binding(s)                                                                 | `'d` only | `SetConfig` |
+| ---------------------------------- | -------------------------------------------------------------------------------- | --------- | ----------- |
+| I2C (both)                         | `irq`                                                                            |           | Yes         |
+| SPI (both)                         | `irq`                                                                            |           | Yes         |
+| UART, BufferedUart (both)          | `irq` (separate `InterruptHandler` / `BufferedInterruptHandler`)                 |           | Yes         |
+| CAN (i.MX FlexCAN, STM32MP2 FDCAN) | i.MX `irq` (`error` is not serviced); MP2 `it0` (`ILS` routes every group there) |           | Yes         |
+| I3C (both)                         | `irq` (i.MX `wakeup` is not serviced)                                            |           | Yes         |
+| DMA channels (both)                | `ch`; the shared `error` line gets a controller-level handler                    |           |             |
+| LPTIM (MP2), LPTMR (i.MX)          | `irq`                                                                            |           |             |
+| ADC (both)                         | MP2 `irq`; i.MX `eoc`, plus `er`/`wd` if serviced                                |           |             |
+| Timer and its modes (both)         | none: MP2 modes poll (P4.6), i.MX capture is DMA-backed                          | Yes       |             |
+| GPIO, watchdog (both)              | none (GPIO edges are P3.2)                                                       | Yes       |             |
 
 ## Downstream changes
 
@@ -242,7 +242,8 @@ driver's `on_interrupt`.
   example use `BufferedUart::new(p.USART2, Irqs, …, RX_RING.init(…))`. The
   re-exported driver and its halves carry the peripheral borrow lifetime.
 - **`consortium-ipc-transport-fdcan-embedded`.** `CanBusTx`/`CanBusRx` become
-  `CanBusTx<'d>`/`CanBusRx<'d>`, and the `split()` helpers take the binding.
+  `CanBusTx<'d>`/`CanBusRx<'d>`, and the `split()` helpers take a `Can<'d, Async>`, which
+  only a binding can build. _Done with CAN._
 - **`consortium-runtime-mcu`.** Check its re-exports and its `static_buf!` docs against
   the new buffer lifetimes.
 - **melt-pot.** `dma_check.rs` (all three boards) and `irq_check.rs` (i.MX 95) replace
@@ -287,7 +288,17 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    below the slowest divider is now `ConfigError::FrequencyOutOfRange`; it used to
    clamp and run faster than asked. A frequency above the fastest still runs at the
    fastest, which stays within the request. The i.MX 952 LPSPI9, steered through
-   `IRQSTEER_11`, links with its binding._
+   `IRQSTEER_11`, links with its binding. I3C and CAN done 2026-12-05, in both HALs, as
+   `I3c<'d, M>` and `Can<'d, M>` (erased), with the FDCAN glue. Neither has a steered
+   instance on any chip. Their spurious-call audits passed: the I3C handlers act only on
+   enabled, asserted sources, and the CAN handlers do that and, like UART's, also return
+   unless an async driver is live, since a disabled FlexCAN or an M_CAN left in `INIT`
+   is not a register file worth reading. CAN keeps its line and half count in `State`
+   because its halves split; the last half dropped disables the controller and the line.
+   I3C's `clock_hz` moved out of `Config` into the constructor, and `set_timeout` became
+   `Config::timeout`, as for SPI. A CAN bit rate the prescaler cannot reach is now
+   `ConfigError::BitrateOutOfRange`; it used to clamp. The i.MX error and wakeup lines
+   and the MP2 `it1` line stay unbound, because no handler services them._
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
    enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
    is anything the other drivers add.

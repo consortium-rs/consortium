@@ -1,22 +1,47 @@
 //! I3C controller driver for the STM32MP2 I3C peripheral.
 //!
-//! The register sequencing follows STM32CubeMP2's LL/HAL implementation while
-//! the interrupt contract follows the other Consortium/Embassy-style drivers:
-//! blocking transfers poll, and async transfers wake through [`State`].
+//! The register sequencing follows STM32CubeMP2's LL/HAL implementation.
 //! Controller-mode I3C SDR, legacy I2C, broadcast CCC, repeated starts, and
 //! dynamic address assignment are supported.
 //!
-//! Every blocking wait is bounded by the driver's [`Timeout`] (see
-//! [`I3c::set_timeout`]) and fails with [`Error::Timeout`] if the bus stalls.
+//! Select an instance by handing its peripheral singleton to a constructor.
+//! [`I3c::new_blocking`] needs nothing else and gives an `I3c<'d, Blocking>`
+//! with the blocking transfers. [`I3c::new`] also takes the binding that
+//! proves the instance's vector reaches [`InterruptHandler`], and gives an
+//! `I3c<'d, Async>` that adds the async ones:
+//!
+//! ```ignore
+//! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
+//!     I3C1 => i3c::InterruptHandler<peripherals::I3C1>;
+//! });
+//!
+//! let p = consortium_hal_stm32mp2::init();
+//! let mut i3c = I3c::new(p.I3C1, Irqs, 64_000_000, i3c::Config::default())?;
+//! i3c.write(0x30, &[0x00], i3c::BusMode::I3cSdr).await?;
+//! ```
+//!
+//! The async constructor enables the line, and dropping the driver disables
+//! the peripheral and that line again. A driver borrows its singleton for
+//! `'d`, so `I3c::new_blocking(p.I3C1.reborrow(), …)` hands the instance back
+//! when the driver goes out of scope. [`SetConfig`] changes the bus rates or
+//! the timeout of a live driver.
+//!
+//! Every blocking wait is bounded by [`Config::timeout`] and fails with
+//! [`Error::Timeout`] if the bus stalls.
 
 use core::future::poll_fn;
+use core::marker::PhantomData;
 use core::task::Poll;
 
+use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::i3c::{I3C, I3C_CR, I3C_DEVRX, I3C_TDR};
 
+use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
+use crate::hal::line::Line;
 use crate::hal::timeout::Timeout;
+use crate::mode::{Async, Blocking};
 use crate::pac;
 
 const MTYPE_I3C_PRIVATE: u8 = 2;
@@ -68,6 +93,7 @@ pub struct DeviceInfo {
 
 /// I3C setup error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ConfigError {
     /// A requested frequency is zero or outside the eight-bit timing range.
     InvalidFrequency,
@@ -93,27 +119,31 @@ pub enum Error {
     Timeout,
 }
 
-/// Controller timing configuration.
+/// Controller bus configuration, applied by the constructors and by
+/// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Config {
-    /// Kernel clock feeding the I3C instance.
-    pub clock_hz: u32,
     /// I3C push-pull SCL frequency.
     pub push_pull_hz: u32,
     /// I3C open-drain SCL frequency.
     pub open_drain_hz: u32,
     /// Legacy I2C SCL frequency.
     pub i2c_hz: u32,
+    /// Poll budget of every blocking wait (one FIFO slot, one byte, frame
+    /// completion).
+    pub timeout: Timeout,
 }
 
-impl Config {
-    /// Conservative defaults for the supplied kernel clock.
-    pub const fn new(clock_hz: u32) -> Self {
+impl Default for Config {
+    /// 4 MHz push-pull, 1 MHz open-drain, 400 kHz legacy I2C, and
+    /// [`Timeout::DEFAULT`].
+    fn default() -> Self {
         Self {
-            clock_hz,
             push_pull_hz: 4_000_000,
             open_drain_hz: 1_000_000,
             i2c_hz: 400_000,
+            timeout: Timeout::DEFAULT,
         }
     }
 }
@@ -140,12 +170,12 @@ fn half_period(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
     Ok(clocks as u8)
 }
 
-fn timing(config: Config) -> Result<Timing, ConfigError> {
+fn timing(clock_hz: u32, config: &Config) -> Result<Timing, ConfigError> {
     Ok(Timing {
-        pp_low: half_period(config.clock_hz, config.push_pull_hz)?,
-        i3c_high: half_period(config.clock_hz, config.push_pull_hz)?,
-        od_low: half_period(config.clock_hz, config.open_drain_hz)?,
-        i2c_high: half_period(config.clock_hz, config.i2c_hz)?,
+        pp_low: half_period(clock_hz, config.push_pull_hz)?,
+        i3c_high: half_period(clock_hz, config.push_pull_hz)?,
+        od_low: half_period(clock_hz, config.open_drain_hz)?,
+        i2c_high: half_period(clock_hz, config.i2c_hz)?,
     })
 }
 
@@ -264,66 +294,109 @@ crate::dma::dma_trait!(
     StatusDma
 );
 
-/// Handle the interrupt of instance `T`.
+/// The interrupt handler of instance `T`, for [`bind_interrupts!`](crate::bind_interrupts).
 ///
-/// Call this from the application's `#[interrupt]` handler for `T`'s vector;
-/// the HAL installs no handlers of its own.
-pub fn on_interrupt<T: Instance>() {
-    T::state().on_interrupt(T::regs());
+/// It clears every transfer interrupt enable once a source that is both
+/// enabled and asserted fires, and wakes the waiting transfer. A call with
+/// nothing of its own pending, such as one on a [`Blocking`] driver, which
+/// enables none, does nothing.
+pub struct InterruptHandler<T: Instance> {
+    _instance: PhantomData<T>,
 }
 
-/// Controller over one STM32MP2 I3C instance.
-pub struct I3c {
+impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for InterruptHandler<T> {
+    unsafe fn on_interrupt() {
+        T::state().on_interrupt(T::regs());
+    }
+}
+
+/// Controller over one STM32MP2 I3C instance, borrowed for `'d`.
+///
+/// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
+pub struct I3c<'d, M: crate::mode::Mode> {
     regs: I3C,
     state: &'static State,
+    clock_hz: u32,
     timeout: Timeout,
+    /// The line [`I3c::new`] enabled, which [`Drop`] disables. `None` for a
+    /// [`Blocking`] driver.
+    line: Option<Line>,
+    _phantom: PhantomData<(&'d mut (), M)>,
 }
 
-impl I3c {
-    /// Configure an instance from its peripheral singleton.
+impl<'d> I3c<'d, Blocking> {
+    /// Configure an instance as a polling controller.
     ///
-    /// The platform must leave the instance clocked and pinned out. For async
-    /// transfers, forward its interrupt to [`on_interrupt::<T>`](on_interrupt).
-    pub fn new<T: Instance>(peri: Peri<'static, T>, config: Config) -> Result<Self, ConfigError> {
-        let t = timing(config)?;
-        // Owning the singleton for the driver's lifetime is what makes exclusive
-        // register access safe; it is consumed here and never reissued.
+    /// `clock_hz` is the instance's kernel clock; the platform must leave the
+    /// instance clocked and pinned out. Nothing is touched if `config` does
+    /// not fit the timing fields.
+    pub fn new_blocking<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d> I3c<'d, Async> {
+    /// Configure an instance as an interrupt-driven controller, and enable its
+    /// line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. Otherwise as
+    /// [`I3c::new_blocking`].
+    ///
+    /// ```compile_fail,E0277
+    /// use consortium_hal_stm32mp2::i3c::{self, Config, I3c};
+    /// use consortium_hal_stm32mp2::peripherals::{I3C1, I3C2};
+    /// use consortium_hal_stm32mp2::{Peri, bind_interrupts};
+    ///
+    /// bind_interrupts!(struct Irqs {
+    ///     I3C2 => i3c::InterruptHandler<I3C2>;
+    /// });
+    ///
+    /// fn new(peri: Peri<'static, I3C1>) {
+    ///     let _ = I3c::new(peri, Irqs, 64_000_000, Config::default());
+    /// }
+    /// ```
+    pub fn new<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let i3c = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
+        // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
+        // and `new_inner` cleared every transfer interrupt enable.
+        unsafe { crate::interrupt::enable_line(T::LINE) };
+        Ok(i3c)
+    }
+}
+
+impl<'d, M: crate::mode::Mode> I3c<'d, M> {
+    fn new_inner<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, ConfigError> {
+        let t = timing(clock_hz, &config)?;
+        // Owning the singleton for `'d` is what makes exclusive register
+        // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
         let regs = T::regs();
         regs.CFGR().modify(|w| w.set_EN(false));
-        regs.TIMINGR0().write(|w| {
-            w.set_SCLL_PP(t.pp_low);
-            w.set_SCLH_I3C(t.i3c_high);
-            w.set_SCLL_OD(t.od_low);
-            w.set_SCLH_I2C(t.i2c_high);
-        });
-        regs.TIMINGR1().write(|w| {
-            // Conservative controller bus-free/available timings.
-            w.set_AVAL(t.od_low);
-            w.set_FREE(t.od_low);
-        });
-        regs.TIMINGR2().write(|w| {
-            w.set_STALLT(true);
-            w.set_STALLD(true);
-            w.set_STALLC(true);
-            w.set_STALLA(true);
-            w.set_STALL(0xff);
-        });
-        regs.CFGR().write(|w| {
-            w.set_CRINIT(true);
-            w.set_EN(true);
-        });
+        disable_interrupts(regs);
+        program(regs, t);
         Ok(Self {
             regs,
             state: T::state(),
-            timeout: Timeout::DEFAULT,
+            clock_hz,
+            timeout: config.timeout,
+            line,
+            _phantom: PhantomData,
         })
-    }
-
-    /// Bound every blocking wait (one FIFO slot, one byte, frame completion)
-    /// to `timeout` polls. Defaults to [`Timeout::DEFAULT`].
-    pub fn set_timeout(&mut self, timeout: Timeout) {
-        self.timeout = timeout;
     }
 
     /// Spin until `ready` yields a result, surfacing any error first.
@@ -597,7 +670,9 @@ impl I3c {
         }
         Ok(assigned)
     }
+}
 
+impl I3c<'_, Async> {
     async fn wait_async(
         &self,
         arm: fn(&I3C),
@@ -782,12 +857,62 @@ impl I3c {
 /// transfer: mask its interrupts, flush every FIFO, and clear the latched
 /// events.
 ///
-/// The controller ends a message by itself on a FIFO underrun or overrun, so a
-/// transfer dropped mid-message does not hold the bus. A repeated-start
-/// sequence abandoned *between* messages (a descriptor without `MEND`) still
-/// leaves the bus held until the next transfer's first message; ending it with
-/// a bare STOP is not implemented.
-fn flush(r: I3C) {
+/// Disables the peripheral and the line [`I3c::new`] enabled. A transfer
+/// cannot be in flight here: it borrows the driver, and a dropped async one
+/// has already flushed the controller through its guard.
+impl<M: crate::mode::Mode> Drop for I3c<'_, M> {
+    fn drop(&mut self) {
+        if let Some(line) = self.line {
+            crate::interrupt::disable_line(line);
+        }
+        critical_section::with(|_| disable_interrupts(self.regs));
+        self.regs.CFGR().modify(|w| w.set_EN(false));
+    }
+}
+
+/// Reprograms the bus rates and the timeout between transfers. On error
+/// nothing changes.
+impl<M: crate::mode::Mode> SetConfig for I3c<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        let t = timing(self.clock_hz, config)?;
+        self.regs.CFGR().modify(|w| w.set_EN(false));
+        program(self.regs, t);
+        self.timeout = config.timeout;
+        Ok(())
+    }
+}
+
+/// Program the bus timings and enable the controller. `CFGR.EN` must be clear.
+fn program(r: I3C, t: Timing) {
+    r.TIMINGR0().write(|w| {
+        w.set_SCLL_PP(t.pp_low);
+        w.set_SCLH_I3C(t.i3c_high);
+        w.set_SCLL_OD(t.od_low);
+        w.set_SCLH_I2C(t.i2c_high);
+    });
+    r.TIMINGR1().write(|w| {
+        // Conservative controller bus-free/available timings.
+        w.set_AVAL(t.od_low);
+        w.set_FREE(t.od_low);
+    });
+    r.TIMINGR2().write(|w| {
+        w.set_STALLT(true);
+        w.set_STALLD(true);
+        w.set_STALLC(true);
+        w.set_STALLA(true);
+        w.set_STALL(0xff);
+    });
+    r.CFGR().write(|w| {
+        w.set_CRINIT(true);
+        w.set_EN(true);
+    });
+}
+
+/// Clear every transfer interrupt enable the async path sets.
+fn disable_interrupts(r: I3C) {
     r.IER().modify(|w| {
         w.set_TXFNFIE(false);
         w.set_RXFNEIE(false);
@@ -795,6 +920,15 @@ fn flush(r: I3C) {
         w.set_RXTGTENDIE(false);
         w.set_ERRIE(false);
     });
+}
+
+/// The controller ends a message by itself on a FIFO underrun or overrun, so a
+/// transfer dropped mid-message does not hold the bus. A repeated-start
+/// sequence abandoned *between* messages (a descriptor without `MEND`) still
+/// leaves the bus held until the next transfer's first message; ending it with
+/// a bare STOP is not implemented.
+fn flush(r: I3C) {
+    disable_interrupts(r);
     r.CFGR().modify(|w| {
         w.set_RXFLUSH(true);
         w.set_TXFLUSH(true);
@@ -836,18 +970,18 @@ impl Drop for FlushGuard {
 
 #[cfg(test)]
 mod tests {
-    use super::{BusMode, Config, I3c, timing};
+    use super::{Blocking, BusMode, Config, I3c, timing};
 
     #[test]
     fn common_timing_fits() {
-        let timing = timing(Config::new(64_000_000)).unwrap();
+        let timing = timing(64_000_000, &Config::default()).unwrap();
         assert!(timing.pp_low > 0);
         assert!(timing.od_low >= timing.pp_low);
     }
 
     #[test]
     fn descriptor_matches_st_encoding() {
-        let cr = I3c::descriptor(0x30, true, 16, BusMode::I3cSdr, true).unwrap();
+        let cr = I3c::<Blocking>::descriptor(0x30, true, 16, BusMode::I3cSdr, true).unwrap();
         assert_eq!(cr.DCNT(), 16);
         assert_eq!(cr.ADD(), 0x30);
         assert!(cr.RNW());
