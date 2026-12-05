@@ -14,4 +14,4 @@ output/** linguist-generated=true
 docs/** linguist-generated=true
 
 # Generated device-tree fragment snapshots.
-crates/consortium-cfg/tests/snapshots/dts-fragments/*.dtsi linguist-generated=true
+crates/consortium-cfg/tests/snapshots/dts_fragments/*.dtsi linguist-generated=true
