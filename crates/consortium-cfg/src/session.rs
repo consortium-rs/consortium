@@ -100,7 +100,7 @@ impl Session {
                 let core = peripheral.owner.to_string();
                 match crate::chipmap::load(chip, &core) {
                     Ok(map) => {
-                        if !map.contains_peripheral(name) {
+                        if !map.contains_peripheral(name) && map.edma_channel(name).is_none() {
                             consortium_log::trace!(
                                 "peripheral '{}' absent from chip map for core '{}'",
                                 name,

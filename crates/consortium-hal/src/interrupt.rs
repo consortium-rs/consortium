@@ -129,7 +129,8 @@ pub mod typelevel {
         ///
         /// # Safety
         ///
-        /// Call this only from the handler of `I`, every time `I` fires.
+        /// Call this only from the vector of `I` when the handler's source
+        /// may need servicing.
         unsafe fn on_interrupt();
     }
 
@@ -140,7 +141,9 @@ pub mod typelevel {
     ///
     /// # Safety
     ///
-    /// The vector of `I` must call `H::on_interrupt()` every time `I` fires.
+    /// The vector of `I` must call `H::on_interrupt()` every time `I` fires
+    /// with the handler's source pending. A shared vector can either test the
+    /// source before dispatch or let the handler check its own flags.
     pub unsafe trait Binding<I: Interrupt, H: Handler<I>> {}
 
     /// The line a peripheral's interrupt signal `S` reaches this core on.

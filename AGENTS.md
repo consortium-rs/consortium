@@ -609,8 +609,9 @@ enable needed. Steered source _n_ (240 and up) is input `n - 234`, not `n - 240`
 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247) asserted inputs 10, 12 and 13. The
 generator (`Steer(first=240, base=234)`) and `consortium-data` use it; i.MX 952 is
 assumed to number alike.
-`consortium-cfg` refuses a manifest whose I2C or doorbell line is steered until P2.8
-generates IRQSTEER vectors.
+`consortium-cfg` generates a vector per IRQSTEER output used by manifest-owned HAL
+drivers. Each vector reads pending inputs once and dispatches their typed handlers.
+Generated Type-A doorbells require a direct NVIC line.
 
 Typed bindings (P2.6) cover every driver with an async path, and passed on MP25 and
 i.MX 93 hardware on 2026-12-05; the i.MX 95 I2C check waits for stage C, because its
@@ -621,8 +622,9 @@ reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` 
 constructor enables the line and keeps it in the driver, `Drop` disables the block and
 that line, `SetConfig` reprograms it, and the async API exists only on `Async`.
 `tests/interrupt_trybuild.rs` in each HAL covers the compile errors. `consortium-cfg`
-emits one `Irqs` struct per core for the manifest's I2C lines and only sets their
-priority. SPI (`Spi<'d, M>`), I3C (`I3c<'d, M>`, which takes `clock_hz` as an
+emits one `Irqs` struct per covered core for its manifest-owned async drivers and
+sets the CPU priority once per vector. UART binds both receive modes. Declare i.MX
+eDMA ownership by channel singleton (for example, `[peripheral.edma5_2_ch0]`). SPI (`Spi<'d, M>`), I3C (`I3c<'d, M>`, which takes `clock_hz` as an
 argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in both
 HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
 UART and CAN keep their line and half count in `State` because their halves split, and

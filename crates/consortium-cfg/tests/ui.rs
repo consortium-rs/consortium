@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use consortium_cfg::Session;
 use consortium_cfg::bridge::LoweredIr;
 use consortium_cfg::components::dbg::ElfLocation;
-use consortium_cfg_common::config::{Codec, VisibleCore};
+use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
 use proc_macro2::TokenStream;
 
 /// The codegen `ty_crate`: generated message types resolve to the file-local
@@ -223,4 +223,70 @@ fn generated_init_code_compiles() {
     t.pass("tests/ui/portable/*.rs");
     #[cfg(target_os = "linux")]
     t.pass("tests/ui/linux/*.rs");
+}
+
+/// Exercise ARM-gated bindings against the chip features selected by the host
+/// test graph, without pulling in firmware startup or linking a vector table.
+#[test]
+fn generated_interrupt_bindings_compile() {
+    let work = std::env::temp_dir().join(format!("consortium-cfg-irqs-{}", std::process::id()));
+    fs::create_dir_all(&work).expect("create interrupt binding test directory");
+    let cases = [
+        (
+            "mimx9596xvt",
+            McoreName::Cm7,
+            &[
+                "adc",
+                "can1",
+                "dma3_ch0",
+                "edma5_2_ch0",
+                "edma5_2_ch1",
+                "edma5_3_ch0",
+                "edma5_3_ch1",
+                "edma5_3_ch2",
+                "i3c1",
+                "lpi2c1",
+                "lpspi1",
+                "lptmr1",
+                "lpuart1",
+            ][..],
+        ),
+        (
+            "stm32mp257fai3",
+            McoreName::Cm33,
+            &[
+                "adc1",
+                "fdcan1",
+                "hpdma1_channel0",
+                "i2c1",
+                "i3c1",
+                "lptim1",
+                "spi1",
+                "usart2",
+            ][..],
+        ),
+    ];
+    let t = trybuild::TestCases::new();
+    for (chip, core, peripherals) in cases {
+        let mut manifest = format!(
+            "[profile]\nchip = \"{chip}\"\nshared = \"./shared\"\ndeploy_root = \"/opt/consortium\"\n"
+        );
+        let core = VisibleCore::Mcore(core);
+        for name in peripherals {
+            writeln!(manifest, "\n[peripheral.{name}]\nowner = \"{core}\"").unwrap();
+            if name.contains("i2c") {
+                writeln!(manifest, "clock = 24000000").unwrap();
+            }
+        }
+        let session = Session::from_toml(&manifest).unwrap();
+        session.validate().unwrap();
+        let bindings = session.lower().unwrap().peripherals.bindings(core);
+        let source = render_items(bindings).replace("#[cfg(target_arch = \"arm\")]\n", "");
+        assert!(source.contains("pub struct Irqs"));
+        let path = work.join(format!("{chip}.rs"));
+        fs::write(&path, format!("{source}\nfn main() {{}}\n")).unwrap();
+        t.pass(path);
+    }
+    drop(t);
+    fs::remove_dir_all(work).expect("remove interrupt binding test directory");
 }

@@ -263,6 +263,19 @@ pub struct Steering {
     pub line: u16,
 }
 
+/// A channel singleton synthesized from an i.MX eDMA controller.
+#[derive(Debug)]
+pub struct EdmaChannel<'map> {
+    /// The HAL singleton name, e.g. `EDMA5_2_CH0`.
+    pub name: String,
+    /// The controller's canonical peripheral name.
+    pub controller: &'map str,
+    /// Completion interrupt, including a line shared by a channel pair.
+    pub completion: Option<&'map IrqEntry>,
+    /// Controller-wide error interrupt, when this core can receive it.
+    pub error: Option<&'map IrqEntry>,
+}
+
 /// A core's IRQSTEER source numbering.
 #[derive(Debug, Clone)]
 struct Steer {
@@ -294,6 +307,44 @@ impl ChipMap {
     /// Whether this core can reach the named peripheral instance.
     pub fn contains_peripheral(&self, name: &str) -> bool {
         self.peripherals.contains_key(&name.to_ascii_lowercase())
+    }
+
+    /// Look up an i.MX eDMA channel synthesized by the HAL generator.
+    /// The controller layout matches `IMX9_DMA_CHANNELS` in
+    /// `scripts/pac/gen_peripherals.py`. STM32 DMA channels have their own
+    /// peripheral entries.
+    pub fn edma_channel(&self, name: &str) -> Option<EdmaChannel<'_>> {
+        let name = name.to_ascii_lowercase();
+        let (controller, index) = name.rsplit_once("_ch")?;
+        let channel: u8 = index.parse().ok()?;
+        let controller = self.peripheral(controller)?;
+        let count = match controller.kind() {
+            "dma" if controller.name == "DMA3" => 31,
+            "dma4" | "dma5" => 64,
+            _ => return None,
+        };
+        if channel >= count || index != channel.to_string() {
+            return None;
+        }
+
+        let completion = controller.irqs.iter().find(|line| {
+            let Some(signal) = line.signal.as_deref() else {
+                return false;
+            };
+            let (first, last) = signal.split_once('_').unwrap_or((signal, signal));
+            matches!((first.parse::<u8>(), last.parse::<u8>()),
+                (Ok(first), Ok(last)) if (first..=last).contains(&channel))
+        });
+        let error = controller
+            .irqs
+            .iter()
+            .find(|line| line.signal.as_deref() == Some("ERROR"));
+        Some(EdmaChannel {
+            name: format!("{}_CH{channel}", controller.name),
+            controller: &controller.name,
+            completion: completion.map(|line| &line.irq),
+            error: error.map(|line| &line.irq),
+        })
     }
 
     /// Every peripheral instance name this core can reach, as the dump spells

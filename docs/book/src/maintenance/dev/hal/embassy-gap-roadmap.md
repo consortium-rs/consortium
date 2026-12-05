@@ -147,7 +147,7 @@ implementation. The i.MX 95/952 halves of P2.2 and P2.3 wait on P6.1's binding:
 | P2.5 | Yes; STM32MP2 cut 2 only                                                               | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes              | None                                                                                                                                           |
 | P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                        | None needed                                                                                                      | No               | All of it                                                                                                                                      |
 | P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                              | Direct DMA lines verified on all three boards; IRQSTEER register model and source `n` → input `n - 234` measured | Yes (2026-12-03) | Measure i.MX 952's steering (assumed alike)                                                                                                    |
-| P2.8 | Extend per driver; much falls away with P2.6                                           | None needed                                                                                                      | I2C only         | UART, SPI, CAN, I3C, DMA, LPTIM, ADC vectors                                                                                                   |
+| P2.8 | Typed bindings for each async driver, grouped by CPU vector                            | None needed                                                                                                      | Implemented      | Hardware check of generated IRQSTEER dispatch                                                                                                  |
 
 Two things to keep in view while implementing. GPIO ownership is per pin on STM32MP2
 and per port on i.MX, with signal pins per pad on every family (decided 2026-12-03 in
@@ -353,19 +353,24 @@ not Phase 2.
       chip dump's `irqs` records through per-binding signal tables and fails on a signal
       no table maps, and `just pac-test` checks each generated line against the dump.
       The paired eDMA lines resolve (i.MX 95 EDMA5*2 channels are direct, lines 128–159),
-      and LPSPI9 on i.MX 952 is steered rather than the bogus NVIC 954. Steered lines are
-      refused by `consortium-cfg` lowering until P2.8 generates IRQSTEER vectors, and
-      the time driver still takes TIM2/LPIT1's direct line only. On the FRDM-i.MX95 the
+      and LPSPI9 on i.MX 952 is steered rather than the bogus NVIC 954. P2.8 generates
+      IRQSTEER vectors for driver bindings. The time driver takes TIM2/LPIT1's direct
+      line and generated Type-A doorbells require a direct line. On the FRDM-i.MX95 the
       generated direct line of `EDMA5_2_CH2` fired, and forcing two inputs on each of the
       10 IRQSTEER outputs reached exactly that output's vector. The i.MX 93 eDMA3 and
       STM32MP25 HPDMA3 lines fired too. Steered source \_n* is input `n - 234`, not
       `n - 240`: MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247) asserted inputs 10, 12
       and 13. The generator and `consortium-data` use the measured rule; i.MX 952 is
       assumed to number alike.
-- [ ] **P2.8 `consortium-cfg` vectors for every driver.** `components/peripheral.rs`
-      generates `#[interrupt]` forwarders and NVIC enables only for I2C. Extend to UART
-      (plain vs buffered), SPI, CAN, I3C, DMA channels, LPTIM, ADC. Much of this falls
-      away once P2.6 lands.
+- [x] **P2.8 `consortium-cfg` vectors for async drivers.** The generated `Irqs` binds
+      I2C, UART (plain and buffered), SPI, CAN, I3C, DMA channels, LPTIM/LPTMR, and ADC
+      for peripherals owned by the endpoint. For i.MX eDMA, declare the channel
+      singleton (for example, `[peripheral.edma5_2_ch0]`) in the manifest. Shared vectors
+      are emitted once, including each eDMA controller's error handler where the core
+      has an error source. An IRQSTEER output reads pending inputs once and dispatches
+      the handlers associated with each asserted input. Generated `init()` sets CPU
+      priorities and the async constructors enable their sources. Hardware verification
+      of the generated IRQSTEER dispatch is pending.
 
 ### Phase 2 data sources
 
@@ -618,10 +623,9 @@ input 10, MSGINTR1 (246) input 12 and MSGINTR2 (247) input 13, so source \_n* is
    `Nvic(u16)` or `Steered { input, output, line }`, computed by `gen_peripherals.py`
    and carried in each driver's `Instance::LINES`. P2.6's binding then knows whether to
    enable a CM7 line or an IRQSTEER input plus its output.
-4. **Generated vectors.** `consortium-cfg` emits `#[interrupt] fn IRQSTEER_<m>()` only for
-   outputs serving a manifest-owned peripheral, dispatching statically to those
-   peripherals' `on_interrupt::<T>()` (P2.8). That is no runtime table, and the same
-   rule as today's generated vectors.
+4. **Generated vectors.** `consortium-cfg` emits the `IRQSTEER_<m>` vector only for
+   outputs serving a manifest-owned peripheral. Each vector reads the pending inputs
+   for its output and dispatches statically to their typed handlers (P2.8).
 5. **Ownership.** The System Manager must grant the M7 the IRQSTEER block and keep its
    clock on. Through the [access-control IR](pin-assignment.md#access-control-ir), that is
    one more SM-config resource. The stock `mx95frdm.cfg` makes the M7's LM its owner

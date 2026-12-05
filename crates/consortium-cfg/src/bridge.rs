@@ -50,7 +50,9 @@ use crate::components::dbg::{DebugLogs, DebugRing, ElfLocation};
 use crate::components::ipc_shm::{Channel, DoorbellMeta, DoorbellRingerSide, ShmNode, Transceiver};
 use crate::components::irq::InterruptLine;
 use crate::components::memory_to_uio::SharedWindow;
-use crate::components::peripheral::{PeripheralInstance, PeripheralKind, Peripherals};
+use crate::components::peripheral::{
+    PeripheralHandler, PeripheralInstance, PeripheralInterrupt, PeripheralKind, Peripherals,
+};
 use crate::components::region::Region;
 use crate::components::remoteproc::{
     LinkerRegionAttributes, LinkerSectionBinding, RemoteprocMemoryLayout, RemoteprocMemoryWindow,
@@ -78,7 +80,7 @@ pub struct LoweredIr {
     /// Per-coprocessor debug log rings: each logging core's generated `init()`
     /// passes its ring to the logger, and the AP's maps every ring to read it.
     pub dbg: DebugLogs,
-    /// Owned peripherals (I2C, GPIO) to bring up per controller core.
+    /// Owned peripherals to bring up per controller core.
     pub peripherals: Peripherals,
     /// Peripheral instance names each controller core's chip map lists, keyed by
     /// core. Code generation can only name a HAL peripheral singleton for an
@@ -927,7 +929,7 @@ impl Session {
                 else {
                     continue;
                 };
-                refuse_steered(map, irq, &format!("doorbell '{}'", bell.name), core)?;
+                refuse_steered_doorbell(map, irq, &format!("doorbell '{}'", bell.name), core)?;
             }
         }
 
@@ -1115,8 +1117,8 @@ impl Session {
     /// the [`Peripherals`] IR, using the per-core chip map for bases and
     /// interrupt numbers.
     ///
-    /// Only I2C and GPIO blocks are brought up today; other blocks (and cores
-    /// without a bundled chip map) are skipped, yielding no generated handle.
+    /// The HAL owns driver construction. Lowering supplies singletons, async
+    /// bindings, and the manifest rates used by I2C.
     fn lower_peripherals(&self) -> Result<Peripherals, CfgError> {
         let chip = &self.config.profile.chip;
         let mut instances = Vec::new();
@@ -1142,10 +1144,6 @@ impl Session {
                     return Err(err.into());
                 }
             };
-            let Some(entry) = map.peripheral(name) else {
-                consortium_log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
-                continue;
-            };
             // The HAL's peripheral singletons carry the non-secure base the
             // chip dump lists. A secure owner used to be rebased onto the secure
             // alias here; refuse rather than hand the driver the wrong window.
@@ -1160,61 +1158,49 @@ impl Session {
                      drive secure peripherals from firmware instead"
                 )));
             }
-            let singleton = entry.name.clone();
-
-            let kind = match entry.kind() {
-                "i2c" | "lpi2c" => {
-                    let irq = map.irq(name).ok_or_else(|| {
-                        consortium_log::trace!(
-                            "i2c peripheral '{}' has no interrupt entry in chip map for '{}'",
-                            name,
-                            core
-                        );
-                        CfgError::Manifest(format!(
-                            "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
-                        ))
-                    })?;
-                    refuse_steered(
+            let (singleton, kind, interrupts) = if let Some(channel) = map.edma_channel(name) {
+                let mut interrupts = Vec::new();
+                if let Some(irq) = channel.completion {
+                    interrupts.push(driver_interrupt(
                         &map,
                         irq,
-                        &format!("i2c peripheral '{name}'"),
-                        &peripheral.owner,
-                    )?;
-                    let clock_hz = peripheral.clock.ok_or_else(|| {
-                        consortium_log::trace!(
-                            "i2c peripheral '{}' missing required `clock` field",
-                            name
-                        );
-                        CfgError::Manifest(format!(
-                            "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
-                        ))
-                    })?;
-                    let frequency = peripheral.frequency.unwrap_or(100_000);
-                    // The PAC variant is only nameable where the shipped table
-                    // is this core's; elsewhere the line stays a raw number and
-                    // no vector is generated for it.
-                    if !map.has_pac_interrupts() {
-                        consortium_log::trace!(
-                            "core '{}' is not described by the chip PAC's interrupt table; \
-                             peripheral '{}' gets its NVIC enable but no generated vector, so \
-                             the firmware must install '{}' itself",
-                            core,
-                            name,
-                            irq.name,
-                        );
-                    }
-                    let line = InterruptLine {
-                        number: u32::from(irq.number),
-                        variant: map.has_pac_interrupts().then(|| irq.name.clone()),
-                    };
-                    PeripheralKind::I2c {
-                        clock_hz,
-                        frequency,
-                        irq: line,
-                    }
+                        PeripheralHandler::Driver("dma"),
+                    ));
                 }
-                "gpio" | "rgpio" => PeripheralKind::Gpio,
-                _ => PeripheralKind::Other,
+                if let Some(irq) = channel.error {
+                    interrupts.push(driver_interrupt(
+                        &map,
+                        irq,
+                        PeripheralHandler::DmaError(channel.controller.to_string()),
+                    ));
+                }
+                (channel.name, PeripheralKind::Other, interrupts)
+            } else if let Some(entry) = map.peripheral(name) {
+                let interrupts = peripheral_interrupts(&map, entry);
+                let kind = match entry.kind() {
+                    "i2c" | "lpi2c" => {
+                        if interrupts.is_empty() {
+                            return Err(CfgError::Manifest(format!(
+                                "i2c peripheral '{name}' has no interrupt entry in the chip map for '{core}'"
+                            )));
+                        }
+                        let clock_hz = peripheral.clock.ok_or_else(|| {
+                            CfgError::Manifest(format!(
+                                "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
+                            ))
+                        })?;
+                        PeripheralKind::I2c {
+                            clock_hz,
+                            frequency: peripheral.frequency.unwrap_or(100_000),
+                        }
+                    }
+                    "gpio" | "rgpio" => PeripheralKind::Gpio,
+                    _ => PeripheralKind::Other,
+                };
+                (entry.name.clone(), kind, interrupts)
+            } else {
+                consortium_log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
+                continue;
             };
 
             instances.push(PeripheralInstance {
@@ -1222,6 +1208,7 @@ impl Session {
                 key: name.clone(),
                 singleton,
                 kind,
+                interrupts,
             });
         }
 
@@ -1394,15 +1381,91 @@ fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
         .map_or(0, |alias| alias.address)
 }
 
-/// Refuse an interrupt that reaches `core` through IRQSTEER (i.MX 95/952 CM7).
+/// Lower the signals that the async constructors use. Other signals
+/// (CAN error/IT1, I3C wakeup, ADC watchdog, GPIO edges) have no typed handler.
+fn peripheral_interrupts(
+    map: &crate::chipmap::ChipMap,
+    entry: &crate::chipmap::PeripheralEntry,
+) -> Vec<PeripheralInterrupt> {
+    // On cores without a PAC table, preserve the legacy raw I2C enable.
+    if !map.has_pac_interrupts() && !matches!(entry.kind(), "i2c" | "lpi2c") {
+        return Vec::new();
+    }
+    let (module, signal) = match entry.kind() {
+        "i2c" | "lpi2c" => ("i2c", None),
+        "lpuart" | "usart" => ("uart", None),
+        "lpspi" | "spi" => ("spi", None),
+        "can" => ("can", None),
+        "fdcan" => ("can", Some("IT0")),
+        "i3c" => ("i3c", None),
+        "dma_channel" => ("dma", None),
+        "lptmr" => ("lptmr", None),
+        "lptim" => ("lptim", None),
+        "adc"
+            if entry
+                .irqs
+                .iter()
+                .any(|line| line.signal.as_deref() == Some("EOC")) =>
+        {
+            ("adc", Some("EOC"))
+        }
+        "adc" => ("adc", None),
+        _ => return Vec::new(),
+    };
+    let Some(irq) = entry
+        .irqs
+        .iter()
+        .find(|line| line.signal.as_deref() == signal)
+    else {
+        return Vec::new();
+    };
+    let mut interrupts = vec![driver_interrupt(
+        map,
+        &irq.irq,
+        PeripheralHandler::Driver(module),
+    )];
+    if module == "uart" {
+        // Both handlers are safe on the same line: each checks the mode of
+        // the live driver before touching the peripheral.
+        interrupts.push(driver_interrupt(
+            map,
+            &irq.irq,
+            PeripheralHandler::BufferedUart,
+        ));
+    }
+    interrupts
+}
+
+/// A driver binds the CPU vector and its constructor enables the actual source.
+fn driver_interrupt(
+    map: &crate::chipmap::ChipMap,
+    irq: &crate::chipmap::IrqEntry,
+    handler: PeripheralHandler,
+) -> PeripheralInterrupt {
+    let steering = map.steering(irq);
+    let line = match steering {
+        Some(route) => InterruptLine {
+            number: u32::from(route.line),
+            variant: Some(format!("IRQSTEER_{}", route.output)),
+        },
+        None => InterruptLine {
+            number: u32::from(irq.number),
+            variant: map.has_pac_interrupts().then(|| irq.name.clone()),
+        },
+    };
+    PeripheralInterrupt {
+        line,
+        steering,
+        handler,
+    }
+}
+
+/// Refuse a doorbell interrupt that reaches the core through IRQSTEER.
 ///
 /// Generated bring-up enables each line at the NVIC and installs its
 /// `#[interrupt]` vector. A steered source is neither: its number is not an NVIC
-/// line, and its handler has to run from its IRQSTEER output's vector, which
-/// generated code does not dispatch yet. Refusing it here keeps the manifest
-/// from producing firmware that enables the wrong line and never takes the
-/// interrupt.
-fn refuse_steered(
+/// line, and the generated Type-A doorbell path has no IRQSTEER forwarder.
+fn refuse_steered_doorbell(
     map: &crate::chipmap::ChipMap,
     irq: &crate::chipmap::IrqEntry,
     what: &str,
@@ -2090,13 +2153,60 @@ mod tests {
         assert_eq!(source.matches("enable_dcache").count(), 1);
     }
 
+    #[test]
+    fn lowers_shared_irqsteer_outputs_and_edma_error_handlers() {
+        let manifest = r#"
+            [profile]
+            chip = "mimx9529avzxn"
+            shared = "./shared"
+            deploy_root = "/opt/consortium"
+
+            [peripheral.lpspi9]
+            owner = "cm7"
+
+            [peripheral.edma5_2_ch0]
+            owner = "cm7"
+
+            [peripheral.edma5_2_ch1]
+            owner = "cm7"
+
+            [peripheral.edma5_3_ch0]
+            owner = "cm7"
+
+            [peripheral.edma5_3_ch1]
+            owner = "cm7"
+
+            [peripheral.edma5_3_ch2]
+            owner = "cm7"
+        "#;
+        let session = Session::from_toml(manifest).unwrap();
+        session.validate().unwrap();
+        let ir = session.lower().unwrap().peripherals;
+        let bindings = ir.bindings(cm7()).to_string();
+
+        assert_eq!(bindings.matches("fn IRQSTEER_2").count(), 1);
+        assert_eq!(bindings.matches("irqsteer :: pending (2u8)").count(), 1);
+        assert_eq!(bindings.matches("130u16 =>").count(), 1);
+        assert_eq!(bindings.matches("131u16 =>").count(), 1);
+        assert_eq!(bindings.matches("fn IRQSTEER_11").count(), 1);
+        assert_eq!(bindings.matches("DMA5_2_0_1 =>").count(), 1);
+        assert_eq!(bindings.matches("DMA5_2_ERROR =>").count(), 1);
+        for instance in &ir.instances {
+            assert!(bindings.contains(&format!("peripherals :: {} >", instance.singleton)));
+        }
+        let nvic = ir.nvic(cm7()).to_string();
+        assert!(nvic.contains("Interrupt :: IRQSTEER_11"));
+        assert!(!nvic.contains("Interrupt :: LPSPI9"));
+        assert!(!nvic.contains("nvic :: enable"));
+    }
+
     /// A steered source has no NVIC line or vector of its own, so generated
     /// bring-up refuses it, naming its routing; a direct line passes.
     #[test]
-    fn steered_interrupts_are_refused() {
+    fn steered_doorbell_interrupts_are_refused() {
         let map = crate::chipmap::load("imx95", "cm7").unwrap();
         let msgintr1 = map.irq("MSGINTR1").unwrap();
-        let err = refuse_steered(&map, msgintr1, "doorbell 'probe'", &cm7()).unwrap_err();
+        let err = refuse_steered_doorbell(&map, msgintr1, "doorbell 'probe'", &cm7()).unwrap_err();
         let message = err.to_string();
         assert!(
             message.contains("doorbell 'probe' raises 'MSGINTR1'"),
@@ -2108,6 +2218,6 @@ mod tests {
         );
 
         let mu7_b = map.irq("MU7_B").unwrap();
-        assert!(refuse_steered(&map, mu7_b, "doorbell 'sensor'", &cm7()).is_ok());
+        assert!(refuse_steered_doorbell(&map, mu7_b, "doorbell 'sensor'", &cm7()).is_ok());
     }
 }
