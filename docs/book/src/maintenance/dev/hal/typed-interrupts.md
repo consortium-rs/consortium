@@ -354,8 +354,9 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    was masked before construction and after each drop, and it did the same after a
    reborrow and `set_config` to 400 kHz. On i.MX 95 the DMA check passed, but the M7's
    first LPI2C1 access was a BusFault: the RPMsg System Manager configuration does not
-   grant it. That check moves to stage C (step 11 of the implementation order). The
-   IRQSTEER check, which the firmware ran after it, still needs a re-run._
+   grant it. That check moves to stage C (step 11 of the implementation order). A
+   re-run without it passed the IRQSTEER check: all ten output vectors, bound through
+   `bind_interrupts!`, ran once for their forced inputs._
 
 The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because the
 `Drop` work for reborrowing was not counted there.

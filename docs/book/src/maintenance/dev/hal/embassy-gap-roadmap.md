@@ -660,6 +660,10 @@ reachable \_only* through IRQSTEER.
 - [ ] **P3.4 Clock model.** A read-only view of the clock tree (MP2 flexgen
       `XBAR`/`FINDIV`/`PREDIV`; i.MX 9 `CLOCK_ROOT`) with a `clocks()` accessor, following
       `embassy-mcxa/src/clocks`.
+      _Found (2026-12-05):_ the MP2 time driver assumes TIM2 at 64 MHz, and on the DK
+      Embassy time ran about 3× fast
+      ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
+      The time driver should take its rate from this model.
 - [ ] **P3.5 Low power.** No stop-mode refcounts, RTC wakeup, or `low-power` executor
       (`embassy-stm32/src/low_power.rs`, `embassy-mcxa/src/clocks/sleep.rs`).
 - [ ] **P3.6 Executors and utilities.** `InterruptExecutor` support, `uid`, a `fmt.rs`

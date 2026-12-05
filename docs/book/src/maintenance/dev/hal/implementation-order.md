@@ -102,7 +102,7 @@ boards.
    I2C driver from the generated `Irqs`, and a reborrow round trip with `set_config`
    ([Dec 5 log](../../log/dec-5-typed-interrupts.md)). On i.MX 95 the DMA check passed through `bind_interrupts!`,
    but the System Manager does not grant the M7 LPI2C1, so the I2C check moves to
-   step 11. The IRQSTEER check still needs a re-run.
+   step 11. A re-run without it passed the IRQSTEER check through `bind_interrupts!`.
 5. **P2.8 Generated vectors** for the remaining drivers, most of which falls away
    after step 4. _1–2 days._
 6. **P2.4, HAL side, together with P3.3 GPIO modes.** Pad singletons, `PinFor<T, S>`,
@@ -142,6 +142,10 @@ controller core.
    nothing and has no secure stage, so it builds the shared parts on the family with
    the fewest unknowns.
    - P2.2 RCC gating in generated `init()`; P2.3 live `frequency()` from flexgen.
+   - The time driver's TIM2 rate from P2.3 instead of `bringup`'s fixed 64 MHz. On the
+     DK, Embassy time ran about 3× fast on Dec 5
+     ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
+     and the TIM3 checks assume the same 64 MHz, so they could not see it.
    - P2.4 controller-core lowering: `assign_pins!` in `init()`.
    - **P6.2:** the RIF renderer (OP-TEE device-tree fragments for RIFSC, per-pin GPIO,
      RCC resources, HPDMA channels and RISAF/RISAB regions), plus the CID check at

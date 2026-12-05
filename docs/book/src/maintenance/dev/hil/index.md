@@ -153,3 +153,9 @@ STM32MP25), which tells a stalled bus apart from a missing interrupt.
 HIL results are only valid from a power-on reset. Later runs (application restarts,
 controller-core restarts, warm reboots, A-core suspend) hit the failures recorded in
 [Re-runs Without a Cold Reset](rerun-state.md).
+
+On the STM32MP257F-DK, firmware time runs about 3× fast: the TIM2 time driver assumes a
+64 MHz kernel clock that the board does not have
+([Dec 5 log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
+MP25 durations in `HWCHK` lines are in that time base, and the 1 s sensor period is
+about 0.33 s. The fix is stage C's clock work.

@@ -924,7 +924,10 @@ carries no lifetime bookkeeping.
 Controller init still resets a configured CDBG ring, configures MPU/NVIC, enables CM7
 data cache for cached windows, and brings up the Embassy time driver (STM32MP2 TIM2 /
 i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
-`consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples.
+`consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
+`bringup` assumes TIM2 at 64 MHz; on the STM32MP257F-DK Embassy time runs about 3× fast
+(Dec 5, 2026), so treat MP25 durations as suspect until stage C takes the rate from
+flexgen.
 
 `consortium-runtime-spl` currently exposes small domain/peripheral/role traits for
 partitioning-oriented code.

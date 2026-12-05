@@ -12,8 +12,9 @@ FRDM-i.MX93, an FRDM-i.MX95 and an STM32MP257F-DK.
 
 **Result:** MP25 and i.MX 93 passed everything. On i.MX 95 the DMA check passed through
 `bind_interrupts!`, but the I2C check faulted because the System Manager does not grant
-the M7 LPI2C1. That check moves to stage C. The fault also stopped the firmware before
-the IRQSTEER check, so that check still needs a re-run.
+the M7 LPI2C1. That check moves to stage C. A re-run without it passed the IRQSTEER
+check through `bind_interrupts!`. The MP25 logs also showed that its Embassy time base
+runs about three times fast, which also moves to stage C (clocks).
 
 ## The I2C check
 
@@ -48,6 +49,8 @@ M33 reach I2C1 once the check enables its RCC kernel clock. Both probes took 2.6
 same at 100 and 400 kHz, so the time is not set by the bus rate. One address byte takes
 about 0.1 ms at 100 kHz. The manifest's 64 MHz kernel clock is still an unverified guess at
 flexgen channel 12. Stage C's P2.3 (live `frequency()` from flexgen) is where to find out.
+These durations are also in the MP25's fast time base;
+[see below](#stm32mp25-the-time-base-runs-about-3-fast).
 
 ## i.MX 93: LPI2C2
 
@@ -96,10 +99,60 @@ emits the System Manager configuration (P6.4) and runs the first SCMI hardware c
 the M7 can be given an I2C bus with its clock. `mcu/src/i2c_check.rs` for i.MX 93 is the
 template: only the instance changes, and the root setup becomes an SCMI clock call.
 
+## i.MX 95 re-run: IRQSTEER through `bind_interrupts!`
+
+The first run's fault came before `irq_check.rs`, which now binds its ten output vectors
+with `bind_interrupts!` and a typed `Output<N>` handler. The re-run used `dist-dma`
+rebuilt without the I2C check:
+
+```text
+HWCHK-IRQ dma PASS EDMA5_2_CH2 line=129 hits=1
+HWCHK-DMA loopback PASS EDMA5_2_CH2 mux=17 TDMAE=true done=true rx=34/34 mismatches=0 elapsed_us=3034 STAT=0x41c00000
+HWCHK-IRQ probe IRQSTEER ok pending0=0
+HWCHK-IRQ steer PASS out=0 line=224 forced=3 hits=1 vector=0 seen=0x0000000000000008
+…
+HWCHK-IRQ steer PASS out=9 line=233 forced=636 hits=1 vector=9 seen=0x1000000000000000
+HWCHK-IRQ steer done 20/20
+HWCHK-IRQ msgintr PASS source=246 input=12 out=0 hits=1 vector=0 seen=0x0000000000001000 MSIR0=0x1 left=0x0
+HWCHK-IRQ scan MSGINTR1 MSI0 rose input=12 out=0 source=246
+HWCHK-IRQ scan MSGINTR2 MSI0 rose input=13 out=0 source=247
+HWCHK-IRQ ring seq=1 asserted input=10 out=0
+```
+
+Every output's vector ran once for its forced input, and the numbering matches
+[Dec 3](dec-3-dma-irq.md#mu7_a-and-the-rule): MSGINTR1 on input 12, MSGINTR2 on 13, MU7_A
+on 10, so input = source − 234. The bound vectors behave as the hand-written ones did.
+
+## STM32MP25: the time base runs about 3× fast
+
+On i.MX 9x the sensor frames arrive once a second. On MP25 the same loop,
+`Timer::after_secs(1)` between sends, logged them about 0.33 s apart on Linux's clock:
+
+```text
+06:07:31.691871Z sensor seq=1 temp_mdc=20500
+06:07:32.045738Z sensor seq=2 temp_mdc=21000
+06:07:32.347749Z sensor seq=3 temp_mdc=21500
+06:07:32.700231Z sensor seq=4 temp_mdc=22000
+06:07:33.002076Z sensor seq=5 temp_mdc=22500
+06:07:33.354915Z sensor seq=6 temp_mdc=23000
+06:07:33.662251Z sensor seq=7 temp_mdc=23500
+```
+
+Six intervals of 0.30–0.35 s average 0.33 s, so Embassy time runs about 3× fast.
+`timer_driver::bringup` programs TIM2's prescaler for a 64 MHz kernel clock, a fixed
+assumption the boot handoff is supposed to honour. The real clock is about three times
+that. A timer clock near 200 MHz would fit, but nothing has measured it.
+
+The [Dec 3](dec-3-dma-irq.md) TIM3 check could not see this. It assumes the same 64 MHz
+and measures with the same fast clock, so 8 PWM periods still read as about 8 ms. Every
+MP25 duration in these logs is in fast time: the I2C probes' 2.6 ms is about 0.85 ms of
+real time. The I2C1 kernel clock guess may be wrong in the same way.
+
+This moves to stage C with the STM32MP2 clock work: P2.3 reads the live rate from
+flexgen, and the time driver should take its TIM2 rate from there instead of a constant.
+
 ## Still open
 
-- **The i.MX 95 IRQSTEER check** (`irq_check.rs`, now bound with `bind_interrupts!`) did
-  not run, because the firmware ran it after the I2C check. It needs a re-run of the
-  rebuilt `dist-dma`.
 - **A steered source driving a real driver** is still not covered. The RPMsg System Manager
   configuration grants the M7 no DMA5_3 channel.
+- **i.MX 95 I2C** and the **MP25 time base**: stage C, as above.
