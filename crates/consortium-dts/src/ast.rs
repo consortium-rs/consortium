@@ -115,6 +115,8 @@ pub enum Deletion {
     Property(String),
     /// `/delete-node/ &target;`
     Node(Reference),
+    /// `/delete-node/ child@address;` in a node body.
+    Child(String),
 }
 
 /// A DTS property.

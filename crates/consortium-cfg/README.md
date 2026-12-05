@@ -17,7 +17,7 @@ Consortium.toml
   → parse → resolve → legalize → freeze
   → shared analyses
   ├─ emit::rust  → consortium.gen.rs and memory.x
-  └─ emit::linux → merged DTS or overlay
+  └─ emit::linux → consortium.dtsi and its wrapper DTS
 ```
 
 `compile_with_diagnostics` returns a `Frozen` configuration or source-labeled
@@ -109,16 +109,19 @@ melt-pot endpoint crates are excluded from the workspace.
 
 ## Device-tree output
 
-`[dts] mode` selects between two forms sharing one analysis pass:
+`csti build --linux <DIR>` preprocesses the BSP board source and reads it, without
+reprinting it, to find the remoteproc node (by `compatible`), the mailbox node at each
+doorbell's address, and any enabled node already claiming a shared window. It emits:
 
-| Mode              | Output      | Can delete properties? |
-| ----------------- | ----------- | ---------------------- |
-| `merge` (default) | a full tree | **yes**                |
-| `overlay`         | a `.dtso`   | no                     |
+- `consortium.dtsi`: reserved memory, UIO nodes, the doorbell's mailbox edited in place
+  through its label, and the remoteproc fixup;
+- `<board>-consortium.dts`: `#include "<board>.dts"` then `#include "consortium.dtsi"`,
+  which the builder preprocesses and compiles with `dtc`.
 
-That difference is not cosmetic: stripping a remoteproc node's `mboxes`/`mbox-names`
-requires deletion, so a manifest needing that fixup must use merge mode. Overlay mode
-returns a warning when it has to skip one.
+Use `[dts] base` to select another BSP board source. Boot-firmware inputs (STM32MP2
+RIF and flexgen, the i.MX 95 System Manager configuration) will be snippets the user
+adds to their own files; complete generated trees are stage D of the
+[configuration pipeline](../../docs/book/src/maintenance/dev/cfg/pipeline.md).
 
 ## Adding to the schema
 
@@ -136,6 +139,20 @@ just test cfg host
 `tests/` holds `insta` snapshots of generated output plus a `trybuild` UI harness.
 Update snapshots (`cargo insta review`) when generated output changes on purpose — the
 snapshot diff is how a codegen change becomes reviewable.
+
+The board-tree tests in `tests/linux_dts.rs` need a kernel checkout:
+`CONSORTIUM_TEST_KERNEL` compiles every melt-pot wrapper with `dtc`, and
+`CONSORTIUM_SNAPSHOT_KERNEL` checks the generated `consortium.dtsi` files against
+`tests/snapshots/dts-fragments/` from Linux commit
+`9437ee8b6cf607e883b36e44bd755968daaebd48` (`UPDATE_SNAPSHOTS=1` regenerates them). With the tree mounted at
+`/root/linux`:
+
+```bash
+just linux-full 'CONSORTIUM_TEST_KERNEL=/root/linux CONSORTIUM_SNAPSHOT_KERNEL=/root/linux cargo test -p consortium-cfg --test linux_dts'
+```
+
+Mainline lacks the STM32MP257 remoteproc node the vendor BSP has, so the mailbox
+removal is also tested with a fixture.
 
 `Consortium.example.mimx95.toml`, `Consortium.example.stm32mp257.toml`, and
 `src/session.rs`'s tests are the best references for current manifest syntax.

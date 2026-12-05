@@ -1,16 +1,26 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** M0–M2 implemented (2026-12-05). M3 and M4 remain planned. Decided on 2026-12-05: a single IR (resources and functions, owners
-only on grants); four phase types, `Parsed`, `Resolved`, `Legalized` and `Frozen`;
-spans as manifest paths plus a `SourceMap`; stable diagnostic codes from the start; one
-crate; unit plans as a backend step after `freeze`; `Bsp` imports only the base DTS in
-stage B; overlay mode removed, the Linux tree emitted as one flattened, edited `.dts`;
-structured data for every emitted configuration file; a single `dist/README.md`; the
-`=m` UIO binding; typed BitBake install steps only. One question is left to the M3
-attempt: whether DTS changes stay as appended overrides.
-**Scope:** all of it, refactor included, is stage B (step 7 of the implementation
-order). Stage C adds only the per-family plans and their artifacts.
+**Status:** M0–M2 implemented (2026-12-05). M3 emits Linux DTS fragments
+and wrappers (2026-12-06). Vendor BSP and board boot verification remain open,
+along with M4. Decided on 2026-12-05: a single IR
+(resources and functions, owners only on grants); four phase types, `Parsed`,
+`Resolved`, `Legalized` and `Frozen`; spans as manifest paths plus a `SourceMap`; stable
+diagnostic codes from the start; one crate; unit plans as a backend step after
+`freeze`; `Bsp` imports only the base DTS in stage B; overlay mode removed; structured
+data for every emitted configuration file; a single `dist/README.md`; the `=m` UIO
+binding; typed BitBake install steps only.
+**Revised on 2026-12-06:** Consortium emits **pieces**, not whole files. On Linux that
+is a `consortium.dtsi` the board `.dts` includes, plus a two-line wrapper the builder
+compiles. Boot-firmware inputs (RIF, flexgen, the System Manager configuration) are
+snippets with a report, pasted into the user's files. Generating complete, consolidated
+trees and boot-firmware files (one resolved `/ { }`, nodes placed under the parent that
+covers them, edits in place) moves to [stage D](#stage-d-complete-generated-trees).
+Comparing reprinted board trees with working ones from the FRDM-i.MX93, FRDM-i.MX95
+and STM32MP257F-DK showed how much that needs, mostly outside the IR.
+**Scope:** the refactor and the fragment output are stage B (step 7 of the
+implementation order). Stage C adds the per-family plans and their snippets. Stage D
+adds complete generated trees.
 **Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
 **Builds on:** the [access-control IR](../hal/pin-assignment.md#access-control-ir), the
 [implementation order](../hal/implementation-order.md) (stage B, step 7) and the
@@ -61,12 +71,12 @@ Legalized                      every claim present
 Frozen ── analyses ──► UioLayout, MemoryLayout, VectorTable, …   (computed once, shared)
   │
   ├─ emit::rust     per-core consortium.gen.rs, memory.x  (today's bridge + components)
-  ├─ emit::linux    flattened board .dts, Kconfig fragment
+  ├─ emit::linux    consortium.dtsi + wrapper .dts, Kconfig fragment
   ├─ emit::bsp      BitBake recipe, kernel .bbappend, systemd unit, README.md
   └─ emit::platform plan → artifact, per family (stage C)
-       ├─ stm32mp2  RIF plan  → OP-TEE/TF-A dtsi
+       ├─ stm32mp2  RIF plan  → OP-TEE RIF and RCC snippets
        ├─ imx93     TRDC plan → secure-stage op table + memory.x shift
-       └─ imx95     SM plan   → imx-sm configs/*.cfg
+       └─ imx95     SM plan   → imx-sm .cfg snippet
 ```
 
 The phases correspond to a compiler's: parsing, name resolution with desugaring (AST to
@@ -136,11 +146,11 @@ pub struct Target {
     pub chipmaps: BTreeMap<VisibleCore, Option<ChipMap>>,   // None: no map bundled
     pub signals: Option<SignalMap>,
     pub package: Option<Package>,
-    pub base: Option<BaseTree>,             // the flattened board tree; None without --linux
+    pub base: Option<BaseTree>,             // the preprocessed board tree; None without --linux
 }
 ```
 
-`base` is the board tree, flattened and resolved as described in
+`base` is the board tree, preprocessed and resolved as described in
 [The Linux device tree](#the-linux-device-tree). `csti check` without `--linux` has
 none, so it imports no `Bsp` claims and says so in a note.
 
@@ -328,7 +338,7 @@ Facts that more than one backend needs, computed once from `Frozen` and passed t
 - **`emit::rust`** writes each core's `consortium.gen.rs` and `memory.x`. It is today's
   `LoweredIr::initialize`, `controller_init` and the `quote!` half of `components`,
   rewritten to read `Frozen` and the analyses. `render.rs` stays as it is.
-- **`emit::linux`** writes the board's flattened `.dts` and the Kconfig fragment
+- **`emit::linux`** writes `consortium.dtsi`, its wrapper `.dts` and the Kconfig fragment
   ([Emission](#emission)): today's `dts_render`, `uio`,
   `memory_to_uio` and the builder's `render_kernel_kconfig`/`render_boot`.
 - **`emit::bsp`** writes the BitBake recipe, the kernel `.bbappend` and the systemd
@@ -360,21 +370,32 @@ Every file Consortium writes, after this change:
 | ---------------------------------- | -------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
 | `src/consortium.gen.rs`            | each endpoint crate        | Rust                       | `TokenStream` (as today)                                                     |
 | `memory.x`                         | each firmware crate        | GNU ld `MEMORY`/`SECTIONS` | `LinkerScript` (today's typed `MEMORY` model, completed)                     |
-| `dts/linux/<board>-consortium.dts` | `dist/`                    | DTS                        | `consortium_dts::File`                                                       |
+| `dts/linux/consortium.dtsi`        | `dist/`                    | DTS include                | `consortium_dts::File`                                                       |
+| `dts/linux/<board>-consortium.dts` | `dist/`                    | DTS (two `#include`s)      | `consortium_dts::File`                                                       |
 | `kernel/consortium.cfg`            | `dist/`                    | Kconfig fragment           | `KconfigFragment`                                                            |
 | `kernel/<recipe>_%.bbappend`       | `dist/`                    | BitBake                    | `BbFile`                                                                     |
 | `systemd/consortium-app.service`   | `dist/`                    | systemd unit               | `SystemdUnit` (today's `SystemdUnitConfig`)                                  |
 | `<recipe>.bb`                      | `dist/`                    | BitBake                    | `BbFile`                                                                     |
 | `README.md`                        | `dist/`                    | Markdown                   | string template: prose, not configuration; the one README for the whole tree |
 | `--emit` dumps                     | stdout                     | text or JSON               | `serde`                                                                      |
-| RIF fragment (stage C)             | `dist/platform/`           | DTS (TF-A/OP-TEE)          | `consortium_dts::File`                                                       |
+| RIF and RCC snippets (stage C)     | `dist/platform/`           | DTS entries (OP-TEE)       | `consortium_dts` cells, printed as list entries, plus a report               |
 | i.MX 93 op table (stage C)         | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
-| SM configuration (stage C)         | `dist/platform/`           | `imx-sm` `.cfg`            | `SmConfig`                                                                   |
+| SM configuration snippet (stage C) | `dist/platform/`           | `imx-sm` `.cfg` lines      | `SmConfig`, printed as the lines to add, plus a report                       |
 
 Going away: the `.dtso` overlay, `dts/linux`'s copied include closure, and the boot
 fragments (`boot/extlinux-uio.cfg`, `boot/boot.cmd` and their per-family READMEs); see
 [UIO binding](#uio-binding-without-the-bootloader). `dist/README.md` replaces every
 per-directory README: what each staged file is, and where it goes in a BSP.
+
+**Why boot-firmware inputs are snippets, not includes.** Each firewall keeps its whole
+setup in one list property (`st,protreg` on `&rifsc`, on each GPIO bank, on `&ipcc1`,
+on each reserved-memory region), and flexgen in one `st,flexgen`. DTS cannot append to a
+list: a later definition replaces it. An included file holding only Consortium's
+entries would either replace the board's other entries or be replaced by them. The
+System Manager configuration is one file per board for the same reason. So in stages
+B and C, Consortium prints the entries that must be present, each with the manifest
+entry that asked for it, and the user puts them in their own file. Stage D generates
+the complete files.
 
 ### Structured data first
 
@@ -412,9 +433,9 @@ Overlay mode is removed: `[dts] mode`, `[dts] configfs`, `render_overlay`, and
 delete properties, which remoteproc needs, and P6.5's exclusion work would have
 widened the gap.
 
-The board tree is handled in three steps:
+The board tree is read, never reprinted. Consortium emits one include and a wrapper:
 
-1. **Flatten with the C preprocessor, as the kernel does.** `csti` runs
+1. **Preprocess with the C preprocessor, as the kernel does.** `csti` runs
    `$CC -E -nostdinc -I <linux>/scripts/dtc/include-prefixes -undef -D__DTS__
 -x assembler-with-cpp` on the board `.dts` (the flags of the kernel's
    `scripts/Makefile.dtbs`). That resolves `#include`, the `dt-bindings` macros and the
@@ -422,33 +443,54 @@ The board tree is handled in three steps:
    the builder goes away. Line markers (`# <line> "<file>"`) are kept, so a `Bsp`
    origin can name the vendor file and line it came from. `CONSORTIUM_DTS_CPP`
    overrides the preprocessor.
-2. **Parse and resolve once, during `resolve`.** `consortium-dts` parses the
-   flattened file, and a read-only resolver builds its effective tree: labels to nodes,
-   `&label { … }` blocks and `/delete-*/` applied, phandles followed. The `bsp`
-   resolver reads it (which pads the enabled nodes' `pinctrl-*` groups use, which
-   peripherals and memory they claim), and `Frozen` keeps it for the Linux backend.
-3. **Edit and print.** The Linux backend changes the parsed `File`: new nodes (UIO,
-   `reserved-memory`, later pinctrl groups, `gpio-keys`, bus children), disabled nodes
-   and removed mailbox properties. Then it prints one self-contained `.dts`. `dtc`
-   builds it with no include paths.
+2. **Parse and resolve once, during `resolve`, for lookups only.** `consortium-dts`
+   parses the preprocessed file, and a read-only resolver builds its effective tree:
+   labels to nodes, `&label { … }` blocks and `/delete-*/` applied, phandles followed.
+   The `bsp` resolver reads it (which pads the enabled nodes' `pinctrl-*` groups use,
+   which peripherals and memory they claim), and the Linux backend asks it three
+   questions:
+   - which node is the remoteproc target, found by `compatible` (a label such as
+     `cm33` or `m33_rproc`, or a path when the node has none);
+   - which mailbox node sits at each doorbell's address. The match is by address, not
+     label: mainline i.MX 93's `mu1` is at `0x44230000`, NXP's at `0x44220000`;
+   - which enabled node already claims a shared window (mainline i.MX 93's
+     `sram@20480000` covers the IPC and debug rings).
 
-**How step 3 changes existing nodes is decided by an attempt in M3.** In July, a label
-override with `/delete-property/` failed to remove the `mboxes` properties from the
-STM32MP257 `m33` node; the cause was not investigated. M3 tries the override again on
-the flattened tree, where it is the last thing `dtc` reads:
+   A missing target is a cfg diagnostic, not a `dtc` error.
 
-- if `mboxes` and `mbox-names` are gone from the booted tree
-  (`/sys/firmware/devicetree/base`), changes stay as appended label overrides, so the
-  delta is visible at the end of the file;
-- if not, the backend edits nodes in place: the resolver becomes writable, removes
-  the properties from the node that defines them, and the printed tree has no
-  override for them.
+3. **Emit `consortium.dtsi`.** Every edit Consortium makes, in one file the board
+   `.dts` includes last:
+   - carveouts as children of `/reserved-memory`, and a UIO node per shared window;
+   - the doorbell's mailbox node, edited in place through its label: `compatible =
+"generic-uio"`, `/delete-property/ #mbox-cells`. It keeps its bus, `reg`,
+     interrupts and clocks;
+   - the remoteproc fixup: `/delete-property/ mboxes` and `mbox-names`,
+     `memory-region`, `status = "okay"`;
+   - later, P6.5's disabled nodes, `pinctrl`, `gpio-keys` and `gpio-leds`.
 
-Either way the result is checked on the booted DK, not only in the `.dts`.
+   `/delete-*/` is safe here because the file is compiled with the board, by `dtc`.
+   Only runtime overlays cannot delete, which is why overlay mode went away.
 
-What `consortium-dts` gains: line-marker support in the lexer, the resolver (read-only,
-or writable if the attempt calls for it). Both are language tooling, which is the
-crate's job; deciding what to change in the tree stays in `consortium-cfg`.
+4. **Emit the wrapper and build it.** `<board>-consortium.dts` is two lines,
+   `#include "<board>.dts"` and `#include "consortium.dtsi"`. The builder preprocesses
+   it with the kernel include paths and compiles it with `dtc`, so `dist/` has a ready
+   DTB. An integrator who keeps their own board build adds the one `#include` there
+   instead and ignores the wrapper.
+
+Nodes, unlike list properties, merge across includes, so everything on the Linux side
+fits in an include. The board tree keeps the vendor's structure, labels and macros, and
+the Consortium delta is one short file to review.
+
+**The mailbox properties still need a board check.** In July, a label override with
+`/delete-property/` failed to remove the `mboxes` properties from the STM32MP257 `m33`
+node; the cause was not investigated. The M3 integration test compiles a fixture with
+those properties from a BSP override and checks that the compiled DTB has neither. M3
+closes when `mboxes` and `mbox-names` are also gone from the booted DK's
+`/sys/firmware/devicetree/base`.
+
+What `consortium-dts` gains: line-marker support in the lexer and the read-only
+resolver. Both are language tooling, which is the crate's job; deciding what to change
+stays in `consortium-cfg`.
 
 ### UIO binding without the bootloader
 
@@ -616,7 +658,7 @@ pub struct Diagnostic {
 | `CFG0602` | A remoteproc database entry does not name a visible core.                            |
 | `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                      |
 | `CFG0604` | The remoteproc linker layout is invalid.                                             |
-| `CFG0605` | Remoteproc deployment requires merge mode for the device tree.                       |
+| `CFG0605` | Retired with device-tree overlay mode in M3.                                         |
 | `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                  |
 | `CFG0701` | Multiple claims require the same exclusive hardware resource.                        |
 
@@ -661,9 +703,9 @@ consortium-cfg/src/
   analysis/          uio_layout, memory_layout, core_setup, vector_table
   emit/
     rust/            ap, mcu, ipc, bell, peripheral, pins, gpio, time, dbg, region, memory_x
-    linux/           base (cpp flatten, parse, resolve), dts, uio, kconfig, modules
+    linux/           base (cpp, parse, resolve), dtsi, uio, kconfig, modules
     bsp/             recipe, bbappend, systemd, readme
-    platform/        stm32mp2 (rif), imx93 (stage ops), imx95 (sm cfg)   — stage C
+    platform/        stm32mp2 (rif, rcc), imx93 (stage ops), imx95 (sm cfg) — stage C snippets
     format/          KconfigFragment, BbFile, SystemdUnit, LinkerScript, SmConfig:
                      models and printers
   artifact.rs        Artifact { path, body, origins }; the list the builder stages
@@ -676,19 +718,54 @@ hand-off; it no longer renders any configuration text itself.
 `Session`, `bridge` and `components` go away. Since the project is pre-release, no
 compatibility layer is kept for them.
 
+## Stage D: complete generated trees
+
+Deferred on 2026-12-06 from M3, and written down here so the fragment work does not
+close doors. Nothing in this section is built before stage D. Every item replaces a
+piece with the complete file it belongs in, using the same inputs, so the schema and the
+IR do not change for it:
+
+- **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
+  applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
+  root, no `/delete-*/` (properties are simply left out). This replaces the wrapper.
+  The printer keeps references as `&label` and prints cells in hex.
+- **Placement by address.** A new node goes under the deepest node whose `ranges` map
+  its window, with `reg` in that parent's `#address-cells`/`#size-cells` and address
+  space. `/reserved-memory` stays where it is.
+- **A `[board]` section and devkit presets.** A custom board names its own file
+  (`[board] dts`, a path beside `Consortium.toml`, plus include directories); a devkit
+  is a `consortium-data` preset naming the vendor kernel's board file, the remoteproc
+  target and the board's secure-world defaults. Exactly one of the two is given, which
+  replaces `[dts] base`. With fragments, a custom board needs none of this: the user
+  includes `consortium.dtsi` in their own build.
+- **Complete boot-firmware files, as base plus edits.** The board's own file (or the
+  preset's) is the base, Consortium rewrites the entries the manifest owns, and prints
+  the whole file. This replaces the snippets:
+  - STM32MP2: OP-TEE's `-rif.dtsi` (RIFSC, GPIO pins, IPCC channels, RISAF/RISAB
+    regions), its `-resmem.dtsi` (the regions RISAF entries hang off) and its
+    `-rcc.dtsi` (flexgen channels for owned peripherals, PLLs left as they are);
+  - i.MX 95: the System Manager configuration (grants and clock defaults).
+- **Conflicts against the base become errors.** An entry the base locks (`RIF_LOCK`),
+  keeps secure (`RIF_SEC`: `I2C7` for the STPMIC2, `IWDG1`), or gives to another core,
+  and that the manifest assigns differently, is reported with the owner it already has.
+  This adds the A-core's secure world as an owner the IR can name.
+- **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
+  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
+  node, and places i.MX 93's `mu1` elsewhere.
+
 ## Migration
 
 All five steps are stage B. M1 and M2 are pure refactors: their evidence is that every
 snapshot, and the generated `consortium.gen.rs` and DTS of every melt-pot manifest,
 stays byte for byte the same. M3 changes output on purpose and is reviewed as a diff.
 
-| Step | Contents                                                                                                                                                                                                                                         | Evidence                                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M0   | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                       | UI tests; existing tests pass                                                                                                                          |
-| M1   | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                   | snapshots and generated output unchanged                                                                                                               |
-| M2   | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                           | snapshots and generated output unchanged                                                                                                               |
-| M3   | Emission: `format/` models; overlay mode removed; cpp flattening, line markers and the resolver in `consortium-dts`; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; a `dtc` build of each flattened melt-pot tree; one board boot per family with the new UIO binding; the MP257 `mboxes` attempt |
-| M4   | Stage B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                          | one UI test per new rule; IR snapshots                                                                                                                 |
+| Step | Contents                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0   | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                       | UI tests; existing tests pass                                                                                                                                                                               |
+| M1   | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                   | snapshots and generated output unchanged                                                                                                                                                                    |
+| M2   | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
+| M3   | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
+| M4   | Stage B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                          | one UI test per new rule; IR snapshots                                                                                                                                                                      |
 
 M4 is the schema work step 7 of the implementation order already described. M0–M3 add
 an estimated two to two and a half weeks to stage B.
@@ -696,6 +773,6 @@ an estimated two to two and a half weeks to stage B.
 ## Open points
 
 None. Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
-through `kernel-module-split`'s variables; append versus in-place edits decided by the
-M3 attempt on the MP257 `m33` node; typed `do_install` steps only, with a user
-`.bbappend` as the escape hatch.
+through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
+`.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
+stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees).

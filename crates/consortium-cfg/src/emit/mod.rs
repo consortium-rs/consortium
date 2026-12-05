@@ -16,5 +16,7 @@
 
 //! Output backends for a frozen configuration and its analyses.
 
+pub mod bsp;
+pub mod format;
 pub mod linux;
 pub mod rust;

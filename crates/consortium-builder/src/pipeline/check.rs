@@ -49,7 +49,7 @@ use super::application::{ApplicationBuildPlan, plan_application_build};
 use super::firmware::{FirmwareBuildPlan, firmware_elf_path, plan_firmware_builds};
 use super::tee::{TeeToolchain, plan_ta_build};
 use super::{
-    CargoOptions, PipelineError, StepRunner, elf_map, load_manifest, resolve_ty_crate,
+    CargoOptions, PipelineError, StepRunner, elf_map, load_manifest_for_linux, resolve_ty_crate,
     write_generated_memory_x, write_generated_module,
 };
 use crate::compile::application::ApplicationCompiler;
@@ -200,7 +200,8 @@ pub async fn plan_check(frozen: &Frozen, config: &CheckConfig) -> Result<CheckPl
             for warning in &rendered.warnings {
                 eprintln!("warning: {warning}");
             }
-            dts_files.push(rendered.file_name);
+            dts_files.push(consortium_cfg::emit::linux::FRAGMENT_NAME.into());
+            dts_files.push(rendered.wrapper_name);
         }
     }
 
@@ -232,7 +233,7 @@ async fn run_inner(
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<CheckPlan, PipelineError> {
     consortium_log::trace!("check run: manifest {}", config.manifest_path.display());
-    let frozen = load_manifest(&config.manifest_path).await?;
+    let frozen = load_manifest_for_linux(&config.manifest_path, config.linux.as_deref()).await?;
     let plan = plan_check(&frozen, &config).await?;
 
     let total = plan.firmware.len() + usize::from(plan.ta.is_some()) + 1;

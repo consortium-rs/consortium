@@ -53,7 +53,6 @@ workspace = "nested"
 [dts]
 # Merge, not overlay: the generated tree must delete `remoteproc-cm7`'s
 # `mboxes`/`mbox-names` (it uses MU7 for RPMsg), and an overlay cannot.
-# mode  = "merge"
 
 # The CM7 runs from TCM (see the profile note above). These are the M7's own
 # addresses, as `imx_rproc_att_imx95_m7` translates them: TCM code at

@@ -60,7 +60,7 @@ pub struct CheckArgs {
 
 /// Type-checks every Rust endpoint of the given `Consortium.toml` manifest.
 pub async fn run(args: CheckArgs) -> Result<(), CliError> {
-    let frozen = pipeline::load_manifest(&args.manifest).await?;
+    let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
 
     let config = CheckConfig {
         manifest_path: args.manifest.clone(),

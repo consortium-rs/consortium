@@ -1,5 +1,0 @@
-error[CFG0605]: remoteproc deployment requires `[dts] mode = "merge"`
-   ┌─ cfg0605/Consortium.toml:10:8
-   │
-10 │ mode = "overlay"
-   │        ^^^^^^^^^

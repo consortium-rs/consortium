@@ -18,7 +18,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
 };
 
 use consortium_cfg_common::config::Config;
@@ -72,11 +72,41 @@ pub fn compile(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Frozen, Err
 
 /// Compiles a manifest and renders any diagnostics against the original source.
 pub fn compile_with_diagnostics(src: &str, path: &Path) -> Result<Frozen, RenderedDiagnostics> {
+    compile_for_linux(src, path, None)
+}
+
+/// Compiles a manifest and imports its optional kernel base tree during resolution.
+pub fn compile_for_linux(
+    src: &str,
+    path: &Path,
+    linux: Option<&Path>,
+) -> Result<Frozen, RenderedDiagnostics> {
     let mut dcx = DiagCtxt::default();
     let compile_for_report = |dcx: &mut DiagCtxt| {
         let manifest = parse_manifest(src, dcx)?;
         let target = load_target(&manifest, dcx)?;
-        let builder = resolve_inputs(&manifest, &target, Validation::SourceOrder, dcx)?;
+        let mut builder = resolve_inputs(&manifest, &target, Validation::SourceOrder, dcx)?;
+        if let Some(linux) = linux
+            && (!manifest.ipc.channels.is_empty()
+                || !manifest.dbg.cores.is_empty()
+                || !builder.0.remoteproc.is_empty())
+        {
+            let base = crate::emit::linux::BaseTree::load(
+                linux,
+                &target.chip,
+                manifest.profile.devkit.as_deref(),
+                manifest.dts.base.as_deref(),
+            )
+            .map_err(|error| {
+                let at = if manifest.dts.base.is_some() {
+                    crate::resolve::path("dts").key("base")
+                } else {
+                    crate::resolve::path("profile").key("devkit")
+                };
+                dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
+            })?;
+            builder.0.target.base = Some(Arc::new(base));
+        }
         Resolved { manifest, builder }.legalize(dcx)?.freeze(dcx)
     };
     compile_for_report(&mut dcx).map_err(|_| dcx.render(path, src, &SourceMap::new(src)))

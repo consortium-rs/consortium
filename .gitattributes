@@ -12,3 +12,6 @@ output/** linguist-generated=true
 
 # Documentations should not be counted in the language statistics.
 docs/** linguist-generated=true
+
+# Generated device-tree fragment snapshots.
+crates/consortium-cfg/tests/snapshots/dts-fragments/*.dtsi linguist-generated=true

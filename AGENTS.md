@@ -728,11 +728,18 @@ Current top-level schema:
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a
   `[workspace]` table (`resolve_workspace` checks this). The melt-pot examples use
   `nested`.
-- `[dts]` controls Linux device-tree output: `mode = "merge"` (default) emits a full
-  tree, while `overlay` emits a `.dtso`; `base` overrides the base tree.
-  `csti build --linux <DIR>` supplies all BSP DTS/DTSI sources and dt-bindings.
-  `configfs` opts into `CONFIG_OF_CONFIGFS` for overlay deployment. Overlay mode cannot
-  delete remoteproc mailbox properties, so use merge mode for those fixups.
+- `[dts] base` optionally overrides the board source. `csti build --linux <DIR>`
+  supplies the BSP's DTS/DTSI sources and dt-bindings; use the kernel the board runs
+  (OpenSTLinux, NXP `linux-imx`), not mainline. The pipeline preprocesses and resolves
+  the board source only to look things up (remoteproc node by `compatible`, mailbox
+  node by address, nodes already claiming a shared window) and never reprints it. It
+  emits `consortium.dtsi` (reserved memory, UIO nodes, the doorbell edited in place,
+  the remoteproc fixup) and a wrapper `<board>-consortium.dts` that includes the board
+  source and then that file, which `dtc` compiles. Boot-firmware inputs (STM32MP2 RIF
+  and flexgen, the i.MX 95 SM configuration) are stage-C snippets the user pastes,
+  because their list properties and files cannot take an include. One resolved tree,
+  `[board]`/devkit presets and complete boot-firmware files are deferred to stage D
+  (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
 - `[dbg.<core>]` declares a defmt logger on coprocessor `<core>` (e.g. `[dbg.cm33]`)
   and contains `memory = { base, length }` and `mtu`. The AP is always the host that

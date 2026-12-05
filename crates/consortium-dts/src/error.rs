@@ -118,3 +118,25 @@ pub enum ParseError {
         message: String,
     },
 }
+
+impl ParseError {
+    pub fn span(&self) -> Span {
+        match self {
+            Self::Expected { span, .. }
+            | Self::UnexpectedEof { span, .. }
+            | Self::InvalidNumber { span, .. }
+            | Self::InvalidString { span, .. }
+            | Self::InvalidByte { span, .. }
+            | Self::Message { span, .. } => *span,
+        }
+    }
+}
+
+impl DtsError {
+    pub fn span(&self) -> Span {
+        match self {
+            Self::Lex(LexError::Unrecognized { span }) => *span,
+            Self::Parse(error) => error.span(),
+        }
+    }
+}

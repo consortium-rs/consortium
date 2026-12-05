@@ -269,9 +269,6 @@ pub enum CfgError {
     #[error("[remoteproc.{core}] is invalid: {detail}")]
     RemoteprocInvalidLayout { core: String, detail: String },
 
-    #[error("remoteproc deployment requires `[dts] mode = \"merge\"`")]
-    RemoteprocDtsMode,
-
     #[error("{window} overlaps {shared} in memory")]
     RemoteprocOverlap { window: String, shared: String },
 

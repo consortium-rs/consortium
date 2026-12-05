@@ -32,6 +32,7 @@
 //!   a `no-map` reservation so Linux never maps it cacheably or hands it to the
 //!   page allocator.
 
+#[cfg(test)]
 use consortium_dts::utils::irq_method::IrqMethod;
 use consortium_dts::{Cell, Node, Property, Reference};
 
@@ -135,13 +136,13 @@ impl UioDevice {
                 ));
             }
             // GIC SPI form: <GIC_SPI <spi> <trigger>>. The `GIC_SPI` macro
-            // applies the +32 SPI base, so `spi` is the raw SPI number.
+            // uses raw SPI numbers, starting at GIC interrupt 32.
             node = node.property(Property::cells(
                 "interrupts",
                 [
-                    Cell::raw("GIC_SPI"),
+                    Cell::number(0),
                     Cell::number(u64::from(spi)),
-                    Cell::raw(irq_trigger_macro(method)),
+                    Cell::number(method as u64),
                 ],
             ));
         }
@@ -269,20 +270,6 @@ fn reg_cells(base: u32, length: u32, layout: RegLayout) -> Vec<Cell> {
     }
 }
 
-/// The `dt-bindings/interrupt-controller/irq.h` macro name for a trigger type.
-fn irq_trigger_macro(method: IrqMethod) -> &'static str {
-    match method {
-        IrqMethod::None => "IRQ_TYPE_NONE",
-        IrqMethod::EdgeRising => "IRQ_TYPE_EDGE_RISING",
-        IrqMethod::EdgeFalling => "IRQ_TYPE_EDGE_FALLING",
-        IrqMethod::EdgeBoth => "IRQ_TYPE_EDGE_BOTH",
-        IrqMethod::LevelHigh => "IRQ_TYPE_LEVEL_HIGH",
-        IrqMethod::LevelLow => "IRQ_TYPE_LEVEL_LOW",
-    }
-}
-
-/// Formats an address/size as a `0x`-prefixed lowercase hex literal, matching
-/// device-tree `reg` conventions.
 fn hex(value: u32) -> String {
     format!("0x{value:x}")
 }
@@ -375,7 +362,7 @@ mod tests {
 
         let dts = device.to_node("ipcc1").to_dts();
         assert!(dts.contains("interrupt-parent = <&intc>;"));
-        assert!(dts.contains("interrupts = <GIC_SPI 171 IRQ_TYPE_LEVEL_HIGH>;"));
+        assert!(dts.contains("interrupts = <0 171 4>;"));
     }
 
     #[test]

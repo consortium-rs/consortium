@@ -86,8 +86,10 @@ keys, which a laptop or CI runner usually lacks, so the unsigned ELF can be stag
 instead (`--no-sign-ta`). Compiling the TA and signing it are separable steps.
 
 **Linux device-tree sources are external inputs.** `csti build --linux <DIR>`
-selects the BSP `.dts`/`.dtsi`, follows its local includes, and supplies
-`dt-bindings/*.h` for `dtc`. Consortium bundles none of those Linux sources.
+selects the BSP board source, and its include paths (`dt-bindings`, the vendor
+directory) are used to preprocess the generated wrapper, which includes the board
+source and then `consortium.dtsi`, before `dtc` compiles it. Consortium bundles none
+of those Linux sources.
 
 **The HMI build command can be overridden.** `CONSORTIUM_HMI_BUILD_CMD` takes
 precedence over `vp`/`npm`. That exists because the frontend sometimes has to be built

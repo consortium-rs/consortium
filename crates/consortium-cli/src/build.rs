@@ -121,7 +121,7 @@ fn resolve_bitbake(args: &BuildArgs) -> Result<Vec<BitbakeAction>, String> {
 
 /// Runs the end-to-end build pipeline for the given `Consortium.toml` manifest.
 pub async fn run(args: BuildArgs) -> Result<(), CliError> {
-    let frozen = pipeline::load_manifest(&args.manifest).await?;
+    let frozen = pipeline::load_manifest_for_linux(&args.manifest, Some(&args.linux)).await?;
     let manifest_dir = args
         .manifest
         .parent()
@@ -184,7 +184,7 @@ pub async fn run(args: BuildArgs) -> Result<(), CliError> {
     }
 
     let reporter = StickyReporter::new();
-    let dist = match pipeline::run_with_reporter(config, &reporter).await {
+    let dist = match pipeline::execute(&frozen, plan, config, Some(&reporter)).await {
         Ok(dist) => {
             reporter.finish_success("Build complete");
             dist

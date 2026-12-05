@@ -43,7 +43,6 @@ pub mod bitbake;
 pub mod check;
 pub mod dist;
 pub mod dtc;
-pub mod dts;
 pub mod elf_map;
 pub mod fetch;
 pub mod firmware;
@@ -52,7 +51,7 @@ pub mod tee;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Frozen;
+use consortium_cfg::{Frozen, emit::bsp};
 use consortium_cfg_common::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
 use consortium_cfg_common::database::Coprocessor;
 use thiserror::Error;
@@ -279,28 +278,24 @@ pub struct PipelinePlan {
     pub ta: Option<OpteeConfiguration>,
     /// The application build plan and its generated AP init module.
     pub application: ApplicationBuildPlan,
-    /// The Linux device tree to write under `dist/dts/linux/`, as
-    /// `(file_name, contents)`: a merged `.dts` (default) or a `.dtso` overlay.
-    /// Empty when the manifest declares neither UIO nor remoteproc devices.
-    pub dts_files: Vec<(String, String)>,
-    /// Exact BSP DTS sources used to produce `dts_files`.
-    pub dts_source_closure: Vec<(String, String)>,
-    /// The kernel-side files to write under `dist/kernel/`, as
-    /// `(file_name, contents)`: the UIO config fragment and, when `[profile]
-    /// kernel_recipe` is set, the `.bbappend` that merges it. Empty when neither
-    /// UIO nor remoteproc needs kernel configuration.
+    /// Linux device-tree fragment and board wrapper.
+    pub device_tree: Option<consortium_cfg::emit::linux::RenderedDts>,
+    /// Kernel configuration and optional Yocto integration.
     pub kernel_files: Vec<(String, String)>,
-    /// The boot-args files to write under `dist/boot/`, as
-    /// `(file_name, contents)`: the family-specific bootloader snippet(s) that
-    /// put `uio_pdrv_genirq.of_id=generic-uio` on the kernel command line, plus a
-    /// README. Empty when the manifest declares no UIO devices.
-    pub boot_files: Vec<(String, String)>,
     /// The systemd unit to render.
     pub systemd: SystemdUnitConfig,
 }
 
 /// Loads and validates the manifest at `manifest_path`.
 pub async fn load_manifest(manifest_path: &Path) -> Result<Frozen, PipelineError> {
+    load_manifest_for_linux(manifest_path, None).await
+}
+
+/// Loads a manifest with its optional Linux source tree.
+pub async fn load_manifest_for_linux(
+    manifest_path: &Path,
+    linux: Option<&Path>,
+) -> Result<Frozen, PipelineError> {
     consortium_log::trace!("loading manifest {}", manifest_path.display());
     let toml = tokio::fs::read_to_string(manifest_path)
         .await
@@ -311,9 +306,10 @@ pub async fn load_manifest(manifest_path: &Path) -> Result<Frozen, PipelineError
                 source,
             }
         })?;
-    Ok(consortium_cfg::compile_with_diagnostics(
+    Ok(consortium_cfg::pipeline::compile_for_linux(
         &toml,
         manifest_path,
+        linux,
     )?)
 }
 
@@ -458,53 +454,20 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         &ty_crate,
     )?;
 
-    // Stage 6: the Linux device tree (merged `.dts` or overlay `.dtso`, built on
-    // the vendor base for `[profile] chip`/`devkit`) plus the kernel-side files
-    // enabling its drivers, and the boot-args files from the shared analysis.
-    let profile = &frozen.manifest().profile;
-    // The coprocessor cores the build targets, so remoteproc fixups stay scoped.
+    // Stage 6: the board wrapper, its fragment and kernel integration artifacts.
     let target_cores: Vec<String> = firmware.iter().map(|p| p.core.to_string()).collect();
-    let (dts_files, dts_source_closure) = match consortium_cfg::emit::linux::render(
+    let device_tree = consortium_cfg::emit::linux::render(
         frozen,
         &config.linux,
         &target_cores,
         config.strict_remoteproc,
-    )? {
-        Some(rendered) => {
-            consortium_log::trace!(
-                "rendered linux dts {} with {} warnings",
-                rendered.file_name,
-                rendered.warnings.len()
-            );
-            for warning in &rendered.warnings {
-                consortium_log::trace!("dts warning: {}", warning);
-                eprintln!("warning: {warning}");
-            }
-            (
-                vec![(rendered.file_name, rendered.contents)],
-                rendered.source_closure,
-            )
-        }
-        None => {
-            consortium_log::trace!("no UIO or remoteproc devices; no linux dts rendered");
-            (Vec::new(), Vec::new())
-        }
-    };
-
-    // The kernel config fragment plus, when the manifest names a kernel recipe, a
-    // `.bbappend` that merges it into the kernel build. Both land in `dist/kernel/`.
-    let mut kernel_files = dts::render_kernel_kconfig(&profile.chip, &analyses.linux)
-        .map(|contents| vec![(dts::KCONFIG_NAME.to_string(), contents)])
-        .unwrap_or_default();
-    if let Some(kernel_recipe) = &frozen.manifest().profile.kernel_recipe {
-        let fragment_names: Vec<String> = kernel_files.iter().map(|(n, _)| n.clone()).collect();
-        if let Some(bbappend) = dts::render_kernel_bbappend(&fragment_names) {
-            kernel_files.push((dts::kernel_bbappend_name(kernel_recipe), bbappend));
+    )?;
+    if let Some(rendered) = &device_tree {
+        for warning in &rendered.warnings {
+            eprintln!("warning: {warning}");
         }
     }
-
-    // The family-specific boot-args files under `dist/boot/`.
-    let boot_files = dts::render_boot(&profile.chip, &analyses.linux);
+    let kernel_files = bsp::kernel_files(frozen)?;
 
     // Stage 7: systemd unit.
     let systemd = systemd_config(frozen, &application.config.path).await?;
@@ -519,10 +482,8 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         hmi_dist,
         ta,
         application,
-        dts_files,
-        dts_source_closure,
+        device_tree,
         kernel_files,
-        boot_files,
         systemd,
     })
 }
@@ -545,8 +506,18 @@ async fn run_inner(
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<PathBuf, PipelineError> {
     consortium_log::trace!("pipeline run: manifest {}", config.manifest_path.display());
-    let frozen = load_manifest(&config.manifest_path).await?;
+    let frozen = load_manifest_for_linux(&config.manifest_path, Some(&config.linux)).await?;
     let plan = plan(&frozen, &config).await?;
+    execute(&frozen, plan, config, reporter).await
+}
+
+/// Executes an already prepared build plan without loading the BSP a second time.
+pub async fn execute(
+    frozen: &Frozen,
+    plan: PipelinePlan,
+    config: PipelineConfig,
+    reporter: Option<&dyn BuildReporter>,
+) -> Result<PathBuf, PipelineError> {
     consortium_log::trace!(
         "pipeline plan: {} firmware, ta={}, hmi={}, {} bitbake",
         plan.firmware.len(),
@@ -559,6 +530,7 @@ async fn run_inner(
         + usize::from(config.hmi.is_some())
         + usize::from(plan.ta.is_some())
         + 2
+        + usize::from(plan.device_tree.is_some())
         + config.bitbake.len();
     let mut steps = StepRunner::new(reporter, total_steps);
 
@@ -634,6 +606,30 @@ async fn run_inner(
         systemd::render_unit(&plan.systemd),
     )];
 
+    let uio = !frozen.analyses()?.linux.uio.devices.is_empty();
+    let recipe_name = config.bitbake.iter().find_map(|action| match action {
+        BitbakeAction::InvokeBitbake {
+            recipe,
+            dry_run: true,
+            ..
+        } => Some(recipe.as_str()),
+        _ => None,
+    });
+    let output_names = |files: &[(String, String)]| {
+        files
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
+    };
+    let readme = bsp::dist_readme(
+        plan.device_tree
+            .as_ref()
+            .map(|dts| dts.wrapper_name.as_str()),
+        &output_names(&plan.kernel_files),
+        uio,
+        recipe_name,
+    );
+
     let dist_detail = config.dist_root.display().to_string();
     let layout = DistLayout::new(&config.dist_root);
     steps
@@ -652,9 +648,9 @@ async fn run_inner(
                         app: cfg.app.as_deref(),
                         dist,
                     }),
-                dts_files: &plan.dts_files,
+                device_tree: plan.device_tree.as_ref(),
                 kconfig_fragments: &plan.kernel_files,
-                boot_files: &plan.boot_files,
+                readme: Some(&readme),
                 systemd_units: &systemd_units,
             };
             dist::assemble(&layout, inputs).await?;
@@ -662,23 +658,14 @@ async fn run_inner(
         })
         .await?;
 
-    // Compile the emitted device tree against the same `--linux` checkout from
-    // which its BSP sources were read.
-    if let Some((dts_name, _)) = plan.dts_files.first() {
-        let arch = dtc::arch_dir(&plan.application.config.target);
-        let dts_dir = layout.dts_linux_dir();
-        let detail = format!("dtc {dts_name}");
+    if let Some(dts) = &plan.device_tree {
+        let wrapper = layout.dts_linux_dir().join(&dts.wrapper_name);
+        let detail = format!("dtc {}", dts.wrapper_name);
         steps
             .run("Compile device tree", Some(&detail), async {
-                let out = dtc::compile_device_tree(
-                    &dts_dir,
-                    dts_name,
-                    &plan.dts_source_closure,
-                    &config.linux,
-                    arch,
-                )
-                .await?;
-                Ok(out)
+                let preprocessed =
+                    consortium_cfg::emit::linux::preprocess(&config.linux, dts.vendor, &wrapper)?;
+                Ok(dtc::compile_device_tree(&wrapper, preprocessed.as_bytes()).await?)
             })
             .await?;
     }
@@ -696,10 +683,13 @@ async fn run_inner(
                 &application,
                 &firmware_outputs,
                 ta.as_deref(),
-                hmi_dist.as_deref(),
+                config
+                    .hmi
+                    .as_ref()
+                    .map(|hmi| hmi.engine)
+                    .filter(|_| hmi_dist.is_some()),
                 &plan.systemd.file_name(),
-                &plan.dts_files,
-                &plan.boot_files,
+                uio,
             )?),
             _ => None,
         };
@@ -752,10 +742,9 @@ fn recipe_spec(
     application: &Path,
     firmware_outputs: &HashMap<VisibleCore, PathBuf>,
     ta: Option<&Path>,
-    hmi_dist: Option<&Path>,
+    hmi: Option<consortium_cfg_common::config::HmiEngine>,
     systemd_unit: &str,
-    dts_files: &[(String, String)],
-    boot_files: &[(String, String)],
+    uio: bool,
 ) -> Result<RecipeSpec, PipelineError> {
     let file_name = |path: &Path| -> Result<String, PipelineError> {
         path.file_name()
@@ -776,10 +765,12 @@ fn recipe_spec(
         app_bin: file_name(application)?,
         firmware,
         ta: ta.map(file_name).transpose()?,
-        has_www: hmi_dist.is_some(),
+        hmi: hmi.map(|engine| match engine {
+            consortium_cfg_common::config::HmiEngine::Cog => bsp::HmiAssets::Web,
+            consortium_cfg_common::config::HmiEngine::Pocket => bsp::HmiAssets::Pocket,
+        }),
         systemd_unit: systemd_unit.to_string(),
-        dts_files: dts_files.iter().map(|(name, _)| name.clone()).collect(),
-        boot_files: boot_files.iter().map(|(name, _)| name.clone()).collect(),
+        uio,
     })
 }
 
@@ -1085,15 +1076,25 @@ mod tests {
 
     #[tokio::test]
     async fn plan_threads_all_stages() {
-        let manifest = format!("{STM32}\n[dts]\nbase = \"test-board\"\nmode = \"merge\"\n");
+        let manifest = format!("{STM32}\n[dts]\nbase = \"test-board\"\n");
         let root = fabricate_project("plan", &manifest);
         let vendor = root.join("linux/arch/arm64/boot/dts/st");
         std::fs::create_dir_all(&vendor).unwrap();
         std::fs::write(
             vendor.join("test-board.dts"),
             r#"/dts-v1/;
+            #define CK_SCMI_IPCC1 105
+            #define CK_SCMI_IPCC2 106
             / {
                 model = "Pipeline test board";
+                #address-cells = <2>;
+                #size-cells = <2>;
+                intc: interrupt-controller {
+                    interrupt-controller;
+                    #address-cells = <0>;
+                    #interrupt-cells = <3>;
+                };
+                scmi_clk: clocks { #clock-cells = <1>; };
                 m33: remoteproc-m33 {
                     compatible = "st,stm32mp2-m33";
                 };
@@ -1187,25 +1188,42 @@ mod tests {
         // Stage 6: systemd ExecStart uses the app binary under the deploy root.
         assert_eq!(plan.systemd.exec_start, "/opt/consortium/app/melt-pot-app");
 
-        // Stage 6: the UIO manifest yields a merged device tree from the
-        // configured kernel fixture plus the kernel config fragment enabling
-        // its drivers.
+        let dts = plan.device_tree.as_ref().expect("device tree planned");
+        assert_eq!(dts.wrapper_name, "test-board-consortium.dts");
         assert_eq!(
-            plan.dts_files
-                .iter()
-                .map(|(n, _)| n.as_str())
-                .collect::<Vec<_>>(),
-            vec!["consortium-test-board.dts"]
+            dts.wrapper,
+            "#include \"test-board.dts\"\n#include \"consortium.dtsi\"\n"
         );
-        // A merged `.dts` re-emits the vendor base plus the injected UIO nodes.
-        assert!(plan.dts_files[0].1.contains("compatible = \"generic-uio\""));
+        assert!(dts.fragment.contains("compatible = \"generic-uio\""));
+        if std::process::Command::new("dtc")
+            .arg("--version")
+            .output()
+            .is_ok()
+        {
+            use consortium_cfg::emit::linux::{FRAGMENT_NAME, preprocess};
+
+            std::fs::create_dir_all(&config.dist_root).unwrap();
+            let wrapper = config.dist_root.join(&dts.wrapper_name);
+            std::fs::write(&wrapper, &dts.wrapper).unwrap();
+            std::fs::write(config.dist_root.join(FRAGMENT_NAME), &dts.fragment).unwrap();
+            let source = preprocess(&config.linux, dts.vendor, &wrapper).unwrap();
+            let output = dtc::compile_device_tree(&wrapper, source.as_bytes())
+                .await
+                .unwrap();
+            assert_eq!(output, wrapper.with_extension("dtb"));
+            assert!(
+                std::fs::read(output)
+                    .unwrap()
+                    .starts_with(&[0xd0, 0x0d, 0xfe, 0xed])
+            );
+        }
         let kconfig = plan
             .kernel_files
             .iter()
-            .find(|(n, _)| n == dts::KCONFIG_NAME)
+            .find(|(n, _)| n == bsp::KCONFIG_NAME)
             .expect("consolidated kconfig fragment planned");
-        assert!(kconfig.1.contains("CONFIG_UIO_PDRV_GENIRQ=y"));
-        assert!(kconfig.1.contains("CONFIG_UIO_DMEM_GENIRQ=y"));
+        assert!(kconfig.1.contains("CONFIG_UIO_PDRV_GENIRQ=m"));
+        assert!(!kconfig.1.contains("CONFIG_UIO_DMEM_GENIRQ"));
         assert!(kconfig.1.contains("CONFIG_REMOTEPROC=y"));
         assert!(kconfig.1.contains("CONFIG_STM32_RPROC=y"));
         assert_eq!(
@@ -1215,10 +1233,8 @@ mod tests {
                 .count(),
             1
         );
-        assert!(kconfig.1.contains("CONFIG_OF_OVERLAY=y"));
-        assert!(kconfig.1.contains("CONFIG_OF_CONFIGFS=y"));
-        // STM32 → an extlinux boot-args fragment lands under `dist/boot/`.
-        assert!(plan.boot_files.iter().any(|(n, _)| n == "extlinux-uio.cfg"));
+        assert!(!kconfig.1.contains("CONFIG_OF_OVERLAY"));
+        assert!(!kconfig.1.contains("CONFIG_OF_CONFIGFS"));
         // No `[profile] kernel_recipe` in the example, so no bbappend is emitted.
         assert!(
             !plan

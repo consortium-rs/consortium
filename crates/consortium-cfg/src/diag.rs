@@ -73,7 +73,6 @@ impl CfgError {
             Self::RemoteprocInvalidCore { .. } => "CFG0602",
             Self::RemoteprocNoEndpoint { .. } => "CFG0603",
             Self::RemoteprocInvalidLayout { .. } => "CFG0604",
-            Self::RemoteprocDtsMode => "CFG0605",
             Self::RemoteprocOverlap { .. } => "CFG0606",
             Self::ResourceConflict { .. } => "CFG0701",
         })

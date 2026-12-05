@@ -51,6 +51,7 @@ pub struct Target {
     pub family: Family,
     pub database: ChipDatabase,
     maps: Arc<Maps>,
+    pub base: Option<Arc<crate::emit::linux::BaseTree>>,
 }
 
 #[derive(Debug)]
@@ -94,6 +95,7 @@ impl Target {
             family,
             database,
             maps: Arc::new(Maps { cores, signals }),
+            base: None,
         })
     }
 

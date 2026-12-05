@@ -414,9 +414,6 @@ impl Resolver<'_> {
         // lacks reports as that rather than as a window the core cannot reach.
         self.validate_memory_access(&windows, report)?;
         let remoteproc = self.remoteproc_layouts(report)?;
-        if !remoteproc.is_empty() && self.config.dts.mode.is_overlay() {
-            report(CfgError::RemoteprocDtsMode, path("dts").key("mode"), None)?;
-        }
         if matches!(validation, Validation::SourceOrder) {
             self.validate_remoteproc_overlap(&windows, &remoteproc, report)?;
         }

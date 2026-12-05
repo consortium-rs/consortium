@@ -95,6 +95,8 @@ pub mod codegen;
 pub mod error;
 pub mod lexer;
 pub mod parser;
+pub mod resolve;
+pub mod source;
 
 pub use ast::{
     Cell, Deletion, File, Include, MemReserve, Node, NodeOverlay, PropValue, Property, Reference,
