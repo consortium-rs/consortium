@@ -23,7 +23,7 @@
 //! `cortex-m-rt` emits `.vector_table`. The deployable artifact is therefore a
 //! renamed copy, with the original kept alongside it for debugging.
 
-use consortium_cfg::components::remoteproc::RemoteprocMemoryLayout;
+use consortium_cfg::analysis::memory_layout::RemoteprocMemoryLayout;
 use object::{Object, ObjectSection, ObjectSegment};
 use std::path::{Path, PathBuf};
 use thiserror::Error;

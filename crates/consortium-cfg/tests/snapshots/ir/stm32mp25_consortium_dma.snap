@@ -1,0 +1,52 @@
+stm32mp257fak3 Stm32mp2
+
+resources
+0: Peripheral("I2C1") Peripheral { singleton: "I2C1" }
+  Core(Mcore(Cm33)) Rw peripheral.i2c1.owner Declared
+1: Peripheral("TIM2") Peripheral { singleton: "TIM2" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+2: Peripheral("TIM3") Peripheral { singleton: "TIM3" }
+  Core(Mcore(Cm33)) Rw peripheral.tim3.owner Declared
+3: DoorbellChannel { block: "IPCC1", chan: 0 } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+4: DoorbellChannel { block: "IPCC1", chan: 1 } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
+5: DoorbellWindow { block: "IPCC1", side: Shared } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+6: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 401408, length: 8192 })
+  Core(Ap) Rw dbg.cm33.memory Declared
+  Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
+7: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 409600, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
+8: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 2148536320, length: 8384512, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
+9: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 2157969408, length: 1048576, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
+10: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 2167373824, length: 32768, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
+11: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
+12: Clock("ck_flexgen_12") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Stated(64000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [ClockRequest { rate: 64000000, source: None, check: true, origin: ManifestPath([Key("peripheral"), Key("i2c1"), Key("clock"), Key("rate")]) }] })
+  Core(Mcore(Cm33)) Rw peripheral.i2c1.clock.rate Declared
+13: Clock("ck_ker_i2c1") Clock(ClockInfo { parent: Some(ResourceId(12)), gate: Some(Rcc { register: "I2C1CFGR", offset: 1956, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Board, rate: Stated(64000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.i2c1 Implied { by: Peripheral("I2C1") }
+14: Clock("ck_ker_tim2") Clock(ClockInfo { parent: Some(ResourceId(21)), gate: Some(Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+15: Clock("ck_ker_tim3") Clock(ClockInfo { parent: Some(ResourceId(21)), gate: Some(Rcc { register: "TIM3CFGR", offset: 1800, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.tim3 Implied { by: Peripheral("TIM3") }
+16: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+17: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, expectations: [], requests: [] })
+18: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+19: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, expectations: [], requests: [] })
+20: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
+21: Clock("timg1") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+
+functions
+Driver(Driver { name: "i2c1", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(13)) })
+Driver(Driver { name: "tim3", instance: ResourceId(2), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(15)) })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(7), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(5), data: ResourceId(3), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(5), data: ResourceId(4), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+DebugRing { core: Mcore(Cm33), memory: ResourceId(6), mtu: 64 }
+Remoteproc { core: Mcore(Cm33), regions: [ResourceId(11), ResourceId(8), ResourceId(10), ResourceId(9)] }
+TimeDriver { core: Mcore(Cm33), timer: ResourceId(1), clock: Some(ResourceId(14)) }

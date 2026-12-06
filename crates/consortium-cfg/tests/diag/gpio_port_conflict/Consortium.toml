@@ -1,0 +1,8 @@
+[profile]
+chip        = "mimx9596xvt"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[gpio]
+GPIO_IO00 = { mode = "output", owner = "cm7" }
+GPIO_IO01 = { owner = "ap" }

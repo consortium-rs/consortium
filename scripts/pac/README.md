@@ -176,6 +176,53 @@ For the PAC crates it checks that every generated block with a per-die IR file
 (`_mimx952`, `_stm32mp21`) has that die's module in `gen_blocks.BLOCKS` and is
 mounted under the shared name in `peripherals/mod.rs`.
 
+The clock annotator reads the extracted STM32MP21, STM32MP25, and i.MX93
+topology in `scripts/pac/clock_topology.json`. STM32MP23 uses the MP25 clock table.
+i.MX95 and i.MX952 get their named roots and SCMI IDs from the System Manager
+headers. LPIT1 uses the shared `BUSAON` root. To refresh it from a Linux checkout after
+header staging, run `python3 scripts/pac/clock_topology.py <linux>` and
+`vp fmt scripts/pac/clock_topology.json`. Set `CONSORTIUM_TEST_KERNEL` to the
+same checkout when running `just pac-test` to cross-check the extracted edges
+with Linux and the staged MCUX header.
+
+#### Disclaimer: `clock_topology.json`
+
+`clock_topology.json` holds facts extracted from the Linux kernel, which is licensed
+under GPL-2.0. `clock_topology.py` reads a Linux checkout supplied at regeneration time
+(`drivers/clk/stm32/clk-stm32mp21.c`, `drivers/clk/stm32/clk-stm32mp25.c`, their
+`include/dt-bindings/clock/` RCC headers, and `drivers/clk/imx/clk-imx93.c`) and
+records only:
+
+- clock node names, such as `ck_flexgen_12` and `bus_aon_root`;
+- which root feeds each kernel clock or gate;
+- the root indexes those names carry.
+
+It copies no source code, comments, or other expression from those files, and the
+repository does not bundle or vendor any Linux source.
+
+`clock_topology.py` is Consortium's own code, written for this project and licensed,
+like the rest of the repository, under Apache-2.0. It contains no Linux code: it
+matches the drivers' clock-definition macros by name and keeps only the names and
+edges listed above.
+
+This is a mechanical extraction, not a clean-room one. A clean-room process keeps
+whoever writes the result away from the source, and here the script reads the Linux
+files directly. The project relies on the narrowness of what is extracted, not on
+separation. The data describes how the
+hardware is wired, and Consortium needs it to agree with the clock trees that Linux
+and the boot firmware manage.
+
+Consortium distributes this file, and the `clock_root` records `annotate_chips.py`
+writes from it into `crates/consortium-data/database/chip/`, under the repository's
+Apache-2.0 license. It does so on the basis that these are factual descriptions of
+hardware, not copyrightable expression. This is the project's position, not legal
+advice. If you redistribute Consortium and need certainty, review it yourself. If a
+rights holder objects, open an issue: the data will be replaced with values taken
+from the vendors' reference manuals and headers.
+
+Clock names belong to the hardware vendors. Neither the Linux project, STMicroelectronics
+nor NXP endorses this data. Check it against the reference manual before relying on it.
+
 ### `check_cubemx.py`
 
 Local cross-check, never in CI (`just pac-check-cubemx`). Re-reads each STM32 family's

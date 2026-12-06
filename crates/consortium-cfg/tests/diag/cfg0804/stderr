@@ -1,0 +1,5 @@
+error[CFG0804]: invalid PLL source or parameters for 'pll7' on this chip
+  ┌─ cfg0804/Consortium.toml:6:1
+  │
+6 │ [clock.pll7]
+  │ ^^^^^^^^^^^^

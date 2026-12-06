@@ -99,7 +99,7 @@ dist/
 ├── ta/           signed TA or unsigned development ELF
 ├── www/          Cog/WPE assets
 ├── hmi/          Pocket bundle and resource pack
-├── dts/linux/    generated DTS/DTSO and compiled DTB/DTBO when available
+├── dts/linux/    consortium.dtsi, its wrapper DTS and the compiled DTB
 ├── kernel/       UIO config fragment and optional kernel bbappend
 ├── boot/         family-specific boot inputs and integration notes
 ├── systemd/      generated application unit
@@ -118,9 +118,12 @@ The Linux application sysroot is resolved in this order:
 2. `SDKTARGETSYSROOT`; then
 3. `OECORE_TARGET_SYSROOT`.
 
-Pass a kernel source checkout to `csti build --linux <DIR>`. The build reads the
-selected BSP DTS/DTSI files, their quoted includes, and `dt-bindings` from that
-checkout. Consortium does not bundle Linux device-tree sources.
+Pass a kernel source checkout to `csti build --linux <DIR>`. The build preprocesses
+the selected BSP board source with that checkout's include paths, reads it to find the
+remoteproc and mailbox nodes it edits, and builds the wrapper DTS against it. Use the
+kernel your board runs (for example OpenSTLinux or NXP `linux-imx`): mainline lacks some
+of the nodes vendor board trees have. Consortium does not bundle Linux device-tree
+sources.
 
 Cog HMI builds use `vp build` when available, then `npm run build`. Pocket builds run the
 `tools/build.ts` of the `@pocketjs/framework` npm package installed in `[hmi] source`

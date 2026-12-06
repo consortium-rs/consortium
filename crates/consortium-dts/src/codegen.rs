@@ -256,6 +256,9 @@ impl Codegen {
             Deletion::Property(name) => {
                 let _ = writeln!(self.output, "/delete-property/ {name};");
             }
+            Deletion::Child(name) => {
+                let _ = writeln!(self.output, "/delete-node/ {name};");
+            }
             Deletion::Node(reference) => {
                 let _ = writeln!(
                     self.output,

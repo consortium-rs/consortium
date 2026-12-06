@@ -1,0 +1,5 @@
+error[CFG0108]: this GPIO setting requires an AP consumer
+  ┌─ cfg0108/Consortium.toml:7:16
+  │
+7 │ PA1 = { mode = "output", owner = "ap" }
+  │                ^^^^^^^^

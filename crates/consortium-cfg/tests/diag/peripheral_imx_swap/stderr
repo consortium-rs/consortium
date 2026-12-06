@@ -1,0 +1,5 @@
+error[CFG0109]: `swap_rx_tx` is unavailable for this peripheral on this chip
+  ┌─ peripheral_imx_swap/Consortium.toml:8:14
+  │
+8 │ swap_rx_tx = true
+  │              ^^^^

@@ -1,0 +1,5 @@
+error[CFG0108]: GPIO port 'gpioa' must be declared by pad under [gpio]
+  ┌─ gpio_port_declaration/Consortium.toml:6:1
+  │
+6 │ [peripheral.gpioa]
+  │ ^^^^^^^^^^^^^^^^^^

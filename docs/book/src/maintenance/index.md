@@ -4,6 +4,8 @@ This section collects material used to maintain and evolve Consortium rather tha
 learn its public workflow.
 
 - **Engineering logs** preserve dated hardware bring-up investigations and evidence.
+- **Vendor errata** record errors in vendor datasheets, headers and BSP recipes, and
+  what Consortium uses instead.
 - **Development notes** record subsystem designs, implementation status, and proposed
   architecture.
 

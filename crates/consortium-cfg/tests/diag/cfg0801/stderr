@@ -1,0 +1,5 @@
+error[CFG0801]: clock requires exactly one of rate or expect
+  ┌─ cfg0801/Consortium.toml:8:9
+  │
+8 │ clock = { expect = 64_000_000, rate = 64_000_000 }
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

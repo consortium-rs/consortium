@@ -1,0 +1,42 @@
+ck_flexgen_08  [unknown]
+ck_flexgen_09 <- clock pll7  100000000 Hz [stated]
+  Core(Mcore(Cm33)) Rw  peripheral.uart5.clock.rate
+  Core(Mcore(Cm33)) Rw  peripheral.usart3.clock.rate
+  request 100000000 Hz  check=true  peripheral.uart5.clock.rate
+  request 100000000 Hz from clock pll7  check=false  peripheral.usart3.clock.rate
+ck_flexgen_12  64000000 Hz [stated]
+  Core(Mcore(Cm33)) Rw  peripheral.i2c1.clock.rate
+  request 64000000 Hz  check=true  peripheral.i2c1.clock.rate
+ck_ker_i2c1 <- clock ck_flexgen_12  64000000 Hz [stated]
+  gate Rcc { register: "I2C1CFGR", offset: 1956, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }
+  Core(Mcore(Cm33)) Rw  peripheral.i2c1
+ck_ker_tim2 <- clock timg1  [unknown]
+  gate Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }
+  Platform(TimeDriver) Rw  profile.time_driver
+ck_ker_uart5 <- clock ck_flexgen_09  100000000 Hz [stated]
+  gate Rcc { register: "UART5CFGR", offset: 1932, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }
+  Core(Mcore(Cm33)) Rw  peripheral.uart5
+ck_ker_usart2 <- clock ck_flexgen_08  [unknown]
+  gate Rcc { register: "USART2CFGR", offset: 1920, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }
+  Core(Mcore(Cm33)) Rw  peripheral.usart2
+  expect 79200000..=80800000 Hz  check=true  peripheral.usart2.clock.expect
+ck_ker_usart3 <- clock ck_flexgen_09  100000000 Hz [stated]
+  gate Rcc { register: "USART3CFGR", offset: 1924, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }
+  Core(Mcore(Cm33)) Rw  peripheral.usart3
+hse  32000000 Hz [fixed]
+  setting Oscillator(Some(Crystal))
+hsi  64000000 Hz [fixed]
+  accuracy 63680000..=64320000 Hz
+  setting InternalOscillator { freqsel: None }
+lse  [unknown]
+lsi  32000 Hz [fixed]
+  accuracy 28800..=33600 Hz
+  setting InternalOscillator { freqsel: None }
+msi  [unknown]
+  accuracy [unbounded]
+pll4  [unknown]
+  expect 800000000..=800000000 Hz  check=false  clock.pll4.expect
+pll7 <- clock hse  800000000 Hz [derived]
+  setting Stm32Pll { frefdiv: 1, fbdiv: 25, frac: 0, postdiv1: 1, postdiv2: 1 }
+  Core(Mcore(Cm33)) Rw  clock.pll7
+timg1  [unknown]

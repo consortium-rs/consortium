@@ -1,0 +1,11 @@
+error[CFG0809]: declared hse rate 32000000 Hz disagrees with the BSP rate 40000000 Hz
+   ┌─ cfg0809/Consortium.toml:10:8
+   │
+10 │ rate = 32_000_000
+   │        ^^^^^^^^^^
+   │
+   ┌─ cfg0809/linux/arch/arm64/boot/dts/st/test-clock-board.dtsi:2:1
+   │  
+ 2 │ ╭     clk_hse: hse {
+ 3 │ │         compatible = "fixed-clock";
+   │ ╰' BSP clock declaration

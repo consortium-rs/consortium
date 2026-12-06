@@ -1,0 +1,5 @@
+error[CFG0202]: IPC channel endpoint 'probe' names core 'cm0p', which is not visible on chip 'stm32mp235fak3'
+   ┌─ cfg0202/Consortium.toml:14:17
+   │
+14 │ party.cm0p    = { chan = 1, type = "Pong" }
+   │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^

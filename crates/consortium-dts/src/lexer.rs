@@ -73,6 +73,16 @@ pub enum TokenKind {
         allow_greedy = true
     )]
     CppDirective,
+    /// GCC/Clang preprocessor source location marker.
+    #[regex(
+        r#"#[ 	]+[0-9]+[ 	]+"([^"\\]|\\.)*"[^
+]*"#,
+        allow_greedy = true
+    )]
+    LineMarker,
+    /// Operator in a preprocessed integer expression.
+    #[regex(r"[%^~!]")]
+    Operator,
     /// `{`
     #[token("{")]
     LBrace,
@@ -167,7 +177,9 @@ pub fn lex(source: &str) -> Result<Vec<Token>, LexError> {
         let range = lexer.span();
         let span = Span::new(range.start, range.end);
         let kind = kind.map_err(|()| LexError::Unrecognized { span })?;
-        tokens.push(Token { kind, span });
+        if kind != TokenKind::LineMarker {
+            tokens.push(Token { kind, span });
+        }
     }
 
     tokens.push(Token {

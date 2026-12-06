@@ -42,6 +42,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from clock_topology import CATALOG
 from parse_stm32 import FAMILY_REPRESENTATIVES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -416,7 +417,9 @@ def lpcg_indices(header: Path) -> dict[str, int]:
 
 
 # i.MX 95/952: SM clock roots whose name is not the instance's.
-SCMI_ALIASES = {"FLEXSPI": "FLEXSPI1"}
+# LPIT1 has no dedicated root. It runs from the always-on bus clock;
+# imx-sm exposes that root as DEV_SM_CLK_BUSAON on both dies.
+SCMI_ALIASES = {"FLEXSPI": "FLEXSPI1", "LPIT1": "BUSAON"}
 
 
 def scmi_roots(header: Path) -> dict[str, int]:
@@ -476,8 +479,36 @@ def annotate_clocks(chip: dict, stem: str) -> None:
         for p in peripherals:
             root = SCMI_ALIASES.get(p["name"], p["name"]).upper()
             if root in roots:
-                p["clock"] = {"kind": "scmi", "id": roots[root]}
+                p["clock"] = {"kind": "scmi", "id": roots[root], "root": root}
         mark_shared(peripherals, lambda c: c["id"])
+        for p in peripherals:
+            clock = p.get("clock")
+            if clock and clock["root"] == "BUSAON":
+                clock["shared"] = True
+
+
+def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
+    soc = stem.split("_")[0]
+    # Linux binds MP23 RCC to the MP25 driver and uses the MP25 clock IDs.
+    topology = catalog.get("stm32mp25" if soc == "stm32mp23" else soc, {})
+    roots = topology.get("roots", {})
+    nodes = set(topology.get("nodes", []))
+    if soc in {"mimx95", "mimx952"}:
+        text = (DATA_DIR / "clock" / soc / "fsl_clock.h").read_text()
+        nodes.update(
+            name.lower()
+            for name in re.findall(r"#define\s+CLOCK_SRC_(\w+)\s+\d+U\b", text)
+            if not name.startswith("RESERVED")
+        )
+    for peripheral in chip["peripherals"]:
+        peripheral.pop("clock_root", None)
+        name = peripheral["name"].upper()
+        if name in roots:
+            peripheral["clock_root"] = roots[name]
+    if nodes:
+        chip["clock_nodes"] = sorted(nodes)
+    else:
+        chip.pop("clock_nodes", None)
 
 
 # ---------------------------------------------------------------------------
@@ -491,12 +522,14 @@ def family_of(stem: str) -> str:
 
 def main() -> None:
     failures: list[str] = []
+    catalog = json.loads(CATALOG.read_text())
     for path in sorted(CHIP_DIR.glob("*.json")):
         chip = json.loads(path.read_text())
         family = family_of(path.stem)
         unknown = annotate_irqs(chip, IRQ_TABLES[family])
         failures.extend(f"{path.stem}: unattributed interrupt {n}" for n in unknown)
         annotate_clocks(chip, path.stem)
+        clock_topology(chip, path.stem, catalog)
         path.write_text(json.dumps(chip, indent=2) + "\n")
     if failures:
         raise SystemExit(

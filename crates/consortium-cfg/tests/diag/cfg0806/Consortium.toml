@@ -1,0 +1,10 @@
+[profile]
+chip        = "stm32mp257fak3"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[lints]
+unchecked_clock = "deny"
+[peripheral.spi8]
+owner = "cm0p"
+clock = 50_000_000

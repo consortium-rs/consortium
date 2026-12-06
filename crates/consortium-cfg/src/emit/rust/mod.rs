@@ -1,0 +1,519 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+//! Emits the generated Rust module for one endpoint.
+
+use std::collections::HashMap;
+
+use consortium_cfg_common::config::VisibleCore;
+use proc_macro2::TokenStream;
+
+use crate::analysis::Analyses;
+
+pub mod address;
+pub mod debug;
+pub mod doorbell;
+pub mod interrupt;
+pub mod ipc;
+pub mod memory_x;
+pub mod peripheral;
+pub mod region;
+pub mod time;
+
+use debug::{DebugLogs, ElfLocation};
+use ipc::ShmNode;
+
+/// Generates the per-core IPC initialization module.
+///
+/// Every core gets channel markers, instance bindings, and a transport
+/// installer restricted to the transceivers it participates in.
+///
+/// The AP additionally emits `Config`, platform `Peripherals`, and a
+/// fallible synchronous `init` that opens the declared [`UioDevice`]s.
+///
+/// [`UioDevice`]: crate::analysis::UioDevice
+pub fn initialize(analyses: &Analyses, core: VisibleCore, ty_crate: &syn::Path) -> TokenStream {
+    initialize_core(analyses, &analyses.cores.debug, core, ty_crate)
+}
+
+/// Emits the AP module using the firmware ELF locations resolved by the builder.
+pub fn initialize_application(
+    analyses: &Analyses,
+    ty_crate: &syn::Path,
+    elf_paths: &HashMap<VisibleCore, ElfLocation>,
+) -> TokenStream {
+    let debug = analyses
+        .cores
+        .debug
+        .clone()
+        .with_resolved_elf_paths(elf_paths);
+    initialize_core(analyses, &debug, VisibleCore::Ap, ty_crate)
+}
+
+fn initialize_core(
+    analyses: &Analyses,
+    debug: &DebugLogs,
+    core: VisibleCore,
+    ty_crate: &syn::Path,
+) -> TokenStream {
+    use quote::{format_ident, quote};
+
+    let uio_ident = format_ident!("uio");
+
+    // A core only constructs the transceivers it participates in.
+    let participating: Vec<_> = analyses
+        .cores
+        .ipc
+        .transceivers()
+        .iter()
+        .filter(|t| t.channel_primary.0 == core || t.channel_secondary.0 == core)
+        .cloned()
+        .collect();
+    // Peripheral singletons only exist for cores with a bundled chip map;
+    // the doorbell falls back to its mapped-base constructor elsewhere.
+    let available = analyses
+        .cores
+        .core_peripherals
+        .get(&core)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let endpoints = crate::emit::rust::ipc::initialize_instances(
+        &ShmNode::new(participating.clone()),
+        core,
+        &uio_ident,
+        ty_crate,
+        &analyses.cores.peripherals.hal_crate,
+        available,
+    );
+
+    match core {
+        // The AP falls through to its UIO/`init` bring-up below.
+        VisibleCore::Ap => {}
+        // Cortex-M controllers additionally get an `init` entry point that
+        // programs the MPU and NVIC before constructing the endpoints.
+        VisibleCore::Mcore(_) => {
+            let doorbells =
+                ShmNode::new(participating.clone()).doorbell_singletons(core, available);
+            return controller_init(analyses, debug, core, endpoints, doorbells);
+        }
+        // Other controller families (Cortex-R, RISC-V) have no Cortex-M
+        // MPU/NVIC weave yet; emit just the endpoint module.
+        _ => return endpoints,
+    }
+
+    // `UioDevice::open_named(name, base, enable_irq)` for each declared
+    // device, in `analyses.linux.uio.devices` order — the order the generated `uio[i]` indices
+    // refer to. The kernel's `uioN` numbering is probe order and differs
+    // between device trees, so each device is looked up by the
+    // `linux,uio-name` its DTS node carries, with its first window's
+    // physical base as the fallback key. Opened handles are Arc-owned by
+    // platform resources and cloned into each transport that uses one of
+    // their mappings.
+    let opens = analyses.linux.uio.devices.iter().map(|(name, device)| {
+        let enable_irq = device.irq.is_some();
+        let base = u64::from(device.mmap.first().map_or(0, |(base, _)| *base));
+        quote! {
+            ::std::sync::Arc::new(
+                ::consortium_runtime_app::uio::UioDevice::open_named(
+                    #name,
+                    #base,
+                    #enable_irq && config.uio_irqs,
+                )?
+            )
+        }
+    });
+    // Literal device count for the generated `init` trace line.
+    let uio_count = analyses.linux.uio.devices.len();
+
+    // The AP host console for the coprocessor debug rings, if any. Its field
+    // is declared *before* `uio` so its threads/handles drop (and stop
+    // touching the mappings) before the `UioDevice`s unmap them.
+    let host = debug.initialize_host(&uio_ident);
+    let (dbg_field, dbg_field_name, dbg_init, dbg_error_arm) = match &host {
+        Some(host) => {
+            let field = &host.field;
+            let name = &host.field_name;
+            let init = &host.init;
+            (
+                quote! { #field, },
+                quote! { #name, },
+                quote! { #init },
+                quote! {
+                    Dbg(::consortium_runtime_app::dbg_console::DbgConsoleError),
+                },
+            )
+        }
+        None => (quote! {}, quote! {}, quote! {}, quote! {}),
+    };
+    let dbg_from = if host.is_some() {
+        quote! {
+            impl ::core::convert::From<::consortium_runtime_app::dbg_console::DbgConsoleError>
+                for ConsortiumInitError
+            {
+                fn from(e: ::consortium_runtime_app::dbg_console::DbgConsoleError) -> Self {
+                    ConsortiumInitError::Dbg(e)
+                }
+            }
+        }
+    } else {
+        quote! {}
+    };
+
+    quote! {
+        #endpoints
+
+        /// Aggregate bring-up error for [`init`].
+        ///
+        /// The variant payloads are surfaced through `Debug` in the
+        /// consuming binary (a downstream crate this module is `include!`d
+        /// into), which dead-code analysis cannot see, so allow the
+        /// otherwise-"never read" fields.
+        #[derive(Debug)]
+        #[allow(dead_code)]
+        enum ConsortiumInitError {
+            /// Opening or mapping a UIO device failed.
+            Uio(::consortium_runtime_app::uio::UioDeviceError),
+            #dbg_error_arm
+        }
+
+        impl ::core::convert::From<::consortium_runtime_app::uio::UioDeviceError>
+            for ConsortiumInitError
+        {
+            fn from(e: ::consortium_runtime_app::uio::UioDeviceError) -> Self {
+                ConsortiumInitError::Uio(e)
+            }
+        }
+
+        #dbg_from
+
+        /// Runtime bring-up policy. Every enabled manifest step defaults on.
+        #[non_exhaustive]
+        pub struct Config {
+            pub tracing: bool,
+            pub uio_irqs: bool,
+            pub dbg_console: bool,
+        }
+
+        impl ::core::default::Default for Config {
+            fn default() -> Self {
+                Self { tracing: true, uio_irqs: true, dbg_console: true }
+            }
+        }
+
+        /// Platform resources owned by the application endpoint.
+        ///
+        /// This type deliberately has no `Drop` implementation so fields can
+        /// be moved independently. The debug field is declared first so it
+        /// stops touching mappings before the UIO devices unmap.
+        pub struct Peripherals {
+            #dbg_field
+            pub #uio_ident: ::std::vec::Vec<
+                ::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>
+            >,
+        }
+
+        fn init(
+            config: Config,
+        ) -> ::core::result::Result<(Peripherals, Channels), ConsortiumInitError> {
+            if config.tracing {
+                ::consortium_runtime_app::init_tracing();
+            }
+            ::consortium_runtime_app::log::trace!(
+                "consortium init: opening {} uio device(s)", #uio_count
+            );
+            let #uio_ident = ::std::vec![ #(#opens),* ];
+            ::consortium_runtime_app::log::trace!(
+                "consortium init: installing ipc endpoints"
+            );
+            __consortium_install_channels(&#uio_ident)?;
+            let channels = Channels::take();
+            #dbg_init
+            ::consortium_runtime_app::log::trace!("consortium init: resources ready");
+            ::core::result::Result::Ok((
+                Peripherals { #dbg_field_name #uio_ident },
+                channels,
+            ))
+        }
+
+        /// Error union suitable for `#[consortium_runtime_app::main]`.
+        ///
+        /// `MainOutcome` reports the payload through derived `Debug`, which
+        /// dead-code analysis intentionally does not count as a field read.
+        #[derive(Debug)]
+        #[allow(dead_code)]
+        enum ConsortiumError {
+            Init(ConsortiumInitError),
+            Connect(::consortium_ipc_transport_memory::ConnectError),
+        }
+
+        impl ::core::convert::From<ConsortiumInitError> for ConsortiumError {
+            fn from(e: ConsortiumInitError) -> Self { Self::Init(e) }
+        }
+
+        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+            for ConsortiumError
+        {
+            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+                Self::Connect(e)
+            }
+        }
+    }
+}
+
+/// Wraps a Cortex-M endpoint module with its Embassy-shaped resource types
+/// and synchronous `init`.
+///
+/// The generated `init`:
+///
+/// - resets the CDBG ring via `ConsortiumLogger::init(base, len)` when a
+///   `[dbg.<core>]` logger is present, so the first `defmt` frame lands in a
+///   fresh descriptor;
+/// - programs one Normal, shareable, non-cacheable MPU carveout per
+///   distinct uncached shared IPC region (cacheable windows retain the
+///   default write-back attributes and use explicit maintenance), for the
+///   Cortex-M families that ship a [`consortium_runtime_mcu::mpu`] helper
+///   (ARMv7-M/ARMv8-M). ARMv6-M (`cm0p`) has no data cache and no helper, so
+///   it gets NVIC setup only;
+/// - invalidates and enables the Cortex-M7 data cache when at least one IPC
+///   window uses `config.cache = true`;
+/// - unmasks every doorbell NVIC line visible to this core (via
+///   [`BellA::nvic_enable`](crate::analysis::vector_table::BellA::nvic_enable));
+/// - brings up the sealed Embassy time driver (its timer vector and
+///   `defmt::timestamp!` are emitted alongside) when a timer is reserved for
+///   this core; and
+/// - installs each unsplit IPC transport behind its channel instance; and
+/// - returns the peripheral and channel singleton allowlists.
+///
+/// The platform resource surface is gated to `target_arch = "arm"` so host
+/// trybuild can compile the portable instance declarations.
+fn controller_init(
+    analyses: &Analyses,
+    debug: &DebugLogs,
+    core: VisibleCore,
+    endpoints: proc_macro2::TokenStream,
+    doorbell_arguments: Vec<syn::Ident>,
+) -> proc_macro2::TokenStream {
+    use quote::quote;
+
+    let setup = analyses.cores.controllers.get(&core);
+    let uncached = setup.map_or(&[][..], |setup| setup.uncached.as_slice());
+    let mpu_stmts: Vec<_> = uncached
+        .iter()
+        .enumerate()
+        .map(|(region, &(base, size))| {
+            let region = region as u8;
+            quote! {
+                /// SAFETY: `init` holds exclusive privileged MPU access during
+                /// bring-up; `base`/`size` are this core's validated shared
+                /// region from the Consortium hardware layout.
+                unsafe {
+                    ::consortium_runtime_mcu::mpu::disable_cache(
+                        &mut __core.MPU,
+                        #region,
+                        #base,
+                        #size,
+                    );
+                    ::consortium_runtime_mcu::log::trace!(
+                        "consortium controller init: MPU carveout {} base={:#010x} size={:#010x}",
+                        #region, #base, #size
+                    );
+                }
+            }
+        })
+        .collect();
+    let enables_dcache = setup.is_some_and(|setup| setup.enable_dcache);
+    let enable_dcache = if enables_dcache {
+        quote! {
+            // `enable_dcache` is idempotent and invalidates all cache lines
+            // before setting SCB.CCR.DC, so a reset-started CM7 cannot retain
+            // stale data while switching to cached shared-window access.
+            __core.SCB.enable_dcache(&mut __core.CPUID);
+            ::consortium_runtime_mcu::log::trace!(
+                "consortium controller init: Cortex-M7 data cache enabled"
+            );
+        }
+    } else {
+        quote! {}
+    };
+
+    // MPU carveouts need `MPU`; D-cache bring-up needs `SCB` and `CPUID`.
+    // NVIC unmasking is a free function, so a core needing neither skips the
+    // steal entirely.
+    let steal = if mpu_stmts.is_empty() && !enables_dcache {
+        quote! {}
+    } else {
+        quote! {
+            /// SAFETY: `init` runs once during controller bring-up, in
+            /// privileged mode, before any other code touches the MPU or
+            /// cache-control peripherals.
+            let mut __core = unsafe { ::cortex_m::Peripherals::steal() };
+        }
+    };
+
+    // The doorbell NVIC priority/unpend/enable statements for this core.
+    let nvic = analyses
+        .vectors
+        .doorbells
+        .nvic_enable(&core, &analyses.cores.peripherals.hal_crate);
+
+    // Peripheral singleton allowlist and interrupt bindings.
+    let peripherals = analyses.cores.peripherals.initialize(core);
+    let peripheral_bindings = analyses.cores.peripherals.bindings(core);
+    let peripheral_arguments = analyses.cores.peripherals.arguments(core);
+    let has_peripherals = !peripheral_arguments.is_empty();
+    let peripheral_nvic = analyses.cores.peripherals.nvic(core);
+    let peripheral_value = if has_peripherals {
+        quote! { Peripherals { #(#peripheral_arguments: __p.#peripheral_arguments),* } }
+    } else {
+        quote! { Peripherals {} }
+    };
+
+    // A `[dbg.<core>]` logger means `defmt` is linked: reset the CDBG ring
+    // first thing (before any trace) and emit a `defmt::timestamp!` source.
+    let dbg_ring = debug.ring(core);
+    let dbg_present = dbg_ring.is_some();
+    // Reset the CDBG ring on every boot so a warm reset does not leave a
+    // stale, valid-looking descriptor behind. Must run before the first
+    // `defmt` frame below.
+    let logger_init = dbg_ring
+        .map(|ring| ring.initialize_controller())
+        .unwrap_or_default();
+
+    // Sealed Embassy time driver: `bringup` statement (into `init`), the
+    // timer vector, and the `defmt::timestamp!` source.
+    let time = crate::emit::rust::time::time_driver_codegen(
+        &analyses.cores.peripherals.hal_crate,
+        analyses.cores.time_drivers.get(&core).map(String::as_str),
+        dbg_present,
+    );
+    let crate::emit::rust::time::TimeDriverCodegen {
+        timestamp,
+        isr: time_isr,
+        bringup: time_bringup,
+    } = time;
+
+    // The chip HAL's singletons are taken once and then moved out field by
+    // field: to the doorbells, the time driver, and `peripherals()`. Cores
+    // that need none of them skip the call, so `init` stays free of an
+    // unused binding (and of the HAL's once-only panic).
+    let hal: syn::Path = syn::parse_str(&analyses.cores.peripherals.hal_crate)
+        .expect("hal_crate must be a valid path");
+    let hal_peripherals =
+        if has_peripherals || !doorbell_arguments.is_empty() || !time_bringup.is_empty() {
+            quote! {
+                ::consortium_runtime_mcu::log::trace!("before chip init");
+                let __p = #hal::init();
+                ::consortium_runtime_mcu::log::trace!("after chip init");
+            }
+        } else {
+            quote! {}
+        };
+
+    // Every vector this core owns goes in one module. cortex-m-rt's
+    // `#[interrupt]` expands to a `interrupt::<NAME>;` existence check, so
+    // the attribute needs an `interrupt` path in scope — importing it here
+    // rather than at the include site keeps the generated file from
+    // depending on (or colliding with) the firmware crate's own `use`.
+    // Vectors are bare-metal only: the host trybuild harness never links the
+    // chip `rt` vector table, matching the `init` gate.
+    let mut vectors = analyses
+        .vectors
+        .doorbells
+        .vectors(&core, &analyses.cores.peripherals.hal_crate);
+    if !time_isr.is_empty() {
+        vectors.insert(0, time_isr);
+    }
+    let vectors = if vectors.is_empty() {
+        quote! {}
+    } else {
+        quote! {
+            /// Interrupt vectors for this endpoint's generated bring-up.
+            #[cfg(target_arch = "arm")]
+            mod __consortium_vectors {
+                use #hal::interrupt;
+
+                #(#vectors)*
+            }
+        }
+    };
+
+    quote! {
+        #endpoints
+
+        #timestamp
+        #vectors
+        #peripheral_bindings
+
+        /// Runtime bring-up policy. Enabled manifest steps default on.
+        #[cfg(target_arch = "arm")]
+        #[non_exhaustive]
+        pub struct Config {
+            pub logger: bool,
+            pub mpu: bool,
+            pub nvic: bool,
+            pub time_driver: bool,
+        }
+
+        #[cfg(target_arch = "arm")]
+        impl ::core::default::Default for Config {
+            fn default() -> Self {
+                Self { logger: true, mpu: true, nvic: true, time_driver: true }
+            }
+        }
+
+        /// Brings up synchronous platform resources and installs each
+        /// unconnected IPC transport into its generated endpoint state.
+        #[cfg(target_arch = "arm")]
+        fn init(config: Config) -> (Peripherals, Channels) {
+            if config.logger { #logger_init }
+            ::consortium_runtime_mcu::log::trace!("consortium controller init: mpu/nvic bring-up");
+            #steal
+            if config.mpu { #(#mpu_stmts)* }
+            #enable_dcache
+            if config.nvic {
+                #nvic
+                #peripheral_nvic
+            }
+            #hal_peripherals
+            if config.time_driver { #time_bringup }
+            __consortium_install_channels(#(__p.#doorbell_arguments),*);
+            let channels = Channels::take();
+            let peripherals = #peripheral_value;
+            ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
+            (peripherals, channels)
+        }
+
+        /// Error union suitable for `#[consortium_runtime_mcu::main]`.
+        #[cfg(target_arch = "arm")]
+        #[cfg_attr(target_os = "none", derive(Debug, defmt::Format))]
+        #[cfg_attr(not(target_os = "none"), derive(Debug))]
+        #[allow(dead_code)]
+        enum ConsortiumError {
+            Connect(::consortium_ipc_transport_memory::ConnectError),
+        }
+
+        #[cfg(target_arch = "arm")]
+        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+            for ConsortiumError
+        {
+            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+                Self::Connect(e)
+            }
+        }
+
+        #peripherals
+    }
+}

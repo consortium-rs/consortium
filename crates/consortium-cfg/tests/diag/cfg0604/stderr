@@ -1,0 +1,5 @@
+error[CFG0604]: [remoteproc.cm33] is invalid: linker memory region 'FLASH' has zero length
+  ┌─ cfg0604/Consortium.toml:9:13
+  │
+9 │ [remoteproc.cm33.flash]
+  │             ^^^^

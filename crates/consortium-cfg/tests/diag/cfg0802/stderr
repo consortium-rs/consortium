@@ -1,0 +1,5 @@
+error[CFG0802]: clock node or source 'unknown_pll' is unavailable on this chip
+  ┌─ cfg0802/Consortium.toml:8:39
+  │
+8 │ clock = { rate = 64_000_000, source = "unknown_pll" }
+  │                                       ^^^^^^^^^^^^^

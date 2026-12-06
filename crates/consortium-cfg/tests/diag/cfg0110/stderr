@@ -1,0 +1,5 @@
+error[CFG0110]: SPI mode must be in 0..=3
+  ┌─ cfg0110/Consortium.toml:9:8
+  │
+9 │ mode = 7
+  │        ^

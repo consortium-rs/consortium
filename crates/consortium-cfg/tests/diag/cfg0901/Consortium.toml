@@ -1,0 +1,8 @@
+[profile]
+chip        = "stm32mp257fak3"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+time_driver = "tim5"
+
+[endpoints]
+cm33 = "./mcu"

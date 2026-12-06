@@ -24,60 +24,12 @@
 //! device-tree nodes that make it so. Firmware and application authors never write
 //! the address arithmetic, the UIO ids, or the doorbell wiring by hand.
 //!
-//! # Pipeline
+//! The [pipeline] parses and resolves the manifest, applies implicit target claims,
+//! and freezes the resource graph. [analysis] computes shared hardware facts such
+//! as memory layouts and UIO indices. [emit] uses those facts to produce Rust and
+//! Linux device-tree source.
 //!
-//! ```text
-//! Consortium.toml
-//!   └─ session   parse + resolve the chip database + validate       → Session
-//!        └─ bridge    lower into the components IR                  → ShmNode, BellA, …
-//!             └─ components   each IR node generates its own output
-//!                  ├─ Rust tokens ─ render ─→ src/consortium.gen.rs
-//!                  ├─ DTS nodes   ────────→ merged tree or .dtso
-//!                  └─ Kconfig / boot / systemd fragments
-//! ```
-//!
-//! | Stage           | Module         | Produces                                    |
-//! | --------------- | -------------- | ------------------------------------------- |
-//! | Parse, validate | [`session`]    | [`Session`] — manifest bound to its chip database |
-//! | Lower           | [`bridge`]     | The [`components`] IR, with addresses and UIO ids resolved |
-//! | Generate        | [`components`] | Rust tokens, DTS nodes, UIO/Kconfig fragments  |
-//! | Format          | [`render()`](render())   | Formatted Rust source                         |
-//!
-//! [`consortium-builder`] drives this and adds compilation, staging, and packaging.
-//!
-//! [`consortium-builder`]: https://docs.rs/consortium-builder
-//!
-//! # What validation catches
-//!
-//! [`Session::from_toml`] resolves `[profile] chip` through the embedded databases
-//! in `consortium-data` and then rejects manifests that ask for things the chip
-//! cannot do — the errors in [`CfgError`] are the interesting part of this crate's
-//! contract:
-//!
-//! - a doorbell the chip does not have, or a doorbell channel out of its range;
-//! - a channel whose party is not a visible core, or has no declared endpoint;
-//! - two channels claiming the same doorbell channel;
-//! - memory regions out of bounds, overlapping, or misaligned for the MPU;
-//! - debug regions that collide with IPC regions;
-//! - a peripheral owned by a core that cannot reach it — checked against the
-//!   per-core chip map, so the filter is the peripherals that core's CMSIS view
-//!   actually contains;
-//! - `[peripheral.*]` with `secure = true`, since the chip HAL's singletons carry
-//!   only the non-secure alias.
-//!
-//! Catching these at manifest-parse time is the point: each would otherwise be a
-//! silent bus error or a link that never wakes.
-//!
-//! # Where the fixed decisions live
-//!
-//! [`bridge`] pins the AP-side address layout so the firmware, NVIC, and Linux DTS
-//! outputs cannot disagree:
-//!
-//! - every device — the aggregate IPC shared-memory device, one per distinct
-//!   doorbell, and the aggregate debug-ring device — gets its `uioN` id by
-//!   ascending mapped base, so ids follow the memory map the kernel enumerates;
-//! - within the IPC device a region's `mmap_id` is its index in channel-declaration
-//!   order, and a doorbell always exposes its register window as `mmap_id` 0.
+//! The builder drives the backends and handles compilation, staging, and packaging.
 //!
 //! # Generated code
 //!
@@ -90,20 +42,21 @@
 //! Because a generated crate cannot be `cargo check`ed before the pipeline has run,
 //! the melt-pot endpoint crates are excluded from the workspace.
 //!
-//! # Adding to the schema
-//!
-//! Work outward, because each step's tests depend on the previous: schema types in
-//! `consortium-cfg-common` → validation in [`session`] → lowering in [`bridge`] →
-//! codegen in [`components`]. Then update the snapshot tests under `tests/`.
-//!
-//! `Consortium.example.*.toml` and [`session`]'s own tests are the best references
-//! for current syntax — older melt-pot manifests drift.
+//! The schema lives in `consortium-cfg-common`. Resolver, analysis, and
+//! output snapshots under `tests/` cover the existing manifest formats.
 
-pub mod bridge;
-pub mod components;
+pub mod analysis;
+pub mod diag;
+pub mod emit;
 pub mod error;
+mod freeze;
+pub mod ir;
+mod legalize;
+pub mod pipeline;
 pub mod render;
-pub mod session;
+mod resolve;
+pub mod source;
+pub mod target;
 
 pub use render::render;
 
@@ -114,4 +67,4 @@ pub use consortium_data::{chipmap, database, signal};
 
 pub use consortium_cfg_common::config;
 pub use error::CfgError;
-pub use session::Session;
+pub use pipeline::{Frozen, Legalized, Parsed, Resolved, compile, compile_with_diagnostics, parse};

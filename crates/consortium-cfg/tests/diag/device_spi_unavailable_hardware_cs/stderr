@@ -1,0 +1,5 @@
+error[CFG0110]: this controller has no such hardware chip select
+  ┌─ device_spi_unavailable_hardware_cs/Consortium.toml:9:6
+  │
+9 │ cs = { hw = 7 }
+  │      ^^^^^^^^^^

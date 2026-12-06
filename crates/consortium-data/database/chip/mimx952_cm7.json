@@ -1621,6 +1621,7 @@
       "clock": {
         "kind": "scmi",
         "id": 41,
+        "root": "ADC",
         "shared": false
       }
     },
@@ -1753,6 +1754,7 @@
       "clock": {
         "kind": "scmi",
         "id": 165,
+        "root": "ASRC1",
         "shared": false
       }
     },
@@ -1769,6 +1771,7 @@
       "clock": {
         "kind": "scmi",
         "id": 166,
+        "root": "ASRC2",
         "shared": false
       }
     },
@@ -1998,6 +2001,7 @@
       "clock": {
         "kind": "scmi",
         "id": 44,
+        "root": "CAN1",
         "shared": false
       }
     },
@@ -2018,6 +2022,7 @@
       "clock": {
         "kind": "scmi",
         "id": 120,
+        "root": "CAN2",
         "shared": false
       }
     },
@@ -2038,6 +2043,7 @@
       "clock": {
         "kind": "scmi",
         "id": 121,
+        "root": "CAN3",
         "shared": false
       }
     },
@@ -3981,6 +3987,7 @@
       "clock": {
         "kind": "scmi",
         "id": 124,
+        "root": "FLEXIO1",
         "shared": false
       }
     },
@@ -3997,6 +4004,7 @@
       "clock": {
         "kind": "scmi",
         "id": 125,
+        "root": "FLEXIO2",
         "shared": false
       }
     },
@@ -4308,6 +4316,7 @@
       "clock": {
         "kind": "scmi",
         "id": 47,
+        "root": "LPI2C1",
         "shared": false
       }
     },
@@ -4324,6 +4333,7 @@
       "clock": {
         "kind": "scmi",
         "id": 48,
+        "root": "LPI2C2",
         "shared": false
       }
     },
@@ -4340,6 +4350,7 @@
       "clock": {
         "kind": "scmi",
         "id": 129,
+        "root": "LPI2C3",
         "shared": false
       }
     },
@@ -4356,6 +4367,7 @@
       "clock": {
         "kind": "scmi",
         "id": 130,
+        "root": "LPI2C4",
         "shared": false
       }
     },
@@ -4372,6 +4384,7 @@
       "clock": {
         "kind": "scmi",
         "id": 131,
+        "root": "LPI2C5",
         "shared": false
       }
     },
@@ -4388,6 +4401,7 @@
       "clock": {
         "kind": "scmi",
         "id": 132,
+        "root": "LPI2C6",
         "shared": false
       }
     },
@@ -4404,6 +4418,7 @@
       "clock": {
         "kind": "scmi",
         "id": 133,
+        "root": "LPI2C7",
         "shared": false
       }
     },
@@ -4420,6 +4435,7 @@
       "clock": {
         "kind": "scmi",
         "id": 134,
+        "root": "LPI2C8",
         "shared": false
       }
     },
@@ -4432,7 +4448,13 @@
           "signal": null,
           "name": "LPIT1"
         }
-      ]
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 43,
+        "root": "BUSAON",
+        "shared": true
+      }
     },
     {
       "name": "LPIT2",
@@ -4458,6 +4480,7 @@
       "clock": {
         "kind": "scmi",
         "id": 49,
+        "root": "LPSPI1",
         "shared": false
       }
     },
@@ -4474,6 +4497,7 @@
       "clock": {
         "kind": "scmi",
         "id": 50,
+        "root": "LPSPI2",
         "shared": false
       }
     },
@@ -4490,6 +4514,7 @@
       "clock": {
         "kind": "scmi",
         "id": 135,
+        "root": "LPSPI3",
         "shared": false
       }
     },
@@ -4506,6 +4531,7 @@
       "clock": {
         "kind": "scmi",
         "id": 136,
+        "root": "LPSPI4",
         "shared": false
       }
     },
@@ -4522,6 +4548,7 @@
       "clock": {
         "kind": "scmi",
         "id": 137,
+        "root": "LPSPI5",
         "shared": false
       }
     },
@@ -4538,6 +4565,7 @@
       "clock": {
         "kind": "scmi",
         "id": 138,
+        "root": "LPSPI6",
         "shared": false
       }
     },
@@ -4554,6 +4582,7 @@
       "clock": {
         "kind": "scmi",
         "id": 139,
+        "root": "LPSPI7",
         "shared": false
       }
     },
@@ -4570,6 +4599,7 @@
       "clock": {
         "kind": "scmi",
         "id": 140,
+        "root": "LPSPI8",
         "shared": false
       }
     },
@@ -4597,6 +4627,7 @@
       "clock": {
         "kind": "scmi",
         "id": 51,
+        "root": "LPTMR1",
         "shared": false
       }
     },
@@ -4613,6 +4644,7 @@
       "clock": {
         "kind": "scmi",
         "id": 141,
+        "root": "LPTMR2",
         "shared": false
       }
     },
@@ -4629,6 +4661,7 @@
       "clock": {
         "kind": "scmi",
         "id": 52,
+        "root": "LPUART1",
         "shared": false
       }
     },
@@ -4645,6 +4678,7 @@
       "clock": {
         "kind": "scmi",
         "id": 53,
+        "root": "LPUART2",
         "shared": false
       }
     },
@@ -4661,6 +4695,7 @@
       "clock": {
         "kind": "scmi",
         "id": 142,
+        "root": "LPUART3",
         "shared": false
       }
     },
@@ -4677,6 +4712,7 @@
       "clock": {
         "kind": "scmi",
         "id": 143,
+        "root": "LPUART4",
         "shared": false
       }
     },
@@ -4693,6 +4729,7 @@
       "clock": {
         "kind": "scmi",
         "id": 144,
+        "root": "LPUART5",
         "shared": false
       }
     },
@@ -4709,6 +4746,7 @@
       "clock": {
         "kind": "scmi",
         "id": 145,
+        "root": "LPUART6",
         "shared": false
       }
     },
@@ -4725,6 +4763,7 @@
       "clock": {
         "kind": "scmi",
         "id": 146,
+        "root": "LPUART7",
         "shared": false
       }
     },
@@ -4741,6 +4780,7 @@
       "clock": {
         "kind": "scmi",
         "id": 147,
+        "root": "LPUART8",
         "shared": false
       }
     },
@@ -5117,6 +5157,7 @@
       "clock": {
         "kind": "scmi",
         "id": 57,
+        "root": "PDM",
         "shared": false
       }
     },
@@ -5133,6 +5174,7 @@
       "clock": {
         "kind": "scmi",
         "id": 58,
+        "root": "SAI1",
         "shared": false
       }
     },
@@ -5149,6 +5191,7 @@
       "clock": {
         "kind": "scmi",
         "id": 105,
+        "root": "SAI2",
         "shared": false
       }
     },
@@ -5165,6 +5208,7 @@
       "clock": {
         "kind": "scmi",
         "id": 148,
+        "root": "SAI3",
         "shared": false
       }
     },
@@ -5181,6 +5225,7 @@
       "clock": {
         "kind": "scmi",
         "id": 149,
+        "root": "SAI4",
         "shared": false
       }
     },
@@ -5197,6 +5242,7 @@
       "clock": {
         "kind": "scmi",
         "id": 150,
+        "root": "SAI5",
         "shared": false
       }
     },
@@ -5318,6 +5364,7 @@
       "clock": {
         "kind": "scmi",
         "id": 60,
+        "root": "TPM2",
         "shared": false
       }
     },
@@ -5345,6 +5392,7 @@
       "clock": {
         "kind": "scmi",
         "id": 153,
+        "root": "TPM4",
         "shared": false
       }
     },
@@ -5361,6 +5409,7 @@
       "clock": {
         "kind": "scmi",
         "id": 154,
+        "root": "TPM5",
         "shared": false
       }
     },
@@ -5377,6 +5426,7 @@
       "clock": {
         "kind": "scmi",
         "id": 155,
+        "root": "TPM6",
         "shared": false
       }
     },
@@ -5719,6 +5769,7 @@
       "clock": {
         "kind": "scmi",
         "id": 126,
+        "root": "XSPI1",
         "shared": false
       }
     },
@@ -5735,6 +5786,7 @@
       "clock": {
         "kind": "scmi",
         "id": 158,
+        "root": "USDHC1",
         "shared": false
       }
     },
@@ -5751,6 +5803,7 @@
       "clock": {
         "kind": "scmi",
         "id": 159,
+        "root": "USDHC2",
         "shared": false
       }
     },
@@ -5767,8 +5820,51 @@
       "clock": {
         "kind": "scmi",
         "id": 160,
+        "root": "USDHC3",
         "shared": false
       }
     }
+  ],
+  "clock_nodes": [
+    "armpll_pfd0",
+    "armpll_pfd0_ungated",
+    "armpll_pfd1",
+    "armpll_pfd1_ungated",
+    "armpll_pfd2",
+    "armpll_pfd2_ungated",
+    "armpll_pfd3",
+    "armpll_pfd3_ungated",
+    "armpll_vco",
+    "audiopll1",
+    "audiopll1_vco",
+    "audiopll2",
+    "audiopll2_vco",
+    "drampll",
+    "drampll_vco",
+    "ext",
+    "ext1",
+    "ext2",
+    "fro",
+    "hsiopll",
+    "hsiopll_vco",
+    "ldbpll",
+    "ldbpll_vco",
+    "osc24m",
+    "osc32k",
+    "syspll1_pfd0",
+    "syspll1_pfd0_div2",
+    "syspll1_pfd0_ungated",
+    "syspll1_pfd1",
+    "syspll1_pfd1_div2",
+    "syspll1_pfd1_ungated",
+    "syspll1_pfd2",
+    "syspll1_pfd2_div2",
+    "syspll1_pfd2_ungated",
+    "syspll1_pfd3",
+    "syspll1_pfd3_div2",
+    "syspll1_pfd3_ungated",
+    "syspll1_vco",
+    "videopll1",
+    "videopll1_vco"
   ]
 }

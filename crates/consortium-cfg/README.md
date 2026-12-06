@@ -14,30 +14,25 @@ UIO ids, or the doorbell wiring by hand.
 
 ```text
 Consortium.toml
-  └─ session   parse + resolve the chip database + validate       → Session
-       └─ bridge    lower into the components IR                  → ShmNode, BellA, …
-            └─ components   each IR node generates its own output
-                 ├─ Rust tokens ─ render ─→ src/consortium.gen.rs
-                 ├─ DTS nodes   ────────→ merged tree or .dtso
-                 └─ Kconfig / boot / systemd fragments
+  → parse → resolve → legalize → freeze
+  → shared analyses
+  ├─ emit::rust  → consortium.gen.rs and memory.x
+  └─ emit::linux → consortium.dtsi and its wrapper DTS
 ```
 
-| Stage           | Module       | Produces                                            |
-| --------------- | ------------ | --------------------------------------------------- |
-| Parse, validate | `session`    | `Session` — manifest bound to its chip database     |
-| Lower           | `bridge`     | The `components` IR, addresses and UIO ids resolved |
-| Generate        | `components` | Rust tokens, DTS nodes, UIO/Kconfig fragments       |
-| Format          | `render`     | Formatted Rust source                               |
+`compile_with_diagnostics` returns a `Frozen` configuration or source-labeled
+diagnostics. `Frozen::analyses` computes the UIO and firmware memory layouts,
+controller setup, and interrupt routing once for the emitters and builder.
 
 Schema types come from [`consortium-cfg-common`](../consortium-cfg-common); chip
 databases, per-core chip maps, and vendor device trees come from
 [`consortium-data`](../consortium-data) (re-exported here as `database`, `chipmap`,
-`dts` for historical paths). [`consortium-builder`](../consortium-builder) drives this
+`signal` for historical paths). [`consortium-builder`](../consortium-builder) drives this
 and adds compilation, staging, and packaging.
 
 ## What validation catches
 
-`Session::from_toml` resolves `[profile] chip` through the embedded databases and then
+`compile_with_diagnostics` resolves `[profile] chip` through the embedded databases and then
 rejects manifests asking for things the chip cannot do. The `CfgError` variants are
 the interesting part of this crate's contract:
 
@@ -56,8 +51,8 @@ as a silent bus error or a link that never wakes, on hardware, at 3am.
 
 ## Where the fixed decisions live
 
-`bridge` pins the AP-side address layout so the firmware, NVIC, and Linux DTS outputs
-cannot disagree:
+The UIO analysis fixes the AP-side address layout for the firmware, NVIC, and
+Linux DTS outputs.
 
 - **every device gets its `uioN` id by ascending mapped base** — the aggregate IPC
   shared-memory device, one device per distinct doorbell, and the aggregate debug-ring
@@ -68,26 +63,12 @@ cannot disagree:
 These are conventions rather than discoveries, which is why they are written down in
 one place: three separate outputs have to agree on them.
 
-## The components IR
+## Emitters
 
-Codegen is deliberately **not** centralised. Each IR type emits its own output
-(`ShmNode::initialize`, `BellA::nvic_enable`, `ToUio::to_uio`), so a new component adds
-a module rather than a branch in a shared emitter.
-
-| Module          | Emits                                                                      |
-| --------------- | -------------------------------------------------------------------------- |
-| `ipc_shm`       | Channel markers, instance metadata, and endpoint transport installation.   |
-| `bella`         | Type-A doorbell interrupt enablement.                                      |
-| `peripheral`    | The singleton allowlist, manifest constants, IRQ handlers, and NVIC setup. |
-| `time`          | The sealed Embassy time-driver vector and `defmt::timestamp!`.             |
-| `dbg`           | Ring layout, AP console resources, and the builder's environment values.   |
-| `uio`           | `generic-uio` DTS nodes and their `reserved-memory` carveouts.             |
-| `memory_to_uio` | Groups shared-memory regions onto one UIO device.                          |
-| `dts_render`    | The Linux device tree, merged onto a vendor base or as an overlay.         |
-| `address`       | AP `(uio_id, mmap_id)` vs a controller's physical base.                    |
-| `region`        | One shared-memory window's construction expression.                        |
-
-Two conventions to know before adding a component:
+`emit::rust` consumes the controller setup, vectors, and UIO layout to generate
+bring-up code. Its linker-script renderer consumes the remoteproc memory
+contract shared with the ELF validator. `emit::linux` consumes the UIO layout and
+the same memory contract to generate the DTS.
 
 - **Emitted `unsafe` blocks carry their justification as a `///` doc comment,** not a
   `//` comment. `proc_macro2` discards `//` comments because they are not tokens (a
@@ -105,7 +86,7 @@ bytes could read as valid `CIPC` state. The AP is the primary in the descriptor
 handshake, so it takes the first touch (`mmap_zeroed`).
 
 **A doorbell singleton moves only once.** Two transceivers may share one doorbell block
-(disjoint channels of the same MU or IPCC), so `ipc_shm`'s `DoorbellSource` gives the
+(disjoint channels of the same MU or IPCC), so `emit::rust::ipc`'s `DoorbellSource` gives the
 first user the constructor parameter and has later ones borrow from it. The AP has no
 singletons at all — it reaches doorbells through UIO `mmap`.
 
@@ -128,22 +109,25 @@ melt-pot endpoint crates are excluded from the workspace.
 
 ## Device-tree output
 
-`[dts] mode` selects between two forms sharing one analysis pass:
+`csti build --linux <DIR>` preprocesses the BSP board source and reads it, without
+reprinting it, to find the remoteproc node (by `compatible`), the mailbox node at each
+doorbell's address, and any enabled node already claiming a shared window. It emits:
 
-| Mode              | Output      | Can delete properties? |
-| ----------------- | ----------- | ---------------------- |
-| `merge` (default) | a full tree | **yes**                |
-| `overlay`         | a `.dtso`   | no                     |
+- `consortium.dtsi`: reserved memory, UIO nodes, the doorbell's mailbox edited in place
+  through its label, and the remoteproc fixup;
+- `<board>-consortium.dts`: `#include "<board>.dts"` then `#include "consortium.dtsi"`,
+  which the builder preprocesses and compiles with `dtc`.
 
-That difference is not cosmetic: stripping a remoteproc node's `mboxes`/`mbox-names`
-requires deletion, so a manifest needing that fixup must use merge mode. Overlay mode
-returns a warning when it has to skip one.
+Use `[dts] base` to select another BSP board source. Boot-firmware inputs (STM32MP2
+RIF and flexgen, the i.MX 95 System Manager configuration) will be snippets the user
+adds to their own files; complete generated trees are stage D of the
+[configuration pipeline](../../docs/book/src/maintenance/dev/cfg/pipeline.md).
 
 ## Adding to the schema
 
 Work outward, because each step's tests depend on the previous: schema types in
-`consortium-cfg-common` → validation in `session` → lowering in `bridge` → codegen in
-`components`. Then update the snapshot tests under `tests/`.
+`consortium-cfg-common` → claims and validation in `resolve` → shared IR and its
+backends. Update the diagnostic and IR snapshots under `tests/` when they change.
 
 ## Testing
 
@@ -156,8 +140,22 @@ just test cfg host
 Update snapshots (`cargo insta review`) when generated output changes on purpose — the
 snapshot diff is how a codegen change becomes reviewable.
 
+The board-tree tests in `tests/linux_dts.rs` need a kernel checkout:
+`CONSORTIUM_TEST_KERNEL` compiles every melt-pot wrapper with `dtc`, and
+`CONSORTIUM_SNAPSHOT_KERNEL` checks the generated `consortium.dtsi` files against
+`tests/snapshots/dts_fragments/` from Linux commit
+`9437ee8b6cf607e883b36e44bd755968daaebd48` (`UPDATE_SNAPSHOTS=1` regenerates them). With the tree mounted at
+`/root/linux`:
+
+```bash
+just linux-full 'CONSORTIUM_TEST_KERNEL=/root/linux CONSORTIUM_SNAPSHOT_KERNEL=/root/linux cargo test -p consortium-cfg --test linux_dts'
+```
+
+Mainline lacks the STM32MP257 remoteproc node the vendor BSP has, so the mailbox
+removal is also tested with a fixture.
+
 `Consortium.example.mimx95.toml`, `Consortium.example.stm32mp257.toml`, and
-`src/session.rs`'s tests are the best references for current manifest syntax.
+`tests/diag/` are the best references for current manifest syntax.
 
 ## License
 

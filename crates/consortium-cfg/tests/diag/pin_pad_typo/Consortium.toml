@@ -1,0 +1,8 @@
+[profile]
+chip        = "stm32mp257fak3"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[peripheral.spi1]
+owner   = "cm33"
+pin.sck = { pad = "PD11", speedo = "high" }

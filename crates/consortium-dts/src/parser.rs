@@ -294,9 +294,20 @@ impl<'src> Parser<'src> {
                 }
                 TokenKind::DeleteNode => {
                     self.advance();
-                    let reference = self.parse_reference()?;
+                    let deletion = if self.at(TokenKind::Amp) {
+                        Deletion::Node(self.parse_reference()?)
+                    } else {
+                        let name =
+                            self.expect(TokenKind::Ident, "child name after /delete-node/")?;
+                        let mut name = self.text(name.span).to_owned();
+                        if let Some(at) = self.eat(TokenKind::At) {
+                            name.push('@');
+                            name.push_str(&self.parse_unit_address(at.span.end)?);
+                        }
+                        Deletion::Child(name)
+                    };
                     self.expect(TokenKind::Semi, "`;` after /delete-node/")?;
-                    body.deletions.push(Deletion::Node(reference));
+                    body.deletions.push(deletion);
                 }
                 _ if self.item_is_node() => body.children.push(self.parse_node_or_labeled_node()?),
                 _ => body.properties.push(self.parse_property()?),
@@ -426,6 +437,26 @@ impl<'src> Parser<'src> {
 
     fn parse_cell(&mut self) -> Result<Cell, ParseError> {
         match self.peek().kind {
+            TokenKind::LParen => {
+                let start = self.advance().span.start;
+                let mut depth = 1;
+                while !self.at(TokenKind::Eof) {
+                    let token = self.advance();
+                    match token.kind {
+                        TokenKind::LParen => depth += 1,
+                        TokenKind::RParen => {
+                            depth -= 1;
+                            if depth == 0 {
+                                return Ok(Cell::Raw(
+                                    self.source[start..token.span.end].to_string(),
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                Err(self.expected("closing parenthesis in cell expression"))
+            }
             TokenKind::Number => {
                 let token = self.advance();
                 Ok(Cell::Number(self.parse_number(token.span)?))

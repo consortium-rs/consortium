@@ -1,0 +1,13 @@
+bus_aon_root  [unknown]
+lpi2c1_gate <- clock lpi2c1_root  24000000 Hz [stated]
+  gate Lpcg { index: 60, offset: 36608, shared: false }
+  Core(Mcore(Cm33)) Rw  peripheral.lpi2c1
+lpi2c1_root <- clock osc_24m  24000000 Hz [stated]
+  Core(Mcore(Cm33)) Rw  peripheral.lpi2c1.clock.rate
+  request 24000000 Hz from clock osc_24m  check=true  peripheral.lpi2c1.clock.rate
+lpit1_gate <- clock bus_aon_root  [unknown]
+  gate Lpcg { index: 40, offset: 35328, shared: false }
+  Platform(TimeDriver) Rw  profile.time_driver
+osc_24m  24000000 Hz [fixed]
+  setting Oscillator(None)
+osc_32k  [unknown]

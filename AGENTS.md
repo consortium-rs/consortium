@@ -70,16 +70,22 @@ mdbook serve docs/book/
 Use `cargo test -p <crate>` for focused validation while iterating. Full-workspace
 commands can hit platform-sensitive crates or code that is mid-migration.
 
+## Manifest clock units
+
+Manifest `clock` rates, `expect`, `tolerance`, and peripheral or device
+`frequency` are integer hertz. Reject strings with unit suffixes, percentage
+strings, and fractional numbers. TOML digit separators such as `64_000_000`
+are supported.
+
 ## Host Execution Policy
 
 Run non-Rust-build work on the host by default. This includes Git and GitHub
 operations, Python scripts, `release.py`, `publish.py`, `uv`/`uvx`, Vite+,
 manifest and lockfile updates, formatting, and non-Rust linters.
 
-- On macOS, route Rust builds, tests, Clippy, and publish verification through
-  the Linux container recipes provided by the `justfile` (for example,
-  `just linux '...'` or `just linux-full '...'`). Run everything else directly
-  on the macOS host unless a task explicitly requires Linux.
+- On macOS, always run Rust builds, tests, Clippy, and publish verification
+  through `just linux-full '...'`. Run everything else directly on the macOS
+  host unless a task explicitly requires Linux.
 - On Linux, use the standard host environment and normal `just`/`cargo`
   commands.
 - On Windows, run Rust build transactions inside WSL. Host-capable tooling may
@@ -464,7 +470,7 @@ from 3.0 on, as Linux does. Message ids and payloads were checked against Linux'
 `drivers/firmware/arm_scmi`; keep them checked against a source, not memory.
 
 Not built yet: the i.MX 95 binding (the SM's MU lines and SMT window, from its
-configuration, as a chip-database record with `Session` reserving that MU),
+configuration, as a chip-database record with a platform grant reserving that MU),
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,
@@ -534,7 +540,8 @@ i.MX 95/952). As in Embassy, driver modules have no features: every one is alway
 compiled, and a binary pays only for what it constructs. Which core owns a peripheral is
 settled by the manifest and the singletons, so a feature per driver would isolate
 nothing. Only the Embassy time driver (`time-driver-lpit` / `time-driver-gp-tim`, on by
-default) is a feature, because it installs the global `embassy-time-driver`. They also
+default) is a feature, because it installs the global `embassy-time-driver`; stage C
+moves the install into generated `init()` and removes both features. They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
 (hal-stm32mp2, default `stm32mp25x`, where `stm32mp23x`/`stm32mp25x` both map to the PAC's
@@ -722,18 +729,29 @@ Current top-level schema:
   selects a board DTS by full file stem in the `csti build --linux` checkout,
   `sysroot` selects the Linux target
   sysroot, `kernel_recipe` enables generation of a kernel `.bbappend`, and
-  `time_driver` (default `true`) toggles the sealed controller-core Embassy time driver,
-  timer vector, and `defmt::timestamp!`. `workspace` (`nested`, the default, or
+  `time_driver` names the timer behind the controller-core Embassy time driver, timer
+  vector, and `defmt::timestamp!`: omitted means the family default (STM32MP2 TIM2,
+  i.MX 9 LPIT1), and every controller core gets one. `true` and `false` are rejected;
+  a timer other than the default is `CFG0901` until stage C takes its rate from the
+  clock IR, and `"systick"` comes in stage D. A core with no supported timer (the
+  STM32MP25 CM0+) gets a note and no driver. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a
   `[workspace]` table (`resolve_workspace` checks this). The melt-pot examples use
   `nested`.
-- `[dts]` controls Linux device-tree output: `mode = "merge"` (default) emits a full
-  tree, while `overlay` emits a `.dtso`; `base` overrides the base tree.
-  `csti build --linux <DIR>` supplies all BSP DTS/DTSI sources and dt-bindings.
-  `configfs` opts into `CONFIG_OF_CONFIGFS` for overlay deployment. Overlay mode cannot
-  delete remoteproc mailbox properties, so use merge mode for those fixups.
+- `[dts] base` optionally overrides the board source. `csti build --linux <DIR>`
+  supplies the BSP's DTS/DTSI sources and dt-bindings; use the kernel the board runs
+  (OpenSTLinux, NXP `linux-imx`), not mainline. The pipeline preprocesses and resolves
+  the board source only to look things up (remoteproc node by `compatible`, mailbox
+  node by address, nodes already claiming a shared window) and never reprints it. It
+  emits `consortium.dtsi` (reserved memory, UIO nodes, the doorbell edited in place,
+  the remoteproc fixup) and a wrapper `<board>-consortium.dts` that includes the board
+  source and then that file, which `dtc` compiles. Boot-firmware inputs (STM32MP2 RIF
+  and flexgen, the i.MX 95 SM configuration) are stage-C snippets the user pastes,
+  because their list properties and files cannot take an include. One resolved tree,
+  `[board]`/devkit presets and complete boot-firmware files are deferred to stage D
+  (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
 - `[dbg.<core>]` declares a defmt logger on coprocessor `<core>` (e.g. `[dbg.cm33]`)
   and contains `memory = { base, length }` and `mtu`. The AP is always the host that
@@ -757,14 +775,23 @@ Current top-level schema:
   logical UI viewport and defaults to `480` × `272`; the builder passes these
   dimensions to the Pocket runtime.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
-  `clock`, and optional `pin.<signal> = "<pad>"` declarations. Keys are the vendor's
+  `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
+  a kernel-clock rate; the table form adds `source`, or replaces the request with
+  `expect`/`tolerance`, and `check = false` drops its runtime check. Keys are the vendor's
   signal names (`sda`, `tx`; NXP LPSPI uses `sin`/`sout`, not `miso`/`mosi`) and
-  values the vendor's pad names (`PA2`, `UART1_RXD`). `Session` checks them against
+  values the vendor's pad names (`PA2`, `UART1_RXD`). The pin resolver checks them against
   `consortium_data::signal`: the pad must carry `<NAME>_<SIGNAL>`, be bonded out in the
   package the `[profile] chip` part number implies (`stm32mp257fak3` is VFBGA424; a
   shorter chip name skips this), and be assigned once.
+- `[clock.<node>]` names a vendor clock node. On an oscillator, `rate` and `mode`
+  declare what is fitted (STM32MP2 HSE 16–48 MHz, LSE 32.768 kHz; i.MX takes only its
+  24 MHz crystal); MSI takes `freqsel`; an STM32MP2 PLL takes explicit parameters, never
+  a solved rate; any node takes `expect`, which never claims it. Nodes not listed
+  belong to the board. `csti check --emit clocks` prints the resolved tree, and
+  `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
+  and its stage B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
 
-`Session::from_toml` parses the manifest, resolves `[profile] chip` through embedded
+`compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
 bounds, duplicate doorbell channels, region bounds/overlap/MPU alignment, debug regions,
 peripheral owners, and peripheral pin assignments. Each shared window must also be
@@ -779,11 +806,11 @@ requests), peripheral descriptions, and memory databases. Its signal data derive
 ST/NXP BSD-3-Clause sources, so the crate is `Apache-2.0 AND BSD-3-Clause` with a
 `NOTICE`. Linux DTS sources are never bundled.
 
-`consortium-cfg` includes lowering, portable/Linux codegen, debug-console and peripheral
-bring-up codegen, UIO/Kconfig generation, vendor-tree DTS merge/overlay rendering,
-remoteproc fixups, and Type-A doorbell interrupt enablement. Keep config changes centered
-on schema types first, then validation and lowering, then generated code and build
-artifacts. Update snapshot tests under
+`consortium-cfg` compiles manifests to `Frozen`. Its shared analyses provide the UIO
+layout, memory contracts, controller setup, and vectors for the Rust and Linux emitters.
+The builder reads build settings through `Frozen::manifest()` and stages the artifacts.
+Keep config changes centered on schema types first, then resolution and validation,
+then analyses and emitters. Update snapshot tests under
 `crates/consortium-cfg/tests/` when generated output intentionally changes.
 
 ### Build and Packaging Pipeline
@@ -898,15 +925,17 @@ Generated `consortium.gen.rs` exposes Embassy-shaped resources. `Config` is
 every manifest-selected step. MCU `init(Config) -> (Peripherals, Channels)` is
 infallible; AP `init(Config) -> Result<(Peripherals, Channels), ConsortiumInitError>` is
 fallible because UIO opening and debug-console construction can fail. MCU knobs are
-`logger`, `mpu`, `nvic`, and `time_driver`; AP knobs are `tracing`, `uio_irqs`, and
+`logger`, `mpu`, `nvic`, and `time_driver` (to be removed in stage C with the manifest
+opt-out); AP knobs are `tracing`, `uio_irqs`, and
 `dbg_console`. Cache enablement has no knob: a cached manifest window always enables the
 required cache policy.
 
 `Peripherals` is generated locally rather than re-exporting the HAL's full bundle. On
 firmware it contains exactly the uppercase singleton fields declared in
 `[peripheral.*]`; doorbells and the time-driver timer are consumed internally and never
-exposed. Manifest clock/frequency values become constants such as
-`LPI2C1_CLOCK_HZ`/`LPI2C1_FREQUENCY`, and users construct drivers themselves. On AP it
+exposed. A peripheral whose clock has a stated rate in the IR gets
+`<NAME>_CLOCK_HZ`, and I2C gets `<NAME>_FREQUENCY` (for example
+`LPI2C1_CLOCK_HZ`/`LPI2C1_FREQUENCY`), and users construct drivers themselves. On AP it
 contains platform owners (`uio` and the optional debug console), with the debug field
 declared first for safe drop order. Neither `Peripherals` nor `Channels` implements
 `Drop`, because partial moves such as `p.GPIO2` and `c.SENSOR` are intentional.
@@ -1092,8 +1121,8 @@ SDK and no cross linker are involved for the 64-bit A-core.
 
 ```bash
 just linux-setup                        # start services + builder with a routable DNS
-just linux-image                        # or: just linux-image-full
-just linux just check-ipc-a64           # run any repo recipe inside the container
+just linux-image-full                   # build the full image
+just linux-full just check-ipc-a64      # run a repo recipe inside the full container
 just linux-full 'cargo build -p cogcore'
 ```
 

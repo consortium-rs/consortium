@@ -128,6 +128,8 @@ const CHIPS: &[Embedded] = &[
 struct RawChip {
     irqs: Vec<RawIrq>,
     peripherals: Vec<RawPeripheral>,
+    #[serde(default)]
+    clock_nodes: Vec<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -145,6 +147,8 @@ struct RawPeripheral {
     irqs: Vec<RawPeripheralIrq>,
     #[serde(default)]
     clock: Option<ClockGate>,
+    #[serde(default)]
+    clock_root: Option<ClockRoot>,
 }
 
 #[derive(serde::Deserialize)]
@@ -170,6 +174,16 @@ pub struct PeripheralEntry {
     /// The gate this core opens to clock the peripheral, if it has one it can
     /// reach.
     pub clock: Option<ClockGate>,
+    /// Verified parent of the peripheral gate, where the topology is known.
+    pub clock_root: Option<ClockRoot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct ClockRoot {
+    pub name: String,
+    pub index: Option<u16>,
+    #[serde(default)]
+    pub sources: Vec<String>,
 }
 
 /// One interrupt line a peripheral raises.
@@ -214,8 +228,10 @@ pub enum ClockGate {
     },
     /// An i.MX 95/952 System Manager clock, reached over SCMI.
     Scmi {
-        /// SCMI clock id of the peripheral's own clock root.
+        /// SCMI clock id of the root that feeds the peripheral.
         id: u32,
+        /// System Manager root name, e.g. `LPUART1` or `BUSAON`.
+        root: String,
         /// Whether another peripheral of this map uses the same root.
         shared: bool,
     },
@@ -294,11 +310,20 @@ pub struct ChipMap {
     irqs: HashMap<String, IrqEntry>,
     /// Whether the chip PAC's `Interrupt` enum describes *this* core.
     pac_interrupts: bool,
+    clock_nodes: Vec<String>,
     /// IRQSTEER numbering, on a core that has one.
     steer: Option<Steer>,
 }
 
 impl ChipMap {
+    pub fn clock_nodes(&self) -> &[String] {
+        &self.clock_nodes
+    }
+
+    pub fn peripheral_entries(&self) -> impl Iterator<Item = &PeripheralEntry> {
+        self.peripherals.values()
+    }
+
     /// Look up a peripheral instance by name (case-insensitive).
     pub fn peripheral(&self, name: &str) -> Option<&PeripheralEntry> {
         self.peripherals.get(&name.to_ascii_lowercase())
@@ -488,6 +513,7 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
                 block: p.block,
                 irqs: lines,
                 clock: p.clock,
+                clock_root: p.clock_root,
             },
         );
     }
@@ -506,6 +532,7 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
         peripherals,
         irqs,
         pac_interrupts: entry.pac,
+        clock_nodes: raw.clock_nodes,
         steer,
     })
 }
@@ -764,10 +791,36 @@ mod tests {
             imx95.peripheral("LPUART1").unwrap().clock,
             Some(ClockGate::Scmi {
                 id: 52,
+                root: "LPUART1".into(),
                 shared: false,
             })
         );
         assert_eq!(imx95.peripheral("GPIO2").unwrap().clock, None);
+    }
+
+    #[test]
+    fn clock_annotations_cover_mp2_dies_and_imx9_time_root() {
+        for (chip, index) in [
+            ("stm32mp215fan3", 13),
+            ("stm32mp235fai3", 12),
+            ("stm32mp257fak3", 12),
+        ] {
+            let map = load(chip, "cm33").unwrap();
+            let root = map.peripheral("I2C1").unwrap().clock_root.as_ref().unwrap();
+            assert_eq!(root.name, format!("ck_flexgen_{index}"));
+            assert_eq!(root.index, Some(index));
+        }
+        for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+            let map = load(chip, "cm7").unwrap();
+            assert_eq!(
+                map.peripheral("LPIT1").unwrap().clock,
+                Some(ClockGate::Scmi {
+                    id: 43,
+                    root: "BUSAON".into(),
+                    shared: true,
+                })
+            );
+        }
     }
 
     fn mp_clock(chip: &str, name: &str) -> ClockGate {

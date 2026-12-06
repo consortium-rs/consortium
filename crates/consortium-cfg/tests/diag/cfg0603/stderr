@@ -1,0 +1,5 @@
+error[CFG0603]: [remoteproc.cm33] requires an [endpoints] firmware entry for `cm33`
+  ┌─ cfg0603/Consortium.toml:6:1
+  │
+6 │ [remoteproc.cm33]
+  │ ^^^^^^^^^^^^^^^^^

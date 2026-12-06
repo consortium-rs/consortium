@@ -23,41 +23,9 @@
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dts {
-    /// Output form. Defaults to [`DtsMode::Merge`] (a full board `.dts`).
-    #[serde(default)]
-    pub mode: DtsMode,
-    /// Opt into `CONFIG_OF_CONFIGFS=y` in the kernel fragment. Only meaningful in
-    /// [`DtsMode::Overlay`], where an overlay may be applied at runtime through
-    /// configfs. Ignored in merge mode.
-    #[serde(default)]
-    pub configfs: bool,
     /// Explicit base device-tree file stem override (no extension). Wins over
     /// `[profile].devkit` and the generic SoC `.dtsi` selection. It is resolved
     /// inside the Linux checkout passed to `csti build --linux`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
-}
-
-/// The device-tree output form.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DtsMode {
-    /// Emit a full, self-contained board `.dts`: the base tree with the UIO
-    /// nodes, reserved-memory carveouts, remoteproc fixups, and conflict
-    /// disabling merged in. This is the default and the only mode that can strip
-    /// a remoteproc node's `mboxes`/`mbox-names`.
-    #[default]
-    Merge,
-    /// Emit a `.dtso` overlay applied on top of an unmodified base tree. Cannot
-    /// delete properties, so a remoteproc core's `mboxes`/`mbox-names` cannot be
-    /// removed in this mode — use [`DtsMode::Merge`] when a remoteproc core is
-    /// present.
-    Overlay,
-}
-
-impl DtsMode {
-    /// Whether this mode emits an overlay (`.dtso`) rather than a full `.dts`.
-    pub fn is_overlay(self) -> bool {
-        matches!(self, DtsMode::Overlay)
-    }
 }

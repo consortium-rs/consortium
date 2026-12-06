@@ -1,0 +1,5 @@
+error[CFG0112]: invalid or duplicate peripheral name 'spi1'
+  ┌─ peripheral_duplicate_name/Consortium.toml:8:1
+  │
+8 │ [peripheral.spi1]
+  │ ^^^^^^^^^^^^^^^^^

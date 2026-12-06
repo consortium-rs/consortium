@@ -36,7 +36,7 @@ mu7@42430000 {
     linux,uio-name = "mu7";
     reg = <0x0 0x42430000 0x0 0x10000>;
     interrupt-parent = <&gic>;
-    interrupts = <GIC_SPI 234 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 234 4>;
     status = "okay";
 };
 ```
@@ -49,7 +49,7 @@ mu8@42730000 {
     linux,uio-name = "mu8";
     reg = <0x0 0x42730000 0x0 0x10000>;
     interrupt-parent = <&gic>;
-    interrupts = <GIC_SPI 235 IRQ_TYPE_LEVEL_HIGH>;
+    interrupts = <0 235 4>;
     status = "okay";
 };
 ```
@@ -623,10 +623,7 @@ fn _generated() {
         }
         __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
         let channels = Channels::take();
-        let peripherals = Peripherals {
-            GPIO2: __p.GPIO2,
-            LPI2C1: __p.LPI2C1,
-        };
+        let peripherals = Peripherals { LPI2C1: __p.LPI2C1 };
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: resources ready"
         );
@@ -654,10 +651,6 @@ fn _generated() {
     #[cfg(target_arch = "arm")]
     #[allow(non_snake_case)]
     pub struct Peripherals {
-        pub GPIO2: ::consortium_hal_imx9::Peri<
-            'static,
-            ::consortium_hal_imx9::peripherals::GPIO2,
-        >,
         pub LPI2C1: ::consortium_hal_imx9::Peri<
             'static,
             ::consortium_hal_imx9::peripherals::LPI2C1,

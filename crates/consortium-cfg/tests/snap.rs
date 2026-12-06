@@ -20,14 +20,14 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg::components::address::{Address, ApAddress};
-use consortium_cfg::components::bella::{BellA, HardwareDoorbell};
-use consortium_cfg::components::ipc_shm::{
+use consortium_cfg::analysis::vector_table::{BellA, HardwareDoorbell};
+use consortium_cfg::emit::rust::address::{Address, ApAddress};
+use consortium_cfg::emit::rust::interrupt::InterruptLine;
+use consortium_cfg::emit::rust::ipc::{
     Channel, DoorbellMeta, DoorbellRingerSide, DoorbellSource, ShmNode, Transceiver,
     initialize_instances,
 };
-use consortium_cfg::components::irq::InterruptLine;
-use consortium_cfg::components::region::Region;
+use consortium_cfg::emit::rust::region::Region;
 use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
 use consortium_cfg_common::database::{HardwareDoorbellPeripheralType, MemoryRegionType};
 use proc_macro2::TokenStream;

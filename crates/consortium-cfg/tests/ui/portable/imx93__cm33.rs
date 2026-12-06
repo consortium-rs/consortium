@@ -280,10 +280,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     __consortium_install_channels(__p.MU1_MUB, __p.MU2_MUB);
     let channels = Channels::take();
-    let peripherals = Peripherals {
-        GPIO2: __p.GPIO2,
-        LPI2C1: __p.LPI2C1,
-    };
+    let peripherals = Peripherals { LPI2C1: __p.LPI2C1 };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
 }
@@ -309,10 +306,6 @@ for ConsortiumError {
 #[cfg(target_arch = "arm")]
 #[allow(non_snake_case)]
 pub struct Peripherals {
-    pub GPIO2: ::consortium_hal_imx9::Peri<
-        'static,
-        ::consortium_hal_imx9::peripherals::GPIO2,
-    >,
     pub LPI2C1: ::consortium_hal_imx9::Peri<
         'static,
         ::consortium_hal_imx9::peripherals::LPI2C1,

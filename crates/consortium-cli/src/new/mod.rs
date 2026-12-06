@@ -399,7 +399,7 @@ mod tests {
         assert!(paths(false, true).contains(&PathBuf::from("hmi/package.json")));
     }
 
-    /// Every combination must load as a session and plan a check, which is
+    /// Every combination must load as a frozen and plan a check, which is
     /// everything `csti check` does short of running cargo.
     #[tokio::test]
     async fn every_combination_plans_a_check() {
@@ -410,11 +410,11 @@ mod tests {
                 let manifest = root.join("Consortium.toml");
                 let what = format!("{chip:?} tee={tee} hmi={hmi}");
 
-                let session = pipeline::load_session(&manifest)
+                let frozen = pipeline::load_manifest(&manifest)
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
-                assert_eq!(session.config.tee.is_some(), tee, "{what}");
-                assert_eq!(session.config.hmi.is_some(), hmi, "{what}");
+                assert_eq!(frozen.manifest().tee.is_some(), tee, "{what}");
+                assert_eq!(frozen.manifest().hmi.is_some(), hmi, "{what}");
 
                 let config = CheckConfig {
                     manifest_path: manifest,
@@ -424,7 +424,7 @@ mod tests {
                     tee_toolchain: None,
                     strict_remoteproc: true,
                 };
-                let plan = check::plan_check(&session, &config)
+                let plan = check::plan_check(&frozen, &config)
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
                 assert_eq!(plan.firmware.len(), 1, "{what}");

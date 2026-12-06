@@ -68,4 +68,11 @@ exists partly so this crate can deserialize into them without depending on
 
 ## License
 
-Apache-2.0. See [LICENSE](../../LICENSE).
+Apache-2.0. See [LICENSE](../../LICENSE). The signal databases also carry
+BSD-3-Clause vendor notices; see [NOTICE](NOTICE).
+
+The `clock_root` records in the chip dumps come from
+`scripts/pac/clock_topology.json`, which lists clock node names and parent edges
+extracted from the Linux kernel's clock drivers. No Linux source is included. See
+the [disclaimer](../../scripts/pac/README.md#disclaimer-clock_topologyjson) for the
+basis on which they are distributed.

@@ -34,11 +34,6 @@ kernel_recipe = "linux-stm32mp"
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
 
-# Device-tree generation. The selected board source and all of its includes are
-# read from the kernel checkout passed to `csti build --linux <DIR>`.
-[dts]
-mode = "merge" # or "overlay"
-
 # Optional per-field overrides inherit the recommended STM32MP25 CM33 DDR defaults.
 # [remoteproc.cm33]
 # vector = { origin = 0x80100000, length = 0x00001000 }

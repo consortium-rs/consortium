@@ -1,0 +1,8 @@
+error[CFG0110]: duplicate SPI chip select on one bus
+   ┌─ device_spi_duplicate_hardware_cs/Consortium.toml:11:13
+   │
+ 9 │ cs = { hw = 0 }
+   │             - also declared here
+10 │ [peripheral.spi1.device.second]
+11 │ cs = { hw = 0 }
+   │             ^

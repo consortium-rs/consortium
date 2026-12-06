@@ -1,0 +1,10 @@
+[profile]
+chip        = "mimx9596xvt"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[clock.osc_24m]
+rate = 24_000_000
+
+[clock.OSC24M]
+rate = 24_000_000

@@ -10,21 +10,21 @@ deploy_root = "/opt/consortium"
 [endpoints]
 linux = "./app"
 optee = "./ta"
-cm33  = "./firmware"
+cm7   = "./firmware"
 
-[dbg.cm33]
-memory = { base = 0x000408000, length = 0x2000 }
+[dbg.cm7]
+memory = { base = 0x88300000, length = 0x2000 }
 mtu    = 64
 
 [[ipc.channel]]
 name          = "lp"
-doorbell      = "mu1"
+doorbell      = "mu8"
 pattern       = "memory"
 primary       = "linux"
-secondary     = "cm33"
+secondary     = "cm7"
 party.linux   = { chan = 4, type = "LowPowerData" }
-party.cm33    = { chan = 5, type = "PowerControl" }
-config.memory = { base = 0x000400000, length = 0x4000 }
+party.cm7     = { chan = 5, type = "PowerControl" }
+config.memory = { base = 0x88304000, length = 0x4000 }
 mtu           = 128
 
 [[ipc.channel]]
@@ -35,7 +35,7 @@ primary       = "linux"
 secondary     = "cm7"
 party.linux   = { chan = 6, type = "SensorData" }
 party.cm7     = { chan = 7, type = "MotionControl" }
-config.memory = { base = 0x000404000, length = 0x4000 }
+config.memory = { base = 0x88308000, length = 0x4000 }
 mtu           = 128
 codec         = "rkyv"
 
@@ -56,7 +56,7 @@ pin.sda = "I2C2_SDA"
 pin.scl = "I2C2_SCL"
 
 [peripheral.lpspi2]
-owner    = "cm33"
+owner    = "cm7"
 secure   = false
 pin.sin  = "UART1_RXD"
 pin.sout = "UART2_RXD"

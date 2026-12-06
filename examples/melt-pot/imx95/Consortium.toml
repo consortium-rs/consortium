@@ -24,11 +24,6 @@ kernel_recipe = "linux-imx"
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
 
-# Device-tree generation. The selected board source and all of its includes are
-# read from the kernel checkout passed to `csti build --linux <DIR>`.
-[dts]
-# mode  = "merge"        # or "overlay"
-
 # The CM7 runs from TCM, as in `Consortium.bringup.toml` (the two share
 # `mcu/memory.x`): the FRDM's rpmsg System Manager config lets Linux write the
 # M7 TCM but not the chip default's DDR code carveout. On an EVK, whose rpmsg
@@ -87,21 +82,17 @@ build   = "website/dist"
 
 # The peripherals below exercise codegen. On NXP's stock System Manager
 # configurations they are not the M7's: LPI2C1 is the SM's PMIC bus and
-# LPSPI1/GPIO2 belong to Linux, so a board run needs an SM config that grants
-# them (or M7-owned instances such as LPI2C4/LPUART3). The HIL bring-up
+# LPSPI6 and GPIO2 also require SM grants for the M7. The HIL bring-up
 # manifest (Consortium.bringup.toml) uses none.
-[peripheral.lpspi1]
+[peripheral.lpspi6]
 owner    = "cm7"
 secure   = false
-pin.sin  = "SAI1_TXC"
-pin.sout = "SAI1_RXD0"
-pin.sck  = "SAI1_TXD0"
+pin.sin  = "GPIO_IO01"
+pin.sout = "GPIO_IO02"
+pin.sck  = "GPIO_IO03"
 
-# CM7-owned GPIO port for a status heartbeat. `consortium build` bakes the
-# RGPIO2 base into `consortium.gen.rs` and hands back a ready `gpio2` handle.
-[peripheral.gpio2]
-owner  = "cm7"
-secure = false
+[gpio]
+GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }
 
 # CM7-owned I2C bus for a real temperature sensor. The generated bring-up
 # constructs an `lpi2c1` handle (base + IRQ baked in, NVIC enabled) clocked from

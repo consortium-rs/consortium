@@ -17,9 +17,11 @@
 //! Vendor-agnostic `Consortium.toml` schema.
 
 pub mod acore_name;
+pub mod clock;
 pub mod codec;
 pub mod core;
 pub mod dbg;
+pub mod device;
 pub mod dts;
 pub mod endpoints;
 pub mod hmi;
@@ -28,6 +30,7 @@ pub mod mcore_name;
 pub mod memory;
 pub mod party;
 pub mod peripheral;
+pub mod pin;
 pub mod profile;
 pub mod rcore_name;
 pub mod remoteproc;
@@ -37,17 +40,20 @@ pub mod tee;
 pub mod xcore_name;
 
 pub use acore_name::AcoreName;
+pub use clock::{ClockNode, ClockOptions, OscillatorMode, PeripheralClock};
 pub use codec::Codec;
 pub use core::{Core, VisibleCore};
 pub use dbg::{Dbg, DbgCore, DbgMode};
-pub use dts::{Dts, DtsMode};
+pub use device::{BitOrder, BusDevice, ChipSelect};
+pub use dts::Dts;
 pub use endpoints::Endpoints;
 pub use hmi::{Hmi, HmiBackend, HmiEngine, HmiLogical};
 pub use ipc::{Ipc, IpcChannel, IpcChannelConfig, IpcEndpoint, IpcPattern};
 pub use mcore_name::McoreName;
 pub use memory::MemoryRegion;
 pub use party::Party;
-pub use peripheral::Peripheral;
+pub use peripheral::{Peripheral, TimerFunction};
+pub use pin::{Edge, Gpio, GpioMode, GpioUse, Initial, PadConfig, Pin, Polarity};
 pub use profile::{CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, Profile, Workspace};
 pub use rcore_name::RcoreName;
 pub use remoteproc::{
@@ -89,4 +95,28 @@ pub struct Config {
     /// Peripheral resource assignments, keyed by peripheral name (e.g. `i2c1`).
     #[serde(default)]
     pub peripheral: HashMap<String, Peripheral>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub gpio: std::collections::BTreeMap<String, Gpio>,
+    #[serde(default)]
+    pub lints: Lints,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub clock: std::collections::BTreeMap<String, ClockNode>,
+}
+
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lints {
+    pub suspend_unsupported: LintLevel,
+    pub unchecked_clock: LintLevel,
+    pub imprecise_clock: LintLevel,
+    pub narrow_time_driver: LintLevel,
+}
+
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LintLevel {
+    Allow,
+    #[default]
+    Warn,
+    Deny,
 }

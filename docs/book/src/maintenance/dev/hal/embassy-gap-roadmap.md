@@ -262,18 +262,19 @@ instance.
       nor reach a peripheral.
 - [ ] **P6.4 i.MX 95/952 System Manager configuration.** The i.MX 95/952 renderer of the
       [access-control IR](pin-assignment.md#access-control-ir), the counterpart of P6.2's
-      RIF fragments and P6.3's op table. It emits an `imx-sm` `configs/*.cfg` with one
-      logical machine per core: each owned peripheral, pad (`PIN_<pad>`), GPIO port, eDMA
+      RIF snippet and P6.3's op table. It emits the `imx-sm` `configs/*.cfg` lines for one
+      logical machine per core (a snippet with a report until stage D generates the whole
+      file): each owned peripheral, pad (`PIN_<pad>`), GPIO port, eDMA
       channel and memory window as `OWNER` or `ACCESS` under its owner's LM, and nothing
       for it under the others. The SM's MU and SMT window for each LM come from the same
       record P6.1 needs. Out of scope: building the SM and packing `imx-boot`, which stay
-      with the BSP (`IMXBOOT_VARIANT`); `csti` stages the `.cfg` beside the DTS. To check
+      with the BSP (`IMXBOOT_VARIANT`); `csti` stages the snippet beside the DTS. To check
       before building: whether a device resource also carries its clock, reset and power
       rights, and whether assigning it ungates its LPCG (see
       [Phase 2 data sources](#phase-2-data-sources)).
 - [ ] **P6.5 Linux-side exclusion of controller-owned resources.** Today `dts_render.rs`
       disables a base-tree node only when a UIO doorbell window conflicts with it. A
-      `[peripheral.*]` or GPIO pin owned by a controller core must also keep Linux away: - disable the peripheral's node (`status = "disabled"`) in merge and overlay mode,
+      `[peripheral.*]` or GPIO pin owned by a controller core must also keep Linux away: - disable the peripheral's node (`status = "disabled"`) in the generated `consortium.dtsi`,
       and drop any `pinctrl` hog on its pads (the conflict rule already rejects pads an
       enabled node uses); - reserve its DMA channels from Linux's driver (`dma-channel-mask` on the i.MX eDMA
       nodes, as the i.MX 95 bring-up did by hand); - keep its clock on. On i.MX 93, Linux's `clk_disable_unused` gated LPIT1 and MU1_B

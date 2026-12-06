@@ -1,0 +1,8 @@
+error[CFG0110]: duplicate I2C address on one bus
+   ┌─ device_i2c_duplicate_address/Consortium.toml:11:11
+   │
+ 9 │ address = 0x50
+   │           ---- also declared here
+10 │ [peripheral.i2c1.device.second]
+11 │ address = 0x50
+   │           ^^^^

@@ -23,7 +23,7 @@
 
 use std::path::PathBuf;
 
-use consortium_cfg::Session;
+use consortium_cfg::Frozen;
 use consortium_cfg_common::config::{Party, VisibleCore};
 use consortium_cfg_common::database::{ChipDatabase, Coprocessor, CoprocessorVariant};
 
@@ -59,14 +59,14 @@ pub fn remote_coprocessors(database: &ChipDatabase) -> impl Iterator<Item = &Cop
 /// A remote coprocessor with no matching entry is skipped: there is no firmware
 /// crate to build for it.
 pub fn firmware_endpoints(
-    session: &Session,
+    frozen: &Frozen,
 ) -> Result<Vec<(VisibleCore, Party, &str)>, PipelineError> {
     let mut endpoints = Vec::new();
-    for cp in remote_coprocessors(&session.database) {
+    for cp in remote_coprocessors(&frozen.target().database) {
         let core = visible_core_of(cp)?;
         // The party whose core projects to this coprocessor and has an endpoint.
-        if let Some((party, root)) = session
-            .config
+        if let Some((party, root)) = frozen
+            .manifest()
             .endpoints
             .iter()
             .find(|(party, _)| party.core() == core)
@@ -84,15 +84,15 @@ pub fn firmware_endpoints(
 /// the Rust target triple (from the core name, the single source of truth), the
 /// IPC/debug shared-memory layouts, and the generated init module.
 pub fn plan_firmware_builds(
-    session: &Session,
+    frozen: &Frozen,
     workspace: &CstiWorkspace,
     cargo: CargoOptions,
     ty_crate: &syn::Path,
 ) -> Result<Vec<FirmwareBuildPlan>, PipelineError> {
-    let ir = session.lower()?;
+    let analyses = frozen.analyses()?;
     let mut plans = Vec::new();
 
-    for (core, party, root) in firmware_endpoints(session)? {
+    for (core, party, root) in firmware_endpoints(frozen)? {
         let path = workspace.manifest_dir.join(root);
         let target = core_rust_triple(core);
 
@@ -100,7 +100,10 @@ pub fn plan_firmware_builds(
         // disconnected IPC endpoints). This is the existing codegen; the pipeline
         // only writes it and builds.
         consortium_log::trace!("rendering firmware init module for core {}", core);
-        let generated = consortium_cfg::render(ir.initialize(core, ty_crate)).map_err(|e| {
+        let generated = consortium_cfg::render(consortium_cfg::emit::rust::initialize(
+            analyses, core, ty_crate,
+        ))
+        .map_err(|e| {
             consortium_log::trace!("firmware init codegen render failed for {}: {}", core, e);
             PipelineError::Codegen(e.to_string())
         })?;
@@ -113,7 +116,7 @@ pub fn plan_firmware_builds(
                 path,
                 release: cargo.release,
                 offline: cargo.offline,
-                remoteproc: ir.remoteproc.get(&core).cloned(),
+                remoteproc: analyses.linux.memory.remoteproc.get(&core).cloned(),
                 strict_remoteproc: true,
                 workspace: Some(workspace.clone()),
             },
@@ -143,14 +146,14 @@ mod tests {
 
     const STM32: &str = include_str!("../../../consortium-cfg/Consortium.example.stm32mp257.toml");
 
-    fn session() -> Session {
-        Session::from_toml(STM32).expect("example manifest loads")
+    fn frozen() -> Frozen {
+        crate::pipeline::compile_manifest(STM32).expect("example manifest loads")
     }
 
     #[test]
     fn remote_coprocessors_excludes_managers() {
-        let session = session();
-        let remote: Vec<_> = remote_coprocessors(&session.database)
+        let frozen = frozen();
+        let remote: Vec<_> = remote_coprocessors(&frozen.target().database)
             .map(|cp| cp.name.clone())
             .collect();
         // STM32MP25: cm33 is the remote firmware target; cm0p is a manager.
@@ -160,15 +163,15 @@ mod tests {
 
     #[test]
     fn plans_one_build_per_remote_endpoint() {
-        let session = session();
+        let frozen = frozen();
         let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
         let cargo = CargoOptions {
             release: true,
             offline: true,
         };
-        let workspace = crate::pipeline::resolve_workspace(&session, Path::new("/proj"))
+        let workspace = crate::pipeline::resolve_workspace(&frozen, Path::new("/proj"))
             .expect("nested workspace");
-        let plans = plan_firmware_builds(&session, &workspace, cargo, &ty_crate).expect("plans");
+        let plans = plan_firmware_builds(&frozen, &workspace, cargo, &ty_crate).expect("plans");
 
         // Only cm33 (remote, with a `cm33 = "./firmware"` endpoint) is planned.
         assert_eq!(plans.len(), 1);

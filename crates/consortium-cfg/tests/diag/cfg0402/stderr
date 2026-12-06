@@ -1,0 +1,5 @@
+error[CFG0402]: dbg.cm7.memory lies in chip 'mimx9596xvt' memory region 'OCRAM', which core 'cm7' cannot access (accessible to: ap); move it to a region every core using it can reach
+  ┌─ cfg0402/Consortium.toml:7:10
+  │
+7 │ memory = { base = 0x004c0000, length = 0x2000 }
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

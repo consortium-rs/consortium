@@ -1,0 +1,1285 @@
+# Configuration Pipeline (Design Note)
+
+**Date:** 2026-12-05
+**Status:** M0–M5 implemented (2026-12-06). M3 emits Linux DTS fragments and wrappers.
+M5 is stage B's clock and time-driver work; see the [clock](#stages) and
+[time-driver](#time-driver) stages.
+Vendor BSP and board boot verification remain open. Decided on 2026-12-05: a single IR
+(resources and functions, owners only on grants); four phase types, `Parsed`,
+`Resolved`, `Legalized` and `Frozen`; spans as manifest paths plus a `SourceMap`; stable
+diagnostic codes from the start; one crate; unit plans as a backend step after
+`freeze`; `Bsp` imports only the base DTS in stage B; overlay mode removed; structured
+data for every emitted configuration file; a single `dist/README.md`; the `=m` UIO
+binding; typed BitBake install steps only.
+**Revised on 2026-12-06:** Consortium emits **pieces**, not whole files. On Linux that
+is a `consortium.dtsi` the board `.dts` includes, plus a two-line wrapper the builder
+compiles. Boot-firmware inputs (RIF, flexgen, the System Manager configuration) are
+snippets with a report, pasted into the user's files. Generating complete, consolidated
+trees and boot-firmware files (one resolved `/ { }`, nodes placed under the parent that
+covers them, edits in place) moves to [stage D](#stage-d-complete-generated-trees).
+Comparing reprinted board trees with working ones from the FRDM-i.MX93, FRDM-i.MX95
+and STM32MP257F-DK showed how much that needs, mostly outside the IR.
+**Scope:** the refactor and the fragment output are stage B (step 7 of the
+implementation order). Stage C adds the per-family plans and their snippets. Stage D
+adds complete generated trees.
+**Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
+**Builds on:** the [access-control IR](../hal/pin-assignment.md#access-control-ir), the
+[implementation order](../hal/implementation-order.md) (stage B, step 7) and the
+[i.MX 93 secure stage](../pmi/secure-stage.md), whose op table is one of the backends.
+
+## Why change it
+
+`consortium-cfg` grew one feature at a time, and it shows:
+
+- **Checks are in two places.** `Session::validate` checks doorbells, memory, pins and
+  peripheral reachability, and `bridge.rs` repeats part of that while lowering (a party
+  without an endpoint, a steered doorbell). Ownership is in neither: there is no single
+  place that knows every claim on a pad, a channel or a window.
+- **Owners are copied.** `PeripheralInstance.owner`, the doorbell parties and the debug
+  core each carry the core that owns them, so stage B's new claims (pads, GPIO pins,
+  EXTI lines, chip selects) would add more copies.
+- **The IR generates its own code.** `components` types hold both data and `quote!`
+  logic, and about 500 lines of `bridge.rs` (`LoweredIr::initialize`,
+  `controller_init`) emit Rust. The IR cannot be dumped, compared against a board's
+  configuration, or read by a backend that does not emit Rust.
+- **The first error ends the run.** `CfgError` is one value, so a manifest with three
+  problems takes three runs, and no error can point at two places in the manifest.
+
+- **Emitted files are strings.** Kconfig, boot fragments, the BitBake recipe and
+  `.bbappend` are built with `format!`, so two contributors to one file cannot be
+  merged or checked against each other, and quoting is by hand. The Linux tree has two
+  forms (merge and overlay) with different capabilities, and the build copies the
+  base tree's include closure beside it.
+
+Stage B adds the largest schema change so far and stage C adds three new backends. The
+structure should change before they do.
+
+## The pipeline
+
+```text
+Consortium.toml
+  │ parse                      toml → Manifest (cfg-common types) + SourceMap
+  ▼
+Parsed
+  │ resolve                    bind the Target, resolve names, desugar, collect claims
+  ▼
+Resolved                       IR under construction: resources + functions, unchecked
+  │ legalize                   family hooks: implied claims, family legality rules
+  ▼
+Legalized                      every claim present
+  │ freeze                     conflict analysis, verifier, deterministic order
+  ▼
+Frozen ── analyses ──► UioLayout, MemoryLayout, VectorTable, …   (computed once, shared)
+  │
+  ├─ emit::rust     per-core consortium.gen.rs, memory.x  (today's bridge + components)
+  ├─ emit::linux    consortium.dtsi + wrapper .dts, Kconfig fragment
+  ├─ emit::bsp      BitBake recipe, kernel .bbappend, systemd unit, README.md
+  └─ emit::platform plan → artifact, per family (stage C)
+       ├─ stm32mp2  RIF plan  → OP-TEE RIF and RCC snippets
+       ├─ imx93     TRDC plan → secure-stage op table + memory.x shift
+       └─ imx95     SM plan   → imx-sm .cfg snippet
+```
+
+The phases correspond to a compiler's: parsing, name resolution with desugaring (AST to
+HIR), target legalization, then a frozen mid-level IR that every backend reads. The
+analogy is used where it helps (phase types, diagnostics, verifier, dumps) and dropped
+where it does not: no incremental queries, no optimization beyond region merging.
+
+## Phase types
+
+Each phase is its own type, and each transition consumes the previous one, so code
+that runs after `freeze` cannot add a claim and a backend cannot see an unchecked IR.
+
+```rust
+pub fn parse(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Parsed, ErrorGuaranteed>;
+
+impl Parsed    { pub fn resolve(self, dcx: &mut DiagCtxt) -> Result<Resolved, ErrorGuaranteed>; }
+impl Resolved  { pub fn legalize(self, dcx: &mut DiagCtxt) -> Result<Legalized, ErrorGuaranteed>; }
+impl Legalized { pub fn freeze(self, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed>; }
+
+/// All four phases; what `csti check` and `csti build` call.
+pub fn compile(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed>;
+```
+
+- **`Parsed`** holds the `Manifest` (the existing `consortium-cfg-common` config types,
+  unchanged in shape) and a `SourceMap` from manifest paths to byte spans.
+- **`Resolved`** and **`Legalized`** wrap the same `IrBuilder`. They are distinct
+  types so that only `Resolved` exposes `legalize` and only `Legalized` exposes
+  `freeze`; a family hook receives `&mut Legalizing`, which can add claims but cannot
+  remove them.
+- **`Frozen`** holds an immutable `SystemIr` plus a read-only reference to the
+  `Manifest`, for build settings that are not hardware (see
+  [Hardware vs build settings](#hardware-vs-build-settings)).
+
+`ErrorGuaranteed` is rustc's pattern: a zero-sized token that only `DiagCtxt` can make,
+returned when at least one error was emitted. A phase that returns `Err` has therefore
+always explained why, and warnings travel in the `DiagCtxt` alongside an `Ok`.
+
+### Recovering from errors
+
+A phase keeps going after an error, so one run reports every problem. Two rules stop
+one mistake from producing a cascade:
+
+- **Error resources** (from M4). A name that fails to resolve becomes a resource whose
+  `info` is `ResourceInfo::Error`. Conflict analysis and later checks skip it, as
+  rustc's error type is skipped by type checking. In M1 the checks still run before
+  `resolve` and stop the pipeline on any error, so a resolver never sees an unresolved
+  name; the error resource arrives with M4, when checks move into the resolvers.
+- **Unknown is not an error.** A chip with no bundled chip map or signal map yields
+  `ResourceInfo::Unknown`. The checks that need the data are skipped, as today, but
+  `freeze` emits one note per kind it could not check, rather than skipping silently.
+
+A phase stops at its end if it emitted an error, so `legalize` never runs on a
+`Resolved` with errors in it. Errors within one phase are all collected.
+
+## The target
+
+`Target` is the target description: the chip database, every core's chip map, the
+signal map and the memory database, loaded once in `resolve` from `[profile] chip`
+and the `Family` it implies. Today `Session` and `bridge` call `chipmap::load` and
+`signal::load` in several places; after this change only `Target` loads them.
+
+```rust
+pub struct Target {
+    pub chip: String,
+    pub family: Family,                     // Stm32mp2 | Imx93 | Imx95 (952 shares it)
+    pub database: ChipDatabase,
+    pub chipmaps: BTreeMap<VisibleCore, Option<ChipMap>>,   // None: no map bundled
+    pub signals: Option<SignalMap>,
+    pub package: Option<Package>,
+    pub base: Option<BaseTree>,             // the preprocessed board tree; None without --linux
+}
+```
+
+`base` is the board tree, preprocessed and resolved as described in
+[The Linux device tree](#the-linux-device-tree). `csti check` without `--linux` has
+none, so it imports no `Bsp` claims and says so in a note.
+
+Per-family unit data (RIFSC indexes, the TRDC block map, SM resource names) is not part
+of `Target` in stage B. Each stage C plan brings what it needs from `consortium-data`.
+
+## The IR
+
+### Resources
+
+```rust
+pub struct SystemIr {
+    pub target: Target,
+    pub resources: IndexVec<ResourceId, Resource>,   // sorted by key when frozen
+    pub index: BTreeMap<ResourceKey, ResourceId>,
+    pub functions: Vec<Function>,                    // sorted by (kind, name) when frozen
+}
+
+pub enum ResourceKey {
+    Peripheral(String),                     // "USART2", "LPI2C1"
+    Pad(String),                            // "PG9", "UART1_RXD"
+    GpioPin(String),                        // by pad
+    GpioPort(String),                       // implied on i.MX
+    ExtiLine(u8),
+    DmaChannel(String),                     // "HPDMA1_CH3", "EDMA5_2_CH0"
+    DoorbellChannel { block: String, chan: u8 },
+    DoorbellWindow { block: String, side: Side },
+    Memory(String),                         // by window name; overlap is checked by range
+    Clock(String),                          // by vendor node name; see [Clocks](#clocks)
+    // stage C: Reset(..), Power(..)
+}
+
+pub struct Resource {
+    pub key: ResourceKey,
+    pub info: ResourceInfo,                 // resolved facts, or Unknown / Error
+    pub grants: Vec<Grant>,
+    pub origins: Vec<Origin>,
+}
+
+pub struct Grant { pub owner: Owner, pub access: Access }   // Access: Rw | Ro
+
+pub enum Owner {
+    Core(VisibleCore),                      // ap, cm33, cm7, cm0p, …
+    Platform(PlatformUser),                 // SecureStage, ScmiAgent, TimeDriver
+    Bsp(BspSource),                         // imported from the board's base configuration
+}
+```
+
+- **Owners live only on grants.** A resource is exclusive when it has one grant, and
+  shared when it has more (an IPC window, a GPIO bank's RCC entry, MU windows). Roles
+  that belong to one side of a shared resource, such as an IPC channel's
+  primary and secondary, live on the function, not on the grant.
+- **Privilege and security are not stored.** They follow from the owner and the
+  family, and a plan derives them. The decisions already taken (no shared or secure
+  pins, `secure = true` rejected) mean the manifest never sets them.
+- **`Owner::Bsp`** is the base configuration as an imported library: resources the
+  board's base tree, and later its TF-A or SM configuration, already uses enter the IR
+  pre-claimed. A manifest claim on one is a conflict whose second label points at the
+  base file, which replaces today's special case for board-DTS pads. What the manifest
+  does not mention keeps the base configuration's owner, and `ap` when the base says
+  nothing.
+
+### Origins
+
+```rust
+pub struct Origin { pub path: ManifestPath, pub reason: Reason }
+
+pub enum Reason {
+    Declared,                               // written in the manifest at `path`
+    Implied { by: ResourceKey },            // e.g. GPIOH's RCC entry, implied by PH6
+    Generated { by: FunctionKind },         // the SM agent's MU, the time driver's timer
+    Imported { from: PathBuf },             // a base DTS / TF-A / SM file
+}
+```
+
+`ManifestPath` is the manifest key path (`gpio.PH6`, `peripheral.usart2.pin.tx`,
+`ipc.channel[1].config.memory`). The `SourceMap` turns it into a span only when a
+diagnostic is rendered, so the config types stay free of spans.
+
+### Functions
+
+```rust
+pub enum Function {
+    Driver     { name: String, instance: ResourceId, hw: HwConfig,
+                 pins: Vec<(Signal, ResourceId)>, dma: Vec<ResourceId>,
+                 devices: Vec<BusDevice> },
+    Gpio       { name: Ident, pin: ResourceId, mode: GpioMode, active: Level,
+                 initial: Option<Level>, interrupt: Option<Edge>, use_: Option<Use> },
+    IpcChannel { name: String, memory: ResourceId, data: [ResourceId; 2],
+                 ack: Option<[ResourceId; 2]>, primary: VisibleCore, secondary: VisibleCore,
+                 mtu: u32, codec: Codec, cached: bool },
+    DebugRing  { core: VisibleCore, memory: ResourceId, mtu: u32 },
+    TimeDriver { core: VisibleCore, timer: ResourceId },
+    Remoteproc { core: VisibleCore, regions: Vec<ResourceId> },
+    ScmiAgent  { core: VisibleCore, mu: ResourceId, window: ResourceId },   // P6.1
+    SecureStage { core: VisibleCore, blocks: Vec<ResourceId> },             // P6.3
+}
+```
+
+A function says what generated code or a DT node does with resources. It names
+resources by `ResourceId` and never names an owner: the core a `Driver` runs on is the
+grant on its `instance`. Per-core settings that today are computed in `bridge.rs`
+(whether the MPU, NVIC or data cache need setting up) are derived from the functions on
+that core by an analysis, not stored.
+
+### Invariants
+
+`freeze` runs the verifier, and the tests run it after every pass:
+
+1. Every `ResourceId` a function holds exists.
+2. Every function's resources grant access to the function's core.
+3. Memory resources do not overlap, except where a rule allows it.
+4. No resource is `Error` (`freeze` is only reached without errors).
+5. Resources are sorted by key and functions by kind and name, so every dump and
+   artifact is deterministic.
+
+## Passes
+
+### `resolve`
+
+One resolver per manifest section, each turning its section into claims and functions:
+
+| Resolver     | Reads                                              | Produces                                                           |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `memory`     | regions, `[dbg.*]`                                 | `Memory` resources, checked against the memory database            |
+| `ipc`        | `[[ipc.channel]]`                                  | `DoorbellChannel`/`DoorbellWindow` + `Memory` claims, `IpcChannel` |
+| `dbg`        | `[dbg.*]`                                          | `DebugRing`                                                        |
+| `peripheral` | `[peripheral.*]`                                   | `Peripheral`/`DmaChannel` claims, `Driver` with its `HwConfig`     |
+| `pin`        | `pin.<signal>` (both forms)                        | `Pad` claims with the mux row and pad config                       |
+| `gpio`       | `[gpio]`, chip selects, GPIO doorbell              | `GpioPin` (+ `ExtiLine`) claims, `Gpio`                            |
+| `device`     | `device.<name>`                                    | `BusDevice` entries, chip-select `GpioPin` claims                  |
+| `remoteproc` | `[remoteproc.*]`                                   | `Remoteproc`, its regions                                          |
+| `time`       | `[profile] time_driver` (omitted, or a timer name) | `TimeDriver`, the timer claim ([Time driver](#time-driver))        |
+| `clock`      | `clock` keys, `[clock.*]`                          | `Clock` claims and expectations ([Clocks](#clocks))                |
+| `bsp`        | `Target::base`                                     | `Owner::Bsp` claims                                                |
+
+Desugaring happens here: `pin.tx = "PA4"` and `pin.tx = { pad = "PA4" }` produce the
+same claim, and a GPIO pin is a `GpioPin` claim whether it comes from `[gpio]`, an SPI
+chip select or the GPIO doorbell. Downstream code sees one form.
+
+Checks that depend only on the schema and the target also run here: names exist,
+identifiers are valid and unique, a pad can carry the signal and is bonded out, `use`
+is `ap`-only, the bus-device rules.
+
+### `legalize`
+
+`Family` is a trait with one impl per family:
+
+```rust
+pub trait FamilyRules {
+    /// Claims a family adds for a resource (GPIOH's RCC entry for PH6, a pin's
+    /// GPIO port on i.MX, the stage's TCM blocks).
+    fn implied(&self, ir: &mut Legalizing<'_>, dcx: &mut DiagCtxt);
+    /// Rules that hold on this family only (pad-config fields, `swap_rx_tx`,
+    /// `vendor.dse`, one EXTI owner per line number).
+    fn check(&self, ir: &Legalizing<'_>, dcx: &mut DiagCtxt);
+}
+```
+
+Where a rule is a table, the data comes from `consortium-data` and the impl only reads
+it, as LLVM's legalizer reads TableGen output.
+
+### `freeze`
+
+Conflict analysis over every claim: two grants on an exclusive resource with different
+owners, an overlap between memory windows, a manifest claim on a `Bsp` resource. Each
+conflict is one diagnostic with a label for every origin involved. Then the verifier
+runs, ids are assigned in key order, and the `SystemIr` becomes immutable.
+
+## After `Frozen`
+
+### Analyses
+
+Facts that more than one backend needs, computed once from `Frozen` and passed to each:
+
+- `UioLayout`: `uioN` ids by ascending base and `mmap_id`s, today fixed in `bridge.rs`
+  so that the AP's Rust and the DTS agree. As an analysis, both backends read the same
+  value instead of relying on two pieces of code agreeing.
+- `MemoryLayout`: the per-core remoteproc layout and `memory.x`, including the secure
+  stage's shift.
+- `CoreSetup`: per core, whether the MPU, NVIC, data cache and time driver are needed.
+- `VectorTable`: per core, every interrupt vector the generated code defines (doorbells,
+  IRQSTEER outputs, shared eDMA lines, drivers).
+
+### Backends
+
+- **`emit::rust`** writes each core's `consortium.gen.rs` and `memory.x`. It is today's
+  `LoweredIr::initialize`, `controller_init` and the `quote!` half of `components`,
+  rewritten to read `Frozen` and the analyses. `render.rs` stays as it is.
+- **`emit::linux`** writes `consortium.dtsi`, its wrapper `.dts` and the Kconfig fragment
+  ([Emission](#emission)): today's `dts_render`, `uio`,
+  `memory_to_uio` and the builder's `render_kernel_kconfig`/`render_boot`.
+- **`emit::bsp`** writes the BitBake recipe, the kernel `.bbappend` and the systemd
+  unit, today in `consortium-builder`. They are generated from the manifest's build
+  settings plus the list of artifacts the other backends produced, so they move next to
+  them; the builder keeps compiling and staging.
+- **`emit::platform`** (stage C) runs in two steps per family. A **plan** maps logical
+  resources onto the firewall's units (RIFSC indexes, TRDC blocks and MBC policies,
+  SAU and RISAF regions, SM resources) and can fail: two peripherals with different
+  owners in one TRDC block, or more SAU regions than the core has. Merging adjacent
+  grants into fewer regions is a pass of the plan. The **artifact** step then writes
+  the plan out. Plan diagnostics carry the resources' origins, so they point at the
+  manifest like any other.
+
+### Hardware vs build settings
+
+`[endpoints]`, `[hmi]`, `[tee]`, `deploy_root`, `workspace`, `kernel_recipe` and the
+like are build settings, not hardware. They stay on the `Manifest`, which `Frozen`
+exposes read-only, and the builder reads them there. The rule: **hardware facts come
+only from the IR; build settings only from the manifest.**
+
+## Emission
+
+### What is emitted
+
+Every file Consortium writes, after this change:
+
+| File                               | Where                      | Format                     | Representation                                                               |
+| ---------------------------------- | -------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `src/consortium.gen.rs`            | each endpoint crate        | Rust                       | `TokenStream` (as today)                                                     |
+| `memory.x`                         | each firmware crate        | GNU ld `MEMORY`/`SECTIONS` | `LinkerScript` (today's typed `MEMORY` model, completed)                     |
+| `dts/linux/consortium.dtsi`        | `dist/`                    | DTS include                | `consortium_dts::File`                                                       |
+| `dts/linux/<board>-consortium.dts` | `dist/`                    | DTS (two `#include`s)      | `consortium_dts::File`                                                       |
+| `kernel/consortium.cfg`            | `dist/`                    | Kconfig fragment           | `KconfigFragment`                                                            |
+| `kernel/<recipe>_%.bbappend`       | `dist/`                    | BitBake                    | `BbFile`                                                                     |
+| `systemd/consortium-app.service`   | `dist/`                    | systemd unit               | `SystemdUnit` (today's `SystemdUnitConfig`)                                  |
+| `<recipe>.bb`                      | `dist/`                    | BitBake                    | `BbFile`                                                                     |
+| `README.md`                        | `dist/`                    | Markdown                   | string template: prose, not configuration; the one README for the whole tree |
+| `--emit` dumps                     | stdout                     | text or JSON               | `serde`                                                                      |
+| RIF and RCC snippets (stage C)     | `dist/platform/`           | DTS entries (OP-TEE)       | `consortium_dts` cells, printed as list entries, plus a report               |
+| i.MX 93 op table (stage C)         | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
+| SM configuration snippet (stage C) | `dist/platform/`           | `imx-sm` `.cfg` lines      | `SmConfig`, printed as the lines to add, plus a report                       |
+
+Going away: the `.dtso` overlay, `dts/linux`'s copied include closure, and the boot
+fragments (`boot/extlinux-uio.cfg`, `boot/boot.cmd` and their per-family READMEs); see
+[UIO binding](#uio-binding-without-the-bootloader). `dist/README.md` replaces every
+per-directory README: what each staged file is, and where it goes in a BSP.
+
+**Why boot-firmware inputs are snippets, not includes.** Each firewall keeps its whole
+setup in one list property (`st,protreg` on `&rifsc`, on each GPIO bank, on `&ipcc1`,
+on each reserved-memory region), and flexgen in one `st,flexgen`. DTS cannot append to a
+list: a later definition replaces it. An included file holding only Consortium's
+entries would either replace the board's other entries or be replaced by them. The
+System Manager configuration is one file per board for the same reason. So in stages
+B and C, Consortium prints the entries that must be present, each with the manifest
+entry that asked for it, and the user puts them in their own file. Stage D generates
+the complete files.
+
+### Structured data first
+
+Each format is a small typed model with one deterministic printer, in
+`emit/format/`. A backend builds values; only the printer produces text, and it adds
+the "generated by Consortium" header the same way for every format. The rule:
+**configuration is structured; prose is a string.** Only `README.md` is a template.
+
+What structure buys, beyond escaping that is right once:
+
+- **Merging.** Several functions contribute to one file. The Kconfig fragment gets
+  UIO from IPC, `REMOTEPROC` from `[remoteproc]`, and later driver symbols from `ap`
+  peripherals; the `.bb` gets one install step per artifact. With a model, a symbol set
+  to `y` by one contributor and `n` by another is a diagnostic, not a silently
+  last-wins line.
+- **Origins.** Every entry carries the `Origin` of the function that asked for it, so
+  `--emit` can say why a line exists, and the printer can write it as a comment.
+- **Tests on meaning.** A test asserts `fragment.get("UIO_PDRV_GENIRQ") == Some(Module)`
+  instead of matching text; snapshots remain for the printed form.
+
+Each model is only as deep as its consumers need:
+
+| Model             | Holds                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `KconfigFragment` | `BTreeMap<Symbol, (Value, Vec<Origin>)>`; `Value` is `y`/`m`/`n`, a number or a string                                                           |
+| `BbFile`          | ordered assignments (`=`, `?=`, `+=`, `:append`, `:prepend`) with typed values, and `do_install` as typed install steps; see [BitBake](#bitbake) |
+| `SystemdUnit`     | sections of ordered keys, values escaped by the printer                                                                                          |
+| `LinkerScript`    | `MEMORY` regions, region aliases and the section placements Consortium owns                                                                      |
+| `SmConfig`        | logical machines and their resources, pins, clocks and memory (stage C)                                                                          |
+
+### The Linux device tree
+
+Overlay mode is removed: `[dts] mode`, `[dts] configfs`, `render_overlay`, and
+`CONFIG_OF_OVERLAY`/`CONFIG_OF_CONFIGFS` in the Kconfig fragment. Overlays could not
+delete properties, which remoteproc needs, and P6.5's exclusion work would have
+widened the gap.
+
+The board tree is read, never reprinted. Consortium emits one include and a wrapper:
+
+1. **Preprocess with the C preprocessor, as the kernel does.** `csti` runs
+   `$CC -E -nostdinc -I <linux>/scripts/dtc/include-prefixes -undef -D__DTS__
+-x assembler-with-cpp` on the board `.dts` (the flags of the kernel's
+   `scripts/Makefile.dtbs`). That resolves `#include`, the `dt-bindings` macros and the
+   pad macros, so `consortium-dts` needs no bundler and the `DT_BINDING_DEFINES` list in
+   the builder goes away. Line markers (`# <line> "<file>"`) are kept, so a `Bsp`
+   origin can name the vendor file and line it came from. `CONSORTIUM_DTS_CPP`
+   overrides the preprocessor.
+2. **Parse and resolve once, during `resolve`, for lookups only.** `consortium-dts`
+   parses the preprocessed file, and a read-only resolver builds its effective tree:
+   labels to nodes, `&label { … }` blocks and `/delete-*/` applied, phandles followed.
+   The `bsp` resolver reads it (which pads the enabled nodes' `pinctrl-*` groups use,
+   which peripherals and memory they claim), and the Linux backend asks it three
+   questions:
+   - which node is the remoteproc target, found by `compatible` (a label such as
+     `cm33` or `m33_rproc`, or a path when the node has none);
+   - which mailbox node sits at each doorbell's address. The match is by address, not
+     label: mainline i.MX 93's `mu1` is at `0x44230000`, NXP's at `0x44220000`;
+   - which enabled node already claims a shared window (mainline i.MX 93's
+     `sram@20480000` covers the IPC and debug rings).
+
+   A missing target is a cfg diagnostic, not a `dtc` error.
+
+3. **Emit `consortium.dtsi`.** Every edit Consortium makes, in one file the board
+   `.dts` includes last:
+   - carveouts as children of `/reserved-memory`, and a UIO node per shared window;
+   - the doorbell's mailbox node, edited in place through its label: `compatible =
+"generic-uio"`, `/delete-property/ #mbox-cells`. It keeps its bus, `reg`,
+     interrupts and clocks;
+   - the remoteproc fixup: `/delete-property/ mboxes` and `mbox-names`,
+     `memory-region`, `status = "okay"`;
+   - later, P6.5's disabled nodes, `pinctrl`, `gpio-keys` and `gpio-leds`.
+
+   `/delete-*/` is safe here because the file is compiled with the board, by `dtc`.
+   Only runtime overlays cannot delete, which is why overlay mode went away.
+
+4. **Emit the wrapper and build it.** `<board>-consortium.dts` is two lines,
+   `#include "<board>.dts"` and `#include "consortium.dtsi"`. The builder preprocesses
+   it with the kernel include paths and compiles it with `dtc`, so `dist/` has a ready
+   DTB. An integrator who keeps their own board build adds the one `#include` there
+   instead and ignores the wrapper.
+
+Nodes, unlike list properties, merge across includes, so everything on the Linux side
+fits in an include. The board tree keeps the vendor's structure, labels and macros, and
+the Consortium delta is one short file to review.
+
+**The mailbox properties still need a board check.** In July, a label override with
+`/delete-property/` failed to remove the `mboxes` properties from the STM32MP257 `m33`
+node; the cause was not investigated. The M3 integration test compiles a fixture with
+those properties from a BSP override and checks that the compiled DTB has neither. M3
+closes when `mboxes` and `mbox-names` are also gone from the booted DK's
+`/sys/firmware/devicetree/base`.
+
+What `consortium-dts` gains: line-marker support in the lexer and the read-only
+resolver. Both are language tooling, which is the crate's job; deciding what to change
+stays in `consortium-cfg`.
+
+### UIO binding without the bootloader
+
+The UIO device-tree nodes were already structured (`consortium_dts::Node`). The part
+that was a string is how Linux is told to bind them: `uio_pdrv_genirq` has an empty
+match table, filled at load time by its `of_id` parameter
+(`module_param_string(of_id, …, 0)` in `drivers/uio/uio_pdrv_genirq.c`). Today that is
+`uio_pdrv_genirq.of_id=generic-uio` on the kernel command line, delivered by a
+per-family boot fragment: an extlinux variable on STM32MP2, a U-Boot script on i.MX.
+
+Three options:
+
+| Option                         | What is emitted                                                                                | Assessment                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Strings (today)                | `extlinux-uio.cfg` or `boot.cmd`, plus a README each                                           | Two family branches, nothing to check or merge, and the integrator edits the bootloader for a userspace driver |
+| Structured command line        | `KernelCmdline { args }`, printed per family into the same two files                           | Checkable and mergeable, but still two bootloader mechanisms                                                   |
+| **Module parameter** (decided) | `CONFIG_UIO_PDRV_GENIRQ=m`, and the module's autoload and option through Yocto's own variables | One mechanism on every family, no bootloader change                                                            |
+
+**What `=y` needs today**, in `meta-consortium` and in `csti`'s output:
+
+1. a Kconfig fragment (`UIO`, `UIO_PDRV_GENIRQ`, `UIO_DMEM_GENIRQ`, `OF_OVERLAY`,
+   `OF_CONFIGFS`), merged by a kernel `.bbappend` (`KERNEL_CONFIG_FRAGMENTS` for
+   `linux-stm32mp`, a `.cfg` in `SRC_URI` for `kernel-yocto`'s `linux-imx`);
+2. the command-line argument, through `UBOOT_EXTLINUX_KERNEL_ARGS` in a U-Boot
+   `.bbappend` on each family, and on an i.MX that boots from its U-Boot environment,
+   `boot.cmd` compiled to `boot.scr`.
+
+**What `=m` needs instead**, all of it in the one kernel `.bbappend` plus a line in the
+application recipe, with no U-Boot `.bbappend`:
+
+```bitbake
+# kernel/<kernel_recipe>_%.bbappend (generated)
+SRC_URI += "file://consortium.cfg"            # CONFIG_UIO=y, CONFIG_UIO_PDRV_GENIRQ=m
+KERNEL_MODULE_AUTOLOAD += "uio_pdrv_genirq"   # → /etc/modules-load.d/uio_pdrv_genirq.conf
+KERNEL_MODULE_PROBECONF += "uio_pdrv_genirq"  # → /etc/modprobe.d/uio_pdrv_genirq.conf
+module_conf_uio_pdrv_genirq = "options uio_pdrv_genirq of_id=generic-uio"
+
+# <recipe>.bb (generated)
+RDEPENDS:${PN} += "kernel-module-uio-pdrv-genirq"
+```
+
+- `kernel-module-split.bbclass`, which every kernel recipe inherits, packages the
+  module as `kernel-module-uio-pdrv-genirq` and writes both `/etc` files into that
+  package from the three variables. Consortium does not ship the files itself.
+- The application's `RDEPENDS` pulls the module into any image that installs the
+  application, whether or not the image installs all kernel modules.
+- At boot, `systemd-modules-load.service` loads the module before `sysinit.target`,
+  the option fills the match table, and the driver binds the platform devices already
+  created from the tree. The application's unit, ordered after `basic.target`, starts
+  after that.
+- The fragment's `=m` overrides a BSP that builds the driver in, because fragments are
+  merged after the defconfig.
+- `CONFIG_UIO_DMEM_GENIRQ` is dropped, since nothing binds `uio_dmem_genirq`.
+  `OF_OVERLAY` and `OF_CONFIGFS` go with overlay mode.
+- `meta-consortium` drops both U-Boot `.bbappend`s and its static `consortium.cfg`
+  once the generated `.bbappend` carries them; it keeps the vendor build fixes.
+- A kernel built without module support cannot take `=m`. `dist/README.md`
+  documents the command-line argument as the fallback; Consortium does not generate
+  it.
+
+The generated kernel `.bbappend` also has to name the fragment the way each kernel
+recipe merges it, and since styhead `file://` sources unpack into `${UNPACKDIR}`, not
+`${WORKDIR}`. `meta-consortium` already does this; `render_kernel_bbappend` and the
+`.bb` (`S = "${WORKDIR}"`, `${WORKDIR}/app/…`) do not yet. The `BbFile` printer is
+where that knowledge lives once.
+
+### BitBake
+
+Today `render_recipe` writes the `.bb` with `format!`: a `SRC_URI` list, a `do_install`
+body of shell lines, `FILES`, and comment blocks for files that are not rootfs content.
+`BbFile` has two layers.
+
+**Assignments** are typed: a variable, an operator (`=`, `?=`, `+=`, `:append`,
+`:prepend`, and override suffixes such as `:${PN}`) and a value that is a string or a
+list. The printer does the quoting and the `\` continuations, so a path with a space
+or a `"` cannot break the file.
+
+**`do_install` is the question.** Its body is shell. Everything the recipe installs
+comes from the artifact list (the application, firmware, the TA, `www/`, the systemd
+unit), so every line today is one of three kinds, and these are the typed steps:
+
+```rust
+enum InstallStep {
+    Dir { dest: BbPath },                                // install -d ${D}<dest>
+    File { src: BbPath, dest: BbPath, mode: u32 },       // install -m <mode> <src> ${D}<dest>
+    Tree { src: BbPath, dest: BbPath },                  // cp -R <src>/. ${D}<dest>/
+}
+```
+
+`BbPath` keeps BitBake variables (`${nonarch_base_libdir}`, `${systemd_system_unitdir}`,
+`${UNPACKDIR}`) as typed parts, so the printer can expand them consistently. Each
+artifact kind maps to its steps and its `FILES` entry in one place, so a new artifact
+kind adds one mapping.
+
+`do_install` takes **typed steps only, with no raw shell step** (decided on
+2026-12-05). The reasons:
+
+- every step comes from Consortium's own artifact list, so a new need is a new step
+  kind, written once and tested;
+- an integrator who needs more already has BitBake's own extension point: a
+  `<recipe>.bbappend` with `do_install:append() { … }` in their layer, on top of the
+  generated recipe. The escape hatch exists, outside Consortium, and survives
+  regeneration;
+- a raw line would be the one place where quoting, paths and variables are not
+  checked, and it would make the recipe impossible to compare structurally.
+
+## Clocks
+
+Decided on 2026-12-06. This is the manifest and IR side of P2.2 (clock enable) and P2.3
+(clock frequency) in the [implementation order](../hal/implementation-order.md). The
+schema and the IR are stage B. Carrying a request out, which differs per family, is
+stage C.
+
+### Who owns the clock tree
+
+On no supported family does the controller core own the clock tree, and each family
+puts a requested rate somewhere else:
+
+| Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                        |
+| ----------- | ------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | `st,flexgen` entries for OP-TEE's `-rcc.dtsi` (a snippet in B and C)               |
+| i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | secure-stage ops, plus a Linux-side guard (`mcore_booted` or a clock-holding node) |
+| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults      |
+
+So the manifest says **what rate a peripheral needs**, never how to reach it. How is
+the family's plan in `emit::platform`.
+
+### What Embassy taught
+
+embassy-stm32 started with hertz requests and a solver per family
+(`sys_ck = Some(400.mhz())`), and replaced them with explicit, typed register values
+(`Pll { prediv, mul, divp, .. }`, `mux.usart1sel`) generated from stm32-data. The
+solvers were buggy, behaved differently on each family, chose things users could not
+see, and users needed exact settings anyway. What stayed: `init()` computes every
+rate into a `Clocks` snapshot, drivers ask `T::frequency()` instead of taking a clock
+argument, shared enable bits are reference-counted, each family's order is written by
+hand, and on dual-core parts the secondary core takes the primary's snapshot
+(`init_secondary`) without touching the tree.
+
+Consortium takes four things from this and changes one:
+
+- **Hertz at peripherals, resolved by selection only.** A request picks among rates
+  the board already runs, plus an integer divider. The search space is small and has
+  one obvious answer. There is no PLL synthesis.
+- **Explicit, typed parameters at PLLs.** A PLL the manifest claims is written with
+  the family's reference-manual fields, checked against `consortium-data`.
+- **A build-time snapshot that drivers query.** P2.3's `frequency()` replaces the
+  `clock_hz` constructor arguments.
+- **The order is written out in each family's plan.** There is no generic graph
+  scheduler.
+- **Changed:** our controller core is always Embassy's secondary, since the board owns
+  the tree. Unlike Embassy, we check the snapshot against the hardware
+  ([Checks](#checks)).
+
+### The manifest
+
+```toml
+# Request: the compiler makes it so, and claims what it changes.
+[peripheral.i2c1]
+owner = "cm33"
+clock = 64_000_000
+
+# Request with a pinned source: a constraint on the selection, not wiring.
+[peripheral.usart3]
+owner = "cm33"
+clock = { rate = 100_000_000, source = "pll7" }
+
+# Expectation: whatever the board runs must be this rate. Claims nothing.
+[peripheral.usart2]
+owner = "cm33"
+clock = { expect = 100_000_000, tolerance = 1_000_000 }
+
+# A request whose runtime check is switched off.
+[peripheral.spi3]
+owner = "cm33"
+clock = { rate = 50_000_000, check = false }
+
+# Board node: an expectation does not claim it.
+[clock.pll4]
+expect = 800_000_000
+
+# Claimed node: explicit parameters under the reference manual's names.
+[clock.pll7]
+source = "hse"
+frefdiv = 1
+fbdiv = 25
+postdiv1 = 1
+postdiv2 = 1
+```
+
+Rules:
+
+- **`clock = <Hz>`** is shorthand for `clock = { rate = <Hz> }`. Leaving `clock` out
+  means "whatever the board runs, read live". Only drivers that still take `clock_hz`
+  require it until P2.3 lands.
+- **A request** is resolved from the peripheral up to the nearest parent the board
+  already runs, through muxes and integer dividers. A rate no chain reaches is an error
+  that gives the closest reachable rate. Every node the request changes is claimed for
+  the peripheral's owner.
+- **`source`** uses the vendor's node names (`pll7`, `hsi` on STM32MP2;
+  `SYS_PLL1_PFD0_DIV2` on i.MX), checked against the chip database like pads and
+  signals.
+- **`[clock.<node>]` with parameters** claims the node. Parameters are the family's
+  fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`, i.MX 93 `mfi`/`mfn`/
+  `mfd`/`rdiv`/`odiv`), checked by `FamilyRules`. No rate is solved for at a PLL. An
+  optional `owner` settles a node that several cores' requests share.
+- **Nodes the manifest does not list belong to the board.** Their rates come from the
+  base configuration as `Owner::Bsp` claims and are read-only inputs to resolution.
+  Claiming one the base locks or gives to another core is a conflict.
+- **`expect` never creates a grant.** It works on any node the core can see, including
+  board and Linux nodes, so a manifest can write down what its application depends on
+  ("the baud math assumes PLL4 at 800 MHz") without taking anything. `rate` and
+  `expect` on one key are rejected as redundant, because a request is always asserted.
+- **`tolerance`** (Hz, either side) applies to `expect`. A request is exact
+  until a plan needs rounding.
+- **Shared roots must agree.** Two requests under one root with different rates
+  (USART3 and UART5 share a flexgen channel on MP25) are one diagnostic labelling both.
+- **`check = false`** on a `rate` or `expect` removes that entry from the runtime check.
+  The check at build time is not optional.
+
+`frequency` stays the driver's bus rate, a setting of the `Driver` function, not a
+clock resource.
+
+### Oscillators
+
+An external oscillator is the root of the tree, and its rate is a fact about the board,
+not something a compiler can request. On an oscillator node, `rate` **declares** what
+is fitted:
+
+```toml
+[clock.hse]
+rate = 32_000_000
+mode = "crystal"          # STM32MP2: "crystal" | "bypass" | "digital-bypass"
+
+[clock.lse]               # the RTC crystal, if fitted
+rate = 32_768
+mode = "crystal"
+```
+
+- **No grant.** An oscillator feeds everything and belongs to no core. Its rate is
+  tagged `Fixed`.
+- **The chip limits it.** `consortium-data` carries each oscillator's allowed range and
+  modes, and `FamilyRules` checks them.
+  - **STM32MP2, every die:** HSE takes a 16–48 MHz crystal (the DK fits 40 MHz), so
+    24 or 32 MHz is accepted and 12 MHz is an error. LSE takes only a 32.768 kHz
+    crystal. Sources: DS14284 Rev 5 p. 23 (MP257), DS14634 Rev 3 p. 21 (MP235),
+    DS14556 Rev 1 p. 19 (MP21).
+  - **Internal oscillators** are chip nodes, `Fixed` from the chip data and never
+    declared: a `rate` on one is an error. The chip data carries each one's nominal
+    rate and its datasheet range, the same on every STM32MP2 die (DS14284 Rev 5
+    pp. 142–143, DS14634 Rev 3 pp. 118–119, DS14556 Rev 1 pp. 112–113):
+
+    | Oscillator | Setting                       | Min        | Typ    | Max        |
+    | ---------- | ----------------------------- | ---------- | ------ | ---------- |
+    | HSI        |                               | 63.68 MHz  | 64 MHz | 64.32 MHz  |
+    | MSI        | `FREQSEL = 0`                 | 3.956 MHz  | 4 MHz  | 4.044 MHz  |
+    | MSI        | `FREQSEL = 1`                 | 15.824 MHz | 16 MHz | 16.176 MHz |
+    | LSI        | T<sub>J</sub> = 30 °C         | 30.5 kHz   | 32 kHz | 33.5 kHz   |
+    | LSI        | T<sub>J</sub> = −40 to 125 °C | 28.8 kHz   | 32 kHz | 33.6 kHz   |
+
+    The checks use the full-temperature LSI range. On MP25 and MP23, MSI's `FREQSEL`
+    follows the board. To claim it, use `[clock.msi]` with `freqsel = 0` or
+    `freqsel = 1`. Set `owner` to assign the claim to a core. The nominal rate and
+    bounds come from the selected row. MP21's MSI runs at 16 MHz only (DS14556 p. 19); its electrical table also lists
+    `FREQSEL = 0`, copied from the MP25 datasheet, and the chip data leaves that row
+    out.
+
+  - **i.MX 93/95/952, external:** the 24 MHz crystal is the reference for all
+    frequency synthesis, and the datasheets give no range, only 24 MHz (IMX93IEC Rev. 7
+    p. 20, IMX95IEC Rev. 8 p. 28, IMX952IEC Rev. 4 pp. 23–24). The boot ROM, the PLL
+    settings and the System Manager assume it. Leaving the node out means 24 MHz, and
+    any other rate is an error that says the family takes only 24 MHz. The RTC crystal
+    is 32.768 kHz only, from the same pages.
+  - **i.MX 95/952, internal:** the FRO is a trimmable 200–400 MHz oscillator that some
+    modules can take as their source. Its trim is a setting the System Manager owns, so
+    its rate is a `Board` rate, not `Fixed`. Its accuracy is a percentage of the
+    trimmed rate, open loop, at VDD<sub>CORE</sub> > 0.7 V:
+
+    | Chip     | Typ    | Max    | Condition                 | Source                 |
+    | -------- | ------ | ------ | ------------------------- | ---------------------- |
+    | i.MX 95  | ± 2.0% | ± 4.0% | F<sub>CLK</sub> = 400 MHz | IMX95IEC Rev. 8 p. 30  |
+    | i.MX 952 | ± 2.0% | ± 6.0% | F<sub>CLK</sub> ≈ 256 MHz | IMX952IEC Rev. 4 p. 24 |
+
+    The checks use the maximum. Each figure holds only at its stated frequency, and
+    i.MX 95's datasheet warns that accuracy at lower frequencies may be worse, so the
+    chip data keeps the condition with the range. The i.MX 952 table uses the nominal
+    256 MHz trim point for its approximately 256 MHz characteristic. At any other trimmed rate the range
+    is unknown: an `expect` below it is always the `imprecise_clock` lint. IMX93IEC
+    lists no FRO, so i.MX 93 has none.
+
+  - **Accuracy follows the chain.** A rate derived from an internal oscillator carries
+    the oscillator's range, scaled by every divider and multiplier on the way. An
+    `expect` on such a node is checked against the whole range: no overlap with the
+    expected range is an error, and partial overlap is the `imprecise_clock` lint, a
+    warning by default whose help suggests the `tolerance` that would cover it. An
+    external crystal's accuracy is a board fact the manifest does not model, so rates
+    derived from one (HSE, LSE, the i.MX 24 MHz and 32.768 kHz crystals) count as exact.
+
+- **Where the rate comes from, in order:** the manifest's `[clock.<osc>]`; the base
+  board tree, whose `fixed-clock` nodes already carry it (STM32MP2 `clk_hse` with
+  `clock-frequency` and `st,digbypass`, i.MX `osc_24m`), imported by the `bsp` resolver
+  as a `Board` rate; the chip's fixed value. A devkit therefore needs no `[clock.hse]`.
+  A manifest rate that differs from the base tree's is a conflict with both labels,
+  since one of the two describes another board.
+- **PLLs above a changed oscillator are recomputed, not re-solved.** A custom board's
+  BSP already tunes `st,pll` for its crystal: those parameters are imported as `Board`,
+  the PLL outputs are `Derived` from the new input, and requests select from them. PLL
+  parameters kept from a reference board are recomputed from the new input. A PLL whose
+  reference or VCO frequency leaves the chip's limits is an error naming it. Otherwise
+  its outputs shift (40 MHz to 32 MHz with the same dividers lowers each by 20%), and
+  requests that no longer reach their rate fail with the closest reachable one. The fix
+  is to claim the PLL with explicit parameters:
+
+  ```toml
+  [clock.pll4]
+  source = "hse"
+  frefdiv = 2
+  fbdiv = 75          # 32 MHz / 2 × 75 = 1200 MHz VCO
+  postdiv1 = 1
+  postdiv2 = 1
+  ```
+
+- **Emission.** On STM32MP2 the oscillator is one property on one node
+  (`&clk_hse { clock-frequency = <32000000>; }`, plus the mode flag). Unlike the list
+  properties, a single property can be overridden from an include, so `consortium.dtsi`
+  carries it for Linux and the TF-A/OP-TEE snippet carries the same override. It is the
+  one clock setting that needs no pasted entry.
+- **Runtime.** `init()` cannot measure a crystal. It checks that the oscillator is on
+  and ready (`HSERDY`) and that the PLL settings match the snapshot's, so a wrongly
+  declared crystal shows up through the rate checks of every node below it.
+
+### In the IR
+
+Clocks are resources keyed by vendor node name, from the gate up to the oscillator:
+
+```rust
+ResourceKey::Clock(String)          // "ck_ker_i2c1", "ck_flexgen_12", "pll4", "hse"
+
+pub struct ClockInfo {
+    pub parent: Option<ResourceId>,
+    pub gate: Option<ClockGate>,    // rcc / lpcg / scmi, from the chip dump
+    pub setting: ClockSetting,      // mux selection, divider, PLL parameters
+    pub rate: Rate,
+    pub accuracy: ClockAccuracy,   // no bound, a range, or unbounded at this setting
+    pub expect: Option<Expect>,     // range, runtime check on or off, origin
+    pub check: bool,                // a request's own runtime check
+}
+
+pub enum Rate {
+    Fixed(u32),     // an oscillator, declared or fixed by the chip
+    Derived(u32),   // computed from a chain where every input is known
+    Board(u32),     // taken from the base configuration
+    Stated(u32),    // only the manifest says so
+    Unknown,        // no data; only a live read can tell
+}
+```
+
+A peripheral's driver claims its gate node, and a request also claims every node it
+changes. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
+Expectations add no grant.
+
+`freeze` computes rates from root to leaf in one pass. A node is `Derived` only when
+its parent's rate and its own setting are both known. Otherwise it takes the weakest
+tag on its path. The tag decides what follows:
+
+| Rate                          | Snapshot                 | `frequency()`                       | Build-time checks         |
+| ----------------------------- | ------------------------ | ----------------------------------- | ------------------------- |
+| `Fixed` / `Derived` / `Board` | baked                    | constant                            | limits, `expect`, sharing |
+| `Stated`                      | baked, marked unverified | constant                            | sharing only              |
+| `Unknown`                     | absent                   | live registers, or `CLOCK_RATE_GET` | none                      |
+
+A driver whose clock is `Unknown` on a core that cannot read that clock is an error.
+`<NAME>_CLOCK_HZ` and the snapshot are generated from this field, not from the
+manifest.
+
+### Checks
+
+**At build time:**
+
+- a `Derived` or `Board` rate outside an `expect` range is an error, labelling the
+  `expect` key and the rate's origin (the manifest node or the `Bsp` source);
+- a rate above the family's limit for the node is an error (the limits table comes
+  from `consortium-data`);
+- a request no chain reaches is an error;
+- shared roots with different requests are an error;
+- an `expect` on a `Stated` or `Unknown` rate is left to runtime, with a note.
+
+**At runtime, on by default.** Generated `init()` reads the live rate of every
+requested node, every `expect` and every baked `Stated` rate, and compares. This
+catches boot firmware that ignored the flexgen snippet, an SM configuration that
+overrode a default, and a wrong snapshot. The MP25 TIM2 time base running about 3×
+fast (Dec 5) would have been reported at the first boot. It reads:
+
+- **STM32MP2:** RCC registers, which the M33 reads unfiltered;
+- **i.MX 93:** CCM;
+- **i.MX 95/952:** `CLOCK_RATE_GET` through the SCMI agent.
+
+An `expect` on a clock the core cannot read is an error. A request on such a clock is
+the `unchecked_clock` lint, a warning by default. A mismatch logs the node, the
+expected range and the measured rate through defmt.
+
+**Opting out:**
+
+- **Per entry:** `check = false` in the manifest. The entry is still checked at build
+  time and still baked.
+- **Per build:** the generated `Config` gains `clock_check: ClockCheck`, with
+  `Panic | Log | Off`. `Default` is `Panic` under `debug_assertions` and `Log`
+  otherwise. `Off` skips the reads entirely.
+
+### Order and emission
+
+The IR gives each clock its chain. Each family's plan writes its own order out, parent
+before child:
+
+| Family      | What the order becomes                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| STM32MP2    | none for rates: TF-A/OP-TEE apply the `st,pll`/`st,flexgen` entries; `init()` writes the `PERxCFGR` gates, then checks |
+| i.MX 93     | secure-stage ops: PLL, root mux and divider, LPCG gate, then the hand-over; `init()` checks                            |
+| i.MX 95/952 | `init()` SCMI calls: parent, rate, `CLOCK_CONFIG_SET` enable, then the check, all before any driver is built           |
+
+Gate reference counts for gates several peripherals share on one core stay at runtime
+(P2.2). Across cores, the IR's ownership rules replace them.
+
+### Stages
+
+**Stage B: implemented (M5, 2026-12-06).** Reviewed against the IR and `--emit clocks`
+snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
+
+- schema: `rate`, `source`, `expect`, `tolerance` and `check` on peripherals, and
+  `[clock.*]` with oscillator `rate`/`mode`, MSI `freqsel` and explicit PLL
+  parameters, all in integer hertz;
+- the `clock` resolver: `ResourceKey::Clock` keyed by vendor node name, `ClockInfo`
+  with `Rate` and `accuracy`, requests stored on the shared root, expectations without
+  grants, and gate claims for drivers and the time driver;
+- oscillators: `Fixed` chip and manifest rates, per-die ranges and modes,
+  internal-oscillator accuracy ranges, `Board` rates and conflicts from the base tree's
+  `fixed-clock` nodes;
+- explicit STM32MP2 PLL parameters give `Derived` rates and scaled accuracy ranges,
+  and are checked (`CFG0804`). This was planned for stage C;
+- conflict checks: owners per node, non-shared gates claimed twice, different requests
+  under one root;
+- `CFG0801`–`CFG0810`, the `unchecked_clock` and `imprecise_clock` lints,
+  `<NAME>_CLOCK_HZ` for any peripheral with a stated rate, and
+  `csti check --emit clocks`, as text or as a Graphviz graph with `--format dot`
+  ([Clock trees](#clock-trees));
+- chain data for STM32MP21, STM32MP23, STM32MP25 (CM33 and CM0+), i.MX 93,
+  and i.MX 95/952, checked by `pac-test`. STM32MP23 uses STM32MP25's RCC table.
+- i.MX 95/952 SCMI nodes use lowercase System Manager root names such as `lpi2c1`.
+  The LPIT1 time driver claims the shared `busaon` root (SCMI ID 43).
+- gate claims carry the [origin](#origins) of their use. Peripheral gates are
+  `Implied { by: Peripheral(..) }` at the peripheral table, and the time driver's
+  clock is `Generated { by: TimeDriver }` at `profile.time_driver`. Explicit
+  peripheral rate requests retain a `Declared` origin at the rate field.
+- each clock diagnostic has a case in `tests/diag/`. The `cfg0809` case checks that
+  a board clock conflict labels both the manifest and the included BSP source.
+
+**Stage C, per family:**
+
+- chain resolution through muxes and dividers, so requested rates become `Derived`,
+  and `Board` rates for PLLs and roots from the boot-firmware configuration;
+- chain data for STM32MP2 kernel clocks that pass through a mux (FDCAN, the ADCs and
+  others carry a gate but no `clock_root` on every die), so a rate requested for one
+  has a parent to resolve through;
+- recomputing board-owned PLLs under a changed oscillator, and reference and VCO limits;
+- the oscillator override in `consortium.dtsi` and the TF-A/OP-TEE snippet;
+- node limits;
+- the plan and its emission (flexgen snippet, stage ops, SCMI calls);
+- the runtime check and `clock_check`;
+- `frequency()` replacing `clock_hz`.
+
+Clock diagnostics use the `CFG08xx` codes.
+
+## Time driver
+
+Decided on 2026-12-06. Every controller core gets an Embassy time driver; the manifest
+chooses which timer backs it, and cannot turn it off.
+
+### The manifest
+
+```toml
+[profile]
+# omitted               the family default: TIM2 on STM32MP2, LPIT1 on i.MX 9
+time_driver = "tim2"    # explicit family default (STM32MP2)
+```
+
+- **A string names the instance.** STM32MP2's driver supports `tim2`, `tim3`, `tim4`,
+  `tim5`, `tim12` and `tim15`; i.MX 9 takes an LPIT. Stage B accepts the family
+  default.
+- **Booleans are rejected.** `false` is an error that says every controller core gets
+  a time driver, and that `"systick"` (stage D) is the choice that needs no peripheral.
+  `true` is rejected as redundant: omit the key. The project is pre-release, so no
+  shim keeps either.
+
+**Why there is no opt-out.** With `false`, the timer was not brought up, while the
+HAL's default `time-driver-gp-tim`/`time-driver-lpit` feature still installed the
+global driver, so `embassy-time` compiled and every `Timer::after` waited forever. The
+manifest, the HAL feature and the generated `Config::time_driver` knob were three
+switches that could disagree. With the install in generated code (stage C), the
+manifest is the only switch, the HAL features and the `Config::time_driver` knob go
+away, and firmware that wants another time base picks it here.
+
+### Checks
+
+In `legalize`:
+
+- the timer is one the family's driver supports;
+- the core can reach it (its chip map lists the instance);
+- it has a direct NVIC line, as generated doorbells require;
+- it is not also a `[peripheral.*]` entry: the timer claim's existing conflict, with
+  both labels;
+- a 16-bit timer is accepted, but the driver wakes on every counter overflow, so it is
+  the `narrow_time_driver` lint, a warning by default;
+- until the timer's rate comes from the clock IR (stage C), only the family default is
+  accepted. Another instance is an error that says why: `bringup` assumes TIM2 at
+  64 MHz, which already runs the MP25 time base about 3× fast, and every other timer
+  would repeat it.
+
+A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
+cannot reach TIM2) gets no time driver and a note, until SysTick.
+
+### SysTick (stage D)
+
+`time_driver = "systick"` backs the driver with the core's own SysTick:
+
+- it is part of the core, so it needs no peripheral, no RIF or TRDC grant and no NVIC
+  line (it is an exception), and claims nothing in the IR. `TimeDriver.timer` becomes
+  `Peripheral(ResourceId) | SysTick`;
+- it gives a time driver to cores that have no supported timer, such as the STM32MP25
+  CM0+, where the core implements it (SysTick is optional on Cortex-M0+);
+- its counter is 24 bits at the core clock (or its external reference), so it wraps
+  in about 42 ms at 400 MHz and 21 ms at 800 MHz. The driver extends it in software
+  and wakes on every wrap, and its rate comes from the clock IR's core clock;
+- nothing else in Consortium uses SysTick, so the claim cannot conflict.
+
+### Stages
+
+- **Stage B: implemented (2026-12-06).** `time_driver` is omitted or a timer name,
+  and both booleans are rejected with the messages above (`CFG0001`). The other checks
+  are `CFG0901`: an unsupported timer, no direct NVIC vector, a timer other than the
+  family default (`only TIM2 can back the time driver until stage C …`), the
+  `narrow_time_driver` lint, and the note for a core with no supported timer. The time
+  driver's timer and clock claims carry `Generated { by: TimeDriver }`. The
+  `Config::time_driver` knob is still generated until stage C.
+- **Stage C:** the timer's rate from the clock IR, the install from generated code,
+  the HAL features and `Config::time_driver` removed, and the other instances opened
+  once each has run on hardware.
+- **Stage D:** `"systick"` ([implementation order](../hal/implementation-order.md),
+  step 16).
+
+## Diagnostics
+
+```rust
+pub struct Diagnostic {
+    pub code: Code,                 // "CFG0301"
+    pub level: Level,               // Error | Warning | Note
+    pub message: String,
+    pub labels: Vec<Label>,         // origin + text; one primary
+    pub notes: Vec<String>,
+    pub help: Option<String>,
+}
+```
+
+- Rendered with `codespan-reporting` (or `annotate-snippets`) from the `SourceMap`.
+  `toml` already exposes spans through its spanned deserializer, so building the source
+  map needs no new parser.
+- **Codes are stable.** Each has a short explanation in the book, and the UI tests
+  match on them. Today's `CfgError` variants map onto the first codes.
+- **Lints.** Warnings that a project may reasonably silence get a lint name and a
+  default level, set by an optional `[lints]` table (`suspend_unsupported = "allow"`,
+  `unchecked_clock = "allow"`, `imprecise_clock = "allow"`,
+  `narrow_time_driver = "allow"`).
+  Errors are never lints.
+- `consortium-builder`'s `PipelineError::Cfg` carries the rendered diagnostics instead
+  of one `CfgError`.
+
+### Diagnostic codes
+
+| Code      | Meaning                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------- |
+| `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.             |
+| `CFG0002` | The chip database, chip map, or signal map could not be loaded.                              |
+| `CFG0003` | The vendor device-tree source could not be parsed.                                           |
+| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked.         |
+| `CFG0101` | The peripheral owner names a core the chip does not expose.                                  |
+| `CFG0102` | The owning core cannot access the peripheral.                                                |
+| `CFG0103` | The chip signal map has no route for the named peripheral signal.                            |
+| `CFG0104` | The selected pad cannot carry the signal.                                                    |
+| `CFG0105` | The selected pad is absent from the chip package.                                            |
+| `CFG0106` | Two signals claim the same pad.                                                              |
+| `CFG0107` | The target cannot apply the requested pad configuration.                                     |
+| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                               |
+| `CFG0109` | A peripheral property is invalid for the resolved block.                                     |
+| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.              |
+| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                                      |
+| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.                   |
+| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                                 |
+| `CFG0201` | The named doorbell is unavailable on the chip.                                               |
+| `CFG0202` | An IPC party names a core the chip does not expose.                                          |
+| `CFG0203` | The selected doorbell does not serve the named party.                                        |
+| `CFG0204` | The selected line is outside the doorbell's channel range.                                   |
+| `CFG0205` | Two IPC declarations claim the same doorbell line.                                           |
+| `CFG0206` | The controller does not support the requested cache mode.                                    |
+| `CFG0207` | The IPC window cannot hold the descriptor and slot pair for the requested MTU.               |
+| `CFG0208` | An acknowledged channel is missing a party's acknowledgement line.                           |
+| `CFG0209` | A party provides an acknowledgement line on a channel with acknowledgement disabled.         |
+| `CFG0301` | The application processor is configured as a debug logger.                                   |
+| `CFG0302` | A debug logger names a core the chip does not expose.                                        |
+| `CFG0401` | A required memory region is missing.                                                         |
+| `CFG0402` | A core using the shared window cannot access it.                                             |
+| `CFG0403` | The shared window does not fit in the chip's memory map.                                     |
+| `CFG0404` | Two shared windows overlap.                                                                  |
+| `CFG0405` | The shared window has zero length.                                                           |
+| `CFG0406` | The shared window violates MPU size or base alignment requirements.                          |
+| `CFG0407` | The cached shared window violates cache-line alignment requirements.                         |
+| `CFG0501` | A UIO device exceeds Linux's mapping limit.                                                  |
+| `CFG0601` | The chip has no remoteproc loader contract for the named core.                               |
+| `CFG0602` | A remoteproc database entry does not name a visible core.                                    |
+| `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                              |
+| `CFG0604` | The remoteproc linker layout is invalid.                                                     |
+| `CFG0605` | Retired with device-tree overlay mode in M3.                                                 |
+| `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                          |
+| `CFG0701` | Multiple claims require the same exclusive hardware resource.                                |
+| `CFG0801` | A clock declaration combines incompatible fields.                                            |
+| `CFG0802` | A clock node or source is unavailable for the target.                                        |
+| `CFG0803` | Clock claims, shared-root requests, or source relationships conflict.                        |
+| `CFG0804` | Explicit PLL parameters or their owner are invalid for the target.                           |
+| `CFG0805` | The owner cannot read a clock with a peripheral expectation.                                 |
+| `CFG0806` | The owner cannot check a requested clock (`unchecked_clock`).                                |
+| `CFG0807` | A clock expectation disagrees with a known rate or needs a live rate.                        |
+| `CFG0808` | An oscillator rate or mode is invalid for the target.                                        |
+| `CFG0809` | An oscillator declaration and its BSP source disagree.                                       |
+| `CFG0810` | The clock range extends beyond its expectation or has no verified bound (`imprecise_clock`). |
+| `CFG0901` | The time-driver timer is unavailable, unsupported, or narrow (`narrow_time_driver`).         |
+
+## Dumps
+
+`csti check --emit <stage>` prints any stage, for debugging and for review:
+
+| `--emit`             | Prints                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `parsed`             | the manifest after desugaring                                                                                          |
+| `ir`                 | `Frozen`: resources with grants and origins, then functions                                                            |
+| `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`                                                                |
+| `clocks`             | each clock's chain, rate and rate tag, claims, expectations; `--format dot` for Graphviz ([Clock trees](#clock-trees)) |
+| `plan`               | the family's unit plan (stage C)                                                                                       |
+| `rust:<core>`, `dts` | the generated file, without writing it                                                                                 |
+
+The IR is `serde::Serialize`, so `--emit ir --format json` is the input a check against
+an existing board configuration reads.
+
+### Clock trees
+
+`csti check --emit clocks` prints text by default. With `--format dot`, it emits a
+Graphviz graph from the same frozen IR. Add `--linux` to include fixed clocks from
+the board's device tree.
+
+```sh
+csti check --manifest examples/melt-pot/stm32mp25/Consortium.toml \
+  --linux /path/to/linux --emit clocks --format dot > stm32mp25-clocks.dot
+dot -Tsvg stm32mp25-clocks.dot -o stm32mp25-clocks.svg
+```
+
+Arrows run from parent clocks to their children. Each node shows its rate and rate
+tag, with accuracy bounds where the IR records them. Rates use Hz, kHz, MHz or GHz
+without rounding, and each range shares a unit, as in `63.68–64.32 MHz`.
+Blue marks core-owned clocks, orange marks the time driver, green marks board clocks, and purple marks
+other platform owners or a mix of ownership types. Dashed outlines identify
+clocks imported from or owned by the board. Labels mark gates and expectations.
+The diagrams show the clocks present in the manifest's IR. An isolated clock has
+no parent recorded there.
+
+**STM32MP257F-DK**
+
+![Clock tree for melt-pot on STM32MP257F-DK](clock-trees/stm32mp25.svg)
+
+**FRDM-i.MX93**
+
+![Clock tree for melt-pot on FRDM-i.MX93](clock-trees/imx93.svg)
+
+**FRDM-i.MX95**
+
+![Clock tree for melt-pot on FRDM-i.MX95](clock-trees/imx95.svg)
+
+## Tests
+
+- **Diagnostic UI tests.** `tests/diag/<case>/Consortium.toml` with an expected
+  `stderr`, as rustc's `compiletest` does. One case per diagnostic code; they replace
+  the rejection tests in `session.rs`.
+- **IR snapshots** for every example and melt-pot manifest (`--emit ir`). Stage C's
+  backend tests start from these.
+- **Backend snapshots** stay where they are (`tests/snap.rs`, `tests/conf.rs`).
+- **The verifier** runs after each pass under `cfg(test)` and `debug_assertions`.
+
+## Module layout
+
+```text
+consortium-cfg/src/
+  lib.rs             compile(), phase re-exports
+  source.rs          SourceMap, ManifestPath, Origin
+  diag/              Diagnostic, DiagCtxt, ErrorGuaranteed, codes, lints, rendering
+  target.rs          Target, Family
+  ir/                SystemIr, ResourceKey/Info, Grant, Owner, Function, verifier
+  resolve/           Parsed → Resolved: memory, ipc, dbg, peripheral, pin, gpio, device,
+                     remoteproc, time, clock, bsp
+  legalize/          FamilyRules: stm32mp2, imx93, imx95
+  freeze.rs          conflict analysis → Frozen
+  analysis/          uio_layout, memory_layout, core_setup, vector_table
+  emit/
+    rust/            ap, mcu, ipc, bell, peripheral, pins, gpio, time, dbg, region, memory_x
+    linux/           base (cpp, parse, resolve), dtsi, uio, kconfig, modules
+    bsp/             recipe, bbappend, systemd, readme
+    platform/        stm32mp2 (rif, rcc), imx93 (stage ops), imx95 (sm cfg) — stage C snippets
+    format/          KconfigFragment, BbFile, SystemdUnit, LinkerScript, SmConfig:
+                     models and printers
+  artifact.rs        Artifact { path, body, origins }; the list the builder stages
+  render.rs          unchanged
+```
+
+`consortium-cfg-common` keeps the manifest schema and the database schema.
+`consortium-builder` keeps compilation, `objcopy`, `dtc`, staging and the BitBake
+hand-off; it no longer renders any configuration text itself.
+`Session`, `bridge` and `components` go away. Since the project is pre-release, no
+compatibility layer is kept for them.
+
+## Stage D: complete generated trees
+
+Deferred on 2026-12-06 from M3, and written down here so the fragment work does not
+close doors. Nothing in this section is built before stage D. Every item replaces a
+piece with the complete file it belongs in, using the same inputs, so the schema and the
+IR do not change for it. (The stage D SysTick time driver is a runtime item, described
+under [Time driver](#systick-stage-d).)
+
+- **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
+  applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
+  root, no `/delete-*/` (properties are simply left out). This replaces the wrapper.
+  The printer keeps references as `&label` and prints cells in hex.
+- **Placement by address.** A new node goes under the deepest node whose `ranges` map
+  its window, with `reg` in that parent's `#address-cells`/`#size-cells` and address
+  space. `/reserved-memory` stays where it is.
+- **A `[board]` section and devkit presets.** A custom board names its own file
+  (`[board] dts`, a path beside `Consortium.toml`, plus include directories); a devkit
+  is a `consortium-data` preset naming the vendor kernel's board file, the remoteproc
+  target and the board's secure-world defaults. Exactly one of the two is given, which
+  replaces `[dts] base`. With fragments, a custom board needs none of this: the user
+  includes `consortium.dtsi` in their own build.
+- **Complete boot-firmware files, as base plus edits.** The board's own file (or the
+  preset's) is the base, Consortium rewrites the entries the manifest owns, and prints
+  the whole file. This replaces the snippets:
+  - STM32MP2: OP-TEE's `-rif.dtsi` (RIFSC, GPIO pins, IPCC channels, RISAF/RISAB
+    regions), its `-resmem.dtsi` (the regions RISAF entries hang off) and its
+    `-rcc.dtsi` (flexgen channels for owned peripherals, PLLs left as they are);
+  - i.MX 95: the System Manager configuration (grants and clock defaults).
+- **Conflicts against the base become errors.** An entry the base locks (`RIF_LOCK`),
+  keeps secure (`RIF_SEC`: `I2C7` for the STPMIC2, `IWDG1`), or gives to another core,
+  and that the manifest assigns differently, is reported with the owner it already has.
+  This adds the A-core's secure world as an owner the IR can name.
+- **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
+  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
+  node, and places i.MX 93's `mu1` elsewhere.
+
+## Migration
+
+All six steps are stage B. M1 and M2 are pure refactors: their evidence is that every
+snapshot, and the generated `consortium.gen.rs` and DTS of every melt-pot manifest,
+stays byte for byte the same. M3 changes output on purpose and is reviewed as a diff.
+
+| Step | Contents                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0   | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                       | UI tests; existing tests pass                                                                                                                                                                               |
+| M1   | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                   | snapshots and generated output unchanged                                                                                                                                                                    |
+| M2   | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
+| M3   | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
+| M4   | Stage B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                          | one UI test per new rule; IR snapshots                                                                                                                                                                      |
+| M5   | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                             | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
+
+M4 and M5 are the schema work step 7 of the implementation order already described. M0–M3 add
+an estimated two to two and a half weeks to stage B.
+
+## Open points
+
+Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
+through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
+`.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
+stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees);
+on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
+PLL parameters, `expect` without grants, and runtime checks on by default with
+per-entry and per-build opt-outs. Every manifest rate and tolerance is an integer in Hz: unit
+strings (`"64MHz"`) would need a parser of their own for little gain, since TOML's
+`64_000_000` already reads clearly.

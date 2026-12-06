@@ -1,0 +1,5 @@
+error[CFG0601]: [remoteproc.cm7] has no loader contract for chip 'stm32mp257fak3'
+  ┌─ cfg0601/Consortium.toml:6:1
+  │
+6 │ [remoteproc.cm7]
+  │ ^^^^^^^^^^^^^^^^

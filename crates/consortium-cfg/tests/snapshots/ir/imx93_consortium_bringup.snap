@@ -1,0 +1,40 @@
+mimx9352 Imx93
+
+resources
+0: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+1: DoorbellChannel { block: "MU1", chan: 6 } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+2: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
+3: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+4: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+5: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
+  Core(Ap) Rw dbg.cm33.memory Declared
+  Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
+6: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 4718592, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
+7: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 268316672, length: 118784, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
+8: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 536883200, length: 110592, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
+9: Memory("remoteproc.cm33.regions.S_CODE") RemoteprocMemory { origin: 268304384, length: 8192, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.regions.S_CODE Declared
+10: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 536993792, length: 4096, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
+11: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
+12: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+13: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(12)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+14: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+15: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+
+functions
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(4), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+DebugRing { core: Mcore(Cm33), memory: ResourceId(5), mtu: 64 }
+Remoteproc { core: Mcore(Cm33), regions: [ResourceId(11), ResourceId(7), ResourceId(10), ResourceId(8), ResourceId(9)] }
+TimeDriver { core: Mcore(Cm33), timer: ResourceId(0), clock: Some(ResourceId(13)) }

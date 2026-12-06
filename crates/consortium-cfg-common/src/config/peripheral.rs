@@ -14,9 +14,9 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use super::VisibleCore;
+use super::{BusDevice, PeripheralClock, Pin, VisibleCore};
 
 /// A `[peripheral.<name>]` entry: the ownership and pinout of one peripheral.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -35,15 +35,31 @@ pub struct Peripheral {
     /// dividers (e.g. an I2C instance's kernel clock). Required for generated
     /// I2C bring-up; ignored by GPIO.
     #[serde(default)]
-    pub clock: Option<u32>,
-    /// Signal-to-pad assignments, keyed by the vendor's signal name and valued
-    /// by the vendor's pad name: `sda = "PA2"` on STM32MP2 (`I2C1_SDA` on PA2),
-    /// `sin = "UART1_RXD"` on i.MX 95 (`LPSPI2_SIN` on pad `UART1_RXD`).
-    ///
-    /// Validated against the chip's signal map (`consortium_data::signal`): the
-    /// pad must carry `<NAME>_<SIGNAL>`, must be bonded out in the package that
-    /// `[profile] chip` names (when the part number is specific enough to name
-    /// one), and may be assigned only once across the manifest.
+    pub clock: Option<PeripheralClock>,
+    /// Legacy I2C bus rate on an I3C controller.
+    pub i2c_frequency: Option<u32>,
+    pub scl_rising_time_ns: Option<u32>,
+    pub scl_falling_time_ns: Option<u32>,
+    pub swap_rx_tx: Option<bool>,
+    /// RS-485 assertion and deassertion delays in milliseconds.
+    pub rs485_rts_delay: Option<[u32; 2]>,
+    /// Watchdog boot timeout in seconds.
+    pub timeout: Option<u32>,
+    pub function: Option<TimerFunction>,
+    /// Named ADC or DAC channel indices.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub channel: BTreeMap<String, u8>,
     #[serde(default)]
-    pub pin: HashMap<String, String>,
+    pub pin: HashMap<String, Pin>,
+    #[serde(default)]
+    pub device: HashMap<String, BusDevice>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TimerFunction {
+    Pwm,
+    Capture,
+    Encoder,
+    OnePulse,
 }

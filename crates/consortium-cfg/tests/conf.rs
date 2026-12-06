@@ -36,9 +36,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use consortium_cfg::Session;
-use consortium_cfg::bridge::LoweredIr;
-use consortium_cfg::components::uio::RegLayout;
+use consortium_cfg::analysis::Analyses;
+use consortium_cfg::emit::linux::uio::RegLayout;
+use consortium_cfg::{compile_with_diagnostics, emit::rust};
 use consortium_cfg_common::config::VisibleCore;
 use consortium_dts::ToDts;
 use proc_macro2::TokenStream;
@@ -59,10 +59,10 @@ fn ty_crate() -> syn::Path {
 /// Every distinct core that participates in any transceiver or owns a peripheral,
 /// ordered with the AP first and controller cores sorted by name for stable
 /// snapshots.
-fn cores(ir: &LoweredIr) -> Vec<VisibleCore> {
+fn cores(ir: &Analyses) -> Vec<VisibleCore> {
     let mut seen: BTreeMap<String, VisibleCore> = BTreeMap::new();
     let mut has_ap = false;
-    for t in ir.ipc_shm.transceivers() {
+    for t in ir.cores.ipc.transceivers() {
         for (core, _) in [&t.channel_primary, &t.channel_secondary] {
             if *core == VisibleCore::Ap {
                 has_ap = true;
@@ -75,7 +75,7 @@ fn cores(ir: &LoweredIr) -> Vec<VisibleCore> {
     // A controller core that owns a `[peripheral.*]` but sits on no channel
     // still gets generated bring-up (time driver, peripheral singletons), so
     // render it too: a peripheral-only manifest would otherwise snapshot nothing.
-    for instance in &ir.peripherals.instances {
+    for instance in &ir.cores.peripherals.instances {
         if instance.owner != VisibleCore::Ap {
             seen.insert(instance.owner.to_string(), instance.owner);
         }
@@ -90,7 +90,7 @@ fn cores(ir: &LoweredIr) -> Vec<VisibleCore> {
 }
 
 /// Renders the full Markdown artifact for one lowered manifest.
-fn render(ir: &LoweredIr) -> String {
+fn render(ir: &Analyses) -> String {
     let ty_crate = ty_crate();
     let mut md = String::new();
 
@@ -98,18 +98,20 @@ fn render(ir: &LoweredIr) -> String {
 
     // ## UIO Definition
     md.push_str("## UIO Definition\n\n");
-    if ir.uio.is_empty() {
+    if ir.linux.uio.devices.is_empty() {
         md.push_str("_No UIO devices._\n\n");
     } else {
         // Reserved-memory carveouts for the RAM-backed devices are aggregated
         // into one `/reserved-memory` container, rendered first.
         let carveouts: Vec<_> = ir
+            .linux
             .uio
+            .devices
             .iter()
             .flat_map(|(name, device)| device.reserved_memory_nodes(name.as_str()))
             .collect();
         if let Some(container) =
-            consortium_cfg::components::uio::reserved_memory_container(carveouts, RegLayout::Wide)
+            consortium_cfg::emit::linux::uio::reserved_memory_container(carveouts, RegLayout::Wide)
         {
             md.push_str("### reserved-memory\n\n");
             md.push_str("```dts\n");
@@ -117,7 +119,7 @@ fn render(ir: &LoweredIr) -> String {
             md.push_str("\n```\n\n");
         }
 
-        for (name, device) in &ir.uio {
+        for (name, device) in &ir.linux.uio.devices {
             writeln!(md, "### {name}\n").unwrap();
             md.push_str("```dts\n");
             md.push_str(device.to_node(name.as_str()).to_dts().trim_end());
@@ -132,7 +134,11 @@ fn render(ir: &LoweredIr) -> String {
         if core == VisibleCore::Ap {
             continue;
         }
-        if let Some(tokens) = ir.bella.nvic_enable(&core, &ir.peripherals.hal_crate) {
+        if let Some(tokens) = ir
+            .vectors
+            .doorbells
+            .nvic_enable(&core, &ir.cores.peripherals.hal_crate)
+        {
             any_nvic = true;
             writeln!(md, "### {core}\n").unwrap();
             md.push_str("```rust\n");
@@ -151,7 +157,7 @@ fn render(ir: &LoweredIr) -> String {
         // render their per-core singleton resources and endpoint installers.
         writeln!(md, "### {core}\n").unwrap();
         md.push_str("```rust\n");
-        md.push_str(pretty(ir.initialize(core, &ty_crate)).trim_end());
+        md.push_str(pretty(rust::initialize(ir, core, &ty_crate)).trim_end());
         md.push_str("\n```\n\n");
     }
 
@@ -225,13 +231,13 @@ fn config_artifacts_match_snapshots() {
         let toml = fs::read_to_string(&manifest)
             .unwrap_or_else(|e| panic!("read {}: {e}", manifest.display()));
 
-        let session = Session::from_toml(&toml)
+        let frozen = compile_with_diagnostics(&toml, &manifest)
             .unwrap_or_else(|e| panic!("parse {}: {e}", manifest.display()));
-        let ir = session
-            .lower()
-            .unwrap_or_else(|e| panic!("lower {}: {e}", manifest.display()));
+        let ir = frozen
+            .analyses()
+            .unwrap_or_else(|e| panic!("analyze {}: {e}", manifest.display()));
 
-        let artifact = render(&ir);
+        let artifact = render(ir);
         assert!(
             !artifact.contains("impl Drop for Peripherals"),
             "generated Peripherals must support partial moves"

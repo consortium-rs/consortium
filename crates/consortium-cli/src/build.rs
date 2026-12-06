@@ -23,7 +23,7 @@ use consortium_builder::pipeline::{
     self, PipelineConfig, bitbake::BitbakeAction, tee::TeeToolchain,
 };
 
-use crate::reporter::StickyReporter;
+use crate::{CliError, reporter::StickyReporter};
 
 #[derive(Args)]
 pub struct BuildArgs {
@@ -120,18 +120,15 @@ fn resolve_bitbake(args: &BuildArgs) -> Result<Vec<BitbakeAction>, String> {
 }
 
 /// Runs the end-to-end build pipeline for the given `Consortium.toml` manifest.
-pub async fn run(args: BuildArgs) -> Result<(), String> {
-    let session = pipeline::load_session(&args.manifest)
-        .await
-        .map_err(|e| e.to_string())?;
+pub async fn run(args: BuildArgs) -> Result<(), CliError> {
+    let frozen = pipeline::load_manifest_for_linux(&args.manifest, Some(&args.linux)).await?;
     let manifest_dir = args
         .manifest
         .parent()
         .map(std::path::Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
 
-    let hmi =
-        pipeline::derive_hmi_configuration(&session, &manifest_dir).map_err(|e| e.to_string())?;
+    let hmi = pipeline::derive_hmi_configuration(&frozen, &manifest_dir)?;
     let tee_toolchain = TeeToolchain::from_env();
     let bitbake = resolve_bitbake(&args)?;
 
@@ -150,20 +147,18 @@ pub async fn run(args: BuildArgs) -> Result<(), String> {
 
     // Print a plan summary so the user sees what will be built before the (long)
     // cross-compilation begins.
-    let plan = pipeline::plan(&session, &config)
-        .await
-        .map_err(|e| e.to_string())?;
+    let plan = pipeline::plan(&frozen, &config).await?;
     println!(
         "Building {} for chip {}",
         args.manifest.display(),
-        session.database.name
+        frozen.target().database.name
     );
     for fw in &plan.firmware {
         println!("  firmware: {} ({})", fw.core, fw.config.target);
     }
     if plan.hmi.is_some() {
-        let source = session
-            .config
+        let source = frozen
+            .manifest()
             .hmi
             .as_ref()
             .map(|h| h.source.as_str())
@@ -189,14 +184,14 @@ pub async fn run(args: BuildArgs) -> Result<(), String> {
     }
 
     let reporter = StickyReporter::new();
-    let dist = match pipeline::run_with_reporter(config, &reporter).await {
+    let dist = match pipeline::execute(&frozen, plan, config, Some(&reporter)).await {
         Ok(dist) => {
             reporter.finish_success("Build complete");
             dist
         }
         Err(error) => {
             reporter.finish_failure("Build failed");
-            return Err(error.to_string());
+            return Err(error.into());
         }
     };
     println!("Assembled dist tree at {}", dist.display());

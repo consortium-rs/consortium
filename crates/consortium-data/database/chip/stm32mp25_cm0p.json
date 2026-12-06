@@ -144,7 +144,11 @@
           "signal": "FLT",
           "name": "ADF1_FLT"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 42,
+        "name": "ck_flexgen_42"
+      }
     },
     {
       "name": "ADF1_Filter0",
@@ -206,7 +210,11 @@
           "signal": null,
           "name": "I2C8"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 38,
+        "name": "ck_flexgen_38"
+      }
     },
     {
       "name": "I3C4",
@@ -217,7 +225,11 @@
           "signal": null,
           "name": "I3C4"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 36,
+        "name": "ck_flexgen_36"
+      }
     },
     {
       "name": "IPCC2",
@@ -277,7 +289,11 @@
           "signal": null,
           "name": "LPTIM3"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 40,
+        "name": "ck_flexgen_40"
+      }
     },
     {
       "name": "LPTIM4",
@@ -288,7 +304,11 @@
           "signal": null,
           "name": "LPTIM4"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 41,
+        "name": "ck_flexgen_41"
+      }
     },
     {
       "name": "LPTIM5",
@@ -299,7 +319,11 @@
           "signal": null,
           "name": "LPTIM5"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 41,
+        "name": "ck_flexgen_41"
+      }
     },
     {
       "name": "LPUART1",
@@ -310,7 +334,11 @@
           "signal": null,
           "name": "LPUART1"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 39,
+        "name": "ck_flexgen_39"
+      }
     },
     {
       "name": "PWR",
@@ -336,7 +364,11 @@
           "signal": null,
           "name": "SPI8"
         }
-      ]
+      ],
+      "clock_root": {
+        "index": 37,
+        "name": "ck_flexgen_37"
+      }
     },
     {
       "name": "TAMP",
@@ -360,5 +392,20 @@
         }
       ]
     }
+  ],
+  "clock_nodes": [
+    "hse",
+    "hsi",
+    "lse",
+    "lsi",
+    "msi",
+    "pll1",
+    "pll2",
+    "pll3",
+    "pll4",
+    "pll5",
+    "pll6",
+    "pll7",
+    "pll8"
   ]
 }

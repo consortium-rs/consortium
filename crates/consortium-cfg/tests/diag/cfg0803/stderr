@@ -1,0 +1,8 @@
+error[CFG0803]: clock ck_flexgen_09 has incompatible requests (80000000 Hz and 64000000 Hz, including source constraints)
+   ┌─ cfg0803/Consortium.toml:8:9
+   │
+ 8 │ clock = 64_000_000
+   │         ^^^^^^^^^^
+   ·
+12 │ clock = 80_000_000
+   │         ---------- also declared here

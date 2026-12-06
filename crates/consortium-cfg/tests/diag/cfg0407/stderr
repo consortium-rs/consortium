@@ -1,0 +1,5 @@
+error[CFG0407]: ipc.channel[0].config.memory (0x88300000, len 0x4001) is not cache-line aligned: size must be a multiple of 64 bytes. Cached shared-memory regions must start and end on 64-byte boundaries
+   ┌─ cfg0407/Consortium.toml:14:47
+   │
+14 │ config.memory = { base = 0x88300000, length = 0x4001 }
+   │                                               ^^^^^^

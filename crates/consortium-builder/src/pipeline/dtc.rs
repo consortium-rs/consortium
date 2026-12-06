@@ -14,287 +14,64 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Compiles a generated device tree to a `.dtb`/`.dtbo` with `gcc -E` + `dtc`.
-//!
-//! The generated `.dts`/`.dtso` still `#include`s vendor `.dtsi` and
-//! `dt-bindings/*.h`. Both come from the kernel checkout passed to
-//! `csti build --linux`; Consortium bundles no Linux device-tree sources.
-//!
-//! The two-step invocation mirrors the kernel's own device-tree build:
-//! `gcc -E -nostdinc -I <tmp> -I <linux>/include -I <linux>/arch/<arch>/boot/dts
-//! -undef -D__DTS__ -x assembler-with-cpp` then `dtc -@ -I dts -O dtb`.
+//! Compile preprocessed device-tree wrappers with dtc.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+};
 
 use thiserror::Error;
-use tokio::process::Command;
+use tokio::{io::AsyncWriteExt as _, process::Command};
 
-/// Errors from compiling a device tree.
 #[derive(Error, Debug)]
 pub enum DtcError {
-    /// A filesystem operation failed.
     #[error("device-tree compile I/O error at {path}: {source}")]
     Io {
-        /// The path being operated on.
         path: String,
-        /// The underlying error.
         source: std::io::Error,
     },
-
-    /// The configured `--linux` kernel tree is missing its `include/`
-    /// directory (so it cannot supply `dt-bindings` headers).
-    #[error(
-        "`--linux` path {path} does not look like a kernel tree (no `include/` directory); \
-         point it at a Linux source checkout that provides dt-bindings headers"
-    )]
-    LinuxTreeInvalid {
-        /// The configured path.
-        path: String,
-    },
-
-    /// `gcc` (the preprocessor) was not found on PATH.
-    #[error("`gcc` not found on PATH; needed to preprocess the device tree before `dtc`")]
-    GccNotFound,
-
-    /// `dtc` (the device-tree compiler) was not found on PATH.
     #[error("`dtc` not found on PATH; install the device-tree compiler to build `.dtb`s")]
     DtcNotFound,
-
-    /// `gcc`/`dtc` rejected the device tree.
     #[error("device tree {name} failed to compile:\n{message}")]
-    Compile {
-        /// The source file name.
-        name: String,
-        /// The `gcc`/`dtc` diagnostics.
-        message: String,
-    },
+    Compile { name: String, message: String },
 }
 
-fn io(path: impl AsRef<Path>, source: std::io::Error) -> DtcError {
-    DtcError::Io {
-        path: path.as_ref().display().to_string(),
+/// Compiles a preprocessed wrapper to its sibling DTB.
+pub async fn compile_device_tree(wrapper: &Path, preprocessed: &[u8]) -> Result<PathBuf, DtcError> {
+    let io = |path: &Path, source| DtcError::Io {
+        path: path.display().to_string(),
         source,
-    }
-}
-
-/// The kernel `arch/<arch>` directory name for a Linux application target
-/// triple (`aarch64-*` → `arm64`, `arm*`/`thumb*` → `arm`).
-pub fn arch_dir(app_target: &str) -> &'static str {
-    if app_target.starts_with("aarch64") {
-        "arm64"
-    } else {
-        "arm"
-    }
-}
-
-/// Compiles the device tree `dts_dir/<dts_name>` to a sibling `.dtb` (for a
-/// `.dts`) or `.dtbo` (for a `.dtso`), returning the output path.
-///
-/// `closure` is the base-tree include closure read from `linux_dir`,
-/// materialized into a temp dir so the generated tree's quoted `#include`s
-/// resolve; `linux_dir` also supplies `dt-bindings`; `arch` selects
-/// `arch/<arch>/boot/dts` (see [`arch_dir`]).
-pub async fn compile_device_tree(
-    dts_dir: &Path,
-    dts_name: &str,
-    closure: &[(String, String)],
-    linux_dir: &Path,
-    arch: &str,
-) -> Result<PathBuf, DtcError> {
-    consortium_log::trace!("compiling device tree {} (arch {})", dts_name, arch);
-    let include = linux_dir.join("include");
-    if !include.is_dir() {
-        consortium_log::trace!("linux include dir missing at {}", include.display());
-        return Err(DtcError::LinuxTreeInvalid {
-            path: linux_dir.display().to_string(),
-        });
-    }
-
-    // A private build dir next to the staged tree holds the materialized vendor
-    // closure and the preprocessed intermediate; it is removed on the way out.
-    let work = dts_dir.join(".dtc-build");
-    let _ = tokio::fs::remove_dir_all(&work).await;
-    tokio::fs::create_dir_all(&work)
-        .await
-        .map_err(|e| io(&work, e))?;
-
-    for (name, contents) in closure {
-        let dest = work.join(name);
-        if let Some(parent) = dest.parent() {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(|e| io(parent, e))?;
-        }
-        tokio::fs::write(&dest, contents)
-            .await
-            .map_err(|e| io(&dest, e))?;
-    }
-    // The generated tree compiles from the work dir so its quoted includes see
-    // the materialized closure.
-    let staged = dts_dir.join(dts_name);
-    let src = work.join(dts_name);
-    tokio::fs::copy(&staged, &src)
-        .await
-        .map_err(|e| io(&staged, e))?;
-
-    let stem = dts_name
-        .rsplit_once('.')
-        .map(|(s, _)| s)
-        .unwrap_or(dts_name);
-    let is_overlay = dts_name.ends_with(".dtso");
-    let out_name = format!("{stem}.{}", if is_overlay { "dtbo" } else { "dtb" });
-
-    // Step 1: preprocess with the C preprocessor, resolving the BSP closure
-    // (temp dir) and dt-bindings from the supplied Linux tree.
-    let preprocessed = work.join(format!("{stem}.pp.dts"));
-    let boot_dts = linux_dir.join("arch").join(arch).join("boot").join("dts");
-    let gcc = Command::new("gcc")
-        .args(["-E", "-nostdinc"])
-        .arg("-I")
-        .arg(&work)
-        .arg("-I")
-        .arg(&include)
-        .arg("-I")
-        .arg(&boot_dts)
-        .args(["-undef", "-D__DTS__", "-x", "assembler-with-cpp"])
-        .arg(&src)
-        .arg("-o")
-        .arg(&preprocessed)
-        .output()
-        .await
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => DtcError::GccNotFound,
-            _ => io(&src, e),
+    };
+    let mut child = Command::new("dtc")
+        .args(["-@", "-I", "dts", "-O", "dtb", "-o", "-", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                DtcError::DtcNotFound
+            } else {
+                io(wrapper, error)
+            }
         })?;
-    if !gcc.status.success() {
-        consortium_log::trace!("gcc preprocess failed for {}", dts_name);
-        let _ = tokio::fs::remove_dir_all(&work).await;
+    let mut stdin = child.stdin.take().expect("dtc stdin is piped");
+    let (input, result) = tokio::join!(
+        async move { stdin.write_all(preprocessed).await },
+        child.wait_with_output()
+    );
+    let result = result.map_err(|error| io(wrapper, error))?;
+    if !result.status.success() {
         return Err(DtcError::Compile {
-            name: dts_name.to_string(),
-            message: String::from_utf8_lossy(&gcc.stderr).into_owned(),
+            name: wrapper.display().to_string(),
+            message: String::from_utf8_lossy(&result.stderr).into_owned(),
         });
     }
-
-    // Step 2: compile the preprocessed tree. `-@` keeps `__symbols__` so an
-    // overlay's phandle fixups resolve when applied.
-    let out = dts_dir.join(&out_name);
-    let dtc = Command::new("dtc")
-        .args(["-@", "-I", "dts", "-O", "dtb", "-o"])
-        .arg(&out)
-        .arg(&preprocessed)
-        .output()
+    input.map_err(|error| io(wrapper, error))?;
+    let out = wrapper.with_extension("dtb");
+    tokio::fs::write(&out, result.stdout)
         .await
-        .map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => DtcError::DtcNotFound,
-            _ => io(&preprocessed, e),
-        });
-
-    let _ = tokio::fs::remove_dir_all(&work).await;
-    let dtc = dtc?;
-    if !dtc.status.success() {
-        consortium_log::trace!("dtc compile failed for {}", dts_name);
-        return Err(DtcError::Compile {
-            name: dts_name.to_string(),
-            message: String::from_utf8_lossy(&dtc.stderr).into_owned(),
-        });
-    }
-
-    consortium_log::trace!("device tree compiled to {}", out.display());
+        .map_err(|err| io(&out, err))?;
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn arch_dir_maps_triples() {
-        assert_eq!(arch_dir("aarch64-unknown-linux-gnu"), "arm64");
-        assert_eq!(arch_dir("armv7-unknown-linux-gnueabihf"), "arm");
-    }
-
-    #[test]
-    fn invalid_linux_tree_is_rejected() {
-        let dir = std::env::temp_dir().join(format!("dtc-nolinux-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let err = rt
-            .block_on(compile_device_tree(
-                &dir,
-                "x.dts",
-                &[],
-                &dir.join("not-a-kernel"),
-                "arm64",
-            ))
-            .unwrap_err();
-        assert!(matches!(err, DtcError::LinuxTreeInvalid { .. }));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// Whether `gcc` and `dtc` both resolve on PATH; the real-compile test is
-    /// skipped when either is absent.
-    fn tools_available() -> bool {
-        fn on_path(program: &str) -> bool {
-            std::process::Command::new(program)
-                .arg("--version")
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
-        }
-        on_path("gcc") && on_path("dtc")
-    }
-
-    #[test]
-    fn compiles_dts_against_a_synthetic_kernel_tree() {
-        if !tools_available() {
-            eprintln!("skipping: `gcc`/`dtc` not on PATH");
-            return;
-        }
-        let base = std::env::temp_dir().join(format!("dtc-synth-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let dts_dir = base.join("dts");
-        std::fs::create_dir_all(&dts_dir).unwrap();
-
-        // A synthetic "kernel tree" that only supplies one dt-bindings header, so
-        // the compile exercises the `-I <linux>/include` path without vendoring
-        // any GPL-2.0 content.
-        let bindings = base.join("linux/include/dt-bindings/test");
-        std::fs::create_dir_all(&bindings).unwrap();
-        std::fs::write(bindings.join("macros.h"), "#define TEST_VALUE 0x2a\n").unwrap();
-
-        // The generated tree `#include`s a vendored `.dtsi` (a quoted, local
-        // include resolved from the materialized closure) and the synthetic
-        // angled dt-bindings header.
-        let generated = "/dts-v1/;\n\
-             #include <dt-bindings/test/macros.h>\n\
-             #include \"vendor.dtsi\"\n\
-             / {\n\tconsortium { value = <TEST_VALUE>; };\n};\n";
-        std::fs::write(dts_dir.join("consortium-x.dts"), generated).unwrap();
-        let closure = vec![(
-            "vendor.dtsi".to_string(),
-            "/ {\n\tvendor { ok; };\n};\n".to_string(),
-        )];
-
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let out = rt
-            .block_on(compile_device_tree(
-                &dts_dir,
-                "consortium-x.dts",
-                &closure,
-                &base.join("linux"),
-                "arm64",
-            ))
-            .expect("synthetic compile succeeds");
-
-        assert_eq!(out, dts_dir.join("consortium-x.dtb"));
-        // A real `.dtb` starts with the flattened-device-tree magic 0xd00dfeed.
-        let dtb = std::fs::read(&out).unwrap();
-        assert_eq!(&dtb[..4], &[0xd0, 0x0d, 0xfe, 0xed]);
-        // The private build dir is cleaned up.
-        assert!(!dts_dir.join(".dtc-build").exists());
-
-        let _ = std::fs::remove_dir_all(&base);
-    }
 }

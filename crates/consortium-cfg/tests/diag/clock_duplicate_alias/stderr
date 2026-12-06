@@ -1,0 +1,8 @@
+error[CFG0803]: clock 'osc_24m' is declared more than once
+  ┌─ clock_duplicate_alias/Consortium.toml:6:1
+  │
+6 │ [clock.osc_24m]
+  │ ^^^^^^^^^^^^^^^
+  ·
+9 │ [clock.OSC24M]
+  │ -------------- also declared here

@@ -50,6 +50,5 @@ secure    = false
 clock     = 24000000
 frequency = 100000
 
-[peripheral.gpio2]
-owner  = "cm33"
-secure = false
+[gpio]
+GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm33" }

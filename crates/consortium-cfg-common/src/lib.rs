@@ -38,7 +38,7 @@
 //! | Section              | Type                                             |
 //! | -------------------- | ------------------------------------------------ |
 //! | `[profile]`          | [`Profile`](config::Profile)                      |
-//! | `[dts]`              | [`Dts`](config::Dts), [`DtsMode`](config::DtsMode) |
+//! | `[dts]`              | [`Dts`](config::Dts) |
 //! | `[endpoints]`        | [`Endpoints`](config::Endpoints)                   |
 //! | `[dbg.<core>]`       | [`Dbg`](config::Dbg), [`DbgCore`](config::DbgCore) |
 //! | `[[ipc.channel]]`    | [`Ipc`](config::Ipc), [`IpcChannel`](config::IpcChannel) |
@@ -70,8 +70,8 @@
 //! Work outward in this order, because each step's tests depend on the previous:
 //!
 //! 1. types here,
-//! 2. validation in `consortium-cfg`'s `Session`,
-//! 3. lowering into the `components` IR,
+//! 2. validation and resource claims in `consortium-cfg`'s resolvers,
+//! 3. family rules and verification in the IR,
 //! 4. generated code and build artifacts — then update the snapshot tests under
 //!    `crates/consortium-cfg/tests/`.
 

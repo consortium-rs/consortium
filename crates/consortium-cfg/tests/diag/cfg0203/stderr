@@ -1,0 +1,8 @@
+error[CFG0203]: doorbell 'IPCC1' does not configure party 'cm0p' on chip 'stm32mp257fak3'. Configured parties: linux (TRM memory p. 245, IRQ p. 1752), optee (TRM memory p. 236, IRQ p. 1752), cm33 (TRM memory p. 245, IRQ p. 1741), cm33-s (TRM memory p. 236, IRQ p. 1741). Check the doorbell party table in the TRM (https://www.st.com/resource/en/reference_manual/rm0457-stm32mp2325xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf) p. 1342
+   ┌─ cfg0203/Consortium.toml:14:17
+   │
+ 8 │ doorbell      = "ipcc1"
+   │                 ------- also declared here
+   ·
+14 │ party.cm0p    = { chan = 1, type = "Pong" }
+   │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
