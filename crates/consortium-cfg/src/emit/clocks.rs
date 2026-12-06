@@ -14,11 +14,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! A stable text view of the frozen clock resources and their provenance.
+//! Text and Graphviz views of frozen clocks and their provenance.
 
-use std::fmt::Write as _;
+use std::{collections::BTreeSet, fmt::Write as _};
 
-use crate::ir::{ClockAccuracy, Rate, ResourceInfo, ResourceKey, SystemIr};
+use crate::ir::{ClockAccuracy, Owner, PlatformUser, Rate, ResourceInfo, ResourceKey, SystemIr};
 
 pub fn render(ir: &SystemIr) -> String {
     let mut text = String::new();
@@ -77,4 +77,167 @@ pub fn render(ir: &SystemIr) -> String {
         }
     }
     text
+}
+
+pub fn render_dot(ir: &SystemIr) -> String {
+    let mut dot = String::from(
+        r##"digraph clocks {
+  rankdir=LR;
+  graph [pad=0.16, nodesep=0.24, ranksep=0.5, pack=12, packmode="array3"];
+  node [shape=box, style="rounded,filled", margin="0.16,0.1", fontname="Helvetica", fontsize=11, color="#475569", fontcolor="#0f172a"];
+  edge [color="#64748b", arrowsize=0.65];
+"##,
+    );
+    for resource in ir.resources() {
+        let (ResourceKey::Clock(name), ResourceInfo::Clock(clock)) =
+            (&resource.key, &resource.info)
+        else {
+            continue;
+        };
+        let tag = match clock.rate {
+            Rate::Fixed(_) => "Fixed",
+            Rate::Derived(_) => "Derived",
+            Rate::Board(_) => "Board",
+            Rate::Stated(_) => "Stated",
+            Rate::Unknown => "Unknown",
+        };
+        let mut label = name.clone();
+        if let Some(hz) = clock.rate.hertz() {
+            write!(label, "\n{} [{tag}]", frequency(hz, None)).unwrap();
+        } else {
+            write!(label, "\n[{tag}]").unwrap();
+        }
+        match clock.accuracy {
+            ClockAccuracy::Range { min_hz, max_hz } => {
+                write!(label, "\nAccuracy: {}", frequency(min_hz, Some(max_hz))).unwrap();
+            }
+            ClockAccuracy::Unbounded => label.push_str("\nUnbounded accuracy"),
+            ClockAccuracy::Unspecified => {}
+        }
+        if clock.gate.is_some() {
+            label.push_str("\n[Gate]");
+        }
+        for expectation in &clock.expectations {
+            write!(
+                label,
+                "\n[Expect] {}",
+                frequency(expectation.min, Some(expectation.max))
+            )
+            .unwrap();
+        }
+
+        let mut owners = BTreeSet::new();
+        let mut fills = BTreeSet::new();
+        let mut board = clock.board_origin.is_some();
+        for grant in &resource.grants {
+            let (owner, fill) = match grant.owner {
+                Owner::Core(core) => (core.to_string(), "#dbeafe"),
+                Owner::Platform(PlatformUser::TimeDriver) => ("Time driver".into(), "#ffedd5"),
+                Owner::Platform(PlatformUser::ScmiAgent) => ("SCMI agent".into(), "#ede9fe"),
+                Owner::Platform(PlatformUser::ClockTree) => ("Clock tree".into(), "#ede9fe"),
+                Owner::Bsp => {
+                    board = true;
+                    continue;
+                }
+            };
+            owners.insert(owner);
+            fills.insert(fill);
+        }
+        if board {
+            owners.insert("Board".into());
+            fills.insert("#dcfce7");
+        }
+        if !owners.is_empty() {
+            write!(
+                label,
+                "\n{}",
+                owners.into_iter().collect::<Vec<_>>().join(", ")
+            )
+            .unwrap();
+        }
+        let fill = match fills.len() {
+            0 => "#f8fafc",
+            1 => fills.first().copied().unwrap(),
+            _ => "#f3e8ff",
+        };
+        let style = if board {
+            ", style=\"rounded,filled,dashed\""
+        } else {
+            ""
+        };
+        let node = dot_string(name);
+        writeln!(
+            dot,
+            "  {node} [label={}, fillcolor=\"{fill}\"{style}];",
+            dot_string(&label)
+        )
+        .unwrap();
+        if let Some(parent) = clock.parent
+            && let ResourceKey::Clock(parent) = &ir[parent].key
+        {
+            writeln!(dot, "  {} -> {node};", dot_string(parent)).unwrap();
+        }
+    }
+    dot.push_str("}\n");
+    dot
+}
+
+/// Use one unit for both ends of a range. Scale by the lower bound so every
+/// positive value in the range is at least one in that unit.
+fn frequency(hz: u32, max_hz: Option<u32>) -> String {
+    let (scale, precision, unit) = match hz {
+        1_000_000_000.. => (1_000_000_000, 9, "GHz"),
+        1_000_000.. => (1_000_000, 6, "MHz"),
+        1_000.. => (1_000, 3, "kHz"),
+        _ => (1, 0, "Hz"),
+    };
+    let amount = |hz: u32| {
+        let whole = hz / scale;
+        let remainder = hz % scale;
+        if remainder == 0 {
+            whole.to_string()
+        } else {
+            let fraction = format!("{remainder:0precision$}");
+            format!("{whole}.{}", fraction.trim_end_matches('0'))
+        }
+    };
+    let lower = amount(hz);
+    match max_hz {
+        Some(max) if max != hz => format!("{lower}–{} {unit}", amount(max)),
+        _ => format!("{lower} {unit}"),
+    }
+}
+
+fn dot_string(value: &str) -> String {
+    let mut quoted = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            _ => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::frequency;
+
+    #[test]
+    fn scales_rates_and_ranges_without_rounding() {
+        for (hz, max, expected) in [
+            (1_200_000_000, None, "1.2 GHz"),
+            (24_000_000, None, "24 MHz"),
+            (32_768, None, "32.768 kHz"),
+            (500, None, "500 Hz"),
+            (63_680_000, Some(64_320_000), "63.68–64.32 MHz"),
+            (999_999, Some(1_000_001), "999.999–1000.001 kHz"),
+        ] {
+            assert_eq!(frequency(hz, max), expected);
+        }
+    }
 }

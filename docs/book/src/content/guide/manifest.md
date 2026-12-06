@@ -178,7 +178,9 @@ A declaration must agree with the selected BSP. The i.MX `OSC24M` input defaults
 to 24 MHz. Use `[clock.msi]` with `freqsel = 0` (4 MHz) or `freqsel = 1`
 (16 MHz) to claim MSI on STM32MP23 or STM32MP25. STM32MP21 uses 16 MHz MSI.
 
-Use `csti check --emit clocks` to inspect rates and accuracy ranges. A known
+Use `csti check --emit clocks` to inspect rates and accuracy ranges. Add
+`--format dot` for a Graphviz graph of the same tree, and render it with
+`dot -Tsvg`. A known
 range outside the expected range is an error when they do not overlap. Partial
 overlap or an unbounded internal clock raises `[lints].imprecise_clock`, which
 defaults to `warn` and accepts `allow` or `deny`.

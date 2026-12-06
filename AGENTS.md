@@ -787,7 +787,8 @@ Current top-level schema:
   declare what is fitted (STM32MP2 HSE 16–48 MHz, LSE 32.768 kHz; i.MX takes only its
   24 MHz crystal); MSI takes `freqsel`; an STM32MP2 PLL takes explicit parameters, never
   a solved rate; any node takes `expect`, which never claims it. Nodes not listed
-  belong to the board. `csti check --emit clocks` prints the resolved tree. The design
+  belong to the board. `csti check --emit clocks` prints the resolved tree, and
+  `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
   and its stage B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
 
 `compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded

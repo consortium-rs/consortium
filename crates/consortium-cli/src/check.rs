@@ -37,6 +37,13 @@ enum Emit {
     Clocks,
 }
 
+#[derive(Clone, Copy, Default, ValueEnum)]
+enum EmitFormat {
+    #[default]
+    Text,
+    Dot,
+}
+
 #[derive(Args)]
 pub struct CheckArgs {
     /// Path to the `Consortium.toml` manifest.
@@ -51,6 +58,10 @@ pub struct CheckArgs {
     /// Print compiler output without checking or building the endpoints.
     #[arg(long, value_enum)]
     emit: Option<Emit>,
+
+    /// Output format for the clock dump. Render DOT with Graphviz.
+    #[arg(long, value_enum, requires = "emit")]
+    format: Option<EmitFormat>,
 
     /// Check the release profile.
     #[arg(long)]
@@ -72,7 +83,11 @@ pub async fn run(args: CheckArgs) -> Result<(), CliError> {
     let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
 
     if let Some(Emit::Clocks) = args.emit {
-        print!("{}", pipeline::render_clocks(frozen.ir()));
+        let clocks = match args.format.unwrap_or_default() {
+            EmitFormat::Text => pipeline::render_clocks(frozen.ir()),
+            EmitFormat::Dot => pipeline::render_clocks_dot(frozen.ir()),
+        };
+        print!("{clocks}");
         return Ok(());
     }
 

@@ -122,6 +122,26 @@ fn stores_requests_on_the_shared_root_and_expectations_without_claims() {
 }
 
 #[test]
+fn clock_dot_renders_topology_and_annotations() {
+    let frozen = compile(&format!("{STM}{MP25}"));
+    let dot = clocks::render_dot(frozen.ir());
+    assert!(dot.starts_with("digraph clocks {\n"));
+    assert!(dot.contains(r#""hse" -> "pll7";"#));
+    assert!(dot.contains(r#""pll7" -> "ck_flexgen_09";"#));
+    assert!(dot.contains(r#""ck_flexgen_09" -> "ck_ker_usart3";"#));
+    for label in [
+        r"hse\n32 MHz [Fixed]",
+        r"pll7\n800 MHz [Derived]",
+        r"ck_ker_usart3\n100 MHz [Stated]\n[Gate]\ncm33",
+        r"ck_ker_tim2\n[Unknown]\n[Gate]\nTime driver",
+        r"ck_ker_usart2\n[Unknown]\n[Gate]\n[Expect] 79.2–80.8 MHz",
+        r"Accuracy: 63.68–64.32 MHz",
+    ] {
+        assert!(dot.contains(label), "missing {label} in {dot}");
+    }
+}
+
+#[test]
 fn imx_oscillator_is_fixed_and_has_no_owner() {
     for chip in ["mimx9352avmxb", "mimx9596xvt", "mimx9529avzxn"] {
         let input = STM.replace("stm32mp257fak3", chip);
@@ -180,6 +200,13 @@ fn board_clock_matches_or_reports_both_oscillator_origins() {
     let hse = ir.resource_id(&ResourceKey::Clock("hse".into())).unwrap();
     assert!(ir[hse].grants.is_empty());
     assert_eq!(ir.clock(hse).unwrap().rate, Rate::Board(40_000_000));
+    let dot = clocks::render_dot(ir);
+    let node = dot
+        .lines()
+        .find(|line| line.starts_with("  \"hse\" ["))
+        .unwrap();
+    assert!(node.contains(r"40 MHz [Board]\n[Expect] 39.8–40 MHz\nBoard"));
+    assert!(node.contains(r#"style="rounded,filled,dashed""#));
     assert!(matches!(
         ir.clock(hse).unwrap().setting,
         ClockSetting::Oscillator(Some(OscillatorMode::DigitalBypass))

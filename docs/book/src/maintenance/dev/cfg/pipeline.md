@@ -937,7 +937,8 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
   under one root;
 - `CFG0801`–`CFG0810`, the `unchecked_clock` and `imprecise_clock` lints,
   `<NAME>_CLOCK_HZ` for any peripheral with a stated rate, and
-  `csti check --emit clocks`;
+  `csti check --emit clocks`, as text or as a Graphviz graph with `--format dot`
+  ([Clock trees](#clock-trees));
 - chain data for STM32MP21, STM32MP23, STM32MP25 (CM33 and CM0+), i.MX 93,
   and i.MX 95/952, checked by `pac-test`. STM32MP23 uses STM32MP25's RCC table.
 - i.MX 95/952 SCMI nodes use lowercase System Manager root names such as `lpi2c1`.
@@ -1131,17 +1132,50 @@ pub struct Diagnostic {
 
 `csti check --emit <stage>` prints any stage, for debugging and for review:
 
-| `--emit`             | Prints                                                      |
-| -------------------- | ----------------------------------------------------------- |
-| `parsed`             | the manifest after desugaring                               |
-| `ir`                 | `Frozen`: resources with grants and origins, then functions |
-| `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`     |
-| `clocks`             | each clock's chain, rate and rate tag, claims, expectations |
-| `plan`               | the family's unit plan (stage C)                            |
-| `rust:<core>`, `dts` | the generated file, without writing it                      |
+| `--emit`             | Prints                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `parsed`             | the manifest after desugaring                                                                                          |
+| `ir`                 | `Frozen`: resources with grants and origins, then functions                                                            |
+| `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`                                                                |
+| `clocks`             | each clock's chain, rate and rate tag, claims, expectations; `--format dot` for Graphviz ([Clock trees](#clock-trees)) |
+| `plan`               | the family's unit plan (stage C)                                                                                       |
+| `rust:<core>`, `dts` | the generated file, without writing it                                                                                 |
 
 The IR is `serde::Serialize`, so `--emit ir --format json` is the input a check against
 an existing board configuration reads.
+
+### Clock trees
+
+`csti check --emit clocks` prints text by default. With `--format dot`, it emits a
+Graphviz graph from the same frozen IR. Add `--linux` to include fixed clocks from
+the board's device tree.
+
+```sh
+csti check --manifest examples/melt-pot/stm32mp25/Consortium.toml \
+  --linux /path/to/linux --emit clocks --format dot > stm32mp25-clocks.dot
+dot -Tsvg stm32mp25-clocks.dot -o stm32mp25-clocks.svg
+```
+
+Arrows run from parent clocks to their children. Each node shows its rate and rate
+tag, with accuracy bounds where the IR records them. Rates use Hz, kHz, MHz or GHz
+without rounding, and each range shares a unit, as in `63.68–64.32 MHz`.
+Blue marks core-owned clocks, orange marks the time driver, green marks board clocks, and purple marks
+other platform owners or a mix of ownership types. Dashed outlines identify
+clocks imported from or owned by the board. Labels mark gates and expectations.
+The diagrams show the clocks present in the manifest's IR. An isolated clock has
+no parent recorded there.
+
+**STM32MP257F-DK**
+
+![Clock tree for melt-pot on STM32MP257F-DK](clock-trees/stm32mp25.svg)
+
+**FRDM-i.MX93**
+
+![Clock tree for melt-pot on FRDM-i.MX93](clock-trees/imx93.svg)
+
+**FRDM-i.MX95**
+
+![Clock tree for melt-pot on FRDM-i.MX95](clock-trees/imx95.svg)
 
 ## Tests
 

@@ -51,7 +51,7 @@ pub mod tee;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub use consortium_cfg::emit::clocks::render as render_clocks;
+pub use consortium_cfg::emit::clocks::{render as render_clocks, render_dot as render_clocks_dot};
 use consortium_cfg::{Frozen, emit::bsp};
 use consortium_cfg_common::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
 use consortium_cfg_common::database::Coprocessor;
