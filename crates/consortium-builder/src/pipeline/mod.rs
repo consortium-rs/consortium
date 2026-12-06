@@ -306,11 +306,17 @@ pub async fn load_manifest_for_linux(
                 source,
             }
         })?;
-    Ok(consortium_cfg::pipeline::compile_for_linux(
-        &toml,
-        manifest_path,
-        linux,
-    )?)
+    let frozen = consortium_cfg::pipeline::compile_for_linux(&toml, manifest_path, linux)?;
+    for diagnostic in frozen.diagnostics() {
+        if diagnostic.level == consortium_cfg::diag::Level::Warning {
+            eprintln!(
+                "warning[{}]: {}",
+                diagnostic.code.as_str(),
+                diagnostic.message
+            );
+        }
+    }
+    Ok(frozen)
 }
 
 #[cfg(test)]

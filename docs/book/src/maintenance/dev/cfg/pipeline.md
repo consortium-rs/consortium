@@ -1,9 +1,8 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** M0–M2 implemented (2026-12-05). M3 emits Linux DTS fragments
-and wrappers (2026-12-06). Vendor BSP and board boot verification remain open,
-along with M4. Decided on 2026-12-05: a single IR
+**Status:** M0–M4 implemented; M5 (clocks) designed. M3 emits Linux DTS fragments and wrappers.
+Vendor BSP and board boot verification remain open. Decided on 2026-12-05: a single IR
 (resources and functions, owners only on grants); four phase types, `Parsed`,
 `Resolved`, `Legalized` and `Frozen`; spans as manifest paths plus a `SourceMap`; stable
 diagnostic codes from the start; one crate; unit plans as a backend step after
@@ -179,7 +178,8 @@ pub enum ResourceKey {
     DoorbellChannel { block: String, chan: u8 },
     DoorbellWindow { block: String, side: Side },
     Memory(String),                         // by window name; overlap is checked by range
-    // stage C: Clock(..), Reset(..), Power(..)
+    Clock(String),                          // by vendor node name; see [Clocks](#clocks)
+    // stage C: Reset(..), Power(..)
 }
 
 pub struct Resource {
@@ -283,6 +283,7 @@ One resolver per manifest section, each turning its section into claims and func
 | `device`     | `device.<name>`                       | `BusDevice` entries, chip-select `GpioPin` claims                  |
 | `remoteproc` | `[remoteproc.*]`                      | `Remoteproc`, its regions                                          |
 | `time`       | `[profile] time_driver`               | `TimeDriver`, the reserved timer claim                             |
+| `clock`      | `clock` keys, `[clock.*]`             | `Clock` claims and expectations ([Clocks](#clocks))                |
 | `bsp`        | `Target::base`                        | `Owner::Bsp` claims                                                |
 
 Desugaring happens here: `pin.tx = "PA4"` and `pin.tx = { pad = "PA4" }` produce the
@@ -597,6 +598,238 @@ kind adds one mapping.
 - a raw line would be the one place where quoting, paths and variables are not
   checked, and it would make the recipe impossible to compare structurally.
 
+## Clocks
+
+Decided on 2026-12-06. This is the manifest and IR side of P2.2 (clock enable) and P2.3
+(clock frequency) in the [implementation order](../hal/implementation-order.md). The
+schema and the IR are stage B. Carrying a request out, which differs per family, is
+stage C.
+
+### Who owns the clock tree
+
+On no supported family does the controller core own the clock tree, and each family
+puts a requested rate somewhere else:
+
+| Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                        |
+| ----------- | ------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | `st,flexgen` entries for OP-TEE's `-rcc.dtsi` (a snippet in B and C)               |
+| i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | secure-stage ops, plus a Linux-side guard (`mcore_booted` or a clock-holding node) |
+| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults      |
+
+So the manifest says **what rate a peripheral needs**, never how to reach it. How is
+the family's plan in `emit::platform`.
+
+### What Embassy taught
+
+embassy-stm32 started with hertz requests and a solver per family
+(`sys_ck = Some(400.mhz())`), and replaced them with explicit, typed register values
+(`Pll { prediv, mul, divp, .. }`, `mux.usart1sel`) generated from stm32-data. The
+solvers were buggy, behaved differently on each family, chose things users could not
+see, and users needed exact settings anyway. What stayed: `init()` computes every
+rate into a `Clocks` snapshot, drivers ask `T::frequency()` instead of taking a clock
+argument, shared enable bits are reference-counted, each family's order is written by
+hand, and on dual-core parts the secondary core takes the primary's snapshot
+(`init_secondary`) without touching the tree.
+
+Consortium takes four things from this and changes one:
+
+- **Hertz at peripherals, resolved by selection only.** A request picks among rates
+  the board already runs, plus an integer divider. The search space is small and has
+  one obvious answer. There is no PLL synthesis.
+- **Explicit, typed parameters at PLLs.** A PLL the manifest claims is written with
+  the family's reference-manual fields, checked against `consortium-data`.
+- **A build-time snapshot that drivers query.** P2.3's `frequency()` replaces the
+  `clock_hz` constructor arguments.
+- **The order is written out in each family's plan.** There is no generic graph
+  scheduler.
+- **Changed:** our controller core is always Embassy's secondary, since the board owns
+  the tree. Unlike Embassy, we check the snapshot against the hardware
+  ([Checks](#checks)).
+
+### The manifest
+
+```toml
+# Request: the compiler makes it so, and claims what it changes.
+[peripheral.i2c1]
+owner = "cm33"
+clock = 64_000_000
+
+# Request with a pinned source: a constraint on the selection, not wiring.
+[peripheral.usart3]
+owner = "cm33"
+clock = { rate = 100_000_000, source = "pll7" }
+
+# Expectation: whatever the board runs must be this rate. Claims nothing.
+[peripheral.usart2]
+owner = "cm33"
+clock = { expect = 100_000_000, tolerance = "1%" }
+
+# A request whose runtime check is switched off.
+[peripheral.spi3]
+owner = "cm33"
+clock = { rate = 50_000_000, check = false }
+
+# Board node: an expectation does not claim it.
+[clock.pll4]
+expect = 800_000_000
+
+# Claimed node: explicit parameters under the reference manual's names.
+[clock.pll7]
+source = "hse"
+frefdiv = 1
+fbdiv = 25
+postdiv1 = 1
+postdiv2 = 1
+```
+
+Rules:
+
+- **`clock = <Hz>`** is shorthand for `clock = { rate = <Hz> }`. Leaving `clock` out
+  means "whatever the board runs, read live". Only drivers that still take `clock_hz`
+  require it until P2.3 lands.
+- **A request** is resolved from the peripheral up to the nearest parent the board
+  already runs, through muxes and integer dividers. A rate no chain reaches is an error
+  that gives the closest reachable rate. Every node the request changes is claimed for
+  the peripheral's owner.
+- **`source`** uses the vendor's node names (`pll7`, `hsi` on STM32MP2;
+  `SYS_PLL1_PFD0_DIV2` on i.MX), checked against the chip database like pads and
+  signals.
+- **`[clock.<node>]` with parameters** claims the node. Parameters are the family's
+  fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`, i.MX 93 `mfi`/`mfn`/
+  `mfd`/`rdiv`/`odiv`), checked by `FamilyRules`. No rate is solved for at a PLL. An
+  optional `owner` settles a node that several cores' requests share.
+- **Nodes the manifest does not list belong to the board.** Their rates come from the
+  base configuration as `Owner::Bsp` claims and are read-only inputs to resolution.
+  Claiming one the base locks or gives to another core is a conflict.
+- **`expect` never creates a grant.** It works on any node the core can see, including
+  board and Linux nodes, so a manifest can write down what its application depends on
+  ("the baud math assumes PLL4 at 800 MHz") without taking anything. `rate` and
+  `expect` on one key are rejected as redundant, because a request is always asserted.
+- **`tolerance`** (Hz, or a percentage string) applies to `expect`. A request is exact
+  until a plan needs rounding.
+- **Shared roots must agree.** Two requests under one root with different rates
+  (USART3 and USART5 share a flexgen channel on MP25) are one diagnostic labelling both.
+- **`check = false`** on a `rate` or `expect` removes that entry from the runtime check.
+  The check at build time is not optional.
+
+`frequency` stays the driver's bus rate, a setting of the `Driver` function, not a
+clock resource.
+
+### In the IR
+
+Clocks are resources keyed by vendor node name, from the gate up to the oscillator:
+
+```rust
+ResourceKey::Clock(String)          // "ck_ker_i2c1", "ck_flexgen_12", "pll4", "hse"
+
+pub struct ClockInfo {
+    pub parent: Option<ResourceId>,
+    pub gate: Option<ClockGate>,    // rcc / lpcg / scmi, from the chip dump
+    pub setting: ClockSetting,      // mux selection, divider, PLL parameters
+    pub rate: Rate,
+    pub expect: Option<Expect>,     // range, runtime check on or off, origin
+    pub check: bool,                // a request's own runtime check
+}
+
+pub enum Rate {
+    Derived(u32),   // computed from a chain where every input is known
+    Board(u32),     // taken from the base configuration
+    Stated(u32),    // only the manifest says so
+    Unknown,        // no data; only a live read can tell
+}
+```
+
+A peripheral's driver claims its gate node, and a request also claims every node it
+changes. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
+Expectations add no grant.
+
+`freeze` computes rates from root to leaf in one pass. A node is `Derived` only when
+its parent's rate and its own setting are both known. Otherwise it takes the weakest
+tag on its path. The tag decides what follows:
+
+| Rate                | Snapshot                 | `frequency()`                       | Build-time checks         |
+| ------------------- | ------------------------ | ----------------------------------- | ------------------------- |
+| `Derived` / `Board` | baked                    | constant                            | limits, `expect`, sharing |
+| `Stated`            | baked, marked unverified | constant                            | sharing only              |
+| `Unknown`           | absent                   | live registers, or `CLOCK_RATE_GET` | none                      |
+
+A driver whose clock is `Unknown` on a core that cannot read that clock is an error.
+`<NAME>_CLOCK_HZ` and the snapshot are generated from this field, not from the
+manifest.
+
+### Checks
+
+**At build time:**
+
+- a `Derived` or `Board` rate outside an `expect` range is an error, labelling the
+  `expect` key and the rate's origin (the manifest node or the `Bsp` source);
+- a rate above the family's limit for the node is an error (the limits table comes
+  from `consortium-data`);
+- a request no chain reaches is an error;
+- shared roots with different requests are an error;
+- an `expect` on a `Stated` or `Unknown` rate is left to runtime, with a note.
+
+**At runtime, on by default.** Generated `init()` reads the live rate of every
+requested node, every `expect` and every baked `Stated` rate, and compares. This
+catches boot firmware that ignored the flexgen snippet, an SM configuration that
+overrode a default, and a wrong snapshot. The MP25 TIM2 time base running about 3×
+fast (Dec 5) would have been reported at the first boot. It reads:
+
+- **STM32MP2:** RCC registers, which the M33 reads unfiltered;
+- **i.MX 93:** CCM;
+- **i.MX 95/952:** `CLOCK_RATE_GET` through the SCMI agent.
+
+An `expect` on a clock the core cannot read is an error. A request on such a clock is
+the `unchecked_clock` lint, a warning by default. A mismatch logs the node, the
+expected range and the measured rate through defmt.
+
+**Opting out:**
+
+- **Per entry:** `check = false` in the manifest. The entry is still checked at build
+  time and still baked.
+- **Per build:** the generated `Config` gains `clock_check: ClockCheck`, with
+  `Panic | Log | Off`. `Default` is `Panic` under `debug_assertions` and `Log`
+  otherwise. `Off` skips the reads entirely.
+
+### Order and emission
+
+The IR gives each clock its chain. Each family's plan writes its own order out, parent
+before child:
+
+| Family      | What the order becomes                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| STM32MP2    | none for rates: TF-A/OP-TEE apply the `st,pll`/`st,flexgen` entries; `init()` writes the `PERxCFGR` gates, then checks |
+| i.MX 93     | secure-stage ops: PLL, root mux and divider, LPCG gate, then the hand-over; `init()` checks                            |
+| i.MX 95/952 | `init()` SCMI calls: parent, rate, `CLOCK_CONFIG_SET` enable, then the check, all before any driver is built           |
+
+Gate reference counts for gates several peripherals share on one core stay at runtime
+(P2.2). Across cores, the IR's ownership rules replace them.
+
+### Stages
+
+- **Stage B:**
+  - schema: `rate`, `source`, `expect`, `tolerance` and `check` on peripherals and
+    `[clock.*]`;
+  - the `clock` resolver: `ResourceKey::Clock` keyed by the gate or SCMI id already in
+    the chip dumps, and `ClockInfo` with `Rate` (mostly `Stated` and `Unknown` until the
+    chain data exists);
+  - the rule that `expect` never creates a grant;
+  - conflict checks that need no rate math (owners per node, non-shared gates claimed
+    twice, different requests under one known root);
+  - `<NAME>_CLOCK_HZ` from the IR, `--emit clocks`;
+  - the chain data in `scripts/pac/annotate_chips.py`: STM32MP2 flexgen channels from
+    `stm32mp25-clks.h` and `clk-stm32mp25.c`, i.MX 93 `CLOCK_ROOT` indexes from
+    `clk-imx93.c` and MCUX, checked by `pac-test` against Linux.
+- **Stage C, per family:**
+  - chain resolution, so rates become `Derived`, and `Board` rates from the base
+    configuration;
+  - limits;
+  - the plan and its emission (flexgen snippet, stage ops, SCMI calls);
+  - the runtime check and `clock_check`;
+  - `frequency()` replacing `clock_hz`.
+
+Clock diagnostics take the `CFG08xx` codes when they are implemented.
+
 ## Diagnostics
 
 ```rust
@@ -616,7 +849,8 @@ pub struct Diagnostic {
 - **Codes are stable.** Each has a short explanation in the book, and the UI tests
   match on them. Today's `CfgError` variants map onto the first codes.
 - **Lints.** Warnings that a project may reasonably silence get a lint name and a
-  default level, set by an optional `[lints]` table (`suspend_unsupported = "allow"`).
+  default level, set by an optional `[lints]` table (`suspend_unsupported = "allow"`,
+  `unchecked_clock = "allow"`).
   Errors are never lints.
 - `consortium-builder`'s `PipelineError::Cfg` carries the rendered diagnostics instead
   of one `CfgError`.
@@ -635,6 +869,13 @@ pub struct Diagnostic {
 | `CFG0104` | The selected pad cannot carry the signal.                                            |
 | `CFG0105` | The selected pad is absent from the chip package.                                    |
 | `CFG0106` | Two signals claim the same pad.                                                      |
+| `CFG0107` | The target cannot apply the requested pad configuration.                             |
+| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                       |
+| `CFG0109` | A peripheral property is invalid for the resolved block.                             |
+| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.      |
+| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                              |
+| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.           |
+| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                         |
 | `CFG0201` | The named doorbell is unavailable on the chip.                                       |
 | `CFG0202` | An IPC party names a core the chip does not expose.                                  |
 | `CFG0203` | The selected doorbell does not serve the named party.                                |
@@ -671,6 +912,7 @@ pub struct Diagnostic {
 | `parsed`             | the manifest after desugaring                               |
 | `ir`                 | `Frozen`: resources with grants and origins, then functions |
 | `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`     |
+| `clocks`             | each clock's chain, rate and rate tag, claims, expectations |
 | `plan`               | the family's unit plan (stage C)                            |
 | `rust:<core>`, `dts` | the generated file, without writing it                      |
 
@@ -697,7 +939,7 @@ consortium-cfg/src/
   target.rs          Target, Family
   ir/                SystemIr, ResourceKey/Info, Grant, Owner, Function, verifier
   resolve/           Parsed → Resolved: memory, ipc, dbg, peripheral, pin, gpio, device,
-                     remoteproc, time, bsp
+                     remoteproc, time, clock, bsp
   legalize/          FamilyRules: stm32mp2, imx93, imx95
   freeze.rs          conflict analysis → Frozen
   analysis/          uio_layout, memory_layout, core_setup, vector_table
@@ -755,7 +997,7 @@ IR do not change for it:
 
 ## Migration
 
-All five steps are stage B. M1 and M2 are pure refactors: their evidence is that every
+All six steps are stage B. M1 and M2 are pure refactors: their evidence is that every
 snapshot, and the generated `consortium.gen.rs` and DTS of every melt-pot manifest,
 stays byte for byte the same. M3 changes output on purpose and is reviewed as a diff.
 
@@ -766,13 +1008,21 @@ stays byte for byte the same. M3 changes output on purpose and is reviewed as a 
 | M2   | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
 | M3   | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
 | M4   | Stage B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                          | one UI test per new rule; IR snapshots                                                                                                                                                                      |
+| M5   | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                             | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
 
-M4 is the schema work step 7 of the implementation order already described. M0–M3 add
+M4 and M5 are the schema work step 7 of the implementation order already described. M0–M3 add
 an estimated two to two and a half weeks to stage B.
 
 ## Open points
 
-None. Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
+Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
 through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
 `.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
-stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees).
+stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees);
+on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
+PLL parameters, `expect` without grants, and runtime checks on by default with
+per-entry and per-build opt-outs.
+
+One point is open: whether rates accept unit strings (`"64MHz"`) beside integers.
+`tolerance` already takes a percentage string, so accepting units everywhere would be
+consistent, at the cost of one more parser and a type change on existing fields.

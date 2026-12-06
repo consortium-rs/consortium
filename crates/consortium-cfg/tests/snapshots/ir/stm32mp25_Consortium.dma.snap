@@ -1,0 +1,38 @@
+stm32mp257fak3 Stm32mp2
+
+resources
+0: Peripheral("I2C1") Peripheral { singleton: "I2C1" }
+  Core(Mcore(Cm33)) Rw peripheral.i2c1.owner Declared
+1: Peripheral("TIM2") Peripheral { singleton: "TIM2" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+2: Peripheral("TIM3") Peripheral { singleton: "TIM3" }
+  Core(Mcore(Cm33)) Rw peripheral.tim3.owner Declared
+3: DoorbellChannel { block: "IPCC1", chan: 0 } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+4: DoorbellChannel { block: "IPCC1", chan: 1 } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
+5: DoorbellWindow { block: "IPCC1", side: Shared } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+6: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 401408, length: 8192 })
+  Core(Ap) Rw dbg.cm33.memory Declared
+  Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
+7: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 409600, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
+8: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 2148536320, length: 8384512, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
+9: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 2157969408, length: 1048576, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
+10: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 2167373824, length: 32768, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
+11: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
+
+functions
+Driver(Driver { name: "i2c1", instance: ResourceId(0), pins: [], hw: HwConfig { clock: Some(64000000), frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+Driver(Driver { name: "tim3", instance: ResourceId(2), pins: [], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(7), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(5), data: ResourceId(3), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(5), data: ResourceId(4), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+DebugRing { core: Mcore(Cm33), memory: ResourceId(6), mtu: 64 }
+Remoteproc { core: Mcore(Cm33), regions: [ResourceId(11), ResourceId(8), ResourceId(10), ResourceId(9)] }
+TimeDriver { core: Mcore(Cm33), timer: ResourceId(1) }

@@ -71,6 +71,10 @@ impl fmt::Display for ManifestPath {
 pub enum Origin {
     Manifest(ManifestPath),
     Parse(Range<usize>),
+    Bsp {
+        file: std::path::PathBuf,
+        line: usize,
+    },
 }
 
 /// Spans in the original TOML, including dotted keys, inline tables, and arrays.

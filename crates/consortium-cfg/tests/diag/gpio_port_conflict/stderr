@@ -1,0 +1,7 @@
+error[CFG0701]: multiple claims on GPIO port GPIO2
+  ┌─ gpio_port_conflict/Consortium.toml:9:13
+  │
+8 │ GPIO_IO00 = { owner = "cm7", mode = "output" }
+  │             ---------------------------------- also declared here
+9 │ GPIO_IO01 = { owner = "ap" }
+  │             ^^^^^^^^^^^^^^^^

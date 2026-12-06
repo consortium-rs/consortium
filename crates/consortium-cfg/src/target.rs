@@ -125,6 +125,20 @@ impl Target {
             .find(|entry| entry.name.eq_ignore_ascii_case(name))
     }
 
+    pub(crate) fn peripheral_kind(&self, name: &str, owner: VisibleCore) -> Option<&str> {
+        self.chipmap(owner)
+            .ok()
+            .flatten()
+            .and_then(|map| map.peripheral(name))
+            .or_else(|| {
+                self.database.cp.iter().find_map(|cp| {
+                    let core = cp.name.parse().ok()?;
+                    self.chipmap(core).ok().flatten()?.peripheral(name)
+                })
+            })
+            .map(|entry| entry.kind())
+    }
+
     pub(crate) fn has_core(&self, core: VisibleCore) -> bool {
         core == VisibleCore::Ap
             || self

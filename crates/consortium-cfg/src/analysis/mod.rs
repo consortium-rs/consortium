@@ -435,10 +435,10 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
             let interrupts = peripheral_interrupts(map, entry);
             let kind = match entry.kind() {
                 "i2c" | "lpi2c" => {
-                    let clock_hz = peripheral.clock.expect("resolved I2C clock");
+                    let clock_hz = peripheral.hw.clock.expect("resolved I2C clock");
                     PeripheralKind::I2c {
                         clock_hz,
-                        frequency: peripheral.frequency.unwrap_or(100_000),
+                        frequency: peripheral.hw.frequency.unwrap_or(100_000),
                     }
                 }
                 "gpio" | "rgpio" => PeripheralKind::Gpio,

@@ -52,6 +52,8 @@ pub struct BaseTree {
     has_version: bool,
     resolved: ResolvedTree,
     pub sources: LineMap,
+    text: String,
+    source: PathBuf,
 }
 
 impl BaseTree {
@@ -88,7 +90,28 @@ impl BaseTree {
             has_version: file.version,
             resolved,
             sources,
+            text,
+            source,
         })
+    }
+
+    pub(crate) fn pin_group_location(&self, label: Option<&str>) -> (PathBuf, usize) {
+        let location = label.and_then(|label| {
+            self.text.match_indices(label).find_map(|(offset, _)| {
+                let before = &self.text[..offset];
+                let after = &self.text[offset + label.len()..];
+                if before.ends_with(|ch: char| ch.is_ascii_alphanumeric() || ch == '_' || ch == '&')
+                    || !after.trim_start().starts_with(':')
+                {
+                    return None;
+                }
+                self.sources.location(offset)
+            })
+        });
+        location.map_or_else(
+            || (self.source.clone(), 1),
+            |loc| (PathBuf::from(&loc.file), loc.line),
+        )
     }
 
     pub fn resolved(&self) -> &ResolvedTree {

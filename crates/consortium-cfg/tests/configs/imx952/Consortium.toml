@@ -61,6 +61,5 @@ secure = false
 pin.tx = "GPIO_IO25"
 pin.rx = "GPIO_IO27"
 
-[peripheral.gpio2]
-owner  = "cm7"
-secure = false
+[gpio]
+GPIO_IO00 = { owner = "cm7", name = "status_heartbeat", mode = "output", initial = "inactive" }

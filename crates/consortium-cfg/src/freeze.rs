@@ -22,8 +22,8 @@ use crate::{
     CfgError,
     diag::{Code, DiagCtxt, Diagnostic, Level},
     ir::{
-        Function, Grant, IrBuilder, Owner, PlatformUser, Resource, ResourceId, ResourceInfo,
-        ResourceKey, SystemIr, WindowSide,
+        DeviceKind, Function, Grant, IrBuilder, Owner, PlatformUser, Reason, Resource, ResourceId,
+        ResourceInfo, ResourceKey, Select, SystemIr, WindowSide,
     },
     resolve::Report,
 };
@@ -44,28 +44,43 @@ pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<Syst
             ResourceKey::Peripheral(_)
                 | ResourceKey::DmaChannel(_)
                 | ResourceKey::Pad(_)
+                | ResourceKey::ExtiLine(_)
                 | ResourceKey::DoorbellChannel { .. }
                 | ResourceKey::DoorbellWindow {
                     side: WindowSide::A | WindowSide::B,
                     ..
                 }
-        );
-        if exclusive && !matches!(resource.info, ResourceInfo::Unknown) {
+        ) || matches!(resource.key, ResourceKey::GpioPort(_))
+            && ir.target.family != crate::target::Family::Stm32mp2;
+        if exclusive && !matches!(resource.info, ResourceInfo::Unknown | ResourceInfo::Error) {
             let first = &resource.grants[0];
             for other in &resource.grants[1..] {
                 // Multiple links may use the same processor's register window.
-                if matches!(resource.key, ResourceKey::DoorbellWindow { .. })
-                    && first.owner == other.owner
+                if first.owner == other.owner
+                    && (matches!(
+                        resource.key,
+                        ResourceKey::DoorbellWindow { .. } | ResourceKey::GpioPort(_)
+                    ) || first.owner == Owner::Bsp)
                 {
                     continue;
                 }
                 has_conflicts = true;
+                let (primary, secondary) = if other.owner == Owner::Bsp {
+                    (first, other)
+                } else {
+                    (other, first)
+                };
                 report(
-                    conflict(&ir.target, resource, first, other),
-                    other.origin.path.clone(),
-                    Some(first.origin.path.clone()),
+                    conflict(&ir.target, resource, secondary, primary),
+                    primary.origin.path.clone(),
+                    (secondary.owner != Owner::Bsp).then(|| secondary.origin.path.clone()),
                 )?;
             }
+        }
+    }
+    for resource in &mut ir.resources {
+        if let ResourceInfo::GpioPin { pad, .. } = &mut resource.info {
+            *pad = remap[pad.0];
         }
     }
     for function in &mut ir.functions {
@@ -104,6 +119,14 @@ fn conflict(
             }
         }
         (ResourceKey::Pad(pad), _) => {
+            if let Reason::Imported { file, line, node } = &first.origin.reason {
+                return CfgError::BspPad {
+                    pad: pad.clone(),
+                    node: node.clone(),
+                    file: file.clone(),
+                    line: *line,
+                };
+            }
             let pin = |path: &crate::source::ManifestPath| {
                 Some(format!("{}.{}", path.key_at(1)?, path.key_at(3)?))
             };
@@ -233,6 +256,16 @@ impl SystemIr {
         }
         self.resources.iter().enumerate().all(|(index, resource)| {
             !resource.grants.is_empty()
+                && !matches!(resource.info, ResourceInfo::Error)
+                && match &resource.info {
+                    ResourceInfo::GpioPin { pad, .. } => self.resource(*pad).is_some_and(|pad| {
+                        matches!(pad.key, ResourceKey::Pad(_))
+                            && resource.grants.iter().all(|grant| {
+                                pad.grants.iter().any(|other| other.owner == grant.owner)
+                            })
+                    }),
+                    _ => true,
+                }
                 && self.resource_id(&resource.key) == Some(ResourceId(index))
         }) && self
             .functions
@@ -253,6 +286,7 @@ impl SystemIr {
         };
         let line = |key: &ResourceKey| matches!(key, ResourceKey::DoorbellChannel { .. });
         let window = |key: &ResourceKey| matches!(key, ResourceKey::DoorbellWindow { .. });
+        let gpio_pin = |key: &ResourceKey| matches!(key, ResourceKey::GpioPin(_));
         match function {
             Function::Driver(driver) => {
                 let Some(owner) = self
@@ -268,7 +302,25 @@ impl SystemIr {
                         .pins
                         .iter()
                         .all(|(_, pad)| has(*pad, owner, |key| matches!(key, ResourceKey::Pad(_))))
+                    && driver.devices.iter().all(|device| match &device.kind {
+                        DeviceKind::Spi {
+                            cs: Select::Gpio(pin),
+                            ..
+                        } => has(*pin, owner, gpio_pin),
+                        _ => true,
+                    })
             }
+            Function::Gpio(gpio) => self.resource(gpio.pin).is_some_and(|resource| {
+                gpio_pin(&resource.key)
+                    && resource.grants.iter().any(|grant| {
+                        matches!(grant.owner, Owner::Core(_))
+                            && gpio.exti.is_none_or(|exti| {
+                                has(exti, grant.owner, |key| {
+                                    matches!(key, ResourceKey::ExtiLine(_))
+                                })
+                            })
+                    })
+            }),
             Function::IpcChannel(channel) => channel.endpoints.iter().all(|endpoint| {
                 let owner = Owner::Core(endpoint.party.core());
                 has(channel.memory, owner, memory)

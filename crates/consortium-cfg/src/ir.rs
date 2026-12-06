@@ -19,7 +19,10 @@
 use std::{collections::BTreeMap, fmt, ops};
 
 use consortium_cfg_common::{
-    config::{MemoryRegion, Party, VisibleCore, codec::Codec, dbg::DbgMode},
+    config::{
+        BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, PadConfig, Party, Polarity,
+        TimerFunction, VisibleCore, codec::Codec, dbg::DbgMode,
+    },
     database::HardwareDoorbellPeripheral,
 };
 use consortium_data::signal::Mux;
@@ -46,6 +49,9 @@ pub enum ResourceKey {
     DoorbellChannel { block: String, chan: u32 },
     DoorbellWindow { block: String, side: WindowSide },
     Memory(String),
+    GpioPin(String),
+    GpioPort(String),
+    ExtiLine(u8),
 }
 
 impl fmt::Display for ResourceKey {
@@ -57,6 +63,9 @@ impl fmt::Display for ResourceKey {
             Self::DoorbellChannel { block, chan } => write!(f, "{block} line {chan}"),
             Self::DoorbellWindow { block, side } => write!(f, "{block} register window {side:?}"),
             Self::Memory(name) => f.write_str(name),
+            Self::GpioPin(pad) => write!(f, "GPIO pin {pad}"),
+            Self::GpioPort(port) => write!(f, "GPIO port {port}"),
+            Self::ExtiLine(line) => write!(f, "EXTI line {line}"),
         }
     }
 }
@@ -71,6 +80,7 @@ pub enum PlatformUser {
 pub enum Owner {
     Core(VisibleCore),
     Platform(PlatformUser),
+    Bsp,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +92,17 @@ pub enum Access {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reason {
     Declared,
-    Generated { by: PlatformUser },
+    Generated {
+        by: PlatformUser,
+    },
+    Implied {
+        by: ResourceKey,
+    },
+    Imported {
+        file: std::path::PathBuf,
+        line: usize,
+        node: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,11 +121,19 @@ pub struct Grant {
 #[derive(Debug, Clone)]
 pub enum ResourceInfo {
     Unknown,
+    Error,
+    Intrinsic,
     Peripheral {
         singleton: String,
     },
     Pad {
         mux: Mux,
+        electrical: PadConfig,
+    },
+    GpioPin {
+        pad: ResourceId,
+        port: String,
+        line: u8,
     },
     Doorbell {
         database_index: usize,
@@ -152,13 +180,78 @@ pub struct Driver {
     pub name: String,
     pub instance: ResourceId,
     pub pins: Vec<(String, ResourceId)>,
+    pub hw: HwConfig,
+    pub devices: Vec<AttachedDevice>,
+    /// Native i.MX PCS held unrouted while using a GPIO chip select.
+    pub gpio_cs_pcs: Option<u8>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HwConfig {
     pub clock: Option<u32>,
     pub frequency: Option<u32>,
+    pub i2c_frequency: Option<u32>,
+    pub scl_rising_time_ns: Option<u32>,
+    pub scl_falling_time_ns: Option<u32>,
+    pub swap_rx_tx: Option<bool>,
+    pub rs485_rts_delay: Option<[u32; 2]>,
+    pub timeout: Option<u32>,
+    pub timer_function: Option<TimerFunction>,
+    pub channels: BTreeMap<String, u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct AttachedDevice {
+    pub name: String,
+    pub compatible: Option<String>,
+    pub kind: DeviceKind,
+}
+
+#[derive(Debug, Clone)]
+pub enum DeviceKind {
+    Spi {
+        cs: Select,
+        mode: u8,
+        bit_order: BitOrder,
+        frequency: Option<u32>,
+        active: Polarity,
+    },
+    I2c {
+        address: u16,
+    },
+    I3c {
+        static_address: Option<u8>,
+        pid: Option<u64>,
+        assigned_address: Option<u8>,
+    },
+    Uart {
+        baud: Option<u32>,
+        max_baud: Option<u32>,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum Select {
+    Hardware(u8),
+    Gpio(ResourceId),
+}
+
+#[derive(Debug, Clone)]
+pub struct Gpio {
+    pub name: String,
+    pub pin: ResourceId,
+    pub exti: Option<ResourceId>,
+    pub mode: Option<GpioMode>,
+    pub active: Polarity,
+    pub initial: Option<Initial>,
+    pub interrupt: Option<Edge>,
+    pub use_: Option<GpioUse>,
 }
 
 #[derive(Debug, Clone)]
 pub enum Function {
     Driver(Driver),
+    Gpio(Gpio),
     IpcChannel(IpcChannel),
     DebugRing {
         core: VisibleCore,
@@ -183,6 +276,7 @@ impl Function {
             Self::DebugRing { core, .. } => (2, core.to_string(), 0),
             Self::Remoteproc { core, .. } => (3, core.to_string(), 0),
             Self::TimeDriver { core, .. } => (4, core.to_string(), 0),
+            Self::Gpio(gpio) => (5, gpio.name.clone(), 0),
         }
     }
 
@@ -193,6 +287,19 @@ impl Function {
                 for (_, id) in &mut driver.pins {
                     *id = map(*id);
                 }
+                for device in &mut driver.devices {
+                    if let DeviceKind::Spi {
+                        cs: Select::Gpio(id),
+                        ..
+                    } = &mut device.kind
+                    {
+                        *id = map(*id);
+                    }
+                }
+            }
+            Self::Gpio(gpio) => {
+                gpio.pin = map(gpio.pin);
+                gpio.exti = gpio.exti.map(&map);
             }
             Self::IpcChannel(channel) => {
                 channel.memory = map(channel.memory);

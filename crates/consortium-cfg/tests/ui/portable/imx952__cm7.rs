@@ -307,7 +307,6 @@ fn init(config: Config) -> (Peripherals, Channels) {
     let channels = Channels::take();
     let peripherals = Peripherals {
         CAN2: __p.CAN2,
-        GPIO2: __p.GPIO2,
         LPI2C3: __p.LPI2C3,
         LPUART3: __p.LPUART3,
     };
@@ -339,10 +338,6 @@ pub struct Peripherals {
     pub CAN2: ::consortium_hal_imx9::Peri<
         'static,
         ::consortium_hal_imx9::peripherals::CAN2,
-    >,
-    pub GPIO2: ::consortium_hal_imx9::Peri<
-        'static,
-        ::consortium_hal_imx9::peripherals::GPIO2,
     >,
     pub LPI2C3: ::consortium_hal_imx9::Peri<
         'static,

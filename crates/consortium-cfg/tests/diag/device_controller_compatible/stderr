@@ -1,0 +1,5 @@
+error[CFG0110]: `compatible` requires owner = "ap"
+   ┌─ device_controller_compatible/Consortium.toml:11:14
+   │
+11 │ compatible = "vendor,imu"
+   │              ^^^^^^^^^^^^

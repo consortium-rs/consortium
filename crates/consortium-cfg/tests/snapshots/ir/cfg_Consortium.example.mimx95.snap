@@ -1,0 +1,61 @@
+mimx9596xvt Imx95
+
+resources
+0: Peripheral("LPI2C2") Unknown
+  Core(Ap) Rw peripheral.lpi2c2.owner Declared
+1: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+2: Peripheral("LPSPI2") Peripheral { singleton: "LPSPI2" }
+  Core(Mcore(Cm7)) Rw peripheral.lpspi2.owner Declared
+3: Pad("I2C2_SCL") Pad { mux: Iomuxc { mux_register: 1144783304, mux_mode: 0, input: None, config_register: 1144783820 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Ap) Rw peripheral.lpi2c2.pin.scl Declared
+4: Pad("I2C2_SDA") Pad { mux: Iomuxc { mux_register: 1144783308, mux_mode: 0, input: None, config_register: 1144783824 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Ap) Rw peripheral.lpi2c2.pin.sda Declared
+5: Pad("UART1_RXD") Pad { mux: Iomuxc { mux_register: 1144783312, mux_mode: 2, input: None, config_register: 1144783828 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw peripheral.lpspi2.pin.sin Declared
+6: Pad("UART2_RXD") Pad { mux: Iomuxc { mux_register: 1144783320, mux_mode: 2, input: None, config_register: 1144783836 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw peripheral.lpspi2.pin.sout Declared
+7: Pad("UART2_TXD") Pad { mux: Iomuxc { mux_register: 1144783324, mux_mode: 2, input: None, config_register: 1144783840 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw peripheral.lpspi2.pin.sck Declared
+8: DoorbellChannel { block: "MU7", chan: 6 } Doorbell { database_index: 5 }
+  Core(Ap) Rw ipc.channel[1].party.linux.chan Declared
+9: DoorbellChannel { block: "MU7", chan: 7 } Doorbell { database_index: 5 }
+  Core(Mcore(Cm7)) Rw ipc.channel[1].party.cm7.chan Declared
+10: DoorbellChannel { block: "MU8", chan: 4 } Doorbell { database_index: 6 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+11: DoorbellChannel { block: "MU8", chan: 5 } Doorbell { database_index: 6 }
+  Core(Mcore(Cm7)) Rw ipc.channel[0].party.cm7.chan Declared
+12: DoorbellWindow { block: "MU7", side: A } Doorbell { database_index: 5 }
+  Core(Ap) Rw ipc.channel[1].party.linux Declared
+13: DoorbellWindow { block: "MU7", side: B } Doorbell { database_index: 5 }
+  Core(Mcore(Cm7)) Rw ipc.channel[1].party.cm7 Declared
+14: DoorbellWindow { block: "MU8", side: A } Doorbell { database_index: 6 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+15: DoorbellWindow { block: "MU8", side: B } Doorbell { database_index: 6 }
+  Core(Mcore(Cm7)) Rw ipc.channel[0].party.cm7 Declared
+16: Memory("dbg.cm7.memory") SharedMemory(MemoryRegion { base: 2284847104, length: 8192 })
+  Core(Ap) Rw dbg.cm7.memory Declared
+  Core(Mcore(Cm7)) Rw dbg.cm7.memory Declared
+17: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 2284863488, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm7)) Rw ipc.channel[0].config.memory Declared
+18: Memory("ipc.channel[1].config.memory") SharedMemory(MemoryRegion { base: 2284879872, length: 16384 })
+  Core(Ap) Rw ipc.channel[1].config.memory Declared
+  Core(Mcore(Cm7)) Rw ipc.channel[1].config.memory Declared
+19: Memory("remoteproc.cm7.flash") RemoteprocMemory { origin: 2147487744, length: 8384512, reserved: true }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.flash Declared
+20: Memory("remoteproc.cm7.ram") RemoteprocMemory { origin: 2155872256, length: 8388608, reserved: true }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.ram Declared
+21: Memory("remoteproc.cm7.shmem") RemoteprocMemory { origin: 2283929600, length: 4096, reserved: true }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
+22: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 2147483648, length: 4096, reserved: true }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
+
+functions
+Driver(Driver { name: "lpi2c2", instance: ResourceId(0), pins: [("scl", ResourceId(3)), ("sda", ResourceId(4))], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+Driver(Driver { name: "lpspi2", instance: ResourceId(2), pins: [("sck", ResourceId(7)), ("sin", ResourceId(5)), ("sout", ResourceId(6))], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+IpcChannel(IpcChannel { name: "lp", declaration: 0, memory: ResourceId(17), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(14), data: ResourceId(10), ack: None, message: "LowPowerData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(15), data: ResourceId(11), ack: None, message: "PowerControl" }], instance: Some(8), mtu: 128, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 1, memory: ResourceId(18), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(12), data: ResourceId(8), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(13), data: ResourceId(9), ack: None, message: "MotionControl" }], instance: Some(7), mtu: 128, codec: Rkyv, cached: false })
+DebugRing { core: Mcore(Cm7), memory: ResourceId(16), mtu: 64 }
+Remoteproc { core: Mcore(Cm7), regions: [ResourceId(22), ResourceId(19), ResourceId(21), ResourceId(20)] }
+TimeDriver { core: Mcore(Cm7), timer: ResourceId(1) }

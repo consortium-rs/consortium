@@ -77,7 +77,7 @@ fn board_fragments_match_snapshots() {
     let kernel = PathBuf::from(kernel);
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let examples = crate_dir.join("../../examples/melt-pot");
-    let snapshots = crate_dir.join("tests/snapshots/dts-fragments");
+    let snapshots = crate_dir.join("tests/snapshots/dts_fragments");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|flag| flag == "1");
     if update {
         fs::create_dir_all(&snapshots).unwrap();
@@ -259,4 +259,83 @@ fn run_dtc<const N: usize>(args: [&str; N], contents: &[u8]) -> Result<Vec<u8>, 
     }
     written.map_err(|error| error.to_string())?;
     Ok(output.stdout)
+}
+
+#[test]
+fn bsp_pinctrl_claims_follow_enabled_consumers_and_report_the_include() {
+    use consortium_cfg::ir::{Owner, Reason, ResourceKey};
+
+    let kernel = std::env::temp_dir().join(format!("consortium-m4-bsp-{}", std::process::id()));
+    let board = kernel.join("arch/arm64/boot/dts/st");
+    fs::create_dir_all(&board).unwrap();
+    fs::write(
+        board.join("test-board.dts"),
+        r#"/dts-v1/;
+#include "pins.dtsi"
+
+/ {
+    bus {
+        sensor {
+            pinctrl-0 = <&sensor_pins>;
+            status = "okay";
+        };
+        disabled {
+            pinctrl-0 = <&disabled_pins>;
+            status = "disabled";
+        };
+    };
+};
+"#,
+    )
+    .unwrap();
+    fs::write(
+        board.join("pins.dtsi"),
+        r#"
+#define PIN_NO(port, line) (((port) - 'A') * 0x10 + (line))
+#define STM32_PINMUX(port, line, mode) (((PIN_NO(port, line)) << 8) | (mode))
+/ {
+    pinctrl {
+        sensor_pins: sensor {
+            pins { pinmux = <STM32_PINMUX('A', 1, 2)>; };
+        };
+        disabled_pins: disabled {
+            pins { pinmux = <0x0202>; };
+        };
+    };
+};
+"#,
+    )
+    .unwrap();
+    let input = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "test-board"
+
+[gpio]
+PA2 = { owner = "cm33", mode = "input" }
+"#;
+    let manifest = Path::new("Consortium.toml");
+    let frozen = compile_for_linux(input, manifest, Some(&kernel)).unwrap();
+    let pad = frozen
+        .ir()
+        .resource_id(&ResourceKey::Pad("PA1".into()))
+        .unwrap();
+    let grant = &frozen.ir()[pad].grants[0];
+    assert_eq!(grant.owner, Owner::Bsp);
+    assert!(
+        matches!(&grant.origin.reason, Reason::Imported { file, line: 6, node }
+        if file.ends_with("pins.dtsi") && node == "/bus/sensor")
+    );
+    let occupied = input.replace("PA2", "PA1");
+    let error = compile_for_linux(&occupied, manifest, Some(&kernel))
+        .unwrap_err()
+        .to_string();
+    assert!(error.starts_with("error[CFG0111]"), "{error}");
+    assert!(error.contains("pins.dtsi:6"), "{error}");
+    assert!(error.contains("BSP pinctrl group"), "{error}");
+    fs::remove_dir_all(kernel).unwrap();
 }

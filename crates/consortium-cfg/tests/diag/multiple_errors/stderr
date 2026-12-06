@@ -17,3 +17,9 @@ error[CFG0101]: peripheral 'i2c.1' is owned by 'cm7', which is not a core on chi
    │
 29 │ owner = "cm7"
    │         ^^^^^
+
+error[CFG0112]: invalid or duplicate peripheral name 'i2c.1'
+   ┌─ multiple_errors/Consortium.toml:28:1
+   │
+28 │ [peripheral."i2c.1"]
+   │ ^^^^^^^^^^^^^^^^^^^^

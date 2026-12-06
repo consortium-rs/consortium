@@ -1,0 +1,8 @@
+error[CFG0701]: multiple claims on pad PA1
+   ┌─ gpio_cs_pad_conflict/Consortium.toml:8:7
+   │
+ 8 │ PA1 = { owner = "cm33", mode = "output" }
+   │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   ·
+12 │ cs = { pin = "PA1" }
+   │              ----- also declared here

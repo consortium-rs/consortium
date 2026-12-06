@@ -16,7 +16,7 @@
 
 //! Manifest resolvers and validation for the current schema.
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use consortium_cfg_common::{
     config::{Config, MemoryRegion, Party, VisibleCore},
@@ -37,6 +37,10 @@ use crate::{
     source::ManifestPath,
     target::Target,
 };
+
+pub(crate) mod bsp;
+mod devices;
+mod pins;
 
 pub(crate) type Report<'a> =
     dyn FnMut(CfgError, ManifestPath, Option<ManifestPath>) -> Result<(), CfgError> + 'a;
@@ -73,6 +77,7 @@ impl Resolver<'_> {
         self.resolve_ipc(&mut ir, report)?;
         self.resolve_debug(&mut ir);
         self.resolve_drivers(&mut ir, report)?;
+        self.resolve_gpio(&mut ir, report)?;
         self.resolve_remoteproc(&mut ir, &remoteproc);
         ir.0.remoteproc = remoteproc;
         ir.0.debug_mode = self.config.dbg.mode;
@@ -253,8 +258,17 @@ impl Resolver<'_> {
     fn resolve_drivers(&self, ir: &mut IrBuilder, report: &mut Report<'_>) -> Result<(), CfgError> {
         let mut peripherals: Vec<_> = self.config.peripheral.iter().collect();
         peripherals.sort_unstable_by_key(|(name, _)| *name);
+        let mut names = BTreeSet::new();
         for (name, peripheral) in peripherals {
             let at = path("peripheral").key(name);
+            if !pins::identifier(name) || !names.insert(name.to_ascii_uppercase()) {
+                report(
+                    CfgError::InvalidName(format!("invalid or duplicate peripheral name '{name}'")),
+                    at,
+                    None,
+                )?;
+                continue;
+            }
             let owner = Owner::Core(peripheral.owner);
             let map = match self.target.chipmap(peripheral.owner) {
                 Ok(map) => map,
@@ -263,42 +277,52 @@ impl Resolver<'_> {
                     continue;
                 }
             };
-            if let Some(map) = map
-                && matches!(peripheral.owner, VisibleCore::Mcore(_))
-            {
-                if peripheral.secure {
-                    report(
-                        CfgError::Manifest(format!(
-                            "peripheral '{name}' sets `secure = true`, but generated bring-up takes the \
+            if peripheral.secure {
+                report(
+                    CfgError::Manifest(format!(
+                        "peripheral '{name}' sets `secure = true`, but generated bring-up takes the \
                          chip HAL's peripheral singleton, which names only the non-secure alias; \
                          drive secure peripherals from firmware instead"
+                    )),
+                    at.clone().key("secure"),
+                    None,
+                )?;
+                continue;
+            }
+            let kind = self.target.peripheral_kind(name, peripheral.owner);
+            if matches!(kind, Some("gpio" | "rgpio")) {
+                report(
+                    CfgError::GpioRule(format!(
+                        "GPIO port '{name}' must be declared by pad under [gpio]"
+                    )),
+                    at,
+                    None,
+                )?;
+                continue;
+            }
+            let hw = devices::hardware_config(kind, peripheral, &at, self.target.family, report)?;
+            if let Some(map) = map
+                && matches!(peripheral.owner, VisibleCore::Mcore(_))
+                && let Some(entry) = map.peripheral(name)
+                && matches!(entry.kind(), "i2c" | "lpi2c")
+            {
+                if !entry.irqs.iter().any(|line| line.signal.is_none()) {
+                    report(
+                        CfgError::Manifest(format!(
+                            "i2c peripheral '{name}' has no interrupt entry in the chip map for '{}'",
+                            peripheral.owner
                         )),
-                        at.clone().key("secure"),
+                        at.clone(),
                         None,
                     )?;
-                    continue;
-                }
-                if let Some(entry) = map.peripheral(name)
-                    && matches!(entry.kind(), "i2c" | "lpi2c")
-                {
-                    if !entry.irqs.iter().any(|line| line.signal.is_none()) {
-                        report(
-                            CfgError::Manifest(format!(
-                                "i2c peripheral '{name}' has no interrupt entry in the chip map for '{}'",
-                                peripheral.owner
-                            )),
-                            at.clone(),
-                            None,
-                        )?;
-                    } else if peripheral.clock.is_none() {
-                        report(
-                            CfgError::Manifest(format!(
-                                "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
-                            )),
-                            at.clone().key("clock"),
-                            None,
-                        )?;
-                    }
+                } else if peripheral.clock.is_none() {
+                    report(
+                        CfgError::Manifest(format!(
+                            "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
+                        )),
+                        at.clone().key("clock"),
+                        None,
+                    )?;
                 }
             }
             let (key, info) = if let Some(channel) = map.and_then(|map| map.edma_channel(name)) {
@@ -330,14 +354,21 @@ impl Resolver<'_> {
             let signals = self.target.signals().ok().flatten();
             let pins = manifest_pins
                 .into_iter()
-                .map(|(signal, pad)| {
+                .map(|(signal, pin)| {
+                    let pad = pin.pad();
                     let route = signals.and_then(|map| {
                         map.signal_routes(name, signal)
                             .into_iter()
                             .find(|route| route.pad.eq_ignore_ascii_case(pad))
                     });
-                    let info = route.map_or(ResourceInfo::Unknown, |route| ResourceInfo::Pad {
+                    let unknown = if signals.is_some() {
+                        ResourceInfo::Error
+                    } else {
+                        ResourceInfo::Unknown
+                    };
+                    let info = route.map_or(unknown, |route| ResourceInfo::Pad {
                         mux: route.mux,
+                        electrical: pin.config(),
                     });
                     let id = ir.claim(
                         ResourceKey::Pad(pad.to_ascii_uppercase()),
@@ -348,12 +379,22 @@ impl Resolver<'_> {
                 })
                 .collect();
 
+            let devices = self.resolve_devices(ir, name, kind, peripheral, &at, report)?;
+            let gpio_cs_pcs = devices::gpio_chip_select(
+                self.target.family,
+                name,
+                peripheral,
+                &devices,
+                &at,
+                report,
+            )?;
             ir.0.functions.push(Function::Driver(Driver {
                 name: name.clone(),
                 instance,
                 pins,
-                clock: peripheral.clock,
-                frequency: peripheral.frequency,
+                hw,
+                devices,
+                gpio_cs_pcs,
             }));
         }
         Ok(())
@@ -516,11 +557,12 @@ impl Resolver<'_> {
         names.sort();
         let mut taken = HashMap::new();
         for name in names {
-            let mut pins: Vec<(&String, &String)> =
-                self.config.peripheral[name].pin.iter().collect();
-            pins.sort();
-            for (signal, pad) in pins {
+            let mut pins: Vec<_> = self.config.peripheral[name].pin.iter().collect();
+            pins.sort_by_key(|(signal, _)| *signal);
+            for (signal, assignment) in pins {
+                let pad = assignment.pad();
                 let pin = path("peripheral").key(name).key("pin").key(signal);
+                pins::check_pad_config(self.target.family, assignment.config(), &pin, report)?;
                 let function = format!("{name}_{signal}").to_ascii_uppercase();
                 let routes = map.signal_routes(name, signal);
                 if routes.is_empty() {
@@ -544,7 +586,7 @@ impl Resolver<'_> {
                         CfgError::PinCannotCarry {
                             peripheral: name.clone(),
                             signal: signal.clone(),
-                            pad: pad.clone(),
+                            pad: pad.into(),
                             function,
                             allowed: allowed.join(", "),
                         },
@@ -563,7 +605,7 @@ impl Resolver<'_> {
                             CfgError::PinNotInPackage {
                                 peripheral: name.clone(),
                                 signal: signal.clone(),
-                                pad: pad.clone(),
+                                pad: pad.into(),
                                 package: package.name.clone(),
                                 chip: chip.clone(),
                             },
@@ -585,7 +627,7 @@ impl Resolver<'_> {
                         let (first, first_pin) = slot.get();
                         report(
                             CfgError::PinConflict {
-                                pad: pad.clone(),
+                                pad: pad.into(),
                                 first: first.clone(),
                                 second: owner,
                             },

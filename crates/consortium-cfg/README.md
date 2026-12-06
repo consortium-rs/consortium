@@ -126,8 +126,8 @@ adds to their own files; complete generated trees are stage D of the
 ## Adding to the schema
 
 Work outward, because each step's tests depend on the previous: schema types in
-`consortium-cfg-common` → validation in `session` → lowering in `bridge` → codegen in
-`components`. Then update the snapshot tests under `tests/`.
+`consortium-cfg-common` → claims and validation in `resolve` → shared IR and its
+backends. Update the diagnostic and IR snapshots under `tests/` when they change.
 
 ## Testing
 
@@ -143,7 +143,7 @@ snapshot diff is how a codegen change becomes reviewable.
 The board-tree tests in `tests/linux_dts.rs` need a kernel checkout:
 `CONSORTIUM_TEST_KERNEL` compiles every melt-pot wrapper with `dtc`, and
 `CONSORTIUM_SNAPSHOT_KERNEL` checks the generated `consortium.dtsi` files against
-`tests/snapshots/dts-fragments/` from Linux commit
+`tests/snapshots/dts_fragments/` from Linux commit
 `9437ee8b6cf607e883b36e44bd755968daaebd48` (`UPDATE_SNAPSHOTS=1` regenerates them). With the tree mounted at
 `/root/linux`:
 
@@ -155,7 +155,7 @@ Mainline lacks the STM32MP257 remoteproc node the vendor BSP has, so the mailbox
 removal is also tested with a fixture.
 
 `Consortium.example.mimx95.toml`, `Consortium.example.stm32mp257.toml`, and
-`src/session.rs`'s tests are the best references for current manifest syntax.
+`tests/diag/` are the best references for current manifest syntax.
 
 ## License
 

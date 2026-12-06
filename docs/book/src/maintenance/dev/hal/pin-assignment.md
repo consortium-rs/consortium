@@ -26,7 +26,7 @@ Steps 1–3 made pin and DMA data generated, checked, and enforced at the manife
   the pad-config register). ST pads also list the packages that bond them out. Each DMA
   request line is a (controller, request number) pair.
 - `consortium_data::signal` embeds those files and resolves them from `[profile] chip`.
-- `Session` checks each `[peripheral.<name>] pin.<signal> = "<pad>"`. The pad must carry
+- the resolver checks each `[peripheral.<name>] pin.<signal> = "<pad>"`. The pad must carry
   `<NAME>_<SIGNAL>`, be bonded out in the package the part number implies, and be
   assigned once. This applies to **every owner**: an `ap` peripheral is checked exactly
   like a `cm33`/`cm7` one.
@@ -95,7 +95,7 @@ field into one of three places:
    `pin.<signal> = { pad, … }` ([Pad config](#pad-config)) with one vocabulary for every
    driver. No driver grows its own `*_pull` or `gpio_speed` field.
 2. **Peripheral properties**, on `[peripheral.<name>]`. Which keys are allowed depends
-   on the block's kind, which `Session` takes from the chip database by instance name
+   on the block's kind, which the resolver takes from the chip database by instance name
    (no user-written `kind` field). The candidates so far:
 
    | Block    | Manifest fields                                                                | Linux DT                                                                                                                                        |
@@ -116,7 +116,7 @@ field into one of three places:
    - **UART** inversion is in neither `st,stm32-uart` nor `fsl-lpuart` (`fsl_lpuart.c`
      uses `TXINV` only to send a break), so `invert_tx`/`invert_rx` are runtime
      `Config`. `rx-tx-swap` is allowed for `st,stm32h7-uart` (STM32MP2's) but not listed
-     by `fsl-lpuart`, so `Session` rejects `swap_rx_tx` on i.MX.
+     by `fsl-lpuart`, so the resolver rejects `swap_rx_tx` on i.MX.
 
    Settings of the devices on a bus belong to those devices ([Bus devices](#bus-devices)).
 
@@ -222,7 +222,7 @@ compatible = "atmel,24c02"      # ap only: the Linux driver to bind
 ```
 
 Each device has an **identity**, which is always in the manifest because it is a
-resource `Session` checks for conflicts, and **settings**, which are in the manifest
+resource the resolver checks for conflicts, and **settings**, which are in the manifest
 because Linux reads them from the child node at probe time:
 
 | Bus  | Identity (required)                                                | Settings                                                 | Linux DT                                                                    |
@@ -362,7 +362,7 @@ PG4 = { owner = "ap", name = "modem_reset" }
   the mechanism (STM32MP2 EXTI, i.MX RGPIO's own interrupt logic), so neither the
   manifest nor generated code names EXTI. A pin with no `interrupt` claims no EXTI
   line. On STM32MP2, EXTI line _n_ serves one port's pin _n_ at a time, so two pins
-  with the same number (PA1 and PC1) cannot both set `interrupt`; `Session` rejects it,
+  with the same number (PA1 and PC1) cannot both set `interrupt`; the resolver rejects it,
   and the line's owner joins the [access-control IR](#access-control-ir).
 - **`use`** names the pin's Linux consumer, as a table with exactly one key: the
   consumer kind, whose value holds that kind's settings. `use.key = { code, debounce }`
@@ -420,7 +420,7 @@ so the generated AP module is not its consumer.
 
 Decided on 2026-12-03: **GPIO pins are owned per pin on STM32MP2 and per port on i.MX.
 Signal pins are owned per pad on every family.** The manifest stays per pin everywhere;
-what differs is what `Session` rejects.
+what differs is what the resolver rejects.
 
 The two families put access control in different places:
 
@@ -446,7 +446,7 @@ STM32MP257F-DK mixes CID1 and CID2 within a port. Port H carries the LEDs (UM335
 PH4 and PH5 (red, green) are CID1 and PH6 (orange, the STM32Cube verdict LED) is CID2;
 port G alternates between CID1 (PG2, PG4, PG8) and CID2 (PG5, PG9, PG10, PG13).
 
-`Session` therefore checks:
+The resolver therefore checks:
 
 - **STM32MP2:** every pin, signal or GPIO, lowers to a per-pin RIF entry. A signal pin
   takes its peripheral's owner and security; it has no owner of its own. Pins of one
@@ -655,15 +655,15 @@ routes. Board verification remains pending.
 ### Stage B, step 7: schema and validation
 
 5. **Manifest schema** in `consortium-cfg-common`: the table form of `pin.<signal>` with
-   the pad-config fields; per-kind peripheral properties, validated in `Session` against
+   the pad-config fields; per-kind peripheral properties, validated against
    the block kind from the chip database; `device.<name>` entries under SPI, I2C, I3C
    and UART instances; the top-level `[gpio]` section; `function` on timer instances.
-6. **`Session` checks:** name uniqueness and identifier validity; pad-config fields per
+6. **the resolver checks:** name uniqueness and identifier validity; pad-config fields per
    family; the EXTI line rule; the `ap`-only `use` and the
    fields an `ap` pin without `use` may not carry; per-port GPIO ownership on i.MX and
    per-pin on STM32MP2; the reserved time-driver timer; the bus-device rules
    ([Bus devices](#bus-devices)); the board-DTS conflict error.
-   Unit tests in `session.rs`, one per rejection.
+   Diagnostic snapshots cover the rejection cases.
 7. **The access-control IR** gains pads, GPIO pins (chip selects included) and EXTI lines.
 8. **Migration:** the melt-pot and example manifests' `[peripheral.gpioN]` entries move to
    `[gpio]`.

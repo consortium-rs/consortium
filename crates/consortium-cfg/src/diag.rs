@@ -18,7 +18,11 @@
 
 use std::{fmt, path::Path};
 
-use codespan_reporting::{diagnostic, files::SimpleFile, term};
+use codespan_reporting::{
+    diagnostic,
+    files::{Files, SimpleFiles},
+    term,
+};
 
 use crate::{
     CfgError,
@@ -50,6 +54,13 @@ impl CfgError {
             Self::PinCannotCarry { .. } => "CFG0104",
             Self::PinNotInPackage { .. } => "CFG0105",
             Self::PinConflict { .. } => "CFG0106",
+            Self::PadConfig(_) => "CFG0107",
+            Self::GpioRule(_) => "CFG0108",
+            Self::PeripheralProperty(_) => "CFG0109",
+            Self::BusDevice(_) => "CFG0110",
+            Self::BspPad { .. } => "CFG0111",
+            Self::InvalidName(_) => "CFG0112",
+            Self::SuspendUnsupported => "CFG0113",
             Self::UnknownDoorbell { .. } => "CFG0201",
             Self::IpcEndpointNotVisible(..) => "CFG0202",
             Self::DoorbellPartyUnavailable { .. } => "CFG0203",
@@ -171,7 +182,9 @@ impl DiagCtxt {
 
     /// Renders diagnostics against the original manifest using plain terminal text.
     pub fn render(&self, path: &Path, source: &str, map: &SourceMap) -> RenderedDiagnostics {
-        let file = SimpleFile::new(path.to_string_lossy(), source);
+        let mut files = SimpleFiles::new();
+        let manifest = files.add(path.to_string_lossy().into_owned(), source.to_owned());
+        let mut bsp_files = std::collections::BTreeMap::new();
         let config = term::Config::default();
         let mut output = term::termcolor::NoColor::new(Vec::new());
         for diagnostic in &self.diagnostics {
@@ -181,16 +194,25 @@ impl DiagCtxt {
                 Level::Note => diagnostic::Severity::Note,
             };
             let labels = diagnostic.labels.iter().filter_map(|label| {
-                let span = match &label.origin {
-                    Origin::Manifest(path) => map.span(path),
-                    Origin::Parse(span) => Some(span.clone()),
-                }?;
+                let (file, span) = match &label.origin {
+                    Origin::Manifest(path) => (manifest, map.span(path)?),
+                    Origin::Parse(span) => (manifest, span.clone()),
+                    Origin::Bsp { file, line } => {
+                        let id = *bsp_files.entry(file).or_insert_with(|| {
+                            std::fs::read_to_string(file)
+                                .ok()
+                                .map(|source| files.add(file.display().to_string(), source))
+                        });
+                        let id = id?;
+                        (id, files.line_range(id, line.saturating_sub(1)).ok()?)
+                    }
+                };
                 let style = if label.primary {
                     diagnostic::LabelStyle::Primary
                 } else {
                     diagnostic::LabelStyle::Secondary
                 };
-                Some(diagnostic::Label::new(style, (), span).with_message(&label.message))
+                Some(diagnostic::Label::new(style, file, span).with_message(&label.message))
             });
             let notes = diagnostic
                 .notes
@@ -202,7 +224,7 @@ impl DiagCtxt {
                 .with_message(&diagnostic.message)
                 .with_labels(labels.collect())
                 .with_notes(notes.collect());
-            term::emit(&mut output, &config, &file, &rendered)
+            term::emit(&mut output, &config, &files, &rendered)
                 .expect("manifest spans and in-memory diagnostic output are valid");
         }
         RenderedDiagnostics(String::from_utf8(output.into_inner()).expect("renderer writes UTF-8"))

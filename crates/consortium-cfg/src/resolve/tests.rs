@@ -91,7 +91,7 @@ fn loads_example_manifest() {
 
     let i2c1 = &config.peripheral["i2c1"];
     assert_eq!(i2c1.owner, VisibleCore::Ap);
-    assert_eq!(i2c1.pin["sda"], "PA2");
+    assert_eq!(i2c1.pin["sda"].pad(), "PA2");
 
     let spi1 = &config.peripheral["spi1"];
     assert_eq!(spi1.owner, "cm33".parse().unwrap());

@@ -21,7 +21,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use consortium_cfg_common::config::Config;
+use consortium_cfg_common::config::{Config, LintLevel, VisibleCore};
 
 use crate::{
     CfgError,
@@ -30,7 +30,7 @@ use crate::{
     freeze,
     ir::{IrBuilder, SystemIr},
     legalize,
-    resolve::{Report, Resolver, Validation, path},
+    resolve::{Report, Resolver, Validation, bsp, path},
     source::{ManifestPath, Origin, SourceMap},
     target::Target,
 };
@@ -53,6 +53,7 @@ pub struct Frozen {
     manifest: Config,
     ir: SystemIr,
     analyses: OnceLock<Result<Analyses, CfgError>>,
+    diagnostics: Vec<Diagnostic>,
 }
 
 pub fn parse(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Parsed, ErrorGuaranteed> {
@@ -89,7 +90,12 @@ pub fn compile_for_linux(
         if let Some(linux) = linux
             && (!manifest.ipc.channels.is_empty()
                 || !manifest.dbg.cores.is_empty()
-                || !builder.0.remoteproc.is_empty())
+                || !builder.0.remoteproc.is_empty()
+                || !manifest.gpio.is_empty()
+                || manifest
+                    .peripheral
+                    .values()
+                    .any(|driver| !driver.pin.is_empty() || !driver.device.is_empty()))
         {
             let base = crate::emit::linux::BaseTree::load(
                 linux,
@@ -106,6 +112,8 @@ pub fn compile_for_linux(
                 dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
             })?;
             builder.0.target.base = Some(Arc::new(base));
+            bsp::import(&mut builder)
+                .map_err(|error| dcx.emit_error(Diagnostic::from_cfg_error(&error)))?;
         }
         Resolved { manifest, builder }.legalize(dcx)?.freeze(dcx)
     };
@@ -145,11 +153,13 @@ impl Legalized {
     pub fn freeze(self, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed> {
         let Resolved { manifest, builder } = self.0;
         let ir = collect(dcx, |report| freeze::freeze(builder, report))?;
+        suspend_lint(&manifest, dcx)?;
         freeze::report_unknowns(&ir, dcx);
         Ok(Frozen {
             manifest,
             ir,
             analyses: OnceLock::new(),
+            diagnostics: dcx.diagnostics().to_vec(),
         })
     }
 }
@@ -166,6 +176,10 @@ impl Frozen {
         self.ir.target()
     }
 
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
     /// Computes the shared analysis once, then reuses it for each backend.
     pub fn analyses(&self) -> Result<&Analyses, CfgError> {
         self.analyses
@@ -175,6 +189,36 @@ impl Frozen {
     }
 }
 
+fn suspend_lint(manifest: &Config, dcx: &mut DiagCtxt) -> Result<(), ErrorGuaranteed> {
+    let level = manifest.lints.suspend_unsupported;
+    if matches!(level, LintLevel::Allow) {
+        return Ok(());
+    }
+    let at = manifest
+        .gpio
+        .iter()
+        .find(|(_, gpio)| gpio.owner == VisibleCore::Ap && gpio.use_.is_some())
+        .map(|(pad, _)| path("gpio").key(pad))
+        .or_else(|| {
+            manifest
+                .peripheral
+                .iter()
+                .filter(|(_, driver)| driver.owner == VisibleCore::Ap && !driver.pin.is_empty())
+                .map(|(name, _)| name)
+                .min()
+                .map(|name| path("peripheral").key(name).key("pin"))
+        });
+    if let Some(at) = at {
+        let mut diagnostic = Diagnostic::from_cfg_error(&CfgError::SuspendUnsupported).at(at);
+        if matches!(level, LintLevel::Deny) {
+            return Err(dcx.emit_error(diagnostic));
+        }
+        diagnostic.level = crate::diag::Level::Warning;
+        dcx.emit(diagnostic);
+    }
+    Ok(())
+}
+
 fn resolve_inputs(
     config: &Config,
     target: &Target,
@@ -182,8 +226,10 @@ fn resolve_inputs(
     dcx: &mut DiagCtxt,
 ) -> Result<IrBuilder, ErrorGuaranteed> {
     let resolver = Resolver { config, target };
-    let remoteproc = collect(dcx, |report| resolver.validate_with(validation, report))?;
-    collect(dcx, |report| resolver.resolve(remoteproc, report))
+    collect(dcx, |report| {
+        let remoteproc = resolver.validate_with(validation, report)?;
+        resolver.resolve(remoteproc, report)
+    })
 }
 
 fn collect<T>(
@@ -205,6 +251,16 @@ fn diagnostic(
     secondary: Option<ManifestPath>,
 ) -> Diagnostic {
     let mut diagnostic = Diagnostic::from_cfg_error(error).at(primary);
+    if let CfgError::BspPad { file, line, .. } = error {
+        diagnostic.labels.push(Label {
+            origin: Origin::Bsp {
+                file: file.clone(),
+                line: *line,
+            },
+            message: "BSP pinctrl group".into(),
+            primary: false,
+        });
+    }
     if let Some(path) = secondary {
         diagnostic.labels.push(Label {
             origin: Origin::Manifest(path),

@@ -129,7 +129,7 @@ owner     = "cm7"
 secure    = false
 clock     = 24000000
 frequency = 100000
-pin.sda   = "I2C1_SDA"
+pin.sda   = { pad = "I2C1_SDA", bias = "pull-up", drive = "open-drain" }
 pin.scl   = "I2C1_SCL"
 ```
 
@@ -148,6 +148,41 @@ pad can carry `<INSTANCE>_<SIGNAL>`, that it is bonded out in the package your
 chip name skips this check), and that no pad is assigned twice. The error for a pad
 that cannot carry the signal lists the pads that can.
 
+A pin table can also select `speed` (`low`, `medium`, `high`, or `very-high`),
+`schmitt`, and family-specific `vendor.dse`. The resolver checks which settings
+the chip supports. With `--linux`, enabled BSP pinctrl consumers also reserve
+their pads and appear in conflict diagnostics.
+
+Bus devices belong under `[peripheral.<bus>.device.<name>]`. An SPI device uses
+`cs = { pin = "PA1" }` or `cs = { hw = 0 }` and can specify `mode`, `bit_order`,
+`frequency`, and `cs_active`. An I2C device uses `address`, and an I3C device uses
+`static_address` and/or `pid` with an optional `assigned_address`. A UART can
+have one device with optional `baud` and `max_baud`. Linux devices can specify
+`compatible`. Timers can declare `function`, and ADCs and DACs can name indices
+with `channel.<name> = <index>`.
+
+### `[gpio]`
+
+Declare each GPIO by pad. On i.MX, GPIO uses in the same port must have the
+same owner. On STM32MP2, pins on a port can have different owners and each
+EXTI line can serve one interrupt-enabled pad.
+
+```toml
+[gpio]
+PA1 = { owner = "cm33", name = "status", mode = "output", initial = "inactive" }
+PC2 = { owner = "ap", name = "stop", active = "low", use.key = { code = "KEY_ESC", debounce = 20 } }
+```
+
+A controller pin can use `input`, `output`, `flex`, or `analog` mode. An AP pin
+with no consumer can name the line. A key consumer implies its own interrupt.
+The resolver records these settings and claims in the IR. Generated pin
+initialization and Linux consumer nodes land with the Stage C backends.
+
+### `[lints]`
+
+Set `suspend_unsupported` to `allow`, `warn` (the default), or `deny` to control
+the diagnostic for AP pin assignments that need generated suspend support.
+
 ### Optional `[tee]` and `[hmi]`
 
 `[tee]` contains the OP-TEE trusted application's UUID. `[hmi]` selects `cog` or
@@ -157,8 +192,7 @@ The logical viewport defaults to 480 × 272 and can be set under `[hmi.logical]`
 
 ## Validation
 
-Manifest parsing does more than syntax checking. A session validates, among other
-constraints:
+The configuration pipeline validates the following constraints.
 
 - chip-visible processors, peripherals, and doorbells;
 - doorbell channel bounds and duplicate use;

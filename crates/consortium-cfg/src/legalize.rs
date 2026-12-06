@@ -26,9 +26,11 @@ use crate::{
         ResourceKey,
     },
     resolve::path,
+    target::Family,
 };
 
 pub(crate) fn apply(config: &Config, ir: &mut IrBuilder) {
+    imply_gpio_ports(ir);
     ir.0.time_driver = config.profile.time_driver;
     if !ir.0.time_driver {
         return;
@@ -45,6 +47,7 @@ pub(crate) fn apply(config: &Config, ir: &mut IrBuilder) {
         .peripheral
         .values()
         .for_each(|peripheral| add(peripheral.owner));
+    config.gpio.values().for_each(|gpio| add(gpio.owner));
     for channel in &config.ipc.channels {
         add(channel.primary.core());
         add(channel.secondary.core());
@@ -76,5 +79,44 @@ pub(crate) fn apply(config: &Config, ir: &mut IrBuilder) {
             },
         );
         ir.0.functions.push(Function::TimeDriver { core, timer });
+    }
+}
+
+fn imply_gpio_ports(ir: &mut IrBuilder) {
+    let stm32 = ir.0.target.family == Family::Stm32mp2;
+    let claims: Vec<_> =
+        ir.0.resources
+            .iter()
+            .filter_map(|resource| {
+                let port = match (&resource.key, &resource.info) {
+                    (ResourceKey::Pad(pad), _) if stm32 => {
+                        let rest = pad.strip_prefix('P')?;
+                        let port = rest.get(..1)?;
+                        format!("GPIO{port}")
+                    }
+                    (_, ResourceInfo::GpioPin { port, .. }) if !stm32 => port.clone(),
+                    _ => return None,
+                };
+                Some((
+                    ResourceKey::GpioPort(port),
+                    resource.key.clone(),
+                    resource.grants.clone(),
+                ))
+            })
+            .collect();
+    for (port, by, grants) in claims {
+        for grant in grants {
+            ir.claim(
+                port.clone(),
+                ResourceInfo::Intrinsic,
+                Grant {
+                    origin: Origin {
+                        path: grant.origin.path.clone(),
+                        reason: Reason::Implied { by: by.clone() },
+                    },
+                    ..grant
+                },
+            );
+        }
     }
 }

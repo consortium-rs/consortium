@@ -18,6 +18,26 @@ use thiserror::Error;
 
 #[derive(Error, Debug, PartialEq, Eq, Clone, Hash)]
 pub enum CfgError {
+    #[error("{0}")]
+    PadConfig(String),
+    #[error("{0}")]
+    GpioRule(String),
+    #[error("{0}")]
+    PeripheralProperty(String),
+    #[error("{0}")]
+    BusDevice(String),
+    #[error("pad {pad} is already used by BSP node {node} ({file}:{line})")]
+    BspPad {
+        pad: String,
+        node: String,
+        file: std::path::PathBuf,
+        line: usize,
+    },
+    #[error("{0}")]
+    InvalidName(String),
+    #[error("Linux suspend configuration is unavailable for manifest-managed pins")]
+    SuspendUnsupported,
+
     #[error("failed to parse Consortium manifest: {0}")]
     Manifest(String),
 

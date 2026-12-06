@@ -1,0 +1,8 @@
+[profile]
+chip = "mimx9596xvt"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+time_driver = false
+
+[peripheral.gpio2]
+owner = "cm7"
