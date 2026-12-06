@@ -1,5 +1,5 @@
 error[CFG0108]: interrupt requires an input-capable pin without an implicit key interrupt
-  ┌─ gpio_key_explicit_interrupt/Consortium.toml:7:35
+  ┌─ gpio_key_explicit_interrupt/Consortium.toml:7:21
   │
-7 │ PA1 = { owner = "ap", interrupt = "rising", use.key = { code = "KEY_ESC" } }
-  │                                   ^^^^^^^^
+7 │ PA1 = { interrupt = "rising", owner = "ap", use.key = { code = "KEY_ESC" } }
+  │                     ^^^^^^^^

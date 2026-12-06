@@ -9,7 +9,13 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
-from annotate_chips import IRQ_TABLES, annotate_clocks, attribute, clock_topology, family_of
+from annotate_chips import (
+    IRQ_TABLES,
+    annotate_clocks,
+    attribute,
+    clock_topology,
+    family_of,
+)
 from clock_topology import CATALOG, extract
 from gen_blocks import BLOCKS
 from gen_interrupts import usable_irqs
@@ -926,7 +932,9 @@ def test_clock_topology():
     if linux:
         expected = extract(Path(linux), REPO / "data/clock/mimx93/fsl_clock.h")
         if catalog != expected:
-            print("Clock topology differs from Linux/MCUX; regenerate with clock_topology.py")
+            print(
+                "Clock topology differs from Linux/MCUX; regenerate with clock_topology.py"
+            )
             return 0, 1
     passed = failed = 0
     for path in sorted((OUTPUT_DIR / "chip").glob("*.json")):

@@ -1,5 +1,5 @@
 error[CFG0807]: clock range 63680000..=64320000 Hz does not overlap the expected range 59000000..=61000000 Hz
-   ┌─ cfg0807/Consortium.toml:10:10
+   ┌─ cfg0807/Consortium.toml:10:13
    │
-10 │ expect = 60_000_000
-   │          ^^^^^^^^^^
+10 │ expect    = 60_000_000
+   │             ^^^^^^^^^^

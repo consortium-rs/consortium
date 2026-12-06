@@ -1,5 +1,5 @@
 error[CFG0112]: invalid or duplicate GPIO name 'wrong-name'
-  ┌─ cfg0112/Consortium.toml:7:32
+  ┌─ cfg0112/Consortium.toml:7:16
   │
-7 │ PA1 = { owner = "cm33", name = "wrong-name" }
-  │                                ^^^^^^^^^^^^
+7 │ PA1 = { name = "wrong-name", owner = "cm33" }
+  │                ^^^^^^^^^^^^

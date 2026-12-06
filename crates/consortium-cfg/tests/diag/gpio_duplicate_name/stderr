@@ -1,5 +1,5 @@
 error[CFG0112]: invalid or duplicate GPIO name 'STATUS'
-  ┌─ gpio_duplicate_name/Consortium.toml:8:30
+  ┌─ gpio_duplicate_name/Consortium.toml:8:16
   │
-8 │ PB1 = { owner = "ap", name = "STATUS" }
-  │                              ^^^^^^^^
+8 │ PB1 = { name = "STATUS", owner = "ap" }
+  │                ^^^^^^^^

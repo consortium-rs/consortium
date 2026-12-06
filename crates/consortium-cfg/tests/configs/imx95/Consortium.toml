@@ -69,4 +69,4 @@ clock     = 24000000
 frequency = 100000
 
 [gpio]
-GPIO_IO00 = { owner = "cm7", name = "status_heartbeat", mode = "output", initial = "inactive" }
+GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }

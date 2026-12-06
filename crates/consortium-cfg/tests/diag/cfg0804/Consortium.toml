@@ -1,11 +1,11 @@
 [profile]
-chip = "stm32mp257fak3"
-shared = "./shared"
+chip        = "stm32mp257fak3"
+shared      = "./shared"
 deploy_root = "/opt/consortium"
 
 [clock.pll7]
-source = "hse"
-frefdiv = 64
-fbdiv = 75
+source   = "hse"
+frefdiv  = 64
+fbdiv    = 75
 postdiv1 = 1
 postdiv2 = 1

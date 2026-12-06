@@ -61,4 +61,4 @@ pin.tx = "GPIO_IO25"
 pin.rx = "GPIO_IO27"
 
 [gpio]
-GPIO_IO00 = { owner = "cm7", name = "status_heartbeat", mode = "output", initial = "inactive" }
+GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }

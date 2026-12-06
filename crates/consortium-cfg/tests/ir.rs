@@ -232,10 +232,14 @@ fn manifest_ir_matches_snapshots() {
         for function in ir.functions() {
             writeln!(snapshot, "{function:?}").unwrap();
         }
-        let path = snapshots.join(format!(
-            "{family}_{}.snap",
-            input.file_stem().unwrap().to_string_lossy()
-        ));
+        // `.ls-lint.yml` requires snake_case snapshot names.
+        let stem = input
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .to_lowercase()
+            .replace('.', "_");
+        let path = snapshots.join(format!("{family}_{stem}.snap"));
         if update {
             fs::write(&path, snapshot).unwrap();
         } else {

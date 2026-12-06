@@ -92,7 +92,7 @@ pin.sout = "GPIO_IO02"
 pin.sck  = "GPIO_IO03"
 
 [gpio]
-GPIO_IO00 = { owner = "cm7", name = "status_heartbeat", mode = "output", initial = "inactive" }
+GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }
 
 # CM7-owned I2C bus for a real temperature sensor. The generated bring-up
 # constructs an `lpi2c1` handle (base + IRQ baked in, NVIC enabled) clocked from

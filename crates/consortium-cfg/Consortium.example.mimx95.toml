@@ -10,7 +10,7 @@ deploy_root = "/opt/consortium"
 [endpoints]
 linux = "./app"
 optee = "./ta"
-cm7  = "./firmware"
+cm7   = "./firmware"
 
 [dbg.cm7]
 memory = { base = 0x88300000, length = 0x2000 }
@@ -23,7 +23,7 @@ pattern       = "memory"
 primary       = "linux"
 secondary     = "cm7"
 party.linux   = { chan = 4, type = "LowPowerData" }
-party.cm7    = { chan = 5, type = "PowerControl" }
+party.cm7     = { chan = 5, type = "PowerControl" }
 config.memory = { base = 0x88304000, length = 0x4000 }
 mtu           = 128
 
