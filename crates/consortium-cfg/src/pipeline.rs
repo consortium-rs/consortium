@@ -30,7 +30,7 @@ use crate::{
     freeze,
     ir::{IrBuilder, SystemIr},
     legalize,
-    resolve::{Report, Resolver, Validation, bsp, path},
+    resolve::{Report, Resolver, Validation, bsp, clocks, path},
     source::{ManifestPath, Origin, SourceMap},
     target::Target,
 };
@@ -92,10 +92,10 @@ pub fn compile_for_linux(
                 || !manifest.dbg.cores.is_empty()
                 || !builder.0.remoteproc.is_empty()
                 || !manifest.gpio.is_empty()
-                || manifest
-                    .peripheral
-                    .values()
-                    .any(|driver| !driver.pin.is_empty() || !driver.device.is_empty()))
+                || !manifest.clock.is_empty()
+                || manifest.peripheral.values().any(|driver| {
+                    !driver.pin.is_empty() || !driver.device.is_empty() || driver.clock.is_some()
+                }))
         {
             let base = crate::emit::linux::BaseTree::load(
                 linux,
@@ -143,8 +143,16 @@ impl Parsed {
 
 impl Resolved {
     /// Adds the implicit resources used by the target's generated bring-up.
-    pub fn legalize(mut self, _dcx: &mut DiagCtxt) -> Result<Legalized, ErrorGuaranteed> {
-        legalize::apply(&self.manifest, &mut self.builder);
+    pub fn legalize(mut self, dcx: &mut DiagCtxt) -> Result<Legalized, ErrorGuaranteed> {
+        legalize::apply(&self.manifest, &mut self.builder, dcx)?;
+        let notices = collect(dcx, |report| {
+            clocks::resolve(&self.manifest, &mut self.builder, report)
+        })?;
+        for (error, path, level) in notices {
+            let mut diagnostic = Diagnostic::from_cfg_error(&error).at(path);
+            diagnostic.level = level;
+            dcx.emit(diagnostic);
+        }
         Ok(Legalized(self))
     }
 }
@@ -251,13 +259,24 @@ fn diagnostic(
     secondary: Option<ManifestPath>,
 ) -> Diagnostic {
     let mut diagnostic = Diagnostic::from_cfg_error(error).at(primary);
-    if let CfgError::BspPad { file, line, .. } = error {
+    if let CfgError::BspPad { file, line, .. }
+    | CfgError::BoardClock { file, line, .. }
+    | CfgError::BoardClockExpectation { file, line, .. } = error
+    {
         diagnostic.labels.push(Label {
             origin: Origin::Bsp {
                 file: file.clone(),
                 line: *line,
             },
-            message: "BSP pinctrl group".into(),
+            message: if matches!(
+                error,
+                CfgError::BoardClock { .. } | CfgError::BoardClockExpectation { .. }
+            ) {
+                "BSP clock declaration"
+            } else {
+                "BSP pinctrl group"
+            }
+            .into(),
             primary: false,
         });
     }

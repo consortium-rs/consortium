@@ -79,8 +79,15 @@ pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<Syst
         }
     }
     for resource in &mut ir.resources {
-        if let ResourceInfo::GpioPin { pad, .. } = &mut resource.info {
-            *pad = remap[pad.0];
+        match &mut resource.info {
+            ResourceInfo::GpioPin { pad, .. } => *pad = remap[pad.0],
+            ResourceInfo::Clock(clock) => {
+                clock.parent = clock.parent.map(|parent| remap[parent.0]);
+                for request in &mut clock.requests {
+                    request.source = request.source.map(|source| remap[source.0]);
+                }
+            }
+            _ => {}
         }
     }
     for function in &mut ir.functions {
@@ -255,7 +262,7 @@ impl SystemIr {
             return false;
         }
         self.resources.iter().enumerate().all(|(index, resource)| {
-            !resource.grants.is_empty()
+            (!resource.grants.is_empty() || matches!(resource.info, ResourceInfo::Clock(_)))
                 && !matches!(resource.info, ResourceInfo::Error)
                 && match &resource.info {
                     ResourceInfo::GpioPin { pad, .. } => self.resource(*pad).is_some_and(|pad| {
@@ -264,6 +271,14 @@ impl SystemIr {
                                 pad.grants.iter().any(|other| other.owner == grant.owner)
                             })
                     }),
+                    ResourceInfo::Clock(clock) => {
+                        clock
+                            .parent
+                            .is_none_or(|parent| self.clock(parent).is_some())
+                            && clock.requests.iter().all(|req| {
+                                req.source.is_none_or(|source| self.clock(source).is_some())
+                            })
+                    }
                     _ => true,
                 }
                 && self.resource_id(&resource.key) == Some(ResourceId(index))
@@ -298,6 +313,9 @@ impl SystemIr {
                 };
                 matches!(owner, Owner::Core(_))
                     && has(driver.instance, owner, peripheral)
+                    && driver
+                        .clock
+                        .is_none_or(|id| has(id, owner, |key| matches!(key, ResourceKey::Clock(_))))
                     && driver
                         .pins
                         .iter()
@@ -339,11 +357,12 @@ impl SystemIr {
             Function::Remoteproc { core, regions } => regions
                 .iter()
                 .all(|region| has(*region, Owner::Core(*core), memory)),
-            Function::TimeDriver { timer, .. } => has(
-                *timer,
-                Owner::Platform(PlatformUser::TimeDriver),
-                peripheral,
-            ),
+            Function::TimeDriver { timer, clock, .. } => {
+                let owner = Owner::Platform(PlatformUser::TimeDriver);
+                has(*timer, owner, peripheral)
+                    && clock
+                        .is_none_or(|id| has(id, owner, |key| matches!(key, ResourceKey::Clock(_))))
+            }
         }
     }
 }

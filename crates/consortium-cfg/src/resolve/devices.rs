@@ -60,11 +60,6 @@ pub(super) fn hardware_config(
     let watchdog = matches!(kind, Some("wdog" | "rtwdog" | "iwdg" | "wwdg"));
     for (field, present, valid) in [
         (
-            "clock",
-            peripheral.clock.is_some(),
-            bus == Some(Bus::I2c) || kind == Some("adc"),
-        ),
-        (
             "frequency",
             peripheral.frequency.is_some(),
             matches!(bus, Some(Bus::I2c | Bus::I3c)),
@@ -108,7 +103,6 @@ pub(super) fn hardware_config(
         }
     }
     for (field, value) in [
-        ("clock", peripheral.clock),
         ("frequency", peripheral.frequency),
         ("i2c_frequency", peripheral.i2c_frequency),
         ("timeout", peripheral.timeout),
@@ -148,7 +142,6 @@ pub(super) fn hardware_config(
         }
     }
     Ok(HwConfig {
-        clock: peripheral.clock,
         frequency: peripheral.frequency,
         i2c_frequency: peripheral.i2c_frequency,
         scl_rising_time_ns: peripheral.scl_rising_time_ns,

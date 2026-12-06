@@ -16,12 +16,12 @@
 
 use std::{fs, path::Path};
 
-use consortium_cfg::compile_with_diagnostics;
+use consortium_cfg::pipeline::compile_for_linux;
 
 #[test]
 fn diagnostic_ui() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/diag");
-    let mut cases: Vec<_> = fs::read_dir(root)
+    let mut cases: Vec<_> = fs::read_dir(&root)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.is_dir())
@@ -33,12 +33,22 @@ fn diagnostic_ui() {
         let source = fs::read_to_string(&manifest).unwrap();
         let name = case.file_name().unwrap().to_str().unwrap();
         let display_path = format!("{name}/Consortium.toml");
-        let actual = compile_with_diagnostics(&source, Path::new(&display_path))
-            .unwrap_err()
-            .to_string();
+        let linux = case.join("linux");
+        let actual = compile_for_linux(
+            &source,
+            Path::new(&display_path),
+            linux.is_dir().then_some(linux.as_path()),
+        )
+        .unwrap_err()
+        .to_string()
+        .replace(&format!("{}/", root.display()), "");
         if name.starts_with("cfg") {
             let code = name.to_ascii_uppercase();
-            assert!(actual.starts_with(&format!("error[{code}]")), "{actual}");
+            let first_error = actual.lines().find(|line| line.starts_with("error["));
+            assert!(
+                first_error.is_some_and(|line| line.starts_with(&format!("error[{code}]"))),
+                "{actual}"
+            );
         }
         let stderr = case.join("stderr");
         if std::env::var_os("UPDATE_DIAGNOSTICS").is_some() {

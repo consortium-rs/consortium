@@ -56,8 +56,8 @@ feature (on by default).
 | `uart`           | USART, including IRQ-buffered `BufferedUart`                 |
 | `watchdog`       | IWDG1–4 (MP21), IWDG1–5 (MP25)                               |
 
-`timer_driver` is what `consortium-cfg` brings up in the generated `init()` unless
-`[profile] time_driver = false`. `uart`'s `BufferedUart` is what
+`timer_driver` is what `consortium-cfg` brings up in the generated `init()` when the core
+has a supported timer. `uart`'s `BufferedUart` is what
 `consortium-ipc-transport-uart`'s chip features bind to.
 
 ## Chip selection

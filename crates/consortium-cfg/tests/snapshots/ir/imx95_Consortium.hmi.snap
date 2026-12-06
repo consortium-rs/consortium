@@ -25,9 +25,14 @@ resources
   Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
 10: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 0, length: 4096, reserved: false }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
+11: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+12: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
+13: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+14: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
 
 functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(4), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(7), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(5), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(10), ResourceId(7), ResourceId(9), ResourceId(8)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(0) }
+TimeDriver { core: Mcore(Cm7), timer: ResourceId(0), clock: Some(ResourceId(11)) }

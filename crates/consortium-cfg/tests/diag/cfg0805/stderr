@@ -1,0 +1,11 @@
+note[CFG0901]: cm0p has no supported time-driver timer. SysTick support is planned for stage D
+  ┌─ cfg0805/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
+error[CFG0805]: the owner cannot read clock 'ck_ker_spi8'
+  ┌─ cfg0805/Consortium.toml:8:20
+  │
+8 │ clock = { expect = 50_000_000 }
+  │                    ^^^^^^^^^^

@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::{BusDevice, Pin, VisibleCore};
+use super::{BusDevice, PeripheralClock, Pin, VisibleCore};
 
 /// A `[peripheral.<name>]` entry: the ownership and pinout of one peripheral.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -35,7 +35,7 @@ pub struct Peripheral {
     /// dividers (e.g. an I2C instance's kernel clock). Required for generated
     /// I2C bring-up; ignored by GPIO.
     #[serde(default)]
-    pub clock: Option<u32>,
+    pub clock: Option<PeripheralClock>,
     /// Legacy I2C bus rate on an I3C controller.
     pub i2c_frequency: Option<u32>,
     pub scl_rising_time_ns: Option<u32>,

@@ -64,6 +64,7 @@ pub mod chipmap;
 pub mod database;
 mod error;
 mod family;
+pub mod oscillator;
 pub mod signal;
 
 pub use error::DataError;

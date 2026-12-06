@@ -1,0 +1,1084 @@
+{
+  "mimx93": {
+    "nodes": [
+      "a55_alt_root",
+      "a55_mtr_bus_root",
+      "a55_periph_root",
+      "adc_root",
+      "arm_pll",
+      "audio_pll",
+      "audio_xcvr_root",
+      "bus_aon_root",
+      "bus_wakeup_root",
+      "cam_pix_root",
+      "can1_root",
+      "can2_root",
+      "ccm_cko1_root",
+      "ccm_cko2_root",
+      "ccm_cko3_root",
+      "ccm_cko4_root",
+      "clk_ext1",
+      "enet_ref_phy_root",
+      "enet_ref_root",
+      "enet_root",
+      "enet_timer1_root",
+      "enet_timer2_root",
+      "flexio1_root",
+      "flexio2_root",
+      "flexspi1_root",
+      "hsio_acscan_480m_root",
+      "hsio_acscan_80m_root",
+      "hsio_root",
+      "hsio_usb_test_60m_root",
+      "i3c1_root",
+      "i3c1_slow_root",
+      "i3c2_root",
+      "i3c2_slow_root",
+      "lpi2c1_root",
+      "lpi2c2_root",
+      "lpi2c3_root",
+      "lpi2c4_root",
+      "lpi2c5_root",
+      "lpi2c6_root",
+      "lpi2c7_root",
+      "lpi2c8_root",
+      "lpspi1_root",
+      "lpspi2_root",
+      "lpspi3_root",
+      "lpspi4_root",
+      "lpspi5_root",
+      "lpspi6_root",
+      "lpspi7_root",
+      "lpspi8_root",
+      "lptmr1_root",
+      "lptmr2_root",
+      "lpuart1_root",
+      "lpuart2_root",
+      "lpuart3_root",
+      "lpuart4_root",
+      "lpuart5_root",
+      "lpuart6_root",
+      "lpuart7_root",
+      "lpuart8_root",
+      "m33_root",
+      "m33_systick_root",
+      "media_apb_root",
+      "media_axi_root",
+      "media_disp_pix_root",
+      "media_ldb_root",
+      "mipi_phy_cfg_root",
+      "mipi_test_byte_root",
+      "ml_apb_root",
+      "ml_root",
+      "mqs1_root",
+      "mqs2_root",
+      "nic_axi_root",
+      "osc_24m",
+      "pal_came_scan_root",
+      "pdm_root",
+      "sai1_root",
+      "sai2_root",
+      "sai3_root",
+      "spdif_root",
+      "swo_trace_root",
+      "sys_pll",
+      "sys_pll_pfd0",
+      "sys_pll_pfd0_div2",
+      "sys_pll_pfd1",
+      "sys_pll_pfd1_div2",
+      "sys_pll_pfd2",
+      "sys_pll_pfd2_div2",
+      "tpm2_root",
+      "tpm4_root",
+      "tpm5_root",
+      "tpm6_root",
+      "tstmr1_root",
+      "tstmr2_root",
+      "usb_phy_root",
+      "usdhc1_root",
+      "usdhc2_root",
+      "usdhc3_root",
+      "video_pll",
+      "wakeup_axi_root"
+    ],
+    "roots": {
+      "A55_ALT": {
+        "index": 2,
+        "name": "a55_alt_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "ADC1": {
+        "index": 78,
+        "name": "adc_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "AUD_XCVR": {
+        "index": 84,
+        "name": "audio_xcvr_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "sys_pll_pfd2_div2"]
+      },
+      "CAN1": {
+        "index": 23,
+        "name": "can1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "CAN2": {
+        "index": 24,
+        "name": "can2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "CM33": {
+        "index": 3,
+        "name": "m33_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "EDMA1": {
+        "index": 3,
+        "name": "m33_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "EDMA2": {
+        "index": 7,
+        "name": "wakeup_axi_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "ENET1": {
+        "index": 7,
+        "name": "wakeup_axi_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "ENET_QOS": {
+        "index": 7,
+        "name": "wakeup_axi_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "FLEXIO1": {
+        "index": 10,
+        "name": "flexio1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "FLEXIO2": {
+        "index": 11,
+        "name": "flexio2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "FLEXSPI1": {
+        "index": 22,
+        "name": "flexspi1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "GPIO1": {
+        "index": 3,
+        "name": "m33_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "GPIO2": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "GPIO3": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "GPIO4": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "I3C1": {
+        "index": 49,
+        "name": "i3c1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "I3C2": {
+        "index": 50,
+        "name": "i3c2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "ISI": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LCDIF": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C1": {
+        "index": 33,
+        "name": "lpi2c1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C2": {
+        "index": 34,
+        "name": "lpi2c2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C3": {
+        "index": 35,
+        "name": "lpi2c3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C4": {
+        "index": 36,
+        "name": "lpi2c4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C5": {
+        "index": 37,
+        "name": "lpi2c5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C6": {
+        "index": 38,
+        "name": "lpi2c6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C7": {
+        "index": 39,
+        "name": "lpi2c7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPI2C8": {
+        "index": 40,
+        "name": "lpi2c8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPIT1": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPIT2": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI1": {
+        "index": 41,
+        "name": "lpspi1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI2": {
+        "index": 42,
+        "name": "lpspi2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI3": {
+        "index": 43,
+        "name": "lpspi3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI4": {
+        "index": 44,
+        "name": "lpspi4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI5": {
+        "index": 45,
+        "name": "lpspi5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI6": {
+        "index": 46,
+        "name": "lpspi6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI7": {
+        "index": 47,
+        "name": "lpspi7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPSPI8": {
+        "index": 48,
+        "name": "lpspi8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPTMR1": {
+        "index": 14,
+        "name": "lptmr1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPTMR2": {
+        "index": 15,
+        "name": "lptmr2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART1": {
+        "index": 25,
+        "name": "lpuart1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART2": {
+        "index": 26,
+        "name": "lpuart2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART3": {
+        "index": 27,
+        "name": "lpuart3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART4": {
+        "index": 28,
+        "name": "lpuart4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART5": {
+        "index": 29,
+        "name": "lpuart5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART6": {
+        "index": 30,
+        "name": "lpuart6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART7": {
+        "index": 31,
+        "name": "lpuart7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LPUART8": {
+        "index": 32,
+        "name": "lpuart8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "LVDS": {
+        "index": 71,
+        "name": "media_ldb_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "sys_pll_pfd0"]
+      },
+      "MIPI_CSI": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "MIPI_DSI": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "MQS1": {
+        "index": 54,
+        "name": "sai1_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "MQS2": {
+        "index": 56,
+        "name": "sai3_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "MU1_A": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "MU1_B": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "MU2_A": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "MU2_B": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "NIC_MEDIA": {
+        "index": 69,
+        "name": "media_axi_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "PDM": {
+        "index": 79,
+        "name": "pdm_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "PXP": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "SAI1": {
+        "index": 54,
+        "name": "sai1_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "SAI2": {
+        "index": 55,
+        "name": "sai2_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "SAI3": {
+        "index": 56,
+        "name": "sai3_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "SEMA1": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "SEMA2": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "SPDIF": {
+        "index": 85,
+        "name": "spdif_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
+      },
+      "TPM1": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "TPM2": {
+        "index": 17,
+        "name": "tpm2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
+      },
+      "TPM3": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "TPM4": {
+        "index": 19,
+        "name": "tpm4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
+      },
+      "TPM5": {
+        "index": 20,
+        "name": "tpm5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
+      },
+      "TPM6": {
+        "index": 21,
+        "name": "tpm6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
+      },
+      "TSTMR1": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "TSTMR2": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "USB_CONTROLLER": {
+        "index": 61,
+        "name": "hsio_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "USB_TEST_60M": {
+        "index": 62,
+        "name": "hsio_usb_test_60m_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
+      },
+      "USDHC1": {
+        "index": 51,
+        "name": "usdhc1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "USDHC2": {
+        "index": 52,
+        "name": "usdhc2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      },
+      "USDHC3": {
+        "index": 53,
+        "name": "usdhc3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
+      }
+    }
+  },
+  "stm32mp21": {
+    "nodes": [
+      "hse",
+      "hsi",
+      "lse",
+      "lsi",
+      "msi",
+      "pll1",
+      "pll2",
+      "pll4",
+      "pll5",
+      "pll6",
+      "pll7",
+      "pll8"
+    ],
+    "roots": {
+      "CSI": {
+        "index": 29,
+        "name": "ck_flexgen_29"
+      },
+      "CSIPHY": {
+        "index": 31,
+        "name": "ck_flexgen_31"
+      },
+      "CSITXESC": {
+        "index": 30,
+        "name": "ck_flexgen_30"
+      },
+      "ETH1": {
+        "index": 54,
+        "name": "ck_flexgen_54"
+      },
+      "ETH1PTP": {
+        "index": 56,
+        "name": "ck_flexgen_56"
+      },
+      "ETH2": {
+        "index": 55,
+        "name": "ck_flexgen_55"
+      },
+      "ETH2PTP": {
+        "index": 56,
+        "name": "ck_flexgen_56"
+      },
+      "FDCAN": {
+        "index": 26,
+        "name": "ck_flexgen_26"
+      },
+      "I2C1": {
+        "index": 13,
+        "name": "ck_flexgen_13"
+      },
+      "I2C2": {
+        "index": 13,
+        "name": "ck_flexgen_13"
+      },
+      "I2C3": {
+        "index": 38,
+        "name": "ck_flexgen_38"
+      },
+      "I3C1": {
+        "index": 14,
+        "name": "ck_flexgen_14"
+      },
+      "I3C2": {
+        "index": 14,
+        "name": "ck_flexgen_14"
+      },
+      "I3C3": {
+        "index": 36,
+        "name": "ck_flexgen_36"
+      },
+      "LPTIM1": {
+        "index": 7,
+        "name": "ck_flexgen_07"
+      },
+      "LPTIM2": {
+        "index": 7,
+        "name": "ck_flexgen_07"
+      },
+      "LPTIM3": {
+        "index": 40,
+        "name": "ck_flexgen_40"
+      },
+      "LPTIM4": {
+        "index": 41,
+        "name": "ck_flexgen_41"
+      },
+      "LPTIM5": {
+        "index": 42,
+        "name": "ck_flexgen_42"
+      },
+      "LPUART1": {
+        "index": 39,
+        "name": "ck_flexgen_39"
+      },
+      "LTDC": {
+        "index": 27,
+        "name": "ck_flexgen_27"
+      },
+      "MDF1": {
+        "index": 21,
+        "name": "ck_flexgen_21"
+      },
+      "SAI1": {
+        "index": 22,
+        "name": "ck_flexgen_22"
+      },
+      "SAI2": {
+        "index": 23,
+        "name": "ck_flexgen_23"
+      },
+      "SAI3": {
+        "index": 24,
+        "name": "ck_flexgen_24"
+      },
+      "SAI4": {
+        "index": 25,
+        "name": "ck_flexgen_25"
+      },
+      "SDMMC1": {
+        "index": 51,
+        "name": "ck_flexgen_51"
+      },
+      "SDMMC2": {
+        "index": 52,
+        "name": "ck_flexgen_52"
+      },
+      "SDMMC3": {
+        "index": 53,
+        "name": "ck_flexgen_53"
+      },
+      "SPDIFRX": {
+        "index": 12,
+        "name": "ck_flexgen_12"
+      },
+      "SPI1": {
+        "index": 16,
+        "name": "ck_flexgen_16"
+      },
+      "SPI2": {
+        "index": 10,
+        "name": "ck_flexgen_10"
+      },
+      "SPI3": {
+        "index": 11,
+        "name": "ck_flexgen_11"
+      },
+      "SPI4": {
+        "index": 17,
+        "name": "ck_flexgen_17"
+      },
+      "SPI5": {
+        "index": 17,
+        "name": "ck_flexgen_17"
+      },
+      "SPI6": {
+        "index": 37,
+        "name": "ck_flexgen_37"
+      },
+      "TIM1": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM10": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM11": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM12": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM13": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM14": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM15": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM16": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM17": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM2": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM3": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM4": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM5": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM6": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM7": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM8": {
+        "index": null,
+        "name": "timg2"
+      },
+      "UART4": {
+        "index": 8,
+        "name": "ck_flexgen_08"
+      },
+      "UART5": {
+        "index": 9,
+        "name": "ck_flexgen_09"
+      },
+      "UART7": {
+        "index": 20,
+        "name": "ck_flexgen_20"
+      },
+      "USART1": {
+        "index": 18,
+        "name": "ck_flexgen_18"
+      },
+      "USART2": {
+        "index": 8,
+        "name": "ck_flexgen_08"
+      },
+      "USART3": {
+        "index": 9,
+        "name": "ck_flexgen_09"
+      },
+      "USART6": {
+        "index": 19,
+        "name": "ck_flexgen_19"
+      }
+    }
+  },
+  "stm32mp25": {
+    "nodes": [
+      "hse",
+      "hsi",
+      "lse",
+      "lsi",
+      "msi",
+      "pll1",
+      "pll2",
+      "pll3",
+      "pll4",
+      "pll5",
+      "pll6",
+      "pll7",
+      "pll8"
+    ],
+    "roots": {
+      "ADF1": {
+        "index": 42,
+        "name": "ck_flexgen_42"
+      },
+      "CSI": {
+        "index": 29,
+        "name": "ck_flexgen_29"
+      },
+      "CSIPHY": {
+        "index": 31,
+        "name": "ck_flexgen_31"
+      },
+      "CSITXESC": {
+        "index": 30,
+        "name": "ck_flexgen_30"
+      },
+      "ETH1": {
+        "index": 54,
+        "name": "ck_flexgen_54"
+      },
+      "ETH1PTP": {
+        "index": 56,
+        "name": "ck_flexgen_56"
+      },
+      "ETH2": {
+        "index": 55,
+        "name": "ck_flexgen_55"
+      },
+      "ETH2PTP": {
+        "index": 56,
+        "name": "ck_flexgen_56"
+      },
+      "ETHSW": {
+        "index": 54,
+        "name": "ck_flexgen_54"
+      },
+      "ETHSWREF": {
+        "index": 60,
+        "name": "ck_flexgen_60"
+      },
+      "FDCAN": {
+        "index": 26,
+        "name": "ck_flexgen_26"
+      },
+      "GPU": {
+        "index": null,
+        "name": "pll3"
+      },
+      "I2C1": {
+        "index": 12,
+        "name": "ck_flexgen_12"
+      },
+      "I2C2": {
+        "index": 12,
+        "name": "ck_flexgen_12"
+      },
+      "I2C3": {
+        "index": 13,
+        "name": "ck_flexgen_13"
+      },
+      "I2C4": {
+        "index": 14,
+        "name": "ck_flexgen_14"
+      },
+      "I2C5": {
+        "index": 13,
+        "name": "ck_flexgen_13"
+      },
+      "I2C6": {
+        "index": 14,
+        "name": "ck_flexgen_14"
+      },
+      "I2C7": {
+        "index": 15,
+        "name": "ck_flexgen_15"
+      },
+      "I2C8": {
+        "index": 38,
+        "name": "ck_flexgen_38"
+      },
+      "I3C1": {
+        "index": 12,
+        "name": "ck_flexgen_12"
+      },
+      "I3C2": {
+        "index": 12,
+        "name": "ck_flexgen_12"
+      },
+      "I3C3": {
+        "index": 13,
+        "name": "ck_flexgen_13"
+      },
+      "I3C4": {
+        "index": 36,
+        "name": "ck_flexgen_36"
+      },
+      "LPTIM1": {
+        "index": 7,
+        "name": "ck_flexgen_07"
+      },
+      "LPTIM2": {
+        "index": 7,
+        "name": "ck_flexgen_07"
+      },
+      "LPTIM3": {
+        "index": 40,
+        "name": "ck_flexgen_40"
+      },
+      "LPTIM4": {
+        "index": 41,
+        "name": "ck_flexgen_41"
+      },
+      "LPTIM5": {
+        "index": 41,
+        "name": "ck_flexgen_41"
+      },
+      "LPUART1": {
+        "index": 39,
+        "name": "ck_flexgen_39"
+      },
+      "LTDC": {
+        "index": 27,
+        "name": "ck_flexgen_27"
+      },
+      "MDF1": {
+        "index": 23,
+        "name": "ck_flexgen_23"
+      },
+      "SAI1": {
+        "index": 23,
+        "name": "ck_flexgen_23"
+      },
+      "SAI2": {
+        "index": 24,
+        "name": "ck_flexgen_24"
+      },
+      "SAI3": {
+        "index": 25,
+        "name": "ck_flexgen_25"
+      },
+      "SAI4": {
+        "index": 25,
+        "name": "ck_flexgen_25"
+      },
+      "SDMMC1": {
+        "index": 51,
+        "name": "ck_flexgen_51"
+      },
+      "SDMMC2": {
+        "index": 52,
+        "name": "ck_flexgen_52"
+      },
+      "SDMMC3": {
+        "index": 53,
+        "name": "ck_flexgen_53"
+      },
+      "SPDIFRX": {
+        "index": 11,
+        "name": "ck_flexgen_11"
+      },
+      "SPI1": {
+        "index": 16,
+        "name": "ck_flexgen_16"
+      },
+      "SPI2": {
+        "index": 10,
+        "name": "ck_flexgen_10"
+      },
+      "SPI3": {
+        "index": 10,
+        "name": "ck_flexgen_10"
+      },
+      "SPI4": {
+        "index": 17,
+        "name": "ck_flexgen_17"
+      },
+      "SPI5": {
+        "index": 17,
+        "name": "ck_flexgen_17"
+      },
+      "SPI6": {
+        "index": 18,
+        "name": "ck_flexgen_18"
+      },
+      "SPI7": {
+        "index": 18,
+        "name": "ck_flexgen_18"
+      },
+      "SPI8": {
+        "index": 37,
+        "name": "ck_flexgen_37"
+      },
+      "TIM1": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM10": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM11": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM12": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM13": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM14": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM15": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM16": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM17": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM2": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM20": {
+        "index": null,
+        "name": "timg2"
+      },
+      "TIM3": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM4": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM5": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM6": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM7": {
+        "index": null,
+        "name": "timg1"
+      },
+      "TIM8": {
+        "index": null,
+        "name": "timg2"
+      },
+      "UART4": {
+        "index": 8,
+        "name": "ck_flexgen_08"
+      },
+      "UART5": {
+        "index": 9,
+        "name": "ck_flexgen_09"
+      },
+      "UART7": {
+        "index": 21,
+        "name": "ck_flexgen_21"
+      },
+      "UART8": {
+        "index": 21,
+        "name": "ck_flexgen_21"
+      },
+      "UART9": {
+        "index": 22,
+        "name": "ck_flexgen_22"
+      },
+      "USART1": {
+        "index": 19,
+        "name": "ck_flexgen_19"
+      },
+      "USART2": {
+        "index": 8,
+        "name": "ck_flexgen_08"
+      },
+      "USART3": {
+        "index": 9,
+        "name": "ck_flexgen_09"
+      },
+      "USART6": {
+        "index": 20,
+        "name": "ck_flexgen_20"
+      },
+      "USB2PHY2": {
+        "index": 58,
+        "name": "ck_flexgen_58"
+      },
+      "USBTC": {
+        "index": 35,
+        "name": "ck_flexgen_35"
+      }
+    }
+  }
+}

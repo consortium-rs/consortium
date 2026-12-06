@@ -19,7 +19,7 @@ use std::path::Path;
 use consortium_cfg::{
     compile,
     config::VisibleCore,
-    diag::DiagCtxt,
+    diag::{DiagCtxt, Level},
     ir::{Function, Owner, PlatformUser, ResourceKey, WindowSide},
     parse,
     target::Family,
@@ -100,18 +100,74 @@ fn freeze_reports_both_origins_of_conflicting_claims() {
 }
 
 #[test]
-fn disabling_the_time_driver_leaves_its_timer_available() {
-    let manifest = include_str!("diag/cfg0701/Consortium.toml")
-        .replace("time_driver = true", "time_driver = false");
+fn time_driver_rejects_booleans() {
+    let manifest = include_str!("diag/cfg0701/Consortium.toml");
+    for (value, message) in [
+        ("true", "Omit the key"),
+        ("false", "Use `systick` (stage D)"),
+    ] {
+        let manifest = manifest.replace("\"tim2\"", value);
+        let mut dcx = DiagCtxt::default();
+        assert!(parse(&manifest, Path::new("Consortium.toml"), &mut dcx).is_err());
+        let diagnostic = &dcx.diagnostics()[0];
+        assert_eq!(diagnostic.code.as_str(), "CFG0001");
+        assert!(diagnostic.message.contains(message), "{diagnostic:?}");
+    }
+}
+
+#[test]
+fn explicit_default_reserves_the_timer_for_the_core_that_can_reach_it() {
+    let manifest = include_str!("configs/stm32mp257/Consortium.toml")
+        .replace("[profile]", "[profile]\ntime_driver = \"tim2\"");
     let mut dcx = DiagCtxt::default();
     let frozen = compile(&manifest, Path::new("Consortium.toml"), &mut dcx).unwrap();
-    assert!(
-        frozen
-            .ir()
-            .functions()
-            .iter()
-            .all(|function| !matches!(function, Function::TimeDriver { .. }))
+    let timers: Vec<_> = frozen
+        .ir()
+        .functions()
+        .iter()
+        .filter_map(|function| match function {
+            Function::TimeDriver { core, timer, .. } => Some((*core, *timer)),
+            _ => None,
+        })
+        .collect();
+    let [(core, timer)] = timers.as_slice() else {
+        panic!("expected one timer claim, got {timers:?}");
+    };
+    assert_eq!(core.to_string(), "cm33");
+    assert_eq!(
+        frozen.ir()[*timer].key,
+        ResourceKey::Peripheral("TIM2".into())
     );
+    assert!(dcx.diagnostics().iter().any(|diagnostic| {
+        diagnostic.level == Level::Note && diagnostic.message.contains("cm0p has no supported")
+    }));
+}
+
+#[test]
+fn narrow_time_driver_lint_respects_the_manifest_level() {
+    let manifest = include_str!("diag/cfg0901/Consortium.toml").replace("tim5", "tim3");
+    for (setting, level) in [
+        ("", Some(Level::Warning)),
+        ("\n[lints]\nnarrow_time_driver = \"allow\"\n", None),
+        (
+            "\n[lints]\nnarrow_time_driver = \"deny\"\n",
+            Some(Level::Error),
+        ),
+    ] {
+        let mut dcx = DiagCtxt::default();
+        let source = format!("{manifest}{setting}");
+        assert!(compile(&source, Path::new("Consortium.toml"), &mut dcx).is_err());
+        assert!(dcx.diagnostics().iter().any(|diagnostic| {
+            diagnostic.level == Level::Error && diagnostic.message.contains("64 MHz")
+        }));
+        assert_eq!(
+            dcx.diagnostics()
+                .iter()
+                .find(|diagnostic| diagnostic.message.contains("narrow_time_driver"))
+                .map(|diagnostic| diagnostic.level),
+            level
+        );
+    }
 }
 
 #[test]
@@ -205,7 +261,6 @@ fn m4_resolves_configured_pins_devices_and_per_pin_ownership() {
 chip = "stm32mp257fak3"
 shared = "./shared"
 deploy_root = "/opt/consortium"
-time_driver = false
 
 [peripheral.spi1]
 owner = "cm33"

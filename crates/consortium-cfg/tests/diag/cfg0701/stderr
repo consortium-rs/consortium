@@ -1,8 +1,8 @@
 error[CFG0701]: multiple claims on peripheral TIM2
   ┌─ cfg0701/Consortium.toml:5:15
   │
-5 │ time_driver = true
-  │               ^^^^
+5 │ time_driver = "tim2"
+  │               ^^^^^^
   ·
 8 │ owner = "cm33"
   │         ------ also declared here

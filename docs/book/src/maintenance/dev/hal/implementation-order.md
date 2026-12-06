@@ -14,7 +14,8 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
 settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
-Stage B is next.
+Stage B is in progress: step 7's pipeline work (M0–M5, including the clock schema and
+IR) is implemented, and step 8 has not started.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -152,6 +153,10 @@ _Plan:_ [Track R](../hil/rerun-plan.md).
    It lands on a restructured `consortium-cfg`: phase types, one IR, diagnostics and
    structured emission, as the [Configuration Pipeline](../cfg/pipeline.md) note
    describes (its steps M0–M3, about 2–2.5 weeks more, before this schema work).
+   _Status (2026-12-06):_ M0–M5 implemented. M4 is the schema above; M5 adds the
+   clock schema and IR that P2.2 and P2.3 lower in stage C
+   ([Clocks](../cfg/pipeline.md#clocks)), and the `[profile] time_driver` timer name
+   with its checks ([Time driver](../cfg/pipeline.md#time-driver)).
 8. **P6.1 i.MX 95 binding:** the System Manager's MU lines and SMT window as a
    chip-database record, with `Session` reserving that MU. _3–5 days._
    _Plan:_ [i.MX 95 System Manager Binding](../pmi/imx95-binding.md). The NXP
@@ -181,6 +186,10 @@ controller core.
      DK, Embassy time ran about 3× fast on Dec 5
      ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
      and the TIM3 checks assume the same 64 MHz, so they could not see it.
+   - The time driver installed from generated `init()` instead of the HAL's
+     `time-driver-*` features, which go away with `Config::time_driver`; other timers
+     than the default accepted in `[profile] time_driver` once their rate comes from
+     P2.3 ([Time driver](../cfg/pipeline.md#time-driver)).
    - P2.4 controller-core lowering: `assign_pins!`, named GPIO fields and `Assigned`
      peripheral and bus-device fields in `init()`.
    - **P6.2:** the RIF plan, emitted as a snippet plus a report: the OP-TEE entries
@@ -244,6 +253,12 @@ controller core.
     secure world becomes an owner); snapshots against the vendor kernels. Deferred from
     stage B on 2026-12-06. _2–3 weeks._
     _Plan:_ [Configuration Pipeline, stage D](../cfg/pipeline.md#stage-d-complete-generated-trees).
+16. **SysTick time driver:** `[profile] time_driver = "systick"`, backed by the core's own
+    SysTick, which needs no peripheral, grant or NVIC line. It gives `embassy-time` to
+    cores with no supported timer, such as the STM32MP25 CM0+. The driver extends the
+    24-bit counter in software, and its rate comes from the clock IR's core clock.
+    _2–3 days._
+    _Plan:_ [Configuration Pipeline, SysTick](../cfg/pipeline.md#systick-stage-d).
 
 ### Stage E: Breadth, by demand
 
@@ -265,7 +280,7 @@ help; reading reference manuals and board runs do not.
 | R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, beside B  |
 | B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks         |
 | C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4                  | 5–7 weeks             |
-| D       | P3.2, P3.6, complete generated trees (P3.5 by demand)                       | ~4–5 weeks            |
+| D       | P3.2, P3.6, complete generated trees, SysTick (P3.5 by demand)              | ~4–5 weeks            |
 | **A–C** |                                                                             | **about 16–21 weeks** |
 
 The largest uncertainties are the IRQSTEER mapping (step 3), the clock formulas that

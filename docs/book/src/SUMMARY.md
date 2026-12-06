@@ -30,6 +30,7 @@
     - [Rproc Jul 10 (Power on M33)](maintenance/log/jul-10-rproc.md)
     - [UIO Jul 9 (Enable and r/w)](maintenance/log/jul-9-uio.md)
     - [UIO Jul 6 (Compile into kernel)](maintenance/log/jul-6-uio.md)
+  - [Vendor Errata](maintenance/vendor-errata.md)
   - [Development Notes](maintenance/dev/index.md)
     - [Architecture](maintenance/arch/index.md)
       - [IPC](maintenance/arch/ipc.md)

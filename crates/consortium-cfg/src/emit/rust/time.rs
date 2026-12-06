@@ -23,56 +23,15 @@
 //! and this module emits the matching vector + timestamp into
 //! `consortium.gen.rs`. See [`TimeDriverCodegen`].
 //!
-//! The timer selection is the reference-board default baked into each chip
-//! HAL's `bringup` (STM32MP2 TIM2, i.MX9 LPIT1). Integrators that own their own
-//! time base disable this with `[profile] time_driver = false`.
-//!
-//! A core whose chip map does not list that timer gets no time driver, the same
-//! as a family with no sealed driver; a core with no bundled chip map keeps the
-//! family default. The STM32MP25 CM0+ is the case in point:
-//! it reaches only the SmartRun domain (LPTIM3–5, no TIM2). `[profile]
-//! time_driver` is manifest-wide, so rejecting such a core would force the
-//! driver off on every other core too.
+//! Legalization checks and reserves the timer for each controller core.
 
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse_str;
 
-/// The chip family whose time driver we generate, distinguished by HAL crate.
-#[derive(Clone, Copy)]
-enum Family {
-    /// STM32MP2: TIM2.
-    Stm32mp2,
-    /// i.MX9: LPIT1.
-    Imx9,
-}
-
-impl Family {
-    /// Classify by the HAL crate path (`::consortium_hal_stm32mp2` /
-    /// `::consortium_hal_imx9`). Returns `None` for families with no sealed time
-    /// driver yet (e.g. RISC-V), which suppresses all emission.
-    fn from_hal_crate(hal_crate: &str) -> Option<Self> {
-        if hal_crate.contains("stm32mp2") {
-            Some(Family::Stm32mp2)
-        } else if hal_crate.contains("imx9") {
-            Some(Family::Imx9)
-        } else {
-            None
-        }
-    }
-
-    /// The peripheral instance the HAL's `bringup` drives.
-    fn timer(self) -> &'static str {
-        match self {
-            Family::Stm32mp2 => "TIM2",
-            Family::Imx9 => "LPIT1",
-        }
-    }
-}
-
 /// The module-scope fragments the sealed time driver contributes to one
 /// controller core's generated module. All are empty when the driver is
-/// disabled or the chip family has no sealed driver.
+/// absent on the core.
 pub struct TimeDriverCodegen {
     /// `defmt::timestamp!` source. Empty unless a `[dbg.<core>]` logger makes
     /// `defmt` present on this core.
@@ -89,7 +48,7 @@ pub struct TimeDriverCodegen {
 }
 
 impl TimeDriverCodegen {
-    /// An all-empty set, for disabled / unsupported cores.
+    /// An all-empty set, for cores without a reserved timer.
     fn empty() -> Self {
         Self {
             timestamp: quote! {},
@@ -102,28 +61,16 @@ impl TimeDriverCodegen {
 /// Build the sealed time-driver fragments for one controller core.
 ///
 /// * `hal_crate` — the chip HAL crate path (`::consortium_hal_*`).
-/// * `enabled` — the `[profile] time_driver` flag.
-/// * `dbg_present` — whether this core has a `[dbg.<core>]` logger (so `defmt`
-///   is linked and a `timestamp!` source is required).
-/// * `available` — the peripheral instances this core's chip map lists, or
-///   `None` for a core with no bundled map. A listed map without the family's
-///   timer suppresses all emission.
+/// * `timer` — the timer reserved in the IR, if the core has one.
+/// * `dbg_present` — whether this core has a logger and needs a timestamp source.
 pub fn time_driver_codegen(
     hal_crate: &str,
-    enabled: bool,
+    timer: Option<&str>,
     dbg_present: bool,
-    available: Option<&[String]>,
 ) -> TimeDriverCodegen {
-    if !enabled {
-        return TimeDriverCodegen::empty();
-    }
-    let Some(family) = Family::from_hal_crate(hal_crate) else {
+    let Some(timer) = timer else {
         return TimeDriverCodegen::empty();
     };
-    let timer = family.timer();
-    if available.is_some_and(|names| !names.iter().any(|name| name == timer)) {
-        return TimeDriverCodegen::empty();
-    }
     let hal: syn::Path = parse_str(hal_crate).expect("hal_crate must be a valid path");
 
     // `bringup` consumes the timer's peripheral singleton, so the reservation
@@ -172,42 +119,19 @@ pub fn time_driver_codegen(
 mod tests {
     use super::*;
 
-    fn names(list: &[&str]) -> Vec<String> {
-        list.iter().map(|name| (*name).to_owned()).collect()
-    }
-
     #[test]
-    fn emits_when_the_core_reaches_the_timer() {
-        let time = time_driver_codegen(
-            "::consortium_hal_stm32mp2",
-            true,
-            true,
-            Some(&names(&["IPCC1", "TIM2"])),
-        );
+    fn emits_the_reserved_timer() {
+        let time = time_driver_codegen("::consortium_hal_stm32mp2", Some("TIM2"), true);
         assert!(time.bringup.to_string().contains("bringup (__p . TIM2)"));
         assert!(time.isr.to_string().contains("fn TIM2 ()"));
         assert!(!time.timestamp.is_empty());
     }
 
     #[test]
-    fn skips_a_core_without_the_timer() {
-        // The STM32MP25 CM0+ reaches only the SmartRun domain.
-        let time = time_driver_codegen(
-            "::consortium_hal_stm32mp2",
-            true,
-            true,
-            Some(&names(&["IPCC2", "LPTIM3", "LPTIM4", "LPTIM5"])),
-        );
+    fn skips_a_core_without_a_reserved_timer() {
+        let time = time_driver_codegen("::consortium_hal_stm32mp2", None, true);
         assert!(time.bringup.is_empty());
         assert!(time.isr.is_empty());
-        assert!(time.timestamp.is_empty());
-    }
-
-    #[test]
-    fn keeps_the_default_for_a_core_with_no_chip_map() {
-        // e.g. the i.MX95 CM33, which has no bundled map.
-        let time = time_driver_codegen("::consortium_hal_imx9", true, false, None);
-        assert!(time.bringup.to_string().contains("bringup (__p . LPIT1)"));
         assert!(time.timestamp.is_empty());
     }
 }

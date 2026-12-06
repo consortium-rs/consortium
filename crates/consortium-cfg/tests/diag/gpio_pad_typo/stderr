@@ -1,5 +1,5 @@
 error[CFG0001]: unknown field `bias_typo`
-  ┌─ gpio_pad_typo/Consortium.toml:8:7
+  ┌─ gpio_pad_typo/Consortium.toml:7:7
   │
-8 │ PA1 = { owner = "cm33", bias_typo = "pull-up" }
+7 │ PA1 = { owner = "cm33", bias_typo = "pull-up" }
   │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

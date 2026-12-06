@@ -39,6 +39,7 @@ use crate::{
 };
 
 pub(crate) mod bsp;
+pub(crate) mod clocks;
 mod devices;
 mod pins;
 
@@ -315,7 +316,12 @@ impl Resolver<'_> {
                         at.clone(),
                         None,
                     )?;
-                } else if peripheral.clock.is_none() {
+                } else if peripheral
+                    .clock
+                    .as_ref()
+                    .and_then(|clock| clock.requested_rate())
+                    .is_none()
+                {
                     report(
                         CfgError::Manifest(format!(
                             "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
@@ -395,6 +401,7 @@ impl Resolver<'_> {
                 hw,
                 devices,
                 gpio_cs_pcs,
+                clock: None,
             }));
         }
         Ok(())

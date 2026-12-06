@@ -29,7 +29,7 @@ pub struct CoreSetup {
     pub peripherals: Peripherals,
     pub(crate) core_peripherals: HashMap<VisibleCore, Vec<String>>,
     pub(crate) controllers: HashMap<VisibleCore, ControllerSetup>,
-    pub(crate) time_driver: bool,
+    pub(crate) time_drivers: HashMap<VisibleCore, String>,
 }
 
 #[derive(Debug, Default)]

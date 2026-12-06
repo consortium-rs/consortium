@@ -2,7 +2,6 @@
 chip = "mimx9596xvt"
 shared = "./shared"
 deploy_root = "/opt/consortium"
-time_driver = false
 
 [gpio]
 GPIO_IO00 = { owner = "cm7", mode = "output" }

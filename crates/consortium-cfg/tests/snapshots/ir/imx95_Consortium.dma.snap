@@ -27,10 +27,17 @@ resources
   Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
 11: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 0, length: 4096, reserved: false }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
+12: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+13: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
+14: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Core(Mcore(Cm7)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
+15: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+16: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "lpuart3", instance: ResourceId(1), pins: [], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+Driver(Driver { name: "lpuart3", instance: ResourceId(1), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(14)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(7), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(4), data: ResourceId(2), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(5), data: ResourceId(3), ack: None, message: "SensorReading" }], instance: Some(7), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(6), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(11), ResourceId(8), ResourceId(10), ResourceId(9)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(0) }
+TimeDriver { core: Mcore(Cm7), timer: ResourceId(0), clock: Some(ResourceId(12)) }

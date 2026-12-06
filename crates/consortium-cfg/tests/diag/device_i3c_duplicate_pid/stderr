@@ -1,8 +1,8 @@
 error[CFG0110]: duplicate I3C PID on one bus
-   ┌─ device_i3c_duplicate_pid/Consortium.toml:12:7
+   ┌─ device_i3c_duplicate_pid/Consortium.toml:11:7
    │
-10 │ pid = 0x123456
+ 9 │ pid = 0x123456
    │       -------- also declared here
-11 │ [peripheral.i3c1.device.second]
-12 │ pid = 0x123456
+10 │ [peripheral.i3c1.device.second]
+11 │ pid = 0x123456
    │       ^^^^^^^^

@@ -95,7 +95,7 @@ impl BaseTree {
         })
     }
 
-    pub(crate) fn pin_group_location(&self, label: Option<&str>) -> (PathBuf, usize) {
+    pub(crate) fn definition_location(&self, label: Option<&str>) -> (PathBuf, usize) {
         let location = label.and_then(|label| {
             self.text.match_indices(label).find_map(|(offset, _)| {
                 let before = &self.text[..offset];

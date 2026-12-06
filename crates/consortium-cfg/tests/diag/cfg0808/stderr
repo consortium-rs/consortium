@@ -1,0 +1,5 @@
+error[CFG0808]: hse on this chip must be within 16000000..=48000000 Hz (got 12000000 Hz)
+  ┌─ cfg0808/Consortium.toml:7:8
+  │
+7 │ rate = 12_000_000
+  │        ^^^^^^^^^^

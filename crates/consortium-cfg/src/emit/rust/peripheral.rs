@@ -41,7 +41,7 @@ use crate::emit::rust::interrupt::InterruptLine;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PeripheralKind {
     /// I2C master configuration constants.
-    I2c { clock_hz: u32, frequency: u32 },
+    I2c { frequency: u32 },
     /// GPIO port (no interrupt bring-up yet).
     Gpio,
     /// A declared singleton with no Consortium-owned driver policy.
@@ -75,6 +75,7 @@ pub struct PeripheralInstance {
     pub singleton: String,
     /// The resolved driver kind and its parameters.
     pub kind: PeripheralKind,
+    pub clock_hz: Option<u32>,
     /// Interrupt handlers used by the async driver.
     pub interrupts: Vec<PeripheralInterrupt>,
 }
@@ -107,20 +108,13 @@ impl Peripherals {
                 pub #singleton: #hal::Peri<'static, #hal::peripherals::#singleton>
             });
 
-            match &instance.kind {
-                PeripheralKind::I2c {
-                    clock_hz,
-                    frequency,
-                    ..
-                } => {
-                    let clock_const = ident(&format!("{}_CLOCK_HZ", instance.singleton));
-                    let frequency_const = ident(&format!("{}_FREQUENCY", instance.singleton));
-                    constants.push(quote! {
-                        pub const #clock_const: u32 = #clock_hz;
-                        pub const #frequency_const: u32 = #frequency;
-                    });
-                }
-                PeripheralKind::Gpio | PeripheralKind::Other => {}
+            if let Some(clock_hz) = instance.clock_hz {
+                let clock_const = ident(&format!("{}_CLOCK_HZ", instance.singleton));
+                constants.push(quote! { pub const #clock_const: u32 = #clock_hz; });
+            }
+            if let PeripheralKind::I2c { frequency } = instance.kind {
+                let frequency_const = ident(&format!("{}_FREQUENCY", instance.singleton));
+                constants.push(quote! { pub const #frequency_const: u32 = #frequency; });
             }
         }
 
@@ -358,10 +352,8 @@ mod tests {
                 owner,
                 key: "i2c8".to_string(),
                 singleton: "I2C8".to_string(),
-                kind: PeripheralKind::I2c {
-                    clock_hz: 24_000_000,
-                    frequency: 100_000,
-                },
+                clock_hz: Some(24_000_000),
+                kind: PeripheralKind::I2c { frequency: 100_000 },
                 interrupts: vec![PeripheralInterrupt {
                     line: irq,
                     steering: None,

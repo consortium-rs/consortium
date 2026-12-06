@@ -69,8 +69,8 @@ removals are load-bearing:
 | `MonotonicTimer`  | Read ticks and program the next alarm.              |
 
 `MonotonicTimer` is what a chip HAL's Embassy time driver is built on (STM32MP2 TIM2,
-i.MX9 LPIT1). `consortium-cfg` emits its bring-up into the generated `init()` unless
-`[profile] time_driver = false`.
+i.MX9 LPIT1). `consortium-cfg` emits its bring-up into the generated `init()` when
+the core has a supported timer.
 
 The `nvic` module adds masking, pending, and enable for lines identified by **raw
 external interrupt number** (exception number minus 16, as the reference manuals and

@@ -1038,6 +1038,11 @@
         "index": 11,
         "offset": 33472,
         "shared": false
+      },
+      "clock_root": {
+        "index": 78,
+        "name": "adc_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1130,6 +1135,11 @@
         "index": 50,
         "offset": 35968,
         "shared": false
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "can1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1151,6 +1161,11 @@
         "index": 51,
         "offset": 36032,
         "shared": false
+      },
+      "clock_root": {
+        "index": 24,
+        "name": "can2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1512,6 +1527,11 @@
         "index": 121,
         "offset": 40512,
         "shared": false
+      },
+      "clock_root": {
+        "index": 7,
+        "name": "wakeup_axi_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
       }
     },
     {
@@ -1529,6 +1549,11 @@
         "index": 38,
         "offset": 35200,
         "shared": false
+      },
+      "clock_root": {
+        "index": 10,
+        "name": "flexio1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1546,6 +1571,11 @@
         "index": 39,
         "offset": 35264,
         "shared": false
+      },
+      "clock_root": {
+        "index": 11,
+        "name": "flexio2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1619,6 +1649,11 @@
         "index": 34,
         "offset": 34944,
         "shared": false
+      },
+      "clock_root": {
+        "index": 3,
+        "name": "m33_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1640,6 +1675,11 @@
         "index": 35,
         "offset": 35008,
         "shared": false
+      },
+      "clock_root": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1661,6 +1701,11 @@
         "index": 36,
         "offset": 35072,
         "shared": false
+      },
+      "clock_root": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1682,6 +1727,11 @@
         "index": 37,
         "offset": 35136,
         "shared": false
+      },
+      "clock_root": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1703,6 +1753,11 @@
         "index": 76,
         "offset": 37632,
         "shared": false
+      },
+      "clock_root": {
+        "index": 49,
+        "name": "i3c1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1724,6 +1779,11 @@
         "index": 77,
         "offset": 37696,
         "shared": false
+      },
+      "clock_root": {
+        "index": 50,
+        "name": "i3c2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1751,6 +1811,11 @@
         "index": 91,
         "offset": 38592,
         "shared": false
+      },
+      "clock_root": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1768,6 +1833,11 @@
         "index": 89,
         "offset": 38464,
         "shared": false
+      },
+      "clock_root": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1795,6 +1865,11 @@
         "index": 60,
         "offset": 36608,
         "shared": false
+      },
+      "clock_root": {
+        "index": 33,
+        "name": "lpi2c1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1812,6 +1887,11 @@
         "index": 61,
         "offset": 36672,
         "shared": false
+      },
+      "clock_root": {
+        "index": 34,
+        "name": "lpi2c2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1829,6 +1909,11 @@
         "index": 62,
         "offset": 36736,
         "shared": false
+      },
+      "clock_root": {
+        "index": 35,
+        "name": "lpi2c3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1846,6 +1931,11 @@
         "index": 63,
         "offset": 36800,
         "shared": false
+      },
+      "clock_root": {
+        "index": 36,
+        "name": "lpi2c4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1863,6 +1953,11 @@
         "index": 64,
         "offset": 36864,
         "shared": false
+      },
+      "clock_root": {
+        "index": 37,
+        "name": "lpi2c5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1880,6 +1975,11 @@
         "index": 65,
         "offset": 36928,
         "shared": false
+      },
+      "clock_root": {
+        "index": 38,
+        "name": "lpi2c6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1897,6 +1997,11 @@
         "index": 66,
         "offset": 36992,
         "shared": false
+      },
+      "clock_root": {
+        "index": 39,
+        "name": "lpi2c7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1914,6 +2019,11 @@
         "index": 67,
         "offset": 37056,
         "shared": false
+      },
+      "clock_root": {
+        "index": 40,
+        "name": "lpi2c8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1931,6 +2041,11 @@
         "index": 40,
         "offset": 35328,
         "shared": false
+      },
+      "clock_root": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1948,6 +2063,11 @@
         "index": 41,
         "offset": 35392,
         "shared": false
+      },
+      "clock_root": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1965,6 +2085,11 @@
         "index": 68,
         "offset": 37120,
         "shared": false
+      },
+      "clock_root": {
+        "index": 41,
+        "name": "lpspi1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1982,6 +2107,11 @@
         "index": 69,
         "offset": 37184,
         "shared": false
+      },
+      "clock_root": {
+        "index": 42,
+        "name": "lpspi2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -1999,6 +2129,11 @@
         "index": 70,
         "offset": 37248,
         "shared": false
+      },
+      "clock_root": {
+        "index": 43,
+        "name": "lpspi3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2016,6 +2151,11 @@
         "index": 71,
         "offset": 37312,
         "shared": false
+      },
+      "clock_root": {
+        "index": 44,
+        "name": "lpspi4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2033,6 +2173,11 @@
         "index": 72,
         "offset": 37376,
         "shared": false
+      },
+      "clock_root": {
+        "index": 45,
+        "name": "lpspi5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2050,6 +2195,11 @@
         "index": 73,
         "offset": 37440,
         "shared": false
+      },
+      "clock_root": {
+        "index": 46,
+        "name": "lpspi6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2067,6 +2217,11 @@
         "index": 74,
         "offset": 37504,
         "shared": false
+      },
+      "clock_root": {
+        "index": 47,
+        "name": "lpspi7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2084,6 +2239,11 @@
         "index": 75,
         "offset": 37568,
         "shared": false
+      },
+      "clock_root": {
+        "index": 48,
+        "name": "lpspi8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2101,6 +2261,11 @@
         "index": 42,
         "offset": 35456,
         "shared": false
+      },
+      "clock_root": {
+        "index": 14,
+        "name": "lptmr1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2118,6 +2283,11 @@
         "index": 43,
         "offset": 35520,
         "shared": false
+      },
+      "clock_root": {
+        "index": 15,
+        "name": "lptmr2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2135,6 +2305,11 @@
         "index": 52,
         "offset": 36096,
         "shared": false
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "lpuart1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2152,6 +2327,11 @@
         "index": 53,
         "offset": 36160,
         "shared": false
+      },
+      "clock_root": {
+        "index": 26,
+        "name": "lpuart2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2169,6 +2349,11 @@
         "index": 54,
         "offset": 36224,
         "shared": false
+      },
+      "clock_root": {
+        "index": 27,
+        "name": "lpuart3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2186,6 +2371,11 @@
         "index": 55,
         "offset": 36288,
         "shared": false
+      },
+      "clock_root": {
+        "index": 28,
+        "name": "lpuart4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2203,6 +2393,11 @@
         "index": 56,
         "offset": 36352,
         "shared": false
+      },
+      "clock_root": {
+        "index": 29,
+        "name": "lpuart5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2220,6 +2415,11 @@
         "index": 57,
         "offset": 36416,
         "shared": false
+      },
+      "clock_root": {
+        "index": 30,
+        "name": "lpuart6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2237,6 +2437,11 @@
         "index": 58,
         "offset": 36480,
         "shared": false
+      },
+      "clock_root": {
+        "index": 31,
+        "name": "lpuart7_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2254,6 +2459,11 @@
         "index": 59,
         "offset": 36544,
         "shared": false
+      },
+      "clock_root": {
+        "index": 32,
+        "name": "lpuart8_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2292,6 +2502,11 @@
         "index": 87,
         "offset": 38336,
         "shared": false
+      },
+      "clock_root": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2435,6 +2650,11 @@
         "index": 107,
         "offset": 39616,
         "shared": false
+      },
+      "clock_root": {
+        "index": 79,
+        "name": "pdm_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
       }
     },
     {
@@ -2461,6 +2681,11 @@
         "index": 90,
         "offset": 38528,
         "shared": false
+      },
+      "clock_root": {
+        "index": 70,
+        "name": "media_apb_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2478,6 +2703,11 @@
         "index": 81,
         "offset": 37952,
         "shared": false
+      },
+      "clock_root": {
+        "index": 54,
+        "name": "sai1_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
       }
     },
     {
@@ -2495,6 +2725,11 @@
         "index": 82,
         "offset": 38016,
         "shared": false
+      },
+      "clock_root": {
+        "index": 55,
+        "name": "sai2_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
       }
     },
     {
@@ -2512,6 +2747,11 @@
         "index": 83,
         "offset": 38080,
         "shared": false
+      },
+      "clock_root": {
+        "index": 56,
+        "name": "sai3_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
       }
     },
     {
@@ -2533,6 +2773,11 @@
         "index": 112,
         "offset": 39936,
         "shared": false
+      },
+      "clock_root": {
+        "index": 85,
+        "name": "spdif_root",
+        "sources": ["osc_24m", "audio_pll", "video_pll", "clk_ext1"]
       }
     },
     {
@@ -2722,6 +2967,11 @@
         "index": 44,
         "offset": 35584,
         "shared": false
+      },
+      "clock_root": {
+        "index": 6,
+        "name": "bus_aon_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2739,6 +2989,11 @@
         "index": 45,
         "offset": 35648,
         "shared": false
+      },
+      "clock_root": {
+        "index": 17,
+        "name": "tpm2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
       }
     },
     {
@@ -2756,6 +3011,11 @@
         "index": 46,
         "offset": 35712,
         "shared": false
+      },
+      "clock_root": {
+        "index": 5,
+        "name": "bus_wakeup_root",
+        "sources": ["osc_24m", "sys_pll_pfd0_div2", "sys_pll_pfd1_div2", "video_pll"]
       }
     },
     {
@@ -2773,6 +3033,11 @@
         "index": 47,
         "offset": 35776,
         "shared": false
+      },
+      "clock_root": {
+        "index": 19,
+        "name": "tpm4_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
       }
     },
     {
@@ -2790,6 +3055,11 @@
         "index": 48,
         "offset": 35840,
         "shared": false
+      },
+      "clock_root": {
+        "index": 20,
+        "name": "tpm5_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
       }
     },
     {
@@ -2807,6 +3077,11 @@
         "index": 49,
         "offset": 35904,
         "shared": false
+      },
+      "clock_root": {
+        "index": 21,
+        "name": "tpm6_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"]
       }
     },
     {
@@ -2901,6 +3176,11 @@
         "index": 78,
         "offset": 37760,
         "shared": false
+      },
+      "clock_root": {
+        "index": 51,
+        "name": "usdhc1_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
       }
     },
     {
@@ -2918,6 +3198,11 @@
         "index": 79,
         "offset": 37824,
         "shared": false
+      },
+      "clock_root": {
+        "index": 52,
+        "name": "usdhc2_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
       }
     },
     {
@@ -2935,6 +3220,11 @@
         "index": 80,
         "offset": 37888,
         "shared": false
+      },
+      "clock_root": {
+        "index": 53,
+        "name": "usdhc3_root",
+        "sources": ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"]
       }
     },
     {
@@ -3027,5 +3317,106 @@
         "shared": false
       }
     }
+  ],
+  "clock_nodes": [
+    "a55_alt_root",
+    "a55_mtr_bus_root",
+    "a55_periph_root",
+    "adc_root",
+    "arm_pll",
+    "audio_pll",
+    "audio_xcvr_root",
+    "bus_aon_root",
+    "bus_wakeup_root",
+    "cam_pix_root",
+    "can1_root",
+    "can2_root",
+    "ccm_cko1_root",
+    "ccm_cko2_root",
+    "ccm_cko3_root",
+    "ccm_cko4_root",
+    "clk_ext1",
+    "enet_ref_phy_root",
+    "enet_ref_root",
+    "enet_root",
+    "enet_timer1_root",
+    "enet_timer2_root",
+    "flexio1_root",
+    "flexio2_root",
+    "flexspi1_root",
+    "hsio_acscan_480m_root",
+    "hsio_acscan_80m_root",
+    "hsio_root",
+    "hsio_usb_test_60m_root",
+    "i3c1_root",
+    "i3c1_slow_root",
+    "i3c2_root",
+    "i3c2_slow_root",
+    "lpi2c1_root",
+    "lpi2c2_root",
+    "lpi2c3_root",
+    "lpi2c4_root",
+    "lpi2c5_root",
+    "lpi2c6_root",
+    "lpi2c7_root",
+    "lpi2c8_root",
+    "lpspi1_root",
+    "lpspi2_root",
+    "lpspi3_root",
+    "lpspi4_root",
+    "lpspi5_root",
+    "lpspi6_root",
+    "lpspi7_root",
+    "lpspi8_root",
+    "lptmr1_root",
+    "lptmr2_root",
+    "lpuart1_root",
+    "lpuart2_root",
+    "lpuart3_root",
+    "lpuart4_root",
+    "lpuart5_root",
+    "lpuart6_root",
+    "lpuart7_root",
+    "lpuart8_root",
+    "m33_root",
+    "m33_systick_root",
+    "media_apb_root",
+    "media_axi_root",
+    "media_disp_pix_root",
+    "media_ldb_root",
+    "mipi_phy_cfg_root",
+    "mipi_test_byte_root",
+    "ml_apb_root",
+    "ml_root",
+    "mqs1_root",
+    "mqs2_root",
+    "nic_axi_root",
+    "osc_24m",
+    "pal_came_scan_root",
+    "pdm_root",
+    "sai1_root",
+    "sai2_root",
+    "sai3_root",
+    "spdif_root",
+    "swo_trace_root",
+    "sys_pll",
+    "sys_pll_pfd0",
+    "sys_pll_pfd0_div2",
+    "sys_pll_pfd1",
+    "sys_pll_pfd1_div2",
+    "sys_pll_pfd2",
+    "sys_pll_pfd2_div2",
+    "tpm2_root",
+    "tpm4_root",
+    "tpm5_root",
+    "tpm6_root",
+    "tstmr1_root",
+    "tstmr2_root",
+    "usb_phy_root",
+    "usdhc1_root",
+    "usdhc2_root",
+    "usdhc3_root",
+    "video_pll",
+    "wakeup_axi_root"
   ]
 }

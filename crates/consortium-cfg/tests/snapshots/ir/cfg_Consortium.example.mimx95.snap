@@ -50,12 +50,21 @@ resources
   Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
 22: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 2147483648, length: 4096, reserved: true }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
+23: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+24: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
+25: Clock("lpi2c2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 48, root: "LPI2C2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.lpi2c2 Implied { by: Peripheral("LPI2C2") }
+26: Clock("lpspi2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 50, root: "LPSPI2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+  Core(Mcore(Cm7)) Rw peripheral.lpspi2 Implied { by: Peripheral("LPSPI2") }
+27: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+28: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "lpi2c2", instance: ResourceId(0), pins: [("scl", ResourceId(3)), ("sda", ResourceId(4))], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
-Driver(Driver { name: "lpspi2", instance: ResourceId(2), pins: [("sck", ResourceId(7)), ("sin", ResourceId(5)), ("sout", ResourceId(6))], hw: HwConfig { clock: None, frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None })
+Driver(Driver { name: "lpi2c2", instance: ResourceId(0), pins: [("scl", ResourceId(3)), ("sda", ResourceId(4))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(25)) })
+Driver(Driver { name: "lpspi2", instance: ResourceId(2), pins: [("sck", ResourceId(7)), ("sin", ResourceId(5)), ("sout", ResourceId(6))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(26)) })
 IpcChannel(IpcChannel { name: "lp", declaration: 0, memory: ResourceId(17), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(14), data: ResourceId(10), ack: None, message: "LowPowerData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(15), data: ResourceId(11), ack: None, message: "PowerControl" }], instance: Some(8), mtu: 128, codec: Postcard, cached: false })
 IpcChannel(IpcChannel { name: "sensor", declaration: 1, memory: ResourceId(18), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(12), data: ResourceId(8), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(13), data: ResourceId(9), ack: None, message: "MotionControl" }], instance: Some(7), mtu: 128, codec: Rkyv, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(16), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(22), ResourceId(19), ResourceId(21), ResourceId(20)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(1) }
+TimeDriver { core: Mcore(Cm7), timer: ResourceId(1), clock: Some(ResourceId(23)) }

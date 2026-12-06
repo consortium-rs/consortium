@@ -1,5 +1,5 @@
 error[CFG0107]: vendor.dse is unavailable on STM32MP2
-  ┌─ cfg0107/Consortium.toml:8:55
+  ┌─ cfg0107/Consortium.toml:7:55
   │
-8 │ PA1 = { owner = "cm33", mode = "output", vendor.dse = 4 }
+7 │ PA1 = { owner = "cm33", mode = "output", vendor.dse = 4 }
   │                                                       ^

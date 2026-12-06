@@ -1,5 +1,5 @@
 error[CFG0108]: GPIO consumers require owner = "ap"
-  ┌─ gpio_use_controller/Consortium.toml:8:25
+  ┌─ gpio_use_controller/Consortium.toml:7:25
   │
-8 │ PA1 = { owner = "cm33", use.key = { code = "KEY_ESC" } }
+7 │ PA1 = { owner = "cm33", use.key = { code = "KEY_ESC" } }
   │                         ^^^

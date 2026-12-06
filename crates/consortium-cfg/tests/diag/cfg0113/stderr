@@ -1,5 +1,5 @@
 error[CFG0113]: Linux suspend configuration is unavailable for manifest-managed pins
-   ┌─ cfg0113/Consortium.toml:10:7
-   │
-10 │ PA1 = { owner = "ap", use.key = { code = "KEY_ESC" } }
-   │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ┌─ cfg0113/Consortium.toml:9:7
+  │
+9 │ PA1 = { owner = "ap", use.key = { code = "KEY_ESC" } }
+  │       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

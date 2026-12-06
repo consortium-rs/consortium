@@ -1,0 +1,537 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+use std::{fs, path::Path};
+
+use consortium_cfg::{
+    compile_with_diagnostics,
+    config::OscillatorMode,
+    emit::clocks,
+    ir::{ClockSetting, Function, Origin, Owner, PlatformUser, Rate, Reason, ResourceKey},
+    pipeline::{Frozen, compile_for_linux},
+};
+
+fn compile(source: &str) -> Frozen {
+    compile_with_diagnostics(source, Path::new("Consortium.toml")).unwrap()
+}
+
+const STM: &str = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+"#;
+
+const MP25: &str = r#"
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.i2c1]
+owner = "cm33"
+clock = 64_000_000
+frequency = 100_000
+
+[peripheral.usart3]
+owner = "cm33"
+clock = { rate = 100_000_000, source = "pll7", check = false }
+
+[peripheral.uart5]
+owner = "cm33"
+clock = 100_000_000
+
+[peripheral.usart2]
+owner = "cm33"
+clock = { expect = 80_000_000, tolerance = 800_000 }
+
+[clock.hse]
+rate = 32_000_000
+mode = "crystal"
+
+[clock.pll7]
+source = "hse"
+frefdiv = 1
+fbdiv = 25
+postdiv1 = 1
+postdiv2 = 1
+
+[clock.pll4]
+expect = 800_000_000
+check = false
+"#;
+
+#[test]
+fn stores_requests_on_the_shared_root_and_expectations_without_claims() {
+    let frozen = compile(&format!("{STM}{MP25}"));
+    let ir = frozen.ir();
+    let id = |name: &str| ir.resource_id(&ResourceKey::Clock(name.into())).unwrap();
+    let hse = id("hse");
+    assert!(ir[hse].grants.is_empty());
+    assert_eq!(ir.clock(hse).unwrap().rate, Rate::Fixed(32_000_000));
+    assert!(matches!(
+        ir.clock(hse).unwrap().setting,
+        ClockSetting::Oscillator(Some(OscillatorMode::Crystal))
+    ));
+    let pll4 = id("pll4");
+    assert!(ir[pll4].grants.is_empty());
+    assert!(!ir.clock(pll4).unwrap().expectations[0].check);
+    assert_eq!(ir.clock(pll4).unwrap().rate, Rate::Unknown);
+    let pll7 = id("pll7");
+    assert_eq!(ir.clock(pll7).unwrap().parent, Some(hse));
+    let flexgen = id("ck_flexgen_09");
+    let clock = ir.clock(flexgen).unwrap();
+    assert_eq!(clock.rate, Rate::Stated(100_000_000));
+    assert_eq!(clock.parent, Some(pll7));
+    assert_eq!(clock.requests.len(), 2);
+    assert_eq!(
+        clock
+            .requests
+            .iter()
+            .filter(|request| request.check)
+            .count(),
+        1
+    );
+    let uart = ir.clock(id("ck_ker_usart2")).unwrap();
+    assert_eq!(
+        (uart.expectations[0].min, uart.expectations[0].max),
+        (79_200_000, 80_800_000)
+    );
+    let timer = id("ck_ker_tim2");
+    assert_eq!(
+        ir[timer].grants[0].owner,
+        Owner::Platform(PlatformUser::TimeDriver)
+    );
+    assert!(
+        ir.functions()
+            .iter()
+            .any(|f| matches!(f, Function::TimeDriver { clock: Some(clk), .. } if *clk == timer))
+    );
+    assert!(ir.verify());
+}
+
+#[test]
+fn imx_oscillator_is_fixed_and_has_no_owner() {
+    for chip in ["mimx9352avmxb", "mimx9596xvt", "mimx9529avzxn"] {
+        let input = STM.replace("stm32mp257fak3", chip);
+        let frozen = compile(&input);
+        let ir = frozen.ir();
+        let osc = ir
+            .resource_id(&ResourceKey::Clock("osc_24m".into()))
+            .unwrap();
+        assert!(ir[osc].grants.is_empty());
+        assert_eq!(ir.clock(osc).unwrap().rate, Rate::Fixed(24_000_000));
+
+        let invalid = format!("{input}\n[clock.OSC24M]\nrate = 25_000_000\n");
+        let error = compile_with_diagnostics(&invalid, Path::new("Consortium.toml"))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("takes only 24000000 Hz"), "{error}");
+    }
+}
+
+#[test]
+fn board_clock_matches_or_reports_both_oscillator_origins() {
+    let kernel = std::env::temp_dir().join(format!("consortium-m5-clocks-{}", std::process::id()));
+    let board = kernel.join("arch/arm64/boot/dts/st");
+    fs::create_dir_all(&board).unwrap();
+    fs::write(
+        board.join("clock-board.dts"),
+        r#"/dts-v1/;
+#include "clock-board.dtsi"
+"#,
+    )
+    .unwrap();
+    fs::write(
+        board.join("clock-board.dtsi"),
+        r#"/ {
+    clk_hse: hse {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <40000000>;
+        st,digbypass;
+    };
+    clk_msi: msi {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <16000000>;
+    };
+};
+"#,
+    )
+    .unwrap();
+    let input = format!(
+        "{STM}\n[dts]\nbase = \"clock-board\"\n\n[clock.hse]\nexpect = 39_900_000\ntolerance = 100_000\n"
+    );
+    let manifest = Path::new("Consortium.toml");
+    let frozen = compile_for_linux(&input, manifest, Some(&kernel)).unwrap();
+    let ir = frozen.ir();
+    let hse = ir.resource_id(&ResourceKey::Clock("hse".into())).unwrap();
+    assert!(ir[hse].grants.is_empty());
+    assert_eq!(ir.clock(hse).unwrap().rate, Rate::Board(40_000_000));
+    assert!(matches!(
+        ir.clock(hse).unwrap().setting,
+        ClockSetting::Oscillator(Some(OscillatorMode::DigitalBypass))
+    ));
+    let base = input.split("[clock.hse]").next().unwrap();
+    assert_eq!(accuracy(&frozen, "msi").0, Rate::Fixed(16_000_000));
+    let claimed = format!("{base}[clock.msi]\nfreqsel = 0");
+    let updated = compile_for_linux(&claimed, manifest, Some(&kernel)).unwrap();
+    assert_eq!(accuracy(&updated, "msi").0, Rate::Fixed(4_000_000));
+    let same = format!("{base}[clock.hse]\nrate = 40_000_000");
+    let frozen = compile_for_linux(&same, manifest, Some(&kernel)).unwrap();
+    let info = frozen.ir().clock(hse).unwrap();
+    assert_eq!(info.rate, Rate::Fixed(40_000_000));
+    assert!(matches!(
+        info.setting,
+        ClockSetting::Oscillator(Some(OscillatorMode::DigitalBypass))
+    ));
+    let different = format!("{base}[clock.hse]\nrate = 32_000_000\nmode = \"crystal\"");
+    let error = compile_for_linux(&different, manifest, Some(&kernel))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("CFG0809"), "{error}");
+    assert!(error.contains("clock-board.dtsi:2"), "{error}");
+    assert!(error.contains("BSP clock declaration"), "{error}");
+    let failure = input.replace("100_000", "99_999");
+    let error = compile_for_linux(&failure, manifest, Some(&kernel))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("CFG0807"), "{error}");
+    fs::remove_dir_all(kernel).unwrap();
+}
+
+#[test]
+fn clock_dumps_match_snapshots() {
+    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let imx95 = STM.replace("stm32mp257fak3", "mimx9596xvt");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/clocks");
+    let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|value| value == "1");
+    if update {
+        fs::create_dir_all(&dir).unwrap();
+    }
+    for (name, input) in [
+        ("stm32mp257", format!("{STM}{MP25}")),
+        (
+            "imx93",
+            format!(
+                "{imx93}\n[peripheral.lpi2c1]\nowner = \"cm33\"\nclock = {{ rate = 24_000_000, source = \"OSC24M\" }}\n"
+            ),
+        ),
+        (
+            "imx95",
+            format!(
+                "{imx95}\n[peripheral.lpi2c1]\nowner = \"cm7\"\nclock = {{ rate = 24_000_000, source = \"SYS_PLL1_PFD0_DIV2\" }}\n"
+            ),
+        ),
+    ] {
+        let frozen = compile(&input);
+        let actual = clocks::render(frozen.ir());
+        let path = dir.join(format!("{name}.snap"));
+        if update {
+            fs::write(path, actual).unwrap();
+        } else {
+            assert_eq!(fs::read_to_string(path).unwrap(), actual);
+        }
+    }
+}
+
+fn accuracy(frozen: &Frozen, name: &str) -> (Rate, consortium_cfg::ir::ClockAccuracy) {
+    let ir = frozen.ir();
+    let id = ir.resource_id(&ResourceKey::Clock(name.into())).unwrap();
+    let clock = ir.clock(id).unwrap();
+    (clock.rate, clock.accuracy)
+}
+
+#[test]
+fn stm32_internal_oscillator_ranges_and_msi_selection() {
+    use consortium_cfg::ir::ClockAccuracy::{Range, Unbounded};
+
+    for chip in ["stm32mp215fan3", "stm32mp235fai3", "stm32mp257fak3"] {
+        let source = STM.replace("stm32mp257fak3", chip);
+        let frozen = compile(&source);
+        assert_eq!(
+            accuracy(&frozen, "hsi"),
+            (
+                Rate::Fixed(64_000_000),
+                Range {
+                    min_hz: 63_680_000,
+                    max_hz: 64_320_000
+                }
+            )
+        );
+        assert_eq!(
+            accuracy(&frozen, "lsi"),
+            (
+                Rate::Fixed(32_000),
+                Range {
+                    min_hz: 28_800,
+                    max_hz: 33_600
+                }
+            )
+        );
+        let hsi = frozen
+            .ir()
+            .resource_id(&ResourceKey::Clock("hsi".into()))
+            .unwrap();
+        assert!(frozen.ir()[hsi].grants.is_empty());
+        let direct = format!("{source}\n[clock.hsi]\nrate = 64_000_000\n");
+        assert!(
+            compile_with_diagnostics(&direct, Path::new("Consortium.toml"))
+                .unwrap_err()
+                .to_string()
+                .contains("CFG0808")
+        );
+        let select = format!("{source}\n[clock.msi]\nfreqsel = 0\nowner = \"cm33\"\n");
+        if chip.starts_with("stm32mp21") {
+            assert_eq!(
+                accuracy(&frozen, "msi"),
+                (
+                    Rate::Fixed(16_000_000),
+                    Range {
+                        min_hz: 15_824_000,
+                        max_hz: 16_176_000
+                    }
+                )
+            );
+            assert!(
+                compile_with_diagnostics(&select, Path::new("Consortium.toml"))
+                    .unwrap_err()
+                    .to_string()
+                    .contains("CFG0808")
+            );
+        } else {
+            assert_eq!(accuracy(&frozen, "msi"), (Rate::Unknown, Unbounded));
+            let selected = compile(&select);
+            assert_eq!(
+                accuracy(&selected, "msi"),
+                (
+                    Rate::Fixed(4_000_000),
+                    Range {
+                        min_hz: 3_956_000,
+                        max_hz: 4_044_000
+                    }
+                )
+            );
+            let msi = selected
+                .ir()
+                .resource_id(&ResourceKey::Clock("msi".into()))
+                .unwrap();
+            assert_eq!(
+                selected.ir()[msi].grants[0].owner,
+                Owner::Core("cm33".parse().unwrap())
+            );
+        }
+    }
+}
+
+#[test]
+fn pll_scales_the_oscillator_bounds_and_lint_suggests_hertz() {
+    use consortium_cfg::{diag::Level, ir::ClockAccuracy::Range};
+
+    let pll = r#"
+[clock.pll4]
+source = "hsi"
+frefdiv = 2
+fbdiv = 25
+postdiv1 = 4
+postdiv2 = 1
+"#;
+    let frozen = compile(&format!("{STM}{pll}"));
+    assert_eq!(
+        accuracy(&frozen, "pll4"),
+        (
+            Rate::Derived(200_000_000),
+            Range {
+                min_hz: 199_000_000,
+                max_hz: 201_000_000
+            }
+        )
+    );
+    let expected = |rate, tolerance, level: &str| {
+        format!(
+            "{STM}\n[lints]\nimprecise_clock = \"{level}\"\n[clock.hsi]\nexpect = {rate}\ntolerance = {tolerance}\n"
+        )
+    };
+    let frozen = compile(&expected(64_000_000, 300_000, "warn"));
+    let warning = frozen
+        .diagnostics()
+        .iter()
+        .find(|diag| diag.code.as_str() == "CFG0810")
+        .unwrap();
+    assert_eq!(warning.level, Level::Warning);
+    assert!(
+        warning
+            .help
+            .as_ref()
+            .unwrap()
+            .contains("tolerance = 320000")
+    );
+    for covered in [
+        expected(64_000_000, 320_000, "warn"),
+        expected(64_000_000, 0, "allow"),
+    ] {
+        assert!(
+            compile(&covered)
+                .diagnostics()
+                .iter()
+                .all(|diag| diag.code.as_str() != "CFG0810")
+        );
+    }
+    let err = |source: String| {
+        compile_with_diagnostics(&source, Path::new("Consortium.toml"))
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(err(expected(64_000_000, 0, "deny")).starts_with("error[CFG0810]"));
+    assert!(err(expected(60_000_000, 0, "allow")).starts_with("error[CFG0807]"));
+}
+
+#[test]
+fn imx_rtc_crystal_and_fro_qualification_points() {
+    use consortium_cfg::ir::ClockAccuracy::{Range, Unbounded, Unspecified};
+
+    let kernel = std::env::temp_dir().join(format!("consortium-fro-{}", std::process::id()));
+    let vendor = kernel.join("arch/arm64/boot/dts/freescale");
+    fs::create_dir_all(&vendor).unwrap();
+    for (chip, hz, bounds) in [
+        (
+            "mimx9596xvt",
+            400_000_000,
+            Range {
+                min_hz: 384_000_000,
+                max_hz: 416_000_000,
+            },
+        ),
+        (
+            "mimx9529avzxn",
+            256_000_000,
+            Range {
+                min_hz: 240_640_000,
+                max_hz: 271_360_000,
+            },
+        ),
+        ("mimx9596xvt", 256_000_000, Unbounded),
+        ("mimx9529avzxn", 400_000_000, Unbounded),
+    ] {
+        fs::write(vendor.join("fro-test.dts"), format!(r#"/dts-v1/;
+            / {{
+                clk_fro: oscillator-fro {{ compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <{hz}>; }};
+            }};
+        "#)).unwrap();
+        let input = STM.replace("stm32mp257fak3", chip);
+        let source = format!(
+            r#"{input}
+[dts]
+base = "fro-test"
+
+[clock.OSC32K]
+rate = 32_768
+
+[clock.FRO]
+expect = {hz}
+tolerance = 20_000_000
+"#
+        );
+        let manifest = Path::new("Consortium.toml");
+        let frozen = compile_for_linux(&source, manifest, Some(&kernel)).unwrap();
+        assert_eq!(
+            accuracy(&frozen, "osc_32k"),
+            (Rate::Fixed(32_768), Unspecified)
+        );
+        assert_eq!(accuracy(&frozen, "fro"), (Rate::Board(hz), bounds));
+        let warning = frozen
+            .diagnostics()
+            .iter()
+            .find(|diag| diag.code.as_str() == "CFG0810");
+        assert_eq!(warning.is_some(), bounds == Unbounded);
+        let deeper = format!(
+            "{source}\n[peripheral.lpi2c1]\nowner = \"cm7\"\nclock = {{ rate = 100_000_000, source = \"FRO\" }}\n[clock.lpi2c1]\nexpect = 100_000_000\n"
+        );
+        let frozen = compile_for_linux(&deeper, manifest, Some(&kernel)).unwrap();
+        assert!(
+            frozen
+                .diagnostics()
+                .iter()
+                .any(|diag| diag.code.as_str() == "CFG0810")
+        );
+    }
+    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let unsupported = format!("{imx93}\n[clock.fro]\nexpect = 400_000_000");
+    assert!(
+        compile_with_diagnostics(&unsupported, Path::new("Consortium.toml"))
+            .unwrap_err()
+            .to_string()
+            .contains("CFG0802")
+    );
+    fs::remove_dir_all(kernel).unwrap();
+}
+
+#[test]
+fn clock_gate_claims_keep_their_peripheral_and_platform_origins() {
+    for (chip, parent) in [
+        ("stm32mp215fan3", "ck_flexgen_13"),
+        ("stm32mp235fai3", "ck_flexgen_12"),
+        ("stm32mp257fak3", "ck_flexgen_12"),
+    ] {
+        let source = STM.replace("stm32mp257fak3", chip);
+        let frozen = compile(&format!("{source}\n[peripheral.i2c1]\nowner = \"ap\"\n"));
+        let ir = frozen.ir();
+        let gate = ir
+            .resource_id(&ResourceKey::Clock("ck_ker_i2c1".into()))
+            .unwrap();
+        let root = ir.clock(gate).unwrap().parent.unwrap();
+        assert_eq!(ir[root].key, ResourceKey::Clock(parent.into()));
+        let origin = &ir[gate].grants[0].origin;
+        assert_eq!(origin.path.to_string(), "peripheral.i2c1");
+        assert_eq!(
+            origin.reason,
+            Reason::Implied {
+                by: ResourceKey::Peripheral("I2C1".into())
+            }
+        );
+        assert!(ir[root].grants.is_empty());
+    }
+
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        let source = STM.replace("stm32mp257fak3", chip);
+        let frozen = compile(&format!(
+            "{source}\n[endpoints]\ncm7 = \"./mcu\"\n[peripheral.lpspi6]\nowner = \"cm7\"\n"
+        ));
+        let ir = frozen.ir();
+        let timer = ir
+            .functions()
+            .iter()
+            .find_map(|f| match f {
+                Function::TimeDriver { clock, .. } => *clock,
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(ir[timer].key, ResourceKey::Clock("busaon".into()));
+        let grant = &ir[timer].grants[0];
+        assert_eq!(grant.owner, Owner::Platform(PlatformUser::TimeDriver));
+        assert!(
+            matches!(&grant.origin, Origin { path, reason: Reason::Generated { by: PlatformUser::TimeDriver } } if path.to_string() == "profile.time_driver")
+        );
+        let spi = ir
+            .resource_id(&ResourceKey::Clock("lpspi6".into()))
+            .unwrap();
+        assert_eq!(
+            ir[spi].grants[0].origin.reason,
+            Reason::Implied {
+                by: ResourceKey::Peripheral("LPSPI6".into())
+            }
+        );
+    }
+}

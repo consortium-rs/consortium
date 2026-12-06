@@ -20,12 +20,12 @@ use std::{collections::BTreeMap, fmt, ops};
 
 use consortium_cfg_common::{
     config::{
-        BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, PadConfig, Party, Polarity,
-        TimerFunction, VisibleCore, codec::Codec, dbg::DbgMode,
+        BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, OscillatorMode, PadConfig, Party,
+        Polarity, TimerFunction, VisibleCore, codec::Codec, dbg::DbgMode,
     },
     database::HardwareDoorbellPeripheral,
 };
-use consortium_data::signal::Mux;
+use consortium_data::{chipmap::ClockGate, signal::Mux};
 
 use crate::{
     analysis::memory_layout::RemoteprocMemoryLayout, source::ManifestPath, target::Target,
@@ -52,6 +52,7 @@ pub enum ResourceKey {
     GpioPin(String),
     GpioPort(String),
     ExtiLine(u8),
+    Clock(String),
 }
 
 impl fmt::Display for ResourceKey {
@@ -66,6 +67,7 @@ impl fmt::Display for ResourceKey {
             Self::GpioPin(pad) => write!(f, "GPIO pin {pad}"),
             Self::GpioPort(port) => write!(f, "GPIO port {port}"),
             Self::ExtiLine(line) => write!(f, "EXTI line {line}"),
+            Self::Clock(node) => write!(f, "clock {node}"),
         }
     }
 }
@@ -74,6 +76,7 @@ impl fmt::Display for ResourceKey {
 pub enum PlatformUser {
     TimeDriver,
     ScmiAgent,
+    ClockTree,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +126,7 @@ pub enum ResourceInfo {
     Unknown,
     Error,
     Intrinsic,
+    Clock(Box<ClockInfo>),
     Peripheral {
         singleton: String,
     },
@@ -144,6 +148,98 @@ pub enum ResourceInfo {
         length: u64,
         reserved: bool,
     },
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ClockInfo {
+    pub parent: Option<ResourceId>,
+    pub gate: Option<ClockGate>,
+    pub setting: ClockSetting,
+    pub rate: Rate,
+    pub accuracy: ClockAccuracy,
+    pub board_origin: Option<ClockBoardOrigin>,
+    pub expectations: Vec<ClockExpectation>,
+    pub requests: Vec<ClockRequest>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub enum ClockSetting {
+    #[default]
+    Board,
+    Oscillator(Option<OscillatorMode>),
+    InternalOscillator {
+        freqsel: Option<u8>,
+    },
+    Stm32Pll {
+        frefdiv: u8,
+        fbdiv: u16,
+        frac: u32,
+        postdiv1: u8,
+        postdiv2: u8,
+    },
+    ImxPll {
+        mfi: u16,
+        mfn: i32,
+        mfd: u32,
+        rdiv: u8,
+        odiv: u8,
+    },
+}
+
+/// Bounds of a clock derived from an internal oscillator.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ClockAccuracy {
+    /// No internal-oscillator accuracy applies.
+    #[default]
+    Unspecified,
+    Range {
+        min_hz: u32,
+        max_hz: u32,
+    },
+    /// An internal source exists but the current trim or clock setting has no verified bound.
+    Unbounded,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Rate {
+    Fixed(u32),
+    Derived(u32),
+    Board(u32),
+    Stated(u32),
+    #[default]
+    Unknown,
+}
+
+impl Rate {
+    pub fn hertz(self) -> Option<u32> {
+        match self {
+            Self::Fixed(hz) | Self::Derived(hz) | Self::Board(hz) | Self::Stated(hz) => Some(hz),
+            Self::Unknown => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ClockBoardOrigin {
+    pub file: std::path::PathBuf,
+    pub line: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClockExpectation {
+    pub rate: u32,
+    pub min: u32,
+    pub max: u32,
+    pub check: bool,
+    pub origin: ManifestPath,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClockRequest {
+    pub rate: u32,
+    pub source: Option<ResourceId>,
+    pub check: bool,
+    pub origin: ManifestPath,
 }
 
 #[derive(Debug, Clone)]
@@ -184,11 +280,11 @@ pub struct Driver {
     pub devices: Vec<AttachedDevice>,
     /// Native i.MX PCS held unrouted while using a GPIO chip select.
     pub gpio_cs_pcs: Option<u8>,
+    pub clock: Option<ResourceId>,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct HwConfig {
-    pub clock: Option<u32>,
     pub frequency: Option<u32>,
     pub i2c_frequency: Option<u32>,
     pub scl_rising_time_ns: Option<u32>,
@@ -265,6 +361,7 @@ pub enum Function {
     TimeDriver {
         core: VisibleCore,
         timer: ResourceId,
+        clock: Option<ResourceId>,
     },
 }
 
@@ -284,6 +381,7 @@ impl Function {
         match self {
             Self::Driver(driver) => {
                 driver.instance = map(driver.instance);
+                driver.clock = driver.clock.map(&map);
                 for (_, id) in &mut driver.pins {
                     *id = map(*id);
                 }
@@ -315,7 +413,10 @@ impl Function {
                     *id = map(*id);
                 }
             }
-            Self::TimeDriver { timer, .. } => *timer = map(*timer),
+            Self::TimeDriver { timer, clock, .. } => {
+                *timer = map(*timer);
+                *clock = clock.map(&map);
+            }
         }
     }
 }
@@ -327,7 +428,6 @@ pub struct SystemIr {
     pub(crate) index: BTreeMap<ResourceKey, ResourceId>,
     pub(crate) functions: Vec<Function>,
     pub(crate) debug_mode: DbgMode,
-    pub(crate) time_driver: bool,
     // M1 keeps the existing linker/ELF model. M2 will move it into MemoryLayout.
     pub(crate) remoteproc: std::collections::HashMap<VisibleCore, RemoteprocMemoryLayout>,
 }
@@ -347,6 +447,13 @@ impl SystemIr {
     }
     pub fn resource(&self, id: ResourceId) -> Option<&Resource> {
         self.resources.get(id.0)
+    }
+
+    pub fn clock(&self, id: ResourceId) -> Option<&ClockInfo> {
+        match &self.resource(id)?.info {
+            ResourceInfo::Clock(info) => Some(info),
+            _ => None,
+        }
     }
 
     pub(crate) fn memory(&self, id: ResourceId) -> MemoryRegion {
@@ -388,7 +495,6 @@ impl IrBuilder {
             index: BTreeMap::new(),
             functions: Vec::new(),
             debug_mode: DbgMode::default(),
-            time_driver: false,
             remoteproc: Default::default(),
         })
     }
@@ -399,15 +505,7 @@ impl IrBuilder {
         info: ResourceInfo,
         grant: Grant,
     ) -> ResourceId {
-        let id = *self.0.index.entry(key.clone()).or_insert_with(|| {
-            let id = ResourceId(self.0.resources.len());
-            self.0.resources.push(Resource {
-                key,
-                info,
-                grants: Vec::new(),
-            });
-            id
-        });
+        let id = self.intern(key, info);
         let grants = &mut self.0.resources[id.0].grants;
         if !grants
             .iter()
@@ -416,5 +514,17 @@ impl IrBuilder {
             grants.push(grant);
         }
         id
+    }
+
+    pub(crate) fn intern(&mut self, key: ResourceKey, info: ResourceInfo) -> ResourceId {
+        *self.0.index.entry(key.clone()).or_insert_with(|| {
+            let id = ResourceId(self.0.resources.len());
+            self.0.resources.push(Resource {
+                key,
+                info,
+                grants: Vec::new(),
+            });
+            id
+        })
     }
 }

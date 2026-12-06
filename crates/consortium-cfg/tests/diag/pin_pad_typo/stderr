@@ -1,5 +1,5 @@
 error[CFG0001]: data did not match any variant of untagged enum Pin
-  ┌─ pin_pad_typo/Consortium.toml:9:11
+  ┌─ pin_pad_typo/Consortium.toml:8:11
   │
-9 │ pin.sck = { pad = "PD11", speedo = "high" }
+8 │ pin.sck = { pad = "PD11", speedo = "high" }
   │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

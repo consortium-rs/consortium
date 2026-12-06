@@ -51,11 +51,14 @@ the Linux/A-core as primary and the firmware core as secondary.
 | `devkit`        | no       | Full board DTS stem in the `--linux` checkout; falls back to the generic SoC tree          |
 | `sysroot`       | no       | Linux target sysroot; overrides SDK environment variables                                  |
 | `kernel_recipe` | no       | Yocto kernel recipe name used to generate a `.bbappend`                                    |
-| `time_driver`   | no       | Generate the firmware Embassy time driver; defaults to `true`                              |
+| `time_driver`   | no       | Timer instance for the firmware Embassy time driver                                        |
 | `workspace`     | no       | `nested` (default): each endpoint has its own `target/`; `unified`: one Cargo workspace    |
 
-The generated time driver uses the reference timer for the family: TIM2 on STM32MP2 or
-LPIT1 on i.MX9. Set `time_driver = false` when firmware owns another time base.
+Omit `time_driver` to use the family default (TIM2 on STM32MP2 or LPIT1 on i.MX9).
+The current implementation also accepts the default by name, such as
+`time_driver = "tim2"`. Other timers require clock-derived rates. A controller
+core with no supported timer emits a note and skips time-driver setup. `true` and `false`
+are rejected: every controller core with a supported timer gets a time driver.
 
 With `workspace = "unified"`, every endpoint crate is a member of one Cargo workspace
 rooted beside `Consortium.toml`, which must then hold a root `Cargo.toml` with a
@@ -160,6 +163,25 @@ Bus devices belong under `[peripheral.<bus>.device.<name>]`. An SPI device uses
 have one device with optional `baud` and `max_baud`. Linux devices can specify
 `compatible`. Timers can declare `function`, and ADCs and DACs can name indices
 with `channel.<name> = <index>`.
+
+### Clock requests and board inputs
+
+`clock = 64_000_000` requests a 64 MHz peripheral clock. Use the table form
+`clock = { rate = 64_000_000, source = "pll7" }` to constrain its source, or
+`clock = { expect = 64_000_000, tolerance = 640_000 }` to record an expectation.
+`frequency` still sets the driver's bus rate. Rate, frequency, and tolerance
+use integer hertz.
+
+Declare an external STM32MP2 oscillator under `[clock.hse]` or `[clock.lse]`.
+For example, `rate = 32_000_000` and `mode = "crystal"` describe an HSE crystal.
+A declaration must agree with the selected BSP. The i.MX `OSC24M` input defaults
+to 24 MHz. Use `[clock.msi]` with `freqsel = 0` (4 MHz) or `freqsel = 1`
+(16 MHz) to claim MSI on STM32MP23 or STM32MP25. STM32MP21 uses 16 MHz MSI.
+
+Use `csti check --emit clocks` to inspect rates and accuracy ranges. A known
+range outside the expected range is an error when they do not overlap. Partial
+overlap or an unbounded internal clock raises `[lints].imprecise_clock`, which
+defaults to `warn` and accepts `allow` or `deny`.
 
 ### `[gpio]`
 

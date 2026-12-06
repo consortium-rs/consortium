@@ -2,13 +2,15 @@
 """Test and validate all generated register YAML, chip JSON, and signal JSON files."""
 
 import json
+import os
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 import yaml
-from annotate_chips import IRQ_TABLES, attribute, family_of
+from annotate_chips import IRQ_TABLES, annotate_clocks, attribute, clock_topology, family_of
+from clock_topology import CATALOG, extract
 from gen_blocks import BLOCKS
 from gen_interrupts import usable_irqs
 from gen_peripherals import TARGETS
@@ -918,6 +920,35 @@ def test_pin_impls():
     return passed, failed
 
 
+def test_clock_topology():
+    catalog = json.loads(CATALOG.read_text())
+    linux = os.environ.get("CONSORTIUM_TEST_KERNEL")
+    if linux:
+        expected = extract(Path(linux), REPO / "data/clock/mimx93/fsl_clock.h")
+        if catalog != expected:
+            print("Clock topology differs from Linux/MCUX; regenerate with clock_topology.py")
+            return 0, 1
+    passed = failed = 0
+    for path in sorted((OUTPUT_DIR / "chip").glob("*.json")):
+        chip = json.loads(path.read_text())
+        nodes = chip.get("clock_nodes", [])
+        roots = [entry.get("clock_root") for entry in chip["peripherals"]]
+        gates = [entry.get("clock") for entry in chip["peripherals"]]
+        if path.stem.startswith(("mimx95_", "mimx952_")):
+            annotate_clocks(chip, path.stem)
+        clock_topology(chip, path.stem, catalog)
+        if (
+            nodes != chip.get("clock_nodes", [])
+            or roots != [entry.get("clock_root") for entry in chip["peripherals"]]
+            or gates != [entry.get("clock") for entry in chip["peripherals"]]
+        ):
+            print(f"{path.stem}: clock annotations differ from topology")
+            failed += 1
+        else:
+            passed += 1
+    return passed, failed
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -931,6 +962,7 @@ def main():
     pin_passed, pin_failed = test_pin_impls()
     line_passed, line_failed = test_interrupt_lines()
     die_passed, die_failed = test_per_die_modules()
+    clock_passed, clock_failed = test_clock_topology()
 
     total_passed = (
         yaml_passed
@@ -940,6 +972,7 @@ def main():
         + pin_passed
         + line_passed
         + die_passed
+        + clock_passed
     )
     total_failed = (
         yaml_failed
@@ -949,6 +982,7 @@ def main():
         + pin_failed
         + line_failed
         + die_failed
+        + clock_failed
     )
 
     print("\n" + "=" * 70)
@@ -961,6 +995,7 @@ def main():
     print(f"Pin impls:     {pin_passed} passed, {pin_failed} failed")
     print(f"Interrupts:    {line_passed} passed, {line_failed} failed")
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
+    print(f"Clock topology: {clock_passed} passed, {clock_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 
     if total_failed == 0:

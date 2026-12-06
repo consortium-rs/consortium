@@ -118,7 +118,7 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
                 });
                 for pad in pads {
                     claims.entry(pad).or_insert_with(|| {
-                        let (file, line) = base.pin_group_location(label);
+                        let (file, line) = base.definition_location(label);
                         (file, line, consumer_path.to_owned())
                     });
                 }

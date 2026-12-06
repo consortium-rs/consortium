@@ -1,7 +1,7 @@
 error[CFG0701]: multiple claims on EXTI line 1
-  ┌─ gpio_exti_conflict/Consortium.toml:9:23
+  ┌─ gpio_exti_conflict/Consortium.toml:8:23
   │
-8 │ PA1 = { owner = "cm33", mode = "input", interrupt = "rising" }
+7 │ PA1 = { owner = "cm33", mode = "input", interrupt = "rising" }
   │                                                     -------- also declared here
-9 │ PB1 = { owner = "ap", use.key = { code = "KEY_ESC" } }
+8 │ PB1 = { owner = "ap", use.key = { code = "KEY_ESC" } }
   │                       ^^^

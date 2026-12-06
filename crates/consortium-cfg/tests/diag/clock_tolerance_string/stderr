@@ -1,0 +1,5 @@
+error[CFG0001]: invalid type: string "1%", expected u32
+  ┌─ clock_tolerance_string/Consortium.toml:8:13
+  │
+8 │ tolerance = "1%"
+  │             ^^^^

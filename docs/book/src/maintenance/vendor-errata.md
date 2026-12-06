@@ -1,0 +1,152 @@
+# Vendor Errata
+
+Every hardware project collects these. Here are ours.
+
+This page records each place where a vendor document, header, SDK or BSP recipe is
+wrong, ambiguous or inconsistent, what Consortium uses instead, and where that decision lives. Each
+entry names the revision it was found in, because vendors fix their material: check
+whether a newer revision still has the problem before relying on the workaround.
+
+Where a fix is a patch, the patch header says the same thing in brief. This page
+collects the reasons in one place.
+
+| Entry                                                                                       | Vendor | Kind       | Reported       |
+| ------------------------------------------------------------------------------------------- | ------ | ---------- | -------------- |
+| [CMSIS comment openers and masks](#stm32mp2-cmsis-comment-openers-and-masks)                | ST     | header     | fixed upstream |
+| [RTC and TAMP `HWCFGR` fields](#stm32mp2-rtc-and-tamp-hwcfgr-fields)                        | ST     | header     | no             |
+| [MP21 LPTIM2 HPDMA requests](#stm32mp21-lptim2-hpdma-requests)                              | ST     | header     | open           |
+| [MP21 MSI frequency](#stm32mp21-msi-frequency)                                              | ST     | datasheet  | no             |
+| [eDMA5 GPIO5 requests](#imx-95952-edma5-gpio5-requests)                                     | NXP    | header     | open           |
+| [FRO accuracy](#imx-95952-fro-accuracy)                                                     | NXP    | datasheet  | no             |
+| [`imx-gpu-sdk` recipe](#imx-gpu-sdk-recipe)                                                 | NXP    | BSP recipe | no             |
+| [Family and core names across repositories](#family-and-core-names-across-nxp-repositories) | NXP    | naming     | no             |
+
+## ST
+
+### STM32MP2 CMSIS comment openers and masks
+
+- **Found in:** STM32CubeMP2 before v1.3.1, every STM32MP2 CMSIS device header.
+- **What it says:** inline comments open with `*!<` instead of `/*!<`, so the text after
+  a macro is parsed as an expression. In the STM32MP21 headers, some `_Msk` macros lack
+  their opening parenthesis:
+  `#define USB_OTG_GCCFG_FSVMINUS_Msk 0x1UL << USB_OTG_GCCFG_FSVMINUS_Pos)`.
+- **Status:** reported in
+  [STM32CubeMP2#6](https://github.com/STMicroelectronics/STM32CubeMP2/pull/6). ST fixed
+  it in its own release commit, v1.3.1 (`2f7258a`), and closed the pull request. The
+  pinned v1.4.0 is clean, so no patch is carried.
+
+### STM32MP2 RTC and TAMP `HWCFGR` fields
+
+- **Found in:** STM32CubeMP2 v1.3.2, still in v1.4.0, every CM33 and CM0+ device header.
+- **What it says:** `RTC_HWCFGR_RIF` sits at bit 24, on top of `TRUST_ZONE`, while its
+  own mask comment says `0xF0000000`. `TAMP_HWCFGR1_INT_TAMPER` takes `ACTIVE_TAMPER`'s
+  position and mask, while its mask comment says `0xFFFF0000`.
+- **What we use:** bits 31:28 and 31:16, as the mask comments say (and as STM32U5 lays
+  out `TAMP_HWCFGR1`). Without the fix, `chiptool check` rejects the overlapping
+  fields.
+- **Where:** `scripts/pac/patches/STM32CubeMP2/0001-rtc-tamp-hwcfgr-fields.diff`.
+- **Status:** not reported.
+
+### STM32MP21 LPTIM2 HPDMA requests
+
+- **Found in:** STM32CubeMP2 v1.4.0, `stm32mp2xx_hal_dma.h`, the STM32MP21 branch.
+  `stm32mp2xx_ll_dma.h` carries the same duplicate.
+- **What it says:** `HPDMA_REQUEST_LPTIM2_IC1` and `HPDMA_REQUEST_LPTIM2_IC2` are both
+  `115U`, and `114U` is unused.
+- **What we use:** `LPTIM2_IC1 = 114`, from the numbering: LPTIM1 directly above is
+  111/112/113 and `LPTIM2_UE` is 116. Not yet checked against RM0506's request table.
+- **Where:** `scripts/pac/patches/STM32CubeMP2/0002-mp21-hpdma-lptim2-ic1-request.diff`.
+- **Status:** open as
+  [STM32CubeMP2#9](https://github.com/STMicroelectronics/STM32CubeMP2/issues/9), no
+  reply since 2026-11-05.
+
+### STM32MP21 MSI frequency
+
+- **Found in:** DS14556 Rev 1 (STM32MP21).
+- **What it says:** the overview (p. 19) lists MSI at about 16 MHz only. The electrical
+  table (pp. 112–113) also lists `FREQSEL = 0` at 4 MHz, with the same rows and values
+  as the MP25 (DS14284 Rev 5 pp. 142–143) and MP23 (DS14634 Rev 3 pp. 118–119)
+  datasheets.
+- **What we use:** 16 MHz only. The 4 MHz row looks copied from the MP25 datasheet.
+- **Where:** the chip data leaves the row out; see
+  [Clocks](dev/cfg/pipeline.md#oscillators).
+- **Status:** not reported.
+
+## NXP
+
+### i.MX 95/952 eDMA5 GPIO5 requests
+
+- **Found in:** mcux-devices-imx `d0112c6`, `fsl_edma_soc.h` for MIMX9596 and MIMX9529.
+  MIMX9375 has the same rows; Consortium does not support it.
+- **What it says:** `Dma5RequestMuxGPIO5Request0`/`Request1` are `53U`/`54U`, the
+  numbers of `FlexSPI1Tx`/`FlexSPI1Rx` directly above, and 55/56 are unused.
+- **What we use:** 55/56. imx-sm's `MIMX95_COMMON.h` independently has
+  `FlexSPI1Tx = 53` (it omits GPIO5). Not yet checked against the i.MX 95 reference
+  manual. The i.MX 952 reference manual is unpublished.
+- **Where:** `scripts/pac/patches/mcux-devices-imx/0002-imx95-edma5-gpio5-requests.diff`
+  and `0003-imx952-edma5-gpio5-requests.diff`.
+- **Status:** open as
+  [mcux-devices-imx#5](https://github.com/nxp-mcuxpresso/mcux-devices-imx/issues/5), no
+  reply since 2026-11-05.
+
+### i.MX 95/952 FRO accuracy
+
+- **Found in:** IMX95IEC Rev. 8 p. 30, IMX952IEC Rev. 4 p. 24.
+- **What it says:** i.MX 95 gives ±4.0% maximum at F<sub>CLK</sub> = 400 MHz, with a
+  footnote that accuracy at lower frequencies may be worse. i.MX 952 gives ±6.0% at
+  F<sub>CLK</sub> ≈ 256 MHz. Both are open loop. Neither bounds the accuracy at any
+  other trimmed rate, and the two figures are stated at different frequencies, so they
+  cannot be compared.
+- **What we use:** each figure at its stated frequency only. At any other trimmed rate
+  the range is unknown, and an `expect` below the FRO is the `imprecise_clock` lint.
+- **Where:** [Clocks](dev/cfg/pipeline.md#oscillators).
+- **Status:** not reported.
+
+### `imx-gpu-sdk` recipe
+
+- **Found in:** NXP's `imx-gpu-sdk` recipe (`fsl-sdk-release` layer), on an i.MX 95
+  Yocto rebuild, before any Consortium change.
+- **What it says:** `do_compile` sources `prepare.sh`, which uses bash's `[[`, from the
+  task's `/bin/sh`, so it fails where `/bin/sh` is not bash. The SDK's Python build
+  scripts use `ast.Num`, `ast.Str`, `ast.Bytes`, `ast.NameConstant` and `ast.Ellipsis`,
+  which Python 3.14 removed.
+- **What we use:** `do_compile` runs the same `FslBuild.py` invocation under
+  `bash -c` with `set -e`. `do_configure:prepend` rewrites the removed names to
+  `ast.Constant`.
+- **Where:** meta-consortium,
+  `meta-consortium-imx9/dynamic-layers/fsl-sdk-release/recipes-graphics/imx-gpu-sdk/imx-gpu-sdk_%.bbappend`.
+- **Status:** not reported. The `[[` failure appeared with the stock recipe on a host
+  whose `/bin/sh` is not bash; the `ast` failure appears wherever the build runs
+  Python 3.14 or later.
+
+### Family and core names across NXP repositories
+
+- **Found in:** imx-sm and mcux-devices-imx `d0112c6`, which NXP publishes from
+  different GitHub organizations.
+- **What they say:** each repository is consistent within itself, and the two disagree
+  with each other.
+  - **Family names.** imx-sm's `devices/` has `MIMX9`, `MIMX937`, `MIMX94`, `MIMX95`
+    and `MIMX952`, and its board configurations are `mx94evk`, `mx95frdm` and so on.
+    mcux-devices-imx calls the i.MX 94 die `i.MX943`. Only 937, 95 and 952 match.
+  - **Core names.** mcux-devices-imx ships `ca55`, `cm33_core0`, `cm33_core1`,
+    `cm7_core0` and `cm7_core1` headers for `MIMX94398`, but only `cm33` for i.MX 93
+    and only `cm7` for i.MX 95. The i.MX 95 M33 runs the System Manager, so its
+    peripherals are described in imx-sm instead.
+  - **A-core headers.** The A-core is usually left out of mcux-devices-imx, but
+    `MIMX9352` ships `MIMX9352_ca55*.h` beside its `cm33` headers while the other
+    i.MX 93 parts ship `cm33` only.
+- **What we use:** vendor names stop at the parser boundary. Each script names the
+  vendor directory and header it reads in an explicit table, and nothing is inferred
+  from which files a repository happens to ship: `FAMILY_REPRESENTATIVES` in
+  `parse_nxp.py` (`imx95_cm7` → `MIMX9596_cm7`), the DMA source table in
+  `parse_signals_nxp.py` (`mimx95` → `i.MX95/MIMX9596`), and `prepare.sh`, which stages
+  imx-sm's `devices/MIMX95` and `devices/MIMX952` clock headers under Consortium's
+  `mimx95` and `mimx952`. A family or core missing from a table fails the run. The
+  manifest's `owner` keeps Consortium's own core names, whichever repository a core's
+  headers come from, and an `_ca55` header is not taken as a reason to give the AP a
+  chip map.
+- **Where:** `scripts/pac/parse_nxp.py`, `scripts/pac/parse_signals_nxp.py`,
+  `scripts/pac/prepare.sh`. i.MX 943 is not supported yet; adding it means one alias
+  (`mimx943` → mcux-devices-imx `i.MX943`, imx-sm `MIMX94`) and Consortium names for
+  its numbered cores.
+- **Status:** not reported. Neither repository is wrong on its own terms.

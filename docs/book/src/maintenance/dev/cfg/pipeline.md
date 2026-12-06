@@ -1,7 +1,9 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** M0–M4 implemented; M5 (clocks) designed. M3 emits Linux DTS fragments and wrappers.
+**Status:** M0–M5 implemented (2026-12-06). M3 emits Linux DTS fragments and wrappers.
+M5 is stage B's clock and time-driver work; see the [clock](#stages) and
+[time-driver](#time-driver) stages.
 Vendor BSP and board boot verification remain open. Decided on 2026-12-05: a single IR
 (resources and functions, owners only on grants); four phase types, `Parsed`,
 `Resolved`, `Legalized` and `Frozen`; spans as manifest paths plus a `SourceMap`; stable
@@ -272,19 +274,19 @@ that core by an analysis, not stored.
 
 One resolver per manifest section, each turning its section into claims and functions:
 
-| Resolver     | Reads                                 | Produces                                                           |
-| ------------ | ------------------------------------- | ------------------------------------------------------------------ |
-| `memory`     | regions, `[dbg.*]`                    | `Memory` resources, checked against the memory database            |
-| `ipc`        | `[[ipc.channel]]`                     | `DoorbellChannel`/`DoorbellWindow` + `Memory` claims, `IpcChannel` |
-| `dbg`        | `[dbg.*]`                             | `DebugRing`                                                        |
-| `peripheral` | `[peripheral.*]`                      | `Peripheral`/`DmaChannel` claims, `Driver` with its `HwConfig`     |
-| `pin`        | `pin.<signal>` (both forms)           | `Pad` claims with the mux row and pad config                       |
-| `gpio`       | `[gpio]`, chip selects, GPIO doorbell | `GpioPin` (+ `ExtiLine`) claims, `Gpio`                            |
-| `device`     | `device.<name>`                       | `BusDevice` entries, chip-select `GpioPin` claims                  |
-| `remoteproc` | `[remoteproc.*]`                      | `Remoteproc`, its regions                                          |
-| `time`       | `[profile] time_driver`               | `TimeDriver`, the reserved timer claim                             |
-| `clock`      | `clock` keys, `[clock.*]`             | `Clock` claims and expectations ([Clocks](#clocks))                |
-| `bsp`        | `Target::base`                        | `Owner::Bsp` claims                                                |
+| Resolver     | Reads                                              | Produces                                                           |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------------------ |
+| `memory`     | regions, `[dbg.*]`                                 | `Memory` resources, checked against the memory database            |
+| `ipc`        | `[[ipc.channel]]`                                  | `DoorbellChannel`/`DoorbellWindow` + `Memory` claims, `IpcChannel` |
+| `dbg`        | `[dbg.*]`                                          | `DebugRing`                                                        |
+| `peripheral` | `[peripheral.*]`                                   | `Peripheral`/`DmaChannel` claims, `Driver` with its `HwConfig`     |
+| `pin`        | `pin.<signal>` (both forms)                        | `Pad` claims with the mux row and pad config                       |
+| `gpio`       | `[gpio]`, chip selects, GPIO doorbell              | `GpioPin` (+ `ExtiLine`) claims, `Gpio`                            |
+| `device`     | `device.<name>`                                    | `BusDevice` entries, chip-select `GpioPin` claims                  |
+| `remoteproc` | `[remoteproc.*]`                                   | `Remoteproc`, its regions                                          |
+| `time`       | `[profile] time_driver` (omitted, or a timer name) | `TimeDriver`, the timer claim ([Time driver](#time-driver))        |
+| `clock`      | `clock` keys, `[clock.*]`                          | `Clock` claims and expectations ([Clocks](#clocks))                |
+| `bsp`        | `Target::base`                                     | `Owner::Bsp` claims                                                |
 
 Desugaring happens here: `pin.tx = "PA4"` and `pin.tx = { pad = "PA4" }` produce the
 same claim, and a GPIO pin is a `GpioPin` claim whether it comes from `[gpio]`, an SPI
@@ -662,7 +664,7 @@ clock = { rate = 100_000_000, source = "pll7" }
 # Expectation: whatever the board runs must be this rate. Claims nothing.
 [peripheral.usart2]
 owner = "cm33"
-clock = { expect = 100_000_000, tolerance = "1%" }
+clock = { expect = 100_000_000, tolerance = 1_000_000 }
 
 # A request whose runtime check is switched off.
 [peripheral.spi3]
@@ -705,15 +707,123 @@ Rules:
   board and Linux nodes, so a manifest can write down what its application depends on
   ("the baud math assumes PLL4 at 800 MHz") without taking anything. `rate` and
   `expect` on one key are rejected as redundant, because a request is always asserted.
-- **`tolerance`** (Hz, or a percentage string) applies to `expect`. A request is exact
+- **`tolerance`** (Hz, either side) applies to `expect`. A request is exact
   until a plan needs rounding.
 - **Shared roots must agree.** Two requests under one root with different rates
-  (USART3 and USART5 share a flexgen channel on MP25) are one diagnostic labelling both.
+  (USART3 and UART5 share a flexgen channel on MP25) are one diagnostic labelling both.
 - **`check = false`** on a `rate` or `expect` removes that entry from the runtime check.
   The check at build time is not optional.
 
 `frequency` stays the driver's bus rate, a setting of the `Driver` function, not a
 clock resource.
+
+### Oscillators
+
+An external oscillator is the root of the tree, and its rate is a fact about the board,
+not something a compiler can request. On an oscillator node, `rate` **declares** what
+is fitted:
+
+```toml
+[clock.hse]
+rate = 32_000_000
+mode = "crystal"          # STM32MP2: "crystal" | "bypass" | "digital-bypass"
+
+[clock.lse]               # the RTC crystal, if fitted
+rate = 32_768
+mode = "crystal"
+```
+
+- **No grant.** An oscillator feeds everything and belongs to no core. Its rate is
+  tagged `Fixed`.
+- **The chip limits it.** `consortium-data` carries each oscillator's allowed range and
+  modes, and `FamilyRules` checks them.
+  - **STM32MP2, every die:** HSE takes a 16–48 MHz crystal (the DK fits 40 MHz), so
+    24 or 32 MHz is accepted and 12 MHz is an error. LSE takes only a 32.768 kHz
+    crystal. Sources: DS14284 Rev 5 p. 23 (MP257), DS14634 Rev 3 p. 21 (MP235),
+    DS14556 Rev 1 p. 19 (MP21).
+  - **Internal oscillators** are chip nodes, `Fixed` from the chip data and never
+    declared: a `rate` on one is an error. The chip data carries each one's nominal
+    rate and its datasheet range, the same on every STM32MP2 die (DS14284 Rev 5
+    pp. 142–143, DS14634 Rev 3 pp. 118–119, DS14556 Rev 1 pp. 112–113):
+
+    | Oscillator | Setting                       | Min        | Typ    | Max        |
+    | ---------- | ----------------------------- | ---------- | ------ | ---------- |
+    | HSI        |                               | 63.68 MHz  | 64 MHz | 64.32 MHz  |
+    | MSI        | `FREQSEL = 0`                 | 3.956 MHz  | 4 MHz  | 4.044 MHz  |
+    | MSI        | `FREQSEL = 1`                 | 15.824 MHz | 16 MHz | 16.176 MHz |
+    | LSI        | T<sub>J</sub> = 30 °C         | 30.5 kHz   | 32 kHz | 33.5 kHz   |
+    | LSI        | T<sub>J</sub> = −40 to 125 °C | 28.8 kHz   | 32 kHz | 33.6 kHz   |
+
+    The checks use the full-temperature LSI range. On MP25 and MP23, MSI's `FREQSEL`
+    follows the board. To claim it, use `[clock.msi]` with `freqsel = 0` or
+    `freqsel = 1`. Set `owner` to assign the claim to a core. The nominal rate and
+    bounds come from the selected row. MP21's MSI runs at 16 MHz only (DS14556 p. 19); its electrical table also lists
+    `FREQSEL = 0`, copied from the MP25 datasheet, and the chip data leaves that row
+    out.
+
+  - **i.MX 93/95/952, external:** the 24 MHz crystal is the reference for all
+    frequency synthesis, and the datasheets give no range, only 24 MHz (IMX93IEC Rev. 7
+    p. 20, IMX95IEC Rev. 8 p. 28, IMX952IEC Rev. 4 pp. 23–24). The boot ROM, the PLL
+    settings and the System Manager assume it. Leaving the node out means 24 MHz, and
+    any other rate is an error that says the family takes only 24 MHz. The RTC crystal
+    is 32.768 kHz only, from the same pages.
+  - **i.MX 95/952, internal:** the FRO is a trimmable 200–400 MHz oscillator that some
+    modules can take as their source. Its trim is a setting the System Manager owns, so
+    its rate is a `Board` rate, not `Fixed`. Its accuracy is a percentage of the
+    trimmed rate, open loop, at VDD<sub>CORE</sub> > 0.7 V:
+
+    | Chip     | Typ    | Max    | Condition                 | Source                 |
+    | -------- | ------ | ------ | ------------------------- | ---------------------- |
+    | i.MX 95  | ± 2.0% | ± 4.0% | F<sub>CLK</sub> = 400 MHz | IMX95IEC Rev. 8 p. 30  |
+    | i.MX 952 | ± 2.0% | ± 6.0% | F<sub>CLK</sub> ≈ 256 MHz | IMX952IEC Rev. 4 p. 24 |
+
+    The checks use the maximum. Each figure holds only at its stated frequency, and
+    i.MX 95's datasheet warns that accuracy at lower frequencies may be worse, so the
+    chip data keeps the condition with the range. The i.MX 952 table uses the nominal
+    256 MHz trim point for its approximately 256 MHz characteristic. At any other trimmed rate the range
+    is unknown: an `expect` below it is always the `imprecise_clock` lint. IMX93IEC
+    lists no FRO, so i.MX 93 has none.
+
+  - **Accuracy follows the chain.** A rate derived from an internal oscillator carries
+    the oscillator's range, scaled by every divider and multiplier on the way. An
+    `expect` on such a node is checked against the whole range: no overlap with the
+    expected range is an error, and partial overlap is the `imprecise_clock` lint, a
+    warning by default whose help suggests the `tolerance` that would cover it. An
+    external crystal's accuracy is a board fact the manifest does not model, so rates
+    derived from one (HSE, LSE, the i.MX 24 MHz and 32.768 kHz crystals) count as exact.
+
+- **Where the rate comes from, in order:** the manifest's `[clock.<osc>]`; the base
+  board tree, whose `fixed-clock` nodes already carry it (STM32MP2 `clk_hse` with
+  `clock-frequency` and `st,digbypass`, i.MX `osc_24m`), imported by the `bsp` resolver
+  as a `Board` rate; the chip's fixed value. A devkit therefore needs no `[clock.hse]`.
+  A manifest rate that differs from the base tree's is a conflict with both labels,
+  since one of the two describes another board.
+- **PLLs above a changed oscillator are recomputed, not re-solved.** A custom board's
+  BSP already tunes `st,pll` for its crystal: those parameters are imported as `Board`,
+  the PLL outputs are `Derived` from the new input, and requests select from them. PLL
+  parameters kept from a reference board are recomputed from the new input. A PLL whose
+  reference or VCO frequency leaves the chip's limits is an error naming it. Otherwise
+  its outputs shift (40 MHz to 32 MHz with the same dividers lowers each by 20%), and
+  requests that no longer reach their rate fail with the closest reachable one. The fix
+  is to claim the PLL with explicit parameters:
+
+  ```toml
+  [clock.pll4]
+  source = "hse"
+  frefdiv = 2
+  fbdiv = 75          # 32 MHz / 2 × 75 = 1200 MHz VCO
+  postdiv1 = 1
+  postdiv2 = 1
+  ```
+
+- **Emission.** On STM32MP2 the oscillator is one property on one node
+  (`&clk_hse { clock-frequency = <32000000>; }`, plus the mode flag). Unlike the list
+  properties, a single property can be overridden from an include, so `consortium.dtsi`
+  carries it for Linux and the TF-A/OP-TEE snippet carries the same override. It is the
+  one clock setting that needs no pasted entry.
+- **Runtime.** `init()` cannot measure a crystal. It checks that the oscillator is on
+  and ready (`HSERDY`) and that the PLL settings match the snapshot's, so a wrongly
+  declared crystal shows up through the rate checks of every node below it.
 
 ### In the IR
 
@@ -727,11 +837,13 @@ pub struct ClockInfo {
     pub gate: Option<ClockGate>,    // rcc / lpcg / scmi, from the chip dump
     pub setting: ClockSetting,      // mux selection, divider, PLL parameters
     pub rate: Rate,
+    pub accuracy: ClockAccuracy,   // no bound, a range, or unbounded at this setting
     pub expect: Option<Expect>,     // range, runtime check on or off, origin
     pub check: bool,                // a request's own runtime check
 }
 
 pub enum Rate {
+    Fixed(u32),     // an oscillator, declared or fixed by the chip
     Derived(u32),   // computed from a chain where every input is known
     Board(u32),     // taken from the base configuration
     Stated(u32),    // only the manifest says so
@@ -747,11 +859,11 @@ Expectations add no grant.
 its parent's rate and its own setting are both known. Otherwise it takes the weakest
 tag on its path. The tag decides what follows:
 
-| Rate                | Snapshot                 | `frequency()`                       | Build-time checks         |
-| ------------------- | ------------------------ | ----------------------------------- | ------------------------- |
-| `Derived` / `Board` | baked                    | constant                            | limits, `expect`, sharing |
-| `Stated`            | baked, marked unverified | constant                            | sharing only              |
-| `Unknown`           | absent                   | live registers, or `CLOCK_RATE_GET` | none                      |
+| Rate                          | Snapshot                 | `frequency()`                       | Build-time checks         |
+| ----------------------------- | ------------------------ | ----------------------------------- | ------------------------- |
+| `Fixed` / `Derived` / `Board` | baked                    | constant                            | limits, `expect`, sharing |
+| `Stated`                      | baked, marked unverified | constant                            | sharing only              |
+| `Unknown`                     | absent                   | live registers, or `CLOCK_RATE_GET` | none                      |
 
 A driver whose clock is `Unknown` on a core that cannot read that clock is an error.
 `<NAME>_CLOCK_HZ` and the snapshot are generated from this field, not from the
@@ -807,28 +919,128 @@ Gate reference counts for gates several peripherals share on one core stay at ru
 
 ### Stages
 
-- **Stage B:**
-  - schema: `rate`, `source`, `expect`, `tolerance` and `check` on peripherals and
-    `[clock.*]`;
-  - the `clock` resolver: `ResourceKey::Clock` keyed by the gate or SCMI id already in
-    the chip dumps, and `ClockInfo` with `Rate` (mostly `Stated` and `Unknown` until the
-    chain data exists);
-  - the rule that `expect` never creates a grant;
-  - conflict checks that need no rate math (owners per node, non-shared gates claimed
-    twice, different requests under one known root);
-  - `<NAME>_CLOCK_HZ` from the IR, `--emit clocks`;
-  - the chain data in `scripts/pac/annotate_chips.py`: STM32MP2 flexgen channels from
-    `stm32mp25-clks.h` and `clk-stm32mp25.c`, i.MX 93 `CLOCK_ROOT` indexes from
-    `clk-imx93.c` and MCUX, checked by `pac-test` against Linux.
-- **Stage C, per family:**
-  - chain resolution, so rates become `Derived`, and `Board` rates from the base
-    configuration;
-  - limits;
-  - the plan and its emission (flexgen snippet, stage ops, SCMI calls);
-  - the runtime check and `clock_check`;
-  - `frequency()` replacing `clock_hz`.
+**Stage B: implemented (M5, 2026-12-06).** Reviewed against the IR and `--emit clocks`
+snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 
-Clock diagnostics take the `CFG08xx` codes when they are implemented.
+- schema: `rate`, `source`, `expect`, `tolerance` and `check` on peripherals, and
+  `[clock.*]` with oscillator `rate`/`mode`, MSI `freqsel` and explicit PLL
+  parameters, all in integer hertz;
+- the `clock` resolver: `ResourceKey::Clock` keyed by vendor node name, `ClockInfo`
+  with `Rate` and `accuracy`, requests stored on the shared root, expectations without
+  grants, and gate claims for drivers and the time driver;
+- oscillators: `Fixed` chip and manifest rates, per-die ranges and modes,
+  internal-oscillator accuracy ranges, `Board` rates and conflicts from the base tree's
+  `fixed-clock` nodes;
+- explicit STM32MP2 PLL parameters give `Derived` rates and scaled accuracy ranges,
+  and are checked (`CFG0804`). This was planned for stage C;
+- conflict checks: owners per node, non-shared gates claimed twice, different requests
+  under one root;
+- `CFG0801`–`CFG0810`, the `unchecked_clock` and `imprecise_clock` lints,
+  `<NAME>_CLOCK_HZ` for any peripheral with a stated rate, and
+  `csti check --emit clocks`;
+- chain data for STM32MP21, STM32MP23, STM32MP25 (CM33 and CM0+), i.MX 93,
+  and i.MX 95/952, checked by `pac-test`. STM32MP23 uses STM32MP25's RCC table.
+- i.MX 95/952 SCMI nodes use lowercase System Manager root names such as `lpi2c1`.
+  The LPIT1 time driver claims the shared `busaon` root (SCMI ID 43).
+- gate claims carry the [origin](#origins) of their use. Peripheral gates are
+  `Implied { by: Peripheral(..) }` at the peripheral table, and the time driver's
+  clock is `Generated { by: TimeDriver }` at `profile.time_driver`. Explicit
+  peripheral rate requests retain a `Declared` origin at the rate field.
+- each clock diagnostic has a case in `tests/diag/`. The `cfg0809` case checks that
+  a board clock conflict labels both the manifest and the included BSP source.
+
+**Stage C, per family:**
+
+- chain resolution through muxes and dividers, so requested rates become `Derived`,
+  and `Board` rates for PLLs and roots from the boot-firmware configuration;
+- chain data for STM32MP2 kernel clocks that pass through a mux (FDCAN, the ADCs and
+  others carry a gate but no `clock_root` on every die), so a rate requested for one
+  has a parent to resolve through;
+- recomputing board-owned PLLs under a changed oscillator, and reference and VCO limits;
+- the oscillator override in `consortium.dtsi` and the TF-A/OP-TEE snippet;
+- node limits;
+- the plan and its emission (flexgen snippet, stage ops, SCMI calls);
+- the runtime check and `clock_check`;
+- `frequency()` replacing `clock_hz`.
+
+Clock diagnostics use the `CFG08xx` codes.
+
+## Time driver
+
+Decided on 2026-12-06. Every controller core gets an Embassy time driver; the manifest
+chooses which timer backs it, and cannot turn it off.
+
+### The manifest
+
+```toml
+[profile]
+# omitted               the family default: TIM2 on STM32MP2, LPIT1 on i.MX 9
+time_driver = "tim2"    # explicit family default (STM32MP2)
+```
+
+- **A string names the instance.** STM32MP2's driver supports `tim2`, `tim3`, `tim4`,
+  `tim5`, `tim12` and `tim15`; i.MX 9 takes an LPIT. Stage B accepts the family
+  default.
+- **Booleans are rejected.** `false` is an error that says every controller core gets
+  a time driver, and that `"systick"` (stage D) is the choice that needs no peripheral.
+  `true` is rejected as redundant: omit the key. The project is pre-release, so no
+  shim keeps either.
+
+**Why there is no opt-out.** With `false`, the timer was not brought up, while the
+HAL's default `time-driver-gp-tim`/`time-driver-lpit` feature still installed the
+global driver, so `embassy-time` compiled and every `Timer::after` waited forever. The
+manifest, the HAL feature and the generated `Config::time_driver` knob were three
+switches that could disagree. With the install in generated code (stage C), the
+manifest is the only switch, the HAL features and the `Config::time_driver` knob go
+away, and firmware that wants another time base picks it here.
+
+### Checks
+
+In `legalize`:
+
+- the timer is one the family's driver supports;
+- the core can reach it (its chip map lists the instance);
+- it has a direct NVIC line, as generated doorbells require;
+- it is not also a `[peripheral.*]` entry: the timer claim's existing conflict, with
+  both labels;
+- a 16-bit timer is accepted, but the driver wakes on every counter overflow, so it is
+  the `narrow_time_driver` lint, a warning by default;
+- until the timer's rate comes from the clock IR (stage C), only the family default is
+  accepted. Another instance is an error that says why: `bringup` assumes TIM2 at
+  64 MHz, which already runs the MP25 time base about 3× fast, and every other timer
+  would repeat it.
+
+A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
+cannot reach TIM2) gets no time driver and a note, until SysTick.
+
+### SysTick (stage D)
+
+`time_driver = "systick"` backs the driver with the core's own SysTick:
+
+- it is part of the core, so it needs no peripheral, no RIF or TRDC grant and no NVIC
+  line (it is an exception), and claims nothing in the IR. `TimeDriver.timer` becomes
+  `Peripheral(ResourceId) | SysTick`;
+- it gives a time driver to cores that have no supported timer, such as the STM32MP25
+  CM0+, where the core implements it (SysTick is optional on Cortex-M0+);
+- its counter is 24 bits at the core clock (or its external reference), so it wraps
+  in about 42 ms at 400 MHz and 21 ms at 800 MHz. The driver extends it in software
+  and wakes on every wrap, and its rate comes from the clock IR's core clock;
+- nothing else in Consortium uses SysTick, so the claim cannot conflict.
+
+### Stages
+
+- **Stage B: implemented (2026-12-06).** `time_driver` is omitted or a timer name,
+  and both booleans are rejected with the messages above (`CFG0001`). The other checks
+  are `CFG0901`: an unsupported timer, no direct NVIC vector, a timer other than the
+  family default (`only TIM2 can back the time driver until stage C …`), the
+  `narrow_time_driver` lint, and the note for a core with no supported timer. The time
+  driver's timer and clock claims carry `Generated { by: TimeDriver }`. The
+  `Config::time_driver` knob is still generated until stage C.
+- **Stage C:** the timer's rate from the clock IR, the install from generated code,
+  the HAL features and `Config::time_driver` removed, and the other instances opened
+  once each has run on hardware.
+- **Stage D:** `"systick"` ([implementation order](../hal/implementation-order.md),
+  step 16).
 
 ## Diagnostics
 
@@ -850,58 +1062,70 @@ pub struct Diagnostic {
   match on them. Today's `CfgError` variants map onto the first codes.
 - **Lints.** Warnings that a project may reasonably silence get a lint name and a
   default level, set by an optional `[lints]` table (`suspend_unsupported = "allow"`,
-  `unchecked_clock = "allow"`).
+  `unchecked_clock = "allow"`, `imprecise_clock = "allow"`,
+  `narrow_time_driver = "allow"`).
   Errors are never lints.
 - `consortium-builder`'s `PipelineError::Cfg` carries the rendered diagnostics instead
   of one `CfgError`.
 
 ### Diagnostic codes
 
-| Code      | Meaning                                                                              |
-| --------- | ------------------------------------------------------------------------------------ |
-| `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.     |
-| `CFG0002` | The chip database, chip map, or signal map could not be loaded.                      |
-| `CFG0003` | The vendor device-tree source could not be parsed.                                   |
-| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked. |
-| `CFG0101` | The peripheral owner names a core the chip does not expose.                          |
-| `CFG0102` | The owning core cannot access the peripheral.                                        |
-| `CFG0103` | The chip signal map has no route for the named peripheral signal.                    |
-| `CFG0104` | The selected pad cannot carry the signal.                                            |
-| `CFG0105` | The selected pad is absent from the chip package.                                    |
-| `CFG0106` | Two signals claim the same pad.                                                      |
-| `CFG0107` | The target cannot apply the requested pad configuration.                             |
-| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                       |
-| `CFG0109` | A peripheral property is invalid for the resolved block.                             |
-| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.      |
-| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                              |
-| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.           |
-| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                         |
-| `CFG0201` | The named doorbell is unavailable on the chip.                                       |
-| `CFG0202` | An IPC party names a core the chip does not expose.                                  |
-| `CFG0203` | The selected doorbell does not serve the named party.                                |
-| `CFG0204` | The selected line is outside the doorbell's channel range.                           |
-| `CFG0205` | Two IPC declarations claim the same doorbell line.                                   |
-| `CFG0206` | The controller does not support the requested cache mode.                            |
-| `CFG0207` | The IPC window cannot hold the descriptor and slot pair for the requested MTU.       |
-| `CFG0208` | An acknowledged channel is missing a party's acknowledgement line.                   |
-| `CFG0209` | A party provides an acknowledgement line on a channel with acknowledgement disabled. |
-| `CFG0301` | The application processor is configured as a debug logger.                           |
-| `CFG0302` | A debug logger names a core the chip does not expose.                                |
-| `CFG0401` | A required memory region is missing.                                                 |
-| `CFG0402` | A core using the shared window cannot access it.                                     |
-| `CFG0403` | The shared window does not fit in the chip's memory map.                             |
-| `CFG0404` | Two shared windows overlap.                                                          |
-| `CFG0405` | The shared window has zero length.                                                   |
-| `CFG0406` | The shared window violates MPU size or base alignment requirements.                  |
-| `CFG0407` | The cached shared window violates cache-line alignment requirements.                 |
-| `CFG0501` | A UIO device exceeds Linux's mapping limit.                                          |
-| `CFG0601` | The chip has no remoteproc loader contract for the named core.                       |
-| `CFG0602` | A remoteproc database entry does not name a visible core.                            |
-| `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                      |
-| `CFG0604` | The remoteproc linker layout is invalid.                                             |
-| `CFG0605` | Retired with device-tree overlay mode in M3.                                         |
-| `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                  |
-| `CFG0701` | Multiple claims require the same exclusive hardware resource.                        |
+| Code      | Meaning                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------- |
+| `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.             |
+| `CFG0002` | The chip database, chip map, or signal map could not be loaded.                              |
+| `CFG0003` | The vendor device-tree source could not be parsed.                                           |
+| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked.         |
+| `CFG0101` | The peripheral owner names a core the chip does not expose.                                  |
+| `CFG0102` | The owning core cannot access the peripheral.                                                |
+| `CFG0103` | The chip signal map has no route for the named peripheral signal.                            |
+| `CFG0104` | The selected pad cannot carry the signal.                                                    |
+| `CFG0105` | The selected pad is absent from the chip package.                                            |
+| `CFG0106` | Two signals claim the same pad.                                                              |
+| `CFG0107` | The target cannot apply the requested pad configuration.                                     |
+| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                               |
+| `CFG0109` | A peripheral property is invalid for the resolved block.                                     |
+| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.              |
+| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                                      |
+| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.                   |
+| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                                 |
+| `CFG0201` | The named doorbell is unavailable on the chip.                                               |
+| `CFG0202` | An IPC party names a core the chip does not expose.                                          |
+| `CFG0203` | The selected doorbell does not serve the named party.                                        |
+| `CFG0204` | The selected line is outside the doorbell's channel range.                                   |
+| `CFG0205` | Two IPC declarations claim the same doorbell line.                                           |
+| `CFG0206` | The controller does not support the requested cache mode.                                    |
+| `CFG0207` | The IPC window cannot hold the descriptor and slot pair for the requested MTU.               |
+| `CFG0208` | An acknowledged channel is missing a party's acknowledgement line.                           |
+| `CFG0209` | A party provides an acknowledgement line on a channel with acknowledgement disabled.         |
+| `CFG0301` | The application processor is configured as a debug logger.                                   |
+| `CFG0302` | A debug logger names a core the chip does not expose.                                        |
+| `CFG0401` | A required memory region is missing.                                                         |
+| `CFG0402` | A core using the shared window cannot access it.                                             |
+| `CFG0403` | The shared window does not fit in the chip's memory map.                                     |
+| `CFG0404` | Two shared windows overlap.                                                                  |
+| `CFG0405` | The shared window has zero length.                                                           |
+| `CFG0406` | The shared window violates MPU size or base alignment requirements.                          |
+| `CFG0407` | The cached shared window violates cache-line alignment requirements.                         |
+| `CFG0501` | A UIO device exceeds Linux's mapping limit.                                                  |
+| `CFG0601` | The chip has no remoteproc loader contract for the named core.                               |
+| `CFG0602` | A remoteproc database entry does not name a visible core.                                    |
+| `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                              |
+| `CFG0604` | The remoteproc linker layout is invalid.                                                     |
+| `CFG0605` | Retired with device-tree overlay mode in M3.                                                 |
+| `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                          |
+| `CFG0701` | Multiple claims require the same exclusive hardware resource.                                |
+| `CFG0801` | A clock declaration combines incompatible fields.                                            |
+| `CFG0802` | A clock node or source is unavailable for the target.                                        |
+| `CFG0803` | Clock claims, shared-root requests, or source relationships conflict.                        |
+| `CFG0804` | Explicit PLL parameters or their owner are invalid for the target.                           |
+| `CFG0805` | The owner cannot read a clock with a peripheral expectation.                                 |
+| `CFG0806` | The owner cannot check a requested clock (`unchecked_clock`).                                |
+| `CFG0807` | A clock expectation disagrees with a known rate or needs a live rate.                        |
+| `CFG0808` | An oscillator rate or mode is invalid for the target.                                        |
+| `CFG0809` | An oscillator declaration and its BSP source disagree.                                       |
+| `CFG0810` | The clock range extends beyond its expectation or has no verified bound (`imprecise_clock`). |
+| `CFG0901` | The time-driver timer is unavailable, unsupported, or narrow (`narrow_time_driver`).         |
 
 ## Dumps
 
@@ -965,7 +1189,8 @@ compatibility layer is kept for them.
 Deferred on 2026-12-06 from M3, and written down here so the fragment work does not
 close doors. Nothing in this section is built before stage D. Every item replaces a
 piece with the complete file it belongs in, using the same inputs, so the schema and the
-IR do not change for it:
+IR do not change for it. (The stage D SysTick time driver is a runtime item, described
+under [Time driver](#systick-stage-d).)
 
 - **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
   applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
@@ -1021,8 +1246,6 @@ through `kernel-module-split`'s variables; typed `do_install` steps only, with a
 stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees);
 on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
 PLL parameters, `expect` without grants, and runtime checks on by default with
-per-entry and per-build opt-outs.
-
-One point is open: whether rates accept unit strings (`"64MHz"`) beside integers.
-`tolerance` already takes a percentage string, so accepting units everywhere would be
-consistent, at the cost of one more parser and a type change on existing fields.
+per-entry and per-build opt-outs. Every manifest rate and tolerance is an integer in Hz: unit
+strings (`"64MHz"`) would need a parser of their own for little gain, since TOML's
+`64_000_000` already reads clearly.

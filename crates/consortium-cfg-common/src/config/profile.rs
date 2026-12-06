@@ -55,15 +55,14 @@ pub struct Profile {
     /// generated (the integrator wires it into their kernel recipe manually).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kernel_recipe: Option<String>,
-    /// Whether the build generates a sealed Embassy time driver for controller
-    /// cores. When `true` (the default), each Cortex-M core's generated `init`
-    /// brings up the chip's conventional time-driver timer (STM32MP2 TIM2 /
-    /// i.MX9 LPIT1), installs its interrupt vector, and — when a `[dbg.<core>]`
-    /// logger is present — a `defmt::timestamp!` source. Set `false` when the
-    /// firmware owns its own time base; the generated code then emits none of
-    /// that and the integrator calls `timer_driver::init_timer` directly.
-    #[serde(default = "default_true")]
-    pub time_driver: bool,
+    /// Timer instance for the controller time driver. Omit to use the family
+    /// default (STM32MP2 TIM2 or i.MX9 LPIT1).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "timer_name"
+    )]
+    pub time_driver: Option<String>,
     /// How the endpoint crates are arranged into Cargo workspaces, which decides
     /// where their `target/` directories live. Defaults to
     /// [`Workspace::Nested`].
@@ -106,6 +105,30 @@ impl Workspace {
     }
 }
 
-fn default_true() -> bool {
-    true
+fn timer_name<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    struct TimerName;
+
+    impl serde::de::Visitor<'_> for TimerName {
+        type Value = String;
+
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a timer instance name")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<String, E> {
+            Ok(name.into())
+        }
+
+        fn visit_bool<E: serde::de::Error>(self, enabled: bool) -> Result<String, E> {
+            Err(E::custom(if enabled {
+                "time_driver = true is redundant. Omit the key to use the family default"
+            } else {
+                "every controller core gets a time driver. Use `systick` (stage D) for a time driver that needs no peripheral"
+            }))
+        }
+    }
+
+    deserializer.deserialize_any(TimerName).map(Some)
 }

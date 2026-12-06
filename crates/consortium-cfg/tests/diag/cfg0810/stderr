@@ -1,0 +1,7 @@
+error[CFG0810]: clock range 63680000..=64320000 Hz extends beyond the expected range 63700000..=64300000 Hz
+   ┌─ cfg0810/Consortium.toml:10:10
+   │
+10 │ expect = 64_000_000
+   │          ^^^^^^^^^^
+   │
+   = help: set tolerance = 320000 (Hz) to cover the full clock range

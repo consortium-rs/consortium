@@ -1,0 +1,5 @@
+error[CFG0001]: data did not match any variant of untagged enum PeripheralClock
+  ┌─ clock_peripheral_string/Consortium.toml:8:9
+  │
+8 │ clock = "64MHz"
+  │         ^^^^^^^

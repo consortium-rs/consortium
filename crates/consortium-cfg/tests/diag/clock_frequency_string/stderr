@@ -1,0 +1,5 @@
+error[CFG0001]: invalid type: string "100kHz", expected u32
+  ┌─ clock_frequency_string/Consortium.toml:9:13
+  │
+9 │ frequency = "100kHz"
+  │             ^^^^^^^^

@@ -292,9 +292,8 @@ fn initialize_core(
 /// - unmasks every doorbell NVIC line visible to this core (via
 ///   [`BellA::nvic_enable`](crate::analysis::vector_table::BellA::nvic_enable));
 /// - brings up the sealed Embassy time driver (its timer vector and
-///   `defmt::timestamp!` are emitted alongside) unless `[profile]
-///   time_driver = false` or this core's chip map lacks the driver's timer
-///   (the STM32MP25 CM0+ has no TIM2); and
+///   `defmt::timestamp!` are emitted alongside) when a timer is reserved for
+///   this core; and
 /// - installs each unsplit IPC transport behind its channel instance; and
 /// - returns the peripheral and channel singleton allowlists.
 ///
@@ -394,18 +393,11 @@ fn controller_init(
         .unwrap_or_default();
 
     // Sealed Embassy time driver: `bringup` statement (into `init`), the
-    // timer vector, and the `defmt::timestamp!` source. Empty when
-    // `[profile] time_driver = false`, the chip family has no driver yet, or
-    // this core's chip map does not list the driver's timer.
+    // timer vector, and the `defmt::timestamp!` source.
     let time = crate::emit::rust::time::time_driver_codegen(
         &analyses.cores.peripherals.hal_crate,
-        analyses.cores.time_driver,
+        analyses.cores.time_drivers.get(&core).map(String::as_str),
         dbg_present,
-        analyses
-            .cores
-            .core_peripherals
-            .get(&core)
-            .map(Vec::as_slice),
     );
     let crate::emit::rust::time::TimeDriverCodegen {
         timestamp,

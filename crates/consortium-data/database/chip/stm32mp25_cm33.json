@@ -1436,6 +1436,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 42,
+        "name": "ck_flexgen_42"
       }
     },
     {
@@ -1543,6 +1547,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 29,
+        "name": "ck_flexgen_29"
       }
     },
     {
@@ -1679,6 +1687,10 @@
         "reset": 0,
         "lp_enable": 6,
         "shared": false
+      },
+      "clock_root": {
+        "index": 54,
+        "name": "ck_flexgen_54"
       }
     },
     {
@@ -1707,6 +1719,10 @@
         "reset": 0,
         "lp_enable": 6,
         "shared": false
+      },
+      "clock_root": {
+        "index": 55,
+        "name": "ck_flexgen_55"
       }
     },
     {
@@ -3380,6 +3396,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 12,
+        "name": "ck_flexgen_12"
       }
     },
     {
@@ -3400,6 +3420,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 12,
+        "name": "ck_flexgen_12"
       }
     },
     {
@@ -3420,6 +3444,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 13,
+        "name": "ck_flexgen_13"
       }
     },
     {
@@ -3440,6 +3468,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 14,
+        "name": "ck_flexgen_14"
       }
     },
     {
@@ -3460,6 +3492,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 13,
+        "name": "ck_flexgen_13"
       }
     },
     {
@@ -3480,6 +3516,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 14,
+        "name": "ck_flexgen_14"
       }
     },
     {
@@ -3500,6 +3540,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 15,
+        "name": "ck_flexgen_15"
       }
     },
     {
@@ -3520,6 +3564,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 38,
+        "name": "ck_flexgen_38"
       }
     },
     {
@@ -3540,6 +3588,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 12,
+        "name": "ck_flexgen_12"
       }
     },
     {
@@ -3560,6 +3612,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 12,
+        "name": "ck_flexgen_12"
       }
     },
     {
@@ -3580,6 +3636,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 13,
+        "name": "ck_flexgen_13"
       }
     },
     {
@@ -3600,6 +3660,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 36,
+        "name": "ck_flexgen_36"
       }
     },
     {
@@ -3846,6 +3910,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 7,
+        "name": "ck_flexgen_07"
       }
     },
     {
@@ -3866,6 +3934,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 7,
+        "name": "ck_flexgen_07"
       }
     },
     {
@@ -3886,6 +3958,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 40,
+        "name": "ck_flexgen_40"
       }
     },
     {
@@ -3906,6 +3982,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 41,
+        "name": "ck_flexgen_41"
       }
     },
     {
@@ -3926,6 +4006,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 41,
+        "name": "ck_flexgen_41"
       }
     },
     {
@@ -3946,6 +4030,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 39,
+        "name": "ck_flexgen_39"
       }
     },
     {
@@ -3978,6 +4066,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 27,
+        "name": "ck_flexgen_27"
       }
     },
     {
@@ -4040,6 +4132,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4571,6 +4667,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4619,6 +4719,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 24,
+        "name": "ck_flexgen_24"
       }
     },
     {
@@ -4667,6 +4771,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4715,6 +4823,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4763,6 +4875,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 51,
+        "name": "ck_flexgen_51"
       }
     },
     {
@@ -4783,6 +4899,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 52,
+        "name": "ck_flexgen_52"
       }
     },
     {
@@ -4803,6 +4923,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 53,
+        "name": "ck_flexgen_53"
       }
     },
     {
@@ -4843,6 +4967,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 11,
+        "name": "ck_flexgen_11"
       }
     },
     {
@@ -4863,6 +4991,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 16,
+        "name": "ck_flexgen_16"
       }
     },
     {
@@ -4883,6 +5015,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 10,
+        "name": "ck_flexgen_10"
       }
     },
     {
@@ -4903,6 +5039,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 10,
+        "name": "ck_flexgen_10"
       }
     },
     {
@@ -4923,6 +5063,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 17,
+        "name": "ck_flexgen_17"
       }
     },
     {
@@ -4943,6 +5087,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 17,
+        "name": "ck_flexgen_17"
       }
     },
     {
@@ -4963,6 +5111,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 18,
+        "name": "ck_flexgen_18"
       }
     },
     {
@@ -4983,6 +5135,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 18,
+        "name": "ck_flexgen_18"
       }
     },
     {
@@ -5003,6 +5159,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 37,
+        "name": "ck_flexgen_37"
       }
     },
     {
@@ -5083,6 +5243,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5103,6 +5267,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5123,6 +5291,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5143,6 +5315,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5163,6 +5339,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5183,6 +5363,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5203,6 +5387,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5223,6 +5411,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5243,6 +5435,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5263,6 +5459,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5295,6 +5495,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5315,6 +5519,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5335,6 +5543,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5355,6 +5567,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5375,6 +5591,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5395,6 +5615,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg1"
       }
     },
     {
@@ -5427,6 +5651,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "timg2"
       }
     },
     {
@@ -5447,6 +5675,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 8,
+        "name": "ck_flexgen_08"
       }
     },
     {
@@ -5467,6 +5699,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 9,
+        "name": "ck_flexgen_09"
       }
     },
     {
@@ -5487,6 +5723,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 21,
+        "name": "ck_flexgen_21"
       }
     },
     {
@@ -5507,6 +5747,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 21,
+        "name": "ck_flexgen_21"
       }
     },
     {
@@ -5527,6 +5771,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 22,
+        "name": "ck_flexgen_22"
       }
     },
     {
@@ -5575,6 +5823,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 19,
+        "name": "ck_flexgen_19"
       }
     },
     {
@@ -5595,6 +5847,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 8,
+        "name": "ck_flexgen_08"
       }
     },
     {
@@ -5615,6 +5871,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 9,
+        "name": "ck_flexgen_09"
       }
     },
     {
@@ -5635,6 +5895,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 20,
+        "name": "ck_flexgen_20"
       }
     },
     {
@@ -5767,5 +6031,20 @@
         "shared": false
       }
     }
+  ],
+  "clock_nodes": [
+    "hse",
+    "hsi",
+    "lse",
+    "lsi",
+    "msi",
+    "pll1",
+    "pll2",
+    "pll3",
+    "pll4",
+    "pll5",
+    "pll6",
+    "pll7",
+    "pll8"
   ]
 }

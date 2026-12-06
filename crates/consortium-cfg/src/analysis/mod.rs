@@ -36,7 +36,7 @@ use vector_table::{BellA, HardwareDoorbell};
 use crate::{
     Frozen,
     error::CfgError,
-    ir::{Function, Owner, ResourceKey, SystemIr, WindowSide},
+    ir::{Function, Owner, ResourceInfo, ResourceKey, SystemIr, WindowSide},
     target::Target,
 };
 
@@ -360,7 +360,17 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
             peripherals,
             core_peripherals,
             controllers: core_setup,
-            time_driver: ir.time_driver,
+            time_drivers: ir
+                .functions()
+                .iter()
+                .filter_map(|function| match function {
+                    Function::TimeDriver { core, timer, .. } => match &ir[*timer].info {
+                        ResourceInfo::Peripheral { singleton } => Some((*core, singleton.clone())),
+                        _ => None,
+                    },
+                    _ => None,
+                })
+                .collect(),
         },
         vectors: VectorTable { doorbells: bella },
     })
@@ -434,13 +444,9 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
         } else if let Some(entry) = map.peripheral(name) {
             let interrupts = peripheral_interrupts(map, entry);
             let kind = match entry.kind() {
-                "i2c" | "lpi2c" => {
-                    let clock_hz = peripheral.hw.clock.expect("resolved I2C clock");
-                    PeripheralKind::I2c {
-                        clock_hz,
-                        frequency: peripheral.hw.frequency.unwrap_or(100_000),
-                    }
-                }
+                "i2c" | "lpi2c" => PeripheralKind::I2c {
+                    frequency: peripheral.hw.frequency.unwrap_or(100_000),
+                },
                 "gpio" | "rgpio" => PeripheralKind::Gpio,
                 _ => PeripheralKind::Other,
             };
@@ -455,6 +461,10 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
             key: name.clone(),
             singleton,
             kind,
+            clock_hz: peripheral
+                .clock
+                .and_then(|clock| ir.clock(clock))
+                .and_then(|clock| clock.rate.hertz()),
             interrupts,
         });
     }

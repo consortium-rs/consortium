@@ -1,5 +1,5 @@
 error[CFG0109]: `frequency` is unavailable for this peripheral on this chip
-  ┌─ cfg0109/Consortium.toml:9:13
+  ┌─ cfg0109/Consortium.toml:8:13
   │
-9 │ frequency = 8000000
+8 │ frequency = 8000000
   │             ^^^^^^^

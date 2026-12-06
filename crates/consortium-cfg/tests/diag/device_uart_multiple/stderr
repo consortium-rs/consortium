@@ -1,5 +1,5 @@
 error[CFG0110]: a UART controller can have only one device
-   ┌─ device_uart_multiple/Consortium.toml:11:1
+   ┌─ device_uart_multiple/Consortium.toml:10:1
    │
-11 │ [peripheral.usart2.device.second]
+10 │ [peripheral.usart2.device.second]
    │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

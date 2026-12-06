@@ -19,6 +19,40 @@ use thiserror::Error;
 #[derive(Error, Debug, PartialEq, Eq, Clone, Hash)]
 pub enum CfgError {
     #[error("{0}")]
+    ClockOption(String),
+    #[error("clock node or source '{0}' is unavailable on this chip")]
+    UnknownClock(String),
+    #[error("{0}")]
+    ClockConflict(String),
+    #[error("{0}")]
+    ClockPll(String),
+    #[error("{0}")]
+    UnreadableClock(String),
+    #[error("{0}")]
+    UncheckedClock(String),
+    #[error("{0}")]
+    ClockExpectation(String),
+    #[error("{message}")]
+    ImpreciseClock {
+        message: String,
+        tolerance: Option<u32>,
+    },
+    #[error("{0}")]
+    ClockOscillator(String),
+    #[error("{message}")]
+    BoardClockExpectation {
+        message: String,
+        file: std::path::PathBuf,
+        line: usize,
+    },
+    #[error("{message}")]
+    BoardClock {
+        message: String,
+        file: std::path::PathBuf,
+        line: usize,
+    },
+
+    #[error("{0}")]
     PadConfig(String),
     #[error("{0}")]
     GpioRule(String),

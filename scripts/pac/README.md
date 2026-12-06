@@ -176,6 +176,15 @@ For the PAC crates it checks that every generated block with a per-die IR file
 (`_mimx952`, `_stm32mp21`) has that die's module in `gen_blocks.BLOCKS` and is
 mounted under the shared name in `peripherals/mod.rs`.
 
+The clock annotator reads the extracted STM32MP21, STM32MP25, and i.MX93
+topology in `scripts/pac/clock_topology.json`. STM32MP23 uses the MP25 clock table.
+i.MX95 and i.MX952 get their named roots and SCMI IDs from the System Manager
+headers. LPIT1 uses the shared `BUSAON` root. To refresh it from a Linux checkout after
+header staging, run `python3 scripts/pac/clock_topology.py <linux>` and
+`vp fmt scripts/pac/clock_topology.json`. Set `CONSORTIUM_TEST_KERNEL` to the
+same checkout when running `just pac-test` to cross-check the extracted edges
+with Linux and the staged MCUX header.
+
 ### `check_cubemx.py`
 
 Local cross-check, never in CI (`just pac-check-cubemx`). Re-reads each STM32 family's

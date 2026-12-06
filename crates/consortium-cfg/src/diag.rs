@@ -36,6 +36,7 @@ pub struct Code(&'static str);
 impl Code {
     pub(crate) const MANIFEST: Self = Self("CFG0001");
     pub(crate) const UNKNOWN_RESOURCE: Self = Self("CFG0004");
+    pub(crate) const TIME_DRIVER: Self = Self("CFG0901");
 
     pub fn as_str(self) -> &'static str {
         self.0
@@ -86,6 +87,16 @@ impl CfgError {
             Self::RemoteprocInvalidLayout { .. } => "CFG0604",
             Self::RemoteprocOverlap { .. } => "CFG0606",
             Self::ResourceConflict { .. } => "CFG0701",
+            Self::ClockOption(_) => "CFG0801",
+            Self::UnknownClock(_) => "CFG0802",
+            Self::ClockConflict(_) => "CFG0803",
+            Self::ClockPll(_) => "CFG0804",
+            Self::UnreadableClock(_) => "CFG0805",
+            Self::UncheckedClock(_) => "CFG0806",
+            Self::ClockExpectation(_) | Self::BoardClockExpectation { .. } => "CFG0807",
+            Self::ClockOscillator(_) => "CFG0808",
+            Self::BoardClock { .. } => "CFG0809",
+            Self::ImpreciseClock { .. } => "CFG0810",
         })
     }
 }
@@ -127,7 +138,17 @@ impl Diagnostic {
     }
 
     pub(crate) fn from_cfg_error(error: &CfgError) -> Self {
-        Self::error(error.code(), error.to_string())
+        let mut diagnostic = Self::error(error.code(), error.to_string());
+        if let CfgError::ImpreciseClock {
+            tolerance: Some(hz),
+            ..
+        } = error
+        {
+            diagnostic.help = Some(format!(
+                "set tolerance = {hz} (Hz) to cover the full clock range"
+            ));
+        }
+        diagnostic
     }
 
     pub(crate) fn at(mut self, path: ManifestPath) -> Self {

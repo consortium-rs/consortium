@@ -23,7 +23,7 @@
 
 use std::path::PathBuf;
 
-use clap::Args;
+use clap::{Args, ValueEnum};
 use consortium_builder::pipeline::{
     self,
     check::{self, CheckConfig, TaSkip},
@@ -31,6 +31,11 @@ use consortium_builder::pipeline::{
 };
 
 use crate::{CliError, reporter::StickyReporter};
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Emit {
+    Clocks,
+}
 
 #[derive(Args)]
 pub struct CheckArgs {
@@ -42,6 +47,10 @@ pub struct CheckArgs {
     /// it the device tree is not validated.
     #[arg(long, value_name = "DIR")]
     linux: Option<PathBuf>,
+
+    /// Print compiler output without checking or building the endpoints.
+    #[arg(long, value_enum)]
+    emit: Option<Emit>,
 
     /// Check the release profile.
     #[arg(long)]
@@ -61,6 +70,11 @@ pub struct CheckArgs {
 /// Type-checks every Rust endpoint of the given `Consortium.toml` manifest.
 pub async fn run(args: CheckArgs) -> Result<(), CliError> {
     let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
+
+    if let Some(Emit::Clocks) = args.emit {
+        print!("{}", pipeline::render_clocks(frozen.ir()));
+        return Ok(());
+    }
 
     let config = CheckConfig {
         manifest_path: args.manifest.clone(),
