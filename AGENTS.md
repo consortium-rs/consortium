@@ -55,6 +55,7 @@ just test hmi host
 just test cfg host
 just test dbg host
 just test codec host
+just test hal host
 just test pmi host
 
 # Run host-side lint bundle
@@ -119,7 +120,8 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 | Examples        | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                                                                                                                          |
 
 The root workspace includes `crates/*` and `examples/melt-pot/shared`. Per-endpoint
-example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` are excluded
+example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` (and
+`imx95/mcu-scmi`, the B8.4 SCMI check firmware) are excluded
 because the builder pipeline generates `src/consortium.gen.rs` for them and resolves
 their artifacts outside plain workspace `cargo check`.
 
@@ -445,9 +447,11 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 (`ClockId`, `PinId`, …) that the backend numbers. It depends only on `consortium-core`.
 
 `consortium-pmi-scmi` is the SCMI agent, layered like the spec: `header` (message id
-7:0, type 9:8, protocol 17:10, token 27:18), `status` (0 … −10, plus `Unknown`), `smt`
-(the Shared Memory Transport window over any `Region`: status at 0x04 with free/error
-bits, flags 0x10, length 0x14, header 0x18, payload 0x1c), `transport::SmtTransport<R, D>`
+7:0, type 9:8, protocol 17:10, token 27:18), `status` (0 … −12, vendor codes at −128 and
+below with NXP's −129 named `CrcError`, plus `Unknown`), `smt` (the Shared Memory
+Transport window over any `Region`: status at 0x04 with free/error bits, NXP
+`impStatus`/`impCrc` at 0x08/0x0c, flags 0x10, length 0x14, header 0x18, payload 0x1c),
+`transport::SmtTransport<R, D>`
 (the window plus doorbell as a Consortium transport), and `client::Client<R, D>` over
 any `Doorbell`. `SmtTransport` is built on core's non-waiting pair:
 `try_send_message` writes a request into a free channel and rings (`WouldBlock` while
@@ -467,10 +471,39 @@ channel busy until the platform frees it. BASE, CLOCK, PINCTRL, POWER, and RESET
 implemented;
 `CLOCK_CONFIG_SET` queries the clock protocol version once and sends the 12-byte layout
 from 3.0 on, as Linux does. Message ids and payloads were checked against Linux's
-`drivers/firmware/arm_scmi`; keep them checked against a source, not memory.
+`drivers/firmware/arm_scmi`, and Base and Power also against Arm's `arm-scmi` crate
+(a reference, not a dependency); keep them checked against a source, not memory.
 
-Not built yet: the i.MX 95 binding (the SM's MU lines and SMT window, from its
-configuration, as a chip-database record with a platform grant reserving that MU),
+Every window access is an aligned 32-bit volatile load or store, because the i.MX MU
+SRAM is ECC-protected and a byte store becomes a read-modify-write; an odd-length
+payload's last word is padded locally. `Smt::new` leaves `impStatus`/`impCrc` alone.
+`Smt::with_check(region, SmtCheck::Crc32)` is for System Manager channels configured
+`check=crc32`: it writes kind 3 and the CRC over header and payload, and verifies both
+on the reply (`ProtocolError::SmtCheckMismatch`/`SmtCrcMismatch`). The CRC is the
+System Manager's `CRC_Crc32` (IEEE CRC32, nibble table), implemented locally so the
+controller core does not carry a 1–16 KiB table; its vectors come from that C code.
+`try_recv_message` fences (`Acquire`) between seeing the free bit and reading the
+reply. A message longer than the window is refused before anything is written; the
+System Manager's 128-byte buffers take 104 (header plus 100 payload bytes), so a large
+pinctrl request must be split to the window.
+
+The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, lines
+0–2, SMT buffers at canonical `0x04611000` + 0x80 × n, which the M7 reaches through the
+non-secure peripheral alias at `0x44611000`, `check: crc32`); `consortium-cfg` reserves
+those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
+(`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
+
+The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (B8.4; firmware
+`examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`, graded as `HIL S1`
+by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answers
+polled and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name
+fields only up to their NUL, because the System Manager leaves the bytes after it as
+residue. The same firmware's `HIL S2` checks the agent's clock, pin and peripheral rights
+against the tables imx-sm generates from `mx95frdmrpmsg.cfg`, and passed the same day:
+clock permissions, an enable/rate/disable on LPUART3, `Denied` on LPI2C1's clock and
+`UART1_RXD`, and bus errors on LPUART1 and LPI2C1 caught with `CCR.BFHFNMIGN` under
+`FAULTMASK` instead of faulting the core.
+Not built yet:
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,
@@ -798,7 +831,14 @@ peripheral owners, and peripheral pin assignments. Each shared window must also 
 reachable by every core that uses it (both channel parties; a debug ring's core and the
 AP): the memory database's `visible` list per region, which on i.MX 95 follows NXP's
 System Manager grants rather than the bus. Regions are `sram`, reached through the
-chip's security alias, or `dram`, addressed physically by every core. i.MX 95 shares
+chip's security alias, or `dram`, addressed physically by every core. Peripheral
+windows in the memory database (a doorbell party's `memory`, a `platform.scmi`
+channel's `shmem`) are canonical offsets too: a core adds `peripheral.aliases` for its
+world (i.MX 95/952: non-secure `0x4000_0000`, secure `0x5000_0000`), as
+`consortium-cfg` does when it lowers doorbell windows. Firmware that hard-codes one of
+these values must add the alias itself: the first B8.4 run used MU5's canonical SMT
+buffer `0x04611000` as an M7 address and bus-faulted; the M7 reaches it at
+`0x44611000`, where NXP's CM7 header puts `MU5_MUA`. i.MX 95 shares
 DDR `0x88000000..0x8A000000` (the M7 has no OCRAM grant), and the FRDM's rpmsg SM
 config only lets Linux load CM7 firmware into TCM. `consortium-data` carries generated
 per-core chip maps, per-family signal maps (`signal`: pads, mux, packages, DMA
@@ -1073,6 +1113,9 @@ block with the pointer lifetime or ownership invariant.
 
 - Use `cargo test -p <crate>` for focused host-side validation.
 - Use `just test ipc host` for the current host IPC bundle.
+- Use `just test hal host` for each chip HAL's tests and trybuild suites, run once per
+  chip feature (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`);
+  CI runs it with `just test pmi host`.
 - Use `just test pmi host` for the provider traits and the SCMI agent's fake-platform
   tests, and `just check-pmi-m` for the controller-core targets.
 - Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`

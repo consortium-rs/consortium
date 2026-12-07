@@ -28,7 +28,7 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-codespan-reporting              = "0.11.1"
+codespan-reporting              = { default-features = false, features = ["std"], version = "0.13.1" }
 consortium-cfg-common           = { path = "../consortium-cfg-common", version = "0.7.0" }
 consortium-data                 = { path = "../consortium-data", version = "0.7.0" }
 consortium-dts                  = { path = "../consortium-dts", version = "0.7.0" }

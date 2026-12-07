@@ -328,4 +328,11 @@ pub enum CfgError {
 
     #[error("multiple claims on {resource}")]
     ResourceConflict { resource: String },
+
+    #[error("{resource} is reserved for SCMI")]
+    ScmiConflict {
+        resource: String,
+        agent: String,
+        source_configs: Vec<String>,
+    },
 }

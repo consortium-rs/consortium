@@ -16,6 +16,8 @@
 
 //! Checks resource claims and assigns stable IDs to the frozen graph.
 
+use std::collections::HashSet;
+
 use consortium_cfg_common::config::VisibleCore;
 
 use crate::{
@@ -25,12 +27,16 @@ use crate::{
         DeviceKind, Function, Grant, IrBuilder, Owner, PlatformUser, Reason, Resource, ResourceId,
         ResourceInfo, ResourceKey, Select, SystemIr, WindowSide,
     },
-    resolve::Report,
+    resolve::{Report, path},
 };
 
 pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<SystemIr, CfgError> {
     let mut ir = builder.0;
     let mut has_conflicts = false;
+    check_scmi(&ir, &mut |error, primary, secondary| {
+        has_conflicts = true;
+        report(error, primary, secondary)
+    })?;
     ir.resources.sort_by(|a, b| a.key.cmp(&b.key));
     let mut remap = vec![ResourceId(0); ir.resources.len()];
     for (index, resource) in ir.resources.iter().enumerate() {
@@ -53,8 +59,12 @@ pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<Syst
         ) || matches!(resource.key, ResourceKey::GpioPort(_))
             && ir.target.family != crate::target::Family::Stm32mp2;
         if exclusive && !matches!(resource.info, ResourceInfo::Unknown | ResourceInfo::Error) {
-            let first = &resource.grants[0];
-            for other in &resource.grants[1..] {
+            let mut grants = resource
+                .grants
+                .iter()
+                .filter(|grant| grant.owner != SCMI_OWNER);
+            let Some(first) = grants.next() else { continue };
+            for other in grants {
                 // Multiple links may use the same processor's register window.
                 if first.owner == other.owner
                     && (matches!(
@@ -100,6 +110,110 @@ pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<Syst
     })?;
     debug_assert!(has_conflicts || ir.verify());
     Ok(ir)
+}
+
+const SCMI_OWNER: Owner = Owner::Platform(PlatformUser::ScmiAgent);
+
+/// Check an agent's window, lines and SMT buffers together so one IPC channel
+/// gets one diagnostic even when it claims several of those resources.
+pub(crate) fn check_scmi(ir: &SystemIr, report: &mut Report<'_>) -> Result<(), CfgError> {
+    for function in &ir.functions {
+        let Function::ScmiAgent {
+            record,
+            window,
+            channels,
+            ..
+        } = function
+        else {
+            continue;
+        };
+        let agent = &ir.target.database.platform.scmi[*record];
+        let mut reported = HashSet::new();
+        let mut conflict = |reserved: &str, claimant: &Grant| -> Result<(), CfgError> {
+            if claimant.owner == SCMI_OWNER {
+                return Ok(());
+            }
+            let origin = &claimant.origin.path;
+            let at = origin.ipc_channel_index().map_or_else(
+                || origin.clone(),
+                |index| path("ipc").key("channel").index(index).key("doorbell"),
+            );
+            if reported.insert(at.clone()) {
+                report(
+                    CfgError::ScmiConflict {
+                        resource: reserved.into(),
+                        agent: agent.agent.clone(),
+                        source_configs: agent.source.clone(),
+                    },
+                    at,
+                    None,
+                )?;
+            }
+            Ok(())
+        };
+        for id in std::iter::once(window).chain(channels.iter().map(|(line, _)| line)) {
+            let resource = &ir[*id];
+            let reserved = resource.key.to_string();
+            for grant in &resource.grants {
+                conflict(&reserved, grant)?;
+            }
+        }
+        // The record's `shmem` is a canonical peripheral offset, like every
+        // other window in the memory database, and so are `SharedMemory`
+        // resources. Remoteproc origins are addresses as the remote core issues
+        // them, so the buffer is compared there through each peripheral alias
+        // (on i.MX 95 non-secure `0x4000_0000` and secure `0x5000_0000` reach
+        // the same MU SRAM); a chip with no alias addresses it canonically.
+        let database = &ir.target.database;
+        let mut aliases: Vec<u64> = database
+            .peripheral
+            .aliases
+            .iter()
+            .map(|alias| u64::from(alias.address))
+            .collect();
+        if aliases.is_empty() {
+            aliases.push(0);
+        }
+        for &(_, buffer) in channels {
+            let smt = ir.memory(buffer);
+            let canonical = u64::from(smt.base);
+            let length = u64::from(smt.length);
+            for resource in &ir.resources {
+                let (start, size, offsets) = match resource.info {
+                    ResourceInfo::SharedMemory(memory) => {
+                        (u64::from(memory.base), u64::from(memory.length), &[0][..])
+                    }
+                    ResourceInfo::RemoteprocMemory {
+                        origin,
+                        length,
+                        reserved: true,
+                    } => (origin, length, &aliases[..]),
+                    _ => continue,
+                };
+                if size == 0 {
+                    continue;
+                }
+                let end_of_claim = start.saturating_add(size);
+                let Some(base) = offsets
+                    .iter()
+                    .map(|offset| canonical + offset)
+                    .find(|&base| start < base + length && base < end_of_claim)
+                else {
+                    continue;
+                };
+                let end = base + length;
+                let reserved = if base == canonical {
+                    format!("SMT buffer at {base:#010x}..{end:#010x}")
+                } else {
+                    format!("SMT buffer at {base:#010x}..{end:#010x} (canonical {canonical:#010x})")
+                };
+                for grant in &resource.grants {
+                    conflict(&reserved, grant)?;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn conflict(
@@ -162,7 +276,8 @@ fn check_memory(ir: &SystemIr, report: &mut Report<'_>) -> Result<(), CfgError> 
             let ResourceInfo::SharedMemory(memory) = resource.info else {
                 return None;
             };
-            Some((&resource.grants[0].origin.path, memory))
+            let grant = resource.grants.first()?;
+            (grant.owner != SCMI_OWNER).then_some((&grant.origin.path, memory))
         })
         .collect();
     for (index, (a_path, a)) in shared.iter().enumerate() {
@@ -362,6 +477,16 @@ impl SystemIr {
                 has(*timer, owner, peripheral)
                     && clock
                         .is_none_or(|id| has(id, owner, |key| matches!(key, ResourceKey::Clock(_))))
+            }
+            Function::ScmiAgent {
+                window: registers,
+                channels,
+                ..
+            } => {
+                has(*registers, SCMI_OWNER, window)
+                    && channels.iter().all(|(doorbell, buffer)| {
+                        has(*doorbell, SCMI_OWNER, line) && has(*buffer, SCMI_OWNER, memory)
+                    })
             }
         }
     }

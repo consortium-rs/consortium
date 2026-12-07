@@ -957,6 +957,112 @@ def test_clock_topology():
     return passed, failed
 
 
+def check_scmi_config(path, agent, mu_bases, buffer_offset, buffer_size, window_base):
+    # Join continued lines before reading the agent's mailbox and channel fields.
+    source = re.sub(r"\\\r?\n[ \t]*", "", path.read_text())
+    stanza = re.search(
+        r"^SCMI_AGENT0\s+([^\n]+)\n(.*?)(?=^SCMI_AGENT\d+\s|\Z)",
+        source,
+        re.MULTILINE | re.DOTALL,
+    )
+    assert stanza, "missing SCMI_AGENT0"
+
+    def fields(line):
+        return {
+            key: value.strip('"')
+            for key, value in re.findall(r'(\w+)\s*=\s*("[^"]*"|[^,\s]+)', line)
+        }
+
+    assert fields(stanza[1])["name"] == agent["agent"], "agent name differs"
+    (mailbox_line,) = re.findall(r"^MAILBOX\s+(.+)$", stanza[2], re.MULTILINE)
+    mailbox = fields(mailbox_line)
+    assert mailbox["type"] == "mu", "mailbox is no longer MU-backed"
+    assert int(mailbox.get("sma", "0"), 0) == 0, "mailbox overrides internal MU SRAM"
+    mu_index = int(mailbox["mu"], 0)
+    assert mu_index == 9, f"M7 mailbox uses MU index {mu_index}, expected 9"
+    if mu_bases:
+        instance = agent["doorbell"].removeprefix("MU")
+        peer = {"a": "B", "b": "A"}[agent["window"]]
+        assert mu_bases[mu_index] == f"AON__MUI_A{instance}__MU{peer}", (
+            f"MU index {mu_index} maps to {mu_bases[mu_index]}, expected peer of "
+            f"{agent['doorbell']} window {agent['window']}"
+        )
+
+    actual = []
+    for line in re.findall(r"^CHANNEL\s+(.+)$", stanza[2], re.MULTILINE):
+        channel = fields(line)
+        assert (channel["xport"], channel["rpc"]) == ("smt", "scmi"), (
+            "channel is no longer SCMI over SMT"
+        )
+        actual.append(
+            (int(channel["db"], 0), channel["type"], channel.get("check", "none"))
+        )
+    expected = [(c["db"], c["kind"], c["check"]) for c in agent["channels"]]
+    assert sorted(actual) == sorted(expected), (
+        f"channels {actual} differ from {expected}"
+    )
+    for channel in agent["channels"]:
+        db = channel["db"]
+        assert channel["shmem"] == {
+            "base": window_base + buffer_offset + db * buffer_size,
+            "length": buffer_size,
+        }, f"SMT buffer on line {db} differs from the MU SRAM layout"
+
+
+def test_scmi_provenance():
+    sm = REPO / "submodules" / "imx-sm"
+    try:
+        header = (sm / "devices/MIMX95/MIMX95_MU.h").read_text()
+        table = re.search(r"#define\s+MU_BASE_PTRS\s+\{([^}]+)\}", header)
+        assert table, "missing i.MX 95 MU_BASE_PTRS"
+        mu_bases = [base.strip() for base in table[1].split(",")]
+        mb_mu = sm / "sm/rpc/mb_mu"
+        header = (mb_mu / "mb_mu_config.h").read_text()
+        size = re.search(r"#define\s+SM_MB_MU_BUF_SIZE\s+(\d+)U", header)
+        source = (mb_mu / "mb_mu.c").read_text()
+        offset = re.search(
+            r"s_muBases\[s_mbMuConfig\[inst\]\.mu\]\)\s*\+\s*(0x[0-9a-fA-F]+)U", source
+        )
+        assert size and offset, "missing MU buffer size or SRAM offset"
+        buffer_size = int(size[1])
+        buffer_offset = int(offset[1], 16)
+    except (AssertionError, OSError) as error:
+        print(f"SCMI provenance: {error}")
+        return 0, 1
+
+    passed = failed = 0
+    for chip in ("mimx95", "mimx952"):
+        database = yaml.safe_load((OUTPUT_DIR / "memory" / f"{chip}.yaml").read_text())
+        (agent,) = database["platform"]["scmi"]
+        (doorbell,) = [
+            d
+            for d in database["peripheral"]["doorbells"]
+            if d["name"] == agent["doorbell"]
+        ]
+        (party,) = [
+            p
+            for p in doorbell["parties"]
+            if (p["core"], p["window"]) == (agent["core"], agent["window"])
+        ]
+        for name in agent["source"]:
+            try:
+                (path,) = (sm / "configs").rglob(f"{name}.cfg")
+                check_scmi_config(
+                    path,
+                    agent,
+                    mu_bases if chip == "mimx95" else None,
+                    buffer_offset,
+                    buffer_size,
+                    party["memory"],
+                )
+            except (AssertionError, IndexError, KeyError, OSError, ValueError) as error:
+                print(f"{chip} SCMI source {name}: {error}")
+                failed += 1
+            else:
+                passed += 1
+    return passed, failed
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -971,6 +1077,7 @@ def main():
     line_passed, line_failed = test_interrupt_lines()
     die_passed, die_failed = test_per_die_modules()
     clock_passed, clock_failed = test_clock_topology()
+    scmi_passed, scmi_failed = test_scmi_provenance()
 
     total_passed = (
         yaml_passed
@@ -981,6 +1088,7 @@ def main():
         + line_passed
         + die_passed
         + clock_passed
+        + scmi_passed
     )
     total_failed = (
         yaml_failed
@@ -991,6 +1099,7 @@ def main():
         + line_failed
         + die_failed
         + clock_failed
+        + scmi_failed
     )
 
     print("\n" + "=" * 70)
@@ -1004,6 +1113,7 @@ def main():
     print(f"Interrupts:    {line_passed} passed, {line_failed} failed")
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Clock topology: {clock_passed} passed, {clock_failed} failed")
+    print(f"SCMI provenance: {scmi_passed} passed, {scmi_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 
     if total_failed == 0:

@@ -74,8 +74,10 @@ shared-memory IPC transport into `consortium-core` first.
    Manager gives the M7 come from the SM configuration (`imx-sm/configs/mx95evk.cfg`),
    not from the reference manual. That belongs in the chip database as an SCMI record
    (transport bell, a2p/p2a lines, shmem window, agent), with `Session` reserving the MU
-   so no `[[ipc.channel]]` can claim it. Planned in
-   [i.MX 95 System Manager Binding](imx95-binding.md).
+   so no `[[ipc.channel]]` can claim it. Built in
+   [i.MX 95 System Manager Binding](imx95-binding.md) (P6.1, 2026-12-07), with BASE
+   passed on an FRDM-i.MX95. The agent is still built by hand; generated `init()`
+   constructs it in stage C.
 2. **Lowering.** `consortium-cfg` should turn `[peripheral.*] clock`/`frequency` and
    `pin.*` into provider calls for SM chips. Generated MCU `init()` is synchronous and
    infallible today, so this needs either an async bring-up step or a polled one.

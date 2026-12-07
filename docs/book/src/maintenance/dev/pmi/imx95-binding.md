@@ -1,8 +1,8 @@
 # i.MX 95 System Manager Binding (P6.1 Plan)
 
 **Date:** 2026-12-05
-**Status:** Plan for step 8 of the
-[implementation order](../hal/implementation-order.md#stage-b-shared-seams-about-3545-weeks-the-two-steps-are-independent)
+**Status:** Done 2026-12-07 ([board run](../../log/dec-7-imx95-scmi.md)). Plan for step 8 of the
+[implementation order](../hal/implementation-order.md#stage-b-shared-seams-complete-2026-12-07)
 (stage B's second step; the first is the [Configuration Pipeline](../cfg/pipeline.md)).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; stage B supports
 NXP's official and `rpmsg` System Manager configurations only; the BASE board check
@@ -75,7 +75,12 @@ What each part means, read from the System Manager's sources:
   internal SRAM. Linux's agent on i.MX 95 uses MU2's A side plus `0x1000` as
   `mmio-sram` (`imx95.dtsi`, `sram@445b1000`), while the System Manager uses MU2's B
   side plus `0x1000`, so both windows reach the same SRAM. For the M7, channel 0's
-  buffer is at `0x04611000`, 128 bytes; B8.4 confirms it on the board.
+  buffer is at `0x44611000`, 128 bytes. The chip database stores peripheral windows as
+  canonical offsets (MU5's `cm7` party is `0x04610000`), and a core adds the
+  peripheral alias for its world, non-secure `0x40000000` here, as `consortium-cfg`
+  does for doorbell windows; the record's `shmem` follows the same convention. The
+  first board run of B8.4 used the canonical `0x04611000` as an address and took a
+  precise bus fault on `channel_status` (2026-12-07).
 - **The buffer is 128 bytes.** `SMT_BUFFER_SIZE` is 128 with a 24-byte header, and the
   System Manager rejects a `length` over 104 (the header word and 100 payload bytes)
   with `SM_ERR_PROTOCOL_ERROR`. The PMI note's "up to ~2 KB" pinctrl requests do not
@@ -177,11 +182,12 @@ note already sketches:
 - `--emit ir` shows the reservation, so the IR snapshots of the i.MX 95 melt-pot
   manifests change to include it.
 
-That needs M1 of the pipeline (resolvers and `freeze`). The record, the agent changes
-and the board check do not, so B8.1, B8.2 and B8.4 can land first and B8.3 waits for
-M1. If P6.1 has to finish before M1, B8.3 is one more check in `Session::validate` with
-its own diagnostic code, carried into the resolver by M1; that is the fallback, not the
-plan.
+That needs M1 of the pipeline (resolvers and `freeze`), which landed with M0–M5 on
+2026-12-06; `PlatformUser::ScmiAgent` already exists in the IR. B8.3 reads the record,
+so it follows B8.1 and lands before the agent changes: the order is B8.1, B8.3, B8.2,
+B8.4. The SMT buffers are `Memory` resources inside MU5's A register window, which the
+same resolver grants as a `DoorbellWindow`; `freeze` must accept that nesting for one
+owner, and B8.3 tests it.
 
 No generated code changes in P6.1. Stage C's step 11 is the first to construct the
 agent in generated `init()`.
@@ -191,42 +197,89 @@ agent in generated `init()`.
 1. **The SMT check.** `Smt::new` stays as it is (no check).
    `Smt::with_check(region, SmtCheck::Crc32)` makes the send path write
    `impStatus = 3` and `impCrc`, and the receive path verify both and report a mismatch
-   as a new error. `status` names −129 as an NXP status (`CrcError`) instead of
-   `Unknown(-129)`, kept apart from the spec's 0 … −10. The CRC variant (polynomial,
-   reflection, initial value, final XOR) comes from `components/crc/sm_crc.c`, with a
-   test vector computed by that code, not from memory. `tests/fake_server.rs` gains a CRC mode and a case where a corrupted
+   as a new error. The CRC variant (polynomial, reflection, initial value, final XOR)
+   comes from `components/crc/sm_crc.c`, with a test vector computed by that code, not
+   from memory. `tests/fake_server.rs` gains a CRC mode and a case where a corrupted
    reply is rejected.
-2. **ECC-safe access.** Header, payload and CRC writes into the window are aligned
+2. **Vendor statuses.** `Status` gains a vendor range, as `arm-scmi`'s `StatusCode`
+   has: a code at or below −128 is a vendor status, and −129 is named as NXP's
+   `CrcError` instead of `Unknown(-129)`. The standard range grows to SCMI 4.0's −11
+   (`IN_USE`) and −12 (`PARTIAL_ERROR`). `Unknown` is left for codes in neither range.
+3. **ECC-safe access.** Header, payload and CRC writes into the window are aligned
    32-bit volatile stores; a payload that is not a multiple of 4 is padded in a local
    word. Reads likewise. A test over a `Region` that records access widths checks it.
-3. **The window bound.** A message whose `length` would exceed the window (104 here) is
+4. **Reply ordering.** `try_recv_message` issues `fence(Acquire)` after it sees the free
+   bit and before it reads the reply. The doorbell path is ordered only when the wait
+   future itself observed the reply, and the polling path not at all. The M7 sees the
+   MU SRAM at `0x4461_1000`, in its Peripheral region, which the default memory map
+   makes Device memory, so accesses stay in order there; the fence matters for other
+   regions, such as a Normal non-cacheable window on an A-core. `arm-scmi` 0.2.1 fixed
+   the same gap.
+5. **The window bound.** A message whose `length` would exceed the window (104 here) is
    rejected before anything is written, with tests at 104 and 108.
-4. **Completion on the request line.** A fake-server case where the platform rings the
+6. **Completion on the request line.** A fake-server case where the platform rings the
    request's own channel only when `SMT_COMP_INT` was set, as `RPC_SMT_Tx` does, for both
    `Completion` forms.
+7. **Cross-checked payloads.** `arm-scmi` (Arm's TrustedFirmware agent, written against
+   SCMI 4.0 beta 0) is a second source for the Base and Power message ids and layouts,
+   beside Linux's `drivers/firmware/arm_scmi`. Two of its fixes become fake-server cases:
+   a status-only error reply (`length` 8, no return values) to a message that normally
+   returns data, and the variable-length `BASE_DISCOVER_LIST_PROTOCOLS` reply.
+   `arm-scmi` is a reference, not a dependency: it is blocking only, never requests
+   doorbell completion, zeroes the `check=crc32` fields, does not guarantee 32-bit
+   stores, has no Clock, Pin Control or Reset, and needs Rust 1.88.
 
 ## Steps
 
-| Step      | Contents                                                                                 | Evidence                                                     | Estimate       |
-| --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- |
-| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                              | `consortium-data` rule test; the `pac-test` provenance check | 1 day          |
-| B8.2      | SMT CRC32, ECC-safe access, window bound, completion; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1 day          |
-| B8.3      | The `scmi` resolver and its conflict (after pipeline M1)                                 | one diagnostic UI test; IR snapshots                         | 0.5–1 day      |
-| B8.4      | BASE check on the FRDM-i.MX95                                                            | see below; a dated log entry                                 | 1 day          |
-| **Total** |                                                                                          |                                                              | **3.5–4 days** |
+| Step      | Contents                                                                                                                                       | Evidence                                                     | Estimate         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------- |
+| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                                                                                    | `consortium-data` rule test; the `pac-test` provenance check | 1 day            |
+| B8.3      | The `scmi` resolver and its conflict                                                                                                           | one diagnostic UI test; IR snapshots                         | 0.5–1 day        |
+| B8.2      | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1–1.5 days       |
+| B8.4      | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
+| **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
+
+The rows are in landing order. All four landed on 2026-12-07; B8.4 passed on the board
+that day ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). The
+System Manager's CRC is implemented in the agent with its own 16-entry table rather
+than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
+B8.1's values and B8.2's CRC and ECC-safe access, since the System Manager answers an
+unchecked request with −129. If B8.4 finds the record wrong, B8.1 is corrected and
+B8.3's IR snapshots are regenerated.
 
 ### B8.4: the BASE check
 
 A hand-written M7 firmware, loaded through the FRDM's TCM layout under
 `mx95frdmrpmsg`, builds the agent from the record's values: `MuDoorbell` on `MU5_MUA`,
-`Smt::with_check` over `0x04611000`/128, request line 0. It calls BASE
+`Smt::with_check` over `0x44611000`/128 (canonical `0x04611000` plus the non-secure
+peripheral alias), request line 0. It calls BASE
 `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and `DISCOVER_AGENT` twice, once with
 `Completion::Poll` and once with `Completion::Doorbell(Chan(0))`, and logs the results
 over the debug ring.
 
+The firmware is `examples/melt-pot/imx95/mcu-scmi`, built with
+`csti build --manifest Consortium.scmi.toml --dist dist-scmi` from that directory. The
+manifest is the bring-up system with the CM7 endpoint swapped, so the firmware serves
+the `sensor` channel after the check and the CA55 application runs unchanged. It is a
+crate of its own because the reservation generates nothing `mcu/build.rs` could switch
+on. Generated code emits vectors only for manifest doorbells, so the firmware installs
+`MU5_A` itself and enables its NVIC line. The corrupted request is written through
+`Smt::write_request` with a correct CRC, then one bit of `impCrc` is flipped before the
+ring. It compiles in `../mcu`'s `hil.rs`, so `scripts/hil/run.sh imx95 dist-scmi` grades the
+usual bring-up stages plus `HIL S1`, this check's verdict; the `HWCHK-SCMI` lines
+before it carry the details. The board image needs no change: only the application and
+firmware from `dist-scmi` are used.
+
 Passes when: the agent name reads back as `M7`, both completion forms return the same
 answers, and one deliberately corrupted CRC comes back with status −129
 (`SM_ERR_CRC_ERROR`), which shows the System Manager checks it.
+
+**Passed on 2026-12-07** ([log](../../log/dec-7-imx95-scmi.md)), on the third run. BASE
+v2.1, vendor `NXP`, agent 1 `M7`, the same on both forms, and the corrupted CRC came
+back −129. Run 1 used the canonical `shmem` value as an address and bus-faulted. Run 2
+compared the 16-byte name fields whole, including the bytes after the NUL, which the
+System Manager leaves as residue. Both were bugs in the check firmware. The record and
+the agent needed no change.
 
 This brings BASE forward from step 11's "first SCMI hardware run". BASE needs no clock
 or pin rights; step 11 keeps the check that the configuration grants the M7 its clocks.

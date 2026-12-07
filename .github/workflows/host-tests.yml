@@ -79,6 +79,12 @@ jobs:
       - name: Configuration tests
         run: just test cfg host
 
+      - name: HAL tests
+        run: just test hal host
+
+      - name: PMI tests
+        run: just test pmi host
+
       - name: IPC tests
         run: just test ipc host
 

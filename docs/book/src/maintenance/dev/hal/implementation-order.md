@@ -1,6 +1,7 @@
 # HAL Implementation Order (Proposal)
 
-**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97).
+**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97);
+stage B complete on 2026-12-07 (PR #100).
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -13,9 +14,10 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 ## Summary
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
-settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
-Stage B is in progress: step 7's pipeline work (M0–M5, including the clock schema and
-IR) is implemented, and step 8 has not started.
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete,
+and so is stage B (2026-12-07): step 7's pipeline work (M0–M5, including the clock
+schema and IR), step 8's i.MX 95 System Manager binding, which passed its board checks,
+and CI running the HAL and PMI host tests. Stage C is next.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -36,14 +38,14 @@ covers typed drivers, generated ownership and its enforcement on all three famil
 
 ## Where We Are
 
-| Phase                              | State                                                                                                                                                            |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0, 1                               | Done (October 2026)                                                                                                                                              |
-| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                |
-| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                     |
-| 4 Per-driver feature parity        | Not started                                                                                                                                                      |
-| 5 Missing peripherals              | Not started                                                                                                                                                      |
-| 6 Platform plumbing                | P6.1 has its SCMI agent (`consortium-pmi-scmi`); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
+| Phase                              | State                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0, 1                               | Done (October 2026)                                                                                                                                                                                     |
+| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                                                       |
+| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                                                            |
+| 4 Per-driver feature parity        | Not started                                                                                                                                                                                             |
+| 5 Missing peripherals              | Not started                                                                                                                                                                                             |
+| 6 Platform plumbing                | P6.1 done (record, reservation, SMT CRC32; BASE passed on the FRDM-i.MX95, 2026-12-07); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
 
 Facts this order relies on, all settled:
 
@@ -54,7 +56,10 @@ Facts this order relies on, all settled:
   can grant user code exactly its resources and hand over non-secure; a free TRDC
   policy gives user code a block read-only (used for CCM, so clock roots stay readable).
 - **i.MX 95/952:** the System Manager owns clocks, pins and power; the M7 asks over
-  SCMI, and its rights come from the SM configuration.
+  SCMI, and its rights come from the SM configuration. The M7 is SCMI agent 1 on MU5's
+  A window, with CRC32-checked SMT buffers in that MU's SRAM; BASE over that channel
+  passed on the FRDM-i.MX95 under the `rpmsg` configuration
+  ([Dec 7 log](../../log/dec-7-imx95-scmi.md)).
 
 ## The Three Layers
 
@@ -143,7 +148,7 @@ is not supported, and i.MX 95 is measured on its TCM layout until P6.4. That mak
 _6.5–7.5 days_, run beside stage B.
 _Plan:_ [Track R](../hil/rerun-plan.md).
 
-### Stage B: Shared seams (about 3.5–4.5 weeks; the two steps are independent)
+### Stage B: Shared seams (complete, 2026-12-07)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
    per-kind peripheral properties, the top-level `[gpio]` section, owners on every
@@ -164,12 +169,21 @@ _Plan:_ [Track R](../hil/rerun-plan.md).
    own SRAM, so the step also adds the CRC to `consortium-pmi-scmi`. Stage B supports
    NXP's official and `rpmsg` System Manager configurations only, and closes with a
    BASE-protocol check on the FRDM-i.MX95 (moved here from step 11).
+   _Status (2026-12-07):_ done (PR #100). The `platform.scmi` record for i.MX 95 and
+   i.MX 952, its reservation with `CFG0702` (which also compares the SMT buffers
+   against firmware memory through the peripheral aliases), and the agent changes:
+   SMT CRC32, vendor statuses, 32-bit window access and the reply fence. BASE passed on
+   the FRDM-i.MX95 polled and doorbell-completed, and a corrupted CRC came back −129
+   ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). Generated `init()` does not build the
+   agent yet; that is step 11.
 
 Alongside both steps, **CI runs the HAL and PMI host tests**. Today the HALs are only
 linted, so stage A's trybuild suites (`interrupt_`, `dma_` and `pin_trybuild`) never run.
 Add a `just test hal host` recipe that tests each chip HAL once per chip feature
 (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`), and add it and
 `just test pmi host` to `host-tests.yml`. _Half a day._
+_Status (2026-12-07):_ done. `just test hal host` runs each HAL's tests and trybuild
+suites once per chip feature, and `host-tests.yml` runs it and `just test pmi host`.
 
 ### Stage C: One family at a time
 
@@ -224,13 +238,24 @@ controller core.
     - **P6.4:** the System Manager plan, from the record step 8 built, emitted as the
       `.cfg` lines to add (grants and clock defaults) plus a report. The complete
       configuration waits for step 15.
-    - The first SCMI hardware run, which also checks that the board's SM configuration
-      gives the M7 rights to its clocks.
+    - The first SCMI run with generated clock and pin calls. The rights themselves were
+      checked by hand in step 8's firmware (`HIL S2`, 2026-12-07): the FRDM's
+      configuration grants the M7 the clocks and pads `mx95frdmrpmsg.cfg` lists, and
+      no others.
     - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
       `Irqs` and a reborrow round trip, as on MP25 and i.MX 93. On Dec 5 the FRDM's
       RPMsg configuration faulted the M7's first LPI2C1 access
       ([Dec 5 log](../../log/dec-5-typed-interrupts.md#imx-95-lpi2c1-is-not-the-m7s)), so it
       needs a bus the emitted configuration grants.
+
+**After stage C: reorganize `examples/`.** The melt-pot directories have grown one
+manifest per hardware check (`Consortium.{bringup,dma,hmi,tee,scmi}.toml`), each with
+its own `dist-*` tree, and the checks reach their code by different means: `mcu/build.rs`
+switches modules on markers in the generated module (DMA/IRQSTEER, and the AP's HMI and
+TEE builds), while the B8.4 SCMI check is a separate firmware crate (`mcu-scmi`), because
+the System Manager's reservation generates nothing to detect. Once stage C has moved
+clocks, pins and the SCMI agent into generated `init()`, settle one layout: which checks
+stay as examples, which become HIL fixtures, and how a variant selects its firmware.
 
 ### Stage D: Cross-cutting runtime and complete generated trees (about 4–5 weeks, then by demand)
 

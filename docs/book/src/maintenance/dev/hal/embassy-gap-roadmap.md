@@ -239,10 +239,16 @@ instance.
 
 ## Phase 6 — Platform plumbing Embassy never needs
 
-- [ ] **P6.1 i.MX 95 SCMI client.** Clocks, power domains, pinctrl and resets belong to the
-      System Manager and are requested over an MU with SCMI. Nothing in the HAL speaks
-      SCMI yet (`submodules/imx-sm` is unused). Until it does, `clock.rs` is inert on
-      i.MX 95 and depends on the SM board config pre-opening everything.
+- [x] **P6.1 i.MX 95 SCMI client.** Clocks, power domains, pinctrl and resets belong to the
+      System Manager and are requested over an MU with SCMI.
+      _Status (2026-12-07):_ done (PR #100). `consortium-pmi-scmi` is the agent (BASE,
+      CLOCK, PINCTRL, POWER, RESET over SMT with the System Manager's CRC32), the chip
+      database's `platform.scmi` record names the M7's channel (MU5 window A, lines 0–2,
+      SMT buffers in that MU's SRAM), and `consortium-cfg` reserves it (`CFG0702`). BASE
+      passed on the FRDM-i.MX95 ([Dec 7 log](../../log/dec-7-imx95-scmi.md)); see the
+      [binding plan](../pmi/imx95-binding.md). Nothing calls it from generated code
+      yet, so `clock.rs` stays inert on i.MX 95 and depends on the SM configuration
+      pre-opening everything until stage C lowers P2.2–P2.4 into SCMI calls.
 
 - [ ] **P6.2 STM32MP2 RIF ownership checks.** Verify at construction that the peripheral's
       (and DMA channel's) RIFSC CID belongs to this core, and return an error instead of a

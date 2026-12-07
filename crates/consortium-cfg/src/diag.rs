@@ -87,6 +87,7 @@ impl CfgError {
             Self::RemoteprocInvalidLayout { .. } => "CFG0604",
             Self::RemoteprocOverlap { .. } => "CFG0606",
             Self::ResourceConflict { .. } => "CFG0701",
+            Self::ScmiConflict { .. } => "CFG0702",
             Self::ClockOption(_) => "CFG0801",
             Self::UnknownClock(_) => "CFG0802",
             Self::ClockConflict(_) => "CFG0803",
@@ -139,6 +140,17 @@ impl Diagnostic {
 
     pub(crate) fn from_cfg_error(error: &CfgError) -> Self {
         let mut diagnostic = Self::error(error.code(), error.to_string());
+        if let CfgError::ScmiConflict {
+            agent,
+            source_configs,
+            ..
+        } = error
+        {
+            diagnostic.notes.push(format!(
+                "The System Manager assigns this resource to SCMI agent {agent} in {}.",
+                source_configs.join(", ")
+            ));
+        }
         if let CfgError::ImpreciseClock {
             tolerance: Some(hz),
             ..
@@ -207,7 +219,7 @@ impl DiagCtxt {
         let manifest = files.add(path.to_string_lossy().into_owned(), source.to_owned());
         let mut bsp_files = std::collections::BTreeMap::new();
         let config = term::Config::default();
-        let mut output = term::termcolor::NoColor::new(Vec::new());
+        let mut output = String::new();
         for diagnostic in &self.diagnostics {
             let severity = match diagnostic.level {
                 Level::Error => diagnostic::Severity::Error,
@@ -245,10 +257,10 @@ impl DiagCtxt {
                 .with_message(&diagnostic.message)
                 .with_labels(labels.collect())
                 .with_notes(notes.collect());
-            term::emit(&mut output, &config, &files, &rendered)
+            term::emit_to_string(&mut output, &config, &files, &rendered)
                 .expect("manifest spans and in-memory diagnostic output are valid");
         }
-        RenderedDiagnostics(String::from_utf8(output.into_inner()).expect("renderer writes UTF-8"))
+        RenderedDiagnostics(output)
     }
 }
 

@@ -61,6 +61,18 @@ pub enum ProtocolError {
         /// The length field the platform wrote.
         len: usize,
     },
+    /// A CRC32 channel received a different implementation-defined check kind.
+    SmtCheckMismatch {
+        /// The check kind in the reply.
+        received: u32,
+    },
+    /// The reply's CRC does not match its header and payload.
+    SmtCrcMismatch {
+        /// The CRC in the reply.
+        received: u32,
+        /// The CRC computed over the reply.
+        calculated: u32,
+    },
     /// A frame handed to the byte-frame transport traits is too short to carry
     /// its prefix: a sent frame without its header word, or a receive buffer
     /// without room for the header and status words.

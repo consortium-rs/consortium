@@ -28,6 +28,7 @@ exclude = [
   "examples/melt-pot/imx93/ta",
   "examples/melt-pot/imx95/app",
   "examples/melt-pot/imx95/mcu",
+  "examples/melt-pot/imx95/mcu-scmi",
   "examples/melt-pot/imx95/ta",
   "examples/melt-pot/stm32mp25/app",
   "examples/melt-pot/stm32mp25/mcu",

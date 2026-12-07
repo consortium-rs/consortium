@@ -101,6 +101,34 @@ fn gi_lines_map_to_gcr_gsr_gier() {
     assert_eq!(word(&regs, offsets::GIER), 0);
 }
 
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
+#[test]
+fn mu5_gi0_can_ring_and_wait_on_the_same_side() {
+    use crate::Doorbell;
+    use core::{
+        future::Future,
+        task::{Context, Poll, Waker},
+    };
+
+    let mut regs = [0u32; WINDOW_WORDS];
+    // SAFETY: `regs` backs a fake MUA window for the test.
+    let db = unsafe { MuDoorbell::<Primary, 5>::new_mapped(regs.as_mut_ptr() as usize) };
+    let line = ch(0);
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut completion = core::pin::pin!(db.wait(line));
+    assert_eq!(completion.as_mut().poll(&mut cx), Poll::Pending);
+
+    db.ring(line).unwrap();
+    assert_eq!(word(&regs, offsets::GCR), 1);
+    assert_eq!(word(&regs, offsets::GIER), 1);
+    assert_eq!(completion.as_mut().poll(&mut cx), Poll::Pending);
+
+    // The peer's GCR[0] raises this side's GSR[0].
+    regs[offsets::GSR as usize / 4] = 1;
+    assert_eq!(completion.as_mut().poll(&mut cx), Poll::Ready(Ok(line)));
+    assert_eq!(word(&regs, offsets::GIER), 0);
+}
+
 #[test]
 fn rf_lines_map_to_transmit_and_receive_registers() {
     let mut regs = [0u32; WINDOW_WORDS];

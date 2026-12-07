@@ -17,6 +17,7 @@
 //! Type-state entry points for configuration compilation.
 
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::{Arc, OnceLock},
 };
@@ -235,8 +236,44 @@ fn resolve_inputs(
 ) -> Result<IrBuilder, ErrorGuaranteed> {
     let resolver = Resolver { config, target };
     collect(dcx, |report| {
-        let remoteproc = resolver.validate_with(validation, report)?;
-        resolver.resolve(remoteproc, report)
+        if target.database.platform.scmi.is_empty() {
+            let remoteproc = resolver.validate_with(validation, report)?;
+            return resolver.resolve(remoteproc, report);
+        }
+
+        let mut pending = Vec::new();
+        let builder = {
+            let mut defer = |error, primary, secondary| {
+                pending.push((error, primary, secondary));
+                Ok(())
+            };
+            resolver
+                .validate_with(validation, &mut defer)
+                .and_then(|remoteproc| resolver.resolve(remoteproc, &mut defer))
+        };
+        if !pending.is_empty()
+            && let Ok(builder) = &builder
+        {
+            // A reserved mailbox can also lack a requested party or memory
+            // grant. Prefer the reservation for that channel, while retaining
+            // diagnostics from the rest of the manifest.
+            let mut reserved = HashSet::new();
+            freeze::check_scmi(&builder.0, &mut |error, primary, secondary| {
+                if let Some(index) = primary.ipc_channel_index() {
+                    reserved.insert(index);
+                }
+                report(error, primary, secondary)
+            })?;
+            pending.retain(|(_, primary, _)| {
+                primary
+                    .ipc_channel_index()
+                    .is_none_or(|index| !reserved.contains(&index))
+            });
+        }
+        for (error, primary, secondary) in pending {
+            report(error, primary, secondary)?;
+        }
+        builder
     })
 }
 

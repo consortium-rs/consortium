@@ -36,5 +36,8 @@ serde_json            = "1.0"
 serde_yaml            = "0.9"
 thiserror             = "2.0.21"
 
+[dev-dependencies]
+consortium-pmi-scmi = { path = "../consortium-pmi-scmi" }
+
 [lints]
 workspace = true

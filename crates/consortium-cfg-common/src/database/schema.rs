@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::HardwareDoorbellPeripheral;
+use super::{DoorbellWindow, HardwareDoorbellPeripheral};
 use crate::config::VisibleCore;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -19,8 +19,66 @@ pub struct ChipDatabase {
     /// Linux remoteproc loader contracts keyed by coprocessor name.
     #[serde(default)]
     pub remoteproc: HashMap<String, RemoteprocDatabase>,
+    #[serde(default)]
+    pub platform: PlatformDatabase,
     pub memory: MemoryDatabase,
     pub peripheral: PeripheralDatabase,
+}
+
+/// Resources assigned by the chip's platform firmware.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlatformDatabase {
+    #[serde(default)]
+    pub scmi: Vec<ScmiAgentRecord>,
+}
+
+/// The SCMI agent and mailbox assigned to a core by platform firmware.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScmiAgentRecord {
+    pub agent: String,
+    pub core: VisibleCore,
+    pub source: Vec<String>,
+    pub doorbell: String,
+    pub window: DoorbellWindow,
+    pub channels: Vec<ScmiChannel>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScmiChannel {
+    pub db: u8,
+    pub kind: ScmiChannelKind,
+    pub completion: Option<ScmiCompletion>,
+    /// Base and length as a canonical offset, like a doorbell party's `memory`:
+    /// a core adds the chip's peripheral alias for its security world
+    /// (non-secure `0x4000_0000` on i.MX 95, so the M7 reaches `0x0461_1000` at
+    /// `0x4461_1000`).
+    pub shmem: crate::config::MemoryRegion,
+    pub check: SmtCheck,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScmiChannelKind {
+    A2p,
+    P2aNotify,
+    P2aPriority,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScmiCompletion {
+    Doorbell,
+    Poll,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtCheck {
+    None,
+    Crc32,
 }
 
 /// Chip-specific Linux remoteproc loader contract.

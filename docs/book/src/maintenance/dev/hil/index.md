@@ -137,6 +137,49 @@ Each board needs some setup:
 A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
 STM32MP25), which tells a stalled bus apart from a missing interrupt.
 
+## SCMI Check (P6.1, B8.4)
+
+i.MX 95 only. Build `--manifest Consortium.scmi.toml --dist dist-scmi` in
+`examples/melt-pot/imx95` and run it with `run.sh imx95 dist-scmi`. The manifest is the
+bring-up one with the CM7 firmware swapped for `mcu-scmi`, so the usual `HIL M<n>`
+stages are graded too. `run.sh` adds `HIL S1` when the firmware carries it. Before the
+IPC bring-up, the firmware calls BASE `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and
+`DISCOVER_AGENT` over MU5 window A, GI0, with the SMT buffer at `0x44611000`
+(CRC32-checked). It does this once polled and once completed by the doorbell, then
+sends one request with a corrupted CRC. Expect:
+
+```text
+HWCHK-SCMI poll BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI doorbell BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI crc: corrupted request rejected with CrcError
+HIL S1 PASS SCMI BASE over MU5: …
+```
+
+A bus fault with `bfar` in `0x4461_0000..0x4462_0000` means the board's System Manager
+configuration does not grant the M7 MU5. Passed on 2026-12-07
+([log](../../log/dec-7-imx95-scmi.md)).
+
+The same firmware then grades `HIL S2`: what the System Manager lets agent `M7` do,
+compared with the permission tables imx-sm's `configtool.pl` generates from
+`configs/other/mx95frdmrpmsg.cfg`. Every probe leaves the platform as it found it.
+
+- **Clocks.** `CLOCK_GET_PERMISSIONS` should report all rights on LPUART3 and CAN1, and
+  none on LPI2C1 or LPUART1. The check then enables LPUART3's root, reads its rate,
+  and disables it again. Enabling LPI2C1's root must come back `Denied`.
+- **Pins.** `PINCTRL_REQUEST`, which the System Manager answers from its permission
+  table alone. `GPIO_IO14` should be granted (and is released again); `UART1_RXD` should
+  be `Denied`.
+- **Peripherals.** One read of each block's `VERID`, with precise data bus faults
+  ignored (`CCR.BFHFNMIGN` under `FAULTMASK`), so a denied block is logged as a bus
+  error instead of faulting the core. LPUART3 should read back while its root is on.
+  LPUART1 and LPI2C1 should bus-fault. The firmware logs `probing <block>` before each
+  read, so a hang points at the block.
+
+Each result is a `HWCHK-SCMI rights` line. A mismatch fails the stage and names the
+expected value. A different System Manager configuration changes the expectations,
+not the probes. Passed on 2026-12-07, all 13 graded results as configured
+([log](../../log/dec-7-imx95-scmi.md#run-4-the-agents-rights-hil-s2)).
+
 ## Board Setup Notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image

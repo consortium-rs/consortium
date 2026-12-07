@@ -42,7 +42,16 @@ pub enum Status {
     HardwareError,
     /// `PROTOCOL_ERROR` (-10).
     ProtocolError,
-    /// A code this crate does not name, carried raw.
+    /// `IN_USE` (-11).
+    InUse,
+    /// `PARTIAL_ERROR` (-12).
+    PartialError,
+    /// NXP System Manager's `SM_ERR_CRC_ERROR` (-129).
+    CrcError,
+    /// Another vendor-specific code, carried raw (SCMI reserves -128 and below
+    /// for vendors).
+    Vendor(i32),
+    /// An unrecognized standard-range status or an out-of-range positive code.
     Unknown(i32),
 }
 
@@ -61,6 +70,10 @@ impl Status {
             -8 => Self::GenericError,
             -9 => Self::HardwareError,
             -10 => Self::ProtocolError,
+            -11 => Self::InUse,
+            -12 => Self::PartialError,
+            -129 => Self::CrcError,
+            ..=-128 => Self::Vendor(raw),
             other => Self::Unknown(other),
         }
     }
@@ -84,6 +97,8 @@ mod tests {
             Status::GenericError,
             Status::HardwareError,
             Status::ProtocolError,
+            Status::InUse,
+            Status::PartialError,
         ];
         for (i, status) in named.into_iter().enumerate() {
             assert_eq!(Status::from_raw(-(i as i32)), status);
@@ -92,7 +107,15 @@ mod tests {
 
     #[test]
     fn keeps_unknown_codes() {
-        assert_eq!(Status::from_raw(-11), Status::Unknown(-11));
+        assert_eq!(Status::from_raw(-13), Status::Unknown(-13));
+        assert_eq!(Status::from_raw(-127), Status::Unknown(-127));
         assert_eq!(Status::from_raw(7), Status::Unknown(7));
+    }
+
+    #[test]
+    fn decodes_vendor_statuses() {
+        assert_eq!(Status::from_raw(-128), Status::Vendor(-128));
+        assert_eq!(Status::from_raw(-129), Status::CrcError);
+        assert_eq!(Status::from_raw(-130), Status::Vendor(-130));
     }
 }

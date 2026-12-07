@@ -179,9 +179,12 @@ mod tests {
             let Some((_, rest)) = line.trim().split_once("::impl_") else {
                 continue;
             };
-            let Some((_, args)) = rest.split_once("!(") else {
+            let Some((binding, args)) = rest.split_once("!(") else {
                 continue;
             };
+            if binding == "gpio_pin" {
+                continue;
+            }
             let name = args.split(',').next().unwrap().trim();
             assert!(lpcg(name).is_some(), "{name} has no LPCG entry");
             checked += 1;

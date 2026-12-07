@@ -20,7 +20,7 @@ use consortium_cfg::{
     compile,
     config::VisibleCore,
     diag::{DiagCtxt, Level},
-    ir::{Function, Owner, PlatformUser, ResourceKey, WindowSide},
+    ir::{Function, Owner, PlatformUser, Reason, ResourceInfo, ResourceKey, WindowSide},
     parse,
     target::Family,
 };
@@ -73,6 +73,134 @@ fn freezes_sorted_resources_and_remaps_function_references() {
         ir[timer].grants[0].owner,
         Owner::Platform(PlatformUser::TimeDriver)
     );
+}
+
+#[test]
+fn scmi_reserves_mu5_and_nested_smt_buffers_without_ipc() {
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        let source = format!(
+            r#"
+[profile]
+chip = "{chip}"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+"#
+        );
+        let mut dcx = DiagCtxt::default();
+        let frozen = compile(&source, Path::new("Consortium.toml"), &mut dcx).unwrap();
+        let ir = frozen.ir();
+        assert!(ir.verify());
+        let [
+            Function::ScmiAgent {
+                core,
+                window,
+                channels,
+                ..
+            },
+        ] = ir.functions()
+        else {
+            panic!("{chip}: expected one platform agent");
+        };
+        assert_eq!(core.to_string(), "cm7");
+        assert_eq!(
+            ir[*window].key,
+            ResourceKey::DoorbellWindow {
+                block: "MU5".into(),
+                side: WindowSide::A,
+            }
+        );
+        assert_eq!(channels.len(), 3);
+        for (db, &(line, buffer)) in channels.iter().enumerate() {
+            assert_eq!(
+                ir[line].key,
+                ResourceKey::DoorbellChannel {
+                    block: "MU5".into(),
+                    chan: db as u32,
+                }
+            );
+            assert!(matches!(
+                ir[buffer].info,
+                ResourceInfo::SharedMemory(memory)
+                    if memory.base == 0x0461_1000 + db as u32 * 0x80 && memory.length == 0x80
+            ));
+        }
+        let ids = std::iter::once(*window)
+            .chain(channels.iter().flat_map(|&(line, buffer)| [line, buffer]));
+        for id in ids {
+            let resource = &ir[id];
+            let [grant] = resource.grants.as_slice() else {
+                panic!("expected one grant for {}", resource.key);
+            };
+            assert_eq!(grant.owner, Owner::Platform(PlatformUser::ScmiAgent));
+            assert_eq!(
+                grant.origin.reason,
+                Reason::Generated {
+                    by: PlatformUser::ScmiAgent,
+                },
+            );
+        }
+    }
+}
+
+/// Freeze a CM7 manifest with one reserved firmware RAM window.
+fn freeze_with_cm7_ram(chip: &str, origin: u32) -> (bool, DiagCtxt) {
+    let source = format!(
+        r#"
+[profile]
+chip = "{chip}"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm7 = "./mcu"
+
+[remoteproc.cm7.ram]
+origin = {origin:#010x}
+length = 0x1000
+"#
+    );
+    let mut dcx = DiagCtxt::default();
+    let legalized = parse(&source, Path::new("Consortium.toml"), &mut dcx)
+        .unwrap()
+        .resolve(&mut dcx)
+        .unwrap()
+        .legalize(&mut dcx)
+        .unwrap();
+    let rejected = legalized.freeze(&mut dcx).is_err();
+    (rejected, dcx)
+}
+
+/// Remoteproc origins are CPU addresses, so the SMT buffers (canonical
+/// `0x04611000` in the record) are compared through the peripheral aliases: the
+/// M7 reaches MU5's SRAM at `0x44611000` non-secure and `0x54611000` secure.
+#[test]
+fn freeze_rejects_a_firmware_reservation_over_an_smt_buffer() {
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        for origin in [0x4461_1000, 0x5461_1000] {
+            let (rejected, dcx) = freeze_with_cm7_ram(chip, origin);
+            assert!(rejected, "{chip} {origin:#x}");
+            let [diagnostic] = dcx.diagnostics() else {
+                panic!("expected one SCMI conflict, got {:?}", dcx.diagnostics());
+            };
+            assert_eq!(diagnostic.code.as_str(), "CFG0702");
+            assert!(
+                diagnostic.message.contains("canonical 0x04611000"),
+                "{}",
+                diagnostic.message
+            );
+            assert_eq!(diagnostic.labels.len(), 1);
+        }
+        // The canonical value is not an M7 address, so a window there leaves
+        // the mailbox alone.
+        let (_, dcx) = freeze_with_cm7_ram(chip, 0x0461_1000);
+        assert!(
+            !dcx.diagnostics()
+                .iter()
+                .any(|d| d.code.as_str() == "CFG0702"),
+            "{chip}: {:?}",
+            dcx.diagnostics()
+        );
+    }
 }
 
 #[test]

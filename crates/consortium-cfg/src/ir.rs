@@ -363,6 +363,14 @@ pub enum Function {
         timer: ResourceId,
         clock: Option<ResourceId>,
     },
+    ScmiAgent {
+        core: VisibleCore,
+        /// Index into the target's platform SCMI records.
+        record: usize,
+        window: ResourceId,
+        /// Doorbell line and SMT memory resource for each channel.
+        channels: Vec<(ResourceId, ResourceId)>,
+    },
 }
 
 impl Function {
@@ -374,6 +382,7 @@ impl Function {
             Self::Remoteproc { core, .. } => (3, core.to_string(), 0),
             Self::TimeDriver { core, .. } => (4, core.to_string(), 0),
             Self::Gpio(gpio) => (5, gpio.name.clone(), 0),
+            Self::ScmiAgent { core, record, .. } => (6, core.to_string(), *record),
         }
     }
 
@@ -416,6 +425,15 @@ impl Function {
             Self::TimeDriver { timer, clock, .. } => {
                 *timer = map(*timer);
                 *clock = clock.map(&map);
+            }
+            Self::ScmiAgent {
+                window, channels, ..
+            } => {
+                *window = map(*window);
+                for (line, shmem) in channels {
+                    *line = map(*line);
+                    *shmem = map(*shmem);
+                }
             }
         }
     }
