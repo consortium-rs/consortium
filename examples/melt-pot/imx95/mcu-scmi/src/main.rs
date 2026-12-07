@@ -22,6 +22,10 @@
 //! as SCMI agent `M7` and logs `HWCHK-SCMI` lines into the ring, and the firmware
 //! goes on to serve `sensor` so the CA55 application runs as usual.
 //!
+//! The bring-up narration is `../mcu`'s own `hil.rs`, compiled in unchanged, so
+//! `scripts/hil/run.sh imx95 dist-scmi` grades the same `HIL M<n>` stages as a
+//! bring-up run, plus `HIL S1`, this check's verdict.
+//!
 //! The agent is hand-built: stage C's generated `init()` will construct it from
 //! the chip database's `platform.scmi` record, but until then nothing does, so
 //! [`scmi`] repeats the record's values.
@@ -36,6 +40,10 @@ use embassy_executor::Spawner;
 use embassy_time::Timer;
 use melt_pot_shared::SensorReading;
 
+// The bring-up stage narration, shared with `../mcu` (same MU7 channel, IPC
+// window and vectors, since the manifest's layout is the bring-up one).
+#[path = "../../mcu/src/hil.rs"]
+mod hil;
 mod scmi;
 
 /// Reports the panic into the CDBG ring, then parks the core.
@@ -84,12 +92,20 @@ fn park() -> ! {
 include!("consortium.gen.rs");
 
 #[consortium_runtime_mcu::main]
-async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
+async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
+    hil::launched();
+    // Before the monitor starts, as `../mcu` runs its DMA check: the SCMI
+    // exchanges take milliseconds and touch nothing the IPC stages watch.
     scmi::run().await;
+    spawner.spawn(hil::monitor().unwrap());
 
-    let mut sensor = ::consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR).await?;
-    defmt::info!("sensor channel connected");
+    hil::connecting();
+    let mut sensor = ::consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR)
+        .await
+        .inspect_err(|e| defmt::error!("HIL M6 FAIL Connect returned {}", e))?;
+    hil::connected();
+
     let mut seq: u32 = 0;
     loop {
         let reading = SensorReading {
@@ -97,7 +113,8 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
             seq,
         };
         // A slot the CA55 has not drained yet skips this sample.
-        let _ = sensor.send(&reading).await;
+        let sent = sensor.send(&reading).await;
+        hil::sent(reading.seq, sent.is_ok());
         seq = seq.wrapping_add(1);
         Timer::after_secs(1).await;
     }

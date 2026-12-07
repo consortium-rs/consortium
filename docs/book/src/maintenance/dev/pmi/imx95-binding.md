@@ -257,7 +257,10 @@ crate of its own because the reservation generates nothing `mcu/build.rs` could 
 on. Generated code emits vectors only for manifest doorbells, so the firmware installs
 `MU5_A` itself and enables its NVIC line. The corrupted request is written through
 `Smt::write_request` with a correct CRC, then one bit of `impCrc` is flipped before the
-ring. Its verdict is the last `HWCHK-SCMI PASS`/`FAIL` line in the defmt ring.
+ring. It compiles in `../mcu`'s `hil.rs`, so `scripts/hil/run.sh imx95 dist-scmi` grades the
+usual bring-up stages plus `HIL S1`, this check's verdict; the `HWCHK-SCMI` lines
+before it carry the details. The board image needs no change: only the application and
+firmware from `dist-scmi` are used.
 
 Passes when: the agent name reads back as `M7`, both completion forms return the same
 answers, and one deliberately corrupted CRC comes back with status −129

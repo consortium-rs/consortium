@@ -18,7 +18,8 @@ rustflags = [
 ]
 
 [env]
-# defmt's compile-time filter defaults to `error`; the HWCHK-SCMI results are
-# `info`. Everything else stays at `info` too: the time driver traces every timer
-# interrupt, which would flood the 8 KiB ring before the AP drains it.
-DEFMT_LOG = "info,melt_pot_imx95_mcu_scmi=trace"
+# defmt's compile-time filter defaults to `error`. As in `../mcu`: `trace` for
+# this crate (generated init, the shared HIL narration, the SCMI check), the IPC
+# transport and the runtime; everything else, the HAL included, at `info`, since
+# the time driver traces every timer interrupt and would flood the 8 KiB ring.
+DEFMT_LOG = "info,melt_pot_imx95_mcu_scmi=trace,consortium_ipc_transport_memory=trace,consortium_runtime_mcu=trace"

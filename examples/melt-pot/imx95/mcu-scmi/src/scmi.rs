@@ -29,8 +29,9 @@
 //!
 //! It passes when the agent reads back as `M7`, both completion forms agree, and
 //! the corrupted request comes back with the System Manager's `SM_ERR_CRC_ERROR`
-//! (−129), which shows the platform checks the CRC. The verdict is the final
-//! `HWCHK-SCMI PASS`/`FAIL` line.
+//! (−129), which shows the platform checks the CRC. The verdict is one
+//! `HIL S1 PASS`/`FAIL` line, which `scripts/hil/run.sh` grades; the
+//! `HWCHK-SCMI` lines before it carry the details.
 //!
 //! The MU SRAM sits in the M7's Code region, which the default memory map makes
 //! Normal write-through memory. This manifest enables no data cache (no channel
@@ -93,7 +94,7 @@ pub async fn run() {
     // docs), so `UncachedRegion` describes it.
     let region = unsafe { UncachedRegion::new(SMT_BASE as *mut u8, SMT_LEN) };
     let Ok(a2p) = Chan::new::<Bell>(A2P) else {
-        defmt::error!("HWCHK-SCMI FAIL GI {=u8} is not an MU line", A2P);
+        defmt::error!("HIL S1 FAIL SCMI: GI {=u8} is not an MU line", A2P);
         return;
     };
     defmt::info!(
@@ -111,11 +112,11 @@ pub async fn run() {
     let forms_agree = polled.is_some() && polled == rung;
     if agent_is_m7 && forms_agree && crc_rejected {
         defmt::info!(
-            "HWCHK-SCMI PASS agent M7, poll and doorbell agree, corrupted CRC rejected with -129"
+            "HIL S1 PASS SCMI BASE over MU5: agent M7, poll and doorbell agree, corrupted CRC rejected with -129"
         );
     } else {
         defmt::error!(
-            "HWCHK-SCMI FAIL agent_is_m7={=bool} forms_agree={=bool} crc_rejected={=bool}",
+            "HIL S1 FAIL SCMI BASE over MU5: agent_is_m7={=bool} forms_agree={=bool} crc_rejected={=bool}",
             agent_is_m7,
             forms_agree,
             crc_rejected
