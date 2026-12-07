@@ -142,11 +142,12 @@ deploy_root = "/opt/consortium"
     }
 }
 
-#[test]
-fn freeze_rejects_a_firmware_reservation_over_an_smt_buffer() {
-    let source = r#"
+/// Freeze a CM7 manifest with one reserved firmware RAM window.
+fn freeze_with_cm7_ram(chip: &str, origin: u32) -> (bool, DiagCtxt) {
+    let source = format!(
+        r#"
 [profile]
-chip = "mimx9596xvt"
+chip = "{chip}"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
@@ -154,23 +155,52 @@ deploy_root = "/opt/consortium"
 cm7 = "./mcu"
 
 [remoteproc.cm7.ram]
-origin = 0x04611000
+origin = {origin:#010x}
 length = 0x1000
-"#;
+"#
+    );
     let mut dcx = DiagCtxt::default();
-    let legalized = parse(source, Path::new("Consortium.toml"), &mut dcx)
+    let legalized = parse(&source, Path::new("Consortium.toml"), &mut dcx)
         .unwrap()
         .resolve(&mut dcx)
         .unwrap()
         .legalize(&mut dcx)
         .unwrap();
-    assert!(legalized.freeze(&mut dcx).is_err());
-    let [diagnostic] = dcx.diagnostics() else {
-        panic!("expected one SCMI conflict, got {:?}", dcx.diagnostics());
-    };
-    assert_eq!(diagnostic.code.as_str(), "CFG0702");
-    assert!(diagnostic.message.contains("SMT buffer"));
-    assert_eq!(diagnostic.labels.len(), 1);
+    let rejected = legalized.freeze(&mut dcx).is_err();
+    (rejected, dcx)
+}
+
+/// Remoteproc origins are CPU addresses, so the SMT buffers (canonical
+/// `0x04611000` in the record) are compared through the peripheral aliases: the
+/// M7 reaches MU5's SRAM at `0x44611000` non-secure and `0x54611000` secure.
+#[test]
+fn freeze_rejects_a_firmware_reservation_over_an_smt_buffer() {
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        for origin in [0x4461_1000, 0x5461_1000] {
+            let (rejected, dcx) = freeze_with_cm7_ram(chip, origin);
+            assert!(rejected, "{chip} {origin:#x}");
+            let [diagnostic] = dcx.diagnostics() else {
+                panic!("expected one SCMI conflict, got {:?}", dcx.diagnostics());
+            };
+            assert_eq!(diagnostic.code.as_str(), "CFG0702");
+            assert!(
+                diagnostic.message.contains("canonical 0x04611000"),
+                "{}",
+                diagnostic.message
+            );
+            assert_eq!(diagnostic.labels.len(), 1);
+        }
+        // The canonical value is not an M7 address, so a window there leaves
+        // the mailbox alone.
+        let (_, dcx) = freeze_with_cm7_ram(chip, 0x0461_1000);
+        assert!(
+            !dcx.diagnostics()
+                .iter()
+                .any(|d| d.code.as_str() == "CFG0702"),
+            "{chip}: {:?}",
+            dcx.diagnostics()
+        );
+    }
 }
 
 #[test]

@@ -158,27 +158,57 @@ pub(crate) fn check_scmi(ir: &SystemIr, report: &mut Report<'_>) -> Result<(), C
                 conflict(&reserved, grant)?;
             }
         }
+        // The record's `shmem` is a canonical peripheral offset, like every
+        // other window in the memory database, and so are `SharedMemory`
+        // resources. Remoteproc origins are addresses as the remote core issues
+        // them, so the buffer is compared there through each peripheral alias
+        // (on i.MX 95 non-secure `0x4000_0000` and secure `0x5000_0000` reach
+        // the same MU SRAM); a chip with no alias addresses it canonically.
+        let database = &ir.target.database;
+        let mut aliases: Vec<u64> = database
+            .peripheral
+            .aliases
+            .iter()
+            .map(|alias| u64::from(alias.address))
+            .collect();
+        if aliases.is_empty() {
+            aliases.push(0);
+        }
         for &(_, buffer) in channels {
             let smt = ir.memory(buffer);
-            let base = u64::from(smt.base);
-            let end = base + u64::from(smt.length);
-            let reserved = format!("SMT buffer at {base:#010x}..{end:#010x}");
+            let canonical = u64::from(smt.base);
+            let length = u64::from(smt.length);
             for resource in &ir.resources {
-                let (start, length) = match resource.info {
+                let (start, size, offsets) = match resource.info {
                     ResourceInfo::SharedMemory(memory) => {
-                        (u64::from(memory.base), u64::from(memory.length))
+                        (u64::from(memory.base), u64::from(memory.length), &[0][..])
                     }
                     ResourceInfo::RemoteprocMemory {
                         origin,
                         length,
                         reserved: true,
-                    } => (origin, length),
+                    } => (origin, length, &aliases[..]),
                     _ => continue,
                 };
-                if length != 0 && start < end && base < start.saturating_add(length) {
-                    for grant in &resource.grants {
-                        conflict(&reserved, grant)?;
-                    }
+                if size == 0 {
+                    continue;
+                }
+                let end_of_claim = start.saturating_add(size);
+                let Some(base) = offsets
+                    .iter()
+                    .map(|offset| canonical + offset)
+                    .find(|&base| start < base + length && base < end_of_claim)
+                else {
+                    continue;
+                };
+                let end = base + length;
+                let reserved = if base == canonical {
+                    format!("SMT buffer at {base:#010x}..{end:#010x}")
+                } else {
+                    format!("SMT buffer at {base:#010x}..{end:#010x} (canonical {canonical:#010x})")
+                };
+                for grant in &resource.grants {
+                    conflict(&reserved, grant)?;
                 }
             }
         }
