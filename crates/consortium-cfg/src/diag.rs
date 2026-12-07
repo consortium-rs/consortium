@@ -87,6 +87,7 @@ impl CfgError {
             Self::RemoteprocInvalidLayout { .. } => "CFG0604",
             Self::RemoteprocOverlap { .. } => "CFG0606",
             Self::ResourceConflict { .. } => "CFG0701",
+            Self::ScmiConflict { .. } => "CFG0702",
             Self::ClockOption(_) => "CFG0801",
             Self::UnknownClock(_) => "CFG0802",
             Self::ClockConflict(_) => "CFG0803",
@@ -139,6 +140,17 @@ impl Diagnostic {
 
     pub(crate) fn from_cfg_error(error: &CfgError) -> Self {
         let mut diagnostic = Self::error(error.code(), error.to_string());
+        if let CfgError::ScmiConflict {
+            agent,
+            source_configs,
+            ..
+        } = error
+        {
+            diagnostic.notes.push(format!(
+                "The System Manager assigns this resource to SCMI agent {agent} in {}.",
+                source_configs.join(", ")
+            ));
+        }
         if let CfgError::ImpreciseClock {
             tolerance: Some(hz),
             ..

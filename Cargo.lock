@@ -694,6 +694,7 @@ name = "consortium-data"
 version = "0.7.0"
 dependencies = [
  "consortium-cfg-common",
+ "consortium-pmi-scmi",
  "serde",
  "serde_json",
  "serde_yaml",

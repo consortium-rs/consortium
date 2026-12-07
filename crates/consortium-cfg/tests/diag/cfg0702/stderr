@@ -1,0 +1,7 @@
+error[CFG0702]: MU5 register window A is reserved for SCMI
+  ┌─ cfg0702/Consortium.toml:8:17
+  │
+8 │ doorbell      = "mu5"
+  │                 ^^^^^
+  │
+  = The System Manager assigns this resource to SCMI agent M7 in mx95evk, mx95frdm, mx95evkrpmsg, mx95frdmrpmsg.

@@ -43,6 +43,22 @@ impl ManifestPath {
         }
     }
 
+    pub(crate) fn ipc_channel_index(&self) -> Option<usize> {
+        if let [
+            PathPart::Key(ipc),
+            PathPart::Key(channel),
+            PathPart::Index(index),
+            ..,
+        ] = self.0.as_slice()
+            && ipc == "ipc"
+            && channel == "channel"
+        {
+            Some(*index)
+        } else {
+            None
+        }
+    }
+
     pub fn index(mut self, index: usize) -> Self {
         self.0.push(PathPart::Index(index));
         self

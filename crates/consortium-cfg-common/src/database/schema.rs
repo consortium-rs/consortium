@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::HardwareDoorbellPeripheral;
+use super::{DoorbellWindow, HardwareDoorbellPeripheral};
 use crate::config::VisibleCore;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -19,8 +19,63 @@ pub struct ChipDatabase {
     /// Linux remoteproc loader contracts keyed by coprocessor name.
     #[serde(default)]
     pub remoteproc: HashMap<String, RemoteprocDatabase>,
+    #[serde(default)]
+    pub platform: PlatformDatabase,
     pub memory: MemoryDatabase,
     pub peripheral: PeripheralDatabase,
+}
+
+/// Resources assigned by the chip's platform firmware.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlatformDatabase {
+    #[serde(default)]
+    pub scmi: Vec<ScmiAgentRecord>,
+}
+
+/// The SCMI agent and mailbox assigned to a core by platform firmware.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScmiAgentRecord {
+    pub agent: String,
+    pub core: VisibleCore,
+    pub source: Vec<String>,
+    pub doorbell: String,
+    pub window: DoorbellWindow,
+    pub channels: Vec<ScmiChannel>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScmiChannel {
+    pub db: u8,
+    pub kind: ScmiChannelKind,
+    pub completion: Option<ScmiCompletion>,
+    /// Physical base and length as seen by the agent core.
+    pub shmem: crate::config::MemoryRegion,
+    pub check: SmtCheck,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScmiChannelKind {
+    A2p,
+    P2aNotify,
+    P2aPriority,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScmiCompletion {
+    Doorbell,
+    Poll,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SmtCheck {
+    None,
+    Crc32,
 }
 
 /// Chip-specific Linux remoteproc loader contract.

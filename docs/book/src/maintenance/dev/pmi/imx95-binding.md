@@ -177,11 +177,12 @@ note already sketches:
 - `--emit ir` shows the reservation, so the IR snapshots of the i.MX 95 melt-pot
   manifests change to include it.
 
-That needs M1 of the pipeline (resolvers and `freeze`). The record, the agent changes
-and the board check do not, so B8.1, B8.2 and B8.4 can land first and B8.3 waits for
-M1. If P6.1 has to finish before M1, B8.3 is one more check in `Session::validate` with
-its own diagnostic code, carried into the resolver by M1; that is the fallback, not the
-plan.
+That needs M1 of the pipeline (resolvers and `freeze`), which landed with M0–M5 on
+2026-12-06; `PlatformUser::ScmiAgent` already exists in the IR. B8.3 reads the record,
+so it follows B8.1 and lands before the agent changes: the order is B8.1, B8.3, B8.2,
+B8.4. The SMT buffers are `Memory` resources inside MU5's A register window, which the
+same resolver grants as a `DoorbellWindow`; `freeze` must accept that nesting for one
+owner, and B8.3 tests it.
 
 No generated code changes in P6.1. Stage C's step 11 is the first to construct the
 agent in generated `init()`.
@@ -191,29 +192,50 @@ agent in generated `init()`.
 1. **The SMT check.** `Smt::new` stays as it is (no check).
    `Smt::with_check(region, SmtCheck::Crc32)` makes the send path write
    `impStatus = 3` and `impCrc`, and the receive path verify both and report a mismatch
-   as a new error. `status` names −129 as an NXP status (`CrcError`) instead of
-   `Unknown(-129)`, kept apart from the spec's 0 … −10. The CRC variant (polynomial,
-   reflection, initial value, final XOR) comes from `components/crc/sm_crc.c`, with a
-   test vector computed by that code, not from memory. `tests/fake_server.rs` gains a CRC mode and a case where a corrupted
+   as a new error. The CRC variant (polynomial, reflection, initial value, final XOR)
+   comes from `components/crc/sm_crc.c`, with a test vector computed by that code, not
+   from memory. `tests/fake_server.rs` gains a CRC mode and a case where a corrupted
    reply is rejected.
-2. **ECC-safe access.** Header, payload and CRC writes into the window are aligned
+2. **Vendor statuses.** `Status` gains a vendor range, as `arm-scmi`'s `StatusCode`
+   has: a code at or below −128 is a vendor status, and −129 is named as NXP's
+   `CrcError` instead of `Unknown(-129)`. The standard range grows to SCMI 4.0's −11
+   (`IN_USE`) and −12 (`PARTIAL_ERROR`). `Unknown` is left for codes in neither range.
+3. **ECC-safe access.** Header, payload and CRC writes into the window are aligned
    32-bit volatile stores; a payload that is not a multiple of 4 is padded in a local
    word. Reads likewise. A test over a `Region` that records access widths checks it.
-3. **The window bound.** A message whose `length` would exceed the window (104 here) is
+4. **Reply ordering.** `try_recv_message` issues `fence(Acquire)` after it sees the free
+   bit and before it reads the reply. The doorbell path is ordered only when the wait
+   future itself observed the reply, and the polling path not at all; on the M7 the MU
+   SRAM is Device memory, so this matters for other regions, such as a Normal
+   non-cacheable window on an A-core. `arm-scmi` 0.2.1 fixed the same gap.
+5. **The window bound.** A message whose `length` would exceed the window (104 here) is
    rejected before anything is written, with tests at 104 and 108.
-4. **Completion on the request line.** A fake-server case where the platform rings the
+6. **Completion on the request line.** A fake-server case where the platform rings the
    request's own channel only when `SMT_COMP_INT` was set, as `RPC_SMT_Tx` does, for both
    `Completion` forms.
+7. **Cross-checked payloads.** `arm-scmi` (Arm's TrustedFirmware agent, written against
+   SCMI 4.0 beta 0) is a second source for the Base and Power message ids and layouts,
+   beside Linux's `drivers/firmware/arm_scmi`. Two of its fixes become fake-server cases:
+   a status-only error reply (`length` 8, no return values) to a message that normally
+   returns data, and the variable-length `BASE_DISCOVER_LIST_PROTOCOLS` reply.
+   `arm-scmi` is a reference, not a dependency: it is blocking only, never requests
+   doorbell completion, zeroes the `check=crc32` fields, does not guarantee 32-bit
+   stores, has no Clock, Pin Control or Reset, and needs Rust 1.88.
 
 ## Steps
 
-| Step      | Contents                                                                                 | Evidence                                                     | Estimate       |
-| --------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- |
-| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                              | `consortium-data` rule test; the `pac-test` provenance check | 1 day          |
-| B8.2      | SMT CRC32, ECC-safe access, window bound, completion; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1 day          |
-| B8.3      | The `scmi` resolver and its conflict (after pipeline M1)                                 | one diagnostic UI test; IR snapshots                         | 0.5–1 day      |
-| B8.4      | BASE check on the FRDM-i.MX95                                                            | see below; a dated log entry                                 | 1 day          |
-| **Total** |                                                                                          |                                                              | **3.5–4 days** |
+| Step      | Contents                                                                                                                                       | Evidence                                                     | Estimate         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------- |
+| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                                                                                    | `consortium-data` rule test; the `pac-test` provenance check | 1 day            |
+| B8.3      | The `scmi` resolver and its conflict                                                                                                           | one diagnostic UI test; IR snapshots                         | 0.5–1 day        |
+| B8.2      | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1–1.5 days       |
+| B8.4      | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
+| **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
+
+The rows are in landing order. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
+B8.1's values and B8.2's CRC and ECC-safe access, since the System Manager answers an
+unchecked request with −129. If B8.4 finds the record wrong, B8.1 is corrected and
+B8.3's IR snapshots are regenerated.
 
 ### B8.4: the BASE check
 

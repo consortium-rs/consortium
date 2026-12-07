@@ -31,8 +31,8 @@ use crate::{
     emit::rust::ipc::DoorbellMeta,
     error::CfgError,
     ir::{
-        Access, Driver, Function, Grant, IpcChannel, IpcEndpoint, IrBuilder, Origin, Owner, Reason,
-        ResourceInfo, ResourceKey, WindowSide,
+        Access, Driver, Function, Grant, IpcChannel, IpcEndpoint, IrBuilder, Origin, Owner,
+        PlatformUser, Reason, ResourceInfo, ResourceKey, WindowSide,
     },
     source::ManifestPath,
     target::Target,
@@ -75,6 +75,7 @@ impl Resolver<'_> {
         report: &mut Report<'_>,
     ) -> Result<IrBuilder, CfgError> {
         let mut ir = IrBuilder::new(self.target.clone());
+        self.resolve_scmi(&mut ir);
         self.resolve_ipc(&mut ir, report)?;
         self.resolve_debug(&mut ir);
         self.resolve_drivers(&mut ir, report)?;
@@ -83,6 +84,73 @@ impl Resolver<'_> {
         ir.0.remoteproc = remoteproc;
         ir.0.debug_mode = self.config.dbg.mode;
         Ok(ir)
+    }
+
+    fn resolve_scmi(&self, ir: &mut IrBuilder) {
+        let database = &self.target.database;
+        for (record, agent) in database.platform.scmi.iter().enumerate() {
+            let (database_index, doorbell) = database
+                .peripheral
+                .doorbells
+                .iter()
+                .enumerate()
+                .find(|(_, doorbell)| doorbell.name.eq_ignore_ascii_case(&agent.doorbell))
+                .expect("bundled SCMI records refer to a known doorbell");
+            let block = doorbell.name.to_ascii_uppercase();
+            let side = match agent.window {
+                DoorbellWindow::A => WindowSide::A,
+                DoorbellWindow::B => WindowSide::B,
+            };
+            let at = path("platform").key("scmi").index(record);
+            let grant = |path| Grant {
+                owner: Owner::Platform(PlatformUser::ScmiAgent),
+                access: Access::Rw,
+                origin: Origin {
+                    path,
+                    reason: Reason::Generated {
+                        by: PlatformUser::ScmiAgent,
+                    },
+                },
+            };
+            let info = ResourceInfo::Doorbell { database_index };
+            let window = ir.claim(
+                ResourceKey::DoorbellWindow {
+                    block: block.clone(),
+                    side,
+                },
+                info.clone(),
+                grant(at.clone().key("window")),
+            );
+            let channels = agent
+                .channels
+                .iter()
+                .enumerate()
+                .map(|(index, channel)| {
+                    let channel_path = at.clone().key("channels").index(index);
+                    let line = ir.claim(
+                        ResourceKey::DoorbellChannel {
+                            block: block.clone(),
+                            chan: u32::from(channel.db),
+                        },
+                        info.clone(),
+                        grant(channel_path.clone().key("db")),
+                    );
+                    let shmem_path = channel_path.key("shmem");
+                    let shmem = ir.claim(
+                        ResourceKey::Memory(shmem_path.to_string()),
+                        ResourceInfo::SharedMemory(channel.shmem),
+                        grant(shmem_path),
+                    );
+                    (line, shmem)
+                })
+                .collect();
+            ir.0.functions.push(Function::ScmiAgent {
+                core: agent.core,
+                record,
+                window,
+                channels,
+            });
+        }
     }
 
     fn resolve_ipc(&self, ir: &mut IrBuilder, report: &mut Report<'_>) -> Result<(), CfgError> {
@@ -112,18 +180,6 @@ impl Resolver<'_> {
                     continue;
                 }
             };
-            let Some(memory) = channel.memory() else {
-                report(
-                    CfgError::Manifest(format!(
-                        "ipc channel '{}' uses the memory pattern but sets no config.memory",
-                        channel.name
-                    )),
-                    at.clone().key("config"),
-                    None,
-                )?;
-                continue;
-            };
-
             let mut endpoints = HashMap::new();
             let mut parties: Vec<_> = channel.endpoints.iter().collect();
             parties.sort_by_key(|(party, _)| party.to_string());
@@ -204,7 +260,15 @@ impl Resolver<'_> {
                     )?;
                 }
             }
-            let Ok(endpoints) = active.try_into() else {
+            let Some(memory) = channel.memory() else {
+                report(
+                    CfgError::Manifest(format!(
+                        "ipc channel '{}' uses the memory pattern but sets no config.memory",
+                        channel.name
+                    )),
+                    at.clone().key("config"),
+                    None,
+                )?;
                 continue;
             };
             let memory_at = at.key("config").key("memory");
@@ -218,6 +282,9 @@ impl Resolver<'_> {
             };
             claim_memory(channel.primary);
             let memory = claim_memory(channel.secondary);
+            let Ok(endpoints) = active.try_into() else {
+                continue;
+            };
             ir.0.functions.push(Function::IpcChannel(IpcChannel {
                 name: channel.name.clone(),
                 declaration,

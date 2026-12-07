@@ -7,6 +7,28 @@ cp:
     variant: manager
   - name: cm7
     variant: remote
+platform:
+  scmi:
+    # SCMI_AGENT0 in the NXP imx-sm android-17.0.0_1.0.0 configurations below.
+    - agent: M7
+      core: cm7
+      source: [mx95evk, mx95frdm, mx95evkrpmsg, mx95frdmrpmsg]
+      doorbell: MU5
+      window: a
+      channels:
+        - db: 0
+          kind: a2p
+          completion: doorbell
+          shmem: { base: 0x04611000, length: 0x80 }
+          check: crc32
+        - db: 1
+          kind: p2a_notify
+          shmem: { base: 0x04611080, length: 0x80 }
+          check: crc32
+        - db: 2
+          kind: p2a_priority
+          shmem: { base: 0x04611100, length: 0x80 }
+          check: crc32
 remoteproc:
   cm7:
     compatible: fsl,imx95-cm7

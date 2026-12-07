@@ -23,67 +23,82 @@ resources
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3.pin.sda Declared
 10: Pad("GPIO_IO29") Pad { mux: Iomuxc { mux_register: 1144782980, mux_mode: 1, input: Some((1144784172, 1)), config_register: 1144783540 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3.pin.scl Declared
-11: DoorbellChannel { block: "MU7", chan: 6 } Doorbell { database_index: 5 }
+11: DoorbellChannel { block: "MU5", chan: 0 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].db Generated { by: ScmiAgent }
+12: DoorbellChannel { block: "MU5", chan: 1 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].db Generated { by: ScmiAgent }
+13: DoorbellChannel { block: "MU5", chan: 2 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].db Generated { by: ScmiAgent }
+14: DoorbellChannel { block: "MU7", chan: 6 } Doorbell { database_index: 5 }
   Core(Ap) Rw ipc.channel[1].party.linux.chan Declared
-12: DoorbellChannel { block: "MU7", chan: 7 } Doorbell { database_index: 5 }
+15: DoorbellChannel { block: "MU7", chan: 7 } Doorbell { database_index: 5 }
   Core(Mcore(Cm7)) Rw ipc.channel[1].party.cm7.chan Declared
-13: DoorbellChannel { block: "MU8", chan: 0 } Doorbell { database_index: 6 }
+16: DoorbellChannel { block: "MU8", chan: 0 } Doorbell { database_index: 6 }
   Core(Ap) Rw ipc.channel[0].party.linux.ack_chan Declared
-14: DoorbellChannel { block: "MU8", chan: 1 } Doorbell { database_index: 6 }
+17: DoorbellChannel { block: "MU8", chan: 1 } Doorbell { database_index: 6 }
   Core(Mcore(Cm7)) Rw ipc.channel[0].party.cm7.ack_chan Declared
-15: DoorbellChannel { block: "MU8", chan: 4 } Doorbell { database_index: 6 }
+18: DoorbellChannel { block: "MU8", chan: 4 } Doorbell { database_index: 6 }
   Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
-16: DoorbellChannel { block: "MU8", chan: 5 } Doorbell { database_index: 6 }
+19: DoorbellChannel { block: "MU8", chan: 5 } Doorbell { database_index: 6 }
   Core(Mcore(Cm7)) Rw ipc.channel[0].party.cm7.chan Declared
-17: DoorbellWindow { block: "MU7", side: A } Doorbell { database_index: 5 }
+20: DoorbellWindow { block: "MU5", side: A } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].window Generated { by: ScmiAgent }
+21: DoorbellWindow { block: "MU7", side: A } Doorbell { database_index: 5 }
   Core(Ap) Rw ipc.channel[1].party.linux Declared
-18: DoorbellWindow { block: "MU7", side: B } Doorbell { database_index: 5 }
+22: DoorbellWindow { block: "MU7", side: B } Doorbell { database_index: 5 }
   Core(Mcore(Cm7)) Rw ipc.channel[1].party.cm7 Declared
-19: DoorbellWindow { block: "MU8", side: A } Doorbell { database_index: 6 }
+23: DoorbellWindow { block: "MU8", side: A } Doorbell { database_index: 6 }
   Core(Ap) Rw ipc.channel[0].party.linux Declared
-20: DoorbellWindow { block: "MU8", side: B } Doorbell { database_index: 6 }
+24: DoorbellWindow { block: "MU8", side: B } Doorbell { database_index: 6 }
   Core(Mcore(Cm7)) Rw ipc.channel[0].party.cm7 Declared
-21: Memory("dbg.cm7.memory") SharedMemory(MemoryRegion { base: 2284847104, length: 8192 })
+25: Memory("dbg.cm7.memory") SharedMemory(MemoryRegion { base: 2284847104, length: 8192 })
   Core(Ap) Rw dbg.cm7.memory Declared
   Core(Mcore(Cm7)) Rw dbg.cm7.memory Declared
-22: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 2284863488, length: 16384 })
+26: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 2284863488, length: 16384 })
   Core(Ap) Rw ipc.channel[0].config.memory Declared
   Core(Mcore(Cm7)) Rw ipc.channel[0].config.memory Declared
-23: Memory("ipc.channel[1].config.memory") SharedMemory(MemoryRegion { base: 2284879872, length: 16384 })
+27: Memory("ipc.channel[1].config.memory") SharedMemory(MemoryRegion { base: 2284879872, length: 16384 })
   Core(Ap) Rw ipc.channel[1].config.memory Declared
   Core(Mcore(Cm7)) Rw ipc.channel[1].config.memory Declared
-24: Memory("remoteproc.cm7.flash") RemoteprocMemory { origin: 2147487744, length: 8384512, reserved: true }
+28: Memory("platform.scmi[0].channels[0].shmem") SharedMemory(MemoryRegion { base: 73469952, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].shmem Generated { by: ScmiAgent }
+29: Memory("platform.scmi[0].channels[1].shmem") SharedMemory(MemoryRegion { base: 73470080, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].shmem Generated { by: ScmiAgent }
+30: Memory("platform.scmi[0].channels[2].shmem") SharedMemory(MemoryRegion { base: 73470208, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].shmem Generated { by: ScmiAgent }
+31: Memory("remoteproc.cm7.flash") RemoteprocMemory { origin: 2147487744, length: 8384512, reserved: true }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.flash Declared
-25: Memory("remoteproc.cm7.ram") RemoteprocMemory { origin: 2155872256, length: 8388608, reserved: true }
+32: Memory("remoteproc.cm7.ram") RemoteprocMemory { origin: 2155872256, length: 8388608, reserved: true }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.ram Declared
-26: Memory("remoteproc.cm7.shmem") RemoteprocMemory { origin: 2283929600, length: 4096, reserved: true }
+33: Memory("remoteproc.cm7.shmem") RemoteprocMemory { origin: 2283929600, length: 4096, reserved: true }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
-27: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 2147483648, length: 4096, reserved: true }
+34: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 2147483648, length: 4096, reserved: true }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
-28: GpioPin("GPIO_IO00") GpioPin { pad: ResourceId(4), port: "GPIO2", line: 0 }
+35: GpioPin("GPIO_IO00") GpioPin { pad: ResourceId(4), port: "GPIO2", line: 0 }
   Core(Mcore(Cm7)) Rw gpio.GPIO_IO00 Declared
-29: GpioPort("GPIO2") Intrinsic
+36: GpioPort("GPIO2") Intrinsic
   Core(Mcore(Cm7)) Rw gpio.GPIO_IO00 Implied { by: GpioPin("GPIO_IO00") }
-30: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+37: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-31: Clock("can2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 120, root: "CAN2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+38: Clock("can2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 120, root: "CAN2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.can2 Implied { by: Peripheral("CAN2") }
-32: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
-33: Clock("lpi2c3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 129, root: "LPI2C3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [ClockRequest { rate: 24000000, source: None, check: true, origin: ManifestPath([Key("peripheral"), Key("lpi2c3"), Key("clock"), Key("rate")]) }] })
+39: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
+40: Clock("lpi2c3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 129, root: "LPI2C3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [ClockRequest { rate: 24000000, source: None, check: true, origin: ManifestPath([Key("peripheral"), Key("lpi2c3"), Key("clock"), Key("rate")]) }] })
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3 Implied { by: Peripheral("LPI2C3") }
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3.clock.rate Declared
-34: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+41: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
-35: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-36: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+42: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+43: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "can2", instance: ResourceId(0), pins: [("rx", ResourceId(8)), ("tx", ResourceId(7))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(31)) })
-Driver(Driver { name: "lpi2c3", instance: ResourceId(1), pins: [("scl", ResourceId(10)), ("sda", ResourceId(9))], hw: HwConfig { frequency: Some(400000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(33)) })
-Driver(Driver { name: "lpuart3", instance: ResourceId(3), pins: [("rx", ResourceId(6)), ("tx", ResourceId(5))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(34)) })
-IpcChannel(IpcChannel { name: "lp", declaration: 0, memory: ResourceId(22), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(19), data: ResourceId(15), ack: Some(ResourceId(13)), message: "LowPowerData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(20), data: ResourceId(16), ack: Some(ResourceId(14)), message: "PowerControl" }], instance: Some(8), mtu: 128, codec: Postcard, cached: false })
-IpcChannel(IpcChannel { name: "sensor", declaration: 1, memory: ResourceId(23), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(17), data: ResourceId(11), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(18), data: ResourceId(12), ack: None, message: "MotionControl" }], instance: Some(7), mtu: 128, codec: Postcard, cached: true })
-DebugRing { core: Mcore(Cm7), memory: ResourceId(21), mtu: 64 }
-Remoteproc { core: Mcore(Cm7), regions: [ResourceId(27), ResourceId(24), ResourceId(26), ResourceId(25)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(2), clock: Some(ResourceId(30)) }
-Gpio(Gpio { name: "status_heartbeat", pin: ResourceId(28), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
+Driver(Driver { name: "can2", instance: ResourceId(0), pins: [("rx", ResourceId(8)), ("tx", ResourceId(7))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(38)) })
+Driver(Driver { name: "lpi2c3", instance: ResourceId(1), pins: [("scl", ResourceId(10)), ("sda", ResourceId(9))], hw: HwConfig { frequency: Some(400000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(40)) })
+Driver(Driver { name: "lpuart3", instance: ResourceId(3), pins: [("rx", ResourceId(6)), ("tx", ResourceId(5))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(41)) })
+IpcChannel(IpcChannel { name: "lp", declaration: 0, memory: ResourceId(26), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(23), data: ResourceId(18), ack: Some(ResourceId(16)), message: "LowPowerData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(24), data: ResourceId(19), ack: Some(ResourceId(17)), message: "PowerControl" }], instance: Some(8), mtu: 128, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 1, memory: ResourceId(27), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(21), data: ResourceId(14), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(22), data: ResourceId(15), ack: None, message: "MotionControl" }], instance: Some(7), mtu: 128, codec: Postcard, cached: true })
+DebugRing { core: Mcore(Cm7), memory: ResourceId(25), mtu: 64 }
+Remoteproc { core: Mcore(Cm7), regions: [ResourceId(34), ResourceId(31), ResourceId(33), ResourceId(32)] }
+TimeDriver { core: Mcore(Cm7), timer: ResourceId(2), clock: Some(ResourceId(37)) }
+Gpio(Gpio { name: "status_heartbeat", pin: ResourceId(35), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
+ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(20), channels: [(ResourceId(11), ResourceId(28)), (ResourceId(12), ResourceId(29)), (ResourceId(13), ResourceId(30))] }

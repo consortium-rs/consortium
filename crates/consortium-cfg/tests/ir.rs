@@ -20,7 +20,7 @@ use consortium_cfg::{
     compile,
     config::VisibleCore,
     diag::{DiagCtxt, Level},
-    ir::{Function, Owner, PlatformUser, ResourceKey, WindowSide},
+    ir::{Function, Owner, PlatformUser, Reason, ResourceInfo, ResourceKey, WindowSide},
     parse,
     target::Family,
 };
@@ -73,6 +73,104 @@ fn freezes_sorted_resources_and_remaps_function_references() {
         ir[timer].grants[0].owner,
         Owner::Platform(PlatformUser::TimeDriver)
     );
+}
+
+#[test]
+fn scmi_reserves_mu5_and_nested_smt_buffers_without_ipc() {
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        let source = format!(
+            r#"
+[profile]
+chip = "{chip}"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+"#
+        );
+        let mut dcx = DiagCtxt::default();
+        let frozen = compile(&source, Path::new("Consortium.toml"), &mut dcx).unwrap();
+        let ir = frozen.ir();
+        assert!(ir.verify());
+        let [
+            Function::ScmiAgent {
+                core,
+                window,
+                channels,
+                ..
+            },
+        ] = ir.functions()
+        else {
+            panic!("{chip}: expected one platform agent");
+        };
+        assert_eq!(core.to_string(), "cm7");
+        assert_eq!(
+            ir[*window].key,
+            ResourceKey::DoorbellWindow {
+                block: "MU5".into(),
+                side: WindowSide::A,
+            }
+        );
+        assert_eq!(channels.len(), 3);
+        for (db, &(line, buffer)) in channels.iter().enumerate() {
+            assert_eq!(
+                ir[line].key,
+                ResourceKey::DoorbellChannel {
+                    block: "MU5".into(),
+                    chan: db as u32,
+                }
+            );
+            assert!(matches!(
+                ir[buffer].info,
+                ResourceInfo::SharedMemory(memory)
+                    if memory.base == 0x0461_1000 + db as u32 * 0x80 && memory.length == 0x80
+            ));
+        }
+        let ids = std::iter::once(*window)
+            .chain(channels.iter().flat_map(|&(line, buffer)| [line, buffer]));
+        for id in ids {
+            let resource = &ir[id];
+            let [grant] = resource.grants.as_slice() else {
+                panic!("expected one grant for {}", resource.key);
+            };
+            assert_eq!(grant.owner, Owner::Platform(PlatformUser::ScmiAgent));
+            assert_eq!(
+                grant.origin.reason,
+                Reason::Generated {
+                    by: PlatformUser::ScmiAgent,
+                },
+            );
+        }
+    }
+}
+
+#[test]
+fn freeze_rejects_a_firmware_reservation_over_an_smt_buffer() {
+    let source = r#"
+[profile]
+chip = "mimx9596xvt"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm7 = "./mcu"
+
+[remoteproc.cm7.ram]
+origin = 0x04611000
+length = 0x1000
+"#;
+    let mut dcx = DiagCtxt::default();
+    let legalized = parse(source, Path::new("Consortium.toml"), &mut dcx)
+        .unwrap()
+        .resolve(&mut dcx)
+        .unwrap()
+        .legalize(&mut dcx)
+        .unwrap();
+    assert!(legalized.freeze(&mut dcx).is_err());
+    let [diagnostic] = dcx.diagnostics() else {
+        panic!("expected one SCMI conflict, got {:?}", dcx.diagnostics());
+    };
+    assert_eq!(diagnostic.code.as_str(), "CFG0702");
+    assert!(diagnostic.message.contains("SMT buffer"));
+    assert_eq!(diagnostic.labels.len(), 1);
 }
 
 #[test]

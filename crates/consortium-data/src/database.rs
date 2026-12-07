@@ -123,6 +123,83 @@ mod tests {
     }
 
     #[test]
+    fn bundled_scmi_records_reserve_valid_doorbell_lines_and_buffers() {
+        use consortium_pmi_scmi::smt::MIN_LEN;
+        use std::collections::HashSet;
+
+        for entry in DATABASES {
+            let database = load(entry.prefix).unwrap();
+            let expected_count = usize::from(matches!(entry.prefix, "mimx95" | "mimx952"));
+            assert_eq!(
+                database.platform.scmi.len(),
+                expected_count,
+                "{}",
+                entry.prefix
+            );
+            for agent in &database.platform.scmi {
+                let label = format!("{} SCMI agent {}", entry.prefix, agent.agent);
+                let doorbell = database
+                    .peripheral
+                    .doorbells
+                    .iter()
+                    .find(|doorbell| doorbell.name == agent.doorbell)
+                    .unwrap_or_else(|| panic!("{label}: missing doorbell {}", agent.doorbell));
+                let party = doorbell
+                    .parties
+                    .iter()
+                    .find(|party| party.core.core() == agent.core && party.window == agent.window)
+                    .unwrap_or_else(|| panic!("{label}: no matching party on {}", doorbell.name));
+                let bank_base = u64::from(party.memory);
+                let bank_end = bank_base + u64::from(doorbell.window_length.expect("SCMI window"));
+
+                let mut used = HashSet::new();
+                let mut a2p = 0;
+                for (index, channel) in agent.channels.iter().enumerate() {
+                    assert!(
+                        u32::from(channel.db) < doorbell.channels && used.insert(channel.db),
+                        "{label}: invalid or duplicate line {}",
+                        channel.db,
+                    );
+                    let is_a2p = channel.kind == ScmiChannelKind::A2p;
+                    a2p += usize::from(is_a2p);
+                    assert_eq!(
+                        channel.completion.is_some(),
+                        is_a2p,
+                        "{label} line {}",
+                        channel.db
+                    );
+
+                    let window = channel.shmem;
+                    let base = u64::from(window.base);
+                    let end = base + u64::from(window.length);
+                    assert!(
+                        base >= bank_base && end <= bank_end,
+                        "{label}: buffer outside MU window"
+                    );
+                    assert!(
+                        window.base.is_multiple_of(4)
+                            && window.length.is_multiple_of(4)
+                            && window.length as usize >= MIN_LEN,
+                        "{label}: invalid SMT buffer on line {}",
+                        channel.db,
+                    );
+                    for other in &agent.channels[..index] {
+                        let other_base = u64::from(other.shmem.base);
+                        let other_end = other_base + u64::from(other.shmem.length);
+                        assert!(
+                            end <= other_base || other_end <= base,
+                            "{label}: buffers for lines {} and {} overlap",
+                            channel.db,
+                            other.db,
+                        );
+                    }
+                }
+                assert_eq!(a2p, 1, "{label}: expected exactly one request channel");
+            }
+        }
+    }
+
+    #[test]
     fn resolves_imx_families_from_full_part_numbers() {
         assert_eq!(load("mimx9596xvt").unwrap().name, "MIMX95");
         assert_eq!(load("mimx9352").unwrap().name, "MIMX93");
