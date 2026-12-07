@@ -36,14 +36,14 @@ covers typed drivers, generated ownership and its enforcement on all three famil
 
 ## Where We Are
 
-| Phase                              | State                                                                                                                                                                                                                              |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0, 1                               | Done (October 2026)                                                                                                                                                                                                                |
-| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                                                                                  |
-| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                                                                                       |
-| 4 Per-driver feature parity        | Not started                                                                                                                                                                                                                        |
-| 5 Missing peripherals              | Not started                                                                                                                                                                                                                        |
-| 6 Platform plumbing                | P6.1's binding is built (record, reservation, SMT CRC32; B8.1–B8.3, 2026-12-07) and waits on its board run (B8.4); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
+| Phase                              | State                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0, 1                               | Done (October 2026)                                                                                                                                                                                     |
+| 2 Metadata and code generation     | P2.1 and P2.5–P2.8 done; P2.4's HAL side done (2026-12-05); P2.2, P2.3 and P2.4's lowering remain                                                                                                       |
+| 3 Cross-cutting HAL infrastructure | P3.1 and P3.3 done (2026-12-05); P3.2, P3.4–P3.6 not started                                                                                                                                            |
+| 4 Per-driver feature parity        | Not started                                                                                                                                                                                             |
+| 5 Missing peripherals              | Not started                                                                                                                                                                                             |
+| 6 Platform plumbing                | P6.1 done (record, reservation, SMT CRC32; BASE passed on the FRDM-i.MX95, 2026-12-07); P6.3 has a hand-written prototype that runs Embassy non-secure on the FRDM-i.MX93; P6.2, P6.4, P6.5 not started |
 
 Facts this order relies on, all settled:
 

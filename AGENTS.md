@@ -492,8 +492,12 @@ non-secure peripheral alias at `0x44611000`, `check: crc32`); `consortium-cfg` r
 those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
 (`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
 
-Not run yet: the BASE check of that binding on an FRDM-i.MX95 (B8.4; firmware
-`examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`). Not built yet:
+The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (B8.4; firmware
+`examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`, graded as `HIL S1`
+by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answers polled
+and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name fields
+only up to their NUL, because the System Manager leaves the bytes after it as residue.
+Not built yet:
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,

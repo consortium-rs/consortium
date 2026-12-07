@@ -137,6 +137,28 @@ Each board needs some setup:
 A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
 STM32MP25), which tells a stalled bus apart from a missing interrupt.
 
+## SCMI Check (P6.1, B8.4)
+
+i.MX 95 only. Build `--manifest Consortium.scmi.toml --dist dist-scmi` in
+`examples/melt-pot/imx95` and run it with `run.sh imx95 dist-scmi`. The manifest is the
+bring-up one with the CM7 firmware swapped for `mcu-scmi`, so the usual `HIL M<n>`
+stages are graded too. `run.sh` adds `HIL S1` when the firmware carries it. Before the
+IPC bring-up, the firmware calls BASE `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and
+`DISCOVER_AGENT` over MU5 window A, GI0, with the SMT buffer at `0x44611000`
+(CRC32-checked). It does this once polled and once completed by the doorbell, then
+sends one request with a corrupted CRC. Expect:
+
+```text
+HWCHK-SCMI poll BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI doorbell BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI crc: corrupted request rejected with CrcError
+HIL S1 PASS SCMI BASE over MU5: …
+```
+
+A bus fault with `bfar` in `0x4461_0000..0x4462_0000` means the board's System Manager
+configuration does not grant the M7 MU5. Passed on 2026-12-07
+([log](../../log/dec-7-imx95-scmi.md)).
+
 ## Board Setup Notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image

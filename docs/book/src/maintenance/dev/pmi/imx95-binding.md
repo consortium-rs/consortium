@@ -1,7 +1,7 @@
 # i.MX 95 System Manager Binding (P6.1 Plan)
 
 **Date:** 2026-12-05
-**Status:** Plan for step 8 of the
+**Status:** Done 2026-12-07 ([board run](../../log/dec-7-imx95-scmi.md)). Plan for step 8 of the
 [implementation order](../hal/implementation-order.md#stage-b-shared-seams-about-3545-weeks-the-two-steps-are-independent)
 (stage B's second step; the first is the [Configuration Pipeline](../cfg/pipeline.md)).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; stage B supports
@@ -239,7 +239,8 @@ agent in generated `init()`.
 | B8.4      | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
 | **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
 
-The rows are in landing order. B8.1, B8.3 and B8.2 landed on 2026-12-07; B8.4 remains. The
+The rows are in landing order. All four landed on 2026-12-07; B8.4 passed on the board
+that day ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). The
 System Manager's CRC is implemented in the agent with its own 16-entry table rather
 than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
 B8.1's values and B8.2's CRC and ECC-safe access, since the System Manager answers an
@@ -272,6 +273,13 @@ firmware from `dist-scmi` are used.
 Passes when: the agent name reads back as `M7`, both completion forms return the same
 answers, and one deliberately corrupted CRC comes back with status −129
 (`SM_ERR_CRC_ERROR`), which shows the System Manager checks it.
+
+**Passed on 2026-12-07** ([log](../../log/dec-7-imx95-scmi.md)), on the third run. BASE
+v2.1, vendor `NXP`, agent 1 `M7`, the same on both forms, and the corrupted CRC came
+back −129. Run 1 used the canonical `shmem` value as an address and bus-faulted. Run 2
+compared the 16-byte name fields whole, including the bytes after the NUL, which the
+System Manager leaves as residue. Both were bugs in the check firmware. The record and
+the agent needed no change.
 
 This brings BASE forward from step 11's "first SCMI hardware run". BASE needs no clock
 or pin rights; step 11 keeps the check that the configuration grants the M7 its clocks.
