@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-codec"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-log",
  "defmt",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
@@ -178,7 +178,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-dbg"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
@@ -189,16 +189,19 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cortex-m",
  "critical-section",
  "embassy-hal-internal 0.5.0",
+ "embassy-sync",
+ "embedded-hal 1.0.0",
+ "embedded-hal-async",
 ]
 
 [[package]]
 name = "consortium-hal-imx9"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-hal",
  "consortium-pac-imx9",
@@ -220,7 +223,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal-stm32mp2"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-hal",
  "consortium-log",
@@ -241,7 +244,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-codec",
  "consortium-core",
@@ -252,14 +255,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-ipc-macros-impl",
 ]
 
 [[package]]
 name = "consortium-ipc-macros-impl"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-macros-helpers",
  "proc-macro2",
@@ -269,7 +272,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-fdcan"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-ipc",
  "consortium-log",
@@ -280,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-memory"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-codec",
  "consortium-core",
@@ -296,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-uart"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cobs 0.5.1",
  "consortium-hal-imx9",
@@ -311,7 +314,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-log"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-log-macros",
  "defmt",
@@ -319,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-log-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -328,14 +331,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros-helpers"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "syn 3.0.10",
 ]
 
 [[package]]
 name = "consortium-pac-imx9"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
@@ -344,21 +347,21 @@ dependencies = [
 
 [[package]]
 name = "consortium-pac-stm32mp2"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cortex-m",
 ]
 
 [[package]]
 name = "consortium-runtime-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-runtime-macros-impl",
 ]
 
 [[package]]
 name = "consortium-runtime-macros-impl"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-macros-helpers",
  "proc-macro2",
@@ -368,7 +371,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-mcu"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-ipc-transport-fdcan",
  "consortium-ipc-transport-memory",
@@ -384,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-sys"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bindgen",
 ]
@@ -882,7 +885,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-imx93-mcu"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-codec",
  "consortium-core",
@@ -903,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-shared"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-ipc",
  "serde",
@@ -911,9 +914,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "minimal-lexical"
@@ -993,9 +996,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "portable-atomic"
@@ -1077,9 +1080,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.3"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustc_version"

@@ -22,7 +22,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "consortium-cfg-common"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde",
  "uuid",
@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-log"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-log-macros",
  "tracing",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-log-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -47,14 +47,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros-helpers"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "syn 3.0.10",
 ]
 
 [[package]]
 name = "consortium-tee"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-log",
  "consortium-tee-macros",
@@ -65,14 +65,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-tee-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-tee-macros-impl",
 ]
 
 [[package]]
 name = "consortium-tee-macros-impl"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-macros-helpers",
  "heck",
@@ -157,7 +157,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "melt-pot-stm32mp25-ta"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "consortium-cfg-common",
  "consortium-tee",
@@ -262,9 +262,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "prettyplease"

@@ -25,7 +25,7 @@ rust-version.workspace = true
 
 [target.'cfg(target_os = "linux")'.build-dependencies]
 bindgen    = "0.73"
-cc         = "1.12"
+cc         = "1.13"
 pkg-config = "0.3.34"
 
 # Bindgen output: the workspace's unsafe-documentation lints cannot apply to

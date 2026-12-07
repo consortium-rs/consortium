@@ -71,7 +71,7 @@ insta                           = "1"
 rkyv                            = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }
 serde                           = { features = ["derive"], version = "1.0.229" }
 # Held below 1.0.123: with `serde_json/arbitrary_precision` unified into the
-# test graph (via `defmt-decoder`), trybuild 1.0.123-1.0.125 write the generated
+# test graph (via `defmt-decoder`), trybuild 1.0.123-1.0.126 write the generated
 # project's `[profile.*] opt-level` as a `"$serde_json::private::Number"` map,
 # which cargo rejects. Lift the pin once upstream emits a plain integer again.
 trybuild = "=1.0.122"
