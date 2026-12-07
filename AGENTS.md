@@ -119,7 +119,8 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 | Examples        | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                                                                                                                          |
 
 The root workspace includes `crates/*` and `examples/melt-pot/shared`. Per-endpoint
-example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` are excluded
+example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` (and
+`imx95/mcu-scmi`, the B8.4 SCMI check firmware) are excluded
 because the builder pipeline generates `src/consortium.gen.rs` for them and resolves
 their artifacts outside plain workspace `cargo check`.
 
@@ -490,7 +491,8 @@ The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, l
 those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
 (`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
 
-Not built yet: the BASE check of that binding on an FRDM-i.MX95 (B8.4),
+Not run yet: the BASE check of that binding on an FRDM-i.MX95 (B8.4; firmware
+`examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`). Not built yet:
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,

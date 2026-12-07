@@ -1,0 +1,24 @@
+[build]
+target = "thumbv7em-none-eabihf"
+
+[target.thumbv7em-none-eabihf]
+rustflags = [
+  # `--nmagic` disables page-alignment of output segments, keeping the linked
+  # firmware compact (no 64 KiB padding gaps) — matches the embassy examples and
+  # suits a remoteproc SRAM-carveout image.
+  "-C",
+  "link-arg=--nmagic",
+  # `Tlink.x` is required for embassy-time.
+  "-C",
+  "link-arg=-Tlink.x",
+  # `defmt.x` is required by defmt: it lays out the interned-string table the
+  # decoder relies on. Must come after `link.x`.
+  "-C",
+  "link-arg=-Tdefmt.x",
+]
+
+[env]
+# defmt's compile-time filter defaults to `error`; the HWCHK-SCMI results are
+# `info`. Everything else stays at `info` too: the time driver traces every timer
+# interrupt, which would flood the 8 KiB ring before the AP drains it.
+DEFMT_LOG = "info,melt_pot_imx95_mcu_scmi=trace"

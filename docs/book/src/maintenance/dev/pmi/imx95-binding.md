@@ -205,9 +205,10 @@ agent in generated `init()`.
    word. Reads likewise. A test over a `Region` that records access widths checks it.
 4. **Reply ordering.** `try_recv_message` issues `fence(Acquire)` after it sees the free
    bit and before it reads the reply. The doorbell path is ordered only when the wait
-   future itself observed the reply, and the polling path not at all; on the M7 the MU
-   SRAM is Device memory, so this matters for other regions, such as a Normal
-   non-cacheable window on an A-core. `arm-scmi` 0.2.1 fixed the same gap.
+   future itself observed the reply, and the polling path not at all. The M7 sees the
+   MU SRAM at `0x0461_1000`, in its Code region, which the default memory map makes
+   Normal memory, so the fence matters there as well as on an A-core. `arm-scmi` 0.2.1
+   fixed the same gap.
 5. **The window bound.** A message whose `length` would exceed the window (104 here) is
    rejected before anything is written, with tests at 104 and 108.
 6. **Completion on the request line.** A fake-server case where the platform rings the
@@ -247,6 +248,16 @@ A hand-written M7 firmware, loaded through the FRDM's TCM layout under
 `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and `DISCOVER_AGENT` twice, once with
 `Completion::Poll` and once with `Completion::Doorbell(Chan(0))`, and logs the results
 over the debug ring.
+
+The firmware is `examples/melt-pot/imx95/mcu-scmi`, built with
+`csti build --manifest Consortium.scmi.toml --dist dist-scmi` from that directory. The
+manifest is the bring-up system with the CM7 endpoint swapped, so the firmware serves
+the `sensor` channel after the check and the CA55 application runs unchanged. It is a
+crate of its own because the reservation generates nothing `mcu/build.rs` could switch
+on. Generated code emits vectors only for manifest doorbells, so the firmware installs
+`MU5_A` itself and enables its NVIC line. The corrupted request is written through
+`Smt::write_request` with a correct CRC, then one bit of `impCrc` is flipped before the
+ring. Its verdict is the last `HWCHK-SCMI PASS`/`FAIL` line in the defmt ring.
 
 Passes when: the agent name reads back as `M7`, both completion forms return the same
 answers, and one deliberately corrupted CRC comes back with status −129
