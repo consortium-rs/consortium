@@ -1,6 +1,7 @@
 # HAL Implementation Order (Proposal)
 
-**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97).
+**Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97);
+stage B's step 8 (P6.1) complete on 2026-12-07 (PR #100).
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -14,8 +15,9 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
 settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
-Stage B is in progress: step 7's pipeline work (M0–M5, including the clock schema and
-IR) is implemented, and step 8 has not started.
+Stage B's two steps are built: step 7's pipeline work (M0–M5, including the clock
+schema and IR) is implemented, and step 8, the i.MX 95 System Manager binding, passed its
+board check on 2026-12-07. Stage B's CI item (HAL and PMI host tests) remains.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -54,7 +56,10 @@ Facts this order relies on, all settled:
   can grant user code exactly its resources and hand over non-secure; a free TRDC
   policy gives user code a block read-only (used for CCM, so clock roots stay readable).
 - **i.MX 95/952:** the System Manager owns clocks, pins and power; the M7 asks over
-  SCMI, and its rights come from the SM configuration.
+  SCMI, and its rights come from the SM configuration. The M7 is SCMI agent 1 on MU5's
+  A window, with CRC32-checked SMT buffers in that MU's SRAM; BASE over that channel
+  passed on the FRDM-i.MX95 under the `rpmsg` configuration
+  ([Dec 7 log](../../log/dec-7-imx95-scmi.md)).
 
 ## The Three Layers
 
@@ -164,6 +169,13 @@ _Plan:_ [Track R](../hil/rerun-plan.md).
    own SRAM, so the step also adds the CRC to `consortium-pmi-scmi`. Stage B supports
    NXP's official and `rpmsg` System Manager configurations only, and closes with a
    BASE-protocol check on the FRDM-i.MX95 (moved here from step 11).
+   _Status (2026-12-07):_ done (PR #100). The `platform.scmi` record for i.MX 95 and
+   i.MX 952, its reservation with `CFG0702` (which also compares the SMT buffers
+   against firmware memory through the peripheral aliases), and the agent changes:
+   SMT CRC32, vendor statuses, 32-bit window access and the reply fence. BASE passed on
+   the FRDM-i.MX95 polled and doorbell-completed, and a corrupted CRC came back −129
+   ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). Generated `init()` does not build the
+   agent yet; that is step 11.
 
 Alongside both steps, **CI runs the HAL and PMI host tests**. Today the HALs are only
 linted, so stage A's trybuild suites (`interrupt_`, `dma_` and `pin_trybuild`) never run.
@@ -224,8 +236,8 @@ controller core.
     - **P6.4:** the System Manager plan, from the record step 8 built, emitted as the
       `.cfg` lines to add (grants and clock defaults) plus a report. The complete
       configuration waits for step 15.
-    - The first SCMI hardware run, which also checks that the board's SM configuration
-      gives the M7 rights to its clocks.
+    - The first SCMI run with clock and pin calls, which checks that the board's SM
+      configuration gives the M7 rights to its clocks. BASE alone passed in step 8.
     - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
       `Irqs` and a reborrow round trip, as on MP25 and i.MX 93. On Dec 5 the FRDM's
       RPMsg configuration faulted the M7's first LPI2C1 access
