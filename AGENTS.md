@@ -498,8 +498,10 @@ by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answe
 polled and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name
 fields only up to their NUL, because the System Manager leaves the bytes after it as
 residue. The same firmware's `HIL S2` checks the agent's clock, pin and peripheral rights
-against the tables imx-sm generates from `mx95frdmrpmsg.cfg`; it has not run on the
-board yet.
+against the tables imx-sm generates from `mx95frdmrpmsg.cfg`, and passed the same day:
+clock permissions, an enable/rate/disable on LPUART3, `Denied` on LPI2C1's clock and
+`UART1_RXD`, and bus errors on LPUART1 and LPI2C1 caught with `CCR.BFHFNMIGN` under
+`FAULTMASK` instead of faulting the core.
 Not built yet:
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider

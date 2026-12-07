@@ -177,7 +177,8 @@ compared with the permission tables imx-sm's `configtool.pl` generates from
 
 Each result is a `HWCHK-SCMI rights` line. A mismatch fails the stage and names the
 expected value. A different System Manager configuration changes the expectations,
-not the probes.
+not the probes. Passed on 2026-12-07, all 13 graded results as configured
+([log](../../log/dec-7-imx95-scmi.md#run-4-the-agents-rights-hil-s2)).
 
 ## Board Setup Notes
 

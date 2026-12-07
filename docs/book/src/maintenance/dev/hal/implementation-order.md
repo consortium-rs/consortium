@@ -236,8 +236,10 @@ controller core.
     - **P6.4:** the System Manager plan, from the record step 8 built, emitted as the
       `.cfg` lines to add (grants and clock defaults) plus a report. The complete
       configuration waits for step 15.
-    - The first SCMI run with clock and pin calls, which checks that the board's SM
-      configuration gives the M7 rights to its clocks. BASE alone passed in step 8.
+    - The first SCMI run with generated clock and pin calls. The rights themselves were
+      checked by hand in step 8's firmware (`HIL S2`, 2026-12-07): the FRDM's
+      configuration grants the M7 the clocks and pads `mx95frdmrpmsg.cfg` lists, and
+      no others.
     - The P2.6 I2C check deferred from step 4: an async LPI2C driver from the generated
       `Irqs` and a reborrow round trip, as on MP25 and i.MX 93. On Dec 5 the FRDM's
       RPMsg configuration faulted the M7's first LPI2C1 access

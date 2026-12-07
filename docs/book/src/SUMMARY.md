@@ -20,7 +20,7 @@
   - [Services and Debugging](content/glossary/services-and-debugging.md)
 - [Maintenance](maintenance/index.md)
   - [Engineering Logs](maintenance/log/index.md)
-    - [i.MX 95 Dec 7 (SCMI BASE over MU5)](maintenance/log/dec-7-imx95-scmi.md)
+    - [i.MX 95 Dec 7 (SCMI BASE and agent rights)](maintenance/log/dec-7-imx95-scmi.md)
     - [MP25 and i.MX 9 Dec 5 (Typed interrupts on hardware)](maintenance/log/dec-5-typed-interrupts.md)
     - [MP25 and i.MX 9 Dec 3 (DMA and IRQ on hardware)](maintenance/log/dec-3-dma-irq.md)
     - [i.MX 93 Dec 2 (Run Embassy non-secure)](maintenance/log/dec-2-imx93-trustzone.md)
