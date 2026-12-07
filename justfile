@@ -78,7 +78,7 @@ setup-chiptool:
 build:
     cargo build
 
-# Run tests. With args: `just test ipc host`, `just test hmi host`, `just test tee host`, `just test cfg host`, `just test dbg host`, `just test codec host`, `just test pmi host`.
+# Run tests. With args: `just test ipc host`, `just test hmi host`, `just test tee host`, `just test cfg host`, `just test dbg host`, `just test codec host`, `just test hal host`, `just test pmi host`.
 test area="" scope="":
     @case "{{ area }}:{{ scope }}" in \
         ":") cargo test ;; \
@@ -96,8 +96,9 @@ test area="" scope="":
         "cfg:"|"cfg:host") just test-cfg-host ;; \
         "dbg:"|"dbg:host") just test-dbg-host ;; \
         "codec:"|"codec:host") just test-codec-host ;; \
+        "hal:"|"hal:host") just test-hal-host ;; \
         "pmi:"|"pmi:host") just test-pmi-host ;; \
-        *) echo "Error: unknown test scope '{{ area }} {{ scope }}'"; echo "Try: just test ipc host | a64 | a32 | m8 | m7, just test hmi host | a64 | a32, just test tee host | a64 | a32, just test cfg host, just test dbg host, just test codec host, or just test pmi host"; exit 1 ;; \
+        *) echo "Error: unknown test scope '{{ area }} {{ scope }}'"; echo "Try: just test ipc host | a64 | a32 | m8 | m7, just test hmi host | a64 | a32, just test tee host | a64 | a32, just test cfg host, just test dbg host, just test codec host, just test hal host, or just test pmi host"; exit 1 ;; \
     esac
 
 # Run tests for a specific crate (e.g. `just test-crate ipc`)
@@ -475,6 +476,15 @@ test-dbg-host:
 test-codec-host:
     cargo test -p consortium-codec --features postcard,prost,rkyv,alloc
     cargo test -p consortium-codec-macros-impl
+
+# Run each HAL's host tests and trybuild suites with one chip selected at a time.
+test-hal-host:
+    cargo test -p consortium-hal-imx9 --no-default-features --features mimx93
+    cargo test -p consortium-hal-imx9 --no-default-features --features mimx95
+    cargo test -p consortium-hal-imx9 --no-default-features --features mimx952
+    cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp21x
+    cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp23x
+    cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp25x
 
 # Run host-side platform-management tests: the provider traits and the SCMI agent
 # against its scripted fake platform.
