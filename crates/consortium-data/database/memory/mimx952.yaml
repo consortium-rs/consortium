@@ -18,6 +18,8 @@ platform:
       source: [mx952evk, mx952evkrpmsg, mx952frdmrpmsg]
       doorbell: MU5
       window: a
+      # `shmem` is a canonical offset, like the parties' `memory` below; a core
+      # adds `peripheral.aliases` for its world (the M7: 0x40000000).
       channels:
         - db: 0
           kind: a2p

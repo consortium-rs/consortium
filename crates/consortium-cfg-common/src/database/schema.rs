@@ -51,7 +51,10 @@ pub struct ScmiChannel {
     pub db: u8,
     pub kind: ScmiChannelKind,
     pub completion: Option<ScmiCompletion>,
-    /// Physical base and length as seen by the agent core.
+    /// Base and length as a canonical offset, like a doorbell party's `memory`:
+    /// a core adds the chip's peripheral alias for its security world
+    /// (non-secure `0x4000_0000` on i.MX 95, so the M7 reaches `0x0461_1000` at
+    /// `0x4461_1000`).
     pub shmem: crate::config::MemoryRegion,
     pub check: SmtCheck,
 }

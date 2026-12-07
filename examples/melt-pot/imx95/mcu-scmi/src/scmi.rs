@@ -19,7 +19,9 @@
 //! The agent is built from the `platform.scmi` record in
 //! `crates/consortium-data/database/memory/mimx95.yaml`: MU5 window A
 //! ([`MuDoorbell<Primary, 5>`]), request line GI 0, and the 128-byte SMT buffer
-//! at `0x04611000` with `check: crc32`. Three passes:
+//! at canonical `0x04611000` with `check: crc32`. Like every peripheral window in
+//! the chip database, that is an offset: the M7 adds the non-secure peripheral
+//! alias `0x4000_0000` and reaches the buffer at `0x4461_1000`. Three passes:
 //!
 //! 1. BASE `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and `DISCOVER_AGENT` (for the
 //!    calling agent) with [`Completion::Poll`];
@@ -33,10 +35,8 @@
 //! `HIL S1 PASS`/`FAIL` line, which `scripts/hil/run.sh` grades; the
 //! `HWCHK-SCMI` lines before it carry the details.
 //!
-//! The MU SRAM sits in the M7's Code region, which the default memory map makes
-//! Normal write-through memory. This manifest enables no data cache (no channel
-//! sets `config.cache`), so plain uncached accesses reach it; the agent's
-//! acquire fence orders the reply reads after the free bit.
+//! The MU SRAM sits in the M7's Peripheral region, which the default memory map
+//! makes Device memory: never cached, and accesses stay in order.
 
 use core::sync::atomic::{Ordering, fence};
 
@@ -54,8 +54,11 @@ use embassy_time::{Duration, Instant, Timer, with_timeout};
 /// The doorbell the System Manager gives the M7: MU5, window A.
 type Bell = MuDoorbell<Primary, 5>;
 
-/// Channel 0's SMT buffer (`platform.scmi[0].channels[0].shmem`).
-const SMT_BASE: usize = 0x0461_1000;
+/// The chip database's non-secure peripheral alias (`peripheral.aliases`).
+const PERIPHERAL_ALIAS: usize = 0x4000_0000;
+/// Channel 0's SMT buffer: `platform.scmi[0].channels[0].shmem`, a canonical
+/// offset, plus the alias.
+const SMT_BASE: usize = PERIPHERAL_ALIAS + 0x0461_1000;
 const SMT_LEN: usize = 0x80;
 /// The request line (`channels[0].db`), also the completion line.
 const A2P: u8 = 0;
@@ -90,7 +93,7 @@ pub async fn run() {
     enable_completion_line();
     // SAFETY: `SMT_BASE..SMT_BASE + SMT_LEN` is channel 0's buffer in MU5's
     // internal SRAM, which the System Manager's configuration grants the M7 and
-    // which nothing else in this image maps. It is not cached (see the module
+    // which nothing else in this image maps. It is Device memory (see the module
     // docs), so `UncachedRegion` describes it.
     let region = unsafe { UncachedRegion::new(SMT_BASE as *mut u8, SMT_LEN) };
     let Ok(a2p) = Chan::new::<Bell>(A2P) else {

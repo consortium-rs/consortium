@@ -75,7 +75,12 @@ What each part means, read from the System Manager's sources:
   internal SRAM. Linux's agent on i.MX 95 uses MU2's A side plus `0x1000` as
   `mmio-sram` (`imx95.dtsi`, `sram@445b1000`), while the System Manager uses MU2's B
   side plus `0x1000`, so both windows reach the same SRAM. For the M7, channel 0's
-  buffer is at `0x04611000`, 128 bytes; B8.4 confirms it on the board.
+  buffer is at `0x44611000`, 128 bytes. The chip database stores peripheral windows as
+  canonical offsets (MU5's `cm7` party is `0x04610000`), and a core adds the
+  peripheral alias for its world, non-secure `0x40000000` here, as `consortium-cfg`
+  does for doorbell windows; the record's `shmem` follows the same convention. The
+  first board run of B8.4 used the canonical `0x04611000` as an address and took a
+  precise bus fault on `channel_status` (2026-12-07).
 - **The buffer is 128 bytes.** `SMT_BUFFER_SIZE` is 128 with a 24-byte header, and the
   System Manager rejects a `length` over 104 (the header word and 100 payload bytes)
   with `SM_ERR_PROTOCOL_ERROR`. The PMI note's "up to ~2 KB" pinctrl requests do not
@@ -206,9 +211,10 @@ agent in generated `init()`.
 4. **Reply ordering.** `try_recv_message` issues `fence(Acquire)` after it sees the free
    bit and before it reads the reply. The doorbell path is ordered only when the wait
    future itself observed the reply, and the polling path not at all. The M7 sees the
-   MU SRAM at `0x0461_1000`, in its Code region, which the default memory map makes
-   Normal memory, so the fence matters there as well as on an A-core. `arm-scmi` 0.2.1
-   fixed the same gap.
+   MU SRAM at `0x4461_1000`, in its Peripheral region, which the default memory map
+   makes Device memory, so accesses stay in order there; the fence matters for other
+   regions, such as a Normal non-cacheable window on an A-core. `arm-scmi` 0.2.1 fixed
+   the same gap.
 5. **The window bound.** A message whose `length` would exceed the window (104 here) is
    rejected before anything is written, with tests at 104 and 108.
 6. **Completion on the request line.** A fake-server case where the platform rings the
@@ -244,7 +250,8 @@ B8.3's IR snapshots are regenerated.
 
 A hand-written M7 firmware, loaded through the FRDM's TCM layout under
 `mx95frdmrpmsg`, builds the agent from the record's values: `MuDoorbell` on `MU5_MUA`,
-`Smt::with_check` over `0x04611000`/128, request line 0. It calls BASE
+`Smt::with_check` over `0x44611000`/128 (canonical `0x04611000` plus the non-secure
+peripheral alias), request line 0. It calls BASE
 `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and `DISCOVER_AGENT` twice, once with
 `Completion::Poll` and once with `Completion::Doorbell(Chan(0))`, and logs the results
 over the debug ring.

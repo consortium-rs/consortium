@@ -57,7 +57,7 @@ fn panic(info: &PanicInfo) -> ! {
 /// Reports the faulting context and fault status into the CDBG ring, then parks.
 ///
 /// A precise bus fault (`CFSR` bit 9 with `BFARVALID`, bit 15) with `bfar` in
-/// `0x0461_0000..0x0462_0000` means the System Manager configuration does not
+/// `0x4461_0000..0x4462_0000` means the System Manager configuration does not
 /// grant the M7 MU5: the board is not running a supported configuration.
 #[exception]
 unsafe fn HardFault(ef: &ExceptionFrame) -> ! {

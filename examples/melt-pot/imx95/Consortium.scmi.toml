@@ -6,7 +6,8 @@
 # `M7` and then serves the usual `sensor` channel. Build with
 # `csti build --manifest Consortium.scmi.toml --dist dist-scmi`.
 #
-# The agent's MU5 window A, GI lines 0-2 and SMT buffers at 0x04611000 come from
+# The agent's MU5 window A, GI lines 0-2 and SMT buffers (canonical 0x04611000,
+# 0x44611000 from the M7 through the non-secure peripheral alias) come from
 # the chip database's `platform.scmi` record, not from this file: the System
 # Manager owns them under every supported configuration, `consortium-cfg`
 # reserves them (an `[[ipc.channel]]` on MU5 is CFG0702), and no generated code

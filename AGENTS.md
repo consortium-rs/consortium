@@ -487,7 +487,8 @@ System Manager's 128-byte buffers take 104 (header plus 100 payload bytes), so a
 pinctrl request must be split to the window.
 
 The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, lines
-0–2, SMT buffers at `0x04611000` + 0x80 × n, `check: crc32`); `consortium-cfg` reserves
+0–2, SMT buffers at canonical `0x04611000` + 0x80 × n, which the M7 reaches through the
+non-secure peripheral alias at `0x44611000`, `check: crc32`); `consortium-cfg` reserves
 those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
 (`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
 
