@@ -667,7 +667,7 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
     singletons = set(singleton_names(peripherals, target))
     out = [
         '#[cfg(all(target_arch = "arm", target_os = "none"))]',
-        f'pub(crate) const RCC_BASE: usize = {hex_literal(rcc["base_address"])};',
+        f"pub(crate) const RCC_BASE: usize = {hex_literal(rcc['base_address'])};",
         '#[cfg(all(target_arch = "arm", target_os = "none"))]',
         f"pub(crate) const RCC_GATE_COUNT: usize = {len(indices)};",
         "",
@@ -699,7 +699,9 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
             # RM0457 / RM0506 RCC peripheral kernel clock distribution.
             clock = "Clock::Flexgen(26)"
         elif kind == "adc" and "COMMON" not in name:
-            second = name == "ADC3" or (target.chip.startswith("stm32mp21") and name == "ADC2")
+            second = name == "ADC3" or (
+                target.chip.startswith("stm32mp21") and name == "ADC2"
+            )
             clock = f"Clock::Adc{'Second' if second else 'First'}(Self::RCC)"
         elif kind in {"gpio", "dma", "dma_channel", "lpdma"}:
             # GPIO and DMA use the LS MCU interconnect in run mode.
@@ -708,9 +710,13 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
             # The watchdog counter runs on LSI.
             clock = "Clock::Lsi"
 
-        instances = [name] if name in singletons else sorted(
-            (n for n in singletons if n.startswith(f"{name}_CH")),
-            key=lambda n: int(n.rsplit("CH", 1)[1]),
+        instances = (
+            [name]
+            if name in singletons
+            else sorted(
+                (n for n in singletons if n.startswith(f"{name}_CH")),
+                key=lambda n: int(n.rsplit("CH", 1)[1]),
+            )
         )
         for instance in instances:
             clock_arg = f", {clock}" if clock is not None else ""
