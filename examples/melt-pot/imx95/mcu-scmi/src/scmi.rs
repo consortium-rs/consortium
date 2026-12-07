@@ -75,6 +75,11 @@ const SM_ERR_CRC_ERROR: i32 = -129;
 const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// What one pass learned from BASE.
+///
+/// The names are cut at their NUL terminator by [`terminated`]: SCMI defines
+/// only the bytes up to it, and the System Manager leaves the rest of the
+/// 16-byte field as whatever the window held before, which differs between
+/// passes (the first board run compared them raw and failed on identical names).
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Answers {
     version: u32,
@@ -113,6 +118,17 @@ pub async fn run() {
 
     let agent_is_m7 = polled.is_some_and(|a| name(&a.agent) == "M7");
     let forms_agree = polled.is_some() && polled == rung;
+    if let (Some(p), Some(r)) = (polled, rung)
+        && p != r
+    {
+        defmt::error!(
+            "HWCHK-SCMI forms differ: version {=bool} vendor {=bool} agent_id {=bool} agent {=bool}",
+            p.version != r.version,
+            p.vendor != r.vendor,
+            p.agent_id != r.agent_id,
+            p.agent != r.agent
+        );
+    }
     if agent_is_m7 && forms_agree && crc_rejected {
         defmt::info!(
             "HIL S1 PASS SCMI BASE over MU5: agent M7, poll and doorbell agree, corrupted CRC rejected with -129"
@@ -220,9 +236,9 @@ async fn pass(
 
     let answers = Answers {
         version: u32::from_le_bytes(version),
-        vendor,
+        vendor: terminated(vendor),
         agent_id: u32::from_le_bytes([agent[0], agent[1], agent[2], agent[3]]),
-        agent: agent[4..].try_into().unwrap_or([0; 16]),
+        agent: terminated(agent[4..].try_into().unwrap_or([0; 16])),
     };
     defmt::info!(
         "HWCHK-SCMI {=str} BASE v{=u16}.{=u16} vendor \"{=str}\" agent {=u32} \"{=str}\"",
@@ -309,6 +325,15 @@ async fn corrupted_crc(region: &UncachedRegion, bell: &Bell, a2p: Chan) -> bool 
 }
 
 /// A NUL-padded SCMI name as text.
+/// `bytes` with everything after the first NUL zeroed, so two copies of one
+/// SCMI name compare equal whatever trails the terminator.
+fn terminated(mut bytes: [u8; 16]) -> [u8; 16] {
+    if let Some(end) = bytes.iter().position(|&b| b == 0) {
+        bytes[end..].fill(0);
+    }
+    bytes
+}
+
 fn name(bytes: &[u8; 16]) -> &str {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     core::str::from_utf8(&bytes[..end]).unwrap_or("<not UTF-8>")
