@@ -13,9 +13,7 @@ async fn write(peri: Peri<'static, SPI1>) {
     let _ = embedded_hal_async::spi::SpiBus::write(&mut spi, &[0]).await;
 }
 
-const HW: consortium_hal_stm32mp2::spi::HwConfig = consortium_hal_stm32mp2::spi::HwConfig {
-    clock_hz: 64_000_000,
-};
+const HW: consortium_hal_stm32mp2::spi::HwConfig = consortium_hal_stm32mp2::spi::HwConfig;
 
 fn main() {
     let _ = write;

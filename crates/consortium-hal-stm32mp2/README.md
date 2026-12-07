@@ -25,9 +25,9 @@ one it drives:
 use consortium_hal_stm32mp2::i2c;
 let p = consortium_hal_stm32mp2::init();
 
-let hw = i2c::HwConfig { clock_hz: 64_000_000, frequency: 100_000 };
+let hw = i2c::HwConfig { frequency: 100_000 };
 // SAFETY: The clock and SCL rates match this instance's platform setup.
-let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, i2c::Config::default()) }?;
+let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, 64_000_000, i2c::Config::default()) }?;
 ```
 
 Safe driver constructors take an `Assigned` singleton with the platform's
@@ -79,6 +79,18 @@ otherwise `stm32mp25x` comes along too and the PAC's `Interrupt` enum becomes
 ambiguous. Every doorbell and transport crate in this workspace that depends on a chip
 HAL does this.
 
+## RCC clocks
+
+Assigned UART, SPI, I2C, I3C, CAN and timer drivers obtain their kernel rate
+from their singleton's `frequency()`. It prefers an installed
+`rcc::Snapshot` and reads RCC for nodes absent from the snapshot. Set the
+board's HSE rate in `rcc::Inputs` for clocks sourced from the external crystal.
+Raw constructors take the kernel rate explicitly in hertz.
+
+Gated singletons expose a `RCC` descriptor. The firmware-side
+`rcc::enable` and `rcc::disable` share a local reference count for each
+hardware gate, and the last release restores the enable state from before the first acquisition.
+
 ## Interrupts are the application's
 
 The application owns the vector table. CAN, I2C, I3C, SPI and UART use typed bindings,
@@ -88,9 +100,9 @@ which define the vector and let the async constructor enable its line.
 consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
     USART2 => uart::BufferedInterruptHandler<peripherals::USART2>;
 });
-let hw = uart::HwConfig { clock_hz: clock_hz, swap_rx_tx: false, device: None };
+let hw = uart::HwConfig { swap_rx_tx: false, device: None };
 // SAFETY: These settings match the platform setup for this UART.
-let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, uart::Config::default(), rx_ring) }?;
+let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, clock_hz, uart::Config::default(), rx_ring) }?;
 ```
 
 Enable the `rt` feature so the `#[interrupt]` macro and the PAC vector table are

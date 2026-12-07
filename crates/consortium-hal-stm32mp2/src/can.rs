@@ -2,9 +2,8 @@
 //!
 //! Select an instance by handing its peripheral singleton to a constructor,
 //! along with the shared CAN message-RAM base and this instance's byte offset
-//! within it. The singleton carries the register base and the per-instance
-//! interrupt [`State`]; the message-RAM window has no singleton yet, which is
-//! why the constructors are still `unsafe`. [`Can::new_blocking`] gives a
+//! within it. The raw constructors require the caller to reserve that window
+//! for the lifetime of the driver. [`Can::new_blocking`] gives a
 //! `Can<'d, Blocking>` with the blocking transfers
 //! ([`embedded_can::nb::Can`]). [`Can::new`] also takes the binding that
 //! proves the instance's `FDCANx_IT0` vector reaches [`InterruptHandler`], and
@@ -17,7 +16,8 @@
 //!
 //! let p = consortium_hal_stm32mp2::init();
 //! // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
-//! let mut can = Can::new(p.FDCAN1, Irqs, can::Config::default())?;
+//! let hw = can::HwConfig { msg_ram_base: CAN_SRAM, msg_ram_offset: 0 };
+//! let mut can = unsafe { Can::new_raw(p.FDCAN1, Irqs, hw, 80_000_000, can::Config::default()) }?;
 //! ```
 //!
 //! The driver routes every interrupt group to line 0 (`ILS` reset value) and
@@ -371,7 +371,6 @@ impl Default for Config {
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HwConfig {
-    pub clock_hz: u32,
     /// CPU address of the shared CAN message RAM.
     pub msg_ram_base: *mut (),
     /// Offset of the region exclusively reserved for this instance.
@@ -402,7 +401,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -508,7 +509,7 @@ pub struct Can<'d, M: Mode> {
 impl<'d> Can<'d, Blocking> {
     /// Initialize an FDCAN instance for polling classic CAN.
     ///
-    /// The assignment carries the kernel clock and this instance's exclusive
+    /// The assignment carries this instance's exclusive
     /// region of the shared CAN message RAM.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
@@ -517,7 +518,7 @@ impl<'d> Can<'d, Blocking> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -530,18 +531,11 @@ impl<'d> Can<'d, Blocking> {
     pub unsafe fn new_blocking_raw<T: Instance>(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
         // SAFETY: forwarded from the caller.
-        unsafe {
-            Self::new_inner(
-                peri,
-                hw.msg_ram_base,
-                hw.msg_ram_offset,
-                hw.clock_hz,
-                config,
-            )
-        }
+        unsafe { Self::new_inner(peri, hw.msg_ram_base, hw.msg_ram_offset, clock_hz, config) }
     }
 }
 
@@ -573,7 +567,7 @@ impl<'d> Can<'d, Async> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -585,18 +579,12 @@ impl<'d> Can<'d, Async> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
         // SAFETY: forwarded from the caller.
-        let can = unsafe {
-            Self::new_inner(
-                peri,
-                hw.msg_ram_base,
-                hw.msg_ram_offset,
-                hw.clock_hz,
-                config,
-            )?
-        };
+        let can =
+            unsafe { Self::new_inner(peri, hw.msg_ram_base, hw.msg_ram_offset, clock_hz, config)? };
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every interrupt enable.
         unsafe { T::state().enable_interrupt(T::LINE) };

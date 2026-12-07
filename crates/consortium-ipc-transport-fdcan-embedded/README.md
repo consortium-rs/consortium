@@ -67,9 +67,9 @@ bind_interrupts!(struct Irqs {
 });
 
 // SAFETY: CAN_SRAM base, this instance's reserved region, exclusively owned.
-let hw = HwConfig { msg_ram_base: CAN_SRAM, msg_ram_offset: 0, clock_hz: 80_000_000 };
+let hw = HwConfig { msg_ram_base: CAN_SRAM, msg_ram_offset: 0 };
 // SAFETY: The platform grants the FDCAN instance, its clock, and its message RAM.
-let can = unsafe { Can::new_raw(p.FDCAN1, Irqs, hw, Config::default()) }?;
+let can = unsafe { Can::new_raw(p.FDCAN1, Irqs, hw, 80_000_000, Config::default()) }?;
 let (tx, rx) = split(can);
 ```
 

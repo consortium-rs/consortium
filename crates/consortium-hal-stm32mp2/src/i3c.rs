@@ -16,9 +16,9 @@
 //! });
 //!
 //! let p = consortium_hal_stm32mp2::init();
-//! let hw = i3c::HwConfig { clock_hz: 64_000_000, push_pull_hz: 4_000_000, i2c_hz: 400_000 };
+//! let hw = i3c::HwConfig { push_pull_hz: 4_000_000, i2c_hz: 400_000 };
 //! // SAFETY: The clock and bus rates match this instance's platform setup.
-//! let mut i3c = unsafe { I3c::new_raw(p.I3C1, Irqs, hw, i3c::Config::default()) }?;
+//! let mut i3c = unsafe { I3c::new_raw(p.I3C1, Irqs, hw, 64_000_000, i3c::Config::default()) }?;
 //! i3c.write(0x30, &[0x00], i3c::BusMode::I3cSdr).await?;
 //! ```
 //!
@@ -137,7 +137,6 @@ pub enum Error {
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HwConfig {
-    pub clock_hz: u32,
     pub push_pull_hz: u32,
     pub i2c_hz: u32,
 }
@@ -186,8 +185,7 @@ fn half_period(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
     Ok(clocks as u8)
 }
 
-fn timing(hw: HwConfig, config: &Config) -> Result<Timing, ConfigError> {
-    let clock_hz = hw.clock_hz;
+fn timing(hw: HwConfig, clock_hz: u32, config: &Config) -> Result<Timing, ConfigError> {
     Ok(Timing {
         pp_low: half_period(clock_hz, hw.push_pull_hz)?,
         i3c_high: half_period(clock_hz, hw.push_pull_hz)?,
@@ -253,7 +251,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -334,6 +334,7 @@ pub struct I3c<'d, M: crate::mode::Mode> {
     regs: I3C,
     state: &'static State,
     hw: HwConfig,
+    clock_hz: u32,
     timeout: Timeout,
     /// The line [`I3c::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -344,7 +345,7 @@ pub struct I3c<'d, M: crate::mode::Mode> {
 impl<'d> I3c<'d, Blocking> {
     /// Configure an instance as a polling controller.
     ///
-    /// `hw` supplies the instance's kernel clock; the platform must leave the
+    /// The driver reads the instance's kernel clock. The platform must leave the
     /// instance clocked and pinned out. Nothing is touched if `config` does
     /// not fit the timing fields.
     pub fn new_blocking<T: Instance + 'd>(
@@ -354,7 +355,7 @@ impl<'d> I3c<'d, Blocking> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -366,9 +367,10 @@ impl<'d> I3c<'d, Blocking> {
     pub unsafe fn new_blocking_raw<T: Instance>(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config, None)
+        Self::new_inner(peri, hw, clock_hz, config, None)
     }
 }
 
@@ -390,9 +392,9 @@ impl<'d> I3c<'d, Async> {
     /// });
     ///
     /// fn new(peri: Peri<'static, I3C1>) {
-    ///     let hw = consortium_hal_stm32mp2::i3c::HwConfig { clock_hz: 64_000_000, push_pull_hz: 4_000_000, i2c_hz: 400_000 };
+    ///     let hw = consortium_hal_stm32mp2::i3c::HwConfig { push_pull_hz: 4_000_000, i2c_hz: 400_000 };
     ///     // SAFETY: These are the fixture’s kernel and bus rates.
-    ///     let _ = unsafe { I3c::new_raw(peri, Irqs, hw, Config::default()) };
+    ///     let _ = unsafe { I3c::new_raw(peri, Irqs, hw, 64_000_000, Config::default()) };
     /// }
     /// ```
     pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
@@ -403,7 +405,7 @@ impl<'d> I3c<'d, Async> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -416,9 +418,10 @@ impl<'d> I3c<'d, Async> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let i3c = Self::new_inner(peri, hw, config, Some(T::LINE))?;
+        let i3c = Self::new_inner(peri, hw, clock_hz, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every transfer interrupt enable.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -430,10 +433,11 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
-        let t = timing(hw, &config)?;
+        let t = timing(hw, clock_hz, &config)?;
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
@@ -445,6 +449,7 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
             regs,
             state: T::state(),
             hw,
+            clock_hz,
             timeout: config.timeout,
             line,
             _phantom: PhantomData,
@@ -930,7 +935,7 @@ impl<M: crate::mode::Mode> SetConfig for I3c<'_, M> {
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
-        let t = timing(self.hw, config)?;
+        let t = timing(self.hw, self.clock_hz, config)?;
         self.regs.CFGR().modify(|w| w.set_EN(false));
         program(self.regs, t);
         self.timeout = config.timeout;
@@ -1025,9 +1030,8 @@ impl Drop for FlushGuard {
 mod tests {
     use super::{Blocking, BusMode, Config, HwConfig, I3c, timing};
 
-    fn test_hw(clock_hz: u32) -> HwConfig {
+    fn test_hw() -> HwConfig {
         HwConfig {
-            clock_hz,
             push_pull_hz: 4_000_000,
             i2c_hz: 400_000,
         }
@@ -1035,7 +1039,7 @@ mod tests {
 
     #[test]
     fn common_timing_fits() {
-        let timing = timing(test_hw(64_000_000), &Config::default()).unwrap();
+        let timing = timing(test_hw(), 64_000_000, &Config::default()).unwrap();
         assert!(timing.pp_low > 0);
         assert!(timing.od_low >= timing.pp_low);
     }

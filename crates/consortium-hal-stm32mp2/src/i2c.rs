@@ -13,9 +13,9 @@
 //! });
 //!
 //! let p = consortium_hal_stm32mp2::init();
-//! let hw = i2c::HwConfig { clock_hz: I2C2_CLOCK_HZ, frequency: 100_000 };
+//! let hw = i2c::HwConfig { frequency: 100_000 };
 //! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let mut i2c = unsafe { I2c::new_raw(p.I2C2, Irqs, hw, i2c::Config::default()) }?;
+//! let mut i2c = unsafe { I2c::new_raw(p.I2C2, Irqs, hw, I2C2_CLOCK_HZ, i2c::Config::default()) }?;
 //! i2c.write(0x50u8, &[0x00]).await?;
 //! ```
 //!
@@ -44,9 +44,9 @@
 //! caller:
 //!
 //! ```ignore
-//! let hw = i2c::HwConfig { clock_hz: I2C2_CLOCK_HZ, frequency: 100_000 };
+//! let hw = i2c::HwConfig { frequency: 100_000 };
 //! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let mut i2c = unsafe { I2c::new_blocking_raw(p.I2C2, hw, i2c::Config::default()) }?;
+//! let mut i2c = unsafe { I2c::new_blocking_raw(p.I2C2, hw, I2C2_CLOCK_HZ, i2c::Config::default()) }?;
 //! let mut dma = DmaChannel::new_blocking(p.HPDMA1_Channel0);
 //! i2c.write_dma(0x50, &bytes, &mut dma)?;
 //! ```
@@ -112,7 +112,6 @@ impl embedded_hal::i2c::Error for Error {
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HwConfig {
-    pub clock_hz: u32,
     pub frequency: u32,
 }
 
@@ -272,7 +271,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -353,7 +354,7 @@ pub struct I2c<'d, T: Instance, M: Mode> {
 impl<'d, T: Instance> I2c<'d, T, Blocking> {
     /// Initialize an I2C instance as a polling master.
     ///
-    /// `hw` supplies the instance's kernel clock; the platform must leave the
+    /// The driver reads the instance's kernel clock. The platform must leave the
     /// instance clocked and pinned out. Nothing is touched if `config` is out
     /// of range.
     pub fn new_blocking(
@@ -366,7 +367,7 @@ impl<'d, T: Instance> I2c<'d, T, Blocking> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -378,9 +379,10 @@ impl<'d, T: Instance> I2c<'d, T, Blocking> {
     pub unsafe fn new_blocking_raw(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config, None)
+        Self::new_inner(peri, hw, clock_hz, config, None)
     }
 }
 
@@ -402,9 +404,9 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> I2c<'d, T, Async> {
     /// });
     ///
     /// fn new(peri: Peri<'static, I2C1>) {
-    ///     let hw = consortium_hal_stm32mp2::i2c::HwConfig { clock_hz: 64_000_000, frequency: 100_000 };
+    ///     let hw = consortium_hal_stm32mp2::i2c::HwConfig { frequency: 100_000 };
     ///     // SAFETY: These are the fixture’s clock and SCL rates.
-    ///     let _ = unsafe { I2c::new_raw(peri, Irqs, hw, Config::default()) };
+    ///     let _ = unsafe { I2c::new_raw(peri, Irqs, hw, 64_000_000, Config::default()) };
     /// }
     /// ```
     pub fn new(
@@ -418,7 +420,7 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> I2c<'d, T, Async> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -431,9 +433,10 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> I2c<'d, T, Async> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let i2c = Self::new_inner(peri, hw, config, Some(T::LINE))?;
+        let i2c = Self::new_inner(peri, hw, clock_hz, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` left every I2C interrupt enable clear.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -445,10 +448,11 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
     fn new_inner(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
-        let t = timing(hw.clock_hz, hw.frequency)?;
+        let t = timing(clock_hz, hw.frequency)?;
         let r = T::regs();
         // Configure while the peripheral is disabled, from a clean `CR1`: no
         // interrupt or DMA request is enabled until a transfer asks for one.

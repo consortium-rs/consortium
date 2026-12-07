@@ -116,9 +116,7 @@ pub enum TimerWidth {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HwConfig {
-    pub clock_hz: u32,
-}
+pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
@@ -148,7 +146,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
     /// Whether this timer's counter and auto-reload register are 32 bits wide.
@@ -228,9 +228,9 @@ impl<'d, T: Instance> Timer<'d, T> {
         T: 'd,
     {
         let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
+        let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, hw) }
+        unsafe { Self::new_raw(peri, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -238,13 +238,13 @@ impl<'d, T: Instance> Timer<'d, T> {
     /// # Safety
     ///
     /// The singleton must have its platform access grants, clock, and resources
-    /// configured as specified by `hw`.
-    pub unsafe fn new_raw(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
+    /// configured for the supplied kernel rate.
+    pub unsafe fn new_raw(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
-        assert!(hw.clock_hz > 0, "timer clock must be non-zero");
+        assert!(clock_hz > 0, "timer clock must be non-zero");
         Self {
             tim: T::regs(),
-            clock_hz: hw.clock_hz,
+            clock_hz,
             width: T::WIDTH,
             _instance: PhantomData,
         }

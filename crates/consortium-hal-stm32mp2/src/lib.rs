@@ -23,9 +23,9 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_stm32mp2::init();
-//! let hw = i2c::HwConfig { clock_hz: 64_000_000, frequency: 100_000 };
+//! let hw = i2c::HwConfig { frequency: 100_000 };
 //! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, i2c::Config::default()) }?;
+//! let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, 64_000_000, i2c::Config::default()) }?;
 //! ```
 //!
 //! Because the base address and NVIC line travel with the singleton, no driver
@@ -85,9 +85,9 @@
 //! consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
 //!     USART2 => uart::BufferedInterruptHandler<peripherals::USART2>;
 //! });
-//! let hw = uart::HwConfig { clock_hz: clock_hz, swap_rx_tx: false, device: None };
+//! let hw = uart::HwConfig { swap_rx_tx: false, device: None };
 //! // SAFETY: These settings match the platform setup for this UART.
-//! let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, uart::Config::default(), rx_ring) }?;
+//! let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, clock_hz, uart::Config::default(), rx_ring) }?;
 //! ```
 //!
 //! I2C also uses [`bind_interrupts!`].
@@ -96,9 +96,9 @@
 //! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
 //!     I2C2 => i2c::InterruptHandler<peripherals::I2C2>;
 //! });
-//! let hw = i2c::HwConfig { clock_hz: clock_hz, frequency: 100_000 };
+//! let hw = i2c::HwConfig { frequency: 100_000 };
 //! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let i2c = unsafe { I2c::new_raw(p.I2C2, Irqs, hw, i2c::Config::default()) }?;
+//! let i2c = unsafe { I2c::new_raw(p.I2C2, Irqs, hw, clock_hz, i2c::Config::default()) }?;
 //! ```
 //!
 //! Enable `rt` for the PAC vector table that these vectors land in. Constructors take
@@ -290,6 +290,8 @@ pub mod i2c;
 pub mod i3c;
 
 pub mod lptim;
+
+pub mod rcc;
 
 pub mod spi;
 

@@ -1,7 +1,8 @@
 # HAL Implementation Order (Proposal)
 
 **Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97);
-stage B complete on 2026-12-07 (PR #100).
+stage B complete on 2026-12-07 (PR #100). Stage C has a plan per family; Track R moved after stage C
+on 2026-12-07.
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -127,27 +128,6 @@ boards.
    interrupt binding. The physical board run moves to stage C.
    _Plan:_ [Pin Assignment](pin-assignment.md#implementation-plan). _8–10 days._
 
-### Track R: Re-runs without a cold reset (about 1 week, before stage C)
-
-Today every hardware result is valid only from a power-on reset. Stage C is board-run
-heavy, so this goes before it, in parallel with the end of stage A if someone is free:
-
-- a per-run session nonce in the shared-memory handshake, so neither side completes on
-  a previous run's descriptor or acknowledgement;
-- the UIO interrupt re-armed when the application opens the device;
-- debug-ring headers that name their run.
-
-The i.MX 93 secure stage's own part (revoking its previous grants first) lands in
-stage C with the generated stage.
-
-The plan adds a measured survival matrix by memory placement first: the STM32MP2 and
-i.MX 95 controller cores can run from DDR, which outlives every event short of a
-power-on reset, while i.MX 93 runs from TCM. It also adds detection of a peer that
-restarted after `connect`, recovered by reconnecting through `unsplit`. Warm `reboot`
-is not supported, and i.MX 95 is measured on its TCM layout until P6.4. That makes it
-_6.5–7.5 days_, run beside stage B.
-_Plan:_ [Track R](../hil/rerun-plan.md).
-
 ### Stage B: Shared seams (complete, 2026-12-07)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
@@ -195,6 +175,7 @@ controller core.
 9. **STM32MP2 (about 2–2.5 weeks).** First, because it is fully decided, blocked on
    nothing and has no secure stage, so it builds the shared parts on the family with
    the fewest unknowns.
+   _Plan:_ [Stage C, STM32MP2](stage-c-stm32mp2.md).
    - P2.2 RCC gating in generated `init()`; P2.3 live `frequency()` from flexgen.
    - The time driver's TIM2 rate from P2.3 instead of `bringup`'s fixed 64 MHz. On the
      DK, Embassy time ran about 3× fast on Dec 5
@@ -219,7 +200,7 @@ controller core.
      `gpio-line-names` and `gpio-keys`/`gpio-leds` nodes,
      `dma-channel-mask`, all in the generated `consortium.dtsi`. This is shared code,
      so it lands with the first family.
-10. **i.MX 93 (about 2–3 weeks).**
+10. **i.MX 93 (about 2–3 weeks).** _Plan:_ [Stage C, i.MX 93](stage-c-imx93.md).
     - **P6.3, the generated secure stage:** the `consortium-pmi-trustzone` crate, the
       op table rendered from the IR, the automatic memory-layout shift, the three ELF
       checks, breadcrumb decoding on the AP, and revoke-first for `remoteproc`
@@ -230,7 +211,7 @@ controller core.
       CM33's clocks need a guard on the Linux side: the `clk-imx93` `mcore_booted`
       parameter in the generated boot arguments, or the clocks held by a Linux node in
       `consortium.dtsi`. Picked on hardware in this step.
-11. **i.MX 95/952 (about 1–1.5 weeks).**
+11. **i.MX 95/952 (about 1–1.5 weeks).** _Plan:_ [Stage C, i.MX 95/952](stage-c-imx95.md).
     - P2.2, P2.3 and P2.4 as SCMI calls from `init()`: clock on with
       `CLOCK_CONFIG_SET`, rate with `CLOCK_RATE_GET`, pins with
       `PINCTRL_SETTINGS_CONFIGURE` through the SCMI applier generated `init()` installs,
@@ -247,6 +228,31 @@ controller core.
       RPMsg configuration faulted the M7's first LPI2C1 access
       ([Dec 5 log](../../log/dec-5-typed-interrupts.md#imx-95-lpi2c1-is-not-the-m7s)), so it
       needs a bus the emitted configuration grants.
+
+### Track R: Re-runs without a cold reset (about 1.5 weeks, after stage C)
+
+_Moved after stage C on 2026-12-07; it had not started. Until it lands, every stage C
+board run starts from a power-on reset, with a cold reset between attempts._
+
+Today every hardware result is valid only from a power-on reset. Track R adds:
+
+- a per-run session nonce in the shared-memory handshake, so neither side completes on
+  a previous run's descriptor or acknowledgement;
+- the UIO interrupt re-armed when the application opens the device;
+- debug-ring headers that name their run.
+
+The i.MX 93 secure stage's own part (revoking its previous grants first) is not Track R:
+it lands in stage C with the generated stage, and its board check grades the stage's
+handover on a restart, not the IPC link.
+
+The plan adds a measured survival matrix by memory placement first: the STM32MP2 and
+i.MX 95 controller cores can run from DDR, which outlives every event short of a
+power-on reset, while i.MX 93 runs from TCM. It also adds detection of a peer that
+restarted after `connect`, recovered by reconnecting through `unsplit`. Warm `reboot`
+is not supported. Running after stage C, the matrix also covers the generated i.MX 93
+stage and the layouts stage C produces; i.MX 95 stays on its TCM layout while the
+board keeps the stock `rpmsg` System Manager configuration. _6.5–7.5 days._
+_Plan:_ [Track R](../hil/rerun-plan.md).
 
 **After stage C: reorganize `examples/`.** The melt-pot directories have grown one
 manifest per hardware check (`Consortium.{bringup,dma,hmi,tee,scmi}.toml`), each with
@@ -302,7 +308,7 @@ help; reading reference manuals and board runs do not.
 | Stage   | Contents                                                                    | Estimate              |
 | ------- | --------------------------------------------------------------------------- | --------------------- |
 | A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3                   | 5–6 weeks             |
-| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, beside B  |
+| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, after C   |
 | B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks         |
 | C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4                  | 5–7 weeks             |
 | D       | P3.2, P3.6, complete generated trees, SysTick (P3.5 by demand)              | ~4–5 weeks            |
@@ -323,8 +329,10 @@ schema change in step 7.
   SCMI, so the IR's first renderer, the device-tree side and `init()` pin lowering are
   built where the fewest unknowns are. i.MX 93 then adds only the stage, and i.MX 95
   only SCMI.
-- **Board time is protected.** Track R before stage C means each family's closing run
-  does not need a power cycle between attempts.
+- **Track R waits for stage C.** Moved on 2026-12-07: stage C's closing runs take a
+  power cycle between attempts, as every run does today, and Track R's survival matrix
+  is then measured once, on the layouts and the generated i.MX 93 stage that stage C
+  produces, instead of before them.
 
 ## Questions for Discussion
 

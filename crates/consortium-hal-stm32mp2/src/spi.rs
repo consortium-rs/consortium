@@ -99,11 +99,9 @@ impl embedded_hal::spi::Error for Error {
     }
 }
 
-/// Platform clock and chip-select routing for the controller.
+/// Platform assignment for the SPI controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HwConfig {
-    pub clock_hz: u32,
-}
+pub struct HwConfig;
 
 /// SPI master configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
@@ -149,7 +147,7 @@ pub enum ConfigError {
 /// picks the smallest `MBR` (3-bit field) whose resulting clock does not exceed
 /// the requested frequency.
 const fn mbr(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
-    if frequency == 0 {
+    if clock_hz == 0 || frequency == 0 {
         return Err(ConfigError::FrequencyOutOfRange);
     }
     let mut mbr = 0u8;
@@ -250,7 +248,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -336,7 +336,7 @@ pub struct Spi<'d, M: crate::mode::Mode> {
 impl<'d> Spi<'d, Blocking> {
     /// Initialize an SPI instance as a polling master.
     ///
-    /// `clock_hz` is the instance's kernel clock; the platform must leave the
+    /// The driver reads the kernel clock. The platform must leave the
     /// instance clocked and pinned out. Nothing is touched if `config` is out
     /// of range.
     pub fn new_blocking<T: Instance + 'd>(
@@ -344,9 +344,9 @@ impl<'d> Spi<'d, Blocking> {
         config: Config,
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
+        let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        unsafe { Self::new_blocking_raw(peri, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -357,10 +357,10 @@ impl<'d> Spi<'d, Blocking> {
     /// this instance's configuration.
     pub unsafe fn new_blocking_raw<T: Instance>(
         peri: Peri<'d, T>,
-        hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config, None)
+        Self::new_inner(peri, clock_hz, config, None)
     }
 }
 
@@ -391,9 +391,9 @@ impl<'d> Spi<'d, Async> {
         config: Config,
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
+        let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        unsafe { Self::new_raw(peri, irqs, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -405,10 +405,10 @@ impl<'d> Spi<'d, Async> {
     pub unsafe fn new_raw<T: Instance + InterruptSignal<signal::irq>>(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let spi = Self::new_inner(peri, hw, config, Some(T::LINE))?;
+        let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every SPI interrupt enable.
         unsafe { crate::interrupt::enable_line(T::LINE) };
@@ -419,14 +419,14 @@ impl<'d> Spi<'d, Async> {
 impl<'d, M: crate::mode::Mode> Spi<'d, M> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
-        hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
-        let mbr = mbr(hw.clock_hz, config.frequency)?;
+        let mbr = mbr(clock_hz, config.frequency)?;
         let r = T::regs();
         // Start from a stopped transfer with no interrupt enabled: a previous
         // driver of this instance may have been forgotten mid-transfer.
@@ -436,7 +436,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         Ok(Self {
             regs: r,
             state: T::state(),
-            clock_hz: hw.clock_hz,
+            clock_hz,
             device_words: T::DEVICE_WORDS,
             timeout: config.timeout,
             line,

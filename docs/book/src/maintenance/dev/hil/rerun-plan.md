@@ -1,8 +1,8 @@
 # Track R: Re-runs Without a Cold Reset (Plan)
 
 **Date:** 2026-12-05
-**Status:** Plan for Track R of the
-[implementation order](../hal/implementation-order.md#track-r-re-runs-without-a-cold-reset-about-1-week-before-stage-c).
+**Status:** Plan for Track R (moved after stage C on 2026-12-07; not started) of the
+[implementation order](../hal/implementation-order.md#track-r-re-runs-without-a-cold-reset-about-15-weeks-after-stage-c).
 Decided on 2026-12-05: warm `reboot` is not supported and is not a Track R event;
 firmware recovers from a restarted peer by reconnecting through `unsplit`; i.MX 95 is
 measured on the FRDM's TCM layout only, until P6.4 emits a System Manager configuration
@@ -322,8 +322,9 @@ R3 and R4 are independent of R1 and of each other.
 | **R** |                                    | **6.5–7.5 days** |
 
 That is more than the 4–6 days the implementation order gave, because of R0 and R2,
-the memory-placement half. Track R depends on nothing in stage B, so it runs beside it
-and still lands before stage C's board runs.
+the memory-placement half. Track R depends on nothing in stage B or C. On 2026-12-07,
+before it had started, it was moved after stage C: stage C's board runs take a cold
+reset between attempts, and R0's matrix is measured on the layouts stage C produces.
 
 ## Deferred
 

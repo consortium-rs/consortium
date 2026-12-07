@@ -41,7 +41,6 @@ async fn modes(mut peri: Peri<'_, FDCAN1>) {
 }
 
 const HW: consortium_hal_stm32mp2::can::HwConfig = consortium_hal_stm32mp2::can::HwConfig {
-    clock_hz: 80_000_000,
     msg_ram_base: RAM,
     msg_ram_offset: 0,
 };

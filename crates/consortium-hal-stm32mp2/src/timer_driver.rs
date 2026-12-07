@@ -310,7 +310,7 @@ pub(crate) trait SealedInstance {
 /// capture/compare channels on one vector; sealed so the base address and
 /// counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + crate::rcc::Clocked + PeripheralType {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
     /// Counter width in bits: 32 for TIM2/TIM5, 16 otherwise.

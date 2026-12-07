@@ -3,7 +3,6 @@ use consortium_hal_stm32mp2::uart::{BufferedInterruptHandler, BufferedUart, Conf
 use consortium_hal_stm32mp2::{Peri, bind_interrupts};
 
 const HW: consortium_hal_stm32mp2::uart::HwConfig = consortium_hal_stm32mp2::uart::HwConfig {
-    clock_hz: 24_000_000,
     swap_rx_tx: false,
     device: None,
 };
