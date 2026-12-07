@@ -821,7 +821,14 @@ peripheral owners, and peripheral pin assignments. Each shared window must also 
 reachable by every core that uses it (both channel parties; a debug ring's core and the
 AP): the memory database's `visible` list per region, which on i.MX 95 follows NXP's
 System Manager grants rather than the bus. Regions are `sram`, reached through the
-chip's security alias, or `dram`, addressed physically by every core. i.MX 95 shares
+chip's security alias, or `dram`, addressed physically by every core. Peripheral
+windows in the memory database (a doorbell party's `memory`, a `platform.scmi`
+channel's `shmem`) are canonical offsets too: a core adds `peripheral.aliases` for its
+world (i.MX 95/952: non-secure `0x4000_0000`, secure `0x5000_0000`), as
+`consortium-cfg` does when it lowers doorbell windows. Firmware that hard-codes one of
+these values must add the alias itself: the first B8.4 run used MU5's canonical SMT
+buffer `0x04611000` as an M7 address and bus-faulted; the M7 reaches it at
+`0x44611000`, where NXP's CM7 header puts `MU5_MUA`. i.MX 95 shares
 DDR `0x88000000..0x8A000000` (the M7 has no OCRAM grant), and the FRDM's rpmsg SM
 config only lets Linux load CM7 firmware into TCM. `consortium-data` carries generated
 per-core chip maps, per-family signal maps (`signal`: pads, mux, packages, DMA
