@@ -47,7 +47,10 @@
 //! reply is read (a cancelled call) is simply superseded by the next send once the
 //! platform frees the channel.
 
-use core::cell::Cell;
+use core::{
+    cell::Cell,
+    sync::atomic::{Ordering, fence},
+};
 
 use consortium_core::{
     Chan, Doorbell, Region, TransportError, TryError, TryRecvTransport, TrySendTransport,
@@ -149,6 +152,11 @@ impl<R: Region, D: Doorbell> SmtTransport<R, D> {
         if status & STATUS_FREE == 0 {
             return Err(TryError::WouldBlock);
         }
+        // The free bit publishes the reply, including when no interrupt arrived.
+        // This is a full-system `dmb` on Cortex-M. On AArch64 it is `dmb ishld`,
+        // which does not order against a platform outside the inner-shareable
+        // domain; an A-core agent would need an outer-shareable barrier here.
+        fence(Ordering::Acquire);
         self.outstanding.set(false);
         self.smt
             .read_response(out)

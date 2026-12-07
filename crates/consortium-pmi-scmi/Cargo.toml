@@ -34,6 +34,8 @@ defmt           = { optional = true, version = "1" }
 
 [dev-dependencies]
 consortium-core = { features = ["std"], path = "../consortium-core" }
+# An independent CRC32 for the fake System Manager in tests/fake_server.rs.
+crc32fast       = "1.5.6"
 
 [features]
 # Derive `defmt::Format` on the protocol and error types.

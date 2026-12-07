@@ -31,9 +31,10 @@
 //! agent writes a request into, plus a doorbell to tell the platform it is there.
 //! Both are `consortium-core` primitives — the window is any [`Region`], the
 //! doorbell any [`Doorbell`] — so a chip binding is a choice of region and bell
-//! (an i.MX MU, an STM32 IPCC, an Arm MHU), not new protocol code. Completion is
-//! either a second doorbell line or polling the channel's free bit
-//! ([`Completion`]).
+//! (an i.MX MU, an STM32 IPCC, an Arm MHU), not new protocol code. Completion
+//! can use polling or a doorbell, including the request line on an i.MX MU
+//! ([`Completion`]). NXP System Manager channels configured with `check=crc32`
+//! use [`Smt::with_check`] with [`SmtCheck::Crc32`].
 //!
 //! [`SmtTransport`] packages the window and doorbell as a Consortium transport.
 //! One exchange is `consortium-core`'s non-waiting pair — hand a request over if
@@ -79,7 +80,7 @@ pub use {
     client::{Client, Completion},
     error::{Error, ProtocolError},
     header::{MessageHeader, MessageType, ProtocolId},
-    smt::{Smt, SmtError},
+    smt::{Smt, SmtCheck, SmtError},
     status::Status,
     transport::SmtTransport,
 };

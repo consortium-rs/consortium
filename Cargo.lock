@@ -1006,6 +1006,7 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-pmi",
+ "crc32fast",
  "defmt",
 ]
 

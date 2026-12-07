@@ -19,14 +19,13 @@
 //! The channel is a heap-backed `UncachedRegion`. The fake doorbell plays the
 //! platform: ringing it decodes the request straight out of the window, asks the
 //! test's script for a reply, and writes that reply back the way a platform
-//! would — immediately, or from another thread after a delay so the polled path
-//! genuinely waits.
+//! would. Tests can defer the reply until the agent has tried to receive it.
 
 use std::{
+    cell::UnsafeCell,
     collections::VecDeque,
     sync::{Arc, Mutex},
     task::{Context, Poll},
-    time::Duration,
 };
 
 use consortium_core::{
@@ -38,10 +37,10 @@ use consortium_pmi::{
 };
 use consortium_pmi_scmi::{
     Client, Completion, Error, MessageHeader, MessageType, ProtocolError, ProtocolId, Smt,
-    SmtError, SmtTransport, Status,
+    SmtCheck, SmtError, SmtTransport, Status,
     smt::{
-        CHANNEL_STATUS, FLAG_COMPLETION_IRQ, FLAGS, LENGTH, MSG_HEADER, MSG_PAYLOAD, STATUS_ERROR,
-        STATUS_FREE,
+        CHANNEL_STATUS, FLAG_COMPLETION_IRQ, FLAGS, IMP_CRC, IMP_STATUS, LENGTH, MSG_HEADER,
+        MSG_PAYLOAD, STATUS_ERROR, STATUS_FREE,
     },
 };
 
@@ -49,16 +48,16 @@ use consortium_pmi_scmi::{
 
 /// Heap memory standing in for the mailbox window; `u32`s for alignment.
 struct Window {
-    words: Box<[u32]>,
+    words: Box<[UnsafeCell<u32>]>,
 }
 
 impl Window {
     fn new(len: usize) -> Self {
-        let mut w = Self {
-            words: vec![0u32; len.div_ceil(4)].into_boxed_slice(),
+        let window = Self {
+            words: (0..len.div_ceil(4)).map(|_| UnsafeCell::new(0)).collect(),
         };
-        w.set(CHANNEL_STATUS, STATUS_FREE);
-        w
+        window.raw().put(CHANNEL_STATUS, STATUS_FREE);
+        window
     }
 
     fn len(&self) -> usize {
@@ -66,7 +65,11 @@ impl Window {
     }
 
     fn ptr(&self) -> *mut u8 {
-        self.words.as_ptr() as *mut u8
+        UnsafeCell::raw_get(self.words.as_ptr()).cast()
+    }
+
+    fn raw(&self) -> Raw {
+        Raw(self.ptr() as usize)
     }
 
     fn region(&self) -> UncachedRegion {
@@ -75,12 +78,16 @@ impl Window {
         unsafe { UncachedRegion::new(self.ptr(), self.len()) }
     }
 
-    fn set(&mut self, offset: usize, value: u32) {
-        self.words[offset / 4] = value.to_le();
+    fn snapshot(&self) -> Vec<u32> {
+        let window = self.raw();
+        (0..self.len())
+            .step_by(4)
+            .map(|offset| window.get(offset))
+            .collect()
     }
 }
 
-/// A raw window pointer the fake platform may carry to another thread.
+/// A raw window pointer shared by the fake platform and test harness.
 #[derive(Clone, Copy)]
 struct Raw(usize);
 
@@ -103,6 +110,12 @@ impl Raw {
     fn put_byte(self, offset: usize, value: u8) {
         // SAFETY: `offset` is inside the window.
         unsafe { ((self.0 + offset) as *mut u8).write_volatile(value) }
+    }
+
+    fn crc32(self) -> u32 {
+        let len = self.get(LENGTH) as usize;
+        let msg: Vec<_> = (0..len).map(|i| self.byte(MSG_HEADER + i)).collect();
+        crc32fast::hash(&msg)
     }
 }
 
@@ -138,6 +151,11 @@ enum Reply {
     Silent,
 }
 
+enum CrcFault {
+    Kind,
+    LastByte,
+}
+
 fn ok(ret: &[u32]) -> Reply {
     Reply::Ok(0, ret.iter().flat_map(|w| w.to_le_bytes()).collect())
 }
@@ -146,10 +164,13 @@ fn ok(ret: &[u32]) -> Reply {
 struct Platform {
     replies: VecDeque<Reply>,
     seen: Vec<Seen>,
-    /// Answer from another thread after this long, instead of inside `ring`.
-    delay: Option<Duration>,
-    /// Completion lines rung back to the agent and not yet consumed.
-    completions: u32,
+    /// Answer only when the test releases the pending request.
+    defer: bool,
+    pending: Option<Chan>,
+    /// Completion rung back to the agent and not yet consumed.
+    completion: Option<Chan>,
+    check: SmtCheck,
+    crc_fault: Option<CrcFault>,
 }
 
 #[derive(Clone)]
@@ -169,8 +190,12 @@ impl core::fmt::Display for FakeError {
 
 impl core::error::Error for FakeError {}
 
-fn answer(window: Raw, platform: &Mutex<Platform>) {
+fn answer(window: Raw, platform: &Mutex<Platform>, line: Chan) {
     let mut p = platform.lock().unwrap();
+    if p.check == SmtCheck::Crc32 {
+        assert_eq!(window.get(IMP_STATUS), 3);
+        assert_eq!(window.get(IMP_CRC), window.crc32());
+    }
     let header = MessageHeader::from_raw(window.get(MSG_HEADER));
     let len = window.get(LENGTH) as usize - 4;
     let payload = (0..len).map(|i| window.byte(MSG_PAYLOAD + i)).collect();
@@ -181,10 +206,10 @@ fn answer(window: Raw, platform: &Mutex<Platform>) {
         completion_irq,
     });
     let reply = p.replies.pop_front().expect("unscripted request");
-    match reply {
+    let status = match reply {
         Reply::Ok(status, ret) => {
             write_reply(window, header.raw(), status, &ret);
-            window.put(CHANNEL_STATUS, STATUS_FREE);
+            STATUS_FREE
         }
         Reply::WrongToken => {
             let bad = MessageHeader::new(
@@ -194,14 +219,32 @@ fn answer(window: Raw, platform: &Mutex<Platform>) {
                 header.token().wrapping_add(1),
             );
             write_reply(window, bad.raw(), 0, &[]);
-            window.put(CHANNEL_STATUS, STATUS_FREE);
+            STATUS_FREE
         }
-        Reply::ChannelError => window.put(CHANNEL_STATUS, STATUS_FREE | STATUS_ERROR),
+        Reply::ChannelError => STATUS_FREE | STATUS_ERROR,
         Reply::Silent => return,
+    };
+    if p.check == SmtCheck::Crc32 && status == STATUS_FREE {
+        window.put(IMP_STATUS, 3);
+        window.put(IMP_CRC, window.crc32());
+        match p.crc_fault.take() {
+            Some(CrcFault::Kind) => window.put(IMP_STATUS, 0),
+            Some(CrcFault::LastByte) => {
+                let last = MSG_HEADER + window.get(LENGTH) as usize - 1;
+                window.put_byte(last, window.byte(last) ^ 1);
+            }
+            None => {}
+        }
     }
+    window.put(CHANNEL_STATUS, status);
     if completion_irq {
-        p.completions += 1;
+        p.completion = Some(line);
     }
+}
+
+fn answer_pending(window: Raw, platform: &Mutex<Platform>) {
+    let line = platform.lock().unwrap().pending.take().unwrap();
+    answer(window, platform, line);
 }
 
 fn write_reply(window: Raw, header: u32, status: i32, ret: &[u8]) {
@@ -216,17 +259,13 @@ fn write_reply(window: Raw, header: u32, status: i32, ret: &[u8]) {
 impl Doorbell for FakeBell {
     type Error = FakeError;
 
-    fn ring(&self, _ch: Chan) -> Result<(), FakeError> {
-        let delay = self.platform.lock().unwrap().delay;
-        match delay {
-            None => answer(self.window, &self.platform),
-            Some(delay) => {
-                let (window, platform) = (self.window, Arc::clone(&self.platform));
-                std::thread::spawn(move || {
-                    std::thread::sleep(delay);
-                    answer(window, &platform);
-                });
-            }
+    fn ring(&self, ch: Chan) -> Result<(), FakeError> {
+        let mut platform = self.platform.lock().unwrap();
+        if platform.defer {
+            assert!(platform.pending.replace(ch).is_none());
+        } else {
+            drop(platform);
+            answer(self.window, &self.platform, ch);
         }
         Ok(())
     }
@@ -235,8 +274,8 @@ impl Doorbell for FakeBell {
         let platform = Arc::clone(&self.platform);
         core::future::poll_fn(move |_cx| {
             let mut p = platform.lock().unwrap();
-            if p.completions > 0 {
-                p.completions -= 1;
+            if p.completion == Some(ch) {
+                p.completion = None;
                 Poll::Ready(Ok(ch))
             } else {
                 Poll::Pending
@@ -261,7 +300,6 @@ fn block_on<F: Future>(fut: F) -> F::Output {
 }
 
 const A2P: u8 = 0;
-const P2A: u8 = 1;
 
 fn chan(id: u8) -> Chan {
     // SAFETY: the fake doorbell accepts any line.
@@ -275,16 +313,21 @@ struct Rig {
 }
 
 fn rig_with(len: usize, completion: Completion, replies: Vec<Reply>) -> Rig {
+    rig_with_check(len, completion, SmtCheck::None, replies)
+}
+
+fn rig_with_check(len: usize, completion: Completion, check: SmtCheck, replies: Vec<Reply>) -> Rig {
     let window = Window::new(len);
     let platform = Arc::new(Mutex::new(Platform {
         replies: replies.into(),
+        check,
         ..Platform::default()
     }));
     let bell = FakeBell {
-        window: Raw(window.ptr() as usize),
+        window: window.raw(),
         platform: Arc::clone(&platform),
     };
-    let smt = Smt::new(window.region()).unwrap();
+    let smt = Smt::with_check(window.region(), check).unwrap();
     let client = Client::new(smt, bell, chan(A2P), completion);
     Rig {
         window,
@@ -296,17 +339,13 @@ fn rig_with(len: usize, completion: Completion, replies: Vec<Reply>) -> Rig {
 /// A bare transport (no client) over a fresh window, for the frame-trait view.
 fn transport_rig(replies: Vec<Reply>) -> (Window, SmtTransport<UncachedRegion, FakeBell>) {
     let r = rig(replies);
-    let transport = SmtTransport::new(
-        Smt::new(r.window.region()).unwrap(),
-        r.client.into_parts().1,
-        chan(A2P),
-        Completion::Doorbell(chan(P2A)),
-    );
+    let (smt, bell) = r.client.into_parts();
+    let transport = SmtTransport::new(smt, bell, chan(A2P), Completion::Doorbell(chan(A2P)));
     (r.window, transport)
 }
 
 fn rig(replies: Vec<Reply>) -> Rig {
-    rig_with(128, Completion::Doorbell(chan(P2A)), replies)
+    rig_with(128, Completion::Doorbell(chan(A2P)), replies)
 }
 
 impl Rig {
@@ -359,6 +398,43 @@ fn discover_vendor_reads_sixteen_bytes() {
 }
 
 #[test]
+fn base_protocol_list_carries_only_the_returned_page() {
+    const DISCOVER_LIST_PROTOCOLS: u8 = 0x6;
+    // DEN0056F §3.2.2.8: one count word, then four protocol IDs per word.
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![ok(&[5, 0x1514_1311, 0x16]), ok(&[1, 0x18])],
+    );
+    let mut out = [0xa5; 20];
+    for (skip, page) in [
+        (
+            0u32,
+            &[5, 0, 0, 0, 0x11, 0x13, 0x14, 0x15, 0x16, 0, 0, 0][..],
+        ),
+        (5, &[1, 0, 0, 0, 0x18, 0, 0, 0][..]),
+    ] {
+        out.fill(0xa5);
+        let len = block_on(r.client.call(
+            ProtocolId::BASE,
+            DISCOVER_LIST_PROTOCOLS,
+            &skip.to_le_bytes(),
+            &mut out,
+        ))
+        .unwrap();
+        assert_eq!(len, page.len());
+        assert_eq!(&out[..len], page);
+        assert!(out[len..].iter().all(|&byte| byte == 0xa5));
+    }
+    for (request, skip) in r.seen().iter().zip([0, 5]) {
+        assert_eq!(request.header.protocol(), ProtocolId::BASE);
+        assert_eq!(request.header.message(), DISCOVER_LIST_PROTOCOLS);
+        assert_eq!(request.words(), [skip]);
+    }
+}
+
+#[test]
 fn error_status_is_reported() {
     let mut r = rig(vec![Reply::Ok(-4, vec![])]);
     let err = block_on(r.client.rate(ClockId(9))).unwrap_err();
@@ -366,9 +442,29 @@ fn error_status_is_reported() {
 }
 
 #[test]
+fn power_state_get_accepts_a_status_only_error_reply() {
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![Reply::Ok(-4, vec![])],
+    );
+    assert!(matches!(
+        block_on(r.client.state(PowerDomainId(9))),
+        Err(Error::Status(Status::NotFound))
+    ));
+    // DEN0056F §3.3.2.7: protocol 0x11, command 0x5, one domain ID word.
+    let requests = r.seen();
+    assert_eq!(requests[0].header.protocol().0, 0x11);
+    assert_eq!(requests[0].header.message(), 0x5);
+    assert_eq!(requests[0].words(), [9]);
+    assert_eq!(r.window.raw().get(LENGTH), 8);
+}
+
+#[test]
 fn busy_channel_is_refused_without_ringing() {
     let mut r = rig(vec![]);
-    r.window.set(CHANNEL_STATUS, 0);
+    r.window.raw().put(CHANNEL_STATUS, 0);
     let err = block_on(r.client.protocol_version(ProtocolId::BASE)).unwrap_err();
     assert!(matches!(err, Error::ChannelBusy), "{err:?}");
     assert!(r.seen().is_empty());
@@ -422,36 +518,150 @@ fn oversized_request_is_refused() {
 }
 
 #[test]
-fn polled_completion_waits_for_a_late_platform() {
-    let mut r = rig_with(128, Completion::Poll, vec![ok(&[0x0001_0000])]);
-    r.platform.lock().unwrap().delay = Some(Duration::from_millis(20));
-    let v = block_on(r.client.protocol_version(ProtocolId::BASE)).unwrap();
-    assert_eq!(v.major(), 1);
-    assert!(
-        !r.seen()[0].completion_irq,
-        "polling does not ask for the interrupt"
+fn smt_window_accepts_length_104_and_refuses_108_without_writing() {
+    let sent = [0x5a; 100];
+    let reply = [0x2d; 96];
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![Reply::Ok(0, reply.to_vec())],
     );
+    let mut out = [0; 96];
+    assert_eq!(
+        block_on(r.client.call(ProtocolId::BASE, 0, &sent, &mut out)).unwrap(),
+        96
+    );
+    assert_eq!(r.seen()[0].payload, sent);
+    assert_eq!(r.window.raw().get(LENGTH), 104);
+    assert_eq!(out, reply);
+
+    let before = r.window.snapshot();
+    let oversized = [0xa5; 104];
+    assert!(matches!(
+        block_on(r.client.call(ProtocolId::BASE, 0, &oversized, &mut [])),
+        Err(Error::Protocol(ProtocolError::RequestTooLarge {
+            len: 104,
+            capacity: 100,
+        }))
+    ));
+    assert_eq!(r.window.snapshot(), before);
+    assert_eq!(r.seen().len(), 1);
+
+    let (smt, _) = r.client.into_parts();
+    r.window.raw().put(LENGTH, 108);
+    let mut out = [0xa5; 4];
+    assert_eq!(
+        smt.read_response(&mut out),
+        Err(ProtocolError::OversizedResponse { len: 108 })
+    );
+    assert_eq!(out, [0xa5; 4]);
 }
 
 #[test]
-fn doorbell_completion_waits_for_a_late_platform() {
-    let mut r = rig(vec![ok(&[0x0001_0000])]);
-    r.platform.lock().unwrap().delay = Some(Duration::from_millis(20));
-    assert_eq!(
-        block_on(r.client.protocol_version(ProtocolId::BASE))
-            .unwrap()
-            .major(),
-        1
+fn crc32_matches_nxp_vectors_for_word_padded_messages() {
+    let payload = [0x11, 0x22, 0x33, 0x44, 0x55];
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![Reply::Ok(0, payload.to_vec())],
     );
+    r.platform.lock().unwrap().defer = true;
+    r.window.raw().put(MSG_PAYLOAD + 4, u32::MAX);
+    let mut out = [0; 3];
+    {
+        let mut call = std::pin::pin!(r.client.call(ProtocolId::BASE, 0, &payload, &mut out));
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        assert!(call.as_mut().poll(&mut cx).is_pending());
+
+        let window = r.window.raw();
+        assert_eq!(window.get(LENGTH), 9);
+        assert_eq!(window.get(MSG_PAYLOAD + 4), 0x55);
+        // Computed by the pinned imx-sm CRC_Crc32 in components/crc/sm_crc.c.
+        assert_eq!(window.get(IMP_CRC), 0x3116_7b77);
+        answer_pending(window, &r.platform);
+        assert_eq!(window.get(LENGTH), 13);
+        assert_eq!(window.get(IMP_CRC), 0xc195_5c46);
+        assert!(matches!(call.poll(&mut cx), Poll::Ready(Ok(5))));
+    }
+    assert_eq!(out, payload[..3]);
+}
+
+#[test]
+fn crc32_refuses_bad_kind_and_corruption_beyond_the_output_buffer() {
+    for fault in [CrcFault::Kind, CrcFault::LastByte] {
+        let mut r = rig_with_check(
+            128,
+            Completion::Poll,
+            SmtCheck::Crc32,
+            vec![ok(&[1, 2]), ok(&[3])],
+        );
+        let bad_kind = matches!(fault, CrcFault::Kind);
+        r.platform.lock().unwrap().crc_fault = Some(fault);
+        let mut out = [0xa5];
+        let result = block_on(r.client.call(ProtocolId::BASE, 0, &[], &mut out));
+        if bad_kind {
+            assert!(matches!(
+                result,
+                Err(Error::Protocol(ProtocolError::SmtCheckMismatch {
+                    received: 0
+                }))
+            ));
+        } else {
+            assert!(matches!(
+                result,
+                Err(Error::Protocol(ProtocolError::SmtCrcMismatch { .. }))
+            ));
+        }
+        assert_eq!(out, [0xa5]);
+        assert_eq!(
+            block_on(r.client.call(ProtocolId::BASE, 0, &[], &mut out)).unwrap(),
+            4
+        );
+        assert_eq!(out, [3]);
+    }
+}
+
+#[test]
+fn crc32_channel_reports_the_platforms_crc_error_status() {
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![Reply::Ok(-129, vec![])],
+    );
+    assert!(matches!(
+        block_on(r.client.protocol_version(ProtocolId::BASE)),
+        Err(Error::Status(Status::CrcError))
+    ));
+}
+
+#[test]
+fn platform_rings_the_request_line_only_for_doorbell_completion() {
+    for completion in [Completion::Poll, Completion::Doorbell(chan(A2P))] {
+        let mut r = rig_with(128, completion, vec![ok(&[0x0001_0000])]);
+        r.platform.lock().unwrap().defer = true;
+        let mut call = std::pin::pin!(r.client.protocol_version(ProtocolId::BASE));
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        assert!(call.as_mut().poll(&mut cx).is_pending());
+
+        let window = r.window.raw();
+        answer_pending(window, &r.platform);
+        let expected_edge = match completion {
+            Completion::Poll => None,
+            Completion::Doorbell(line) => Some(line),
+        };
+        assert_eq!(r.platform.lock().unwrap().completion, expected_edge);
+        let Poll::Ready(Ok(version)) = call.poll(&mut cx) else {
+            panic!("reply was not received with {completion:?}");
+        };
+        assert_eq!(version.major(), 1);
+        assert!(r.platform.lock().unwrap().completion.is_none());
+    }
 }
 
 // ── blocking calls ──────────────────────────────────────────────────────────
-
-/// A deadline `expired` closure: `false` until `after` has elapsed.
-fn deadline(after: Duration) -> impl FnMut() -> bool {
-    let start = std::time::Instant::now();
-    move || start.elapsed() >= after
-}
 
 const BASE_VERSION: u8 = 0x0;
 
@@ -471,20 +681,21 @@ fn blocking_call_answers_without_consulting_the_deadline() {
 
 #[test]
 fn blocking_call_spins_until_a_late_platform_answers() {
-    for completion in [Completion::Poll, Completion::Doorbell(chan(P2A))] {
-        let mut r = rig_with(128, completion, vec![ok(&[0x0001_0000])]);
-        r.platform.lock().unwrap().delay = Some(Duration::from_millis(20));
+    for completion in [Completion::Poll, Completion::Doorbell(chan(A2P))] {
+        let mut r = rig_with_check(128, completion, SmtCheck::Crc32, vec![ok(&[0x0001_0000])]);
+        r.platform.lock().unwrap().defer = true;
+        let window = r.window.raw();
+        let mut polls = 0;
         let mut out = [0u8; 4];
         r.client
-            .blocking_call(
-                ProtocolId::BASE,
-                BASE_VERSION,
-                &[],
-                &mut out,
-                deadline(Duration::from_secs(5)),
-            )
+            .blocking_call(ProtocolId::BASE, BASE_VERSION, &[], &mut out, || {
+                polls += 1;
+                answer_pending(window, &r.platform);
+                false
+            })
             .unwrap();
         assert_eq!(u32::from_le_bytes(out), 0x0001_0000, "{completion:?}");
+        assert_eq!(polls, 1);
     }
 }
 

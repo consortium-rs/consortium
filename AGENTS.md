@@ -445,9 +445,11 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 (`ClockId`, `PinId`, …) that the backend numbers. It depends only on `consortium-core`.
 
 `consortium-pmi-scmi` is the SCMI agent, layered like the spec: `header` (message id
-7:0, type 9:8, protocol 17:10, token 27:18), `status` (0 … −10, plus `Unknown`), `smt`
-(the Shared Memory Transport window over any `Region`: status at 0x04 with free/error
-bits, flags 0x10, length 0x14, header 0x18, payload 0x1c), `transport::SmtTransport<R, D>`
+7:0, type 9:8, protocol 17:10, token 27:18), `status` (0 … −12, vendor codes at −128 and
+below with NXP's −129 named `CrcError`, plus `Unknown`), `smt` (the Shared Memory
+Transport window over any `Region`: status at 0x04 with free/error bits, NXP
+`impStatus`/`impCrc` at 0x08/0x0c, flags 0x10, length 0x14, header 0x18, payload 0x1c),
+`transport::SmtTransport<R, D>`
 (the window plus doorbell as a Consortium transport), and `client::Client<R, D>` over
 any `Doorbell`. `SmtTransport` is built on core's non-waiting pair:
 `try_send_message` writes a request into a free channel and rings (`WouldBlock` while
@@ -467,10 +469,28 @@ channel busy until the platform frees it. BASE, CLOCK, PINCTRL, POWER, and RESET
 implemented;
 `CLOCK_CONFIG_SET` queries the clock protocol version once and sends the 12-byte layout
 from 3.0 on, as Linux does. Message ids and payloads were checked against Linux's
-`drivers/firmware/arm_scmi`; keep them checked against a source, not memory.
+`drivers/firmware/arm_scmi`, and Base and Power also against Arm's `arm-scmi` crate
+(a reference, not a dependency); keep them checked against a source, not memory.
 
-Not built yet: the i.MX 95 binding (the SM's MU lines and SMT window, from its
-configuration, as a chip-database record with a platform grant reserving that MU),
+Every window access is an aligned 32-bit volatile load or store, because the i.MX MU
+SRAM is ECC-protected and a byte store becomes a read-modify-write; an odd-length
+payload's last word is padded locally. `Smt::new` leaves `impStatus`/`impCrc` alone.
+`Smt::with_check(region, SmtCheck::Crc32)` is for System Manager channels configured
+`check=crc32`: it writes kind 3 and the CRC over header and payload, and verifies both
+on the reply (`ProtocolError::SmtCheckMismatch`/`SmtCrcMismatch`). The CRC is the
+System Manager's `CRC_Crc32` (IEEE CRC32, nibble table), implemented locally so the
+controller core does not carry a 1–16 KiB table; its vectors come from that C code.
+`try_recv_message` fences (`Acquire`) between seeing the free bit and reading the
+reply. A message longer than the window is refused before anything is written; the
+System Manager's 128-byte buffers take 104 (header plus 100 payload bytes), so a large
+pinctrl request must be split to the window.
+
+The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, lines
+0–2, SMT buffers at `0x04611000` + 0x80 × n, `check: crc32`); `consortium-cfg` reserves
+those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
+(`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
+
+Not built yet: the BASE check of that binding on an FRDM-i.MX95 (B8.4),
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
 traits are async and have no blocking form yet), the platform/server role,

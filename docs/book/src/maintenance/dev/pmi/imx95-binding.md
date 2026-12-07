@@ -232,7 +232,9 @@ agent in generated `init()`.
 | B8.4      | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
 | **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
 
-The rows are in landing order. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
+The rows are in landing order. B8.1, B8.3 and B8.2 landed on 2026-12-07; B8.4 remains. The
+System Manager's CRC is implemented in the agent with its own 16-entry table rather
+than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
 B8.1's values and B8.2's CRC and ECC-safe access, since the System Manager answers an
 unchecked request with −129. If B8.4 finds the record wrong, B8.1 is corrected and
 B8.3's IR snapshots are regenerated.
