@@ -335,3 +335,20 @@ changed. The work landed in data, platform plumbing and new chips:
   P3.3. Roadmap P3.1 and P3.3 are checked; P2.4 stays open for its schema (Stage B) and
   lowering (Stage C). Carried to the stage C board runs: a physical run of the pins and
   GPIO modes, and the generated i.MX 95 IRQSTEER dispatch check. Stage B is next.
+
+### Dec 7, 2026
+
+- **P6.1.** _Done_ (PR #100). The i.MX 95 System Manager binding: the chip database's
+  `platform.scmi` record for i.MX 95 and i.MX 952, its reservation (`CFG0702`, which
+  also compares the SMT buffers with firmware memory through the peripheral aliases),
+  and the SCMI agent changes (SMT CRC32, vendor statuses, 32-bit window access, reply
+  fence). On the FRDM-i.MX95 BASE passed (`HIL S1`), and the M7 agent's clock, pin and
+  peripheral rights matched `mx95frdmrpmsg` (`HIL S2`)
+  ([Dec 7 log](../../log/dec-7-imx95-scmi.md)).
+- **CI.** `just test hal host` runs each chip HAL's tests and trybuild suites once per
+  chip feature; `host-tests.yml` runs it and `just test pmi host`. The i.MX 9 LPCG
+  table test skips `impl_gpio_pin!`, which names a pad, not a block.
+- **Stage B.** _Complete_ (PR #100): step 7's pipeline (M0–M5), step 8 (P6.1) and the
+  CI item of the
+  [implementation order](implementation-order.md#stage-b-shared-seams-complete-2026-12-07).
+  Stage C is next.

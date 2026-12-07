@@ -1,7 +1,7 @@
 # HAL Implementation Order (Proposal)
 
 **Status:** proposal for discussion, 2026-12-03. Stage A complete on 2026-12-05 (PR #97);
-stage B's step 8 (P6.1) complete on 2026-12-07 (PR #100).
+stage B complete on 2026-12-07 (PR #100).
 **Scope:** the HAL only: the chip HALs and PACs, their generated glue, and the
 platform plumbing a controller core needs to own peripherals (roadmap Phases 2–6). The
 order across subsystems (IPC, TEE, HMI, PMI, ORT, FFI and the HAL together) belongs to
@@ -14,10 +14,10 @@ a project-wide roadmap that is not settled yet; this page does not try to be it.
 ## Summary
 
 Every design decision behind Phase 2 is now made, and every pending hardware check is
-settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete;
-Stage B's two steps are built: step 7's pipeline work (M0–M5, including the clock
-schema and IR) is implemented, and step 8, the i.MX 95 System Manager binding, passed its
-board check on 2026-12-07. Stage B's CI item (HAL and PMI host tests) remains.
+settled, on STM32MP2, i.MX 93 and i.MX 95/952. Stage A (the typed HAL) is complete,
+and so is stage B (2026-12-07): step 7's pipeline work (M0–M5, including the clock
+schema and IR), step 8's i.MX 95 System Manager binding, which passed its board checks,
+and CI running the HAL and PMI host tests. Stage C is next.
 The gap roadmap so far ordered its phases one after another. This proposal interleaves
 them instead, because half of Phase 2 and most of Phase 6 turn out to be the same work:
 
@@ -148,7 +148,7 @@ is not supported, and i.MX 95 is measured on its TCM layout until P6.4. That mak
 _6.5–7.5 days_, run beside stage B.
 _Plan:_ [Track R](../hil/rerun-plan.md).
 
-### Stage B: Shared seams (about 3.5–4.5 weeks; the two steps are independent)
+### Stage B: Shared seams (complete, 2026-12-07)
 
 7. **The access-control IR and the manifest schema it needs:** pad-config tables,
    per-kind peripheral properties, the top-level `[gpio]` section, owners on every
@@ -182,6 +182,8 @@ linted, so stage A's trybuild suites (`interrupt_`, `dma_` and `pin_trybuild`) n
 Add a `just test hal host` recipe that tests each chip HAL once per chip feature
 (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`), and add it and
 `just test pmi host` to `host-tests.yml`. _Half a day._
+_Status (2026-12-07):_ done. `just test hal host` runs each HAL's tests and trybuild
+suites once per chip feature, and `host-tests.yml` runs it and `just test pmi host`.
 
 ### Stage C: One family at a time
 

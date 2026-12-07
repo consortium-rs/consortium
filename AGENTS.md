@@ -55,6 +55,7 @@ just test hmi host
 just test cfg host
 just test dbg host
 just test codec host
+just test hal host
 just test pmi host
 
 # Run host-side lint bundle
@@ -1112,6 +1113,9 @@ block with the pointer lifetime or ownership invariant.
 
 - Use `cargo test -p <crate>` for focused host-side validation.
 - Use `just test ipc host` for the current host IPC bundle.
+- Use `just test hal host` for each chip HAL's tests and trybuild suites, run once per
+  chip feature (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`);
+  CI runs it with `just test pmi host`.
 - Use `just test pmi host` for the provider traits and the SCMI agent's fake-platform
   tests, and `just check-pmi-m` for the controller-core targets.
 - Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`

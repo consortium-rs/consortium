@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05
 **Status:** Done 2026-12-07 ([board run](../../log/dec-7-imx95-scmi.md)). Plan for step 8 of the
-[implementation order](../hal/implementation-order.md#stage-b-shared-seams-about-3545-weeks-the-two-steps-are-independent)
+[implementation order](../hal/implementation-order.md#stage-b-shared-seams-complete-2026-12-07)
 (stage B's second step; the first is the [Configuration Pipeline](../cfg/pipeline.md)).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; stage B supports
 NXP's official and `rpmsg` System Manager configurations only; the BASE board check
