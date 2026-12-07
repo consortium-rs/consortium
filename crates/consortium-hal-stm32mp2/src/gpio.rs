@@ -63,7 +63,7 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType {
+pub trait Instance: SealedInstance + crate::rcc::Clocked + PeripheralType {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }

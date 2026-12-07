@@ -163,14 +163,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     let tim3cfgr = rcc.TIM3CFGR().read().0;
 
     // SAFETY: The board grants this timer and configures its kernel clock.
-    let timer = unsafe {
-        Timer::new_raw(
-            tim3,
-            consortium_hal_stm32mp2::timer::HwConfig {
-                clock_hz: TIM_CLOCK_HZ,
-            },
-        )
-    };
+    let timer = unsafe { Timer::new_raw(tim3, TIM_CLOCK_HZ) };
     let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch1).enable();
     let cr1 = rd(CR1);

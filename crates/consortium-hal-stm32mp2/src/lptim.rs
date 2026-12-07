@@ -236,9 +236,7 @@ impl State {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HwConfig {
-    pub clock_hz: u32,
-}
+pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
@@ -262,7 +260,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -345,9 +345,9 @@ impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
         T: 'd,
     {
         let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
+        let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw) }
+        unsafe { Self::new_blocking_raw(peri, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -355,9 +355,9 @@ impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
     /// # Safety
     ///
     /// The singleton must have its platform access grants, clock, and resources
-    /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, hw: HwConfig) -> Self {
-        Self::new_inner(peri, hw.clock_hz, None)
+    /// configured for the supplied kernel rate.
+    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, clock_hz: u32) -> Self {
+        Self::new_inner(peri, clock_hz, None)
     }
 }
 
@@ -399,9 +399,9 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
         T: 'd,
     {
         let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
+        let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw) }
+        unsafe { Self::new_raw(peri, irqs, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -409,13 +409,13 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
     /// # Safety
     ///
     /// The singleton must have its platform access grants, clock, and resources
-    /// configured as specified by `hw`.
+    /// configured for the supplied kernel rate.
     pub unsafe fn new_raw(
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-        hw: HwConfig,
+        clock_hz: u32,
     ) -> Self {
-        let timer = Self::new_inner(peri, hw.clock_hz, Some(T::LINE));
+        let timer = Self::new_inner(peri, clock_hz, Some(T::LINE));
         // SAFETY: the binding proves the vector calls this timer's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
         timer

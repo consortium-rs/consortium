@@ -84,7 +84,9 @@ pub(crate) trait SealedInstance {
 
 /// An IWDG singleton with its database-resolved non-secure register window.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }

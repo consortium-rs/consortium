@@ -265,7 +265,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated per-channel singletons; sealed so the channel
 /// page stays single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }

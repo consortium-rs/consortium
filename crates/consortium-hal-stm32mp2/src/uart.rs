@@ -76,7 +76,6 @@ pub use consortium_hal::bus::uart::DeviceHwConfig;
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HwConfig {
-    pub clock_hz: u32,
     pub swap_rx_tx: bool,
     pub device: Option<DeviceHwConfig>,
 }
@@ -321,7 +320,9 @@ pub(crate) trait SealedInstance {
 /// Implemented by the generated peripheral singletons; sealed so the base
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + consortium_hal::Instance<Hw = HwConfig> {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
 }
@@ -469,7 +470,7 @@ impl<'d> Uart<'d, Blocking> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -481,9 +482,10 @@ impl<'d> Uart<'d, Blocking> {
     pub unsafe fn new_blocking_raw<T: Instance>(
         peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config)
+        Self::new_inner(peri, hw, clock_hz, config)
     }
 }
 
@@ -497,9 +499,9 @@ impl<'d> Uart<'d, Async> {
     /// use consortium_hal_stm32mp2::uart::{Config, Uart};
     ///
     /// fn new(peri: Peri<'_, USART2>) {
-    ///     let hw = consortium_hal_stm32mp2::uart::HwConfig { clock_hz: 24_000_000, swap_rx_tx: false, device: None };
+    ///     let hw = consortium_hal_stm32mp2::uart::HwConfig { swap_rx_tx: false, device: None };
     ///     // SAFETY: The fixture uses a 24 MHz clock and the settings below.
-    ///     let _ = unsafe { Uart::new_raw(peri, (), hw, Config::default()) };
+    ///     let _ = unsafe { Uart::new_raw(peri, (), hw, 24_000_000, Config::default()) };
     /// }
     /// ```
     ///
@@ -513,9 +515,9 @@ impl<'d> Uart<'d, Async> {
     /// });
     ///
     /// fn new(peri: Peri<'_, USART2>) {
-    ///     let hw = consortium_hal_stm32mp2::uart::HwConfig { clock_hz: 24_000_000, swap_rx_tx: false, device: None };
+    ///     let hw = consortium_hal_stm32mp2::uart::HwConfig { swap_rx_tx: false, device: None };
     ///     // SAFETY: The fixture uses a 24 MHz clock and the settings below.
-    ///     let _ = unsafe { Uart::new_raw(peri, Irqs, hw, Config::default()) };
+    ///     let _ = unsafe { Uart::new_raw(peri, Irqs, hw, 24_000_000, Config::default()) };
     /// }
     /// ```
     pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
@@ -526,7 +528,7 @@ impl<'d> Uart<'d, Async> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -539,9 +541,10 @@ impl<'d> Uart<'d, Async> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let uart = Self::new_inner(peri, hw, config)?;
+        let uart = Self::new_inner(peri, hw, clock_hz, config)?;
         // SAFETY: the binding proves the vector calls the plain handler.
         unsafe { T::state().enable_interrupt(T::LINE) };
         Ok(uart)
@@ -552,13 +555,14 @@ impl<'d, M: Mode> Uart<'d, M> {
     fn new_inner<T: Instance>(
         _peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
         let (baudrate, max_baud) = hw.device.map_or((config.baudrate, None), |device| {
             (device.baud, device.max_baud)
         });
         check_device_baud(baudrate, max_baud)?;
-        let baud = baud_divisor(hw.clock_hz, baudrate, T::LPUART)?;
+        let baud = baud_divisor(clock_hz, baudrate, T::LPUART)?;
 
         let regs = T::regs();
         let state = T::state();
@@ -578,7 +582,7 @@ impl<'d, M: Mode> Uart<'d, M> {
                     _borrow: PhantomData,
                 },
             },
-            clock_hz: hw.clock_hz,
+            clock_hz,
             max_baud,
             lpuart: T::LPUART,
         })
@@ -1003,7 +1007,7 @@ impl<'d> BufferedUart<'d> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config, rx_buf) }
+        unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config, rx_buf) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -1016,11 +1020,12 @@ impl<'d> BufferedUart<'d> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, BufferedInterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         rx_buf: &'static mut [u8],
     ) -> Result<Self, ConfigError> {
         // SAFETY: static storage remains valid even if both halves are forgotten.
-        let uart = unsafe { Self::new_inner(peri, hw, config, rx_buf) }?;
+        let uart = unsafe { Self::new_inner(peri, hw, clock_hz, config, rx_buf) }?;
         // SAFETY: the binding proves the vector calls the buffered handler.
         unsafe { uart.enable_rx(T::LINE) };
         Ok(uart)
@@ -1041,7 +1046,9 @@ impl<'d> BufferedUart<'d> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::with_buffer_raw::<T, R>(peri, irqs, hw, config, rx_buf, use_uart) }
+        unsafe {
+            Self::with_buffer_raw::<T, R>(peri, irqs, hw, T::frequency(), config, rx_buf, use_uart)
+        }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -1054,13 +1061,14 @@ impl<'d> BufferedUart<'d> {
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, BufferedInterruptHandler<T>>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         rx_buf: &'d mut [u8],
         use_uart: impl for<'scope> FnOnce(BufferedUart<'scope>) -> R,
     ) -> Result<R, ConfigError> {
         // SAFETY: the guard removes the IRQ's access before this borrow ends.
         // It is installed before the line or peripheral source is enabled.
-        let uart = unsafe { Self::new_inner(peri, hw, config, rx_buf) }?;
+        let uart = unsafe { Self::new_inner(peri, hw, clock_hz, config, rx_buf) }?;
         let _guard = ScopedBuffer {
             regs: T::regs(),
             state: T::state(),
@@ -1074,6 +1082,7 @@ impl<'d> BufferedUart<'d> {
     unsafe fn new_inner<T: Instance>(
         _peri: Peri<'d, T>,
         hw: HwConfig,
+        clock_hz: u32,
         config: Config,
         rx_buf: &mut [u8],
     ) -> Result<Self, ConfigError> {
@@ -1081,7 +1090,7 @@ impl<'d> BufferedUart<'d> {
             (device.baud, device.max_baud)
         });
         check_device_baud(baudrate, max_baud)?;
-        let baud = baud_divisor(hw.clock_hz, baudrate, T::LPUART)?;
+        let baud = baud_divisor(clock_hz, baudrate, T::LPUART)?;
         if rx_buf.is_empty() {
             return Err(ConfigError::EmptyRxBuffer);
         }
@@ -1107,7 +1116,7 @@ impl<'d> BufferedUart<'d> {
                     _borrow: PhantomData,
                 },
             },
-            clock_hz: hw.clock_hz,
+            clock_hz,
             max_baud,
             lpuart: T::LPUART,
         })

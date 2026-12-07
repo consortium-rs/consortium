@@ -1,7 +1,7 @@
 error[E0277]: the trait bound `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>: embedded_hal_async::i2c::I2c<_>` is not satisfied
-  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:18:49
+  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:16:49
    |
-18 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
+16 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
    |             ----------------------------------- ^^^^^^^^ unsatisfied trait bound
    |             |
    |             required by a bound introduced by this call
@@ -17,9 +17,9 @@ help: `consortium_hal_stm32mp2::i2c::I2c<'_, T, Async>` implements trait `embedd
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `embedded_hal_async::i2c::I2c<u16>`
 
 error[E0277]: the trait bound `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>: embedded_hal_async::i2c::I2c` is not satisfied
-  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:18:13
+  --> tests/ui/interrupt/fail/i2c_async_on_blocking.rs:16:13
    |
-18 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
+16 |     let _ = embedded_hal_async::i2c::I2c::write(&mut i2c, 0x50u8, &[0]).await;
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
    |
    = help: the trait `embedded_hal_async::i2c::I2c` is not implemented for `consortium_hal_stm32mp2::i2c::I2c<'_, consortium_hal_stm32mp2::peripherals::I2C1, Blocking>`

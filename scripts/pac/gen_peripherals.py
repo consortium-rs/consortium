@@ -19,6 +19,8 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
     generated file carries data only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
+  * on STM32MP2, one RCC gate descriptor per gated singleton and a kernel
+    clock binding for each known root.
   * pad singletons, signal markers and typed pin routes from the signal database.
   * one `crate::dma::dma_trait_impl!` invocation per DMA request a driven
     peripheral raises, read from `database/signal/<family>.json`. It implements
@@ -648,6 +650,81 @@ def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
     return out
 
 
+def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
+    """STM32MP2 gate descriptors and driver clock nodes."""
+    records = [p for p in peripherals if p.get("clock", {}).get("kind") == "rcc"]
+    gates = {}
+    for p in records:
+        record = p["clock"]
+        offset = record["offset"]
+        bits = (record["enable"], record["lp_enable"], record["reset"])
+        if gates.setdefault(offset, bits) != bits:
+            raise SystemExit(
+                f"{p['name']}: conflicting bits for shared RCC offset {offset:#x}"
+            )
+    indices = {offset: i for i, offset in enumerate(sorted(gates))}
+    rcc = next(p for p in peripherals if p["name"] == "RCC")
+    singletons = set(singleton_names(peripherals, target))
+    out = [
+        '#[cfg(all(target_arch = "arm", target_os = "none"))]',
+        f"pub(crate) const RCC_BASE: usize = {hex_literal(rcc['base_address'])};",
+        '#[cfg(all(target_arch = "arm", target_os = "none"))]',
+        f"pub(crate) const RCC_GATE_COUNT: usize = {len(indices)};",
+        "",
+        "#[rustfmt::skip]",
+        "mod rcc_bindings {",
+        "    use super::peripherals::*;",
+        "    use crate::rcc::{Clock, Gate, impl_gate};",
+        "",
+    ]
+
+    def bit(value: int | None) -> str:
+        return "None" if value is None else f"Some({value})"
+
+    for p in records:
+        name, gate = p["name"], p["clock"]
+        offset = gate["offset"]
+        gate = (
+            f"Gate::new({indices[offset]}, {offset:#06x}, {gate['enable']}, "
+            f"{bit(gate['lp_enable'])}, {bit(gate['reset'])})"
+        )
+        kind = p["block"].split("/")[0]
+        root = p.get("clock_root", {})
+        clock = None
+        if root.get("index") is not None:
+            clock = f"Clock::Flexgen({root['index']})"
+        elif root.get("name") in {"timg1", "timg2"}:
+            clock = f"Clock::TimerGroup({root['name'][-1]})"
+        elif kind == "fdcan" and name != "FDCAN_CCU":
+            # RM0457 / RM0506 RCC peripheral kernel clock distribution.
+            clock = "Clock::Flexgen(26)"
+        elif kind == "adc" and "COMMON" not in name:
+            second = name == "ADC3" or (
+                target.chip.startswith("stm32mp21") and name == "ADC2"
+            )
+            clock = f"Clock::Adc{'Second' if second else 'First'}(Self::RCC)"
+        elif kind in {"gpio", "dma", "dma_channel", "lpdma"}:
+            # GPIO and DMA use the LS MCU interconnect in run mode.
+            clock = "Clock::LsMcu"
+        elif kind == "iwdg":
+            # The watchdog counter runs on LSI.
+            clock = "Clock::Lsi"
+
+        instances = (
+            [name]
+            if name in singletons
+            else sorted(
+                (n for n in singletons if n.startswith(f"{name}_CH")),
+                key=lambda n: int(n.rsplit("CH", 1)[1]),
+            )
+        )
+        for instance in instances:
+            clock_arg = f", {clock}" if clock is not None else ""
+            out.append(f"    impl_gate!({instance}, {gate}{clock_arg});")
+    out.extend(["}", ""])
+    return out
+
+
 def render(chip: dict, target: Target, signals: dict | None) -> str:
     name = chip["name"]
     family = chip["family"]
@@ -739,6 +816,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.extend(f"    {line}" for line in lines)
         out.append("}")
         out.append("")
+
+    if family.startswith("stm32"):
+        out.extend(rcc_lines(peripherals, target))
 
     # i.MX 93 LPCG offsets, read by `clock::lpcg` for every driver and doorbell
     # that opens its own gate. Synthesized eDMA channels resolve through their

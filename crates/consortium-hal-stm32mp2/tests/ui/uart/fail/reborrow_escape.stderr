@@ -1,13 +1,13 @@
 error[E0597]: `peri` does not live long enough
-  --> tests/ui/uart/fail/reborrow_escape.rs:15:61
+  --> tests/ui/uart/fail/reborrow_escape.rs:14:61
    |
-12 |     let tx = {
+11 |     let tx = {
    |         -- borrow later stored here
-13 |         let mut peri = peri;
+12 |         let mut peri = peri;
    |             -------- binding `peri` declared here
-14 |         let uart = Uart::new_blocking(
-15 |             unsafe { consortium_hal_stm32mp2::Assigned::new(peri.reborrow(), HW) },
+13 |         let uart = Uart::new_blocking(
+14 |             unsafe { consortium_hal_stm32mp2::Assigned::new(peri.reborrow(), HW) },
    |                                                             ^^^^ borrowed value does not live long enough
 ...
-20 |     };
+19 |     };
    |     - `peri` dropped here while still borrowed

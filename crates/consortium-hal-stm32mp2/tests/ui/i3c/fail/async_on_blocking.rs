@@ -5,7 +5,6 @@ use consortium_hal_stm32mp2::i3c::{BusMode, Config, I3c};
 use consortium_hal_stm32mp2::peripherals::I3C1;
 
 const HW: consortium_hal_stm32mp2::i3c::HwConfig = consortium_hal_stm32mp2::i3c::HwConfig {
-    clock_hz: 64_000_000,
     push_pull_hz: 4_000_000,
     i2c_hz: 400_000,
 };

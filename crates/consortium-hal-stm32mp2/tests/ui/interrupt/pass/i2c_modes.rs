@@ -7,10 +7,8 @@ use consortium_hal_stm32mp2::peripherals::{I2C1, I2C2};
 use consortium_hal_stm32mp2::{Peri, bind_interrupts};
 use embedded_hal::i2c::I2c as _;
 
-const HW: consortium_hal_stm32mp2::i2c::HwConfig = consortium_hal_stm32mp2::i2c::HwConfig {
-    clock_hz: 64_000_000,
-    frequency: 100_000,
-};
+const HW: consortium_hal_stm32mp2::i2c::HwConfig =
+    consortium_hal_stm32mp2::i2c::HwConfig { frequency: 100_000 };
 
 bind_interrupts!(struct Irqs {
     I2C1 => i2c::InterruptHandler<I2C1>;
