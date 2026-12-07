@@ -52,7 +52,7 @@ use consortium_pmi_scmi::{
 use embassy_time::{Duration, Instant, Timer, with_timeout};
 
 /// The doorbell the System Manager gives the M7: MU5, window A.
-type Bell = MuDoorbell<Primary, 5>;
+pub(crate) type Bell = MuDoorbell<Primary, 5>;
 
 /// The chip database's non-secure peripheral alias (`peripheral.aliases`).
 const PERIPHERAL_ALIAS: usize = 0x4000_0000;
@@ -72,7 +72,7 @@ const SELF_AGENT: u32 = 0xFFFF_FFFF;
 const SM_ERR_CRC_ERROR: i32 = -129;
 
 /// The longest the System Manager may take to answer one request.
-const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
+pub(crate) const REPLY_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// What one pass learned from BASE.
 ///
@@ -140,6 +140,15 @@ pub async fn run() {
             forms_agree,
             crc_rejected
         );
+    }
+
+    // `HIL S2`, on the same channel, completed by the doorbell.
+    match Smt::with_check(region, SmtCheck::Crc32) {
+        Ok(smt) => {
+            let mut agent = Client::new(smt, bell, a2p, Completion::Doorbell(a2p));
+            crate::rights::run(&mut agent).await;
+        }
+        Err(e) => defmt::error!("HIL S2 FAIL SCMI rights: SMT window: {}", e),
     }
 }
 
@@ -324,7 +333,6 @@ async fn corrupted_crc(region: &UncachedRegion, bell: &Bell, a2p: Chan) -> bool 
     }
 }
 
-/// A NUL-padded SCMI name as text.
 /// `bytes` with everything after the first NUL zeroed, so two copies of one
 /// SCMI name compare equal whatever trails the terminator.
 fn terminated(mut bytes: [u8; 16]) -> [u8; 16] {
@@ -334,6 +342,7 @@ fn terminated(mut bytes: [u8; 16]) -> [u8; 16] {
     bytes
 }
 
+/// A NUL-padded SCMI name as text.
 fn name(bytes: &[u8; 16]) -> &str {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     core::str::from_utf8(&bytes[..end]).unwrap_or("<not UTF-8>")

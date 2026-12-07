@@ -911,6 +911,7 @@ dependencies = [
  "consortium-hal-imx9",
  "consortium-ipc",
  "consortium-ipc-transport-memory",
+ "consortium-pmi",
  "consortium-pmi-scmi",
  "consortium-runtime-mcu",
  "cortex-m",

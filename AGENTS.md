@@ -494,9 +494,12 @@ those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that cla
 
 The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (B8.4; firmware
 `examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`, graded as `HIL S1`
-by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answers polled
-and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name fields
-only up to their NUL, because the System Manager leaves the bytes after it as residue.
+by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answers
+polled and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name
+fields only up to their NUL, because the System Manager leaves the bytes after it as
+residue. The same firmware's `HIL S2` checks the agent's clock, pin and peripheral rights
+against the tables imx-sm generates from `mx95frdmrpmsg.cfg`; it has not run on the
+board yet.
 Not built yet:
 `consortium-cfg` lowering of clock/pin settings into calls from the synchronous
 generated MCU `init()` (`blocking_call` is the primitive it would use; the provider

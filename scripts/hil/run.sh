@@ -19,7 +19,9 @@
 # `Consortium.tee.toml`) installs the signed `<uuid>.ta` in /lib/optee_armtz
 # and grades the `HIL T<n>` stages. A firmware that reports `HIL S1`
 # (`dist-scmi/`, from `examples/melt-pot/imx95/Consortium.scmi.toml`) also
-# grades that stage: BASE over the System Manager's SCMI channel on MU5.
+# grades that stage: BASE over the System Manager's SCMI channel on MU5. One
+# that reports `HIL S2` also grades the M7 agent's clock, pin and peripheral
+# rights against the board's System Manager configuration.
 #
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
@@ -38,6 +40,8 @@ TEE=0
 # itself says whether it reports the SCMI stage.
 SCMI=0
 grep -q "HIL S1 " "$DIST/firmware/"*.elf 2>/dev/null && SCMI=1
+RIGHTS=0
+grep -q "HIL S2 " "$DIST/firmware/"*.elf 2>/dev/null && RIGHTS=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
 if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"; else DURATION="${DURATION:-15}"; fi
 # `[profile] deploy_root` in every melt-pot manifest; the HMI paths are baked
@@ -165,6 +169,10 @@ fi
 if [ "$SCMI" = 1 ]; then
   STAGES="$STAGES
 S1 yes SCMI BASE over MU5 (agent M7, poll = doorbell, bad CRC rejected)"
+fi
+if [ "$RIGHTS" = 1 ]; then
+  STAGES="$STAGES
+S2 yes SCMI rights match mx95frdmrpmsg (clocks, pins, peripherals)"
 fi
 if [ "$TEE" = 1 ]; then
   STAGES="$STAGES

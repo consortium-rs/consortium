@@ -24,7 +24,8 @@
 //!
 //! The bring-up narration is `../mcu`'s own `hil.rs`, compiled in unchanged, so
 //! `scripts/hil/run.sh imx95 dist-scmi` grades the same `HIL M<n>` stages as a
-//! bring-up run, plus `HIL S1`, this check's verdict.
+//! bring-up run, plus `HIL S1` (BASE) and `HIL S2` (the agent's clock, pin and
+//! peripheral rights, [`rights`]), this check's verdicts.
 //!
 //! The agent is hand-built: stage C's generated `init()` will construct it from
 //! the chip database's `platform.scmi` record, but until then nothing does, so
@@ -44,6 +45,7 @@ use melt_pot_shared::SensorReading;
 // window and vectors, since the manifest's layout is the bring-up one).
 #[path = "../../mcu/src/hil.rs"]
 mod hil;
+mod rights;
 mod scmi;
 
 /// Reports the panic into the CDBG ring, then parks the core.
