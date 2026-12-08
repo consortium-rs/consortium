@@ -21,52 +21,52 @@ impl RIFSC_ID {
     #[doc = "RIFSC peripheral protection status register 0"]
     #[inline(always)]
     pub const fn PPSR0(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fb0usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0usize) as _) }
     }
     #[doc = "RIFSC peripheral protection status register 1"]
     #[inline(always)]
     pub const fn PPSR1(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fb4usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x04usize) as _) }
     }
     #[doc = "RIFSC peripheral protection status register 2"]
     #[inline(always)]
     pub const fn PPSR2(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fb8usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x08usize) as _) }
     }
     #[doc = "RIFSC peripheral protection status register 3"]
     #[inline(always)]
     pub const fn PPSR3(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fbcusize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0cusize) as _) }
     }
     #[doc = "RIFSC HW configuration register 3"]
     #[inline(always)]
     pub const fn HWCFGR3(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fe8usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x38usize) as _) }
     }
     #[doc = "RIFSC HW configuration register 2"]
     #[inline(always)]
     pub const fn HWCFGR2(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0fecusize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x3cusize) as _) }
     }
     #[doc = "RIFSC HW configuration register 1"]
     #[inline(always)]
     pub const fn HWCFGR1(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0ff0usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x40usize) as _) }
     }
     #[doc = "RIFSC Version register"]
     #[inline(always)]
     pub const fn VERR(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0ff4usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x44usize) as _) }
     }
     #[doc = "RIFSC Identification register"]
     #[inline(always)]
     pub const fn IPIDR(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0ff8usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x48usize) as _) }
     }
     #[doc = "RIFSC Size ID register"]
     #[inline(always)]
     pub const fn SIDR(self) -> crate::common::Reg<u32, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0ffcusize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x4cusize) as _) }
     }
 }
 #[doc = ""]
@@ -88,20 +88,18 @@ impl RIMC {
     #[doc = "RIMC Configuration register"]
     #[inline(always)]
     pub const fn CR(self) -> crate::common::Reg<RIMC_CR, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0c00usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0usize) as _) }
     }
     #[doc = "RIMC Status register"]
     #[inline(always)]
     pub const fn SR(self) -> crate::common::Reg<RIMC_SR, crate::common::RW> {
-        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0c04usize) as _) }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x04usize) as _) }
     }
     #[doc = "RIMC Attribute register x, 0xC10-0xC4C"]
     #[inline(always)]
     pub const fn ATTR(self, n: usize) -> crate::common::Reg<RIMC_ATTR, crate::common::RW> {
         assert!(n < 16usize);
-        unsafe {
-            crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0c10usize + n * 4usize) as _)
-        }
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x10usize + n * 4usize) as _) }
     }
 }
 #[doc = ""]
@@ -124,14 +122,6 @@ impl RISC {
     #[inline(always)]
     pub const fn CR(self) -> crate::common::Reg<RISC_CR, crate::common::RW> {
         unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0usize) as _) }
-    }
-    #[inline(always)]
-    pub const fn ID(self) -> RIFSC_ID {
-        unsafe { RIFSC_ID::from_ptr(self.ptr.wrapping_add(0x0usize) as _) }
-    }
-    #[inline(always)]
-    pub const fn RIMC(self) -> RIMC {
-        unsafe { RIMC::from_ptr(self.ptr.wrapping_add(0x0usize) as _) }
     }
     #[doc = "RISC Security configuration register x, 0x010-0x024"]
     #[inline(always)]
@@ -195,6 +185,14 @@ impl RISC {
     #[inline(always)]
     pub const fn REG3BADDR(self) -> crate::common::Reg<u32, crate::common::RW> {
         unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x092cusize) as _) }
+    }
+    #[inline(always)]
+    pub const fn RIMC(self) -> RIMC {
+        unsafe { RIMC::from_ptr(self.ptr.wrapping_add(0x0c00usize) as _) }
+    }
+    #[inline(always)]
+    pub const fn ID(self) -> RIFSC_ID {
+        unsafe { RIFSC_ID::from_ptr(self.ptr.wrapping_add(0x0fb0usize) as _) }
     }
 }
 #[doc = ""]

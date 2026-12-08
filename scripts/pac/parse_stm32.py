@@ -60,8 +60,8 @@ CAMEL_TYPEDEF_BLOCKS = {
 RIF_SUBBLOCKS = {
     "RISC": [
         ("PER", "RISC_Comp", 0x100, 128, 8),
-        ("RIMC", "RIMC", 0, None, None),
-        ("ID", "RIFSC_ID", 0, None, None),
+        ("RIMC", "RIMC", 0xC00, None, None),
+        ("ID", "RIFSC_ID", 0xFB0, None, None),
     ],
     "RISAF": [
         ("IAR", "RISAF_Illegal", 0x20, 2, 8),
@@ -623,6 +623,21 @@ class STM32HeaderParser:
                 if count is not None:
                     item["array"] = {"len": count, "stride": stride}
                 items.append(item)
+                if count is None:
+                    # The standalone CMSIS layouts use RIFSC-relative offsets.
+                    # Rebase only the embedded copy to the subblock's start.
+                    child_key = f"block/{child}"
+                    child_block = child_layout[child_key]
+                    child_layout = {
+                        **child_layout,
+                        child_key: {
+                            **child_block,
+                            "items": [
+                                {**reg, "byte_offset": reg["byte_offset"] - offset}
+                                for reg in child_block["items"]
+                            ],
+                        },
+                    }
                 layout.update(child_layout)
             layout[f"block/{parent}"] = {
                 "description": layout[f"block/{parent}"]["description"],

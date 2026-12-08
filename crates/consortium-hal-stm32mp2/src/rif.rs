@@ -120,12 +120,14 @@ const CORE_CID: u8 = if cfg!(target_has_atomic = "ptr") {
 };
 
 pub(crate) fn require_peripheral<T: Peripheral>() -> Result<(), NotOwned> {
+    let index = T::RIFSC_INDEX;
     #[cfg(all(target_arch = "arm", target_os = "none"))]
     {
-        cid_of(T::RIFSC_INDEX).ok_or(NotOwned)?.require(CORE_CID)
+        cid_of(index).ok_or(NotOwned)?.require(CORE_CID)
     }
     #[cfg(not(all(target_arch = "arm", target_os = "none")))]
     {
+        let _ = index;
         Ok(())
     }
 }
@@ -178,12 +180,17 @@ mod tests {
         let mut image = [0u32; 0x2000 / 4];
         let base = image.as_mut_ptr().cast();
         // SAFETY: the aligned test image covers each modeled register offset.
+        let rifsc = unsafe { RISC::from_ptr(base) };
+        // SAFETY: the aligned test image covers each modeled register offset.
         let risaf = unsafe { RISAF::from_ptr(base) };
         // SAFETY: the aligned test image covers each modeled register offset.
         let risab = unsafe { RISAB::from_ptr(base) };
         // SAFETY: the aligned test image covers each modeled register offset.
         let iac = unsafe { IAC::from_ptr(base) };
         let offset = |reg: *mut ()| reg as usize - base as usize;
+        assert_eq!(offset(rifsc.CR().as_ptr().cast()), 0);
+        assert_eq!(offset(rifsc.RIMC().CR().as_ptr().cast()), 0xc00);
+        assert_eq!(offset(rifsc.ID().PPSR0().as_ptr().cast()), 0xfb0);
         assert_eq!(offset(risaf.IAR(1).IADDR().as_ptr().cast()), 0x2c);
         assert_eq!(offset(risaf.KEYR(0).as_ptr().cast()), 0x30);
         assert_eq!(offset(risaf.REG(14).BNESTR().as_ptr().cast()), 0x3ec);
