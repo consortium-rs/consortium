@@ -4,13 +4,13 @@ pub mod dma_channel;
 pub mod fdcan;
 pub mod gpio;
 pub mod hsem;
-pub mod iac;
 pub mod i2c;
 #[cfg(not(feature = "stm32mp21"))]
 pub mod i3c;
 #[cfg(feature = "stm32mp21")]
 #[path = "i3c_stm32mp21.rs"]
 pub mod i3c;
+pub mod iac;
 pub mod iwdg;
 pub mod lptim;
 #[cfg(not(feature = "stm32mp21"))]
