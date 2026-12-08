@@ -10,5 +10,6 @@ pub use schema::{
     ChipDatabase, Coprocessor, CoprocessorVariant, MemoryAlias, MemoryDatabase, MemoryRegion,
     MemoryRegionType, PeripheralAlias, PeripheralDatabase, PlatformDatabase, RemoteprocDatabase,
     RemoteprocRegion, RemoteprocVector, RemoteprocWindow, ScmiAgentRecord, ScmiChannel,
-    ScmiChannelKind, ScmiCompletion, SmtCheck, VectorPlacement,
+    ScmiChannelKind, ScmiCompletion, SmtCheck, TrdcController, TrdcMbc, TrdcMemory,
+    VectorPlacement,
 };

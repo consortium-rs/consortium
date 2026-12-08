@@ -1002,6 +1002,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "consortium-pmi-cmse"
+version = "0.7.0"
+
+[[package]]
 name = "consortium-pmi-scmi"
 version = "0.7.0"
 dependencies = [

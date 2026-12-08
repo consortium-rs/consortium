@@ -29,6 +29,7 @@ from signal_db import (
     TOP_KEYS,
     family_peripherals,
 )
+from trdc import check_imx_atf, trdc_ir
 
 REPO = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = REPO / "crates" / "consortium-data" / "database"
@@ -1063,6 +1064,44 @@ def test_scmi_provenance():
     return passed, failed
 
 
+def test_trdc_provenance():
+    """Compare the i.MX 93 PAC model and platform data against NXP sources."""
+    mcux = REPO / "submodules" / "mcux-devices-imx" / "i.MX93"
+    data = yaml.safe_load((OUTPUT_DIR / "memory" / "mimx93.yaml").read_text())
+    controllers = data["platform"]["trdc"]
+    try:
+        mbc2 = (mcux / "periph" / "PERI_TRDC_MBC2.h").read_text()
+        mbc4 = (mcux / "periph" / "PERI_TRDC_MBC4.h").read_text()
+        ir = yaml.safe_load(
+            (OUTPUT_DIR / "peri" / "imx9" / "trdc_mimx93.yaml").read_text()
+        )
+        assert ir == trdc_ir(mbc2, mbc4), "TRDC checker IR differs from MCUX headers"
+        common = (mcux / "MIMX9352" / "MIMX9352_cm33_COMMON.h").read_text()
+        for controller, instance in zip(controllers, (1, 2, 4), strict=True):
+            for key, suffix in [("secure_base", ""), ("base", "_NS")]:
+                base = re.search(
+                    rf"TRDC{instance}_BASE{suffix}\s+\((0x\w+?)u\)", common
+                )
+                assert base and int(base[1], 16) == controller[key], (
+                    f"{controller['name']}: MCUX {key} differs"
+                )
+        atf = os.environ.get("CONSORTIUM_TEST_IMX_ATF")
+        if atf:
+            check_imx_atf(controllers, Path(atf) / "plat" / "imx" / "imx93")
+            print("✓ i.MX 93 TRDC policies match NXP TF-A")
+    except (
+        AssertionError,
+        IndexError,
+        KeyError,
+        OSError,
+        TypeError,
+        ValueError,
+    ) as error:
+        print(f"i.MX 93 TRDC provenance: {error}")
+        return 0, 1
+    return 1, 0
+
+
 def main():
     """Run all tests."""
     if not OUTPUT_DIR.exists():
@@ -1078,6 +1117,7 @@ def main():
     die_passed, die_failed = test_per_die_modules()
     clock_passed, clock_failed = test_clock_topology()
     scmi_passed, scmi_failed = test_scmi_provenance()
+    trdc_passed, trdc_failed = test_trdc_provenance()
 
     total_passed = (
         yaml_passed
@@ -1089,6 +1129,7 @@ def main():
         + die_passed
         + clock_passed
         + scmi_passed
+        + trdc_passed
     )
     total_failed = (
         yaml_failed
@@ -1100,6 +1141,7 @@ def main():
         + die_failed
         + clock_failed
         + scmi_failed
+        + trdc_failed
     )
 
     print("\n" + "=" * 70)
@@ -1114,6 +1156,7 @@ def main():
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Clock topology: {clock_passed} passed, {clock_failed} failed")
     print(f"SCMI provenance: {scmi_passed} passed, {scmi_failed} failed")
+    print(f"TRDC provenance: {trdc_passed} passed, {trdc_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 
     if total_failed == 0:

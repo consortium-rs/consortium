@@ -79,6 +79,7 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-imx9", "mu"): "imx9/mu_mimx95.yaml",
     ("consortium-pac-imx9", "rgpio"): "imx9/rgpio_v1.yaml",
     ("consortium-pac-imx9", "tpm"): "imx9/tpm_mimx95.yaml",
+    ("consortium-pac-imx9", "trdc"): "imx9/trdc_mimx93.yaml",
     ("consortium-pac-imx9", "wdog"): "imx9/wdog_mimx95.yaml",
     # i.MX 952 versions of the blocks whose layout differs from the i.MX 93/95
     # IR above; `peripherals/mod.rs` mounts them under the shared module name

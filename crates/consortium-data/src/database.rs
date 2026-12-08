@@ -123,6 +123,62 @@ mod tests {
     }
 
     #[test]
+    fn imx93_trdc_maps_aips_gpio_and_tcm_blocks() {
+        let database = load("mimx9352").unwrap();
+        let trdc = &database.platform.trdc;
+        assert_eq!(trdc.len(), 3);
+        for (controller, mbc, port, address, block) in [
+            ("TRDC_A", 0, 0, 0x4423_0000, 35), // MU1 side B
+            ("TRDC_A", 0, 0, 0x4445_0000, 69), // CCM
+            ("TRDC_A", 0, 2, 0x4740_0000, 0),  // GPIO1
+            ("TRDC_A", 1, 0, 0x0ffe_2000, 2),  // code TCM after the stage
+            ("TRDC_A", 1, 1, 0x2000_3000, 3),  // system TCM
+            ("TRDC_W", 0, 0, 0x4244_0000, 68), // MU2 side B
+            ("TRDC_W", 0, 1, 0x4381_0000, 0),  // GPIO2
+            ("TRDC_W", 0, 2, 0x4382_0000, 0),  // GPIO3
+            ("TRDC_W", 1, 0, 0x4283_0000, 3),  // AIPS3
+            ("TRDC_W", 1, 3, 0x4383_0000, 0),  // GPIO4
+            ("TRDC_N", 0, 1, 0x490a_0000, 10), // OCRAM ECC control on AIPS4
+        ] {
+            let matches: Vec<_> = trdc
+                .iter()
+                .flat_map(|trdc| trdc.mbcs.iter().map(move |mbc| (trdc, mbc)))
+                .flat_map(|(trdc, mbc)| mbc.memories.iter().map(move |memory| (trdc, mbc, memory)))
+                .filter_map(|(trdc, mbc, memory)| {
+                    let blocks = memory.blocks_for(address, 4)?;
+                    assert_eq!(memory.did, 2);
+                    Some((trdc.name.as_str(), mbc.index, memory.port, blocks))
+                })
+                .collect();
+            assert_eq!(matches, [(controller, mbc, port, block..=block)]);
+        }
+    }
+
+    #[test]
+    fn imx93_trdc_covers_both_ocram_ports_and_checks_window_edges() {
+        let database = load("mimx93").unwrap();
+        let [aon, wakeup, nic] = database.platform.trdc.as_slice() else {
+            panic!("i.MX 93 must have AONMIX, WAKEUPMIX and NICMIX TRDC records");
+        };
+        assert!(!aon.reinitialized_on_resume);
+        assert!(wakeup.reinitialized_on_resume);
+        assert!(nic.reinitialized_on_resume);
+        let ocram = nic.mbcs.iter().find(|mbc| mbc.index == 3).unwrap();
+        assert_eq!(ocram.reserved_glbac, [0, 1, 6, 7]);
+        assert_eq!(ocram.memories.len(), 2);
+        for (port, memory) in ocram.memories.iter().enumerate() {
+            assert_eq!(usize::from(memory.port), port);
+            assert_eq!(memory.blocks_for(0x2048_3fff, 2), Some(0..=1));
+            assert_eq!(memory.blocks_for(0x2048_4000, 4), Some(1..=1));
+            assert_eq!(memory.blocks_for(0x2051_ffff, 1), Some(39..=39));
+            assert_eq!(memory.blocks_for(0x2051_ffff, 2), None);
+            assert_eq!(memory.blocks_for(0x2047_ffff, 2), None);
+            assert_eq!(memory.blocks_for(0x2048_0000, 0), None);
+            assert_eq!(memory.blocks_for(u32::MAX, 2), None);
+        }
+    }
+
+    #[test]
     fn bundled_scmi_records_reserve_valid_doorbell_lines_and_buffers() {
         use consortium_pmi_scmi::smt::MIN_LEN;
         use std::collections::HashSet;

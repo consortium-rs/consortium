@@ -159,10 +159,11 @@ reader can land first.
 The secure-stage note's `consortium-data` record, per TRDC instance: base, power domain,
 whether TF-A re-initializes it, and for each MBC memory its block count, size and which
 DID it checks (`TRDC_A` AIPS1 128 × 64 KiB; code and system TCM 32 × 4 KiB; `TRDC_N`
-OCRAM 40 × 16 KiB with the CM33 in `mem1`). Also the `GLBAC` slots TF-A uses (0, 6, 7).
-A PAC block for TRDC MBC/MRC from the MCUX header lets the routine's addresses be
-checked by `pac-test` rather than written as literals. `pac-test` also checks the
-geometry against `imx-atf`'s `plat/imx/imx93/trdc_config.h`.
+OCRAM 40 × 16 KiB on both AXI ports, `mem0` for reads and `mem1` for writes).
+Record the GLBAC slots used by TF-A per MBC, including its CM33 boot policy, and
+reserve slots 6 and 7. The PAC's MBC/MRC layout comes from the MCUX headers.
+With `CONSORTIUM_TEST_IMX_ATF` set to the NXP TF-A checkout, `pac-test` checks the
+recorded policies against `plat/imx/imx93/trdc_config.h`.
 
 ### C10.3: resolver and `Session` checks
 
@@ -357,10 +358,10 @@ says nothing about what the CM33 may access.
 | Instance | Non-secure base | Secure alias  | Covers (MBC, memory)                                                        | TF-A re-initializes it |
 | -------- | --------------- | ------------- | --------------------------------------------------------------------------- | ---------------------- |
 | `TRDC_A` | `0x4427_0000`   | `0x5427_0000` | MBC0 mem0: AIPS1, 128 × 64 KiB; MBC1 mem0/mem1: code/system TCM, 32 × 4 KiB | no (AONMIX)            |
-| `TRDC_N` | `0x4901_0000`   | `0x5901_0000` | MBC3 mem0/mem1: OCRAM, 40 × 16 KiB; the CM33 is checked in **mem1**         | yes, on NICMIX resume  |
+| `TRDC_N` | `0x4901_0000`   | `0x5901_0000` | MBC3 mem0/mem1: OCRAM, 40 × 16 KiB; **mem1** covers writes                  | yes, on NICMIX resume  |
 
-`TRDC_W` (GPIO2–4, AIPS2/3) is also re-initialized on resume. C10.2 puts its geometry in
-`consortium-data` from `imx-atf`'s `plat/imx/imx93/trdc_config.h`.
+`TRDC_W` (GPIO2–4, AIPS2/3) is also re-initialized on resume. Its block geometry
+comes from the reference manual, and its CM33 policies come from TF-A.
 
 **A block's word.** Each block has four bits per domain:
 

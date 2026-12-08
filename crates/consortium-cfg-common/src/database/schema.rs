@@ -31,6 +31,57 @@ pub struct ChipDatabase {
 pub struct PlatformDatabase {
     #[serde(default)]
     pub scmi: Vec<ScmiAgentRecord>,
+    /// TRDC checkers used for firmware-owned resources.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trdc: Vec<TrdcController>,
+}
+
+/// A Trusted Resource Domain Controller and its memory block checkers.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrdcController {
+    pub name: String,
+    pub base: u32,
+    pub secure_base: u32,
+    pub power_domain: String,
+    pub reinitialized_on_resume: bool,
+    pub mbcs: Vec<TrdcMbc>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrdcMbc {
+    pub index: u8,
+    /// GLBAC slots occupied by boot firmware or reserved by hardware.
+    pub reserved_glbac: Vec<u8>,
+    pub memories: Vec<TrdcMemory>,
+}
+
+/// One address window checked by an MBC memory port for a firmware domain.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrdcMemory {
+    pub name: String,
+    pub port: u8,
+    pub did: u8,
+    /// Base in the coprocessor's non-secure address space.
+    pub base: u32,
+    pub block_count: u16,
+    pub block_size: u32,
+    /// Policy selected for this domain by boot firmware.
+    pub boot_glbac: u8,
+}
+
+impl TrdcMemory {
+    /// Return the inclusive range of blocks touched by a nonempty window
+    /// contained wholly in this port. Multiple ports can check the same
+    /// address range, such as the OCRAM read and write ports on i.MX 93.
+    pub fn blocks_for(&self, start: u32, length: u32) -> Option<std::ops::RangeInclusive<u16>> {
+        let last = start.checked_add(length.checked_sub(1)?)?;
+        let first_block = start.checked_sub(self.base)?.checked_div(self.block_size)?;
+        let last_block = last.checked_sub(self.base)?.checked_div(self.block_size)?;
+        (last_block < u32::from(self.block_count)).then_some(first_block as u16..=last_block as u16)
+    }
 }
 
 /// The SCMI agent and mailbox assigned to a core by platform firmware.
