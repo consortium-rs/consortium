@@ -34,7 +34,7 @@ each slice landing its Phase 2 lowering together with its Phase 6 renderer and c
 with a board run. Phases 3–5 fold into those stages where they touch the same code, and
 the rest follows by demand.
 
-Estimated total to the end of stage C: **about 16–21 weeks** of focused work. That
+Estimated total to the end of stage C: **about 17.5–22 weeks** of focused work. That
 covers typed drivers, generated ownership and its enforcement on all three families.
 
 ## Where We Are
@@ -172,11 +172,24 @@ family's half of P3.4's clock model) and P2.4 lowering together with its Phase 6
 renderer, and closes with a board run of a real peripheral and pin owned by the
 controller core.
 
-9. **STM32MP2 (about 2–2.5 weeks).** First, because it is fully decided, blocked on
+9. **STM32MP2 (about 2.5–3 weeks).** First, because it is fully decided, blocked on
    nothing and has no secure stage, so it builds the shared parts on the family with
    the fewest unknowns.
    _Plan:_ [Stage C, STM32MP2](stage-c-stm32mp2.md).
-   - P2.2 RCC gating in generated `init()`; P2.3 live `frequency()` from flexgen.
+   - **Doorbell constructors (C9.0, done 2026-12-08).** The chip HALs own the
+     singleton constructors and forward the chip selection to `consortium-core`,
+     which owns the Type-A register models. The Linux application constructs
+     those same core types over UIO. This dependency direction allows the chip
+     HALs to use PMI providers.
+     [Implementation and verification](stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals).
+   - **The claim seam** (2026-12-08): `consortium-hal::claim::ClaimBackend` (clock
+     enable/disable plus `PadApplier`). Each chip HAL holds the installed backend and
+     counts references per key, and drivers call `claim::enable::<T>()`. The backends
+     are STM32MP2's built-in register one here, `consortium-pmi-cmse` in step 10 and
+     `consortium-pmi-scmi` in step 11. Drivers claim in their constructors and release
+     on `Drop` (decided 2026-12-08), so generated `init()` only installs the backend.
+   - P2.2 RCC gating through the seam, after the RIFSC CID check; P2.3 live
+     `frequency()` from flexgen.
    - The time driver's TIM2 rate from P2.3 instead of `bringup`'s fixed 64 MHz. On the
      DK, Embassy time ran about 3× fast on Dec 5
      ([log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
@@ -193,29 +206,35 @@ controller core.
      keeps its setup in one list property, which an include cannot extend, so the
      complete file waits for step 15. Plus the CID check at driver construction. Brings
      in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5 and the RIF part of P4.4.
-   - P2.3's flexgen settings for owned peripherals, emitted the same way: the
-     `FLEXGEN_CFG` entries for OP-TEE's `-rcc.dtsi`, from the PLLs the board already
-     runs. A rate those PLLs cannot reach is a manifest error.
+   - P2.3 reads the rates the board runs. A rate request on an M33 peripheral is
+     rejected (`CFG0811`, decided 2026-12-08), so no flexgen entries are emitted. The
+     board's `-rcc.dtsi` is imported only to give `Board` rates for the snapshot and to
+     check `expect`.
    - **P6.5 and the A-core side:** disabled nodes, `pinctrl` for `ap`-owned pins,
      `gpio-line-names` and `gpio-keys`/`gpio-leds` nodes,
      `dma-channel-mask`, all in the generated `consortium.dtsi`. This is shared code,
      so it lands with the first family.
-10. **i.MX 93 (about 2–3 weeks).** _Plan:_ [Stage C, i.MX 93](stage-c-imx93.md).
-    - **P6.3, the generated secure stage:** the `consortium-pmi-trustzone` crate, the
-      op table rendered from the IR, the automatic memory-layout shift, the three ELF
-      checks, breadcrumb decoding on the AP, and revoke-first for `remoteproc`
-      restarts. Brings in the TRDC model from Phase 5.
-    - P2.2 and P2.4 land **as stage ops** (pads, clock gates, CCM read-only), and the
-      HAL's runtime `ungate` calls go away. P2.3 reads CCM live.
+10. **i.MX 93 (about 3–3.5 weeks).** _Plan:_ [Stage C, i.MX 93](stage-c-imx93.md).
+    - **P6.3, the generated secure stage and its CMSE services:** the
+      `consortium-pmi-cmse` crate's secure side, the grant table rendered from the IR,
+      the automatic memory-layout shift, the layout and CMSE ELF checks, breadcrumb
+      decoding on the AP, and revoke-first for `remoteproc` restarts. Brings in the
+      TRDC model from Phase 5.
+    - P2.2 and P2.4 land **as claims**: `consortium-pmi-cmse`'s backend, installed in
+      step 9's seam, enables clocks and applies pads through the CMSE services, which
+      check each request against the table. CCM is read-only, the constructors' `ungate`
+      calls become claims, and P2.3 reads CCM live. Clock rates are never changed
+      (`CFG0811`).
     - Linux owns CCM and turns off clocks it considers unused late in boot, so the
       CM33's clocks need a guard on the Linux side: the `clk-imx93` `mcore_booted`
       parameter in the generated boot arguments, or the clocks held by a Linux node in
       `consortium.dtsi`. Picked on hardware in this step.
 11. **i.MX 95/952 (about 1–1.5 weeks).** _Plan:_ [Stage C, i.MX 95/952](stage-c-imx95.md).
-    - P2.2, P2.3 and P2.4 as SCMI calls from `init()`: clock on with
-      `CLOCK_CONFIG_SET`, rate with `CLOCK_RATE_GET`, pins with
-      `PINCTRL_SETTINGS_CONFIGURE` through the SCMI applier generated `init()` installs,
-      so `assign_pins!` is unchanged.
+    - P2.2, P2.3 and P2.4 over SCMI: `consortium-pmi-scmi`'s backend, installed in step
+      9's seam, turns claims into `CLOCK_CONFIG_SET` and pads into
+      `PINCTRL_SETTINGS_CONFIGURE`, so `assign_pins!` is unchanged. `init()` sends
+      requested rates and reads the snapshot with `CLOCK_RATE_GET`. The backend and
+      user code's provider share one client.
     - **P6.4:** the System Manager plan, from the record step 8 built, emitted as the
       `.cfg` lines to add (grants and clock defaults) plus a report. The complete
       configuration waits for step 15.
@@ -305,14 +324,14 @@ stay as examples, which become HIL fixtures, and how a variant selects its firmw
 Focused engineer-days for someone who knows the codebase. Code writing compresses with
 help; reading reference manuals and board runs do not.
 
-| Stage   | Contents                                                                    | Estimate              |
-| ------- | --------------------------------------------------------------------------- | --------------------- |
-| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3                   | 5–6 weeks             |
-| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, after C   |
-| B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks         |
-| C       | STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95/952 + P6.4                  | 5–7 weeks             |
-| D       | P3.2, P3.6, complete generated trees, SysTick (P3.5 by demand)              | ~4–5 weeks            |
-| **A–C** |                                                                             | **about 16–21 weeks** |
+| Stage   | Contents                                                                    | Estimate                |
+| ------- | --------------------------------------------------------------------------- | ----------------------- |
+| A       | P2.5, P2.1, P2.7, P2.6 + P3.1, P2.8, P2.4 HAL side + P3.3                   | 5–6 weeks               |
+| R       | Survival matrix, session nonce, peer restart, UIO re-arm, run-named headers | ~1.5 weeks, after C     |
+| B       | `consortium-cfg` restructure; IR and schema; P6.1 binding                   | 3.5–4.5 weeks           |
+| C       | Doorbell split, claim seam; STM32MP2 + P6.2 + P6.5; i.MX 93 + P6.3; i.MX 95 | 6.5–8 weeks             |
+| D       | P3.2, P3.6, complete generated trees, SysTick (P3.5 by demand)              | ~4–5 weeks              |
+| **A–C** |                                                                             | **about 17.5–22 weeks** |
 
 The largest uncertainties are the IRQSTEER mapping (step 3), the clock formulas that
 need confirming against the reference manuals (stage C, P2.3), and the breadth of the
@@ -320,11 +339,12 @@ schema change in step 7.
 
 ## Why This Order
 
-- **No interim code.** Writing i.MX 93 pads and gates into `init()` first would be
-  replaced by the secure stage's op table; writing STM32MP2 pin lowering without RIF
+- **No interim code.** Writing i.MX 93 pads and gates as register writes in `init()`
+  first would be replaced by the CMSE claims; writing STM32MP2 pin lowering without RIF
   would produce firmware that faults until the RIF configuration exists. Each family's
   lowering lands once, in its final place.
-- **Every driver constructor changes once,** not twice: P2.6 with P3.1, P2.4 with P3.3.
+- **Every driver constructor changes once,** not twice: P2.6 with P3.1, P2.4 with P3.3,
+  and in stage C the `clock_hz` removal (P2.3) with the claim call (P2.2).
 - **The easiest family builds the shared parts.** STM32MP2 has no secure stage and no
   SCMI, so the IR's first renderer, the device-tree side and `init()` pin lowering are
   built where the fewest unknowns are. i.MX 93 then adds only the stage, and i.MX 95
@@ -352,6 +372,8 @@ schema change in step 7.
 5. **Hardware coverage.** i.MX 952 and STM32MP21/23 are not validated on hardware.
    Stage C's closing runs cover STM32MP257, i.MX 93 and i.MX 95 only. Is that enough to
    call each slice done?
+6. ~~**Where drivers claim.**~~ Decided 2026-12-08: in constructors, released on
+   `Drop` ([STM32MP2 decision 5](stage-c-stm32mp2.md#decisions-to-confirm)).
 
 ## Out of Scope
 

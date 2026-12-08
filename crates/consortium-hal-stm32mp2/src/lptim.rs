@@ -17,12 +17,16 @@ use core::convert::Infallible;
 use core::future::Future;
 use core::marker::PhantomData;
 use core::pin::Pin;
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+#[cfg(target_has_atomic = "ptr")]
+use core::sync::atomic::AtomicU32;
+use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::{Context, Poll};
 
 use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lptim::LPTIM;
+#[cfg(not(target_has_atomic = "ptr"))]
+use portable_atomic::AtomicU32;
 
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking};
@@ -261,7 +265,10 @@ pub(crate) trait SealedInstance {
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -340,14 +347,17 @@ pub struct LowPowerTimer<'d, T, M> {
 
 impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
     /// Configure a timer for polling. The platform must leave its clock available.
-    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, T::frequency()) }
+        Ok(unsafe { Self::new_blocking_raw(peri, T::frequency()) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -394,14 +404,15 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
     pub fn new(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Self
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, T::frequency()) }
+        Ok(unsafe { Self::new_raw(peri, irqs, T::frequency()) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.

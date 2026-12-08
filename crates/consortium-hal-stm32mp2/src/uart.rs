@@ -12,7 +12,9 @@
 use core::cell::Cell;
 use core::future::poll_fn;
 use core::marker::PhantomData;
-use core::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_has_atomic = "ptr")]
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering;
 use core::task::Poll;
 
 use critical_section::Mutex;
@@ -21,6 +23,8 @@ use embassy_hal_internal::Peri;
 use embassy_hal_internal::atomic_ring_buffer::RingBuffer;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::usart::USART;
+#[cfg(not(target_has_atomic = "ptr"))]
+use portable_atomic::AtomicBool;
 
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking, Mode};
@@ -97,6 +101,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// The current core has no static grant for this peripheral.
+    NotOwned,
     /// The baud rate exceeds the attached device's maximum.
     DeviceBaudExceeded,
     /// The baud rate is outside the range of the supplied clock.
@@ -108,6 +114,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
+            Self::NotOwned => "peripheral is not owned by this core",
             Self::BaudrateOutOfRange => "UART baud rate out of range",
             Self::EmptyRxBuffer => "UART receive buffer is empty",
             Self::DeviceBaudExceeded => "UART baud exceeds the device maximum",
@@ -321,7 +328,10 @@ pub(crate) trait SealedInstance {
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -467,6 +477,7 @@ impl<'d> Uart<'d, Blocking> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -525,6 +536,7 @@ impl<'d> Uart<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -1004,6 +1016,7 @@ impl<'d> BufferedUart<'d> {
         config: Config,
         rx_buf: &'static mut [u8],
     ) -> Result<Self, ConfigError> {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.

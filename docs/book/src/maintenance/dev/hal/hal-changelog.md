@@ -352,3 +352,11 @@ changed. The work landed in data, platform plumbing and new chips:
   CI item of the
   [implementation order](implementation-order.md#stage-b-shared-seams-complete-2026-12-07).
   Stage C is next.
+
+### Dec 8, 2026
+
+- **C9.0.** Firmware constructs MU, IPCC, and HSEM doorbells through the chip HALs.
+  The HALs forward their chip feature to `consortium-core`, which provides the
+  register models and Linux UIO constructor. Generated MCU code and the i.MX95
+  SCMI example use the new constructors.
+  [Implementation and verification](stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals).

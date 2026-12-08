@@ -11,7 +11,7 @@
 //!
 //! ```ignore
 //! let p = consortium_hal_stm32mp2::init();
-//! let mut channel = DmaChannel::new_blocking(p.HPDMA1_Channel0);
+//! let mut channel = DmaChannel::new_blocking(p.HPDMA1_Channel0)?;
 //! i2c.write_dma(0x50, &bytes, &mut channel)?;
 //! ```
 //!
@@ -29,12 +29,16 @@
 use core::future::{Future, poll_fn};
 use core::marker::PhantomData;
 use core::pin::Pin;
-use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, AtomicUsize, Ordering, fence};
+#[cfg(target_has_atomic = "ptr")]
+use core::sync::atomic::AtomicUsize;
+use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, Ordering, fence};
 use core::task::{Context, Poll};
 
 use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::dma_channel::DMA_Channel;
+#[cfg(not(target_has_atomic = "ptr"))]
+use portable_atomic::AtomicUsize;
 
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking};
@@ -308,6 +312,12 @@ macro_rules! impl_dma_channel {
 }
 pub(crate) use impl_dma_channel;
 
+/// Read a DMA channel's live CID filter without reconfiguring the channel.
+#[cfg(all(target_arch = "arm", target_os = "none"))]
+pub fn cid_of<T: Instance>(_channel: &Peri<'_, T>) -> crate::rif::CidFilter {
+    crate::rif::dma_cid(T::regs())
+}
+
 /// Declare a request trait in a driver module.
 ///
 /// The trait is implemented by the channel singletons that can serve the
@@ -368,18 +378,17 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     /// use consortium_hal_stm32mp2::{Assigned, peripherals::HPDMA1_Channel0};
     ///
     /// async fn copy(peri: Assigned<'_, HPDMA1_Channel0>, src: &[u8], dst: &mut [u8]) {
-    ///     let mut channel = DmaChannel::new_blocking(peri);
+    ///     let mut channel = DmaChannel::new_blocking(peri).unwrap();
     ///     channel.mem_to_mem(src, dst).await.unwrap();
     /// }
     /// ```
-    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>) -> Self
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         D: 'd,
     {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw) }
+        AnyDmaChannel::new_blocking(peri).map(Self::from_inner)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -399,14 +408,11 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     pub fn new(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
-    ) -> Self
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         D: 'd,
     {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, hw, irqs) }
+        AnyDmaChannel::new(peri, irqs).map(Self::from_inner)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -486,11 +492,13 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     /// Claim a channel for polling without installing an interrupt binding.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::rif::NotOwned> {
+        #[cfg(all(target_arch = "arm", target_os = "none"))]
+        crate::rif::require_dma(T::regs())?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw) }
+        Ok(unsafe { Self::new_blocking_raw(peri, hw) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -509,11 +517,13 @@ impl<'d> AnyDmaChannel<'d, Async> {
     pub fn new<T: Instance + InterruptSignal<signal::ch> + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::rif::NotOwned> {
+        #[cfg(all(target_arch = "arm", target_os = "none"))]
+        crate::rif::require_dma(T::regs())?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, hw, irqs) }
+        Ok(unsafe { Self::new_raw(peri, hw, irqs) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.

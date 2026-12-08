@@ -212,6 +212,8 @@ pub mod clock;
 
 pub mod adc;
 
+pub mod bell;
+
 pub mod can;
 
 pub mod dma;

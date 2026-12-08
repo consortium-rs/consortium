@@ -679,8 +679,6 @@ version = "0.7.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
- "consortium-hal-imx9",
- "consortium-hal-stm32mp2",
  "consortium-log",
  "cortex-m",
  "critical-section",
@@ -749,6 +747,7 @@ dependencies = [
 name = "consortium-hal-imx9"
 version = "0.7.0"
 dependencies = [
+ "consortium-core",
  "consortium-hal",
  "consortium-pac-imx9",
  "cortex-m-rt",
@@ -772,6 +771,7 @@ dependencies = [
 name = "consortium-hal-stm32mp2"
 version = "0.7.0"
 dependencies = [
+ "consortium-core",
  "consortium-hal",
  "consortium-log",
  "consortium-pac-stm32mp2",
@@ -790,6 +790,7 @@ dependencies = [
  "embedded-io",
  "embedded-io-async",
  "nb 1.1.0",
+ "portable-atomic",
  "trybuild",
 ]
 

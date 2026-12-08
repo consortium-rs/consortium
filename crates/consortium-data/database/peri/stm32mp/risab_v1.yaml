@@ -47,6 +47,12 @@ block/RISAB:
       description: RISAB Page x privileged configuration register for compartment
         2, 0x600-0x67C
       fieldset: RISAB_PGC2PRIVCFGR
+    - name: CID
+      byte_offset: 2048
+      block: RISAB_PageComp
+      array:
+        len: 7
+        stride: 32
     - name: PGCIDCFGR
       byte_offset: 2336
       array:
@@ -386,3 +392,15 @@ fieldset/RISAB_SIDR:
     - name: SID
       bit_offset: 0
       bit_size: 32
+block/RISAB_PageComp:
+  description: ''
+  items:
+    - name: PRIVCFGR
+      byte_offset: 0
+      description: RISAB Compartment privilege configuration register
+    - name: RDCFGR
+      byte_offset: 8
+      description: RISAB Compartment read configuration register
+    - name: WRCFGR
+      byte_offset: 16
+      description: RISAB Compartment write configuration register

@@ -92,6 +92,8 @@ shared-memory IPC transport into `consortium-core` first.
 PMI also owns granting a core what it does not own, the scope of the April
 [RPI design](../rpi/index.md). An ownership decision is made once, in the
 [access-control IR](../hal/pin-assignment.md#access-control-ir), and rendered per
-family. On i.MX 93 the renderer is a generated secure stage that grants the CM33's user
-code its resources at reset and hands over in non-secure state; see
-[Secure Stage (i.MX 93)](secure-stage.md).
+family. On i.MX 93 the renderer is `consortium-pmi-cmse`: a generated secure stage that grants
+the CM33's user code what it needs at reset and hands over in non-secure state, and
+CMSE services that back the HAL's claim seam (`consortium-hal::claim`) for each
+peripheral's clock and pads;
+see [Secure Stage and CMSE](secure-stage.md).

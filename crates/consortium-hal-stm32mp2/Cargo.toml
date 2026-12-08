@@ -22,13 +22,13 @@ rust-version.workspace = true
 # the drivers it constructs, and which core owns a peripheral is settled by the
 # manifest and the singletons, not by what was compiled in.
 default = ["stm32mp25x", "time-driver-gp-tim"]
-# Chip selection — forwarded to the PAC. Choose exactly one. STM32MP23 and
+# Chip selection — forwarded to the PAC and core. Choose exactly one. STM32MP23 and
 # STM32MP25 share one interrupt/peripheral layout, so both map to the PAC's
 # `stm32mp257` chip. Dependents that select a different chip must set
 # `default-features = false` so the default `stm32mp25x` is not also pulled in.
-stm32mp21x = ["consortium-pac-stm32mp2/stm32mp21"]
-stm32mp23x = ["consortium-pac-stm32mp2/stm32mp257"]
-stm32mp25x = ["consortium-pac-stm32mp2/stm32mp257"]
+stm32mp21x = ["consortium-core/stm32mp21x", "consortium-pac-stm32mp2/stm32mp21"]
+stm32mp23x = ["consortium-core/stm32mp23x", "consortium-pac-stm32mp2/stm32mp257"]
+stm32mp25x = ["consortium-core/stm32mp25x", "consortium-pac-stm32mp2/stm32mp257"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt    = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
 defmt = ["consortium-log?/defmt", "dep:defmt"]
@@ -41,6 +41,7 @@ time-driver-gp-tim = [
 ]
 
 [dependencies]
+consortium-core         = { default-features = false, path = "../consortium-core", version = "0.7.0" }
 consortium-hal          = { path = "../consortium-hal", version = "0.7.0" }
 consortium-pac-stm32mp2 = { default-features = false, path = "../consortium-pac-stm32mp2", version = "0.7.0" }
 consortium-log          = { optional = true, path = "../consortium-log", version = "0.7.0" }
@@ -62,6 +63,10 @@ nb                       = { version = "1.1.0" }
 embedded-io              = { version = "0.7" }
 embedded-io-async        = { version = "0.7" }
 defmt                    = { optional = true, version = "1" }
+
+[target.'cfg(not(target_has_atomic = "ptr"))'.dependencies]
+# The CM0+ uses the firmware runtime's critical-section fallback.
+portable-atomic = { default-features = false, version = "1" }
 
 [dev-dependencies]
 # Supplies a host `critical_section` implementation so the buffered-UART IRQ

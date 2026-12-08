@@ -45,7 +45,7 @@
 //!
 //! # Construction
 //!
-//! - **Firmware** — [`IpccDoorbell::new`] consumes the chip HAL's `IPCCn` singleton; a
+//! - **Firmware** — `consortium_hal_stm32mp2::bell::ipcc` consumes the chip HAL's `IPCCn` singleton; a
 //!   const assertion checks it against `N`. The window address still comes from
 //!   [`registers::base`] so the security alias does not change underfoot.
 //! - **Linux/UIO** — [`BellA::new_mapped`] takes an `mmap`'d virtual base.
@@ -63,7 +63,6 @@ pub mod registers;
 use core::marker::PhantomData;
 
 use crate::Side;
-use consortium_hal_stm32mp2::{Peri, PeripheralType};
 
 use self::registers::{
     base,
@@ -72,66 +71,21 @@ use self::registers::{
 };
 use super::{BellA, BellError, BellHw, LineSet};
 
+#[cfg(any(
+    all(feature = "stm32mp21x", feature = "stm32mp23x"),
+    all(feature = "stm32mp21x", feature = "stm32mp25x"),
+    all(feature = "stm32mp23x", feature = "stm32mp25x"),
+))]
+compile_error!(
+    "STM32MP2 chip features are mutually exclusive; enable exactly one of: \
+     `stm32mp21x`, `stm32mp23x`, `stm32mp25x`."
+);
+
 /// Number of channels per IPCC instance.
 pub const IPCC_CHAN_COUNT: u8 = 16;
 
 /// The IPCC doorbell for instance `N` (1-based), processor bank `S`.
 pub type IpccDoorbell<S, const N: usize> = BellA<Ipcc<S, N>>;
-
-/// A chip-HAL peripheral singleton naming one IPCC instance.
-pub trait Instance: PeripheralType {
-    /// 1-based IPCC instance number.
-    const INSTANCE: usize;
-}
-
-/// Bind a chip-HAL peripheral singleton to its instance number.
-macro_rules! impl_ipcc {
-    ($instance:ident, $number:expr) => {
-        impl Instance for ::consortium_hal_stm32mp2::peripherals::$instance {
-            const INSTANCE: usize = $number;
-        }
-    };
-}
-
-// STM32MP25 adds the CM0+'s SmartRun IPCC2; STM32MP21/23 have only IPCC1.
-#[cfg(feature = "stm32mp25x")]
-impl_ipcc!(IPCC1, 1);
-#[cfg(feature = "stm32mp25x")]
-impl_ipcc!(IPCC2, 2);
-#[cfg(all(
-    any(feature = "stm32mp21x", feature = "stm32mp23x"),
-    not(feature = "stm32mp25x")
-))]
-impl_ipcc!(IPCC1, 1);
-
-impl<S: Side, const N: usize> IpccDoorbell<S, N> {
-    /// Create a doorbell over IPCC instance `N`, bank `S`, from the chip HAL's
-    /// peripheral singleton.
-    ///
-    /// This is the firmware constructor: the singleton proves nothing else drives
-    /// the instance, and the window address comes from [`base::BASE`]. On Linux the
-    /// window is an `mmap` with no singleton — use
-    /// [`new_mapped`](BellA::new_mapped) there.
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        const {
-            assert!(
-                T::INSTANCE == N,
-                "IpccDoorbell instance number does not match the peripheral singleton",
-            );
-        }
-        // The singleton is proof of exclusivity, not state: `init()` issues it once
-        // and the `'static` bound means nothing hands it back. It is deliberately
-        // not stored: `split()` clones the doorbell, and other doorbells may drive
-        // disjoint channels of the same block.
-        let _ = peri;
-        // SAFETY: `PHYS_BASE` is instance `N`'s window from this crate's vetted
-        // address table. The consumed singleton keeps every other driver off it;
-        // another doorbell on it can only come from a `steal()` whose caller
-        // guarantees disjoint channels, and the shared enable-register writes run
-        // in a critical section.
-        unsafe { Self::new_mapped(Ipcc::<S, N>::PHYS_BASE) }
-    }
-}
 
 /// A handle to IPCC instance `N`'s register window, viewed from processor bank `S`.
 ///

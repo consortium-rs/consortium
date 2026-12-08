@@ -76,8 +76,16 @@ error.
 
 **A dependent selecting a non-default chip must set `default-features = false`** —
 otherwise `stm32mp25x` comes along too and the PAC's `Interrupt` enum becomes
-ambiguous. Every doorbell and transport crate in this workspace that depends on a chip
-HAL does this.
+ambiguous. The HAL forwards the chip feature to `consortium-core` to select
+the doorbell register windows.
+
+## IPCC and HSEM doorbells
+
+`bell::ipcc::<consortium_core::Secondary, 1, _>(p.IPCC1)` constructs an IPCC1
+doorbell for processor bank 2. The constructor checks the instance against the
+singleton. IPCC2 is also available on STM32MP25. On STM32MP23 and STM32MP25,
+`bell::hsem::<S, 1>(p.HSEM)` constructs an HSEM doorbell for interrupt bank `S`.
+Both use the register window and security alias from `consortium-core`.
 
 ## RCC clocks
 
@@ -90,6 +98,19 @@ Raw constructors take the kernel rate explicitly in hertz.
 Gated singletons expose a `RCC` descriptor. The firmware-side
 `rcc::enable` and `rcc::disable` share a local reference count for each
 hardware gate, and the last release restores the enable state from before the first acquisition.
+
+## Resource isolation
+
+Safe constructors for RIFSC-backed peripherals, including the time driver, check
+the singleton's live CID filter before setup. DMA constructors check the
+channel's own `CCIDCFGR`. A static grant must match the running core. Semaphore
+mode is rejected because these constructors require a static grant. Disabled CID
+filtering is accepted and emits a warning with `defmt` enabled.
+
+Constructors report refusal as `ConfigError::NotOwned` or
+`rif::NotOwned`. Firmware can inspect the current filter with
+`rif::cid_of(index)` or `dma::cid_of(&channel)`. The unsafe raw constructors
+require the caller to arrange access.
 
 ## Interrupts are the application's
 
@@ -128,11 +149,6 @@ generator after changing a chip dump; do not hand-edit.
 The singletons carry only the **non-secure** alias of each peripheral window. That is
 why `consortium-cfg` rejects `[peripheral.*]` entries with `secure = true`: there is no
 singleton to hand out for the secure view.
-
-The doorbell crates make the same point differently — `HsemDoorbell::new(p.HSEM)`
-consumes the singleton for ownership, but still resolves the window address from the
-doorbell crate's own base table, so the security alias it has always used does not
-change underfoot.
 
 ## Testing
 

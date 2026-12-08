@@ -142,6 +142,22 @@ instance.
     becomes one case of it. P6.2 (checking the RIFSC CID at construction) is what turns
     the silent WI into an error.
 
+  - _Revised 2026-12-08_ ([implementation order](implementation-order.md), step 9):
+    - **One seam for every family.** Gating goes through `consortium-hal::claim`: a
+      `ClaimBackend` trait (clock enable/disable plus `PadApplier`) that each chip HAL
+      holds installed, counting references per `ClockKey`. A `ClockKey` is the RCC gate
+      on STM32MP2, the LPCG offset on i.MX 93, and the System Manager clock id on
+      i.MX 95/952. The backends are:
+      - STM32MP2: built-in registers, after the RIFSC CID check;
+      - i.MX 93: `consortium-pmi-cmse`'s CMSE services;
+      - i.MX 95/952: `consortium-pmi-scmi`.
+    - **Constructors claim after all** (decided 2026-12-08). The seam reverses the "not
+      from driver constructors" choice above: a claim is checked by RIF, the secure
+      stage or the System Manager, so it is never a silent write. Constructors claim,
+      `Drop` releases, and generated `init()` only installs the backend.
+    - **No clock rate is changed** on STM32MP2 or i.MX 93 (`CFG0811`); i.MX 95/952
+      passes requests to the System Manager.
+
 - [ ] **P2.3 Kernel-clock frequency.** Replace the `clock_hz` constructor argument with a
       generated `frequency()` read from the live mux/divider registers (Embassy's
       `ClockGen::gen_mux`). Keep an override for clocks the core cannot read.
@@ -225,9 +241,13 @@ instance.
 `dma`, `dma_channel`, `fdcan`, `gpio`, `hsem`, `i2c`, `i3c`, `iwdg`, `lptim`, `rcc`, `spi`,
 `timer`, `usart`). Missing, in rough priority for a coprocessor:
 
-- [ ] EXTI, PWR, SYSCFG, IPCC (IPCC currently hand-rolled in `consortium_core::bell::ipcc`)
+- [ ] EXTI, PWR, SYSCFG, IPCC (the doorbell model lives in
+      `consortium_core::bell::ipcc` and its firmware constructor is
+      `consortium_hal_stm32mp2::bell::ipcc`, as implemented in
+      [C9.0](stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals))
 - [ ] RTC, TAMP, WWDG
-- [ ] RIF: RIFSC, RISAF, RISAB, IAC (see P6.2)
+- [x] RIF: RIFSC, RISAF, RISAB, IAC
+      ([C9.2](stage-c-stm32mp2.md#c92-rif-registers-and-the-cid-check))
 - [ ] CRC, RNG, HASH, PKA
 - [ ] SAI, SDMMC, OCTOSPI, MDF/ADF, SPDIFRX
 - [ ] VREFBUF, DTS
@@ -250,25 +270,29 @@ instance.
       yet, so `clock.rs` stays inert on i.MX 95 and depends on the SM configuration
       pre-opening everything until stage C lowers P2.2–P2.4 into SCMI calls.
 
-- [ ] **P6.2 STM32MP2 RIF ownership checks.** Verify at construction that the peripheral's
-      (and DMA channel's) RIFSC CID belongs to this core, and return an error instead of a
-      fault or a silent no-op. `embassy-stm32/src/rif.rs` is the register model to follow.
+- [ ] **P6.2 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
+      CID before initialization ([C9.2](stage-c-stm32mp2.md#c92-rif-registers-and-the-cid-check)).
+      The board RIF plan and hardware checks remain in Stage C.
 - [ ] **P6.3 i.MX 93 secure stage, then non-secure user code.**
       The CM33 runs only a short generated secure stage at reset, then branches to user
       code in non-secure state (`BXNS`), so user code matches the other families' controller
       cores (see [CPU security state](#cpu-security-state)). The secure stage sets up the
       SAU (non-secure code and data, plus a non-secure-callable region if any secure
       service exists), routes the user's interrupts with `NVIC_ITNS`, sets `VTOR_NS`, and
-      does any setup that must be secure. Secure services, if ever needed, are entered
-      only through CMSE entry points; none are planned, and the first version needs no
-      CMSE support in the compiler.
+      does any setup that must be secure. _Revised 2026-12-08:_ the stage also keeps a
+      small set of CMSE services (`consortium-pmi-cmse`). Through them, the HAL's claim
+      seam enables clocks and claims pads after the handover. They enable and disable
+      only, take scalar arguments, and are written by hand in assembly because the CMSE
+      ABIs are not stable Rust. STM32MP2's M33 gets the same API over its register
+      backend, with a secure backend reserved. See
+      [Secure Stage and CMSE](../pmi/secure-stage.md).
       _Prerequisite:_ stock TF-A grants the M33 (DID2) its TCM and every peripheral block
       for **secure access only** (`secure = true`, TRDC `NSE` clear, in NXP `imx-atf`
       `plat/imx/imx93/trdc_config.h`), so non-secure code could neither execute from TCM
       nor reach a peripheral.
 - [ ] **P6.4 i.MX 95/952 System Manager configuration.** The i.MX 95/952 renderer of the
       [access-control IR](pin-assignment.md#access-control-ir), the counterpart of P6.2's
-      RIF snippet and P6.3's op table. It emits the `imx-sm` `configs/*.cfg` lines for one
+      RIF snippet and P6.3's grant table. It emits the `imx-sm` `configs/*.cfg` lines for one
       logical machine per core (a snippet with a report until stage D generates the whole
       file): each owned peripheral, pad (`PIN_<pad>`), GPIO port, eDMA
       channel and memory window as `OWNER` or `ACCESS` under its owner's LM, and nothing
@@ -284,9 +308,10 @@ instance.
       and drop any `pinctrl` hog on its pads (the conflict rule already rejects pads an
       enabled node uses); - reserve its DMA channels from Linux's driver (`dma-channel-mask` on the i.MX eDMA
       nodes, as the i.MX 95 bring-up did by hand); - keep its clock on. On i.MX 93, Linux's `clk_disable_unused` gated LPIT1 and MU1_B
-      ([bring-up log](../../log/oct-1-imx93.md)); P6.3 removes that by making CCM
-      secure-only, and until then generated code must reopen gates or the DTS must name
-      the clocks. On STM32MP2 RCC RIF and on i.MX 95/952 the SM already refuse Linux.
+      ([bring-up log](../../log/oct-1-imx93.md)). P6.3 makes CCM read-only for user code
+      and opens gates through claims, but a claim made before Linux's late cleanup can
+      still be undone by it, so the DTS may still need to name the clocks
+      ([stage C, i.MX 93, decision 3](stage-c-imx93.md#decisions)). On STM32MP2 RCC RIF and on i.MX 95/952 the SM already refuse Linux.
 
       On STM32MP2 and i.MX 95/952 a firewall backs this up; on i.MX 93 before P6.3 a
       disabled node is the only thing keeping Linux out.

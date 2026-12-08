@@ -42,7 +42,7 @@ and between the two chip families — stays predictable.
   needs a type annotation, but a signature that names the driver spells its mode. GPIO
   edge interrupts are not wired yet (P3.2), so GPIO keeps its `on_interrupt::<T>()`.
 - **The application owns the vector table.** Per the workspace convention shared with the
-  doorbell crates, no HAL crate installs interrupt handlers. The application's
+  core doorbells, no HAL crate installs interrupt handlers. The application's
   `bind_interrupts!` defines each vector it binds, and the async constructor enables
   the line. Enable the chip HAL's `rt` feature to pull in the PAC vector table those
   vectors land in.
@@ -55,6 +55,16 @@ and between the two chip families — stays predictable.
 The sections below introduce the two bus drivers that most benefit from a conceptual
 overview. GPIO, I2C, UART, DMA, and the Embassy time driver follow the same construction
 and blocking/async split.
+
+## Doorbells
+
+The chip HALs provide firmware constructors for MU, IPCC, and HSEM. These functions
+consume the corresponding peripheral singleton and use the physical register window
+defined in `consortium-core`. For MU, the singleton type also selects the register
+window. Generated firmware passes the singleton during `init()`. Linux uses the
+same core doorbell type with the virtual address from UIO. See the
+[runtime guide](../../../content/guide/runtime.md#what-initconfig-owns) for Cargo
+feature selection.
 
 ## CAN
 

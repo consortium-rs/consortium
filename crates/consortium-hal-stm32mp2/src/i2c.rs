@@ -47,7 +47,7 @@
 //! let hw = i2c::HwConfig { frequency: 100_000 };
 //! // SAFETY: The clock and SCL rates match this instance's platform setup.
 //! let mut i2c = unsafe { I2c::new_blocking_raw(p.I2C2, hw, I2C2_CLOCK_HZ, i2c::Config::default()) }?;
-//! let mut dma = DmaChannel::new_blocking(p.HPDMA1_Channel0);
+//! let mut dma = DmaChannel::new_blocking(p.HPDMA1_Channel0)?;
 //! i2c.write_dma(0x50, &bytes, &mut dma)?;
 //! ```
 
@@ -137,6 +137,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// The current core has no static grant for this peripheral.
+    NotOwned,
     /// No `TIMINGR` setting reaches [`HwConfig::frequency`] from the kernel
     /// clock: it is zero, above half the clock, or below what the largest
     /// prescaler and SCL counts can divide down to.
@@ -272,7 +274,10 @@ pub(crate) trait SealedInstance {
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -364,6 +369,7 @@ impl<'d, T: Instance> I2c<'d, T, Blocking> {
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -417,6 +423,7 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> I2c<'d, T, Async> {
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.

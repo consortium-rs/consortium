@@ -57,7 +57,7 @@
       - [Stage C, i.MX 93](maintenance/dev/hal/stage-c-imx93.md)
       - [Stage C, i.MX 95/952](maintenance/dev/hal/stage-c-imx95.md)
     - [Platform Management Subsystem](maintenance/dev/pmi/index.md)
-      - [Secure Stage (i.MX 93)](maintenance/dev/pmi/secure-stage.md)
+      - [Secure Stage and CMSE](maintenance/dev/pmi/secure-stage.md)
       - [i.MX 95 System Manager Binding](maintenance/dev/pmi/imx95-binding.md)
     - [TEE Subsystem](maintenance/dev/tee/index.md)
       - [TEE SDK Design](maintenance/dev/tee/tee-sdk-design.md)

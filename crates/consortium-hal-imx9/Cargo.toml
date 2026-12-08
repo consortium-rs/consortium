@@ -16,12 +16,12 @@ rust-version.workspace = true
 # the drivers it constructs, and which core owns a peripheral is settled by the
 # manifest and the singletons, not by what was compiled in.
 default = ["mimx95", "time-driver-lpit"]
-# Chip selection — forwarded to the PAC. Choose exactly one; enabling several is
+# Chip selection — forwarded to the PAC and core. Choose exactly one; enabling several is
 # a PAC compile error. Dependents that select a different chip must set
 # `default-features = false` so the default `mimx95` is not also pulled in.
-mimx93  = ["consortium-pac-imx9/mimx93"]
-mimx95  = ["consortium-pac-imx9/mimx95"]
-mimx952 = ["consortium-pac-imx9/mimx952"]
+mimx93  = ["consortium-core/mimx93", "consortium-pac-imx9/mimx93"]
+mimx95  = ["consortium-core/mimx95", "consortium-pac-imx9/mimx95"]
+mimx952 = ["consortium-core/mimx952", "consortium-pac-imx9/mimx952"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
 # Forwarded to the PAC and to the generated peripheral singletons.
@@ -31,6 +31,7 @@ defmt = ["consortium-pac-imx9/defmt"]
 time-driver-lpit = ["dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
 
 [dependencies]
+consortium-core     = { default-features = false, path = "../consortium-core", version = "0.7.0" }
 consortium-hal      = { path = "../consortium-hal", version = "0.7.0" }
 consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9", version = "0.7.0" }
 # Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's

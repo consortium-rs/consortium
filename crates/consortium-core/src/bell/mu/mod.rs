@@ -43,11 +43,11 @@
 //! both i.MX 93 and i.MX 95 the A-core is on MUA and the M-core on MUB, so the two
 //! coincide for the documented `primary = "linux"`, but a manifest that swaps the
 //! roles keeps the windows — and code that conflates them fails the
-//! `Instance<Side = S>` bound of [`MuDoorbell::new`].
+//! `MuWindow<Side = S>` bound of `consortium_hal_imx9::bell::mu`.
 //!
 //! # Construction
 //!
-//! - **Firmware** — [`MuDoorbell::new`] consumes the chip HAL's `MUn_MUx` singleton,
+//! - **Firmware** — `consortium_hal_imx9::bell::mu` consumes the chip HAL's `MUn_MUx` singleton,
 //!   whose side must match `S`; a const assertion checks the instance number. On
 //!   i.MX 93 it also opens the window's LPCG clock gate, which Linux leaves closed
 //!   unless a kernel driver claims the MU.
@@ -67,7 +67,6 @@ pub mod registers;
 use core::marker::PhantomData;
 
 use crate::Side;
-use consortium_hal_imx9::{Peri, PeripheralType};
 
 use self::registers::{
     base,
@@ -76,11 +75,8 @@ use self::registers::{
 };
 use super::{BellA, BellError, BellHw, LineSet};
 
-// The chip features select different instance counts, base tables and singleton
-// bindings, so they cannot be unified. Cargo unifies features across a build graph,
-// so this fires when *any* dependent selects the other chip too; diagnosing it here
-// rather than through the HAL's duplicate `mod chip` or the PAC's duplicate
-// `Interrupt` is what makes the error name the actual mistake.
+// The chip features select different instance counts and base tables. Reject
+// mixed selections, including those Cargo unifies across different dependents.
 #[cfg(any(
     all(feature = "mimx93", feature = "mimx95"),
     all(feature = "mimx93", feature = "mimx952"),
@@ -124,86 +120,6 @@ pub enum MuLine {
     Gi(u8),
     /// Receive-full line `0..MU_RF_CHAN_COUNT`.
     Rf(u8),
-}
-
-/// A chip-HAL peripheral singleton naming one MU register window.
-pub trait Instance: PeripheralType {
-    /// The window this singleton names: [`Primary`](crate::Primary) for
-    /// MUA, [`Secondary`](crate::Secondary) for MUB.
-    type Side: Side;
-    /// 1-based MU instance number.
-    const INSTANCE: usize;
-    /// LPCG clock-gate offset to open before first access, where the chip has one.
-    const LPCG: Option<u32>;
-}
-
-/// Bind a chip-HAL peripheral singleton to its window and instance number.
-macro_rules! impl_mu {
-    ($instance:ident, $side:ty, $number:expr) => {
-        impl Instance for ::consortium_hal_imx9::peripherals::$instance {
-            type Side = $side;
-            const INSTANCE: usize = $number;
-            const LPCG: Option<u32> = ::consortium_hal_imx9::clock::lpcg(stringify!($instance));
-        }
-    };
-}
-
-// The i.MX95 CM7 reaches MU5 side A and MU7/MU8 side B; the i.MX93 CM33 reaches both
-// windows of MU1/MU2 and drives side B. Both lists come from the per-core dumps that
-// generate the HAL's singletons, so a window this core cannot see has none to pass.
-// The i.MX952 CM7 dump exposes every window, but its MU connectivity (IMX952RM
-// §55.1.1, §88.1.1) and the System Manager's M7 grants (imx-sm `mx952evk.cfg`) match
-// i.MX95's, so it binds the same three.
-#[cfg(any(feature = "mimx95", feature = "mimx952"))]
-mod bindings {
-    use super::Instance;
-    use crate::{Primary, Secondary};
-
-    impl_mu!(MU5_MUA, Primary, 5);
-    impl_mu!(MU7_MUB, Secondary, 7);
-    impl_mu!(MU8_MUB, Secondary, 8);
-}
-
-#[cfg(all(feature = "mimx93", not(any(feature = "mimx95", feature = "mimx952"))))]
-mod bindings {
-    use super::Instance;
-    use crate::{Primary, Secondary};
-
-    impl_mu!(MU1_MUA, Primary, 1);
-    impl_mu!(MU1_MUB, Secondary, 1);
-    impl_mu!(MU2_MUA, Primary, 2);
-    impl_mu!(MU2_MUB, Secondary, 2);
-}
-
-impl<S: Side, const N: usize> MuDoorbell<S, N> {
-    /// Create a doorbell over MU instance `N`, window `S`, from the chip HAL's
-    /// peripheral singleton.
-    ///
-    /// The `Instance<Side = S>` bound rejects the other window's singleton, and the
-    /// window address comes from [`base::BASE`]. On Linux the window is an `mmap`
-    /// with no singleton — use [`new_mapped`](BellA::new_mapped) there.
-    pub fn new<T: Instance<Side = S>>(peri: Peri<'static, T>) -> Self {
-        const {
-            assert!(
-                T::INSTANCE == N,
-                "MuDoorbell instance number does not match the peripheral singleton",
-            );
-        }
-        // The singleton is proof of exclusivity, not state: `init()` issues it once
-        // and the `'static` bound means nothing hands it back. It is deliberately
-        // not stored: `split()` clones the doorbell, and other doorbells may drive
-        // disjoint lines of the same window.
-        let _ = peri;
-        // On i.MX 93 Linux has closed this window's gate unless a kernel driver
-        // claims it; every later register access would BusFault without this.
-        ::consortium_hal_imx9::clock::ungate(T::LPCG);
-        // SAFETY: `PHYS_BASE` is instance `N`'s side-`S` window from this crate's
-        // vetted address table. The consumed singleton keeps every other driver off
-        // it; another doorbell on it can only come from a `steal()` whose caller
-        // guarantees disjoint lines, and the shared enable-register writes run in a
-        // critical section.
-        unsafe { Self::new_mapped(Mu::<S, N>::PHYS_BASE) }
-    }
 }
 
 /// A handle to MU instance `N`'s register window `S`.

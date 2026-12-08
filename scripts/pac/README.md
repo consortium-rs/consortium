@@ -78,6 +78,12 @@ Fields that `chiptool check` would reject as overlapping are resolved while link
 
 Errors in the header itself are fixed by a patch under `patches/STM32CubeMP2/`.
 
+RIFSC, RISAB and RISAF use nested arrays from the CM33 headers. The parser records
+their offsets and strides explicitly and links the vendor CID bitfields to their
+registers, including the DMA channel's `CCIDCFGR`. `gen_peripherals.py` reads the
+RIFSC indices from the pinned STM32CubeMP2 ResourcesManager headers and binds
+them to the HAL singletons.
+
 ### `parse_nxp.py`
 
 Parses NXP MCUX CMSIS headers (split format: PERI\_\*.h + COMMON.h).

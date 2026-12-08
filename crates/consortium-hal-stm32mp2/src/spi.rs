@@ -134,6 +134,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// The current core has no static grant for this peripheral.
+    NotOwned,
     /// [`Config::frequency`] is zero, or below the slowest SCK the baud
     /// generator reaches from the kernel clock (`f_clk / 256`). A frequency
     /// above the fastest (`f_clk / 2`) runs at the fastest, which stays within
@@ -249,7 +251,10 @@ pub(crate) trait SealedInstance {
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -343,6 +348,7 @@ impl<'d> Spi<'d, Blocking> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -390,6 +396,7 @@ impl<'d> Spi<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.

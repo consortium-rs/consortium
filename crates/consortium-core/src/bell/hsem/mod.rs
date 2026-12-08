@@ -43,7 +43,7 @@
 //!
 //! # Construction
 //!
-//! - **Firmware** — [`HsemDoorbell::new`] consumes the chip HAL's `HSEM` singleton.
+//! - **Firmware** — `consortium_hal_stm32mp2::bell::hsem` consumes the chip HAL's `HSEM` singleton.
 //! - **Linux/UIO** — [`BellA::new_mapped`] takes an `mmap`'d virtual base.
 //!
 //! The non-secure `HSEM` vector forwards into
@@ -61,7 +61,6 @@ pub mod registers;
 use core::marker::PhantomData;
 
 use crate::Side;
-use consortium_hal_stm32mp2::{Peri, PeripheralType};
 
 use self::registers::{
     base,
@@ -75,43 +74,6 @@ pub const HSEM_CHAN_COUNT: u8 = 16;
 
 /// The HSEM doorbell for interrupt bank `S`; `N` is always `1`.
 pub type HsemDoorbell<S, const N: usize> = BellA<Hsem<S, N>>;
-
-/// A chip-HAL peripheral singleton naming the HSEM block.
-pub trait Instance: PeripheralType {
-    /// 1-based instance number; HSEM has one.
-    const INSTANCE: usize;
-}
-
-impl Instance for consortium_hal_stm32mp2::peripherals::HSEM {
-    const INSTANCE: usize = 1;
-}
-
-impl<S: Side, const N: usize> HsemDoorbell<S, N> {
-    /// Create a doorbell over the HSEM block, bank `S`, from the chip HAL's
-    /// peripheral singleton.
-    ///
-    /// The window address comes from [`base::BASE`]. On Linux the window is an
-    /// `mmap` with no singleton — use [`new_mapped`](BellA::new_mapped) there.
-    pub fn new<T: Instance>(peri: Peri<'static, T>) -> Self {
-        const {
-            assert!(
-                T::INSTANCE == N,
-                "HsemDoorbell instance number does not match the peripheral singleton",
-            );
-        }
-        // The singleton is proof of exclusivity, not state: `init()` issues it once
-        // and the `'static` bound means nothing hands it back. It is deliberately
-        // not stored: `split()` clones the doorbell, and other doorbells may drive
-        // disjoint semaphores of the same block.
-        let _ = peri;
-        // SAFETY: `PHYS_BASE` is the HSEM window from this crate's vetted address
-        // table. The consumed singleton keeps every other driver off it; another
-        // doorbell on it can only come from a `steal()` whose caller guarantees
-        // disjoint semaphores, and the shared enable-register writes run in a
-        // critical section.
-        unsafe { Self::new_mapped(Hsem::<S, N>::PHYS_BASE) }
-    }
-}
 
 /// A handle to the HSEM register window, viewed from interrupt bank `S`.
 ///

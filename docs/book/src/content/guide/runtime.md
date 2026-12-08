@@ -92,6 +92,13 @@ controls tracing, UIO IRQ listeners, and the debug console. Every field defaults
 `true`. Cache enablement is intentionally not optional when the manifest declares a
 cached shared window.
 
+For shared-memory IPC, select the chip on the firmware's HAL dependency. The HAL
+forwards that selection to `consortium-core`. Generated firmware initialization passes
+the doorbell singleton to `consortium_hal_imx9::bell::mu` or
+`consortium_hal_stm32mp2::bell::{ipcc, hsem}`. On Linux, select the chip on
+`consortium-runtime-app` or directly on `consortium-core`. Generated Linux
+initialization passes the UIO mapping to `BellA::new_mapped`.
+
 ## Per-channel connection
 
 `Transceiver::connect(c.SENSOR).await?` is the concise path. To retain an unconnected

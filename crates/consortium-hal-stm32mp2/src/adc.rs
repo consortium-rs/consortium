@@ -120,7 +120,10 @@ pub(crate) trait SealedInstance {
 /// address stays single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -206,14 +209,15 @@ impl<'d, T: Instance> Adc<'d, T, Blocking> {
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        Ok(unsafe { Self::new_blocking_raw(peri, hw, config) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -233,14 +237,15 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Adc<'d, T, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        Ok(unsafe { Self::new_raw(peri, irqs, hw, config) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.

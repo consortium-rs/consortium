@@ -40,11 +40,15 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-stm32mp2", "fdcan"): "stm32mp/fdcan_v1.yaml",
     ("consortium-pac-stm32mp2", "gpio"): "stm32mp/gpio_v1.yaml",
     ("consortium-pac-stm32mp2", "hsem"): "stm32mp/hsem_v1.yaml",
+    ("consortium-pac-stm32mp2", "iac"): "stm32mp/iac_v1.yaml",
     ("consortium-pac-stm32mp2", "i2c"): "stm32mp/i2c_v1.yaml",
     ("consortium-pac-stm32mp2", "i3c"): "stm32mp/i3c_v1.yaml",
     ("consortium-pac-stm32mp2", "iwdg"): "stm32mp/iwdg_v1.yaml",
     ("consortium-pac-stm32mp2", "lptim"): "stm32mp/lptim_v1.yaml",
     ("consortium-pac-stm32mp2", "rcc"): "stm32mp/rcc_v1.yaml",
+    ("consortium-pac-stm32mp2", "rifsc"): "stm32mp/risc_v1.yaml",
+    ("consortium-pac-stm32mp2", "risab"): "stm32mp/risab_v1.yaml",
+    ("consortium-pac-stm32mp2", "risaf"): "stm32mp/risaf_v1.yaml",
     ("consortium-pac-stm32mp2", "spi"): "stm32mp/spi_v1.yaml",
     ("consortium-pac-stm32mp2", "usart"): "stm32mp/usart_v1.yaml",
     # STM32MP21 versions of the blocks whose layout differs from the MP25 IR
@@ -52,6 +56,7 @@ BLOCKS: dict[tuple[str, str], str] = {
     # `stm32mp21` is selected. Every other block reuses the shared module.
     ("consortium-pac-stm32mp2", "i3c_stm32mp21"): "stm32mp/i3c_stm32mp21.yaml",
     ("consortium-pac-stm32mp2", "rcc_stm32mp21"): "stm32mp/rcc_stm32mp21.yaml",
+    ("consortium-pac-stm32mp2", "risaf_stm32mp21"): "stm32mp/risaf_stm32mp21.yaml",
     ("consortium-pac-imx9", "adc"): "imx9/adc_v1.yaml",
     ("consortium-pac-imx9", "can"): "imx9/can_mimx95.yaml",
     ("consortium-pac-imx9", "ccm"): "imx9/ccm_mimx95.yaml",

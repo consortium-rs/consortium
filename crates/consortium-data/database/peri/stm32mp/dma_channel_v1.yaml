@@ -5,8 +5,10 @@ block/DMA_Channel:
       byte_offset: 0
     - name: CCIDCFGR
       byte_offset: 4
+      fieldset: DMA_CCIDCFGR
     - name: CSEMCR
       byte_offset: 8
+      fieldset: DMA_CSEMCR
     - name: CFCR
       byte_offset: 12
     - name: CSR
@@ -29,3 +31,44 @@ block/DMA_Channel:
       byte_offset: 88
     - name: CLLR
       byte_offset: 124
+fieldset/DMA_CCIDCFGR:
+  description: ''
+  fields:
+    - name: CFEN
+      bit_offset: 0
+      bit_size: 1
+      description: CID filtering enable of the channel x
+    - name: SEMEN
+      bit_offset: 1
+      bit_size: 1
+      description: semaphore enable mode
+    - name: SCID
+      bit_offset: 4
+      bit_size: 2
+      description: select a static CID to the channel x
+    - name: WLISTCID0
+      bit_offset: 16
+      bit_size: 1
+      description: white-listed CID0 in the CID allocation pool (of the channel x
+        in semaphore mode)
+    - name: WLISTCID1
+      bit_offset: 17
+      bit_size: 1
+      description: white-listed CID1 in the CID allocation pool (of the channel x
+        in semaphore mode)
+    - name: WLISTCID2
+      bit_offset: 18
+      bit_size: 1
+      description: white-listed CID2 in the CID allocation pool (of the channel x
+        in semaphore mode)
+fieldset/DMA_CSEMCR:
+  description: ''
+  fields:
+    - name: SEMMUTEX
+      bit_offset: 0
+      bit_size: 1
+      description: mutex for the CID allocation of the channel x
+    - name: SEMCCID
+      bit_offset: 4
+      bit_size: 2
+      description: current CID allocated to the channel x

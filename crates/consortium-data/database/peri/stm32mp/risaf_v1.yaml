@@ -17,12 +17,24 @@ block/RISAF:
       byte_offset: 12
       description: RISAF Illegal access clear register
       fieldset: RISAF_IACR
-    - name: KEYR
+    - name: IAR
       byte_offset: 32
+      block: RISAF_Illegal
+      array:
+        len: 2
+        stride: 8
+    - name: KEYR
+      byte_offset: 48
       array:
         len: 4
         stride: 4
       description: RISAF Encryption key register x, 0x030-0x03C
+    - name: REG
+      byte_offset: 64
+      block: RISAF_Region
+      array:
+        len: 15
+        stride: 64
     - name: HWCFGR
       byte_offset: 4080
       description: RISAF HW configuration register
@@ -127,3 +139,188 @@ fieldset/RISAF_SIDR:
     - name: SID
       bit_offset: 0
       bit_size: 32
+block/RISAF_Illegal:
+  description: ''
+  items:
+    - name: IAESR
+      byte_offset: 0
+      description: RISAF Illegal access error status register
+      fieldset: RISAF_IAESR
+    - name: IADDR
+      byte_offset: 4
+      description: RISAF Illegal address register,
+      fieldset: RISAF_IADDR
+fieldset/RISAF_IAESR:
+  description: ''
+  fields:
+    - name: IACID
+      bit_offset: 0
+      bit_size: 3
+      description: '0x00000000'
+    - name: IAPRIV
+      bit_offset: 4
+      bit_size: 1
+      description: '0x00000010'
+    - name: IASEC
+      bit_offset: 5
+      bit_size: 1
+      description: '0x00000020'
+    - name: IANRW
+      bit_offset: 7
+      bit_size: 1
+fieldset/RISAF_IADDR:
+  description: ''
+  fields:
+    - name: IADD
+      bit_offset: 0
+      bit_size: 32
+block/RISAF_Region:
+  description: ''
+  items:
+    - name: CFGR
+      byte_offset: 0
+      description: RISAF Region x configuration register
+      fieldset: RISAF_REGCFGR
+    - name: STARTR
+      byte_offset: 4
+      description: RISAF Region x start address register
+      fieldset: RISAF_REGSTARTR
+    - name: ENDR
+      byte_offset: 8
+      description: RISAF Region x end address register
+      fieldset: RISAF_REGENDR
+    - name: CIDCFGR
+      byte_offset: 12
+      description: RISAF Region x CID configuration register
+      fieldset: RISAF_REGCIDCFGR
+    - name: ACFGR
+      byte_offset: 16
+      description: RISAF Region x subregion A configuration register
+      fieldset: RISAF_REGZCFGR
+    - name: ASTARTR
+      byte_offset: 20
+      description: RISAF Region x subregion A start address register
+      fieldset: RISAF_REGZSTARTR
+    - name: AENDR
+      byte_offset: 24
+      description: RISAF Region x subregion A end address register
+      fieldset: RISAF_REGZENDR
+    - name: ANESTR
+      byte_offset: 28
+      description: RISAF Region x subregion A nested mode register
+      fieldset: RISAF_REGZNESTR
+    - name: BCFGR
+      byte_offset: 32
+      description: RISAF Region x subregion B configuration register
+      fieldset: RISAF_REGZCFGR
+    - name: BSTARTR
+      byte_offset: 36
+      description: RISAF Region x subregion B start address register
+      fieldset: RISAF_REGZSTARTR
+    - name: BENDR
+      byte_offset: 40
+      description: RISAF Region x subregion B end address register
+      fieldset: RISAF_REGZENDR
+    - name: BNESTR
+      byte_offset: 44
+      description: RISAF Region x subregion B nested mode register
+      fieldset: RISAF_REGZNESTR
+fieldset/RISAF_REGCFGR:
+  description: ''
+  fields:
+    - name: BREN
+      bit_offset: 0
+      bit_size: 1
+      description: '0x00000001'
+    - name: SEC
+      bit_offset: 8
+      bit_size: 1
+      description: '0x00000100'
+    - name: ENC
+      bit_offset: 15
+      bit_size: 1
+      description: '0x00008000'
+    - name: PRIV
+      bit_offset: 16
+      bit_size: 8
+      description: '0x00010000'
+fieldset/RISAF_REGSTARTR:
+  description: ''
+  fields:
+    - name: BADDSTART
+      bit_offset: 0
+      bit_size: 32
+fieldset/RISAF_REGENDR:
+  description: ''
+  fields:
+    - name: BADDEND
+      bit_offset: 0
+      bit_size: 32
+fieldset/RISAF_REGCIDCFGR:
+  description: ''
+  fields:
+    - name: RDEN
+      bit_offset: 0
+      bit_size: 8
+      description: '0x00000001'
+    - name: WREN
+      bit_offset: 16
+      bit_size: 8
+      description: '0x00010000'
+fieldset/RISAF_REGZCFGR:
+  description: ''
+  fields:
+    - name: SREN
+      bit_offset: 0
+      bit_size: 1
+      description: '0x00000001'
+    - name: RLOCK
+      bit_offset: 1
+      bit_size: 1
+      description: '0x00000002'
+    - name: SRCID
+      bit_offset: 4
+      bit_size: 3
+      description: '0x00000000'
+    - name: SEC
+      bit_offset: 8
+      bit_size: 1
+      description: '0x00000100'
+    - name: PRIV
+      bit_offset: 9
+      bit_size: 1
+      description: '0x00000200'
+    - name: RDEN
+      bit_offset: 12
+      bit_size: 1
+      description: '0x00001000'
+    - name: WREN
+      bit_offset: 13
+      bit_size: 1
+      description: '0x00002000'
+    - name: ENC
+      bit_offset: 15
+      bit_size: 1
+fieldset/RISAF_REGZSTARTR:
+  description: ''
+  fields:
+    - name: SADDSTART
+      bit_offset: 0
+      bit_size: 32
+fieldset/RISAF_REGZENDR:
+  description: ''
+  fields:
+    - name: SADDEND
+      bit_offset: 0
+      bit_size: 32
+fieldset/RISAF_REGZNESTR:
+  description: ''
+  fields:
+    - name: DCEN
+      bit_offset: 2
+      bit_size: 1
+      description: '0x00000004'
+    - name: DCCID
+      bit_offset: 4
+      bit_size: 3
+      description: '0x00000000'

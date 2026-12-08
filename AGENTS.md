@@ -379,7 +379,7 @@ check its register mapping. Read both before changing any block.
 - `bell::mu` — NXP i.MX MU (`mimx93`/`mimx95`/`mimx952`, mutually exclusive); `MuDoorbell<S, N>`.
   Channels `0..4` are GI lines and `4..8` RF lines (`MuLine`); neither reports `Busy` — a
   pending GI is idempotent and an RF ring whose `TRn` is still full is skipped.
-  `MuDoorbell::new` also opens the window's i.MX 93 LPCG clock gate. Validated on i.MX 93
+  `consortium_hal_imx9::bell::mu` also opens the window's i.MX 93 LPCG clock gate. Validated on i.MX 93
   hardware (September 2026, before the `bell` port).
 - `bell::hsem` — STM32 HSEM (`stm32mp23x`/`25x`); `HsemDoorbell<S, 1>`. Frozen: prefer
   IPCC. `ring` is a 1-step read-lock then unlock, and reports `Busy` when another core
@@ -390,9 +390,14 @@ The `bell` ports kept each block's register sequences but changed how they are d
 (one generic wait/ISR, and `disarm_all` masks with one read-modify-write per register),
 so earlier bring-ups need a re-run on the current code before they count for it.
 
-The chip features pull in `consortium-hal-stm32mp2`/`consortium-hal-imx9` with
-`default-features = false` and forward the chip, so the PAC's register/interrupt
-definitions match the target (two chips of one family = ambiguous PAC `Interrupt`).
+Core's chip features select the Type-A register layouts and base tables. Each chip HAL
+forwards its chip selection to core and its PAC. Firmware uses
+`consortium_hal_imx9::bell::mu` or `consortium_hal_stm32mp2::bell::{ipcc, hsem}`,
+which consume the peripheral singleton and check the instance at compile time. MU
+also checks the window type. The Linux runtime selects the chip on core and uses
+`BellA::new_mapped` with UIO.
+
+Plan: `docs/book/src/maintenance/dev/hal/stage-c-stm32mp2.md`.
 
 **A bell's `Side` is its register window or bank, not the transport's descriptor role.**
 For an i.MX MU, `Primary` means MUA and `Secondary` means MUB — which half of the block
@@ -403,7 +408,7 @@ documented `primary = "linux"`, but a manifest that swaps the roles keeps the wi
 `impl_channel!` takes the two as independent type parameters and `consortium-cfg` lowers
 them separately: the window comes from each party's `window:` field in the chip database
 (`Transceiver::doorbell_window`), the role from the manifest. Conflating them fails
-`MuDoorbell::new`'s `Instance<Side = S>` bound. The i.MX 93 CM33's chip map exposes both
+the HAL MU constructor's `MuWindow<Side = S>` bound. The i.MX 93 CM33's chip map exposes both
 `MU1_MUA`/`MU1_MUB` (and MU2's), so the database, not the dump, picks MUB. A
 single-window block (HSEM, IPCC) has no `window_length` and its marker keeps meaning the
 core bank, so it still follows the role.
@@ -440,6 +445,29 @@ HMI: PMI is the platform's control plane.) On STM32MP2 and i.MX 93 a controller 
 writes those registers itself; on i.MX 95/952 the System Manager owns them and the M7
 must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 `docs/book/src/maintenance/dev/pmi/index.md`.
+
+**Planned for stage C (decided 2026-12-08):** a clock and pad claim seam in
+`consortium-hal::claim`:
+
+- **The trait.** `ClaimBackend` has `clock_enable`/`clock_disable` over a per-chip
+  `ClockKey` (the RCC gate, the LPCG offset, or the System Manager clock id), with
+  `PadApplier` as its supertrait. Enable and disable only: no rate operation.
+- **The HAL side.** Each chip HAL holds one installed backend (`claim::install`/`take`,
+  replacing `hal-imx9`'s `install_applier`) and counts references per key. Drivers call
+  `claim::enable::<T>()`, and `assign_pins!` uses the installed backend.
+- **The backends** depend on `consortium-hal`, never the reverse:
+  - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
+  - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
+    written by hand in assembly because the CMSE ABIs are not stable Rust;
+  - i.MX 95/952: `consortium-pmi-scmi`, sharing one client with user code's provider.
+- **Rate requests.** A `clock = <Hz>` request on an STM32MP2 or i.MX 93 controller-core
+  peripheral becomes `CFG0811`.
+- **Claim site** (decided 2026-12-08): driver constructors call `claim::enable::<T>()`
+  and `Drop` releases. Generated `init()` only installs the backend, and a refusal is
+  `ConfigError::NotGranted`.
+
+Plans: `docs/book/src/maintenance/dev/pmi/secure-stage.md` and the
+`hal/stage-c-*.md` pages.
 
 `consortium-pmi` is `no_std` and holds only the seam: `ClockProvider`,
 `PinctrlProvider`, `PowerProvider`, and `ResetProvider`, each async (RPITIT +
@@ -736,17 +764,16 @@ STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` 
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
 cut 1.
 
-The Type-A bells depend on the chip HAL, so they bind the HAL's MU/HSEM/IPCC singletons
-themselves. `<Doorbell>::new(p.MU7_MUB)` is the firmware path — a const assertion checks
-the singleton against the doorbell's `<Side, N>` type parameters, and the window address
-still comes from the block's own `registers::base` table (`BellHw::PHYS_BASE`) so its
-security alias does not change. Linux/UIO windows are `mmap`s with no singleton, so the AP side keeps
-`unsafe fn new_mapped(base)`.
+Type-A firmware constructors in the chip HAL's `bell` module consume a
+`Peri<'static, T>`. `mu` and `ipcc` check the singleton's instance number against
+the returned doorbell type, and `mu` also checks the register window. The
+constructors use core's `BellHw::PHYS_BASE` to preserve the register window and
+security alias. See Doorbells for the Linux UIO path.
 
 Generated `init(Config)` calls `<hal>::init()` once and moves fields out of it: to the
 time driver, to IPC doorbells, or into the generated endpoint-local `Peripherals`
-allowlist. The full HAL bundle never escapes generated init. A controller core with no
-bundled chip map has no singletons to name and keeps address-based doorbell construction.
+allowlist. The full HAL bundle never escapes generated init. The STM32MP25 CM0+ uses its
+`IPCC2` singleton and supplies its doorbell vector by hand.
 `[peripheral.*]` entries with `secure = true` are rejected because the singletons carry
 only the non-secure alias.
 
@@ -809,7 +836,9 @@ Current top-level schema:
   dimensions to the Pocket runtime.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
-  a kernel-clock rate; the table form adds `source`, or replaces the request with
+  a kernel-clock rate (from stage C, honoured only on i.MX 95/952, where the System
+  Manager arbitrates it; STM32MP2 and i.MX 93 controller cores reject it as `CFG0811`
+  and take `expect` instead); the table form adds `source`, or replaces the request with
   `expect`/`tolerance`, and `check = false` drops its runtime check. Keys are the vendor's
   signal names (`sda`, `tx`; NXP LPSPI uses `sin`/`sout`, not `miso`/`mosi`) and
   values the vendor's pad names (`PA2`, `UART1_RXD`). The pin resolver checks them against
