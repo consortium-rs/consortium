@@ -4,6 +4,32 @@ block/RISAF_Illegal:
     - name: IAESR
       byte_offset: 0
       description: RISAF Illegal access error status register
+      fieldset: RISAF_IAESR
     - name: IADDR
       byte_offset: 4
       description: RISAF Illegal address register,
+      fieldset: RISAF_IADDR
+fieldset/RISAF_IAESR:
+  description: ''
+  fields:
+    - name: IACID
+      bit_offset: 0
+      bit_size: 3
+      description: '0x00000000'
+    - name: IAPRIV
+      bit_offset: 4
+      bit_size: 1
+      description: '0x00000010'
+    - name: IASEC
+      bit_offset: 5
+      bit_size: 1
+      description: '0x00000020'
+    - name: IANRW
+      bit_offset: 7
+      bit_size: 1
+fieldset/RISAF_IADDR:
+  description: ''
+  fields:
+    - name: IADD
+      bit_offset: 0
+      bit_size: 32

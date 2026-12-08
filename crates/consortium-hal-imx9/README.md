@@ -47,6 +47,7 @@ feature (on by default).
 | Module           | Covers                                                      |
 | ---------------- | ----------------------------------------------------------- |
 | `adc`            | ADC                                                         |
+| `bell`           | Firmware MU doorbell constructor                            |
 | `can`            | FlexCAN                                                     |
 | `dma`            | eDMA                                                        |
 | `gpio`           | GPIO / pin handles                                          |
@@ -64,9 +65,9 @@ has a supported timer. `uart`'s `BufferedUart` is what
 
 ## Chip selection
 
-`mimx93`, `mimx95`, or `mimx952` — **exactly one**. The feature selects which
-generated singleton map is mounted and is forwarded to the PAC so its register and
-interrupt definitions match the target. Enabling two is a duplicate-definition error.
+Select exactly one of `mimx93`, `mimx95`, or `mimx952`. The feature selects the
+HAL singleton map and forwards the chip to the PAC and `consortium-core`.
+Core uses it to select the MU register windows.
 
 | Chip      | MU instances | Status                              |
 | --------- | ------------ | ----------------------------------- |
@@ -80,9 +81,14 @@ CAN4/5. It shares i.MX 95's System Manager clock model, eDMA request numbers, an
 LPIT1 rate, so the drivers take the i.MX 95 paths there.
 
 Default is `mimx95`. **A dependent selecting `mimx93` or `mimx952` must set
-`default-features = false`** — otherwise `mimx95` comes along too and the PAC's
-`Interrupt` enum becomes ambiguous. Every doorbell and transport crate in this
-workspace that depends on a chip HAL does this.
+`default-features = false`** to avoid enabling two chips.
+
+## MU doorbells
+
+On the i.MX95 CM7, `bell::mu::<consortium_core::Secondary, 7, _>(p.MU7_MUB)`
+consumes the MU7 side-B singleton and returns a core `MuDoorbell<Secondary, 7>`.
+The constructor checks the window and instance against the singleton. On i.MX93
+it also opens the window's LPCG gate before register access.
 
 ## Interrupts are the application's
 

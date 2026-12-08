@@ -85,7 +85,10 @@ pub(crate) trait SealedInstance {
 /// An IWDG singleton with its database-resolved non-secure register window.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -125,11 +128,12 @@ impl<'d> Watchdog<'d> {
     /// Claim an IWDG without modifying it or starting a stopped watchdog.
     pub fn new<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::rif::NotOwned> {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, hw) }
+        Ok(unsafe { Self::new_raw(peri, hw) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.

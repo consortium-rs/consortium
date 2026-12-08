@@ -35,10 +35,10 @@ fn __consortium_install_channels(
                 16384usize,
             )
         };
-        let doorbell = ::consortium_core::bell::ipcc::IpccDoorbell::<
+        let doorbell: ::consortium_core::bell::ipcc::IpccDoorbell<
             ::consortium_ipc::Secondary,
             1usize,
-        >::new(__db_ipcc1);
+        > = ::consortium_hal_stm32mp2::bell::ipcc(__db_ipcc1);
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
@@ -182,7 +182,8 @@ fn init(config: Config) -> (Peripherals, Channels) {
     let __p = ::consortium_hal_stm32mp2::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
     if config.time_driver {
-        ::consortium_hal_stm32mp2::timer_driver::bringup(__p.TIM2);
+        ::consortium_hal_stm32mp2::timer_driver::bringup(__p.TIM2)
+            .expect("time driver timer is not owned by this core");
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: time driver up"
         );

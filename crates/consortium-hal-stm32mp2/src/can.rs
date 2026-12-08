@@ -178,6 +178,8 @@ impl embedded_can::Frame for Frame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// The current core has no static grant for this peripheral.
+    NotOwned,
     /// The bit rate is zero, or the kernel clock cannot reach it with the
     /// fixed 16-quantum bit time and the 9-bit prescaler.
     BitrateOutOfRange,
@@ -186,6 +188,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
+            Self::NotOwned => "peripheral is not owned by this core",
             Self::BitrateOutOfRange => "CAN bit rate out of range",
         })
     }
@@ -402,7 +405,10 @@ pub(crate) trait SealedInstance {
 /// address and interrupt state stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -517,6 +523,7 @@ impl<'d> Can<'d, Blocking> {
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         // SAFETY: Assigned proves this singleton's platform configuration.
         unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
@@ -566,6 +573,7 @@ impl<'d> Can<'d, Async> {
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
+        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
         // SAFETY: Assigned proves this singleton's platform configuration.
         unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }

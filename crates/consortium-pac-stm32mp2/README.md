@@ -25,8 +25,11 @@ consortium-hal-stm32mp2      drivers, owned singletons  ← depend on this
 | `interrupts`  | The chip's `Interrupt` enum; with `rt`, `__INTERRUPTS` too.    |
 | `common`      | Register/field access primitives the generated code builds on. |
 
-Peripheral blocks currently generated: ADC, DMA (HPDMA global plus channel blocks),
-FDCAN, GPIO, HSEM, I2C, I3C, LPTIM, RCC, SPI, TIM, USART.
+The PAC includes ADC, DMA (global and channel blocks), FDCAN, GPIO, HSEM, I2C,
+I3C, IAC, IWDG, LPTIM, RCC, RIFSC, RISAB, RISAF, SPI, TIM and USART.
+The RIFSC module includes the peripheral CID table, master configuration, and
+identification registers. The RISAF module selects the STM32MP21 register layout
+when the `stm32mp21` feature is enabled.
 
 ## Features
 

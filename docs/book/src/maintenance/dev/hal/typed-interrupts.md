@@ -87,11 +87,13 @@ maintainer that day.
    `InterruptExt::set_priority`.
 6. **Out of scope, unchanged:**
    - The time drivers keep their sealed, `init()`-generated vectors.
-   - The `consortium-core` bells keep `bell::service_interrupt::<…>()` and their
-     `Peri<'static, …>`, because a doorbell lives as long as its transport.
+   - Doorbell vectors call `consortium_core::bell::service_interrupt::<…>()`.
+     The chip HAL's doorbell constructors consume `Peri<'static, …>`
+     because a doorbell lives as long as its transport.
    - `Endpoint` singletons stay `'static`.
    - STM32MP2 `Can::new` stays `unsafe` until its message-RAM window has a singleton.
-   - The STM32MP2 CM0+ has no bundled chip map, so it has no singletons to bind.
+   - The STM32MP25 CM0+ has an `IPCC2` singleton and supplies its own vector,
+     since the PAC lacks that core's interrupt table.
 
 ## Design
 

@@ -1,116 +1,379 @@
-# Secure Stage (i.MX 93)
+# Secure Stage and CMSE (`consortium-pmi-cmse`)
 
 **Status:** decided on 2026-12-02, after a hand-written prototype ran the melt-pot
 firmware non-secure on an FRDM-i.MX93
-([engineering log](../../log/dec-2-imx93-trustzone.md)). Nothing below is generated
-yet. This is roadmap P6.3.
+([engineering log](../../log/dec-2-imx93-trustzone.md)). Revised on 2026-12-08:
+
+- the crate is renamed from `consortium-pmi-trustzone` to `consortium-pmi-cmse`;
+- the reset stage keeps only what must happen before the handover;
+- claiming a peripheral's clock and pads becomes a CMSE service that generated `init()`
+  calls after the handover;
+- clock rates are never changed;
+- STM32MP2's M33 is reserved as the second user.
+- _(later on 2026-12-08)_ claims go through `consortium-hal::claim`, a seam in the HAL,
+  and this crate provides its i.MX 93 backend instead of a `Claims` handle of its own.
+
+Nothing below is generated yet. This is roadmap P6.3, built in
+[stage C, step 10](../hal/stage-c-imx93.md).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
-core's user code is non-secure, and the rule for every family is that it should be. The
-secure stage closes that gap: a short generated routine runs at reset in secure state,
-grants user code exactly the resources the manifest gives it, and branches to the
-unchanged Embassy firmware in non-secure state.
+core's user code is non-secure, and the rule for every family is that it should be. On
+i.MX 93 nobody grants the CM33 its resources, so Consortium does. The crate has two
+parts:
+
+- a short **reset stage** that runs in secure state, grants user code what it needs to
+  start, and hands over to the unchanged Embassy firmware in non-secure state;
+- a small set of **secure services**, CMSE entry points that stay resident in the
+  stage's TCM. Generated `init()` calls them to claim each owned peripheral's clock and
+  pads. User code may call the same services later.
 
 It belongs to PMI because granting a core the resources it does not own is PMI's job.
-On i.MX 95 the System Manager does it from its configuration; on STM32MP2, TF-A and
-OP-TEE do it from their device trees; on i.MX 93 nobody does it for the CM33, so
-Consortium does it at boot. PMI also takes over the access-control scope of the April
-[RPI design](../rpi/index.md): the
+On i.MX 95 the System Manager does it from its configuration. On STM32MP2, TF-A and
+OP-TEE do it from their device trees. On i.MX 93 nobody does it for the CM33, so
+Consortium does it in the firmware. PMI also takes over the access-control scope of the
+April [RPI design](../rpi/index.md): the
 [access-control IR](../hal/pin-assignment.md#access-control-ir) is where an ownership
-decision is made once, and the secure stage is its i.MX 93 renderer.
+decision is made once, and this crate is its i.MX 93 renderer.
+
+## One sequence on every family
+
+Generated MCU code follows the same order on every family. Each family carries out each
+phase its own way, and some phases are done by someone else:
+
+| Phase                            | STM32MP2 (A35-TD)                                          | i.MX 93                                       | i.MX 95/952                                |
+| -------------------------------- | ---------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ |
+| 0. Initial claim (secure, reset) | OP-TEE/TF-A through RIF; ST's secure M33 image             | **The reset stage** (below)                   | the System Manager's `.cfg`                |
+| 1. Handover                      | ST's secure image `BXNS`es to the NSVTOR Linux programmed  | **`BXNS`** from the reset stage               | none: the Cortex-M7 has no TrustZone       |
+| 2. Logger, MPU, NVIC             | generated `init()`                                         | generated `init()`                            | generated `init()`, plus the SCMI agent    |
+| 3. **Claim runtime resources**   | the HAL's register backend: CID check, `rcc::enable`, pads | the **CMSE backend** → services: clocks, pads | the SCMI backend: `CLOCK_CONFIG_SET`, pins |
+| 4. Snapshot, check, time driver  | generated `init()`                                         | generated `init()`                            | generated `init()`                         |
+| 5. Channels, then user code      |                                                            |                                               |                                            |
+| 6. Runtime enable/disable        | `claim::enable`/`disable`                                  | `claim::enable`/`disable`                     | `claim::enable`/`disable`, SCMI provider   |
+
+Phase 3 is where the families align. Every family claims through the HAL's
+`consortium-hal::claim` seam: `claim::enable::<T>()` per gated instance and
+`assign_pins!` for pads. Each chip HAL holds one installed `ClaimBackend` and counts
+references per key, so the same calls run on every family against a different backend:
+
+- STM32MP2's built-in register backend;
+- `consortium-pmi-cmse`'s CMSE backend on i.MX 93;
+- `consortium-pmi-scmi`'s backend on i.MX 95/952.
+
+Drivers claim in their constructors and release on `Drop`
+([stage C, STM32MP2, decision 5](../hal/stage-c-stm32mp2.md#decisions-to-confirm),
+decided 2026-12-08). The
+STM32MP25 CM0+ has no TrustZone, and uses the register backend.
 
 ## Decisions
 
-Decided on 2026-12-02:
+Decided on 2026-12-02, revised where marked:
 
 1. **On by default.** Every i.MX 93 CM33 build gets the stage. One manifest field turns
-   it off, for debugging or for firmware that must stay all-secure; the proposed
-   spelling is `[remoteproc.cm33] secure_stage = false`. STM32MP2 and i.MX 95 have no
-   stage: their user code is already non-secure.
-2. **A new crate, `consortium-pmi-trustzone`.** It holds the fixed assembly routine,
-   the op type, the boot-section layout, and later the CMSE pieces. `consortium-pmi`
-   stays a pure trait seam, and `consortium-runtime-mcu` stays portable.
+   it off, for debugging only: `[remoteproc.cm33] secure_stage = false`. With it off,
+   the CM33 runs all-secure, and generated `init()` installs `hal-imx9`'s built-in
+   register backend (today's `ungate` and IOMUXC applier, moved behind the seam, valid
+   only in secure state) instead of the CMSE one. STM32MP2 and i.MX 95 have no stage: their user code is
+   already non-secure.
+2. **One crate, `consortium-pmi-cmse`** _(renamed 2026-12-08)_. It holds the fixed
+   reset routine, the grant-table format, the `stage!` macro, the CMSE entry points,
+   and `Cmse`, the non-secure handle that implements `consortium_hal::claim::ClaimBackend`
+   and `consortium_pmi::ClockProvider`. It is named after how requests travel, as
+   `consortium-pmi-scmi` is. `consortium-pmi` stays a pure trait seam, and
+   `consortium-runtime-mcu` stays portable.
 3. **Suspend is unsupported for now, and documented.** TF-A re-initializes `TRDC_N`
    (OCRAM) and `TRDC_W` (GPIO2–4, AIPS2/3) from its own table when NICMIX or WAKEUPMIX
-   powers back up, which takes those grants back from a running non-secure firmware.
-   The fix is the first CMSE service (below) or TF-A's table, not the first version.
-4. **Breadcrumbs stay when there is a debug ring.** With `[dbg.cm33]`, the stage leaves
-   progress markers and SecureFault state in the ring's header, and the AP decodes them
-   into a sentence. Without a ring, the stage is the bare grants and handover.
-
-Decided with them, as consequences of the prototype rather than open choices:
-
-5. **`consortium-cfg` generates only data.** The routine is fixed and reviewed once; the
-   manifest-specific part is a table of `{ address, clear_mask, set_bits }`
-   read-modify-writes. A wrong table is a host-testable snapshot diff, not new code.
-6. **Pads and clock gates move into the stage.** IOMUXC stays secure-only and CCM
-   becomes **read-only** for user code, so user code can neither re-mux a pad nor gate
-   a clock it was not given, but it can read the clock roots for `frequency()`
-   (roadmap P2.3). The read-only grant is a free `TRDC_A` MBC0 policy set to
-   `NP(R) | NU(R)`; it was confirmed on hardware on 2026-12-03
+   powers back up. That takes those grants back from a running non-secure firmware.
+   The fix is a `regrant()` service ([Later services](#later-services)) or TF-A's
+   table, not the first version.
+4. **Breadcrumbs stay when there is a debug ring.** With `[dbg.cm33]`, the reset stage
+   leaves progress markers and SecureFault state in the ring's header, and the AP decodes
+   them into a sentence. Without a ring, the stage is the bare grants and handover.
+   After the handover the logger runs, so a refused claim is a `defmt` message, not a
+   breadcrumb.
+5. **`consortium-cfg` generates only data.** The routine and the services are fixed
+   code, reviewed once. The manifest-specific part is the grant table. A wrong table
+   is a host-testable snapshot diff, not new code.
+6. **IOMUXC stays secure-only, and CCM is read-only for user code** _(revised
+   2026-12-08)_. User code can neither re-mux a pad nor gate a clock directly, and it
+   reads the clock roots for `frequency()` (roadmap P2.3). The read-only grant is a
+   free `TRDC_A` MBC0 policy set to `NP(R) | NU(R)`, confirmed on hardware on
+   2026-12-03
    ([engineering log, Step 10](../../log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
-   The HAL's i.MX 93 `clock::ungate` calls in driver constructors go away, and the
-   prototype's full CCM grant becomes the read-only one.
+   Pads and clock gates are applied by services that check each request against the
+   grant table, not by reset ops. The HAL's i.MX 93 `clock::ungate` calls and its CM33
+   register pad applier go away.
 7. **The stage owns the boot section.** NXP's kernel boots the CM33 from the ELF section
-   named `.interrupts`. The stage's vector table opens that section at the boot address;
+   named `.interrupts`. The stage's vector table opens that section at the boot address.
    `cortex-m-rt`'s `.vector_table` keeps its name, one TRDC block group higher.
-8. **One crate, one link, one ELF.** The routine is `global_asm!` in the firmware's own
-   link, as in the prototype. No second image, no merge step, and the `defmt` table
-   stays in the same ELF the AP decodes with.
+8. **One crate, one link, one ELF.** The routine and the services are `global_asm!` in
+   the firmware's own link, as in the prototype. There is no second image and no merge
+   step, and the `defmt` table stays in the same ELF the AP decodes with.
+9. **Clocks: enable and disable only** _(2026-12-08)_. No family's controller core
+   changes a clock rate, parent or divider at runtime. On both M33 families the clock
+   tree keeps the rates the board set (Linux's CCM on i.MX 93, OP-TEE's flexgen on
+   STM32MP2):
+   - a `clock = <Hz>` request or a pinned `source` on an M33 peripheral is rejected at
+     build time (`CFG0811`), with a hint to use `expect`. On STM32MP2 that also means
+     no flexgen snippet;
+   - `expect` and `tolerance` are accepted, because they only check;
+   - `ClaimBackend` has no rate operation, and `Cmse`'s `ClockProvider::set_rate`
+     returns `Unsupported`.
+
+   The reasons: both M33s behave the same; neither owns the roots it would change, so a
+   change would race Linux's clock framework or rewrite OP-TEE's configuration; and the services stay
+   plain read-modify-writes with no `BUSY` polling. The words are `enable`/`disable`,
+   as in `ClockProvider` and STM32MP2's `rcc::enable`. On i.MX 93, `enable` opens the
+   peripheral's LPCG ("ungate") and `disable` closes it.
+
+10. **Stable Rust only** _(2026-12-08)_. Rust's `cmse-nonsecure-entry` and
+    `cmse-nonsecure-call` ABIs are not used. The crate does by hand, in assembly,
+    what they would generate ([CMSE on stable Rust](#cmse-on-stable-rust)).
+11. **STM32MP2's M33 is reserved** _(2026-12-08)_. It makes the same claim calls now,
+    through the HAL's built-in register backend, so generated code and user code are
+    the same on both M33s. A secure backend in this crate is reserved for a future M33
+    secure side ([STM32MP2: reserved](#stm32mp2-reserved)).
+12. **The seam is in the HAL** _(2026-12-08)_. `ClaimBackend` lives in `consortium-hal`,
+    and this crate implements it; no chip HAL depends on this crate. A chip HAL calling
+    a PMI crate directly would close the cycle `consortium-core → chip HAL → PMI crate
+→ consortium-core`, and Cargo rejects package cycles even through optional
+    dependencies. Stage C removes the first edge too, by moving the doorbell
+    constructors into the chip HALs
+    ([stage C, STM32MP2, C9.0](../hal/stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals)).
 
 ## What the Stage Does
 
-In order, all from the CM33's boot address (code TCM `0x0FFE0000`, TRDC blocks 0–1,
-which stay secure):
+At reset, in secure state, from the CM33's boot address (code TCM `0x0FFE0000`, TRDC
+blocks 0–1, which stay secure):
 
-1. **Read user code's vector table** (initial stack, reset handler) into registers.
+1. **Revoke first.** Walk the grant table and apply each grant entry's `clear` only. This
+   clears `NSE` for DID 2 on every block the table can grant, including blocks that
+   only services grant. On a cold boot it is a no-op. On a `remoteproc` restart it takes
+   back the previous run's grants, so the next step's secure reads succeed.
+2. **Read user code's vector table** (initial stack, reset handler) into registers.
    After its TCM is granted, secure reads of it are refused.
-2. **Apply the op table:**
-   - pads (IOMUXC) and clock gates (CCM LPCG), while every block is still secure-only;
-   - the read-only policy (a free MBC0 `GLBAC` slot, `NP(R) | NU(R)`), then CCM's
-     block under it with `NSE`;
-   - TRDC grants (`NSE` set for DID 2) for user code's TCM blocks, peripherals and GPIO
-     ports, through TRDC's secure alias (`0x5…`);
-   - the SAU's non-secure regions, then `SAU_CTRL.ENABLE`;
-   - `NSACR` (FPU to non-secure) and `SHCSR.SECUREFAULTENA`.
-3. **Route every interrupt to non-secure** (`NVIC_ITNS`).
-4. **Grant shared memory last.** OCRAM blocks are granted after the last breadcrumb, so
-   the stage can report up to the handover.
-5. **Hand over:** `VTOR_NS`, `AIRCR.BFHFNMINS` (only now: once set, faults go through
-   `VTOR_NS`), `MSP_NS`, then `BXNS` to user code's reset handler.
+3. **Apply the reset part of the table:**
+   - the read-only policy (a free MBC0 `GLBAC` slot, `NP(R) | NU(R)`), then CCM's block
+     under it with `NSE`;
+   - TRDC grants (`NSE` set for DID 2) for user code's TCM blocks, through TRDC's
+     secure alias (`0x5…`);
+   - the SAU's non-secure regions and the non-secure-callable (NSC) region that holds
+     the entry points, then `SAU_CTRL.ENABLE`;
+   - `MSPLIM_S` at the base of the services' secure stack, `NSACR` (FPU to non-secure)
+     and `SHCSR.SECUREFAULTENA`.
+4. **Route every interrupt to non-secure** (`NVIC_ITNS`).
+5. **Grant shared memory last.** OCRAM blocks for the IPC and debug windows are granted
+   after the last breadcrumb, so the stage can report up to the handover.
+6. **Hand over:** `VTOR_NS`, `AIRCR.BFHFNMINS` (only now: once set, faults go through
+   `VTOR_NS`), `MSP_NS`, clear `r0`–`r12` and the flags, then `BXNS` to user code's
+   reset handler.
 
-The rules the prototype paid for, which the generator and `Session` enforce:
+Peripherals are not granted here. The doorbell's MU window, LPIT1 for the time driver,
+and every owned peripheral are claimed after the handover through the services, so a
+refused claim is a `ClaimError` instead of a breadcrumb.
 
-- **TRDC through its secure alias.** Once the SAU is on, `0x4…` accesses are
-  non-secure, and TF-A lets only secure privileged accesses reach TRDC's registers.
-- **OCRAM in `TRDC_N` MBC3 `mem1`.** That memory checks the CM33's accesses; Linux's are
-  checked in `mem0`. Blocks are 16 KiB.
-- **A peripheral's own window.** MU1's CM33 side is side B (AIPS1 block 35); side A
-  (block 34) is Linux's.
-- **The stage touches only what it grants, and nothing whose clock gate is closed.**
-  Either can stall the bus instead of faulting.
-- **Read-only is a policy, not a bit.** The block word selects one of MBC0's eight
-  shared `GLBAC` policies; TF-A uses 0, 6 and 7, so the stage takes a free one and
-  must not change those three.
-- **Three ways a denial shows up:** a precise BusFault for a peripheral, a silently
-  dropped access for OCRAM, and a possible hang from inside the stage. The breadcrumbs
-  exist because two of the three are silent.
-- **Grants outlive the firmware.** `TRDC_A` keeps them until the SoC resets, so an
-  all-secure firmware loaded afterwards cannot start until the board reboots.
+## The Services
+
+The entry points `Cmse` calls after the handover, on behalf of the HAL's claims and
+user code's `ClockProvider`. Each takes
+at most four 32-bit scalars in `r0`–`r3` and returns a status in `r0`:
+
+| Entry point                                  | Arguments                                              | Does                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `__pmi_cmse_version()`                       | none                                                   | returns the service ABI version and a hash of the grant table                            |
+| `__pmi_cmse_clock_enable(key)`               | the instance's LPCG offset (its HAL `ClockKey`)        | if an entry has that key: the first reference opens the LPCG, then grants the TRDC block |
+| `__pmi_cmse_clock_disable(key)`              | the same                                               | the last reference revokes the TRDC block, then closes the LPCG                          |
+| `__pmi_cmse_pad_claim(pad, mux, daisy, ctl)` | pad index; mux word; daisy register and value; pad CTL | writes `SW_MUX_CTL`, `SELECT_INPUT` and `SW_PAD_CTL` if the tuple matches an entry       |
+
+Statuses:
+
+| Status | Meaning                               | Through the seam             |
+| ------ | ------------------------------------- | ---------------------------- |
+| `0`    | ok                                    |                              |
+| `1`    | not granted: no table entry matches   | `ClaimError::NotGranted`     |
+| `2`    | invalid argument                      | `ClaimError::Denied(status)` |
+| `3`    | reference-count overflow or underflow | `ClaimError::Denied(status)` |
+| `4`    | unsupported                           | `ClaimError::Denied(status)` |
+
+A clock claim, made by a driver constructor, returns `ConfigError::NotGranted`. A pad
+claim, made by `assign_pins!` in generated `init()`, panics with the manifest entry, as
+the i.MX 95 `Denied` path does (`peripheral.lpuart5.pin.tx: not granted`).
+
+How they behave:
+
+- **Grant and gate move together.** `enable` opens the gate before it grants the block.
+  `disable` revokes the block before it closes the gate. A stray access to a disabled
+  peripheral is then a precise BusFault, never an access to a closed gate, which can
+  stall the bus.
+- **Two reference counts.** One per gate, because MU1 and MU2 share one. One per TRDC
+  block, because two CM33 peripherals may share a 64 KiB block (two _owners_ may not;
+  see `Session` below). As on STM32MP2, the gate count records whether the gate was
+  open before the first reference and restores that state on the last.
+- **The LPCG write follows Linux's `imx93_clk_gate_do_hardware`:** through `LPM_CUR`
+  when `AUTHEN.CPULPM_EN` is set, otherwise through `DIRECT.ON`. The branch is code in
+  the service, decided at runtime, as in today's `clock::ungate`.
+- **Pads are claim-only.** No service releases or re-muxes a pad. A GPIO-function pad's
+  claim also clears its `PCNS` bit, and the GPIO port is claimed as a peripheral
+  (`clock_enable` on its gate and block).
+- **Requests are checked against the table, never trusted.** A clock key must name an
+  entry, and a pad claim must match one exactly. The non-secure side cannot name an
+  arbitrary register: it passes a key or a value tuple, and the service writes only
+  addresses from the table.
+- **No service touches a rate.** There is no rate, parent or divider service
+  (decision 9).
+- **Reentrancy.** Each service raises `PRIMASK_S` around its read-modify-writes and
+  reference counts, then restores it, so a non-secure interrupt that calls a service
+  cannot interleave with one in progress. The services do not wait on hardware, so the
+  masked window is a few dozen cycles.
+- **Secure state** (reference counts, the secure stack) lives in system TCM block 0,
+  which the stage keeps secure.
+
+## The Non-Secure Side
+
+`consortium_pmi_cmse::Cmse` is a zero-sized handle. Generated `init()` installs it in
+`hal-imx9`'s claim slot, and user code gets it in `Peripherals::PLATFORM`, the field
+i.MX 95 uses for its SCMI provider.
+
+- **`consortium_hal::claim::ClaimBackend`:** `clock_enable(key)`/`clock_disable(key)`
+  call the services with the LPCG offset. The HAL counts references per key, so the
+  services see only the first enable and the last disable. They still count per gate
+  and per block themselves, because they cannot trust their caller.
+- **`PadApplier`** (the seam's supertrait): computes the IOMUXC words from the `PadId`,
+  `Mux` and `PinConfig`s that `assign_pins!` passes, and makes one `pad_claim` call per
+  pad. The slice never crosses into secure state, only the four words it produced.
+- **`consortium_pmi::ClockProvider`**, for runtime use: `enable`/`disable` go through the
+  same counted path as the HAL's claims, `set_rate` returns `Unsupported`, and `rate`
+  reads the HAL's CCM reader. The services never wait, so the futures resolve on their
+  first poll.
+
+Generated `init()` checks `__pmi_cmse_version()` against the table it was generated
+with, then calls `claim::install(Cmse)` before the first driver, the doorbell and the
+time driver. Clock keys are the instances' own `T::LPCG`, so no ids are generated and
+none appear in user code.
+
+## CMSE on Stable Rust
+
+Rust's `extern "cmse-nonsecure-entry"` and `extern "cmse-nonsecure-call"` ABIs were
+nightly-only when last checked, and the repository uses stable Rust. Both are
+**secure-side** ABIs. The non-secure caller needs neither: it declares each entry point
+as an ordinary `extern "C"` function and calls it with `bl`. What the ABIs would
+generate is written by hand in the crate's `global_asm!`.
+
+**`cmse-nonsecure-entry`, for every service:**
+
+1. **Entry in NSC memory.** Each entry point is `SG` followed by `B.W
+__acle_se_<name>`, in a section linked into the NSC SAU region, which is 32-byte
+   aligned. The stubs are written by hand in the one-link model. The `__acle_se_`
+   names match ACLE, so LLD's `--cmse-implib` can generate the stubs if a later phase
+   splits the images.
+2. **Arguments in registers only.** At most four 32-bit scalars in, one `u32` out. The
+   compiler would reject an entry function whose arguments spill to the stack; here
+   the convention does. Because no pointer crosses, no service needs a `TT` check.
+3. **Stack.** SP is banked, so after `SG` the service runs on the secure stack.
+   `MSPLIM_S` makes an overflow a fault instead of a write into TCM.
+4. **Clear on return.** `r1`–`r3` and `r12` are zeroed (`r0` carries the status), and
+   so are the flags (`msr APSR_nzcvq`). `r4`–`r11` are restored to the caller's values.
+   Secure code never uses the FPU, so `CONTROL_S.SFPA` stays clear and there is no FP
+   state to clear.
+5. **Return with `bxns lr`.** `SG` from non-secure state left `lr` bit 0 clear, so this
+   returns to non-secure code.
+
+The exit sequence is written once, in the macro that emits every entry point, so a new
+service cannot forget a register.
+
+**`cmse-nonsecure-call`: not used.** No service calls into non-secure code. If the
+secure side ever needs to signal non-secure code, it pends an interrupt whose
+`NVIC_ITNS` bit routes it to non-secure, rather than calling a function pointer. The one
+transfer into non-secure code is the stage's one-way handover, which clears
+`r0`–`r12` and the flags before `BXNS` because there is nothing to return to.
+
+**Rust services, if assembly is outgrown.** A service body can become a plain
+`extern "C"` Rust function, called from a hand-written `__acle_se_<name>` shim:
+`push {r4, lr}`, `bl` to the Rust function, the clearing of step 4, `pop`, `bxns lr`.
+The ABI's work stays in assembly, so this does not wait for the ABIs to stabilize. It
+does need a secure panic path and a guarantee that the Rust code uses no FPU, so it
+waits for a service that needs it.
+
+## CMSE Checks
+
+**Host (`just test pmi host`):**
+
+- **Entry and exit encoding.** The crate is built for `thumbv8m.main-none-eabihf` into
+  a fixture ELF, read with `object`. Every `__acle_se_*` stub begins with `SG`
+  (`0xE97F_E97F`) followed by a `B.W` to its body. Every `bxns lr` in a body is
+  preceded by the fixed clearing sequence's encoding.
+- **No FPU in secure code.** No VFP or MVE encoding appears in the secure sections of
+  the fixture.
+- **The table logic,** over a fake register file: grant, refuse, both reference counts
+  (including MU1/MU2 sharing a gate and two peripherals sharing a block), the gate and
+  grant order, and the revoke-first walk, cold and warm.
+- **The pad words.** The non-secure applier's encoding of every `PinFor` row matches
+  the entry the generator wrote for the same manifest pad.
+
+**ELF (`csti`, with the three layout checks below):**
+
+- the NSC region is 32-byte aligned, lies in the stage's secure TCM blocks, and holds
+  only the entry-point section; no other section overlaps it, so no stray `SG` bit
+  pattern becomes an entry point;
+- every entry point user code calls resolves into that section;
+- the secure stack is reserved, and the `MSPLIM_S` value in the table is its base.
+
+**Hardware (stage C's `HIL P<n>`, see the [plan](../hal/stage-c-imx93.md#c109-the-board-run)):**
+
+- `__pmi_cmse_version()` answers from non-secure state with the build's table hash;
+- after each entry point returns, an `asm!` probe reads `r1`–`r3` and `r12` as zero;
+- a claim the table lacks returns status 1, not a fault;
+- an access after `clock_disable` is a precise BusFault, caught with `CCR.BFHFNMIGN`
+  under `FAULTMASK`, not a hang;
+- `set_rate` returns `Unsupported`.
+
+## STM32MP2: Reserved
+
+STM32MP2's M33 implements TrustZone too, and resets in secure state at the address
+SYSCFG holds. In the DK's A35-TD configuration that secure side already belongs to the
+boot firmware. The Linux tree reserves `tfm-code@80000000` and `tfm-data@80900000` next
+to `cm33-cube-fw@80100000`, and the `m33` remoteproc node programs only
+`st,syscfg-nsvtor`. So a secure image Consortium does not build hands over to our
+non-secure one. That is an inference from the tree. Stage C's `HIL P1` on the DK reads
+SYSCFG's secure vector register and the code it points to, to confirm it.
+
+Even with a secure side of its own, the M33 is CID2, not the trusted-domain CID, so it
+could not write RIFSC, RISAF, RISAB or RCC's RIF configuration. RIF already gives CID2
+its resources in non-secure state. So today there is nothing for a secure M33 side to
+claim.
+
+What is reserved, so a later secure backend is a table and addresses rather than a new
+protocol:
+
+- **The API.** STM32MP2 code makes the same `claim::enable::<T>()` calls and
+  `assign_pins!` through the same seam. `hal-stm32mp2`'s built-in register backend
+  answers them: the RIFSC CID check, then `rcc::enable`/`disable`, and the register pad
+  applier. Generated `init()` is the same sequence, minus the install, because the
+  register backend is the default. This crate is not linked on STM32MP2 today.
+
+- **The service ABI.** Entry-point names, scalar arguments, statuses, the table format
+  and the CMSE checks are written chip-neutral. The secure backend, behind a reserved
+  `secure` feature that is a `compile_error!` today, would add only a reset stage,
+  service bodies for RCC and GPIO, and a second `ClaimBackend` impl for
+  `claim::install`.
+- **When it would be used:** an M33-TD configuration, or an OP-TEE configuration that
+  loads Consortium's secure M33 image. Its first use would be a resource RIF gives CID2
+  in _secure_ state (a secure-only peripheral the M33 must share with no one), not
+  clocks or pads.
 
 ## Integration into the Build Pipeline
 
 ```text
 Consortium.toml
-  │ Session: owners, pins, regions (+ stage checks)
+  │ Session: owners, pins, regions (+ stage checks, CFG0811)
   ▼
-access-control IR  ── i.MX 93 renderer ──► op table + layout
+access-control IR  ── i.MX 93 renderer ──► grant table + layout
   │                                            │
   ▼                                            ▼
 consortium.gen.rs                          memory.x
-  consortium_pmi_trustzone::stage!{..}       S_CODE region, `.interrupts` section,
-  (op table, breadcrumbs on/off)             user code moved up 8 KiB
+  consortium_pmi_cmse::stage!{..}            S_CODE region (`.interrupts`, NSC,
+  (grant table, breadcrumbs on/off)          secure stack), user code moved up
+  init(): claim::install(Cmse)               │
   │                                            │
   └──────────────► cargo build (one link) ◄────┘
                         │
@@ -124,99 +387,114 @@ the block count and size (`TRDC_A` AIPS1 128 × 64 KiB, code and system TCM 32 �
 `TRDC_N` OCRAM 40 × 16 KiB, CM33 in `mem1`). Each peripheral's block follows from its
 address, which the chip dump already has.
 
-**`Session`.** With the stage on, every resource user code touches (TCM, the manifest's
-peripherals and GPIO ports, the `[[ipc.channel]]` and `[dbg.cm33]` windows) must map to
-a grantable block. A resource whose block another owner uses is an error. One in a
-domain TF-A re-initializes gets a warning that suspend is unsupported (decision 3).
+**`Session`.** With the stage on:
 
-**Lowering and codegen.** The i.MX 93 renderer turns the IR into the op table. The
-generated module invokes the crate's macro, which places the table in `.s2_ops` under the
-symbol the routine reads, and selects the breadcrumb variant when `[dbg.cm33]` exists:
+- every resource user code touches (TCM, the manifest's peripherals and GPIO ports, the
+  `[[ipc.channel]]` and `[dbg.cm33]` windows) must map to a grantable block, and a
+  resource whose block another owner uses is an error;
+- a resource in a domain TF-A re-initializes gets a warning that suspend is unsupported
+  (decision 3);
+- a rate request on a CM33 peripheral is `CFG0811` (decision 9), as on STM32MP2.
+
+**Lowering and codegen.** The i.MX 93 renderer turns the IR into the grant table, in two
+parts:
+
+- **reset entries**, applied by the stage;
+- **claim entries**, which the services may apply: one per owned peripheral's gate and
+  block, and one per owned pad.
+
+The generated module invokes the crate's macro, which places the table in `.s2_ops`
+under the symbol the routine and services read. It selects the breadcrumb variant when
+`[dbg.cm33]` exists:
 
 ```rust
-::consortium_pmi_trustzone::stage! {
+::consortium_pmi_cmse::stage! {
     breadcrumbs: 0x2048_4000,       // `[dbg.cm33]` base; omitted without a ring
-    ops: [
+    reset: [
         // TRDC_A MBC1 mem0 (code TCM), DID 2, blocks 2-7: user code
         [0x5428_2440, 0x8888_8800, 0x8888_8800],
+        // ...
+    ],
+    clocks: [
+        // LPIT1, keyed by its LPCG (CCM offset from the generated LPCG table, the
+        // ClockKey the HAL passes), then AIPS1 block 47's TRDC word, clear mask and NSE bit
+        { lpcg: LPIT1_LPCG, grant: [0x5428_0454, 0xf000_0000, 0x8000_0000] },
+        // ...
+    ],
+    pads: [
+        // peripheral.lpuart5.pin.tx (values illustrative)
+        { pad: 42, mux: 0x0000_0001, daisy: 0x0000_0000, ctl: 0x0000_051e },
         // ...
     ],
 }
 ```
 
+The generator writes `LPIT1_LPCG` as its number. It is named here only because the
+offset comes from the LPCG table, not from this note.
+
 **Memory layout.** `remoteproc.rs` moves the vector and flash windows up by the stage's
-size and adds the `S_CODE` region with its `.interrupts` output section, the lowering
-the prototype wrote by hand in `[remoteproc.cm33]`. User code's RAM starts after system
-TCM block 0, which the stage keeps.
+size. It adds the `S_CODE` region, which holds the `.interrupts` output section, the
+NSC entry-point section and the secure stack. That is the lowering the prototype wrote
+by hand in `[remoteproc.cm33]`. User code's RAM starts after system TCM block 0, which
+the stage keeps.
 
 **`csti` post-processing.** The rename rule is already in place: when the firmware links
 the boot-vector section itself, `.vector_table` keeps its name
-(`consortium-builder` `compile/firmware.rs`). The ELF checks grow by three: `.interrupts`
-starts at the boot address and fits in the stage's blocks, `.vector_table` starts at the
-moved vector origin, and no user-code segment falls in a stage block.
+(`consortium-builder` `compile/firmware.rs`). The ELF checks grow by three layout checks
+and the [CMSE checks](#cmse-checks):
+
+- `.interrupts` starts at the boot address and fits in the stage's blocks;
+- `.vector_table` starts at the moved vector origin;
+- no user-code segment falls in a stage block.
 
 **The AP side.** `consortium-dbg`'s host recognizes a breadcrumb in place of the `CDBG`
 magic and reports it, for example "secure stage stopped after step 3; SecureFault, SFAR
 0x…", instead of "no CDBG header". The HIL harness prints it as it does today.
 
-**Tests.** The op table and `memory.x` are snapshot tests in `consortium-cfg`; the ELF
-checks get fixture ELFs in `consortium-builder`; the HIL run proves the handover with a
-generated `trace!`-level line of `SCB_NS.CPUID` (zero only from non-secure state).
+## Rules the Prototype Paid For
 
-## Expanding to CMSE
+The generator, `Session` and the services enforce these:
 
-None of this needs CMSE: the stage runs once and never returns. CMSE, a non-secure
-callable region with secure gateway veneers, is for when user code needs the secure side
-again at runtime. That may be far off, so this section fixes the direction rather than
-the details.
+- **TRDC through its secure alias.** Once the SAU is on, `0x4…` accesses are
+  non-secure, and TF-A lets only secure privileged accesses reach TRDC's registers.
+- **OCRAM in `TRDC_N` MBC3 `mem1`.** That memory checks the CM33's accesses. Linux's are
+  checked in `mem0`. Blocks are 16 KiB.
+- **A peripheral's own window.** MU1's CM33 side is side B (AIPS1 block 35). Side A
+  (block 34) is Linux's.
+- **Secure code touches only what it grants, and nothing whose clock gate is closed.**
+  Either can stall the bus instead of faulting. Hence the gate-then-grant order of
+  `enable`.
+- **Read-only is a policy, not a bit.** The block word selects one of MBC0's eight
+  shared `GLBAC` policies. TF-A uses 0, 6 and 7, so the stage takes a free one and must
+  not change those three.
+- **Three ways a denial shows up:** a precise BusFault for a peripheral, a silently
+  dropped access for OCRAM, and a possible hang from inside secure code. The
+  breadcrumbs exist because two of the three are silent.
+- **Grants outlive the firmware.** `TRDC_A` keeps them until the SoC resets, which is
+  why the stage revokes first.
 
-**What would justify it, in order:**
+## Later Services
 
-1. **Re-applying grants after suspend.** A secure `regrant()` that replays the op
-   table's `TRDC_N`/`TRDC_W` entries, called by user code on wake. It closes decision
-   3's gap without a custom TF-A, and reuses the stage's own table walker.
-2. **Runtime clock and pad changes.** With CCM and IOMUXC secure-only (decision 6), user
-   code that needs to gate a clock or re-mux a pad at runtime must ask. That is a PMI
-   provider: a `ClockProvider`/`PinctrlProvider` backend that calls veneers, next to
-   `consortium-pmi-scmi`, so drivers and generated code do not change. The secure side
-   checks each request against the manifest's grants.
-3. **Secure-only peripherals,** such as EdgeLock (ELE) services, if a use case appears.
+Each is a new entry point under the same rules, so none changes the ABI:
 
-**How it would grow:**
-
-- **Phase 1: assembly veneers.** The services above are table replays and checked
-  register writes, so they fit in assembly, as the stage does. The crate gains a
-  non-secure-callable region (an SAU region with `NSC` set, 32-byte aligned, in the
-  stage's TCM blocks), one `SG; B.W <service>` veneer per service, and a Rust-side
-  `extern "C"` declaration per veneer for user code. Returning uses `BXNS lr` after
-  clearing the registers that carried secure state.
-- **Phase 2: Rust services.** Once secure-side logic outgrows assembly, the secure side
-  becomes its own Rust program with its own stack, data and panic path. That ends "one
-  crate, one link": `csti` builds a secure image and a non-secure image, links the
-  non-secure one against the secure image's import library (LLVM's linker can emit one
-  for CMSE), and merges the two into one ELF. Rust's CMSE ABIs
-  (`cmse-nonsecure-entry`, `cmse-nonsecure-call`) were nightly-only when last checked;
-  phase 2 waits until they are stable or the repository accepts a nightly secure crate.
-
-**Rules for every service, whichever phase:**
-
-- Arguments are untrusted. Check every pointer from user code with `TT` against its
-  non-secure permissions before using it, and copy rather than alias.
-- A service only grants or changes what the manifest gave this core; the manifest's
-  ownership remains the single source of truth.
-- Secure state never leaks back: clear general and FPU registers before `BXNS`, and keep
-  secure data out of non-secure memory.
+1. **`regrant()` after suspend.** Replays the table's `TRDC_N`/`TRDC_W` entries and the
+   blocks currently claimed. User code calls it on wake. It closes decision 3's gap
+   without a custom TF-A.
+2. **Secure-only peripherals,** such as EdgeLock (ELE) services, if a use case appears.
+3. **Rates,** only if decision 9 is revisited for every family together. It would need
+   `BUSY` polling, which breaks the services' bounded masked window.
 
 ## Not Built
 
-1. `consortium-pmi-trustzone`, with the routine moved out of
-   `examples/melt-pot/imx93/mcu/src/secure.s` and the macro.
-2. TRDC geometry in `consortium-data`, the i.MX 93 renderer, `Session` checks, and the
-   automatic layout shift.
-3. Pads and clock gates in the stage, and removing the HAL's i.MX 93 `ungate` calls.
-4. The three new ELF checks, and fixture tests for the existing rename rule.
+1. `consortium-pmi-cmse`: the routine moved out of
+   `examples/melt-pot/imx93/mcu/src/secure.s`, the services, `stage!`, and `Cmse`.
+2. TRDC geometry in `consortium-data`, the i.MX 93 renderer, `Session` checks
+   (including `CFG0811`), and the automatic layout shift.
+3. The claim seam in `consortium-hal` (stage C, step 9), and `hal-imx9`'s constructors
+   claiming through it; `ungate` and the CM33 register pad applier become the opt-out
+   backend.
+4. The three layout checks, the CMSE checks, and fixture tests for the existing rename
+   rule.
 5. Breadcrumb decoding in `consortium-dbg`'s host.
-6. Suspend support (decision 3), and everything under CMSE.
-7. Surviving a `remoteproc` restart without a SoC reset: the stage must revoke its
-   previous grants before reading user code's vectors. Recorded with the other re-run
-   failures in [Re-runs Without a Cold Reset](../hil/rerun-state.md).
+6. Suspend support (decision 3), and the later services.
+7. The STM32MP2 secure backend (reserved).

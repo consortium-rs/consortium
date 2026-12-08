@@ -22,10 +22,10 @@ fn __consortium_install_channels(
                 16384usize,
             )
         };
-        let doorbell = ::consortium_core::bell::mu::MuDoorbell::<
+        let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             1usize,
-        >::new(__db_mu1_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub);
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.

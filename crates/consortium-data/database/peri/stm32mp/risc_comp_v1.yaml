@@ -4,6 +4,38 @@ block/RISC_Comp:
     - name: CIDCFGR
       byte_offset: 0
       description: RISC CID configuration register for peripheral x
+      fieldset: RISC_PERCIDCFGR
     - name: SEMCR
       byte_offset: 4
       description: RISC Semaphore control register for peripheral x
+      fieldset: RISC_PERSEMCR
+fieldset/RISC_PERCIDCFGR:
+  description: ''
+  fields:
+    - name: CFEN
+      bit_offset: 0
+      bit_size: 1
+      description: '0x00000001'
+    - name: SEMEN
+      bit_offset: 1
+      bit_size: 1
+      description: '0x00000002'
+    - name: SCID
+      bit_offset: 4
+      bit_size: 3
+      description: '0x00000000'
+    - name: SEMWL
+      bit_offset: 16
+      bit_size: 8
+      description: '0x00010000'
+fieldset/RISC_PERSEMCR:
+  description: ''
+  fields:
+    - name: SEMMUTEX
+      bit_offset: 0
+      bit_size: 1
+      description: '0x00000001'
+    - name: SEMCID
+      bit_offset: 4
+      bit_size: 3
+      description: '0x00000000'

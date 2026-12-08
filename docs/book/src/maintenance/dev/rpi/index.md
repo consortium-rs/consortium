@@ -4,7 +4,7 @@
 > [platform management (PMI)](../pmi/index.md): the
 > [access-control IR](../hal/pin-assignment.md#access-control-ir) carries ownership,
 > rendered per family, with the i.MX 93 renderer described in
-> [Secure Stage (i.MX 93)](../pmi/secure-stage.md). This page is kept as the April
+> [Secure Stage and CMSE](../pmi/secure-stage.md). This page is kept as the April
 > design's history.
 
 The Resource Partition Isolation (RPI) subsystem is responsible for managing the isolation of resources in the system. It provides a mechanism for isolating resources such as memory, peripherals, and interrupts, and ensures that only authorized entities can access these resources.

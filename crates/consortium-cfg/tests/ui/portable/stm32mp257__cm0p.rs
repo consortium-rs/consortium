@@ -43,10 +43,10 @@ fn __consortium_install_channels(
                 16384usize,
             )
         };
-        let doorbell = ::consortium_core::bell::ipcc::IpccDoorbell::<
+        let doorbell: ::consortium_core::bell::ipcc::IpccDoorbell<
             ::consortium_ipc::Secondary,
             2usize,
-        >::new(__db_ipcc2);
+        > = ::consortium_hal_stm32mp2::bell::ipcc(__db_ipcc2);
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.

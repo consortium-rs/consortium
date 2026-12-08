@@ -45,7 +45,6 @@ consortium-ipc-transport-memory = { default-features = false, features = [
 ], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.7.0" }
 consortium-core = { features = [
   "defmt",
-  "stm32mp25x",
 ], path = "../../../../crates/consortium-core", version = "0.7.0" }
 consortium-runtime-mcu = { default-features = false, features = [
   "defmt",
@@ -54,6 +53,7 @@ consortium-runtime-mcu = { default-features = false, features = [
 consortium-hal-stm32mp2 = { default-features = false, features = [
   "defmt",
   "rt",
+  "stm32mp25x",
   "time-driver-gp-tim",
 ], path = "../../../../crates/consortium-hal-stm32mp2", version = "0.7.0" }
 consortium-dbg = { default-features = false, features = [

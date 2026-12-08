@@ -54,6 +54,44 @@ CAMEL_TYPEDEF_BLOCKS = {
     "FDCAN_Global": "FDCAN",
 }
 
+# CMSIS describes these RIF arrays as nested typedefs. The scalar register
+# parser does not see them, so supply the offsets and strides from the CM33
+# header. RIMC and RIFSC_ID already use RIFSC-relative register offsets.
+RIF_SUBBLOCKS = {
+    "RISC": [
+        ("PER", "RISC_Comp", 0x100, 128, 8),
+        ("RIMC", "RIMC", 0xC00, None, None),
+        ("ID", "RIFSC_ID", 0xFB0, None, None),
+    ],
+    "RISAF": [
+        ("IAR", "RISAF_Illegal", 0x20, 2, 8),
+        ("REG", "RISAF_Region", 0x40, 15, 0x40),
+    ],
+    "RISAB": [("CID", "RISAB_PageComp", 0x800, 7, 0x20)],
+}
+
+# The field macros for these registers are named after the containing IP,
+# not after the nested CMSIS typedef.
+FIELDSET_ALIASES = {
+    "DMA_Channel": {"CCIDCFGR": "DMA_CCIDCFGR", "CSEMCR": "DMA_CSEMCR"},
+    "RISC_Comp": {"CIDCFGR": "RISC_PERCIDCFGR", "SEMCR": "RISC_PERSEMCR"},
+    "RISAF_Illegal": {"IAESR": "RISAF_IAESR", "IADDR": "RISAF_IADDR"},
+    "RISAF_Region": {
+        "CFGR": "RISAF_REGCFGR",
+        "STARTR": "RISAF_REGSTARTR",
+        "ENDR": "RISAF_REGENDR",
+        "CIDCFGR": "RISAF_REGCIDCFGR",
+        "ACFGR": "RISAF_REGZCFGR",
+        "ASTARTR": "RISAF_REGZSTARTR",
+        "AENDR": "RISAF_REGZENDR",
+        "ANESTR": "RISAF_REGZNESTR",
+        "BCFGR": "RISAF_REGZCFGR",
+        "BSTARTR": "RISAF_REGZSTARTR",
+        "BENDR": "RISAF_REGZENDR",
+        "BNESTR": "RISAF_REGZNESTR",
+    },
+}
+
 
 def normalize_block_name(type_name: str) -> str | None:
     """Map a CMSIS `*TypeDef` struct/cast name to its canonical block name.
@@ -545,9 +583,10 @@ class STM32HeaderParser:
     def link_blocks_to_fieldsets(self):
         """Link block items to their fieldsets."""
         for block_name, block_data in self.blocks.items():
+            aliases = FIELDSET_ALIASES.get(block_name, {})
             for item in block_data["items"]:
                 reg_name = item["name"]
-                fieldset_name = f"{block_name}_{reg_name}"
+                fieldset_name = aliases.get(reg_name, f"{block_name}_{reg_name}")
 
                 if fieldset_name in self.fieldsets:
                     item["fieldset"] = fieldset_name
@@ -563,6 +602,47 @@ class STM32HeaderParser:
                     if fs_name in self.fieldsets:
                         data[f"fieldset/{fs_name}"] = self.fieldsets[fs_name]
             layouts[block_name.lower()] = data
+        for parent, children in RIF_SUBBLOCKS.items():
+            if parent.lower() not in layouts:
+                continue
+            layout = layouts[parent.lower()]
+            items = list(layout[f"block/{parent}"]["items"])
+            if parent == "RISAF":
+                # The scalar parser skips IAR, so it otherwise places the
+                # key registers over the illegal-access records.
+                items = [
+                    {**item, "byte_offset": 0x30} if item["name"] == "KEYR" else item
+                    for item in items
+                ]
+            for name, child, offset, count, stride in children:
+                child_layout = layouts.get(child.lower())
+                if child_layout is None:
+                    # The CM0+ header omits some subblocks it cannot access.
+                    continue
+                item = {"name": name, "byte_offset": offset, "block": child}
+                if count is not None:
+                    item["array"] = {"len": count, "stride": stride}
+                items.append(item)
+                if count is None:
+                    # The standalone CMSIS layouts use RIFSC-relative offsets.
+                    # Rebase only the embedded copy to the subblock's start.
+                    child_key = f"block/{child}"
+                    child_block = child_layout[child_key]
+                    child_layout = {
+                        **child_layout,
+                        child_key: {
+                            **child_block,
+                            "items": [
+                                {**reg, "byte_offset": reg["byte_offset"] - offset}
+                                for reg in child_block["items"]
+                            ],
+                        },
+                    }
+                layout.update(child_layout)
+            layout[f"block/{parent}"] = {
+                "description": layout[f"block/{parent}"]["description"],
+                "items": sorted(items, key=lambda item: item["byte_offset"]),
+            }
         return layouts
 
     def emit_chip(self):

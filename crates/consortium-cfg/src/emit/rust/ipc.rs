@@ -211,7 +211,7 @@ pub struct Transceiver {
     /// fact read from the chip database. They coincide on i.MX 93 and i.MX 95
     /// (A-core on MUA, M-core on MUB) for the documented `primary = "linux"`,
     /// but a manifest that swaps the roles keeps the windows, so conflating the
-    /// two fails `MuDoorbell::new`'s `Instance<Side = S>` bound.
+    /// two fails the HAL's MU constructor's `MuWindow<Side = S>` bound.
     pub doorbell_window: (DoorbellRingerSide, DoorbellRingerSide),
 }
 
@@ -417,7 +417,7 @@ pub struct DoorbellSite<'a> {
     pub ident: &'a Ident,
     /// Where the doorbell handle comes from on this core.
     pub source: &'a DoorbellSource,
-    /// Chip HAL crate path, for the `steal` fallback on a shared block.
+    /// Chip HAL crate path, for firmware constructors and singleton access.
     pub hal_crate: &'a str,
 }
 
@@ -482,7 +482,7 @@ impl DoorbellMeta {
     }
 
     /// The doorbell type in expression/path position (turbofish form), for
-    /// `<doorbell>::new(...)` construction.
+    /// `<doorbell>::new_mapped(...)` construction.
     pub fn as_path(&self, side: DoorbellRingerSide) -> TokenStream {
         let id = self.id.unwrap_or(1) as usize;
         let (module, type_ident, side_ident) = self.idents(side);
@@ -531,7 +531,6 @@ impl DoorbellMeta {
             hal_crate,
         } = site;
         let (side, core) = (*side, *core);
-        let doorbell = self.as_path(side);
 
         // On the AP the UIO IRQ fanout runs a per-doorbell service on every M→A
         // interrupt. Every Type-A bell binds its own IRQ entry point — cloned so
@@ -551,24 +550,34 @@ impl DoorbellMeta {
         // has no peripheral singleton; controller cores own the real peripheral,
         // so they hand the doorbell its singleton and never name an address.
         let construct = match source {
-            DoorbellSource::Uio => quote::quote! {
-                /// SAFETY: the base is the UIO-mapped doorbell register window,
-                /// resolved from the validated Consortium hardware database.
-                let #doorbell_ident = unsafe { #doorbell::new_mapped(#doorbell_base) };
-            },
-            DoorbellSource::Owned(param) => quote::quote! {
-                let #doorbell_ident = #doorbell::new(#param);
-            },
-            DoorbellSource::Shared(singleton) => {
+            DoorbellSource::Uio => {
+                let doorbell = self.as_path(side);
+                quote::quote! {
+                    /// SAFETY: the base is the UIO-mapped doorbell register window,
+                    /// resolved from the validated Consortium hardware database.
+                    let #doorbell_ident = unsafe { #doorbell::new_mapped(#doorbell_base) };
+                }
+            }
+            DoorbellSource::Owned(singleton) | DoorbellSource::Shared(singleton) => {
                 let hal: syn::Path =
                     syn::parse_str(hal_crate).expect("hal_crate must be a valid path");
+                let constructor = format_ident!("{}", self.r#type.to_string().to_lowercase());
+                let doorbell = self.as_type(side);
+                let (safety, singleton) = if matches!(source, DoorbellSource::Shared(_)) {
+                    (
+                        Some(quote::quote! {
+                            /// SAFETY: another transceiver on this core already owns this
+                            /// doorbell block; the two address disjoint channels of it, as
+                            /// the manifest's duplicate-channel validation guarantees.
+                        }),
+                        quote::quote! { unsafe { #hal::peripherals::#singleton::steal() } },
+                    )
+                } else {
+                    (None, quote::quote! { #singleton })
+                };
                 quote::quote! {
-                    /// SAFETY: another transceiver on this core already owns this
-                    /// doorbell block; the two address disjoint channels of it, as
-                    /// the manifest's duplicate-channel validation guarantees.
-                    let #doorbell_ident = #doorbell::new(unsafe {
-                        #hal::peripherals::#singleton::steal()
-                    });
+                    #safety
+                    let #doorbell_ident: #doorbell = #hal::bell::#constructor(#singleton);
                 }
             }
         };

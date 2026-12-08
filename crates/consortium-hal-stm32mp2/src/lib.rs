@@ -278,6 +278,8 @@ macro_rules! bind_interrupts {
 
 pub mod adc;
 
+pub mod bell;
+
 pub mod can;
 
 pub mod dma;
@@ -292,6 +294,8 @@ pub mod i3c;
 pub mod lptim;
 
 pub mod rcc;
+
+pub mod rif;
 
 pub mod spi;
 

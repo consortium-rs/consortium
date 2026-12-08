@@ -148,6 +148,11 @@ forward to `bell::service_interrupt::<H>()` with the block's register model,
 which `consortium-cfg` generates; on Linux, bind `BellA::service_interrupt` with
 `UioDevice::bind_service`.
 
+Firmware selects the chip on its HAL and constructs doorbells from peripheral
+singletons through `consortium_hal_imx9::bell::mu` or
+`consortium_hal_stm32mp2::bell::{ipcc, hsem}`. Linux selects the chip on core
+and passes the UIO mapping to `BellA::new_mapped`.
+
 ## Features
 
 | Feature                                    | Effect                                                                                           |

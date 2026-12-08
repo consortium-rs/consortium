@@ -2391,6 +2391,94 @@ mod rcc_bindings {
     impl_gate!(WWDG1, Gate::new(89, 0x08a4, 1, Some(2), Some(0)));
 }
 
+#[cfg(all(target_arch = "arm", target_os = "none"))]
+pub(crate) const RIFSC_BASE: usize = 0x4208_0000;
+
+mod rif_bindings {
+    use super::peripherals::*;
+
+    crate::rif::impl_peripheral!(ADC1, 58);
+    crate::rif::impl_peripheral!(ADC2, 59);
+    crate::rif::impl_peripheral!(CRC, 109);
+    crate::rif::impl_peripheral!(CRYP1, 98);
+    crate::rif::impl_peripheral!(CRYP2, 99);
+    crate::rif::impl_peripheral!(CSI, 86);
+    crate::rif::impl_peripheral!(DCMIPP, 87);
+    crate::rif::impl_peripheral!(DDRPERFM, 67);
+    crate::rif::impl_peripheral!(DTS, 107);
+    crate::rif::impl_peripheral!(ETH1, 60);
+    crate::rif::impl_peripheral!(ETH2, 61);
+    crate::rif::impl_peripheral!(FDCAN1, 56);
+    crate::rif::impl_peripheral!(FDCAN2, 56);
+    crate::rif::impl_peripheral!(HASH1, 96);
+    crate::rif::impl_peripheral!(HASH2, 97);
+    crate::rif::impl_peripheral!(HDP, 57);
+    crate::rif::impl_peripheral!(I2C1, 41);
+    crate::rif::impl_peripheral!(I2C2, 42);
+    crate::rif::impl_peripheral!(I2C3, 43);
+    crate::rif::impl_peripheral!(I3C1, 114);
+    crate::rif::impl_peripheral!(I3C2, 115);
+    crate::rif::impl_peripheral!(I3C3, 116);
+    crate::rif::impl_peripheral!(IAC, 127);
+    crate::rif::impl_peripheral!(IWDG1, 100);
+    crate::rif::impl_peripheral!(IWDG2, 101);
+    crate::rif::impl_peripheral!(IWDG3, 102);
+    crate::rif::impl_peripheral!(IWDG4, 103);
+    crate::rif::impl_peripheral!(LPTIM1, 17);
+    crate::rif::impl_peripheral!(LPTIM2, 18);
+    crate::rif::impl_peripheral!(LPTIM3, 19);
+    crate::rif::impl_peripheral!(LPTIM4, 20);
+    crate::rif::impl_peripheral!(LPTIM5, 21);
+    crate::rif::impl_peripheral!(LPUART1, 40);
+    crate::rif::impl_peripheral!(MDF1, 54);
+    crate::rif::impl_peripheral!(OCTOSPI1, 74);
+    crate::rif::impl_peripheral!(OTFDEC1, 125);
+    crate::rif::impl_peripheral!(PKA, 94);
+    crate::rif::impl_peripheral!(RNG1, 92);
+    crate::rif::impl_peripheral!(RNG2, 93);
+    crate::rif::impl_peripheral!(SAES, 95);
+    crate::rif::impl_peripheral!(SAI1, 49);
+    crate::rif::impl_peripheral!(SAI2, 50);
+    crate::rif::impl_peripheral!(SAI3, 51);
+    crate::rif::impl_peripheral!(SAI4, 52);
+    crate::rif::impl_peripheral!(SDMMC1, 76);
+    crate::rif::impl_peripheral!(SDMMC2, 77);
+    crate::rif::impl_peripheral!(SDMMC3, 78);
+    crate::rif::impl_peripheral!(SERC, 110);
+    crate::rif::impl_peripheral!(SPDIFRX, 30);
+    crate::rif::impl_peripheral!(SPI1, 22);
+    crate::rif::impl_peripheral!(SPI2, 23);
+    crate::rif::impl_peripheral!(SPI3, 24);
+    crate::rif::impl_peripheral!(SPI4, 25);
+    crate::rif::impl_peripheral!(SPI5, 26);
+    crate::rif::impl_peripheral!(SPI6, 27);
+    crate::rif::impl_peripheral!(TIM1, 0);
+    crate::rif::impl_peripheral!(TIM10, 8);
+    crate::rif::impl_peripheral!(TIM11, 9);
+    crate::rif::impl_peripheral!(TIM12, 10);
+    crate::rif::impl_peripheral!(TIM13, 11);
+    crate::rif::impl_peripheral!(TIM14, 12);
+    crate::rif::impl_peripheral!(TIM15, 13);
+    crate::rif::impl_peripheral!(TIM16, 14);
+    crate::rif::impl_peripheral!(TIM17, 15);
+    crate::rif::impl_peripheral!(TIM2, 1);
+    crate::rif::impl_peripheral!(TIM3, 2);
+    crate::rif::impl_peripheral!(TIM4, 3);
+    crate::rif::impl_peripheral!(TIM5, 4);
+    crate::rif::impl_peripheral!(TIM6, 5);
+    crate::rif::impl_peripheral!(TIM7, 6);
+    crate::rif::impl_peripheral!(TIM8, 7);
+    crate::rif::impl_peripheral!(UART4, 34);
+    crate::rif::impl_peripheral!(UART5, 35);
+    crate::rif::impl_peripheral!(UART7, 37);
+    crate::rif::impl_peripheral!(USART1, 31);
+    crate::rif::impl_peripheral!(USART2, 32);
+    crate::rif::impl_peripheral!(USART3, 33);
+    crate::rif::impl_peripheral!(USART6, 36);
+    crate::rif::impl_peripheral!(VREFBUF, 106);
+    crate::rif::impl_peripheral!(WWDG1, 104);
+}
+
 mod dma_requests {
     crate::dma::dma_trait_impl!(uart::RxDma, USART1, Hpdma, 9);
     crate::dma::dma_trait_impl!(uart::TxDma, USART1, Hpdma, 10);

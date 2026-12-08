@@ -45,7 +45,6 @@ consortium-ipc-transport-memory = { default-features = false, features = [
 ], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.7.0" }
 consortium-core = { features = [
   "defmt",
-  "mimx93",
 ], path = "../../../../crates/consortium-core", version = "0.7.0" }
 consortium-runtime-mcu = { default-features = false, features = [
   "defmt",

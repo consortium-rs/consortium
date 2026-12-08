@@ -206,7 +206,7 @@ fn carries_mtu_and_codec_through() {
 /// On i.MX 93 Linux drives MU side A and the CM33 side B. The CM33's chip
 /// map exposes both `MU1_MUA` and `MU1_MUB`, so the window must come from the
 /// database rather than from whichever singleton the dump lists first:
-/// getting this wrong emits `MuDoorbell::<Primary, _>::new(p.MU1_MUA)` and
+/// choosing `MU1_MUA` would make the HAL constructor use the MUA window and
 /// leaves both cores on the same half of the block.
 #[test]
 fn imx93_doorbell_puts_the_cm33_on_mub() {

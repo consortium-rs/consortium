@@ -396,10 +396,10 @@ fn _generated() {
                     16384usize,
                 )
             };
-            let doorbell = ::consortium_core::bell::mu::MuDoorbell::<
+            let doorbell: ::consortium_core::bell::mu::MuDoorbell<
                 ::consortium_ipc::Secondary,
                 8usize,
-            >::new(__db_mu8_mub);
+            > = ::consortium_hal_imx9::bell::mu(__db_mu8_mub);
             // SAFETY: doorbell channel is verified to be valid in the config.
             let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(5u8) };
             // SAFETY: doorbell channel is verified to be valid in the config.
@@ -436,10 +436,10 @@ fn _generated() {
                     16384usize,
                 )
             };
-            let doorbell = ::consortium_core::bell::mu::MuDoorbell::<
+            let doorbell: ::consortium_core::bell::mu::MuDoorbell<
                 ::consortium_ipc::Secondary,
                 7usize,
-            >::new(__db_mu7_mub);
+            > = ::consortium_hal_imx9::bell::mu(__db_mu7_mub);
             // SAFETY: doorbell channel is verified to be valid in the config.
             let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
             // SAFETY: doorbell channel is verified to be valid in the config.

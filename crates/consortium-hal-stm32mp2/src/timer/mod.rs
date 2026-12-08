@@ -14,7 +14,7 @@
 //! channel must implement this module's request traits for the timer:
 //!
 //! ```ignore
-//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0, Irqs);
+//! let mut dma = DmaChannel::new(p.HPDMA1_Channel0, Irqs)?;
 //! pwm.write_dma(Ch1, &mut dma, &values).await?;
 //! ```
 
@@ -147,7 +147,10 @@ pub(crate) trait SealedInstance {
 /// address and counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
 pub trait Instance:
-    SealedInstance + crate::rcc::Clocked + consortium_hal::Instance<Hw = HwConfig>
+    SealedInstance
+    + crate::rcc::Clocked
+    + crate::rif::Peripheral
+    + consortium_hal::Instance<Hw = HwConfig>
 {
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
@@ -223,14 +226,17 @@ impl<'d, T: Instance> Timer<'d, T> {
     /// The counter width comes from the chip database, so 32-bit timers such as
     /// TIM2 and TIM5 are recognized without the caller declaring it. The
     /// platform must leave the instance's RCC kernel clock enabled.
-    pub fn new(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Result<Self, crate::rif::NotOwned>
     where
         T: 'd,
     {
+        crate::rif::require_peripheral::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, T::frequency()) }
+        Ok(unsafe { Self::new_raw(peri, T::frequency()) })
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.

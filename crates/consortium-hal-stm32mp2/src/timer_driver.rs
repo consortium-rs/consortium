@@ -271,7 +271,16 @@ impl Driver for GpTimerTimeDriver {
 /// multiple of `embassy_time_driver::TICK_HZ` with a divider that fits the
 /// 16-bit prescaler, or initialization panics. The caller must also route and
 /// enable the instance's interrupt to [`on_timer_interrupt`].
-pub fn init_timer<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) {
+pub fn init_timer<T: Instance>(
+    peri: Peri<'static, T>,
+    clock_hz: u32,
+) -> Result<(), crate::rif::NotOwned> {
+    crate::rif::require_peripheral::<T>()?;
+    init_owned_timer(peri, clock_hz);
+    Ok(())
+}
+
+fn init_owned_timer<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) {
     consortium_log::trace!("init_timer, clock hz={}", clock_hz);
     // Owning the singleton for the program's lifetime is what makes the
     // driver's exclusive register access safe; it is consumed here.
@@ -310,7 +319,9 @@ pub(crate) trait SealedInstance {
 /// capture/compare channels on one vector; sealed so the base address and
 /// counter width stay single-sourced from the chip database.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + crate::rcc::Clocked + PeripheralType {
+pub trait Instance:
+    SealedInstance + crate::rcc::Clocked + crate::rif::Peripheral + PeripheralType
+{
     /// Every interrupt line this instance raises toward this core.
     const LINES: Lines;
     /// Counter width in bits: 32 for TIM2/TIM5, 16 otherwise.
@@ -370,9 +381,10 @@ pub fn on_timer_interrupt() {
 /// # Panics
 ///
 /// Panics if TIM2 has no NVIC line on this core.
-pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) {
+pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) -> Result<(), crate::rif::NotOwned> {
     const RCC_BASE_NS: *mut () = 0x4420_0000 as *mut ();
     const TIM2_CLOCK_HZ: u32 = 64_000_000;
+    crate::rif::require_peripheral::<crate::peripherals::TIM2>()?;
     let irq = <crate::peripherals::TIM2 as Instance>::LINES
         .irq
         .and_then(|line| line.nvic())
@@ -388,13 +400,14 @@ pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) {
         w.set_TIM2LPEN(true);
     });
 
-    init_timer(tim2, TIM2_CLOCK_HZ);
+    init_owned_timer(tim2, TIM2_CLOCK_HZ);
 
     // SAFETY: `irq` is TIM2's vector from the chip database; the handler
     // forwarding to the time driver is installed by the generated code.
     unsafe { crate::hal::nvic::set_priority(irq, 0x80) };
     // SAFETY: see above; enabling the same reserved TIM2 vector.
     unsafe { crate::hal::nvic::enable(irq) };
+    Ok(())
 }
 
 #[cfg(test)]

@@ -14,17 +14,19 @@ those resources (P6.4).
 When this step is done:
 
 - generated `init()` builds the SCMI agent from the chip database's `platform.scmi`
-  record, installs it as the pad applier, and issues the manifest's clock and pin
-  requests before any driver is built;
-- each owned peripheral's clock is on (`CLOCK_CONFIG_SET`), at its requested rate if any
-  (`CLOCK_RATE_SET`), and its rate is read back into the snapshot (`CLOCK_RATE_GET`) that
-  `T::frequency()` returns. The runtime check compares the two;
+  record and installs `consortium-pmi-scmi`'s claim backend in the HAL's claim seam
+  (C9.3), before any driver is built;
+- each owned peripheral's clock is set to its requested rate if any (`CLOCK_PARENT_SET`,
+  `CLOCK_RATE_SET`, from `init()`), and turned on (`CLOCK_CONFIG_SET`) by its claim. Its
+  rate is read back into the snapshot (`CLOCK_RATE_GET`) that `T::frequency()` returns,
+  and the runtime check compares the two;
 - `assign_pins!` is the same call as on STM32MP2, applied through
   `PINCTRL_SETTINGS_CONFIGURE`, split to the 104-byte window;
 - the LPIT1 time driver takes `busaon`'s rate from `CLOCK_RATE_GET`, not `LPIT1_RATE`;
 - `csti build` stages `dist/platform/imx95-sm.cfg.snippet` and a report: the `imx-sm`
   lines that give the M7's logical machine its resources;
-- after `init()`, the agent is handed to user code as a `consortium-pmi` provider.
+- after `init()`, the agent is handed to user code as a `consortium-pmi` provider. It
+  shares the client with the claim backend.
 
 ## Where things stand
 
@@ -42,7 +44,9 @@ Checked against `9d5bdd9`:
 - **Clock data.** Chip-dump peripherals carry `clock.scmi` System Manager root ids. The
   clock IR names i.MX 95/952 nodes by lowercase root (`lpuart3`, `busaon` = 43). All
   rates are `Stated` or `Unknown`.
-- **HAL.** `hal-imx9::clock` is inert on i.MX 95. Drivers take `clock_hz`.
+- **HAL.** `hal-imx9::clock` is inert on i.MX 95. Drivers take `clock_hz`. After step 9,
+  `MuDoorbell` is built by `hal-imx9::bell::mu` (C9.0), and constructors claim through
+  `consortium-hal::claim` (C9.3), which has no default backend on i.MX.
   `LPIT1_RATE` = 400/3 MHz was measured on the FRDM, and is assumed, not measured, on
   i.MX 952.
 - **The board's rights.** The FRDM boots `mx95frdmrpmsg.cfg`. Its `LM1` (`M7`) owns
@@ -80,7 +84,16 @@ Checked against `9d5bdd9`:
 3. **When the System Manager refuses.** Generated `init()` is infallible today. Proposal,
    from the pin-assignment note: panic with the SCMI status and the manifest entry
    (`peripheral.lpi2c1.clock: Denied`). A refusal is a configuration error, because the
-   board's System Manager does not grant what the manifest assigns.
+   board's System Manager does not grant what the manifest assigns. This covers what
+   `init()` itself issues: rate requests and pins. Clocks are claimed by driver
+   constructors (STM32MP2 decision 5), which return `ConfigError::NotGranted` carrying
+   `ClaimError::Denied(status)` instead.
+4. **One SCMI channel, two users** _(proposed 2026-12-08)_. The claim backend and user
+   code's `PLATFORM` provider both need the client. Proposal: the client goes into a
+   `consortium-pmi-scmi::SharedClient`, a critical-section mutex. The claim backend
+   (`ScmiClaims`) and the `PLATFORM` provider are handles to it. A request made while
+   the other user holds the channel is `ChannelBusy` (`ClaimError::Busy` through the
+   seam), never a corrupted exchange.
 
 ## Steps
 
@@ -100,7 +113,9 @@ the IR and can land in parallel.
 ### C11.1: the agent in `init()`
 
 - `emit/rust` gains a `scmi` component for cores with a `ScmiAgent` function. It builds
-  a `MuDoorbell` on the MU5 window-A singleton (`p.MU5_MUA`), an `UncachedRegion` over the
+  a `MuDoorbell` on the MU5 window-A singleton with `hal_imx9::bell::mu(p.MU5_MUA)`.
+  MU5 is `Owner::Platform(ScmiAgent)` and needs no claim: SCMI cannot claim its own
+  channel. It then builds an `UncachedRegion` over the
   record's channel-0 buffer at its peripheral alias, `Smt::with_check(region,
 SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window comes from
   the record and `peripheral.aliases`, as doorbell windows already do.
@@ -109,16 +124,18 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
 - Before the first request, one BASE `PROTOCOL_VERSION` call. If it fails, `init()`
   panics with "System Manager did not answer on MU5", which is the most likely board
   misconfiguration.
-- After the clock and pin calls, `Channels`/`Peripherals` gain a `PLATFORM` field: the
-  client, typed as the PMI providers, for runtime use with doorbell completion.
+- The client goes into a `SharedClient` (decision 4). `ScmiClaims` is installed with
+  `claim::install` before the doorbell for IPC, the time driver and any driver is built.
+  After the rate and pin calls, `Peripherals` gains a `PLATFORM` field: a second handle
+  to the shared client, typed as the PMI providers, for runtime use with doorbell
+  completion.
 
 ### C11.2: pins over SCMI
 
-- A `PadApplier` impl over the client in `consortium-pmi-scmi`, installed by generated
-  `init()` before `assign_pins!` through the existing `hal-imx9::pinctrl::install_applier`,
-  and recovered with `take_applier` once pins are applied, as the pin-assignment note
-  requires. Stage A already returns `PadError::NoApplier` when none is installed; the
-  new work is the SCMI impl and the generated install/take pair.
+- `ScmiClaims`' `PadApplier` impl (the supertrait of `ClaimBackend`), in
+  `consortium-pmi-scmi`. `assign_pins!` uses the installed backend, so generated
+  `init()` emits it exactly as on STM32MP2. The backend stays installed after `init()`.
+  `PadError::NoApplier` becomes `ClaimError::NoBackend` through the seam.
 - `PinFor`'s i.MX rows carry the mux offset, the daisy register and value, and pad
   config. They become `PINCTRL_SETTINGS_CONFIGURE` with pin id = mux offset / 4 and NXP's
   OEM types MUX, DAISY_ID, DAISY_CFG and CONFIG. Confirm the numbering (192–195 per
@@ -129,10 +146,16 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
 
 ### C11.3: clocks over SCMI
 
-- For each owned peripheral: `CLOCK_CONFIG_SET` enable on its `clock.scmi` id. For a
-  request: `CLOCK_PARENT_SET` when `source` is pinned, then `CLOCK_RATE_SET`. The order
-  is parent, rate, enable, as the pipeline note's table says. Shared roots are enabled
-  once.
+- `ScmiClaims::clock_enable(key)`/`clock_disable(key)` send `CLOCK_CONFIG_SET` with
+  `key` = the instance's System Manager clock id. `gen_peripherals.py` generates that id
+  as each i.MX 95/952 instance's `Claimable::CLOCK`, from the chip dump's `clock.scmi`.
+  The seam's per-key counts enable a shared root once and disable it on its last
+  release. Calls are blocking, with `Completion::Poll` and a deadline (decision 2). A
+  timeout is `ClaimError::TimedOut`.
+- For a request, generated `init()` sends `CLOCK_PARENT_SET` when `source` is pinned,
+  then `CLOCK_RATE_SET`, before any claim. The order stays parent, rate, enable, as the
+  pipeline note's table says. i.MX 95/952 is the one family that accepts rate requests,
+  because the System Manager owns and arbitrates the clock.
 - Every owned node's rate is read with `CLOCK_RATE_GET` into the snapshot, and the
   runtime check compares it with each request and `expect`. On this family the read is
   the check, so `Unknown` rates become known at boot. `clock_check = Off` skips only the
@@ -190,9 +213,11 @@ now does what `mcu-scmi` did by hand. It prints `HIL P<n>`, and `run.sh` grades 
   `Irqs`. The line is masked before construction, enabled by it, and masked again on
   drop. A reborrow round trip with `SetConfig` to a second baud rate. Expect
   `done pass=true`.
-- **`HIL P5` refusal (separate build).** A manifest that also claims LPI2C1's clock
-  must stop in `init()` with `peripheral.lpi2c1.clock: Denied` on the ring, and the host
-  subset test must have warned at build time.
+- **`HIL P5` refusal (separate build).** A manifest that also claims LPI2C1 must be
+  refused: building the LPI2C1 driver returns `ConfigError::NotGranted` with `Denied`,
+  which the firmware logs. If the manifest also assigns LPI2C1's pads, `init()` stops
+  first with `peripheral.lpi2c1.pin.<signal>: Denied`. The host subset test must have
+  warned at build time.
 
 Done when P1–P4 pass in `dist-platform`, P5 stops as described, and the run is logged.
 `mcu-scmi` stays as the `HIL S1`/`S2` fixture until the post-stage-C examples

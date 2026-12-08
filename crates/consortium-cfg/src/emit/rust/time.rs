@@ -76,8 +76,10 @@ pub fn time_driver_codegen(
     // `bringup` consumes the timer's peripheral singleton, so the reservation
     // is enforced by the type system: nothing else can build a driver over it.
     let timer = quote::format_ident!("{timer}");
+    let require_owner = (hal_crate == "::consortium_hal_stm32mp2")
+        .then(|| quote! { .expect("time driver timer is not owned by this core") });
     let bringup = quote! {
-        #hal::timer_driver::bringup(__p.#timer);
+        #hal::timer_driver::bringup(__p.#timer)#require_owner;
         ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
     };
 

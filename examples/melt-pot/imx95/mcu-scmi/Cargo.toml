@@ -38,7 +38,6 @@ consortium-codec = { default-features = false, features = [
 ], path = "../../../../crates/consortium-codec", version = "0.7.0" }
 consortium-core = { features = [
   "defmt",
-  "mimx95",
 ], path = "../../../../crates/consortium-core", version = "0.7.0" }
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",

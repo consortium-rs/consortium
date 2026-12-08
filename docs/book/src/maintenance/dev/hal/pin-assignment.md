@@ -538,13 +538,12 @@ pub fn assign<T, S, P: PinFor<T, S>>(
 | i.MX 93 (CM33 secure, today) | Built in: writes `SW_MUX_CTL_PAD_*`, `SELECT_INPUT` and `SW_PAD_CTL_PAD_*`, and clears a GPIO pin's `PCNS`. Under P6.3 the generated secure stage runs it instead |
 | i.MX 95/952                  | Installed by generated `init()`: the SCMI agent, sending `PINCTRL_SETTINGS_CONFIGURE`                                                                             |
 
-On i.MX 95/952 the HAL cannot own the SCMI agent: the agent rings the MU doorbell in
-`consortium-core`, whose chip features depend on `consortium-hal-imx9`, so the HAL
-calling `consortium-pmi-scmi` would be a dependency cycle. Generated `init()` builds the
-agent from the chip-database record (the System Manager's MU lines and SMT window,
-roadmap P6.1), installs it, and only then emits `assign_pins!`. The applier uses
-`Client::blocking_call`, since generated MCU `init()` is synchronous. The same installed
-agent later serves P2.2's clock requests.
+On i.MX 95/952 the planned generated `init()` builds the SCMI agent from the
+chip-database record (the System Manager's MU lines and SMT window, roadmap P6.1).
+It constructs MU5 through `consortium_hal_imx9::bell::mu` and installs the agent
+before `assign_pins!`. The applier uses `Client::blocking_call` during synchronous
+MCU initialization. The same installed agent later serves P2.2's clock requests.
+See the [i.MX 95/952 plan](stage-c-imx95.md).
 
 - **Every `assign` returns a `Result`.** The register appliers never fail; the SCMI one
   can be denied or time out. Generated `init()` stays infallible and panics with the

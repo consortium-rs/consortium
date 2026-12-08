@@ -266,14 +266,14 @@ impl<H: BellHw> core::fmt::Debug for BellA<H> {
 impl<H: BellHw> BellA<H> {
     /// Create a doorbell over the register window at `base`.
     ///
-    /// This is the Linux/UIO constructor: a mapped window has no peripheral
-    /// singleton, so the caller carries the obligation instead. Firmware uses the
-    /// block's singleton constructor (such as [`ipcc::IpccDoorbell::new`]).
+    /// Linux callers supply a UIO mapping. On firmware the chip HAL's singleton
+    /// constructor supplies the physical base after any required clock setup.
     ///
     /// # Safety
     ///
-    /// `base` must be the `mmap`'d virtual base of this instance's window. Passing a
-    /// raw physical address on Linux is undefined behaviour.
+    /// `base` must address this instance's accessible register window for the
+    /// lifetime of the handle and its clones. Use the `mmap`'d virtual base on
+    /// Linux and the physical base on firmware. Each line must have one owner.
     pub unsafe fn new_mapped(base: usize) -> Self {
         trace!("BellA::new_mapped(base = {:#x})", base);
         Self {

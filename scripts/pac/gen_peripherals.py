@@ -34,10 +34,8 @@ re-exports `peripherals` and `Peripherals` from it, so the singletons land at
 
 Every driver module is always compiled, as in Embassy, so the bindings are not
 feature-gated; only a time driver's binding is, because the time driver it binds
-into is an opt-in global. Doorbell peripherals (MU,
-HSEM, IPCC) are deliberately absent: their drivers live in `consortium-core`'s
-`bell` module, which depends on the HAL, so it binds the singletons itself
-rather than inverting the dependency.
+into is an opt-in global. The chip HAL's `bell` module supplies the singleton
+bindings for the register models in `consortium-core`.
 
 Run from the repository root:
 
@@ -56,6 +54,7 @@ from gen_interrupts import usable_irqs
 ROOT = Path(__file__).resolve().parents[2]
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
 SIGNAL_DIR = ROOT / "crates" / "consortium-data" / "database" / "signal"
+ST_RESOURCES = ROOT / "submodules/STM32CubeMP2/Utilities/ResourcesManager"
 
 
 @dataclass(frozen=True)
@@ -725,6 +724,36 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
     return out
 
 
+def rif_lines(peripherals: list[dict], family: str) -> list[str]:
+    """Bind the singleton names to the vendor's RIFSC peripheral indices."""
+    die = "stm32mp21" if family == "stm32mp21" else "stm32mp25"
+    header = (ST_RESOURCES / f"res_mgr_{die}xxxx.h").read_text()
+    indices = dict(
+        re.findall(
+            rf"^#define\s+{die.upper()}_RIFSC_(\w+)_ID\s+(\d+)\b", header, re.MULTILINE
+        )
+    )
+    aliases = {f"FDCAN{i}": "FDCAN" for i in range(1, 4)}
+    if die == "stm32mp25":
+        aliases.update({"ADC1": "ADC12", "ADC2": "ADC12"})
+
+    rifsc = next(p for p in peripherals if p["name"] == "RISC")
+    out = [
+        '#[cfg(all(target_arch = "arm", target_os = "none"))]',
+        f"pub(crate) const RIFSC_BASE: usize = {hex_literal(rifsc['base_address'])};",
+        "",
+        "mod rif_bindings {",
+        "    use super::peripherals::*;",
+        "",
+    ]
+    for p in peripherals:
+        name = p["name"]
+        index = indices.get(aliases.get(name, name))
+        if index is not None:
+            out.append(f"    crate::rif::impl_peripheral!({name}, {index});")
+    return out + ["}", ""]
+
+
 def render(chip: dict, target: Target, signals: dict | None) -> str:
     name = chip["name"]
     family = chip["family"]
@@ -819,6 +848,7 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
 
     if family.startswith("stm32"):
         out.extend(rcc_lines(peripherals, target))
+        out.extend(rif_lines(peripherals, family))
 
     # i.MX 93 LPCG offsets, read by `clock::lpcg` for every driver and doorbell
     # that opens its own gate. Synthesized eDMA channels resolve through their

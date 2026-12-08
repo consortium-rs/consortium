@@ -2,18 +2,30 @@
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Stage C, step 9 of the
 [implementation order](implementation-order.md#stage-c-one-family-at-a-time). Estimate:
-about 2–2.5 weeks._
+about 2.5–3 weeks. C9.0 was implemented on 2026-12-08. Clock and pad claims through
+`consortium-hal` are tracked in C9.3._
 
 STM32MP2 goes first because it has no secure stage and no SCMI, so the parts every family
-shares are built where there are fewest unknowns. They are the clock snapshot and
-`frequency()`, the time-driver install in generated code, `init()` pin lowering, and the
-Linux device-tree side of ownership (P6.5). The [i.MX 93](stage-c-imx93.md) and
-[i.MX 95/952](stage-c-imx95.md) plans build on them.
+shares are built where there are fewest unknowns. They are:
+
+- the doorbell split;
+- the claim seam;
+- the clock snapshot and `frequency()`;
+- the time-driver install in generated code;
+- `init()` pin lowering;
+- the Linux device-tree side of ownership (P6.5).
+  The [i.MX 93](stage-c-imx93.md) and
+  [i.MX 95/952](stage-c-imx95.md) plans build on them.
 
 When this step is done:
 
-- generated `init()` enables the RCC gate of every peripheral the manifest gives the M33,
-  then checks its clocks against the build-time snapshot (P2.2, and P2.3's check);
+- C9.0 moved the Type-A singleton constructors to the chip HALs. The register
+  models stay in `consortium-core`, and the Linux application uses them over UIO;
+- clocks and pads are claimed through `consortium-hal::claim`, a seam whose backend the
+  chip HAL holds. On STM32MP2 it is the HAL's built-in register backend: `rcc::enable`
+  after the RIFSC CID check, and the register pad applier (P2.2, P6.2's check). The M33
+  never changes a clock rate. Generated `init()` then checks the clocks against the
+  build-time snapshot (P2.3's check);
 - drivers read their kernel clock with `T::frequency()` instead of taking `clock_hz`
   (P2.3, STM32MP2's half of P3.4);
 - the time driver takes TIM2's live rate. On the DK, a 1 s `Timer` lasts 1 s, not
@@ -23,8 +35,9 @@ When this step is done:
   GPIO pins and `Assigned` peripherals and bus devices (P2.4 lowering);
 - a driver constructor refuses an instance or DMA channel whose RIF CID is not the M33's,
   instead of failing silently (P6.2's check);
-- `csti build` stages a RIF snippet and a flexgen snippet with a report in
-  `dist/platform/`, and `consortium.dtsi` keeps Linux off M33-owned peripherals, pins and
+- a `clock = <Hz>` request on an M33 peripheral is rejected at build time, as on
+  i.MX 93; `expect` checks the board's rate instead;
+- `csti build` stages a RIF snippet with a report in `dist/platform/`, and `consortium.dtsi` keeps Linux off M33-owned peripherals, pins and
   DMA channels (P6.2's renderer, P6.5).
 
 ## Where things stand
@@ -42,7 +55,7 @@ Checked against `9d5bdd9`:
   `<NAME>_FREQUENCY` are emitted as constants (`emit/rust/peripheral.rs:112`). Drivers in
   `uart`, `spi`, `i2c`, `i3c`, `can`, `lptim`, `timer/*` and `timer_driver` take
   `clock_hz`.
-- **PAC.** It has `rcc` (and `rcc_stm32mp21`), but no RIFSC, RISAF, RISAB or IAC
+- **PAC before C9.2.** It had `rcc` (and `rcc_stm32mp21`), but no RIFSC, RISAF, RISAB or IAC
   blocks.
 - **Pins.** The HAL side is done: pad singletons, `PinFor`, the register `PadApplier`,
   `assign_pins!`, `Assigned` and bus devices. The IR has `Driver` pins and devices and a
@@ -64,7 +77,7 @@ Checked against `9d5bdd9`:
   [HIL procedure](../hil/index.md#known-limits) already requires.
 - **The board image does not change.** HIL runs boot the board's own Yocto image and
   `references/dts/stm32mp257f-dk.dts`. Neither the generated `consortium.dtsi` nor the
-  RIF and flexgen snippets are installed on the board in this step. They are checked on
+  RIF snippet is installed on the board in this step. They are checked on
   the host (snapshots, `dtc`, and a comparison with the reference files), and the board
   run uses only resources the running OP-TEE already gives the M33.
 - **No interim code.** The `bringup` constant, the HAL features and the
@@ -88,24 +101,77 @@ Checked against `9d5bdd9`:
    `Err(ConfigError::NotOwned { cid })`, and generated `init()` checks every owned
    resource once and panics with the resource's name. The constructor check stays for
    hand-written code.
+4. **Rate requests** _(decided 2026-12-08: rejected)_. A `clock = <Hz>` request or a
+   pinned `source` on an M33 peripheral is `CFG0811`, the code i.MX 93 uses, with a hint
+   to use `expect`. `expect` and `tolerance` are accepted. No flexgen snippet is
+   emitted, and no claim backend changes a rate. The flexgen import
+   (decision 1) still matters: it gives the snapshot `Board` rates and lets `expect` be
+   checked at build time. Changing a kernel clock is a board change, made by hand
+   ([step 3 below](#granting-resources-on-the-board)). See secure-stage decision 9.
+5. **Where claims happen** _(decided 2026-12-08: constructors)_. Driver constructors call
+   `claim::enable::<T>()` before their first register access, and `Drop` calls
+   `claim::disable::<T>()`, as Embassy drivers do with RCC. A refusal is
+   `ConfigError::NotGranted`. Generated `init()` then installs the backend and no longer
+   lists per-peripheral enables. The `*_raw` paths claim too, and dropping a driver
+   releases its gate. Drivers are built by user code, though, so a refusal surfaces at
+   the user's constructor rather than as an `init()` panic naming the manifest entry.
+   The resource is named in the error (`ConfigError::NotGranted` carries the
+   `ClaimError`), and the build-time checks have already matched the manifest against
+   the platform's grants. The alternative not taken was one `claim::enable::<T>()` per
+   owned peripheral in generated `init()`: closer to the original plan, but `Drop`
+   would never release a clock and hand-written code would bypass it. Decision 3's CID
+   check becomes the register backend's first step.
 
 ## Steps
 
-| Step      | Contents                                                                   | Evidence                                                      | Estimate     |
-| --------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------ |
-| C9.1      | RCC clock reader and gate table in the HAL; `frequency()` on drivers       | fake-MMIO tests against RM0457 formulas; `just test hal host` | 3–4 days     |
-| C9.2      | RIFSC/RISAF/RISAB/IAC PAC blocks; the CID check                            | `just pac-verify`; trybuild/fake-MMIO tests                   | 2 days       |
-| C9.3      | Clock resolution, flexgen import, limits; generated gates, snapshot, check | IR and `--emit clocks` snapshots; `tests/diag/` cases         | 2–3 days     |
-| C9.4      | Time driver from generated code; features and knob removed; other TIMs     | generated-module snapshots; host tests of the 16-bit path     | 1 day        |
-| C9.5      | `init()` pin lowering: `assign_pins!`, named GPIO, `Assigned` fields       | generated-module snapshots; melt-pot builds                   | 2 days       |
-| C9.6      | `emit::platform::stm32mp2`: RIF plan, RIF and flexgen snippets, report     | snapshot tests; diff against the DK reference `-rif.dtsi`     | 2–3 days     |
-| C9.7      | P6.5: disabled nodes, `pinctrl`, GPIO names and consumers, DMA masks       | snapshot tests; `dtc` compile of the wrapper in the container | 1.5–2 days   |
-| C9.8      | Board run on the STM32MP257F-DK (`HIL P<n>`)                               | dated log entry                                               | 1–1.5 days   |
-| **Total** |                                                                            |                                                               | **~2.5 wks** |
+| Step      | Contents                                                                | Evidence                                                             | Estimate   |
+| --------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------- |
+| C9.0      | **Done.** Chip HALs own the bell singleton constructors                 | HAL and core tests, cfg snapshots, firmware and app graph checks     | 1 day      |
+| C9.1      | RCC clock reader and gate table in the HAL; `frequency()` on drivers    | fake-MMIO tests against RM0457 formulas; `just test hal host`        | 3–4 days   |
+| C9.2      | **Done.** RIF register blocks and live CID checks                       | `just pac-verify`, HAL trybuild and fake-MMIO tests, Cortex-M checks | 2 days     |
+| C9.3      | Clock chains, flexgen import, `CFG0811`; claim seam; snapshot and check | IR and `--emit clocks` snapshots; `tests/diag/`; fake backend        | 3–4 days   |
+| C9.4      | Time driver from generated code; features and knob removed; other TIMs  | generated-module snapshots; host tests of the 16-bit path            | 1 day      |
+| C9.5      | `init()` pin lowering: `assign_pins!`, named GPIO, `Assigned` fields    | generated-module snapshots; melt-pot builds                          | 2 days     |
+| C9.6      | `emit::platform::stm32mp2`: RIF plan, RIF snippet, report               | snapshot tests; diff against the DK reference `-rif.dtsi`            | 2–3 days   |
+| C9.7      | P6.5: disabled nodes, `pinctrl`, GPIO names and consumers, DMA masks    | snapshot tests; `dtc` compile of the wrapper in the container        | 1.5–2 days |
+| C9.8      | Board run on the STM32MP257F-DK (`HIL P<n>`)                            | dated log entry                                                      | 1–1.5 days |
+| **Total** |                                                                         |                                                                      | **~3 wks** |
 
-C9.1 and C9.2 are independent HAL work and can land in either order. C9.3 needs C9.1's
-gate table, C9.4 needs C9.3's snapshot, and C9.6 needs C9.2's register model for the
+C9.0 established the dependency graph for the remaining steps.
+C9.1 and C9.2 are independent HAL changes. C9.3 needs C9.1's gate table
+and C9.2's CID check, C9.4 needs C9.3's snapshot, and C9.6 needs C9.2's register model for the
 names it prints. C9.5 and C9.7 depend only on stage B's IR.
+
+### C9.0: doorbell constructors move to the chip HALs
+
+**Implemented 2026-12-08.** Each chip HAL depends on `consortium-core` and forwards
+its selected chip feature to core and its PAC. This removes the dependency edge
+that prevented the HAL from using PMI providers. Core's chip features select
+the doorbell register layouts and base tables.
+
+| Entry point                                               | Use                                                                                                                                 |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `consortium_hal_imx9::bell::mu::<S, N, _>(p.MU7_MUB)`     | The singleton's `MuWindow` type binds the MU window. The constructor checks the instance number and opens its LPCG gate on i.MX 93. |
+| `consortium_hal_stm32mp2::bell::ipcc::<S, N, _>(p.IPCC1)` | The singleton's `IpccWindow` type identifies the IPCC instance. IPCC2 is available on STM32MP25.                                    |
+| `consortium_hal_stm32mp2::bell::hsem::<S, 1>(p.HSEM)`     | The singleton identifies HSEM. The type selects the interrupt bank. Available on STM32MP23 and STM32MP25.                           |
+| `BellA::new_mapped(base)`                                 | Linux passes the UIO-mapped virtual address. The HAL constructors use the register model's `BellHw::PHYS_BASE` on firmware.         |
+
+The register models, `BellA`, `LineWait`, and both interrupt service entry points
+remain in `consortium-core::bell`. Generated MCU code calls the HAL constructor
+and uses the same core doorbell type in `impl_channel!` and the generated
+`service_interrupt::<H>()` call. App manifests select the chip on
+`consortium-core` or through the `consortium-runtime-app` chip feature.
+
+The six-chip HAL host matrix, core bell tests, cfg snapshots and generated-code
+compile checks passed. The i.MX93, i.MX95, i.MX95 SCMI and STM32MP25 melt-pot
+firmware targets passed `cargo check --locked` in `just linux-full`. Cargo
+dependency trees for the three Linux applications omitted the chip HALs and PACs.
+The register sequences were preserved. Board verification is tracked in C9.8,
+C10.9 and C11.6.
+
+A possible follow-up is to derive the `BASE` tables from the HAL's generated map.
+That would require a window marker type to preserve the firmware ISR's
+`BellHw::PHYS_BASE`.
 
 ### C9.1: the RCC clock reader
 
@@ -130,42 +196,85 @@ names it prints. C9.5 and C9.7 depend only on stage B's IR.
 
 ### C9.2: RIF registers and the CID check
 
-- `scripts/pac` brings in RIFSC, RISAF, RISAB and IAC from ST's CM33 header, as Phase 5
-  lists, with IR patches where the header's types are wrong. Also the per-channel
-  `CCIDCFGR` of HPDMA, if the DMA IR lacks it.
-- `rif::cid_of(Rifsc index)`, and the HPDMA channel's own CID field, read through the
-  non-secure alias the M33 already uses. `embassy-stm32/src/rif.rs` is the register model
-  to follow.
-- Every safe constructor checks its instance before the first register write, and DMA
-  constructors check their channel. A resource whose `CFEN` is set with another CID is
-  `NotOwned`. A resource with CID filtering off is accepted with a `defmt` warning, since
-  every CID can reach it. The check costs one read per constructor.
-- This doubles as the probe that reads the board's _running_ RIF configuration, which
-  C9.8 uses.
+`scripts/pac` generates RIFSC, RISAF, RISAB and IAC accessors from ST's CM33 headers,
+including the nested register arrays and typed DMA channel `CCIDCFGR`. The HAL's
+RIFSC peripheral indices come from ST's ResourcesManager tables for each die.
 
-### C9.3: clock resolution and generated gates
+Safe constructors for RIFSC-backed peripherals and DMA channels read the live CID
+filter once before setup. With filtering enabled they require the local static CID
+(CID2 on M33 and CID3 on CM0+). A different static CID or semaphore filtering returns
+`NotOwned`. Disabled CID filtering is accepted with a warning when `defmt` is
+enabled. The check covers CID filtering. Secure and privileged access and resources
+with their own protection, such as GPIO pins and IPCC channels, follow their
+platform-specific configuration.
+
+`rif::cid_of(index)` and `dma::cid_of(&channel)` expose these reads to the C9.8
+board probe. The generated STM32 time-driver setup checks TIM2's grant before the
+first RCC write.
+
+The STM32MP21/23/25 HAL host tests and Cortex-M33 compile checks passed. The
+STM32MP25 firmware cross-check and the Cortex-M0+ HAL check with its
+critical-section atomic fallback also passed. Board verification is tracked in C9.8.
+
+### C9.3: clock resolution and generated claims
 
 In `consortium-cfg`, per the [pipeline note's stage C list](../cfg/pipeline.md#stages):
 
 - chain data for kernel clocks behind a mux (FDCAN, the ADCs and others that carry a gate
-  but no `clock_root`), in `consortium-data`, checked by `pac-test`;
-- request resolution through muxes and integer dividers to the nearest node the board
-  runs, so requested rates become `Derived`. A rate no chain reaches is an error giving
-  the closest reachable rate (`CFG0807`);
+  but no `clock_root`), in `consortium-data`, checked by `pac-test`, so every owned
+  peripheral's kernel clock resolves to a node the snapshot and `expect` can read;
+- `CFG0811` for a `clock = <Hz>` or pinned `source` on an M33 peripheral (decision 4);
 - the flexgen and PLL import (decision 1) as `Board` rates, recomputation of board PLLs
   under a declared oscillator, and the reference/VCO and per-node limits from
   `consortium-data` (new `CFG08xx` codes as needed);
 - the HSE override in `consortium.dtsi` (`&clk_hse { clock-frequency; st,digbypass; }`);
-- **generated `init()`**: one `rcc::enable` per owned `[peripheral.*]`, emitted before the
-  driver fields are built. Then the snapshot is installed, then the runtime check reads
-  every requested node, every `expect` and every `Stated` rate through `rcc::Clocks`. The
+- **The claim seam,** in the HAL, shared by every family. Backends implement it, so
+  the edges keep pointing one way: backends depend on `consortium-hal`, and no chip HAL
+  depends on a backend.
+
+  ```rust
+  // consortium-hal::claim
+  pub struct ClockKey(pub u32);   // per chip: RCC gate index, LPCG offset, SCMI clock id
+  pub enum ClaimError { NotGranted, NoBackend, Busy, TimedOut, Denied(i32) }
+  pub trait ClaimBackend: PadApplier {
+      fn clock_enable(&mut self, key: ClockKey) -> Result<(), ClaimError>;
+      fn clock_disable(&mut self, key: ClockKey) -> Result<(), ClaimError>;
+  }
+  ```
+
+  - **Each chip HAL** holds the installed backend in a critical-section slot
+    (`claim::install`/`take`, replacing `hal-imx9::pinctrl::install_applier`/
+    `take_applier`). It counts references per key, calling the backend only on the
+    first enable and the last disable, and exposes `claim::enable::<T>()`/
+    `disable::<T>()` over a generated `Claimable` impl per instance (`const CLOCK:
+ClockKey`).
+  - **`assign_pins!`** uses the installed backend as its applier.
+  - **On STM32MP2** the default, used when nothing is installed, is the built-in
+    register backend: the RIFSC CID check (C9.2), then `rcc::enable`/`disable`, and
+    `pinctrl::Registers` for pads.
+  - **The other backends** come later: `consortium-pmi-cmse` on i.MX 93
+    ([C10.5](stage-c-imx93.md#c105-the-services-and-the-cmse-backend)), and
+    `consortium-pmi-scmi` on i.MX 95/952
+    ([C11.2/C11.3](stage-c-imx95.md#c112-pins-over-scmi)).
+  - The seam is blocking only, because constructors are synchronous. The PMI
+    `ClockProvider` impls stay in the PMI crates for runtime use.
+  - Host tests use a fake backend: reference counts, a refusal, `NoBackend`, and
+    `take` while busy.
+
+- **Claims in drivers** (decision 5): each constructor that consumes a
+  gated instance calls `claim::enable::<T>()` before its first register access and
+  maps a refusal to `ConfigError::NotGranted`. `Drop` releases it. The doorbell
+  constructors from C9.0 and the time driver claim the same way.
+- **generated `init()`**: the backend is the built-in one, so nothing is installed on
+  this family, and `init()` emits no per-peripheral enables. The snapshot is installed, then the runtime check reads
+  every `expect` and every baked `Board` or `Stated` rate through `rcc::Clocks`. The
   `Config` gains `clock_check: ClockCheck` (`Panic` under `debug_assertions`, else `Log`;
   `Off` skips the reads). A mismatch logs the node, the expected range and the measured
   rate.
 
 ### C9.4: the time driver from generated code
 
-- `emit/rust/time.rs` emits a TIM2 gate enable, then
+- `emit/rust/time.rs` emits a TIM2 claim (`claim::enable::<TIM2>()`), then
   `init_timer(__p.TIM2, TIM2::frequency())`, then the NVIC priority and enable that
   `bringup` used to do. `bringup` and its constants are deleted.
 - `time-driver-gp-tim` goes away. The HAL always contains the driver's code and installs
@@ -188,24 +297,23 @@ lists. This is shared codegen and lands here once:
   config;
 - `Assigned` peripheral fields carrying each instance's `HwConfig`, and one `Assigned`
   device field per bus device. These replace `*_CLOCK_HZ`/`*_FREQUENCY`;
-- the GPIO bank gates the pins imply, through C9.1's reference counts;
+- the GPIO bank gates the pins imply, claimed through C9.3's seam (its counts cover banks shared by several functions);
 - the melt-pot MCU crates updated to the new fields (`dma_check.rs`, `i2c_check.rs`).
 
-### C9.6: the RIF and flexgen snippets
+### C9.6: the RIF snippet
 
 `emit::platform::stm32mp2`, the first platform backend, in two steps:
 
 - **Plan:** map each M33 grant to its RIF unit: the RIFSC index for peripherals,
-  `RIF_IOPORT_PIN` per pad, the RCC RIF resources for gates and claimed flexgen channels,
-  the HPDMA channel CIDs, IPCC channels, and RISAF/RISAB regions for the IPC and debug
+  `RIF_IOPORT_PIN` per pad, the HPDMA channel CIDs, IPCC channels, and RISAF/RISAB regions for the IPC and debug
   windows (merging adjacent grants). A grant no unit can express is a plan diagnostic
   carrying its origin.
 - **Artifact:** `dist/platform/stm32mp2-rif.dtsi.snippet` with each entry in the
   reference project's `RIFPROT(...)` shape, commented with the manifest key that asked
   for it, plus `dist/platform/README` (the report): which list property each entry
-  belongs in, and which entries the board file must _not_ give elsewhere. A flexgen
-  snippet holds `FLEXGEN_CFG` entries for claimed channels, and a rate the board's PLLs
-  cannot reach was already an error in C9.3.
+  belongs in, and which entries the board file must _not_ give elsewhere. No RCC RIF
+  resource is emitted: gating is filtered by the peripheral's RIFSC entry, and the M33
+  configures no kernel clock (decision 4).
 - **Check against the reference:** a test that renders the melt-pot manifest and asserts
   every entry is present, with the same CID, in the DK reference `-rif.dtsi`. That is what
   makes "the board already grants this" a host-side fact.
@@ -234,8 +342,11 @@ stages after `init()` and before the IPC stages, and `run.sh` learns to grade th
 resources are chosen from what the running RIF gives CID2, read by `HIL P1`.
 
 - **`HIL P1` ownership.** For each owned resource, log its RIFSC CID, and check that the
-  generated `init()` CID check passed. Then build one driver on an instance the reference
-  configuration gives to CID1 (TIM4) through `*_raw`, and expect `NotOwned`, not a fault.
+  generated `init()` CID check passed. Also try to read SYSCFG's M33 secure vector register and log the result,
+  or that it is not readable from non-secure state. This confirms (or not) that a boot
+  firmware image owns the M33's secure side, which the reserved secure backend assumes. Then build one driver on an instance the reference
+  configuration gives to CID1 (TIM4) through `*_raw`, and expect `NotOwned` (or
+  `NotGranted` from its claim), not a fault.
 - **`HIL P2` clocks.** The runtime check passes, and each owned node's snapshot and live
   rate are logged. TIM2's measured rate is logged too, which settles the 3× question with
   a number.
@@ -295,18 +406,20 @@ RIFPROT(RIF_IOPORT_PIN(9), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2
 RIFPROT(RIF_HPDMA_CHANNEL(0), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_PRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN)
 ```
 
-A kernel clock the M33 must configure, rather than only gate, is an `RIF_RCC_RESOURCE(n)`
-entry under `&rcc`. Gating does not need one: the `PERxCFGR` write is filtered by the
-peripheral's RIFSC entry above. Shared memory is a `RISAFPROT(...)` on the
+The M33 only gates its clocks (decision 4), so it needs no `RIF_RCC_RESOURCE(n)` entry
+under `&rcc`: the `PERxCFGR` write is filtered by the peripheral's RIFSC entry above. Shared memory is a `RISAFPROT(...)` on the
 reserved-memory node, with both CIDs in the read and write lists, as `&ipc_shmem`
 already has. C9.6's snippet prints each entry with the list it belongs in and the
 manifest key that asked for it.
 
-**3. Set the kernel clock, if a rate was requested.** Edit the channel's
+**3. Change the kernel clock by hand, if the board's rate does not suit.** Consortium
+emits nothing for this (decision 4). Edit the channel's
 `FLEXGEN_CFG(<channel>, <XBAR source>, <prediv>, <findiv>)` in OP-TEE's `-mx-rcc.dtsi`.
 TF-A's copy lists only the channels needed before OP-TEE runs (15 of OP-TEE's 39 on
-the DK), and an M33 peripheral is never one of them. Two peripherals on one channel
-share it, which C9.3 already rejects when their requests differ.
+the DK), and an M33 peripheral is never one of them. Every peripheral on that channel
+changes with it (USART3 and UART5 share one on MP25), including Linux's. Then write the
+new rate as `expect` on the peripheral's clock, so the build and the runtime check
+catch a board that did not take the change.
 
 **4. Keep Linux off it.** In the Linux tree the board boots (for HIL,
 `references/dts/stm32mp257f-dk.dts`), disable the peripheral's node and remove its
@@ -340,3 +453,7 @@ overridden by a later list.
   question 2.
 - EXTI and `Input<'d, Async>`: stage D, step 12.
 - STM32MP21/23 and the CM0+: host-tested per die. No board run.
+- The `consortium-pmi-cmse` secure backend for the M33: reserved, see
+  [STM32MP2: Reserved](../pmi/secure-stage.md#stm32mp2-reserved).
+- Changing a flexgen channel or PLL, from the M33 or through a generated snippet. A
+  requested rate is rejected (decision 4).

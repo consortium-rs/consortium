@@ -159,8 +159,9 @@ Defaults to `std`. Firmware builds want `default-features = false`.
 | `stm32mp21x` / `23x` / `25x`    | select the STM32MP2 chip; enables `bell::ipcc` (and `bell::hsem` on 23x/25x) |
 | `mimx93` / `mimx95` / `mimx952` | select the i.MX 9 chip; enables `bell::mu`                                   |
 
-The transport itself is generic over any `Doorbell` and needs none of them; the chip
-features only bring in the Type-A bells and their chip HAL.
+The transport accepts any `Doorbell`. Its chip features enable the corresponding
+Type-A models in `consortium-core`. Select the chip on the HAL when constructing
+a doorbell from a firmware singleton. Linux uses the core model over UIO.
 
 ## Testing
 

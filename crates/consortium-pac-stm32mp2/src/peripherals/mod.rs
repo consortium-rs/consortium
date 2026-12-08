@@ -10,6 +10,7 @@ pub mod i3c;
 #[cfg(feature = "stm32mp21")]
 #[path = "i3c_stm32mp21.rs"]
 pub mod i3c;
+pub mod iac;
 pub mod iwdg;
 pub mod lptim;
 #[cfg(not(feature = "stm32mp21"))]
@@ -17,6 +18,13 @@ pub mod rcc;
 #[cfg(feature = "stm32mp21")]
 #[path = "rcc_stm32mp21.rs"]
 pub mod rcc;
+pub mod rifsc;
+pub mod risab;
+#[cfg(not(feature = "stm32mp21"))]
+pub mod risaf;
+#[cfg(feature = "stm32mp21")]
+#[path = "risaf_stm32mp21.rs"]
+pub mod risaf;
 pub mod spi;
 pub mod timer;
 pub mod usart;

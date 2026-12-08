@@ -25,7 +25,7 @@ adds complete generated trees.
 **Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
 **Builds on:** the [access-control IR](../hal/pin-assignment.md#access-control-ir), the
 [implementation order](../hal/implementation-order.md) (stage B, step 7) and the
-[i.MX 93 secure stage](../pmi/secure-stage.md), whose op table is one of the backends.
+[i.MX 93 secure stage](../pmi/secure-stage.md), whose grant table is one of the backends.
 
 ## Why change it
 
@@ -76,7 +76,7 @@ Frozen ── analyses ──► UioLayout, MemoryLayout, VectorTable, …   (co
   ├─ emit::bsp      BitBake recipe, kernel .bbappend, systemd unit, README.md
   └─ emit::platform plan → artifact, per family (stage C)
        ├─ stm32mp2  RIF plan  → OP-TEE RIF and RCC snippets
-       ├─ imx93     TRDC plan → secure-stage op table + memory.x shift
+       ├─ imx93     TRDC plan → secure-stage grant table + memory.x shift
        └─ imx95     SM plan   → imx-sm .cfg snippet
 ```
 
@@ -341,6 +341,9 @@ Facts that more than one backend needs, computed once from `Frozen` and passed t
 - **`emit::rust`** writes each core's `consortium.gen.rs` and `memory.x`. It is today's
   `LoweredIr::initialize`, `controller_init` and the `quote!` half of `components`,
   rewritten to read `Frozen` and the analyses. `render.rs` stays as it is.
+  The IPC emitter calls the chip HAL's `bell` constructor with a peripheral singleton
+  on firmware. On Linux it calls the core doorbell's `new_mapped` with the UIO address.
+  Both paths use the same core doorbell types in the generated channel declarations.
 - **`emit::linux`** writes `consortium.dtsi`, its wrapper `.dts` and the Kconfig fragment
   ([Emission](#emission)): today's `dts_render`, `uio`,
   `memory_to_uio` and the builder's `render_kernel_kconfig`/`render_boot`.
@@ -382,7 +385,7 @@ Every file Consortium writes, after this change:
 | `README.md`                        | `dist/`                    | Markdown                   | string template: prose, not configuration; the one README for the whole tree |
 | `--emit` dumps                     | stdout                     | text or JSON               | `serde`                                                                      |
 | RIF and RCC snippets (stage C)     | `dist/platform/`           | DTS entries (OP-TEE)       | `consortium_dts` cells, printed as list entries, plus a report               |
-| i.MX 93 op table (stage C)         | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
+| i.MX 93 grant table (stage C)      | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
 | SM configuration snippet (stage C) | `dist/platform/`           | `imx-sm` `.cfg` lines      | `SmConfig`, printed as the lines to add, plus a report                       |
 
 Going away: the `.dtso` overlay, `dts/linux`'s copied include closure, and the boot
@@ -609,14 +612,15 @@ stage C.
 
 ### Who owns the clock tree
 
-On no supported family does the controller core own the clock tree, and each family
-puts a requested rate somewhere else:
+On no supported family does the controller core own the clock tree. i.MX 95/952 passes
+a requested rate to the System Manager. STM32MP2 and i.MX 93 reject it (decided
+2026-12-08), and `expect` checks the rate the board runs:
 
-| Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                        |
-| ----------- | ------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | `st,flexgen` entries for OP-TEE's `-rcc.dtsi` (a snippet in B and C)               |
-| i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | secure-stage ops, plus a Linux-side guard (`mcore_booted` or a clock-holding node) |
-| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults      |
+| Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                          |
+| ----------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | nowhere: rejected (`CFG0811`); `expect` checks the board's flexgen rate              |
+| i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | nowhere: rejected (`CFG0811`); `expect` checks Linux's rate, plus a Linux-side guard |
+| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults        |
 
 So the manifest says **what rate a peripheral needs**, never how to reach it. How is
 the family's plan in `emit::platform`.
@@ -883,7 +887,7 @@ manifest.
 
 **At runtime, on by default.** Generated `init()` reads the live rate of every
 requested node, every `expect` and every baked `Stated` rate, and compares. This
-catches boot firmware that ignored the flexgen snippet, an SM configuration that
+catches a board whose flexgen differs from the imported one, an SM configuration that
 overrode a default, and a wrong snapshot. The MP25 TIM2 time base running about 3×
 fast (Dec 5) would have been reported at the first boot. It reads:
 
@@ -911,7 +915,7 @@ before child:
 | Family      | What the order becomes                                                                                                 |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
 | STM32MP2    | none for rates: TF-A/OP-TEE apply the `st,pll`/`st,flexgen` entries; `init()` writes the `PERxCFGR` gates, then checks |
-| i.MX 93     | secure-stage ops: PLL, root mux and divider, LPCG gate, then the hand-over; `init()` checks                            |
+| i.MX 93     | none for rates; after the hand-over, `init()` claims each LPCG gate through the CMSE services, then checks             |
 | i.MX 95/952 | `init()` SCMI calls: parent, rate, `CLOCK_CONFIG_SET` enable, then the check, all before any driver is built           |
 
 Gate reference counts for gates several peripherals share on one core stay at runtime
@@ -952,15 +956,17 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 
 **Stage C, per family:**
 
-- chain resolution through muxes and dividers, so requested rates become `Derived`,
-  and `Board` rates for PLLs and roots from the boot-firmware configuration;
+- chain resolution through muxes and dividers, so each owned peripheral's clock
+  resolves to a node the snapshot and `expect` can read, and `Board` rates for PLLs and
+  roots from the boot-firmware configuration. Requested rates become `Derived` on
+  i.MX 95/952 only; STM32MP2 and i.MX 93 reject them (`CFG0811`);
 - chain data for STM32MP2 kernel clocks that pass through a mux (FDCAN, the ADCs and
-  others carry a gate but no `clock_root` on every die), so a rate requested for one
-  has a parent to resolve through;
+  others carry a gate but no `clock_root` on every die), so each has a parent to
+  resolve through;
 - recomputing board-owned PLLs under a changed oscillator, and reference and VCO limits;
 - the oscillator override in `consortium.dtsi` and the TF-A/OP-TEE snippet;
 - node limits;
-- the plan and its emission (flexgen snippet, stage ops, SCMI calls);
+- the plan and its emission (RIF snippet, grant table, SCMI calls);
 - the runtime check and `clock_check`;
 - `frequency()` replacing `clock_hz`.
 
@@ -1205,7 +1211,7 @@ consortium-cfg/src/
     rust/            ap, mcu, ipc, bell, peripheral, pins, gpio, time, dbg, region, memory_x
     linux/           base (cpp, parse, resolve), dtsi, uio, kconfig, modules
     bsp/             recipe, bbappend, systemd, readme
-    platform/        stm32mp2 (rif, rcc), imx93 (stage ops), imx95 (sm cfg) — stage C snippets
+    platform/        stm32mp2 (rif, rcc), imx93 (grant table), imx95 (sm cfg) — stage C snippets
     format/          KconfigFragment, BbFile, SystemdUnit, LinkerScript, SmConfig:
                      models and printers
   artifact.rs        Artifact { path, body, origins }; the list the builder stages
