@@ -5,6 +5,132 @@ interrupt_parent: gic
 cp:
   - name: cm33
     variant: remote
+platform:
+  # IMX93RM §§2, 22.1.4 and NXP imx-atf lf_v2.12, plat/imx/imx93/trdc_config.h.
+  # List the CM33 windows used for memory and peripheral claims.
+  # GLBAC6 and GLBAC7 are reserved for fused modules and TRDC itself.
+  trdc:
+    - name: TRDC_A
+      base: 0x44270000
+      secure_base: 0x54270000
+      power_domain: AONMIX
+      reinitialized_on_resume: false
+      mbcs:
+        - index: 0
+          reserved_glbac: [0, 6, 7]
+          memories:
+            - name: AIPS1
+              port: 0
+              did: 2
+              base: 0x44000000
+              block_count: 128
+              block_size: 0x10000
+              boot_glbac: 0
+            - name: GPIO1
+              port: 2
+              did: 2
+              base: 0x47400000
+              block_count: 1
+              block_size: 0x10000
+              boot_glbac: 0
+        - index: 1
+          reserved_glbac: [0, 1, 2, 6, 7]
+          memories:
+            - name: code_tcm
+              port: 0
+              did: 2
+              base: 0x0FFE0000
+              block_count: 32
+              block_size: 0x01000
+              boot_glbac: 2
+            - name: system_tcm
+              port: 1
+              did: 2
+              base: 0x20000000
+              block_count: 32
+              block_size: 0x01000
+              boot_glbac: 2
+    - name: TRDC_W
+      base: 0x42460000
+      secure_base: 0x52460000
+      power_domain: WAKEUPMIX
+      reinitialized_on_resume: true
+      mbcs:
+        - index: 0
+          reserved_glbac: [0, 6, 7]
+          memories:
+            - name: AIPS2
+              port: 0
+              did: 2
+              base: 0x42000000
+              block_count: 128
+              block_size: 0x10000
+              boot_glbac: 0
+            - name: GPIO2
+              port: 1
+              did: 2
+              base: 0x43810000
+              block_count: 1
+              block_size: 0x10000
+              boot_glbac: 0
+            - name: GPIO3
+              port: 2
+              did: 2
+              base: 0x43820000
+              block_count: 1
+              block_size: 0x10000
+              boot_glbac: 0
+        - index: 1
+          reserved_glbac: [0, 6, 7]
+          memories:
+            - name: AIPS3
+              port: 0
+              did: 2
+              base: 0x42800000
+              block_count: 128
+              block_size: 0x10000
+              boot_glbac: 0
+            - name: GPIO4
+              port: 3
+              did: 2
+              base: 0x43830000
+              block_count: 1
+              block_size: 0x10000
+              boot_glbac: 0
+    - name: TRDC_N
+      base: 0x49010000
+      secure_base: 0x59010000
+      power_domain: NICMIX
+      reinitialized_on_resume: true
+      mbcs:
+        - index: 0
+          reserved_glbac: [0, 6, 7]
+          memories:
+            - name: AIPS4
+              port: 1
+              did: 2
+              base: 0x49000000
+              block_count: 11
+              block_size: 0x10000
+              boot_glbac: 0
+        - index: 3
+          reserved_glbac: [0, 1, 6, 7]
+          memories:
+            # The AXI read and write ports check the same physical blocks.
+            - name: OCRAM
+              port: 0
+              did: 2
+              base: 0x20480000
+              block_count: 40
+              block_size: 0x04000
+              boot_glbac: 0
+            - name: OCRAM
+              port: 1
+              did: 2
+              base: 0x20480000
+              block_count: 40
+              block_size: 0x04000
+              boot_glbac: 0
 remoteproc:
   cm33:
     # From mainline `imx93.dtsi` (`cm33: remoteproc-cm33`), the FRDM board's

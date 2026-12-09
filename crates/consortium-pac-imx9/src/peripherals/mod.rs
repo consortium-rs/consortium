@@ -55,4 +55,6 @@ pub mod lpuart;
 pub mod mu;
 pub mod rgpio;
 pub mod tpm;
+#[cfg(feature = "mimx93")]
+pub mod trdc;
 pub mod wdog;

@@ -1,0 +1,263 @@
+block/TrdcMbc2:
+  items:
+    - name: HWCFG0
+      byte_offset: 240
+      access: Read
+      fieldset: Hwcfg
+    - name: MBC
+      byte_offset: 65536
+      block: Mbc
+      array:
+        len: 2
+        stride: 8192
+    - name: MRC
+      byte_offset: 81920
+      block: Mrc2
+      array:
+        len: 2
+        stride: 4096
+block/Mrc2:
+  items:
+    - name: GLBCFG
+      byte_offset: 0
+      access: Read
+      fieldset: RegionCount
+    - name: GLBAC
+      byte_offset: 32
+      fieldset: Glbac
+      array:
+        len: 8
+        stride: 4
+    - name: DOMAIN
+      byte_offset: 64
+      block: MrcDomain2
+      array:
+        len: 16
+        stride: 256
+block/MrcDomain2:
+  items:
+    - name: REGION
+      byte_offset: 0
+      block: Region
+      array:
+        len: 8
+        stride: 8
+    - name: NSE
+      byte_offset: 128
+block/TrdcMbc4:
+  items:
+    - name: HWCFG0
+      byte_offset: 240
+      access: Read
+      fieldset: Hwcfg
+    - name: MBC
+      byte_offset: 65536
+      block: Mbc
+      array:
+        len: 4
+        stride: 8192
+    - name: MRC
+      byte_offset: 98304
+      block: Mrc4
+      array:
+        len: 1
+        stride: 4036
+block/Mrc4:
+  items:
+    - name: GLBCFG
+      byte_offset: 0
+      access: Read
+      fieldset: RegionCount
+    - name: GLBAC
+      byte_offset: 32
+      fieldset: Glbac
+      array:
+        len: 8
+        stride: 4
+    - name: DOMAIN
+      byte_offset: 64
+      block: MrcDomain4
+      array:
+        len: 16
+        stride: 256
+block/MrcDomain4:
+  items:
+    - name: REGION
+      byte_offset: 0
+      block: Region
+      array:
+        len: 16
+        stride: 8
+    - name: NSE
+      byte_offset: 128
+block/Mbc:
+  items:
+    - name: GLBCFG
+      byte_offset: 0
+      access: Read
+      fieldset: Glbcfg
+      array:
+        len: 4
+        stride: 4
+    - name: GLBAC
+      byte_offset: 32
+      fieldset: Glbac
+      array:
+        len: 8
+        stride: 4
+    - name: DOMAIN
+      byte_offset: 64
+      block: MbcDomain
+      array:
+        len: 16
+        stride: 512
+block/MbcDomain:
+  description: Domain block registers. The port's GLBCFG bounds the implemented words.
+  items:
+    - name: MEM0_CFG
+      byte_offset: 0
+      array:
+        len: 16
+        stride: 4
+      fieldset: BlockConfig
+    - name: MEM0_NSE
+      byte_offset: 256
+      array:
+        len: 4
+        stride: 4
+    - name: MEM1_CFG
+      byte_offset: 320
+      array:
+        len: 5
+        stride: 4
+      fieldset: BlockConfig
+    - name: MEM1_NSE
+      byte_offset: 352
+      array:
+        len: 2
+        stride: 4
+    - name: MEM2_CFG
+      byte_offset: 360
+      array:
+        len: 5
+        stride: 4
+      fieldset: BlockConfig
+    - name: MEM2_NSE
+      byte_offset: 392
+      array:
+        len: 2
+        stride: 4
+    - name: MEM3_CFG
+      byte_offset: 400
+      array:
+        len: 6
+        stride: 4
+      fieldset: BlockConfig
+    - name: MEM3_NSE
+      byte_offset: 432
+      array:
+        len: 2
+        stride: 4
+block/Region:
+  items:
+    - name: START
+      byte_offset: 0
+      fieldset: RegionStart
+    - name: END
+      byte_offset: 4
+      fieldset: RegionEnd
+fieldset/Hwcfg:
+  fields:
+    - name: NDID
+      bit_offset: 0
+      bit_size: 5
+    - name: NMBC
+      bit_offset: 16
+      bit_size: 4
+    - name: NMRC
+      bit_offset: 24
+      bit_size: 5
+fieldset/Glbcfg:
+  fields:
+    - name: NBLKS
+      bit_offset: 0
+      bit_size: 10
+    - name: SIZE_LOG2
+      bit_offset: 16
+      bit_size: 5
+fieldset/Glbac:
+  fields:
+    - name: NUX
+      bit_offset: 0
+      bit_size: 1
+    - name: NUW
+      bit_offset: 1
+      bit_size: 1
+    - name: NUR
+      bit_offset: 2
+      bit_size: 1
+    - name: NPX
+      bit_offset: 4
+      bit_size: 1
+    - name: NPW
+      bit_offset: 5
+      bit_size: 1
+    - name: NPR
+      bit_offset: 6
+      bit_size: 1
+    - name: SUX
+      bit_offset: 8
+      bit_size: 1
+    - name: SUW
+      bit_offset: 9
+      bit_size: 1
+    - name: SUR
+      bit_offset: 10
+      bit_size: 1
+    - name: SPX
+      bit_offset: 12
+      bit_size: 1
+    - name: SPW
+      bit_offset: 13
+      bit_size: 1
+    - name: SPR
+      bit_offset: 14
+      bit_size: 1
+fieldset/BlockConfig:
+  fields:
+    - name: MBACSEL
+      bit_offset: 0
+      bit_size: 3
+      array:
+        len: 8
+        stride: 4
+    - name: NSE
+      bit_offset: 3
+      bit_size: 1
+      array:
+        len: 8
+        stride: 4
+fieldset/RegionCount:
+  fields:
+    - name: NRGNS
+      bit_offset: 0
+      bit_size: 5
+fieldset/RegionStart:
+  fields:
+    - name: MRACSEL
+      bit_offset: 0
+      bit_size: 3
+    - name: STRT_ADDR
+      bit_offset: 14
+      bit_size: 18
+fieldset/RegionEnd:
+  fields:
+    - name: VLD
+      bit_offset: 0
+      bit_size: 1
+    - name: NSE
+      bit_offset: 4
+      bit_size: 1
+    - name: END_ADDR
+      bit_offset: 14
+      bit_size: 18

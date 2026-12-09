@@ -384,7 +384,7 @@ consortium.gen.rs                          memory.x
 **`consortium-data`.** Records what the generator needs and the prototype measured, per
 TRDC instance: base, power domain, whether TF-A re-initializes it, and per MBC memory
 the block count and size (`TRDC_A` AIPS1 128 × 64 KiB, code and system TCM 32 × 4 KiB;
-`TRDC_N` OCRAM 40 × 16 KiB, CM33 in `mem1`). Each peripheral's block follows from its
+`TRDC_N` OCRAM 40 × 16 KiB on each AXI port). Each peripheral's block follows from its
 address, which the chip dump already has.
 
 **`Session`.** With the stage on:
@@ -457,8 +457,9 @@ The generator, `Session` and the services enforce these:
 
 - **TRDC through its secure alias.** Once the SAU is on, `0x4…` accesses are
   non-secure, and TF-A lets only secure privileged accesses reach TRDC's registers.
-- **OCRAM in `TRDC_N` MBC3 `mem1`.** That memory checks the CM33's accesses. Linux's are
-  checked in `mem0`. Blocks are 16 KiB.
+- **OCRAM in `TRDC_N` MBC3.** Grant the shared 16 KiB blocks on both AXI ports.
+  `mem0` checks reads and `mem1` checks writes, so a `mem0` grant alone leaves
+  the CM33's breadcrumb writes blocked.
 - **A peripheral's own window.** MU1's CM33 side is side B (AIPS1 block 35). Side A
   (block 34) is Linux's.
 - **Secure code touches only what it grants, and nothing whose clock gate is closed.**

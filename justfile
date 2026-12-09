@@ -885,7 +885,7 @@ pac-verify: pac-regen
 pac-parse-all: pac-parse-stm32 pac-parse-nxp
     @echo "✓ All parsers completed"
 
-# Run custom PAC output validation tests
+# Run PAC validation (set CONSORTIUM_TEST_IMX_ATF to cross-check the NXP TF-A tree)
 pac-test:
     uv run --with pyyaml python scripts/pac/test_output.py
 

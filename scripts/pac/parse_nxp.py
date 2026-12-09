@@ -16,6 +16,7 @@ from common import (
     write_json,
     write_yaml,
 )
+from trdc import trdc_ir
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 OUTPUT_DIR = (
@@ -922,6 +923,13 @@ def main():
             peri_parser = NXPPeripheralParser(peri_file)
             peri_parser.parse()
             peri_parser.emit_yaml(subfamily)
+
+        if subfamily == "imx93":
+            mbc2 = (family_dir / "PERI_TRDC_MBC2.h").read_text()
+            mbc4 = (family_dir / "PERI_TRDC_MBC4.h").read_text()
+            write_yaml(
+                trdc_ir(mbc2, mbc4), imx9_peripheral_yaml_path("trdc", subfamily)
+            )
 
         # Parse chip descriptor(s)
         chip_header, common_header_name = FAMILY_REPRESENTATIVES[family]

@@ -1,0 +1,205 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+// The assembly template lives in the exported macro so it expands without
+// looking up a source file in the firmware crate that invokes stage!.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __stage_reset {
+    ($breadcrumbs:expr) => {
+        #[cfg(all(target_arch = "arm", target_os = "none"))]
+        ::core::arch::global_asm!(
+            r#"
+@ i.MX 93 CM33 secure reset stage, based on the melt-pot P6.3 prototype.
+@ Reset and the fault handler use registers only. In particular, the reset
+@ handler saves the non-secure vectors before granting their TCM blocks.
+
+    .syntax unified
+    .cpu cortex-m33                  @ i.MX 93 has DSP, including APSR.GE
+    .thumb
+
+    .equ ICTR,       0xE000E004
+    .equ NVIC_ITNS0, 0xE000E380
+    .equ AIRCR,      0xE000ED0C
+    .equ VTOR_NS,    0xE002ED08
+    .equ CFSR,       0xE000ED28
+    .equ SFSR,       0xE000EDE4
+    .equ SFAR,       0xE000EDE8
+    .equ CRUMB_NS,   {breadcrumbs}
+    .equ CRUMB_S,    CRUMB_NS | 0x10000000
+
+    .section .s0_vectors, "a", %progbits
+    .p2align 7
+    .global __s_vectors
+__s_vectors:
+    .word __s_stack_top
+    .word __s_reset
+    .rept 14                        @ NMI .. SysTick, including SecureFault
+    .word __s_fault
+    .endr
+
+    .section .s1_text, "ax", %progbits
+    .p2align 2
+
+    .macro progress step
+    .if CRUMB_NS
+    ldr     r1, =(0x5EC00000 | \step)
+    str     r1, [r9]
+    dsb     sy
+    .endif
+    .endm
+
+    .global __s_reset
+    .type __s_reset, %function
+    .thumb_func
+__s_reset:
+    @ TRDC survives a remoteproc stop/start. Revoke reset and runtime grants
+    @ before reading TCM or writing breadcrumbs through the secure alias.
+    ldr     r0, =__s_revoke
+    bl      .Lapply_ops
+    dsb     sy
+    isb     sy
+    .if CRUMB_NS
+    ldr     r9, =CRUMB_S
+    .endif
+    progress 1                      @ secure stage entered, grants revoked
+
+    ldr     r6, =__vector_table
+    ldr     r7, [r6]
+    ldr     r8, [r6, #4]
+
+    ldr     r0, =__s_policy          @ read-only GLBAC before applying the CCM grant
+    bl      .Lapply_ops
+    ldr     r0, =__s_grants          @ CCM, then TCM
+    bl      .Lapply_ops
+    ldr     r0, =__s_sau             @ regions (including NSC), then SAU_CTRL
+    bl      .Lapply_ops
+    dsb     sy
+    isb     sy
+
+    ldr     r0, =__s_stack_base
+    msr     MSPLIM, r0
+    ldr     r0, =__s_core            @ NSACR and SHCSR
+    bl      .Lapply_ops
+    progress 2                      @ reset configuration applied
+
+    @ Every interrupt to non-secure: NVIC_ITNS[0 ..= ICTR.INTLINESNUM] = ~0.
+    ldr     r0, =ICTR
+    ldr     r1, [r0]
+    and     r1, r1, #0xF
+    adds    r1, r1, #1
+    ldr     r0, =NVIC_ITNS0
+    mvn     r2, #0
+1:  str     r2, [r0], #4
+    subs    r1, r1, #1
+    bne     1b
+
+    progress 3                      @ granting OCRAM, then handing over
+    ldr     r0, =__s_ocram
+    bl      .Lapply_ops
+    dsb     sy
+
+    ldr     r1, =VTOR_NS
+    str     r6, [r1]
+    ldr     r1, =AIRCR              @ BFHFNMINS, with VECTKEY
+    ldr     r2, [r1]
+    ldr     r3, =0xFFFF2000
+    bic     r2, r2, r3
+    ldr     r3, =0x05FA2000
+    orr     r2, r2, r3
+    str     r2, [r1]
+    msr     MSP_NS, r7
+    bic     lr, r8, #1              @ BXNS needs bit 0 clear for a non-secure target
+    movs    r0, #0
+    mov     r1, r0
+    mov     r2, r0
+    mov     r3, r0
+    mov     r4, r0
+    mov     r5, r0
+    mov     r6, r0
+    mov     r7, r0
+    mov     r8, r0
+    mov     r9, r0
+    mov     r10, r0
+    mov     r11, r0
+    mov     r12, r0
+    msr     APSR_nzcvqg, r0
+    dsb     sy
+    isb     sy
+    bxns    lr
+    .size __s_reset, . - __s_reset
+
+    @ r0 points to an operation count followed by {{addr, clear, set}} records.
+    @ Stackless walker, clobbers r0-r5 and r12 only.
+.Lclear_ops:
+    mov.w   r12, #0
+    b       .Lwalk_ops
+.Lapply_ops:
+    mvn     r12, #0
+.Lwalk_ops:
+    ldr     r1, [r0], #4
+    cbz     r1, 2f
+1:  ldmia   r0!, {{r2, r3, r4}}
+    ldr     r5, [r2]
+    bic     r5, r5, r3
+    and     r4, r4, r12
+    orr     r5, r5, r4
+    str     r5, [r2]
+    subs    r1, r1, #1
+    bne     1b
+2:  bx      lr
+
+    .global __s_fault
+    .type __s_fault, %function
+    .thumb_func
+__s_fault:
+    .if CRUMB_NS
+    @ Take OCRAM back even when reset faulted partway through granting it.
+    @ Only the OCRAM records belong on this path: other grants may be live.
+    ldr     r0, =__s_ocram
+    bl      .Lclear_ops
+    dsb     sy
+    ldr     r0, =CRUMB_S
+    ldr     r1, =CFSR
+    ldr     r2, [r1]
+    strh    r2, [r0, #10]
+    ldr     r1, =SFAR
+    ldr     r2, [r1]
+    strh    r2, [r0, #6]
+    lsrs    r2, r2, #16
+    strh    r2, [r0, #8]
+    ldr     r1, =SFSR
+    ldr     r2, [r1]
+    strh    r2, [r0, #12]
+    ldr     r2, [r0]
+    uxtb    r2, r2
+    ldr     r1, =0x5EC0F000
+    orr     r2, r2, r1
+    str     r2, [r0]
+    dsb     sy
+    .endif
+3:  b       3b
+    .size __s_fault, . - __s_fault
+
+    .ltorg
+"#,
+            breadcrumbs = const {
+                let addr: u32 = $breadcrumbs;
+                addr
+            },
+        );
+    };
+}
