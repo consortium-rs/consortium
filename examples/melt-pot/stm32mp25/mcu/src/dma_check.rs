@@ -152,7 +152,7 @@ fn dma_snapshot(channel: DMA_Channel) -> (u32, u32, u32) {
 
 /// Run the check once, after `init()` (the defmt ring exists from then on).
 pub async fn run(tim3: Peri<'static, TIM3>) {
-    // SAFETY: the non-secure RCC block, as `timer_driver::bringup` uses it;
+    // SAFETY: the non-secure RCC block for this STM32MP25 instance;
     // only TIM3's own configuration register is written.
     let rcc = unsafe { RCC::from_ptr(RCC_BASE_NS as *mut ()) };
     rcc.TIM3CFGR().modify(|w| {

@@ -67,3 +67,7 @@ party.linux   = { chan = 0, type = "Command" }
 party.cm33    = { chan = 1, type = "SensorReading" }
 config.memory = { base = 0x00064000, length = 0x4000 }
 mtu           = 128
+
+# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+[clock.hse]
+rate = 40_000_000

@@ -121,6 +121,32 @@ fn msi_frequency_select() {
 }
 
 #[test]
+fn reads_bus_divider_and_kernel_mux_outputs() {
+    let mut image = Image::new();
+    let ready = if cfg!(feature = "stm32mp21x") {
+        0x0498
+    } else {
+        0x04a4
+    };
+    image.set(ready, (1 << 8) | 1); // HSE and HSI ready.
+    image.flexgen(0, 5, 0, 0); // HSI / 1.
+    image.set(0x04d0, 1); // LS MCU / 2.
+    let apb3 = if cfg!(feature = "stm32mp21x") {
+        0x04b4
+    } else {
+        0x04bc
+    };
+    image.set(apb3, 2); // APB3 / 4.
+    assert_eq!(image.clocks().frequency(Clock::Apb(3)), 8_000_000);
+
+    let dts = crate::peripherals::DTS::RCC.offset();
+    image.set(usize::from(dts), 1 << 12); // HSE.
+    assert_eq!(image.clocks().frequency(Clock::Dts), 40_000_000);
+    image.set(usize::from(dts), 3 << 12); // Reserved mux value.
+    assert_eq!(image.clocks().frequency(Clock::Dts), 0);
+}
+
+#[test]
 fn predivider_encodings_and_stopped_clocks() {
     let mut image = Image::new();
     let ready_register = if cfg!(feature = "stm32mp21x") {

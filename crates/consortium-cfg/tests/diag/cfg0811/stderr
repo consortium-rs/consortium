@@ -1,0 +1,5 @@
+error[CFG0811]: board clock declarations cannot have an owner
+  ┌─ cfg0811/Consortium.toml:8:9
+  │
+8 │ owner = "cm33"
+  │         ^^^^^^

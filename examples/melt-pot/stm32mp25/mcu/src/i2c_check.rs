@@ -79,13 +79,13 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
         frequency: crate::I2C1_FREQUENCY,
     };
     // SAFETY: The DK grants this instance to the MCU and the RCC gate is
-    // enabled above. The probe uses the manifest's explicit timing settings.
+    // enabled above. The probe reads the live kernel clock.
     let first = match unsafe {
         I2c::new_raw(
             peri.reborrow(),
             crate::Irqs,
             hw,
-            crate::I2C1_CLOCK_HZ,
+            consortium_hal_stm32mp2::peripherals::I2C1::frequency(),
             config,
         )
     } {
@@ -114,7 +114,7 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
             peri.reborrow(),
             crate::Irqs,
             hw,
-            crate::I2C1_CLOCK_HZ,
+            consortium_hal_stm32mp2::peripherals::I2C1::frequency(),
             config,
         )
     } {

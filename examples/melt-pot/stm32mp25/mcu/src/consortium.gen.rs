@@ -47,13 +47,15 @@ defmt::timestamp!(
     "{=u32}", { use ::core::sync::atomic:: { AtomicU32, Ordering }; static COUNT :
     AtomicU32 = AtomicU32::new(0); COUNT.fetch_add(1, Ordering::Relaxed) }
 );
+#[cfg(target_arch = "arm")]
+::consortium_hal_stm32mp2::time_driver!(__CONSORTIUM_TIME_DRIVER);
 /// Interrupt vectors for this endpoint's generated bring-up.
 #[cfg(target_arch = "arm")]
 mod __consortium_vectors {
     use ::consortium_hal_stm32mp2::interrupt;
     #[::consortium_hal_stm32mp2::interrupt]
     fn TIM2() {
-        ::consortium_hal_stm32mp2::timer_driver::on_timer_interrupt();
+        super::__CONSORTIUM_TIME_DRIVER.on_interrupt();
     }
     const _: () = ::core::assert!(
         ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX as u16 == 171u16,
@@ -66,6 +68,8 @@ mod __consortium_vectors {
         >();
     }
 }
+#[cfg(target_arch = "arm")]
+pub use ::consortium_hal_stm32mp2::rcc::ClockCheck;
 /// Runtime bring-up policy. Enabled manifest steps default on.
 #[cfg(target_arch = "arm")]
 #[non_exhaustive]
@@ -73,7 +77,7 @@ pub struct Config {
     pub logger: bool,
     pub mpu: bool,
     pub nvic: bool,
-    pub time_driver: bool,
+    pub clock_check: ClockCheck,
 }
 #[cfg(target_arch = "arm")]
 impl ::core::default::Default for Config {
@@ -82,7 +86,7 @@ impl ::core::default::Default for Config {
             logger: true,
             mpu: true,
             nvic: true,
-            time_driver: true,
+            clock_check: ClockCheck::default(),
         }
     }
 }
@@ -148,13 +152,61 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_stm32mp2::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
-    if config.time_driver {
-        ::consortium_hal_stm32mp2::timer_driver::bringup(__p.TIM2)
-            .expect("time driver timer is not owned by this core");
-        ::consortium_runtime_mcu::log::trace!(
-            "consortium controller init: time driver up"
-        );
+    static __CLOCK_SNAPSHOT: ::consortium_hal_stm32mp2::rcc::Snapshot = ::consortium_hal_stm32mp2::rcc::Snapshot {
+        inputs: ::consortium_hal_stm32mp2::rcc::Inputs {
+            hse: 40000000u32,
+            ..::consortium_hal_stm32mp2::rcc::Inputs::DEFAULT
+        },
+        rates: &[(::consortium_hal_stm32mp2::rcc::Clock::Hse, 40000000u32)],
+    };
+    ::consortium_hal_stm32mp2::rcc::install_snapshot(&__CLOCK_SNAPSHOT);
+    if !matches!(config.clock_check, ClockCheck::Off) {
+        let __clocks = ::consortium_hal_stm32mp2::rcc::Clocks::live();
+        for (name, node, min, max) in [
+            ("hse", ::consortium_hal_stm32mp2::rcc::Clock::Hse, 40000000u32, 40000000u32),
+        ] {
+            let measured = __clocks.frequency(node);
+            if measured == 0 || measured < min || measured > max {
+                ::consortium_runtime_mcu::log::error!(
+                    "clock {}: expected {}..={} Hz, measured {} Hz", name, min, max,
+                    measured
+                );
+                if matches!(config.clock_check, ClockCheck::Panic) {
+                    panic!(
+                        "clock {}: expected {}..={} Hz, measured {} Hz", name, min, max,
+                        measured
+                    );
+                }
+            }
+        }
     }
+    let __timer_irq = ::consortium_hal_stm32mp2::Interrupt::TIM2;
+    ::consortium_hal_stm32mp2::hal::nvic::disable(__timer_irq);
+    ::consortium_hal_stm32mp2::hal::nvic::unpend(__timer_irq);
+    ::consortium_hal_stm32mp2::claim::check::<
+        ::consortium_hal_stm32mp2::peripherals::TIM2,
+    >()
+        .expect("time driver timer is not owned by this core");
+    let __timer_claim = ::consortium_hal_stm32mp2::claim::enable::<
+        ::consortium_hal_stm32mp2::peripherals::TIM2,
+    >()
+        .expect("could not claim the time driver clock");
+    // SAFETY: the RIF grant was checked before claiming the gate,
+    // and the generated timer interrupt stays masked during setup.
+    unsafe {
+        __CONSORTIUM_TIME_DRIVER
+            .init_timer(
+                __p.TIM2,
+                ::consortium_hal_stm32mp2::peripherals::TIM2::frequency(),
+                __timer_claim,
+            );
+    }
+    // SAFETY: the reserved vector is masked during startup, before
+    // any priority-based critical section depends on this line.
+    unsafe { ::consortium_hal_stm32mp2::hal::nvic::set_priority(__timer_irq, 0x80) };
+    // SAFETY: the generated vector forwards to the installed timer driver.
+    unsafe { ::consortium_hal_stm32mp2::hal::nvic::enable(__timer_irq) };
+    ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
     __consortium_install_channels(__p.IPCC1);
     let channels = Channels::take();
     let peripherals = Peripherals {};

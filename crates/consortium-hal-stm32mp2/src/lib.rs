@@ -49,15 +49,11 @@
 //!
 //! # Drivers
 //!
-//! `adc`, `can`, `dma`, `gpio`, `i2c`, `i3c`, `lptim`, `spi`, `timer`, `uart`,
-//! and `watchdog` are always compiled, as in Embassy: a binary pays only for the
-//! drivers it constructs, and which core owns a peripheral is the manifest's and
-//! the singletons' business, not the feature set's. Only `timer_driver` is
-//! behind a feature.
+//! The driver modules are always compiled. The manifest and the peripheral
+//! singletons determine which peripherals a core can drive.
 //!
-//! `timer_driver` (`time-driver-gp-tim`) is the Embassy time driver over TIM2;
-//! `consortium-cfg` emits its bring-up into the generated `init()` unless
-//! `[profile] time_driver = false`.
+//! Generated firmware invokes [`time_driver!`] once when the manifest reserves a
+//! supported timer. Its generated `init()` starts the timer using its kernel clock.
 //!
 //! # Chip selection
 //!
@@ -301,7 +297,6 @@ pub mod rif;
 
 pub mod spi;
 
-#[cfg(feature = "time-driver-gp-tim")]
 pub mod timer_driver;
 
 pub mod timer;

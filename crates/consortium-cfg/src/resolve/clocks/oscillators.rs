@@ -19,14 +19,11 @@ use consortium_data::oscillator::{InternalRate, Kind, Oscillator};
 
 use crate::{
     CfgError,
-    ir::{
-        ClockAccuracy, ClockInfo, ClockSetting, IrBuilder, Owner, PlatformUser, Rate, ResourceId,
-        ResourceInfo, ResourceKey,
-    },
+    ir::{ClockAccuracy, ClockInfo, ClockSetting, IrBuilder, Rate, ResourceId},
     source::ManifestPath,
 };
 
-use super::{Report, declared, has_pll_options, info, intern, path};
+use super::{Report, has_pll_options, info, intern, path};
 
 pub(super) fn initialize(
     ir: &mut IrBuilder,
@@ -120,8 +117,8 @@ pub(super) fn define(
 ) -> Result<(), CfgError> {
     if declaration.expect.is_some()
         || declaration.tolerance.is_some()
-        || declaration.check.is_some()
         || declaration.source.is_some()
+        || super::board::has_dividers(declaration)
         || has_pll_options(declaration)
     {
         return report(
@@ -161,28 +158,9 @@ pub(super) fn define(
                     None,
                 );
             };
-            let owner = if let Some(core) = declaration.owner {
-                if !ir.0.target.has_core(core) {
-                    return report(
-                        CfgError::ClockOscillator(format!(
-                            "owner {core} is not visible on this chip"
-                        )),
-                        at.clone().key("owner"),
-                        None,
-                    );
-                }
-                Owner::Core(core)
-            } else {
-                Owner::Platform(PlatformUser::ClockTree)
-            };
             let clock = info(ir, id);
             set_internal(clock, setting);
             clock.board_origin = None;
-            ir.claim(
-                ResourceKey::Clock(oscillator.name.into()),
-                ResourceInfo::Unknown,
-                declared(owner, at.clone().key("freqsel")),
-            );
         }
         Kind::Internal { .. } | Kind::BoardTrimmed { .. } => {
             let reason = if matches!(oscillator.kind, Kind::BoardTrimmed { .. }) {

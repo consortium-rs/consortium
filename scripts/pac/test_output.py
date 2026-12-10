@@ -946,6 +946,13 @@ def test_clock_topology():
         if path.stem.startswith(("mimx95_", "mimx952_")):
             annotate_clocks(chip, path.stem)
         clock_topology(chip, path.stem, catalog)
+        if path.stem.startswith("stm32mp") and any(
+            entry.get("clock", {}).get("kind") == "rcc" and not entry.get("clock_root")
+            for entry in chip["peripherals"]
+        ):
+            print(f"{path.stem}: RCC gate without a kernel or bus clock")
+            failed += 1
+            continue
         if (
             nodes != chip.get("clock_nodes", [])
             or roots != [entry.get("clock_root") for entry in chip["peripherals"]]

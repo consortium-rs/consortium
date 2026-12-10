@@ -669,14 +669,14 @@ Consortium takes four things from this and changes one:
 ### The manifest
 
 ```toml
-# Request: the compiler makes it so, and claims what it changes.
+# AP rate request.
 [peripheral.i2c1]
-owner = "cm33"
+owner = "ap"
 clock = 64_000_000
 
-# Request with a pinned source: a constraint on the selection, not wiring.
+# AP request with a pinned source.
 [peripheral.usart3]
-owner = "cm33"
+owner = "ap"
 clock = { rate = 100_000_000, source = "pll7" }
 
 # Expectation: whatever the board runs must be this rate. Claims nothing.
@@ -684,16 +684,16 @@ clock = { rate = 100_000_000, source = "pll7" }
 owner = "cm33"
 clock = { expect = 100_000_000, tolerance = 1_000_000 }
 
-# A request whose runtime check is switched off.
+# A controller expectation whose runtime check is switched off.
 [peripheral.spi3]
 owner = "cm33"
-clock = { rate = 50_000_000, check = false }
+clock = { expect = 50_000_000, check = false }
 
 # Board node: an expectation does not claim it.
 [clock.pll4]
 expect = 800_000_000
 
-# Claimed node: explicit parameters under the reference manual's names.
+# Board declaration: explicit PLL parameters from board firmware.
 [clock.pll7]
 source = "hse"
 frefdiv = 1
@@ -715,10 +715,10 @@ controller-core peripheral is `CFG0811`):
 - **`source`** uses the vendor's node names (`pll7`, `hsi` on STM32MP2;
   `SYS_PLL1_PFD0_DIV2` on i.MX), checked against the chip database like pads and
   signals.
-- **`[clock.<node>]` with parameters** claims the node. Parameters are the family's
-  fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`, i.MX 93 `mfi`/`mfn`/
-  `mfd`/`rdiv`/`odiv`), checked by `FamilyRules`. No rate is solved for at a PLL. An
-  optional `owner` settles a node that several cores' requests share.
+- **`[clock.<node>]` with parameters** describes the board clock. PLL parameters
+  use the family's fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`
+  and i.MX 93 `mfi`/`mfn`/`mfd`/`rdiv`/`odiv`). The resolver computes the
+  resulting rate from those fields. `owner` on a board declaration is `CFG0811`.
 - **Nodes the manifest does not list belong to the board.** Their rates come from the
   base configuration as `Owner::Bsp` claims and are read-only inputs to resolution.
   Claiming one the base locks or gives to another core is a conflict.
@@ -839,8 +839,8 @@ mode = "crystal"
     | LSI        | T<sub>J</sub> = −40 to 125 °C | 28.8 kHz   | 32 kHz | 33.6 kHz   |
 
     The checks use the full-temperature LSI range. On MP25 and MP23, MSI's `FREQSEL`
-    follows the board. To claim it, use `[clock.msi]` with `freqsel = 0` or
-    `freqsel = 1`. Set `owner` to assign the claim to a core. The nominal rate and
+    follows the board. To describe the setting, use `[clock.msi]` with `freqsel = 0`
+    or `freqsel = 1`. The nominal rate and
     bounds come from the selected row. MP21's MSI runs at 16 MHz only (DS14556 p. 19); its electrical table also lists
     `FREQSEL = 0`, copied from the MP25 datasheet, and the chip data leaves that row
     out.
@@ -882,14 +882,10 @@ mode = "crystal"
   as a `Board` rate; the chip's fixed value. A devkit therefore needs no `[clock.hse]`.
   A manifest rate that differs from the base tree's is a conflict with both labels,
   since one of the two describes another board.
-- **PLLs above a changed oscillator are recomputed, not re-solved.** A custom board's
-  BSP already tunes `st,pll` for its crystal: those parameters are imported as `Board`,
-  the PLL outputs are `Derived` from the new input, and requests select from them. PLL
-  parameters kept from a reference board are recomputed from the new input. A PLL whose
-  reference or VCO frequency leaves the chip's limits is an error naming it. Otherwise
-  its outputs shift (40 MHz to 32 MHz with the same dividers lowers each by 20%), and
-  requests that no longer reach their rate fail with the closest reachable one. The fix
-  is to claim the PLL with explicit parameters:
+- **PLLs above a changed oscillator are recomputed.** Declare the parameters
+  programmed by board firmware. If the reference, phase detector or VCO rate leaves
+  the chip's limits, `CFG0812` names the PLL. For example, a 32 MHz HSE and the
+  following parameters give a 1200 MHz VCO.
 
   ```toml
   [clock.pll4]
@@ -1094,10 +1090,9 @@ In `legalize`:
   both labels;
 - a 16-bit timer is accepted, but the driver wakes on every counter overflow, so it is
   the `narrow_time_driver` lint, a warning by default;
-- until the timer's rate comes from the clock IR (stage C), only the family default is
-  accepted. Another instance is an error that says why: `bringup` assumes TIM2 at
-  64 MHz, which already runs the MP25 time base about 3× fast, and every other timer
-  would repeat it.
+- STM32MP2 generated `init()` uses the reserved timer's kernel clock. `CFG0901`
+  accepts TIM2 and keeps the remaining STM32MP2 candidates gated on hardware validation.
+  i.MX 9 still accepts only LPIT1 while its HAL bring-up uses a fixed rate.
 
 A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
 cannot reach TIM2) gets no time driver and a note, until SysTick.
@@ -1125,9 +1120,9 @@ cannot reach TIM2) gets no time driver and a note, until SysTick.
   `narrow_time_driver` lint, and the note for a core with no supported timer. The time
   driver's timer and clock claims carry `Generated { by: TimeDriver }`. The
   `Config::time_driver` knob is still generated until stage C.
-- **Stage C:** the timer's rate from the clock IR, the install from generated code,
-  the HAL features and `Config::time_driver` removed, and the other instances opened
-  once each has run on hardware.
+- **Stage C:** STM32MP2 implements clock-backed initialization and generated driver
+  registration in C9.4. Other instances open as each passes board validation.
+  i.MX 9 moves registration and rate resolution in its family stages.
 - **Stage D:** `"systick"` ([implementation order](../hal/implementation-order.md),
   step 16).
 

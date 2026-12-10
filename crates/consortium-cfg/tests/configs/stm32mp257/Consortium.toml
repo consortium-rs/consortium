@@ -57,3 +57,7 @@ secure   = false
 pin.miso = "PD1"
 pin.mosi = "PD9"
 pin.sck  = "PD11"
+
+[peripheral.spi1.clock]
+expect    = 64_000_000
+tolerance = 320_000

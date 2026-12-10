@@ -54,7 +54,6 @@ consortium-hal-stm32mp2 = { default-features = false, features = [
   "defmt",
   "rt",
   "stm32mp25x",
-  "time-driver-gp-tim",
 ], path = "../../../../crates/consortium-hal-stm32mp2", version = "0.7.0" }
 consortium-dbg = { default-features = false, features = [
   "logger",

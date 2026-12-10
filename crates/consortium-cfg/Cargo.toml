@@ -60,7 +60,6 @@ consortium-hal-imx9 = { default-features = false, features = [
 ], path = "../consortium-hal-imx9" }
 consortium-hal-stm32mp2 = { default-features = false, features = [
   "stm32mp25x",
-  "time-driver-gp-tim",
 ], path = "../consortium-hal-stm32mp2" }
 # Generated code names the Type-A bells under `bell::{ipcc,mu,hsem}`, which core
 # exposes only with a chip of each family selected.

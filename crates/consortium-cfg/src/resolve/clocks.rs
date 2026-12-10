@@ -23,6 +23,7 @@ use consortium_cfg_common::config::{
 };
 use consortium_data::{
     chipmap::{ClockGate, ClockRoot},
+    clock::{STM32_FLEXGEN_SOURCES, stm32_divider},
     oscillator::{self, Kind},
 };
 use consortium_dts::{Cell, Node, PropValue};
@@ -42,6 +43,7 @@ use crate::{
 use super::{Report, declared, path};
 
 mod accuracy;
+mod board;
 mod oscillators;
 
 type Notice = (CfgError, ManifestPath, Level);
@@ -65,6 +67,30 @@ pub(crate) fn resolve(
                 let options = peripheral.clock.as_ref().map(|clock| clock.options());
                 let at = path("peripheral").key(&driver.name).key("clock");
                 let device = catalog.peripheral(&driver.name, peripheral.owner);
+                if peripheral.owner != VisibleCore::Ap
+                    && let Some(options) = &options
+                    && (options.rate.is_some() || options.source.is_some())
+                {
+                    let at = if options.source.is_some() {
+                        at.key("source")
+                    } else {
+                        // Integer shorthand points at the clock key itself.
+                        match peripheral.clock {
+                            Some(consortium_cfg_common::config::PeripheralClock::Options(_)) => {
+                                at.key("rate")
+                            }
+                            _ => at,
+                        }
+                    };
+                    report(
+                        CfgError::BoardClockClaim(
+                            "a controller-core peripheral cannot request a clock rate or source; use expect to check the board rate".into(),
+                        ),
+                        at,
+                        None,
+                    )?;
+                    continue;
+                }
                 if device.gate.is_none() && options.is_none() {
                     continue;
                 }
@@ -125,7 +151,7 @@ pub(crate) fn resolve(
     let mut declared_nodes = BTreeMap::new();
     for (name, declaration) in &config.clock {
         let at = path("clock").key(name);
-        let Some(name) = catalog.name(name) else {
+        let Some(name) = catalog.declaration_name(name) else {
             report(CfgError::UnknownClock(name.clone()), at, None)?;
             continue;
         };
@@ -137,47 +163,57 @@ pub(crate) fn resolve(
             )?;
             continue;
         }
+        if declaration.owner.is_some() {
+            report(
+                CfgError::BoardClockClaim("board clock declarations cannot have an owner".into()),
+                at.key("owner"),
+                None,
+            )?;
+            continue;
+        }
         let node = intern(ir, &name, None);
-        if declaration.rate.is_some() || declaration.mode.is_some() || declaration.freqsel.is_some()
+        if info(ir, node).parent.is_none()
+            && let Some(parent) = catalog.gate_parents.get(&name)
         {
-            let Some(oscillator) = oscillator::for_die(&target.database.name)
-                .iter()
-                .find(|osc| osc.name == name)
-            else {
-                report(
-                    CfgError::ClockOption(
-                        "a named rate, mode, or freqsel declaration requires an oscillator".into(),
-                    ),
-                    at,
-                    None,
-                )?;
-                continue;
-            };
-            oscillators::define(ir, node, oscillator, declaration, &at, report)?;
-        } else if let Some(rate) = declaration.expect {
-            if has_pll_options(declaration)
-                || declaration.source.is_some()
-                || declaration.owner.is_some()
-            {
-                report(
-                    CfgError::ClockOption(
-                        "a clock expectation cannot claim or configure the node".into(),
-                    ),
-                    at.clone().key("expect"),
-                    None,
-                )?;
-            }
+            let parent = intern(ir, parent, None);
+            let clock = info(ir, node);
+            clock.parent = Some(parent);
+            clock.setting = ClockSetting::Gate;
+        }
+        let oscillator = oscillator::for_die(&target.database.name)
+            .iter()
+            .find(|osc| osc.name == name);
+        let has_settings = declaration.rate.is_some()
+            || declaration.mode.is_some()
+            || declaration.freqsel.is_some()
+            || declaration.source.is_some()
+            || board::has_dividers(declaration)
+            || has_pll_options(declaration);
+
+        if !has_settings && let Some(rate) = declaration.expect {
             expectation(
                 ir,
                 node,
                 expected(rate, declaration.tolerance, declaration.check, &at),
                 report,
             )?;
+        } else if let Some(oscillator) = oscillator {
+            oscillators::define(ir, node, oscillator, declaration, &at, report)?;
+            info(ir, node).declaration = Some(at);
+            info(ir, node).check = declaration.check.unwrap_or(true);
         } else {
-            declare_pll(ir, &catalog, node, &name, declaration, &at, report)?;
+            board::define(ir, &catalog, node, &name, declaration, &at, report)?;
         }
     }
+
+    if target.family == Family::Stm32mp2 {
+        board::connect_dividers(ir);
+        board::check_readable(ir, report)?;
+    }
     accuracy::evaluate(ir, config.lints.imprecise_clock, report, &mut notices)?;
+    if target.family == Family::Stm32mp2 {
+        board::report_unknown(ir, &mut notices);
+    }
     Ok(notices)
 }
 
@@ -191,6 +227,8 @@ struct PeripheralClock {
 struct Catalog<'a> {
     target: &'a Target,
     names: BTreeMap<String, String>,
+    roots: BTreeMap<String, ClockRoot>,
+    gate_parents: BTreeMap<String, String>,
 }
 
 impl<'a> Catalog<'a> {
@@ -198,6 +236,8 @@ impl<'a> Catalog<'a> {
         let mut catalog = Self {
             target,
             names: BTreeMap::new(),
+            roots: BTreeMap::new(),
+            gate_parents: BTreeMap::new(),
         };
         for core in target
             .database
@@ -227,10 +267,50 @@ impl<'a> Catalog<'a> {
                 }
                 if let Some(root) = &peripheral.clock_root {
                     catalog.insert(&root.name);
+                    if peripheral.clock.is_some() {
+                        let gate =
+                            gate_name(&peripheral.name, peripheral.clock.as_ref(), target.family);
+                        if gate != root.name {
+                            catalog.gate_parents.insert(gate, root.name.clone());
+                        }
+                    }
+                    catalog.roots.insert(root.name.clone(), root.clone());
                     for name in &root.sources {
                         catalog.insert(name);
                     }
                 }
+            }
+        }
+        if target.family == Family::Stm32mp2 {
+            for channel in 0..64 {
+                catalog.insert(&format!("ck_flexgen_{channel:02}"));
+            }
+            for (alias, name) in [
+                ("lsmcu", "icn_ls_mcu"),
+                ("ck_icn_ls_mcu", "icn_ls_mcu"),
+                ("timg1_ck", "timg1"),
+                ("timg2_ck", "timg2"),
+            ] {
+                catalog.names.insert(normalize(alias), name.to_owned());
+            }
+            for bus in 1..=4 {
+                let name = format!("icn_apb{bus}");
+                for alias in [format!("apb{bus}"), format!("ck_{name}")] {
+                    catalog.names.insert(normalize(&alias), name.clone());
+                }
+            }
+            for name in [
+                "icn_ls_mcu",
+                "icn_apb1",
+                "icn_apb2",
+                "icn_apb3",
+                "icn_apb4",
+                "timg1",
+                "timg2",
+                "audio",
+                "spdif",
+            ] {
+                catalog.insert(name);
             }
         }
         for oscillator in oscillator::for_die(&target.database.name) {
@@ -250,6 +330,16 @@ impl<'a> Catalog<'a> {
 
     fn name(&self, name: &str) -> Option<String> {
         self.names.get(&normalize(name)).cloned()
+    }
+
+    fn declaration_name(&self, name: &str) -> Option<String> {
+        if self.target.family == Family::Imx93 {
+            let root = format!("{}_root", name.to_ascii_lowercase());
+            if self.roots.contains_key(&root) {
+                return Some(root);
+            }
+        }
+        self.name(name)
     }
 
     fn peripheral(&self, name: &str, core: VisibleCore) -> PeripheralClock {
@@ -350,8 +440,13 @@ fn claim_gate(
     let parent = device
         .root
         .as_ref()
+        .filter(|root| root.name != device.name)
         .map(|root| intern(ir, &root.name, None));
-    info(ir, id).parent = parent;
+    if parent.is_some() {
+        let clock = info(ir, id);
+        clock.parent = parent;
+        clock.setting = ClockSetting::Gate;
+    }
     ir.claim(
         ResourceKey::Clock(device.name.clone()),
         ResourceInfo::Unknown,
@@ -608,12 +703,12 @@ fn declare_pll(
     let imx = declaration.mfi.zip(declaration.rdiv).zip(declaration.odiv);
     let setting = match (catalog.target.family, stm, imx) {
         // Widths come from STM32 RCC PLLxCFGR2/3/6/7 and i.MX 93 PLL DIV,
-        // NUMERATOR and DENOMINATOR. Rate and VCO limits belong to Stage C.
+        // NUMERATOR and DENOMINATOR. Electrical limits are checked after resolving rates.
         (Family::Stm32mp2, Some(((frefdiv, fbdiv), (postdiv1, postdiv2))), None)
-            if name
-                .strip_prefix("pll")
-                .is_some_and(|n| n.parse::<u8>().is_ok())
-                && matches!(source.as_str(), "hse" | "hsi" | "msi")
+            if matches!(
+                name,
+                "pll2" | "pll3" | "pll4" | "pll5" | "pll6" | "pll7" | "pll8"
+            ) && matches!(source.as_str(), "hse" | "hsi" | "msi")
                 && (1..=63).contains(&frefdiv)
                 && (1..=4095).contains(&fbdiv)
                 && (1..=7).contains(&postdiv1)
@@ -673,67 +768,10 @@ fn declare_pll(
             );
         }
     };
-    if declaration.check.is_some() {
-        return report(
-            CfgError::ClockOption("check applies to a rate request or expectation".into()),
-            at.clone().key("check"),
-            None,
-        );
-    }
-    if let Some(existing) = ir.0[id].grants.first() {
-        let secondary = (existing.owner != Owner::Bsp).then(|| existing.origin.path.clone());
-        return report(
-            CfgError::ClockConflict(format!(
-                "clock '{name}' is already owned by {:?}",
-                existing.owner
-            )),
-            at.clone(),
-            secondary,
-        );
-    }
-    let mut owners =
-        ir.0.resources
-            .iter()
-            .filter(|resource| {
-                let ResourceInfo::Clock(clock) = &resource.info else {
-                    return false;
-                };
-                clock
-                    .requests
-                    .iter()
-                    .any(|request| request.source == Some(id))
-            })
-            .flat_map(|resource| resource.grants.iter().map(|grant| grant.owner));
-    let owner = if let Some(owner) = declaration.owner {
-        if !catalog.target.has_core(owner) {
-            return report(
-                CfgError::ClockPll(format!("owner {owner} is not visible on this chip")),
-                at.clone().key("owner"),
-                None,
-            );
-        }
-        Owner::Core(owner)
-    } else if let Some(first) = owners.next() {
-        if owners.any(|owner| owner != first) {
-            return report(
-                CfgError::ClockConflict(format!("shared PLL '{name}' needs an explicit owner")),
-                at.clone(),
-                None,
-            );
-        }
-        first
-    } else {
-        Owner::Platform(PlatformUser::ClockTree)
-    };
     let source = intern(ir, &source, None);
     let clock = info(ir, id);
     clock.setting = setting;
     clock.parent = Some(source);
-    ir.claim(
-        ResourceKey::Clock(name.into()),
-        ResourceInfo::Unknown,
-        declared(owner, at.clone()),
-    );
     Ok(())
 }
 

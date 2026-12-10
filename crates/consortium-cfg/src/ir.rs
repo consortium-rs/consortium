@@ -158,6 +158,8 @@ pub struct ClockInfo {
     pub rate: Rate,
     pub accuracy: ClockAccuracy,
     pub board_origin: Option<ClockBoardOrigin>,
+    pub declaration: Option<ManifestPath>,
+    pub check: bool,
     pub expectations: Vec<ClockExpectation>,
     pub requests: Vec<ClockRequest>,
 }
@@ -167,6 +169,14 @@ pub enum ClockSetting {
     #[default]
     Board,
     Oscillator(Option<OscillatorMode>),
+    Root {
+        div: u32,
+    },
+    Divider {
+        div: u32,
+    },
+    Mux,
+    Gate,
     InternalOscillator {
         freqsel: Option<u8>,
     },

@@ -4,5 +4,5 @@ shared      = "./shared"
 deploy_root = "/opt/consortium"
 
 [peripheral.usart3]
-owner = "cm33"
+owner = "ap"
 clock = { expect = 64_000_000, rate = 64_000_000 }

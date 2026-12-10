@@ -24,17 +24,19 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 9: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-10: Clock("ck_ker_tim2") Clock(ClockInfo { parent: Some(ResourceId(16)), gate: Some(Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+10: Clock("ck_flexgen_00") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+11: Clock("ck_ker_tim2") Clock(ClockInfo { parent: Some(ResourceId(18)), gate: Some(Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-11: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-12: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, expectations: [], requests: [] })
-13: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-14: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, expectations: [], requests: [] })
-15: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
-16: Clock("timg1") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+12: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(Some(Crystal)), rate: Fixed(40000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("hse")])), check: true, expectations: [], requests: [] })
+13: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+14: Clock("icn_ls_mcu") Clock(ClockInfo { parent: Some(ResourceId(10)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+15: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+16: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+17: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+18: Clock("timg1") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(5), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(3), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(4), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(9), ResourceId(6), ResourceId(8), ResourceId(7)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(0), clock: Some(ResourceId(10)) }
+TimeDriver { core: Mcore(Cm33), timer: ResourceId(0), clock: Some(ResourceId(11)) }

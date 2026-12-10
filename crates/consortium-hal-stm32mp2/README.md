@@ -42,23 +42,24 @@ carries the exclusivity obligation the safe path discharges.
 Every driver is always compiled, as in Embassy; only the time driver is behind a
 feature (on by default).
 
-| Module           | Covers                                                       |
-| ---------------- | ------------------------------------------------------------ |
-| `adc`            | ADC                                                          |
-| `can`            | FDCAN                                                        |
-| `dma`            | DMA (channels come from the chip dump)                       |
-| `gpio`           | GPIO / pin handles                                           |
-| `i2c`            | I2C                                                          |
-| `i3c`            | I3C                                                          |
-| `spi`            | SPI                                                          |
-| `timer`, `lptim` | General timers, LPTIM                                        |
-| `timer_driver`   | Embassy time driver over TIM2 (feature `time-driver-gp-tim`) |
-| `uart`           | USART, including IRQ-buffered `BufferedUart`                 |
-| `watchdog`       | IWDG1–4 (MP21), IWDG1–5 (MP25)                               |
+| Module           | Covers                                              |
+| ---------------- | --------------------------------------------------- |
+| `adc`            | ADC                                                 |
+| `can`            | FDCAN                                               |
+| `dma`            | DMA (channels come from the chip dump)              |
+| `gpio`           | GPIO / pin handles                                  |
+| `i2c`            | I2C                                                 |
+| `i3c`            | I3C                                                 |
+| `spi`            | SPI                                                 |
+| `timer`, `lptim` | General timers, LPTIM                               |
+| `timer_driver`   | Embassy time driver and firmware registration macro |
+| `uart`           | USART, including IRQ-buffered `BufferedUart`        |
+| `watchdog`       | IWDG1–4 (MP21), IWDG1–5 (MP25)                      |
 
-`timer_driver` is what `consortium-cfg` brings up in the generated `init()` when the core
-has a supported timer. `uart`'s `BufferedUart` is what
-`consortium-ipc-transport-uart`'s chip features bind to.
+When the manifest reserves a supported timer, the generated firmware module invokes
+`time_driver!` to register it. Generated `init()` checks the timer's RIF grant,
+claims its gate, and starts the timer using its kernel clock. `uart`'s `BufferedUart`
+is what `consortium-ipc-transport-uart`'s chip features bind to.
 
 ## Chip selection
 

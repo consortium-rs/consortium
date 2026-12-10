@@ -163,7 +163,10 @@ pub fn render(
     strict_remoteproc: bool,
 ) -> Result<Option<RenderedDts>, CfgError> {
     let layout = &frozen.analyses()?.linux;
-    if layout.uio.devices.is_empty() && layout.memory.remoteproc.is_empty() {
+    if layout.uio.devices.is_empty()
+        && layout.memory.remoteproc.is_empty()
+        && layout.hse_override.is_none()
+    {
         return Ok(None);
     }
     if let Some(base) = &frozen.target().base
@@ -192,7 +195,7 @@ pub fn render_linux_dts(
     linux: &Path,
     strict_remoteproc: bool,
 ) -> Result<Option<RenderedDts>, CfgError> {
-    if ir.uio.devices.is_empty() && ir.memory.remoteproc.is_empty() {
+    if ir.uio.devices.is_empty() && ir.memory.remoteproc.is_empty() && ir.hse_override.is_none() {
         return Ok(None);
     }
     let base = BaseTree::load(linux, chip, devkit, base_override)?;
@@ -356,6 +359,8 @@ pub struct RprocCarveout {
 /// The result of analyzing a base tree against the lowered UIO layout.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Analysis {
+    /// Whether the BSP exposes the HSE oscillator as a Linux device-tree node.
+    pub has_hse: bool,
     /// Enabled SRAM consumers displaced by a shared-memory window.
     pub conflicts: Vec<Reference>,
     /// BSP mailbox nodes that can serve as UIO devices in place.
@@ -442,6 +447,9 @@ pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Ana
     }
 
     Analysis {
+        has_hse: files
+            .iter()
+            .any(|file| edit::find_by_label(file, "clk_hse").is_some()),
         conflicts,
         doorbells,
         rprocs,
@@ -729,6 +737,30 @@ fn node_reg(node: &Node) -> Option<(u64, u64)> {
 /// Renders only the Consortium changes in a board include.
 fn render_fragment(analysis: &Analysis, ir: &LinuxLayout) -> String {
     let mut file = File::new();
+
+    // SCMI-based Linux trees can expose HSE without defining a clk_hse node.
+    // The declaration still supplies the crystal rate to the controller snapshot.
+    if analysis.has_hse
+        && let Some((hz, mode)) = ir.hse_override
+    {
+        use consortium_cfg_common::config::OscillatorMode;
+        let mut hse = NodeOverlay::new(Reference::label("clk_hse")).property(Property::cells(
+            "clock-frequency",
+            vec![Cell::number(u64::from(hz))],
+        ));
+        hse = match mode {
+            OscillatorMode::Crystal => hse
+                .deletion(Deletion::Property("st,bypass".into()))
+                .deletion(Deletion::Property("st,digbypass".into())),
+            OscillatorMode::Bypass => hse
+                .deletion(Deletion::Property("st,digbypass".into()))
+                .property(Property::boolean("st,bypass")),
+            OscillatorMode::DigitalBypass => hse
+                .deletion(Deletion::Property("st,bypass".into()))
+                .property(Property::boolean("st,digbypass")),
+        };
+        file.items.push(hse.into());
+    }
 
     if let Some(root) = ir_root_node(ir, analysis) {
         file.items.push(root.into());

@@ -1,3 +1,9 @@
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ cfg0701/Consortium.toml:7:1
+  │
+7 │ [peripheral.tim2]
+  │ ^^^^^^^^^^^^^^^^^
+
 error[CFG0701]: multiple claims on peripheral TIM2
   ┌─ cfg0701/Consortium.toml:5:15
   │

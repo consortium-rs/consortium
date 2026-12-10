@@ -1,5 +1,0 @@
-error[CFG0801]: an external oscillator accepts only rate and mode
-  ┌─ clock_oscillator_owner/Consortium.toml:6:1
-  │
-6 │ [clock.hse]
-  │ ^^^^^^^^^^^

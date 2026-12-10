@@ -1,4 +1,4 @@
-error[CFG0901]: only TIM2 can back the time driver until stage C resolves its rate from the clock IR. The current HAL bring-up assumes TIM2 at 64 MHz
+error[CFG0901]: only TIM2 can back the STM32MP2 time driver until TIM5 is validated on hardware in C9.8
   ┌─ cfg0901/Consortium.toml:5:15
   │
 5 │ time_driver = "tim5"

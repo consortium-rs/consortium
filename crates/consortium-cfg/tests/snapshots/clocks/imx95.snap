@@ -3,12 +3,9 @@ busaon  [unknown]
   Platform(TimeDriver) Rw  profile.time_driver
 fro  [unknown]
   accuracy [unbounded]
-lpi2c1 <- clock syspll1_pfd0_div2  24000000 Hz [stated]
+lpi2c1  24000000 Hz [stated]
   gate Scmi { id: 47, root: "LPI2C1", shared: false }
   Core(Mcore(Cm7)) Rw  peripheral.lpi2c1
-  Core(Mcore(Cm7)) Rw  peripheral.lpi2c1.clock.rate
-  request 24000000 Hz from clock syspll1_pfd0_div2  check=true  peripheral.lpi2c1.clock.rate
 osc_24m  24000000 Hz [fixed]
   setting Oscillator(None)
 osc_32k  [unknown]
-syspll1_pfd0_div2  [unknown]

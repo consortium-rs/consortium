@@ -503,8 +503,52 @@ def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
     for peripheral in chip["peripherals"]:
         peripheral.pop("clock_root", None)
         name = peripheral["name"].upper()
-        if name in roots:
-            peripheral["clock_root"] = roots[name]
+        root = roots.get(name)
+        gate = peripheral.get("clock", {})
+        if (
+            soc.startswith("stm32mp")
+            and root
+            and root["name"].startswith("icn_")
+            and not gate
+        ):
+            root = None
+        if soc.startswith("stm32mp") and gate.get("kind") == "rcc":
+            register = gate["register"].removesuffix("CFGR")
+            root = root or roots.get(register) or roots.get(name.split("_")[0])
+            # RM0506/RM0457 and OP-TEE's clk-stm32mp2{1,5}.c include
+            # these links even when Linux gets the clocks via SCMI.
+            flexgen = {
+                "USBH": 4,
+                "USB3DRD": 4,
+                "DCMIPP": 29,
+                "STGEN": 33,
+                "UCPD": 35,
+                "OSPI1": 48,
+                "OSPI2": 49,
+                "FMC": 50,
+            }.get(register)
+            if flexgen is not None:
+                root = {"name": f"ck_flexgen_{flexgen:02}", "index": flexgen}
+            elif register in {"HSEM", "IPCC1", "IPCC2"}:
+                root = {"name": "icn_ls_mcu", "index": None}
+            elif register in {"BSEC", "GICV2M"}:
+                root = {
+                    "name": "icn_apb3" if register == "BSEC" else "icn_apb4",
+                    "index": None,
+                }
+            elif register == "RTC":
+                root = {
+                    "name": "ck_ker_rtc",
+                    "index": None,
+                    "sources": ["lse", "lsi", "ck_rtc_hse"],
+                }
+            kind = peripheral["block"].split("/")[0]
+            if kind in {"gpio", "dma", "dma_channel", "lpdma"}:
+                root = {"name": "icn_ls_mcu", "index": None}
+            elif kind == "iwdg":
+                root = {"name": "lsi", "index": None}
+        if root:
+            peripheral["clock_root"] = root
     if nodes:
         chip["clock_nodes"] = sorted(nodes)
     else:

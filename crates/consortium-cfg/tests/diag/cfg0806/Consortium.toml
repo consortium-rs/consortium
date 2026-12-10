@@ -5,6 +5,6 @@ deploy_root = "/opt/consortium"
 
 [lints]
 unchecked_clock = "deny"
-[peripheral.spi8]
-owner = "cm0p"
+[peripheral.test_clock]
+owner = "ap"
 clock = 50_000_000

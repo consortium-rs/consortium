@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use proc_macro2::TokenStream;
+use quote::quote;
+
+use crate::{
+    analysis::clocks::{ClockSetup, RccNode},
+    ir::ClockSetting,
+};
+
+pub(super) fn initialize(setup: &ClockSetup, hal: &syn::Path) -> TokenStream {
+    let input_names = ["hse", "lse", "audio", "spdif"];
+    let inputs = input_names
+        .into_iter()
+        .zip(setup.inputs)
+        .filter_map(|(name, rate)| {
+            let name = quote::format_ident!("{name}");
+            rate.map(|hz| quote! { #name: #hz, })
+        });
+    let rates = setup.rates.iter().map(|(name, hz)| {
+        let node = node(*name, hal);
+        quote! { (#node, #hz) }
+    });
+    let checks = if setup.checks.is_empty() {
+        quote! {}
+    } else {
+        let rows = setup.checks.iter().map(|(name, selector, min, max)| {
+            let node = node(*selector, hal);
+            quote! { (#name, #node, #min, #max) }
+        });
+        quote! {
+            for (name, node, min, max) in [#(#rows),*] {
+                let measured = __clocks.frequency(node);
+                if measured == 0 || measured < min || measured > max {
+                    ::consortium_runtime_mcu::log::error!(
+                        "clock {}: expected {}..={} Hz, measured {} Hz",
+                        name, min, max, measured
+                    );
+                    if matches!(config.clock_check, ClockCheck::Panic) {
+                        panic!("clock {}: expected {}..={} Hz, measured {} Hz", name, min, max, measured);
+                    }
+                }
+            }
+        }
+    };
+    let plls = if setup.plls.is_empty() {
+        quote! {}
+    } else {
+        let rows = setup.plls.iter().map(|(pll, source, setting)| {
+            let ClockSetting::Stm32Pll {
+                frefdiv,
+                fbdiv,
+                frac,
+                postdiv1,
+                postdiv2,
+            } = setting
+            else {
+                unreachable!("PLL check requires STM32 PLL settings");
+            };
+            let source = node(*source, hal);
+            quote! {
+                (#pll, #hal::rcc::PllConfig { source: #source, frefdiv: #frefdiv,
+                    fbdiv: #fbdiv, frac: #frac, postdiv1: #postdiv1, postdiv2: #postdiv2 })
+            }
+        });
+        quote! {
+            for (pll, expected) in [#(#rows),*] {
+                if __clocks.pll_config(pll) != Some(expected) {
+                    ::consortium_runtime_mcu::log::error!("PLL{}: live configuration differs from the manifest", pll);
+                    if matches!(config.clock_check, ClockCheck::Panic) {
+                        panic!("PLL{}: live configuration differs from the manifest", pll);
+                    }
+                }
+            }
+        }
+    };
+    let clock_check = if checks.is_empty() && plls.is_empty() {
+        quote! {}
+    } else {
+        quote! {
+            if !matches!(config.clock_check, ClockCheck::Off) {
+                let __clocks = #hal::rcc::Clocks::live();
+                #checks
+                #plls
+            }
+        }
+    };
+    quote! {
+        static __CLOCK_SNAPSHOT: #hal::rcc::Snapshot = #hal::rcc::Snapshot {
+            inputs: #hal::rcc::Inputs { #(#inputs)* ..#hal::rcc::Inputs::DEFAULT },
+            rates: &[#(#rates),*],
+        };
+        #hal::rcc::install_snapshot(&__CLOCK_SNAPSHOT);
+        #clock_check
+    }
+}
+
+fn node(node: RccNode, hal: &syn::Path) -> TokenStream {
+    let variant = match node {
+        RccNode::Hse => quote!(Hse),
+        RccNode::Hsi => quote!(Hsi),
+        RccNode::Msi => quote!(Msi),
+        RccNode::Lsi => quote!(Lsi),
+        RccNode::Lse => quote!(Lse),
+        RccNode::Audio => quote!(Audio),
+        RccNode::Spdif => quote!(Spdif),
+        RccNode::Pll(pll) => quote!(Pll(#pll)),
+        RccNode::Flexgen(channel) => quote!(Flexgen(#channel)),
+        RccNode::LsMcu => quote!(LsMcu),
+        RccNode::Apb(bus) => quote!(Apb(#bus)),
+        RccNode::TimerGroup(group) => quote!(TimerGroup(#group)),
+        RccNode::Adc { second } => quote!(AdcKernel { second: #second }),
+        RccNode::Dts => quote!(Dts),
+        RccNode::Rtc => quote!(Rtc),
+        RccNode::RtcHse => quote!(RtcHse),
+    };
+    quote!(#hal::rcc::Clock::#variant)
+}

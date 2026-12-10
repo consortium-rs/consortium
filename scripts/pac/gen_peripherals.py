@@ -32,9 +32,8 @@ The HAL's `lib.rs` mounts the active chip's file as a private `chip` module and
 re-exports `peripherals` and `Peripherals` from it, so the singletons land at
 `consortium_hal_<family>::peripherals::<NAME>` the way Embassy's do.
 
-Every driver module is always compiled, as in Embassy, so the bindings are not
-feature-gated; only a time driver's binding is, because the time driver it binds
-into is an opt-in global. The chip HAL's `bell` module supplies the singleton
+Driver bindings are available with their chip. Only the i.MX 9 time-driver
+binding still follows the HAL's global time-driver feature. The chip HAL's `bell` module supplies the singleton
 bindings for the register models in `consortium-core`.
 
 Run from the repository root:
@@ -304,7 +303,6 @@ STM32MP2_BINDINGS = (
         variants=STM32MP2_TIM_WIDTHS,
         variant_default="Bits16",
         only=("TIM2", "TIM3", "TIM4", "TIM5", "TIM12", "TIM15"),
-        feature="time-driver-gp-tim",
     ),
     Binding("crate::uart::impl_uart", ("usart",)),
     # The IWDG early-wakeup line, and the reset-request line some instances
@@ -687,26 +685,29 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
             f"Gate::new({indices[offset]}, {offset:#06x}, {gate['enable']}, "
             f"{bit(gate['lp_enable'])}, {bit(gate['reset'])})"
         )
-        kind = p["block"].split("/")[0]
         root = p.get("clock_root", {})
         clock = None
         if root.get("index") is not None:
             clock = f"Clock::Flexgen({root['index']})"
         elif root.get("name") in {"timg1", "timg2"}:
             clock = f"Clock::TimerGroup({root['name'][-1]})"
-        elif kind == "fdcan" and name != "FDCAN_CCU":
-            # RM0457 / RM0506 RCC peripheral kernel clock distribution.
-            clock = "Clock::Flexgen(26)"
-        elif kind == "adc" and "COMMON" not in name:
-            second = name == "ADC3" or (
-                target.chip.startswith("stm32mp21") and name == "ADC2"
-            )
-            clock = f"Clock::Adc{'Second' if second else 'First'}(Self::RCC)"
-        elif kind in {"gpio", "dma", "dma_channel", "lpdma"}:
-            # GPIO and DMA use the LS MCU interconnect in run mode.
+        elif root.get("name") in {
+            "ck_ker_adc1",
+            "ck_ker_adc12",
+            "ck_ker_adc2",
+            "ck_ker_adc3",
+        }:
+            second = root["name"] in {"ck_ker_adc2", "ck_ker_adc3"}
+            clock = f"Clock::AdcKernel {{ second: {str(second).lower()} }}"
+        elif root.get("name") == "ck_ker_dts":
+            clock = "Clock::Dts"
+        elif root.get("name") == "ck_ker_rtc":
+            clock = "Clock::Rtc"
+        elif root.get("name") == "icn_ls_mcu":
             clock = "Clock::LsMcu"
-        elif kind == "iwdg":
-            # The watchdog counter runs on LSI.
+        elif root.get("name") in {"icn_apb1", "icn_apb2", "icn_apb3", "icn_apb4"}:
+            clock = f"Clock::Apb({root['name'][-1]})"
+        elif root.get("name") == "lsi":
             clock = "Clock::Lsi"
 
         instances = (

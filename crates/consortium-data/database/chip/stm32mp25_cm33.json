@@ -1348,6 +1348,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_adc12",
+        "sources": ["ck_flexgen_46", "icn_ls_mcu"]
       }
     },
     {
@@ -1362,6 +1367,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_adc12",
+        "sources": ["ck_flexgen_46", "icn_ls_mcu"]
       }
     },
     {
@@ -1382,6 +1392,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_adc12",
+        "sources": ["ck_flexgen_46", "icn_ls_mcu"]
       }
     },
     {
@@ -1402,6 +1417,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_adc3",
+        "sources": ["ck_flexgen_47", "icn_ls_mcu", "ck_flexgen_46"]
       }
     },
     {
@@ -1416,6 +1436,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_adc3",
+        "sources": ["ck_flexgen_47", "icn_ls_mcu", "ck_flexgen_46"]
       }
     },
     {
@@ -1454,6 +1479,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 42,
+        "name": "ck_flexgen_42"
       }
     },
     {
@@ -1468,6 +1497,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_apb3",
+        "index": null
       }
     },
     {
@@ -1487,6 +1520,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -1507,6 +1544,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -1527,6 +1568,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -1598,6 +1643,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_flexgen_29",
+        "index": 29
       }
     },
     {
@@ -1639,6 +1688,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb4"
       }
     },
     {
@@ -1659,6 +1712,11 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "ck_ker_dts",
+        "sources": ["hsi", "hse", "msi"]
       }
     },
     {
@@ -1737,6 +1795,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 54,
+        "name": "ck_flexgen_54"
       }
     },
     {
@@ -1757,6 +1819,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": 54,
+        "name": "ck_flexgen_54"
       }
     },
     {
@@ -1781,6 +1847,10 @@
         "reset": 0,
         "lp_enable": 6,
         "shared": false
+      },
+      "clock_root": {
+        "index": 54,
+        "name": "ck_flexgen_54"
       }
     },
     {
@@ -1972,6 +2042,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 26,
+        "name": "ck_flexgen_26"
       }
     },
     {
@@ -1996,6 +2070,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 26,
+        "name": "ck_flexgen_26"
       }
     },
     {
@@ -2020,6 +2098,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 26,
+        "name": "ck_flexgen_26"
       }
     },
     {
@@ -2040,6 +2122,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 26,
+        "name": "ck_flexgen_26"
       }
     },
     {
@@ -2054,6 +2140,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_50",
+        "index": 50
       }
     },
     {
@@ -2068,6 +2158,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_50",
+        "index": 50
       }
     },
     {
@@ -2082,6 +2176,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_50",
+        "index": 50
       }
     },
     {
@@ -2102,6 +2200,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_50",
+        "index": 50
       }
     },
     {
@@ -2116,6 +2218,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_apb4",
+        "index": null
       }
     },
     {
@@ -2130,6 +2236,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2144,6 +2254,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2158,6 +2272,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2172,6 +2290,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2186,6 +2308,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2200,6 +2326,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2214,6 +2344,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2228,6 +2362,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2242,6 +2380,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2256,6 +2398,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2270,6 +2416,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2284,6 +2434,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2304,6 +2458,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -2318,6 +2476,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -2332,6 +2494,10 @@
         "reset": 0,
         "lp_enable": null,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb3"
       }
     },
     {
@@ -2352,6 +2518,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2372,6 +2542,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2392,6 +2566,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2412,6 +2590,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2432,6 +2614,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2452,6 +2638,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2472,6 +2662,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2492,6 +2686,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2512,6 +2710,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2532,6 +2734,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2552,6 +2758,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2572,6 +2782,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2592,6 +2806,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2612,6 +2830,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2632,6 +2854,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2652,6 +2878,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2672,6 +2902,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2692,6 +2926,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2712,6 +2950,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2732,6 +2974,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2752,6 +2998,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2772,6 +3022,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2792,6 +3046,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2812,6 +3070,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2832,6 +3094,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2852,6 +3118,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2872,6 +3142,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2892,6 +3166,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2912,6 +3190,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2932,6 +3214,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2952,6 +3238,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2972,6 +3262,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -2992,6 +3286,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3012,6 +3310,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3032,6 +3334,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3052,6 +3358,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3072,6 +3382,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3092,6 +3406,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3112,6 +3430,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3132,6 +3454,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3152,6 +3478,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3172,6 +3502,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3192,6 +3526,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3212,6 +3550,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3232,6 +3574,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3252,6 +3598,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3272,6 +3622,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3292,6 +3646,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3312,6 +3670,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3332,6 +3694,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3352,6 +3718,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3376,6 +3746,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3718,6 +4092,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3750,6 +4128,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -3770,6 +4152,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "lsi",
+        "index": null
       }
     },
     {
@@ -3790,6 +4176,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "lsi",
+        "index": null
       }
     },
     {
@@ -3810,6 +4200,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "lsi",
+        "index": null
       }
     },
     {
@@ -3834,6 +4228,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "lsi",
+        "index": null
       }
     },
     {
@@ -3854,6 +4252,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "lsi",
+        "index": null
       }
     },
     {
@@ -3890,6 +4292,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
       }
     },
     {
@@ -4084,6 +4490,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb4"
       }
     },
     {
@@ -4150,6 +4560,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4164,6 +4578,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4178,6 +4596,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4192,6 +4614,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4206,6 +4632,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4220,6 +4650,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4234,6 +4668,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4248,6 +4686,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4268,6 +4710,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_flexgen_48",
+        "index": 48
       }
     },
     {
@@ -4288,6 +4734,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_flexgen_49",
+        "index": 49
       }
     },
     {
@@ -4302,6 +4752,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -4384,6 +4838,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -4603,6 +5061,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -4627,6 +5089,11 @@
         "reset": null,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_ker_rtc",
+        "index": null,
+        "sources": ["lse", "lsi", "ck_rtc_hse"]
       }
     },
     {
@@ -4647,6 +5114,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     },
     {
@@ -4685,6 +5156,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4699,6 +5174,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 23,
+        "name": "ck_flexgen_23"
       }
     },
     {
@@ -4737,6 +5216,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 24,
+        "name": "ck_flexgen_24"
       }
     },
     {
@@ -4751,6 +5234,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 24,
+        "name": "ck_flexgen_24"
       }
     },
     {
@@ -4789,6 +5276,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4803,6 +5294,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4841,6 +5336,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4855,6 +5354,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "index": 25,
+        "name": "ck_flexgen_25"
       }
     },
     {
@@ -4947,6 +5450,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb3"
       }
     },
     {
@@ -5177,6 +5684,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_33",
+        "index": 33
       }
     },
     {
@@ -5191,6 +5702,10 @@
         "reset": null,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_33",
+        "index": 33
       }
     },
     {
@@ -5803,6 +6318,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_flexgen_35",
+        "index": 35
       }
     },
     {
@@ -5927,6 +6446,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "name": "ck_flexgen_04",
+        "index": 4
       }
     },
     {
@@ -5951,6 +6474,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_04",
+        "index": 4
       }
     },
     {
@@ -5975,6 +6502,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": true
+      },
+      "clock_root": {
+        "name": "ck_flexgen_04",
+        "index": 4
       }
     },
     {
@@ -5989,6 +6520,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb3"
       }
     },
     {
@@ -6009,6 +6544,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_apb3"
       }
     },
     {
@@ -6029,6 +6568,10 @@
         "reset": 0,
         "lp_enable": 2,
         "shared": false
+      },
+      "clock_root": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     }
   ],

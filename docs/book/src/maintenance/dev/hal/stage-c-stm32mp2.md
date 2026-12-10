@@ -267,7 +267,15 @@ bullets below:
   while held, re-entry), `EN`/`LPEN` restore, and every chip feature's suite, plus
   Cortex-M33/M7/M0+ checks and the MP25 melt-pot firmware under both manifests.
 
-In `consortium-cfg` (C9.3b), per the [pipeline note's stage C list](../cfg/pipeline.md#stages):
+**C9.3b was implemented on 2026-12-10.** The chip database resolves STM32MP2
+kernel and bus clocks through flexgen outputs, dividers and muxes. Board declarations
+feed the generated RCC snapshot and grant no ownership. `CFG0811` rejects a
+controller-core rate request or source on every family, and `CFG0812` catches derived
+rates outside the documented STM32MP2 limits. Generated STM32MP2 `init()` checks live
+rates and declared PLL settings after installing the snapshot. The Linux fragment
+emits the HSE frequency and mode when the manifest declares it.
+
+Implementation scope follows the [pipeline note's stage C list](../cfg/pipeline.md#stages):
 
 - chain data for kernel clocks behind a mux (FDCAN, the ADCs and others that carry a gate
   but no `clock_root`), in `consortium-data`, checked by `pac-test`, so every owned
@@ -328,16 +336,22 @@ ClockKey`).
 
 ### C9.4: the time driver from generated code
 
-- `emit/rust/time.rs` emits a TIM2 claim (`claim::enable::<TIM2>()`), then
-  `init_timer(__p.TIM2, TIM2::frequency())`, then the NVIC priority and enable that
-  `bringup` used to do. `bringup` and its constants are deleted.
-- `time-driver-gp-tim` goes away. The HAL always contains the driver's code and installs
-  the global `embassy-time-driver` only through a `time_driver!` macro that the generated
-  module invokes once, so a binary without generated code installs nothing.
-  `Config::time_driver` is removed (the manifest is the only switch).
-- `CFG0901` accepts TIM3/4/5/12/15 once each has run on hardware. C9.8 runs TIM2 and one
-  16-bit timer the running RIF gives the M33 (TIM6 has no capture/compare, so it is not a
-  candidate; see C9.8). The rest stay rejected with a note until they have run.
+**C9.4 was implemented on 2026-12-10.** The generated firmware module invokes
+`time_driver!` once to register its Embassy driver. After installing the clock
+snapshot, generated `init()` checks TIM2's RIF grant, claims the clock gate, and
+starts the driver with `TIM2::frequency()`. It sets the priority and enables the
+same NVIC vector it generates for the timer. The melt-pot manifests declare the
+DK's 40 MHz HSE so the live reader can resolve TIM2 even with a Linux tree that
+exposes HSE through SCMI. Linux trees with a `clk_hse` node receive the oscillator
+override in the generated fragment.
+
+The HAL always compiles the driver. Firmware registers it with the macro, and the
+manifest controls generated registration. The `time-driver-gp-tim` feature and the
+STM32MP2 `Config::time_driver` field have been removed.
+
+`CFG0901` keeps TIM3/4/5/12/15 gated on hardware validation. C9.8 runs TIM2 and one
+16-bit timer the running RIF gives the M33. TIM6 lacks capture/compare channels and
+cannot back the driver.
 
 ### C9.5: `init()` pin lowering
 

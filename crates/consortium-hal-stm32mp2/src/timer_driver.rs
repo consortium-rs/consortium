@@ -2,7 +2,7 @@
 //!
 //! Any general-purpose timer with at least two capture/compare channels on a
 //! single interrupt vector can back the driver (TIM2/3/4/5/12/15); select it by
-//! passing its singleton to [`init_timer`]. Only those instances implement
+//! passing its singleton to [`GpTimerTimeDriver::init_timer`]. Only those instances implement
 //! [`Instance`], so the basic, single-channel, and advanced timers are rejected
 //! at compile time.
 //!
@@ -16,7 +16,8 @@
 //! `embassy_time_driver::TICK_HZ`, so the tick rate is chosen by the final
 //! binary through the `embassy-time` `tick-hz-*` features (default 1 MHz).
 //! The instance clock must be an integer multiple of the tick rate and the
-//! divider must fit the 16-bit PSC register.
+//! divider must fit the 16-bit PSC register. Use [`crate::time_driver!`] to install
+//! this driver in the final binary.
 
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, Ordering, compiler_fence};
@@ -70,23 +71,19 @@ pub struct GpTimerTimeDriver {
     queue: Mutex<CriticalSectionRawMutex, RefCell<Queue>>,
 }
 
-embassy_time_driver::time_driver_impl!(static DRIVER: GpTimerTimeDriver = GpTimerTimeDriver {
-    base: AtomicPtr::new(core::ptr::null_mut()),
-    bits: AtomicU8::new(32),
-    period: AtomicU32::new(0),
-    alarm: Mutex::const_new(CriticalSectionRawMutex::new(), AlarmState::new()),
-    queue: Mutex::new(RefCell::new(Queue::new())),
-});
-
-fn tim() -> Option<TIM_GP> {
-    let ptr = DRIVER.base.load(Ordering::Acquire);
-    if ptr.is_null() {
-        None
-    } else {
-        // SAFETY: `init_timer` installs the MMIO base for the selected TIM instance.
-        Some(unsafe { TIM_GP::from_ptr(ptr) })
-    }
+/// Install one Embassy time driver in the firmware crate.
+#[macro_export]
+macro_rules! time_driver {
+    ($driver:ident) => {
+        $crate::timer_driver::__time_driver_impl!(
+            static $driver: $crate::timer_driver::GpTimerTimeDriver =
+                $crate::timer_driver::GpTimerTimeDriver::uninitialized()
+        );
+    };
 }
+
+#[doc(hidden)]
+pub use embassy_time_driver::time_driver_impl as __time_driver_impl;
 
 /// Current time from the software `period` and the hardware counter.
 ///
@@ -100,9 +97,15 @@ const fn calc_now(bits: u8, period: u32, counter: u32) -> u64 {
 }
 
 const fn compute_psc(clock_hz: u32, tick_hz: u64) -> u32 {
-    assert!(tick_hz > 0 && (clock_hz as u64).is_multiple_of(tick_hz));
+    assert!(
+        clock_hz > 0,
+        "time-driver timer kernel clock is unknown or stopped"
+    );
+    assert!(
+        tick_hz > 0 && (clock_hz as u64).is_multiple_of(tick_hz),
+        "time-driver timer kernel clock must be an integer multiple of the tick rate"
+    );
     let div = clock_hz as u64 / tick_hz;
-    assert!(div > 0);
     // The PSC register is 16 bits wide even on 32-bit counters.
     assert!(div - 1 <= u16::MAX as u64);
     (div - 1) as u32
@@ -121,38 +124,82 @@ const fn tim_alarm_enabled(bits: u8, now: u64, timestamp: u64) -> Option<bool> {
 }
 
 impl GpTimerTimeDriver {
-    unsafe fn init(&'static self, base: *mut (), bits: u8, clock_hz: u32) {
-        assert!(
-            bits == 16 || bits == 32,
-            "timer counter must be 16 or 32 bits"
+    #[doc(hidden)]
+    pub const fn uninitialized() -> Self {
+        Self {
+            base: AtomicPtr::new(core::ptr::null_mut()),
+            bits: AtomicU8::new(32),
+            period: AtomicU32::new(0),
+            alarm: Mutex::const_new(CriticalSectionRawMutex::new(), AlarmState::new()),
+            queue: Mutex::new(RefCell::new(Queue::new())),
+        }
+    }
+
+    fn tim(&self) -> Option<TIM_GP> {
+        let ptr = self.base.load(Ordering::Acquire);
+        if ptr.is_null() {
+            None
+        } else {
+            // SAFETY: `init_timer` installs the MMIO base for the selected TIM instance.
+            Some(unsafe { TIM_GP::from_ptr(ptr) })
+        }
+    }
+
+    /// Start the time base using the timer singleton and its held RCC claim.
+    ///
+    /// The timer's kernel clock must be a positive integer multiple of
+    /// `embassy_time_driver::TICK_HZ` that fits the 16-bit prescaler.
+    ///
+    /// # Safety
+    ///
+    /// The caller must check the timer's RIF grant before claiming its clock.
+    /// The timer's interrupt must be masked during setup and routed to
+    /// [`Self::on_interrupt`] before it is enabled.
+    pub unsafe fn init_timer<T: Instance>(
+        &'static self,
+        _peri: Peri<'static, T>,
+        clock_hz: u32,
+        claim: crate::claim::Claim,
+    ) {
+        assert_eq!(
+            claim.gate(),
+            T::RCC,
+            "time driver needs its own timer clock claim"
         );
-        self.bits.store(bits, Ordering::Release);
-        self.base.store(base, Ordering::Release);
-        self.period.store(0, Ordering::Release);
-
-        // SAFETY: Caller guarantees `base` is a valid TIM register block for exclusive
-        // timer-driver use.
-        let r = unsafe { TIM_GP::from_ptr(base) };
+        consortium_log::trace!("init_timer, clock hz={}", clock_hz);
         let psc = compute_psc(clock_hz, TICK_HZ);
+        critical_section::with(|_| {
+            assert!(
+                self.base.load(Ordering::Relaxed).is_null(),
+                "time driver initialized twice"
+            );
 
-        r.CR1().modify(|w| w.set_CEN(false));
-        r.CNT().write(|w| w.set_CNT(0));
-        r.PSC().write(|w| w.set_PSC(psc));
-        r.ARR().write(|w| w.set_ARR(counter_max(bits)));
-        r.CCR(PERIOD_CCR)
-            .write(|w| w.set_CCR(half_period(bits) as u32));
-        r.EGR().write(|w| w.set_UG(true));
-        r.SR().write_value(Default::default());
-        r.DIER().write(|w| {
-            w.set_UIE(true);
-            w.set_CCIE(PERIOD_CCR, true);
-            w.set_CCIE(ALARM_CCR, false);
+            // The consumed singleton and RCC claim give exclusive access to this block.
+            let r = T::regs();
+            r.CR1().modify(|w| w.set_CEN(false));
+            r.CNT().write(|w| w.set_CNT(0));
+            r.PSC().write(|w| w.set_PSC(psc));
+            r.ARR().write(|w| w.set_ARR(counter_max(T::BITS)));
+            r.CCR(PERIOD_CCR)
+                .write(|w| w.set_CCR(half_period(T::BITS) as u32));
+            r.EGR().write(|w| w.set_UG(true));
+            r.SR().write_value(Default::default());
+            r.DIER().write(|w| {
+                w.set_UIE(true);
+                w.set_CCIE(PERIOD_CCR, true);
+                w.set_CCIE(ALARM_CCR, false);
+            });
+
+            // Keep the gate claimed until reset, including in sleep.
+            core::mem::forget(claim);
+            self.bits.store(T::BITS, Ordering::Relaxed);
+            self.base.store(r.as_ptr(), Ordering::Release);
+            r.CR1().modify(|w| w.set_CEN(true));
         });
-        r.CR1().modify(|w| w.set_CEN(true));
     }
 
     fn set_alarm(&self, cs: CriticalSection, timestamp: u64) -> bool {
-        let Some(r) = tim() else {
+        let Some(r) = self.tim() else {
             return false;
         };
 
@@ -186,7 +233,7 @@ impl GpTimerTimeDriver {
     }
 
     fn next_period(&self, cs: CriticalSection) {
-        let Some(r) = tim() else {
+        let Some(r) = self.tim() else {
             return;
         };
 
@@ -216,9 +263,10 @@ impl GpTimerTimeDriver {
         }
     }
 
-    fn on_interrupt(&self) {
+    /// Handle the selected timer interrupt.
+    pub fn on_interrupt(&self) {
         consortium_log::trace!("on_timer_interrupt");
-        let Some(r) = tim() else {
+        let Some(r) = self.tim() else {
             return;
         };
 
@@ -248,7 +296,7 @@ impl Driver for GpTimerTimeDriver {
     fn now(&self) -> u64 {
         let period = self.period.load(Ordering::Relaxed);
         compiler_fence(Ordering::Acquire);
-        let counter = tim().map_or(0, |r| r.CNT().read().CNT());
+        let counter = self.tim().map_or(0, |r| r.CNT().read().CNT());
         calc_now(self.bits.load(Ordering::Relaxed), period, counter)
     }
 
@@ -263,41 +311,6 @@ impl Driver for GpTimerTimeDriver {
             }
         });
     }
-}
-
-/// Initialize the global Embassy time driver from a TIM peripheral singleton.
-///
-/// `clock_hz` is the timer instance's kernel clock; it must be an integer
-/// multiple of `embassy_time_driver::TICK_HZ` with a divider that fits the
-/// 16-bit prescaler, or initialization panics. The caller must also route and
-/// enable the instance's interrupt to [`on_timer_interrupt`].
-///
-/// The instance's RIF grant is checked and its RCC gate claimed for the rest of
-/// the program.
-pub fn init_timer<T: Instance>(
-    peri: Peri<'static, T>,
-    clock_hz: u32,
-) -> Result<(), crate::claim::ClaimError> {
-    crate::claim::check::<T>()?;
-    claim_forever::<T>()?;
-    init_owned_timer(peri, clock_hz);
-    Ok(())
-}
-
-/// The time driver runs until reset, so its gate is never released.
-fn claim_forever<T: Instance>() -> Result<(), crate::claim::ClaimError> {
-    core::mem::forget(crate::claim::enable::<T>()?);
-    Ok(())
-}
-
-fn init_owned_timer<T: Instance>(peri: Peri<'static, T>, clock_hz: u32) {
-    consortium_log::trace!("init_timer, clock hz={}", clock_hz);
-    // Owning the singleton for the program's lifetime is what makes the
-    // driver's exclusive register access safe; it is consumed here.
-    let _ = peri;
-    // SAFETY: `T::regs()` is the instance's database-resolved timer block, and
-    // the consumed singleton guarantees nothing else drives it.
-    unsafe { DRIVER.init(T::regs().as_ptr(), T::BITS, clock_hz) }
 }
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -367,51 +380,6 @@ macro_rules! impl_tim_driver {
     };
 }
 pub(crate) use impl_tim_driver;
-
-/// Handle the selected TIM interrupt.
-pub fn on_timer_interrupt() {
-    consortium_log::trace!("on_timer_interrupt triggered");
-    DRIVER.on_interrupt();
-}
-
-/// Bring up the conventional STM32MP2 non-secure Embassy time driver (TIM2) and
-/// route its interrupt line.
-///
-/// This encodes the reference-board wiring for the CM33 non-secure context:
-/// TIM2 clocked from the 64 MHz kernel clock, at NVIC priority `0x80`. The
-/// boot/runtime handoff must leave TIM2 clocked at that rate. The caller (the
-/// generated `init`) still owns the `#[interrupt] fn TIM2()` vector that
-/// forwards to [`on_timer_interrupt`]. Firmware that manages its own time base
-/// should disable the generated time driver (`time_driver = false`) and call
-/// [`init_timer`] directly instead.
-///
-/// Takes the TIM2 singleton so the reservation is visible in the type system:
-/// nothing else can build a driver over it afterwards.
-///
-/// # Panics
-///
-/// Panics if TIM2 has no NVIC line on this core.
-pub fn bringup(
-    tim2: Peri<'static, crate::peripherals::TIM2>,
-) -> Result<(), crate::claim::ClaimError> {
-    const TIM2_CLOCK_HZ: u32 = 64_000_000;
-    crate::claim::check::<crate::peripherals::TIM2>()?;
-    let irq = <crate::peripherals::TIM2 as Instance>::LINES
-        .irq
-        .and_then(|line| line.nvic())
-        .expect("TIM2 has no direct NVIC line on this core");
-
-    // Opens TIM2's run- and sleep-mode clock enables through the claim seam.
-    claim_forever::<crate::peripherals::TIM2>()?;
-    init_owned_timer(tim2, TIM2_CLOCK_HZ);
-
-    // SAFETY: `irq` is TIM2's vector from the chip database; the handler
-    // forwarding to the time driver is installed by the generated code.
-    unsafe { crate::hal::nvic::set_priority(irq, 0x80) };
-    // SAFETY: see above; enabling the same reserved TIM2 vector.
-    unsafe { crate::hal::nvic::enable(irq) };
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {

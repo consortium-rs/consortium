@@ -17,6 +17,7 @@
 use std::collections::BTreeSet;
 
 use consortium_cfg_common::config::LintLevel;
+use consortium_data::clock::{stm32_node_max, stm32_pll_limits};
 
 use crate::{
     CfgError,
@@ -38,24 +39,37 @@ pub(super) fn evaluate(
                 ir.0.clock(parent)
                     .expect("clock links reference clock resources");
             let upstream = (parent.rate, parent.accuracy, parent.board_origin.clone());
+            let check_limits = ir.0.target.family == crate::target::Family::Stm32mp2;
+            let clock = info(ir, id);
+            if check_limits
+                && let Some(hz) = upstream.0.hertz()
+                && !matches!(upstream.0, Rate::Stated(_))
+                && let Some(message) = pll_limit(&clock.setting, hz)
+            {
+                report(
+                    CfgError::ClockLimit(format!("{}: {message}", ir.0[id].key)),
+                    ir.0.clock(id)
+                        .unwrap()
+                        .declaration
+                        .clone()
+                        .unwrap_or_else(|| path("clock")),
+                    None,
+                )?;
+            }
             let clock = info(ir, id);
             let Some(ratio) = ratio(clock) else {
-                if upstream.1 != ClockAccuracy::Unspecified {
-                    // The request pins a source, but its divider is not yet known.
+                if !clock.requests.is_empty() && upstream.1 != ClockAccuracy::Unspecified {
                     clock.accuracy = ClockAccuracy::Unbounded;
                 }
                 continue;
             };
-            if let Some(parent_hz) = upstream.0.hertz()
-                && !matches!(upstream.0, Rate::Stated(_))
-                && matches!(clock.rate, Rate::Unknown)
-            {
-                let Some(hz) = ratio.scale(parent_hz, false) else {
+            if !matches!(clock.rate, Rate::Unknown) {
+                continue;
+            }
+            if let Some(parent_hz) = upstream.0.hertz() {
+                let Some(hz) = ratio.scale(parent_hz, false).filter(|hz| *hz != 0) else {
                     let resource = &ir.0[id];
-                    let at = resource
-                        .grants
-                        .first()
-                        .map_or_else(|| path("clock"), |grant| grant.origin.path.clone());
+                    let at = clock_origin(ir, id).unwrap_or_else(|| path("clock"));
                     report(
                         CfgError::ClockPll(format!(
                             "derived rate for {} is outside the supported integer range",
@@ -66,7 +80,11 @@ pub(super) fn evaluate(
                     )?;
                     continue;
                 };
-                clock.rate = Rate::Derived(hz);
+                clock.rate = if matches!(upstream.0, Rate::Stated(_)) {
+                    Rate::Stated(hz)
+                } else {
+                    Rate::Derived(hz)
+                };
             }
             clock.accuracy = match upstream.1 {
                 ClockAccuracy::Range { min_hz, max_hz } => {
@@ -87,6 +105,20 @@ pub(super) fn evaluate(
         let Some(clock) = ir.0.clock(ResourceId(id)) else {
             continue;
         };
+        let id = ResourceId(id);
+        if ir.0.target.family == crate::target::Family::Stm32mp2
+            && let ResourceKey::Clock(name) = &ir.0[id].key
+            && let Some(max) = stm32_node_max(&ir.0.target.database.name, name)
+            && !matches!(clock.rate, Rate::Stated(_))
+            && let Some(hz) = clock.rate.hertz()
+            && hz > max
+        {
+            report(
+                CfgError::ClockLimit(format!("{name} runs at {hz} Hz, above its {max} Hz limit")),
+                clock_origin(ir, id).unwrap_or_else(|| path("clock").key(name)),
+                None,
+            )?;
+        }
         for expectation in &clock.expectations {
             let (min, max) = match clock.accuracy {
                 ClockAccuracy::Range { min_hz, max_hz } => (min_hz, max_hz),
@@ -131,7 +163,11 @@ pub(super) fn evaluate(
                 } else {
                     CfgError::ClockExpectation(message)
                 };
-                report(error, expectation.origin.clone(), None)?;
+                report(
+                    error,
+                    expectation.origin.clone(),
+                    declaration_origin(ir, id),
+                )?;
             } else if min < expectation.min || expectation.max < max {
                 emit_lint(
                     CfgError::ImpreciseClock {
@@ -190,10 +226,7 @@ fn parent_order(ir: &IrBuilder, report: &mut Report<'_>) -> Result<Vec<ResourceI
             }
             if !members.insert(id) {
                 let resource = &ir.0[id];
-                let at = resource
-                    .grants
-                    .first()
-                    .map_or_else(|| path("clock"), |grant| grant.origin.path.clone());
+                let at = clock_origin(ir, id).unwrap_or_else(|| path("clock"));
                 report(
                     CfgError::ClockConflict(format!("clock source cycle at {}", resource.key)),
                     at,
@@ -261,6 +294,8 @@ fn ratio(clock: &ClockInfo) -> Option<Ratio> {
                 u128::from(mfd) * u128::from(rdiv.max(1)) * u128::from(odiv),
             )
         }
+        ClockSetting::Root { div } | ClockSetting::Divider { div } => (1, u128::from(div)),
+        ClockSetting::Mux | ClockSetting::Gate => (1, 1),
         ClockSetting::Board if clock.gate.is_some() && clock.requests.is_empty() => (1, 1),
         _ => return None,
     };
@@ -268,4 +303,58 @@ fn ratio(clock: &ClockInfo) -> Option<Ratio> {
         numerator,
         denominator,
     })
+}
+
+fn declaration_origin(ir: &IrBuilder, mut id: ResourceId) -> Option<crate::source::ManifestPath> {
+    let mut visited = BTreeSet::new();
+    while visited.insert(id) {
+        let clock = ir.0.clock(id)?;
+        if let Some(at) = &clock.declaration {
+            return Some(at.clone());
+        }
+        id = clock.parent?;
+    }
+    None
+}
+
+fn clock_origin(ir: &IrBuilder, id: ResourceId) -> Option<crate::source::ManifestPath> {
+    declaration_origin(ir, id).or_else(|| {
+        ir.0[id]
+            .grants
+            .first()
+            .map(|grant| grant.origin.path.clone())
+    })
+}
+
+fn pll_limit(setting: &ClockSetting, hz: u32) -> Option<String> {
+    let ClockSetting::Stm32Pll {
+        frefdiv,
+        fbdiv,
+        frac,
+        ..
+    } = *setting
+    else {
+        return None;
+    };
+    let limits = stm32_pll_limits(frac != 0);
+    let unit = 1_u64 << 24;
+    let divider = u64::from(frefdiv);
+    let vco_numerator = u64::from(hz) * (u64::from(fbdiv) * unit + u64::from(frac));
+    for (name, numerator, denominator, limits) in [
+        ("input", u64::from(hz), 1, limits.input),
+        ("phase detector", u64::from(hz), divider, limits.pfd),
+        ("VCO", vco_numerator, divider * unit, limits.vco),
+    ] {
+        if numerator < u64::from(*limits.start()) * denominator
+            || numerator > u64::from(*limits.end()) * denominator
+        {
+            return Some(format!(
+                "PLL {name} rate {} Hz is outside {}..={} Hz",
+                numerator / denominator,
+                limits.start(),
+                limits.end()
+            ));
+        }
+    }
+    None
 }

@@ -520,6 +520,28 @@
       "pll8"
     ],
     "roots": {
+      "ADC1": {
+        "index": null,
+        "name": "ck_ker_adc1",
+        "sources": ["ck_flexgen_46", "icn_ls_mcu"]
+      },
+      "ADC2": {
+        "index": null,
+        "name": "ck_ker_adc2",
+        "sources": ["ck_flexgen_47", "icn_ls_mcu", "ck_flexgen_46"]
+      },
+      "CRC": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "CRYP1": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "CRYP2": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
       "CSI": {
         "index": 29,
         "name": "ck_flexgen_29"
@@ -531,6 +553,23 @@
       "CSITXESC": {
         "index": 30,
         "name": "ck_flexgen_30"
+      },
+      "DCMIPP": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "DCMIPSSI": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "DDRPERFM": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "DTS": {
+        "index": null,
+        "name": "ck_ker_dts",
+        "sources": ["hsi", "hse", "msi"]
       },
       "ETH1": {
         "index": 54,
@@ -551,6 +590,18 @@
       "FDCAN": {
         "index": 26,
         "name": "ck_flexgen_26"
+      },
+      "HASH1": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "HASH2": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "HDP": {
+        "index": null,
+        "name": "icn_apb3"
       },
       "I2C1": {
         "index": 13,
@@ -575,6 +626,22 @@
       "I3C3": {
         "index": 36,
         "name": "ck_flexgen_36"
+      },
+      "IWDG1": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG2": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG3": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG4": {
+        "index": null,
+        "name": "icn_apb3"
       },
       "LPTIM1": {
         "index": 7,
@@ -608,6 +675,26 @@
         "index": 21,
         "name": "ck_flexgen_21"
       },
+      "OTG": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "PKA": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "RNG1": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "RNG2": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "SAES": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
       "SAI1": {
         "index": 22,
         "name": "ck_flexgen_22"
@@ -635,6 +722,10 @@
       "SDMMC3": {
         "index": 53,
         "name": "ck_flexgen_53"
+      },
+      "SERC": {
+        "index": null,
+        "name": "icn_apb3"
       },
       "SPDIFRX": {
         "index": 12,
@@ -755,6 +846,14 @@
       "USART6": {
         "index": 19,
         "name": "ck_flexgen_19"
+      },
+      "VREF": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "WWDG1": {
+        "index": null,
+        "name": "icn_apb3"
       }
     }
   },
@@ -775,9 +874,35 @@
       "pll8"
     ],
     "roots": {
+      "ADC12": {
+        "index": null,
+        "name": "ck_ker_adc12",
+        "sources": ["ck_flexgen_46", "icn_ls_mcu"]
+      },
+      "ADC3": {
+        "index": null,
+        "name": "ck_ker_adc3",
+        "sources": ["ck_flexgen_47", "icn_ls_mcu", "ck_flexgen_46"]
+      },
       "ADF1": {
         "index": 42,
         "name": "ck_flexgen_42"
+      },
+      "CCI": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "CRC": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "CRYP1": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "CRYP2": {
+        "index": null,
+        "name": "icn_ls_mcu"
       },
       "CSI": {
         "index": 29,
@@ -790,6 +915,19 @@
       "CSITXESC": {
         "index": 30,
         "name": "ck_flexgen_30"
+      },
+      "DCMIPP": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "DSI": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "DTS": {
+        "index": null,
+        "name": "ck_ker_dts",
+        "sources": ["hsi", "hse", "msi"]
       },
       "ETH1": {
         "index": 54,
@@ -815,6 +953,14 @@
         "index": 60,
         "name": "ck_flexgen_60"
       },
+      "ETHSW_ACM_CFG": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "ETHSW_ACM_MSG": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
       "FDCAN": {
         "index": 26,
         "name": "ck_flexgen_26"
@@ -822,6 +968,14 @@
       "GPU": {
         "index": null,
         "name": "pll3"
+      },
+      "HASH": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "HDP": {
+        "index": null,
+        "name": "icn_apb3"
       },
       "I2C1": {
         "index": 12,
@@ -871,6 +1025,30 @@
         "index": 36,
         "name": "ck_flexgen_36"
       },
+      "IS2M": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG1": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG2": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG3": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG4": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "IWDG5": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
       "LPTIM1": {
         "index": 7,
         "name": "ck_flexgen_07"
@@ -899,9 +1077,33 @@
         "index": 27,
         "name": "ck_flexgen_27"
       },
+      "LVDS": {
+        "index": null,
+        "name": "icn_apb4"
+      },
       "MDF1": {
         "index": 23,
         "name": "ck_flexgen_23"
+      },
+      "OSPIIOM": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "PCIE": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "PKA": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "RNG": {
+        "index": null,
+        "name": "icn_ls_mcu"
+      },
+      "SAES": {
+        "index": null,
+        "name": "icn_ls_mcu"
       },
       "SAI1": {
         "index": 23,
@@ -930,6 +1132,10 @@
       "SDMMC3": {
         "index": 53,
         "name": "ck_flexgen_53"
+      },
+      "SERC": {
+        "index": null,
+        "name": "icn_apb3"
       },
       "SPDIFRX": {
         "index": 11,
@@ -1075,9 +1281,33 @@
         "index": 58,
         "name": "ck_flexgen_58"
       },
+      "USB3PCIEPHY": {
+        "index": null,
+        "name": "icn_apb4"
+      },
       "USBTC": {
         "index": 35,
         "name": "ck_flexgen_35"
+      },
+      "VDEC": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "VENC": {
+        "index": null,
+        "name": "icn_apb4"
+      },
+      "VREF": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "WWDG1": {
+        "index": null,
+        "name": "icn_apb3"
+      },
+      "WWDG2": {
+        "index": null,
+        "name": "icn_ls_mcu"
       }
     }
   }

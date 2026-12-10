@@ -61,6 +61,7 @@
 //! it.
 //!
 pub mod chipmap;
+pub mod clock;
 pub mod database;
 mod error;
 mod family;
