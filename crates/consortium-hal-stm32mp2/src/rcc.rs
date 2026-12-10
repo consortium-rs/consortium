@@ -28,6 +28,14 @@ pub enum Clock {
     Pll(u8),
     Flexgen(u8),
     LsMcu,
+    Apb(u8),
+    Dts,
+    Rtc,
+    RtcHse,
+    /// ADC1/ADC12 when false, ADC2/ADC3 when true (depending on the die).
+    AdcKernel {
+        second: bool,
+    },
     /// Timer group 1 (APB1) or 2 (APB2).
     TimerGroup(u8),
     /// ADC root with FLEX46 and LS MCU as parents.
@@ -63,6 +71,17 @@ impl Default for Inputs {
     fn default() -> Self {
         Self::DEFAULT
     }
+}
+
+/// An active STM32MP2 PLL's source and programmed divisors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PllConfig {
+    pub source: Clock,
+    pub frefdiv: u8,
+    pub fbdiv: u16,
+    pub frac: u32,
+    pub postdiv1: u8,
+    pub postdiv2: u8,
 }
 
 /// A live view of the RCC registers. Calls read only the selected parent chain.
@@ -123,7 +142,47 @@ impl Clocks {
             Clock::LsMcu => {
                 self.flexgen(0) / (u32::from(self.regs.LSMCUDIVR().read().LSMCUDIV()) + 1)
             }
+            Clock::Apb(bus) => match self.apb_div(bus) {
+                Some(div) => self.frequency(Clock::LsMcu) >> div,
+                None => 0,
+            },
+            Clock::Dts => match self.regs.DTSCFGR().read().DTSKERSEL() {
+                0 => self.frequency(Clock::Hsi),
+                1 => self.frequency(Clock::Hse),
+                2 => self.frequency(Clock::Msi),
+                _ => 0,
+            },
+            Clock::Rtc => {
+                let bdcr = self.regs.BDCR().read();
+                if !bdcr.RTCCKEN() {
+                    return 0;
+                }
+                match bdcr.RTCSRC() {
+                    1 => self.frequency(Clock::Lse),
+                    2 => self.frequency(Clock::Lsi),
+                    3 => self.frequency(Clock::RtcHse),
+                    _ => 0,
+                }
+            }
+            Clock::RtcHse => {
+                self.frequency(Clock::Hse) / (u32::from(self.regs.RTCDIVR().read().RTCDIV()) + 1)
+            }
             Clock::TimerGroup(group) => self.timer_group(group),
+            Clock::AdcKernel { second } => {
+                #[cfg(feature = "stm32mp21x")]
+                let mux = if second {
+                    self.regs.ADC2CFGR().read().ADC2KERSEL()
+                } else {
+                    u8::from(self.regs.ADC1CFGR().read().ADC1KERSEL())
+                };
+                #[cfg(not(feature = "stm32mp21x"))]
+                let mux = if second {
+                    self.regs.ADC3CFGR().read().ADC3KERSEL()
+                } else {
+                    u8::from(self.regs.ADC12CFGR().read().ADC12KERSEL())
+                };
+                self.adc_parent(mux, second)
+            }
             Clock::AdcFirst(gate) => self.adc(gate, false),
             Clock::AdcSecond(gate) => self.adc(gate, true),
         }
@@ -155,40 +214,71 @@ impl Clocks {
 
     // RM0457 §21.4.6, RM0506 RCC "PLL root clocks", MUXSELCFGR and PLLxCFGR1–7.
     // PLL2/3 and PLL4–8 use the same fields at two separate register ranges.
-    fn pll(&self, pll: u8) -> Hertz {
+    fn pll_source(&self, pll: u8) -> Option<(usize, Clock)> {
         let (base, mux, mask) = match pll {
             2 => (0x590, 6, 3),
             #[cfg(not(feature = "stm32mp21x"))]
             3 => (0x5b8, 7, 3),
             4..=8 => (0x1360 + usize::from(pll - 4) * 0x28, pll - 4, 7),
-            _ => return 0,
+            _ => return None,
         };
-        let parent = match (self.regs.MUXSELCFGR().read().0 >> (mux * 4)) & mask {
+        let source = match (self.regs.MUXSELCFGR().read().0 >> (mux * 4)) & mask {
             0 => Clock::Hsi,
             1 => Clock::Hse,
             2 => Clock::Msi,
-            _ => return 0,
+            _ => return None,
         };
-        let reference = self.oscillator(parent);
-        let output = RCC_PLL4CFGR4(self.read(base + 0xc));
-        if output.BYPASS() {
-            return reference;
-        }
-        if !output.FOUTPOSTDIVEN() || !RCC_PLL4CFGR1(self.read(base)).PLLRDY() {
-            return 0;
+        Some((base, source))
+    }
+
+    /// Read the live configuration of a locked, enabled PLL with bypass off.
+    pub fn pll_config(&self, pll: u8) -> Option<PllConfig> {
+        let (base, source) = self.pll_source(pll)?;
+        self.read_pll_config(base, source, RCC_PLL4CFGR4(self.read(base + 0xc)))
+    }
+
+    fn read_pll_config(
+        &self,
+        base: usize,
+        source: Clock,
+        output: RCC_PLL4CFGR4,
+    ) -> Option<PllConfig> {
+        if output.BYPASS() || !output.FOUTPOSTDIVEN() || !RCC_PLL4CFGR1(self.read(base)).PLLRDY() {
+            return None;
         }
 
         let feedback = RCC_PLL4CFGR2(self.read(base + 4));
         let mode = RCC_PLL4CFGR3(self.read(base + 8));
-        let frac = if output.DSMEN() && mode.SSCGDIS() {
-            mode.FRACIN()
-        } else {
-            0
+        Some(PllConfig {
+            source,
+            frefdiv: feedback.FREFDIV(),
+            fbdiv: feedback.FBDIV(),
+            frac: if output.DSMEN() && mode.SSCGDIS() {
+                mode.FRACIN()
+            } else {
+                0
+            },
+            postdiv1: (self.read(base + 0x18) & 7) as u8,
+            postdiv2: (self.read(base + 0x1c) & 7) as u8,
+        })
+    }
+
+    fn pll(&self, pll: u8) -> Hertz {
+        let Some((base, source)) = self.pll_source(pll) else {
+            return 0;
         };
-        let multiplier = (u64::from(feedback.FBDIV()) << 24) + u64::from(frac);
-        let post1 = self.read(base + 0x18) & 7;
-        let post2 = self.read(base + 0x1c) & 7;
-        let denominator = u64::from(u32::from(feedback.FREFDIV()) * post1 * post2) << 24;
+        let reference = self.oscillator(source);
+        let output = RCC_PLL4CFGR4(self.read(base + 0xc));
+        if output.BYPASS() {
+            return reference;
+        }
+        let Some(config) = self.read_pll_config(base, source, output) else {
+            return 0;
+        };
+        let multiplier = (u64::from(config.fbdiv) << 24) + u64::from(config.frac);
+        let denominator =
+            (u64::from(config.frefdiv) * u64::from(config.postdiv1) * u64::from(config.postdiv2))
+                << 24;
         u64::from(reference)
             .checked_mul(multiplier)
             .and_then(|numerator| numerator.checked_div(denominator))
@@ -229,28 +319,37 @@ impl Clocks {
         self.frequency(parent) / (pre * (u32::from(final_div.FINDIVx()) + 1))
     }
 
-    // RM0457 and RM0506, RCC "Peripheral clock distribution for TIMs" (LSMCUDIVR, APBxDIVR, TIMGxPRER).
+    fn apb_div(&self, bus: u8) -> Option<u8> {
+        let div = match bus {
+            1 => self.regs.APB1DIVR().read().APB1DIV(),
+            2 => self.regs.APB2DIVR().read().APB2DIV(),
+            3 => self.regs.APB3DIVR().read().APB3DIV(),
+            4 => self.regs.APB4DIVR().read().APB4DIV(),
+            _ => return None,
+        };
+        (div <= 4).then_some(div)
+    }
+
+    // RM0457 and RM0506, RCC "Peripheral clock distribution for TIMs".
     fn timer_group(&self, group: u8) -> Hertz {
-        let (apb, timpre) = match group {
-            1 => (
-                self.regs.APB1DIVR().read().APB1DIV(),
-                self.regs.TIMG1PRER().read().TIMG1PRE(),
-            ),
-            2 => (
-                self.regs.APB2DIVR().read().APB2DIV(),
-                self.regs.TIMG2PRER().read().TIMG2PRE(),
-            ),
+        let Some(apb) = self.apb_div(group) else {
+            return 0;
+        };
+        let timpre = match group {
+            1 => self.regs.TIMG1PRER().read().TIMG1PRE(),
+            2 => self.regs.TIMG2PRER().read().TIMG2PRE(),
             _ => return 0,
         };
-        if apb > 4 {
-            return 0;
-        }
         self.frequency(Clock::LsMcu) >> apb.saturating_sub(1 + u8::from(timpre))
     }
 
     // RM0457 ADC12CFGR/ADC3CFGR and RM0506 ADC1CFGR/ADC2CFGR, KERSEL mux.
     fn adc(&self, gate: Gate, second: bool) -> Hertz {
         let mux = (self.read(usize::from(gate.offset)) >> 12) & if second { 3 } else { 1 };
+        self.adc_parent(mux as u8, second)
+    }
+
+    fn adc_parent(&self, mux: u8, second: bool) -> Hertz {
         let parent = match mux {
             0 => Clock::Flexgen(if second { 47 } else { 46 }),
             1 => Clock::LsMcu,
@@ -258,6 +357,24 @@ impl Clocks {
             _ => return 0,
         };
         self.frequency(parent)
+    }
+}
+
+/// How generated initialization handles a live clock outside the expected range.
+#[derive(Clone, Copy, Debug)]
+pub enum ClockCheck {
+    Panic,
+    Log,
+    Off,
+}
+
+impl Default for ClockCheck {
+    fn default() -> Self {
+        if cfg!(debug_assertions) {
+            Self::Panic
+        } else {
+            Self::Log
+        }
     }
 }
 
@@ -341,6 +458,10 @@ impl Gate {
         }
     }
 
+    /// Index in the chip's gate table, shared by every instance behind this gate.
+    pub const fn index(self) -> usize {
+        self.index
+    }
     pub const fn offset(self) -> u16 {
         self.offset
     }

@@ -14,10 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-#![cfg_attr(not(feature = "std"), no_std)]
-
-//! Platform management for Consortium: how a core obtains resources it does not
-//! own.
+//! Platform management providers: how a core obtains resources it does not own.
 //!
 //! On a heterogeneous SoC the clocks, pads, power domains and resets a core
 //! needs are not always the core's to touch. On STM32MP2 and i.MX 93 a
@@ -25,13 +22,16 @@
 //! owns all of them and has to be *asked*, over SCMI; a RISC-V platform may
 //! answer RPMI instead. Drivers and generated `init()` should not care which.
 //!
-//! This crate is that seam. It defines one provider trait per resource kind and
-//! nothing else. Backends implement them:
+//! This module is that seam for user code. It defines one provider trait per
+//! resource kind and nothing else; drivers' own gate and pad claims go through
+//! [`crate::claim`] instead. Backends implement them:
 //!
-//! | Backend                  | Crate                     | Chips                      |
-//! | ------------------------ | ------------------------- | -------------------------- |
-//! | SCMI client              | `consortium-pmi-scmi`     | i.MX 95/952 System Manager |
-//! | Direct register access   | the chip HAL (future)     | STM32MP2, i.MX 93          |
+//! | Backend     | Crate                 | Chips                      |
+//! | ----------- | --------------------- | -------------------------- |
+//! | SCMI client | `consortium-pmi-scmi` | i.MX 95/952 System Manager |
+//!
+//! STM32MP2 and i.MX 93 have none yet: their controller cores claim gates
+//! through [`crate::claim`] and leave rates to the board.
 //!
 //! # Identifiers
 //!
@@ -50,10 +50,15 @@
 //! first poll. Methods take `&mut self`: one provider handle carries one
 //! request at a time.
 //!
-//! # Features
+//! # Rates
 //!
-//! - `std` — [`MaybeSend`] requires `Send`.
-//! - `defmt` — derive `defmt::Format` on the identifier and configuration types.
+//! A controller core does not change a clock rate as part of a claim. A
+//! firmware that needs one calls [`ClockProvider::set_rate`] on a backend
+//! itself (on i.MX 95/952, `consortium-pmi-scmi`'s client), or asks the A-core
+//! over its own IPC channel. Consortium generates neither.
+//!
+//! With the crate's `std` feature, [`MaybeSend`] requires `Send`; with `defmt`,
+//! the identifier and configuration types derive `defmt::Format`.
 
 pub mod clock;
 pub mod pinctrl;

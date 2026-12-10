@@ -27,11 +27,11 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 11: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-12: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-13: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(12)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+12: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+13: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(12)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-14: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-15: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+14: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+15: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(4), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })

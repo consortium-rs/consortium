@@ -23,9 +23,9 @@ The current implementation centers on explicit cross-core contracts:
   schema, chip databases, validation, and DTS/UIO-oriented transpilers.
 - `consortium-hal`, chip HAL crates, and generated PAC crates provide early
   firmware-side peripheral access for i.MX9 and STM32MP2 targets.
-- `consortium-pmi` defines platform-management provider traits (clock, pin control,
-  power, reset) for resources a core does not own; `consortium-pmi-scmi` implements
-  them as an SCMI agent over core's region and doorbell primitives.
+- `consortium-hal::pmi` defines platform-management provider traits (clock, pin
+  control, power, reset) for resources a core does not own; `consortium-pmi-scmi`
+  implements them as an SCMI agent over core's region and doorbell primitives.
 - `consortium-dbg` implements shared-memory `defmt` logging and an optional panic
   handler.
 - `consortium-log` is the common `defmt`/`tracing` facade used by generated and
@@ -110,7 +110,7 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 | Codecs          | `consortium-codec`, `consortium-codec-macros`, `consortium-codec-macros-impl`                                                                                                                                                     |
 | Transports      | `consortium-ipc-transport-memory`, `consortium-ipc-transport-uart*`, `consortium-ipc-transport-fdcan*`                                                                                                                            |
 | Configuration   | `consortium-cfg-common`, `consortium-cfg`, `consortium-dts`, `consortium-data`                                                                                                                                                    |
-| Platform mgmt   | `consortium-pmi`, `consortium-pmi-scmi`                                                                                                                                                                                           |
+| Platform mgmt   | `consortium-pmi-scmi`, `consortium-pmi-cmse`                                                                                                                                                                                      |
 | HAL/PAC         | `consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pac-imx9`, `consortium-pac-stm32mp2`                                                                                                              |
 | Macro helpers   | `consortium-macros-helpers`                                                                                                                                                                                                       |
 | Runtimes/build  | `consortium-runtime-app`, `consortium-runtime-mcu`, `consortium-runtime-macros`, `consortium-runtime-macros-impl`, `consortium-runtime-spl`, `consortium-runtime-sys`, `consortium-builder`, `csti` (in `crates/consortium-cli/`) |
@@ -446,22 +446,38 @@ writes those registers itself; on i.MX 95/952 the System Manager owns them and t
 must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 `docs/book/src/maintenance/dev/pmi/index.md`.
 
-**Planned for stage C (decided 2026-12-08):** a clock and pad claim seam in
+**The claim seam** (decided 2026-12-08; HAL side implemented 2026-12-10, C9.3a) in
 `consortium-hal::claim`:
 
 - **The trait.** `ClaimBackend` has `clock_enable`/`clock_disable` over a per-chip
   `ClockKey` (the RCC gate, the LPCG offset, or the System Manager clock id), with
   `PadApplier` as its supertrait. Enable and disable only: no rate operation.
-- **The HAL side.** Each chip HAL holds one installed backend (`claim::install`/`take`,
-  replacing `hal-imx9`'s `install_applier`) and counts references per key. Drivers call
-  `claim::enable::<T>()`, and `assign_pins!` uses the installed backend.
+- **The HAL side.** `Claims<N>` is the backend slot plus per-key reference counts;
+  each chip HAL keeps one static behind `claim::install`/`take` (refused while any
+  claim is held). On STM32MP2, safe constructors call `claim::check::<T>()` (the RIF
+  CID filter) and every constructor `claim::enable::<T>()`, keeping the returned
+  `Claim` guard as a field so the gate is released after the driver's `Drop`; split
+  halves each hold a reference, and the time driver and doorbells never release.
+  The built-in path sets `EN` and `LPEN` (a clock gated in sleep stops an async
+  driver in WFI) and restores the bits it found. A refusal is each driver's
+  `ConfigError::NotGranted(ClaimError)` or a `ClaimError`, so raw constructors are
+  fallible. `assign_pins!` goes through the installed backend. `hal-imx9` holds only
+  the slot for pads so far. C9.5a (planned) claims GPIO banks through the seam in
+  both HALs and generates i.MX 93's keys; i.MX 95/952 GPIO banks have no System
+  Manager clock, so their pins claim nothing. i.MX 95/952 keys come with C11.3.
 - **The backends** depend on `consortium-hal`, never the reverse:
   - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
   - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
     written by hand in assembly because the CMSE ABIs are not stable Rust;
   - i.MX 95/952: `consortium-pmi-scmi`, sharing one client with user code's provider.
-- **Rate requests.** A `clock = <Hz>` request on an STM32MP2 or i.MX 93 controller-core
-  peripheral becomes `CFG0811`.
+- **Rate requests** (extended 2026-12-10). A `clock = <Hz>` request or pinned `source`
+  on a controller-core peripheral is `CFG0811` on every family, i.MX 95/952 included:
+  the seam gates and ungates, never sets a rate or parent. A `[clock.<node>]` entry
+  with settings describes what the board's firmware (or Linux) programs and claims
+  nothing. A rate the controller core needs is its firmware's to change (decided
+  2026-12-10): over its own IPC channel to the A-core application, or on i.MX 95/952
+  with `ClockProvider::set_rate` on `consortium-pmi-scmi` (the snippet keeps the M7's
+  `exclusive` right for this). Consortium standardizes a path only on demand.
 - **Claim site** (decided 2026-12-08): driver constructors call `claim::enable::<T>()`
   and `Drop` releases. Generated `init()` only installs the backend, and a refusal is
   `ConfigError::NotGranted`.
@@ -469,10 +485,15 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 Plans: `docs/book/src/maintenance/dev/pmi/secure-stage.md` and the
 `hal/stage-c-*.md` pages.
 
-`consortium-pmi` is `no_std` and holds only the seam: `ClockProvider`,
+`consortium-hal::pmi` holds the user-facing seam: `ClockProvider`,
 `PinctrlProvider`, `PowerProvider`, and `ResetProvider`, each async (RPITIT +
 `MaybeSend`, `&mut self` — one request per handle) over opaque `u32` identifiers
-(`ClockId`, `PinId`, …) that the backend numbers. It depends only on `consortium-core`.
+(`ClockId`, `PinId`, …) that the backend numbers. It was the `consortium-pmi` crate
+until 2026-12-10, merged so both seams (`claim` for drivers, `pmi` for user code)
+live in one crate; `consortium-hal`'s `std` feature makes `MaybeSend` require `Send`.
+Backends are split by mechanism, not chip: `consortium-pmi-scmi` (the SCMI spec)
+and `consortium-pmi-cmse` (Armv8-M TrustZone). Neither depends on a chip HAL; chip
+data reaches them as keys from the chip HAL and tables from `consortium-cfg`.
 
 `consortium-pmi-scmi` is the SCMI agent, layered like the spec: `header` (message id
 7:0, type 9:8, protocol 17:10, token 27:18), `status` (0 … −12, vendor codes at −128 and
@@ -836,10 +857,10 @@ Current top-level schema:
   dimensions to the Pocket runtime.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
-  a kernel-clock rate (from stage C, honoured only on i.MX 95/952, where the System
-  Manager arbitrates it; STM32MP2 and i.MX 93 controller cores reject it as `CFG0811`
-  and take `expect` instead); the table form adds `source`, or replaces the request with
-  `expect`/`tolerance`, and `check = false` drops its runtime check. Keys are the vendor's
+  a kernel-clock rate; from stage C every family's controller core rejects it as
+  `CFG0811` and takes `expect` instead (decided 2026-12-10); the table form adds
+  `source`, or replaces the request with `expect`/`tolerance`, and `check = false`
+  drops its runtime check. Keys are the vendor's
   signal names (`sda`, `tx`; NXP LPSPI uses `sin`/`sout`, not `miso`/`mosi`) and
   values the vendor's pad names (`PA2`, `UART1_RXD`). The pin resolver checks them against
   `consortium_data::signal`: the pad must carry `<NAME>_<SIGNAL>`, be bonded out in the
@@ -849,7 +870,9 @@ Current top-level schema:
   declare what is fitted (STM32MP2 HSE 16–48 MHz, LSE 32.768 kHz; i.MX takes only its
   24 MHz crystal); MSI takes `freqsel`; an STM32MP2 PLL takes explicit parameters, never
   a solved rate; any node takes `expect`, which never claims it. Nodes not listed
-  belong to the board. `csti check --emit clocks` prints the resolved tree, and
+  belong to the board. Planned in C9.3b: on STM32MP2 and i.MX 93, settings on a node
+  (PLL parameters, a root's `source`/`div`) describe what the board programs and claim
+  nothing. `csti check --emit clocks` prints the resolved tree, and
   `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
   and its stage B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
 

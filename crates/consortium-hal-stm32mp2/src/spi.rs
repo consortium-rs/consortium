@@ -134,8 +134,9 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// The current core has no static grant for this peripheral.
-    NotOwned,
+    /// The claim was refused: the RIF CID filter grants the instance to another
+    /// compartment, or an installed claim backend refused its clock gate.
+    NotGranted(crate::claim::ClaimError),
     /// [`Config::frequency`] is zero, or below the slowest SCK the baud
     /// generator reaches from the kernel clock (`f_clk / 256`). A frequency
     /// above the fastest (`f_clk / 2`) runs at the fastest, which stays within
@@ -327,6 +328,8 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct Spi<'d, M: crate::mode::Mode> {
+    /// The RCC gate, released after [`Drop`] has disabled the controller.
+    _claim: crate::claim::Claim,
     regs: SPI,
     state: &'static State,
     clock_hz: u32,
@@ -341,14 +344,14 @@ pub struct Spi<'d, M: crate::mode::Mode> {
 impl<'d> Spi<'d, Blocking> {
     /// Initialize an SPI instance as a polling master.
     ///
-    /// The driver reads the kernel clock. The platform must leave the
-    /// instance clocked and pinned out. Nothing is touched if `config` is out
+    /// The driver reads the kernel clock and claims the RCC gate. The platform
+    /// must leave the instance pinned out. Nothing is touched if `config` is out
     /// of range.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -396,7 +399,7 @@ impl<'d> Spi<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -434,6 +437,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
         let mbr = mbr(clock_hz, config.frequency)?;
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
         // Start from a stopped transfer with no interrupt enabled: a previous
         // driver of this instance may have been forgotten mid-transfer.
@@ -441,6 +445,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         program(r, mbr, mode_bits(config.mode), config.lsb_first);
 
         Ok(Self {
+            _claim: claim,
             regs: r,
             state: T::state(),
             clock_hz,

@@ -373,30 +373,16 @@ impl Resolver<'_> {
                 && matches!(peripheral.owner, VisibleCore::Mcore(_))
                 && let Some(entry) = map.peripheral(name)
                 && matches!(entry.kind(), "i2c" | "lpi2c")
+                && !entry.irqs.iter().any(|line| line.signal.is_none())
             {
-                if !entry.irqs.iter().any(|line| line.signal.is_none()) {
-                    report(
-                        CfgError::Manifest(format!(
-                            "i2c peripheral '{name}' has no interrupt entry in the chip map for '{}'",
-                            peripheral.owner
-                        )),
-                        at.clone(),
-                        None,
-                    )?;
-                } else if peripheral
-                    .clock
-                    .as_ref()
-                    .and_then(|clock| clock.requested_rate())
-                    .is_none()
-                {
-                    report(
-                        CfgError::Manifest(format!(
-                            "i2c peripheral '{name}' needs `clock` (its input clock in Hz) to generate bring-up"
-                        )),
-                        at.clone().key("clock"),
-                        None,
-                    )?;
-                }
+                report(
+                    CfgError::Manifest(format!(
+                        "i2c peripheral '{name}' has no interrupt entry in the chip map for '{}'",
+                        peripheral.owner
+                    )),
+                    at.clone(),
+                    None,
+                )?;
             }
             let (key, info) = if let Some(channel) = map.and_then(|map| map.edma_channel(name)) {
                 (

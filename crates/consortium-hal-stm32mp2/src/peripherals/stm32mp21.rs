@@ -2171,7 +2171,6 @@ mod timer_bindings {
     crate::timer::impl_tim!(TIM8, 0x4021_0000, Bits16, { brk: Line::Nvic(105) => TIM8_BRK, up: Line::Nvic(106) => TIM8_UP, trg_com: Line::Nvic(107) => TIM8_TRG_COM, cc: Line::Nvic(108) => TIM8_CC });
 }
 
-#[cfg(feature = "time-driver-gp-tim")]
 mod timer_driver_bindings {
     use ::consortium_hal::line::Line;
 
@@ -2215,28 +2214,28 @@ mod rcc_bindings {
     use super::peripherals::*;
     use crate::rcc::{Clock, Gate, impl_gate};
 
-    impl_gate!(ADC1, Gate::new(64, 0x07e8, 1, Some(2), Some(0)), Clock::AdcFirst(Self::RCC));
-    impl_gate!(ADC1_COMMON, Gate::new(64, 0x07e8, 1, Some(2), Some(0)));
-    impl_gate!(ADC2, Gate::new(65, 0x07ec, 1, Some(2), Some(0)), Clock::AdcSecond(Self::RCC));
-    impl_gate!(ADC2_COMMON, Gate::new(65, 0x07ec, 1, Some(2), Some(0)));
-    impl_gate!(BSEC, Gate::new(17, 0x0584, 1, Some(2), None));
-    impl_gate!(CRC, Gate::new(92, 0x08b4, 1, Some(2), Some(0)));
-    impl_gate!(CRYP1, Gate::new(83, 0x0888, 1, Some(2), Some(0)));
-    impl_gate!(CRYP2, Gate::new(84, 0x088c, 1, Some(2), Some(0)));
+    impl_gate!(ADC1, Gate::new(64, 0x07e8, 1, Some(2), Some(0)), Clock::AdcKernel { second: false });
+    impl_gate!(ADC1_COMMON, Gate::new(64, 0x07e8, 1, Some(2), Some(0)), Clock::AdcKernel { second: false });
+    impl_gate!(ADC2, Gate::new(65, 0x07ec, 1, Some(2), Some(0)), Clock::AdcKernel { second: true });
+    impl_gate!(ADC2_COMMON, Gate::new(65, 0x07ec, 1, Some(2), Some(0)), Clock::AdcKernel { second: true });
+    impl_gate!(BSEC, Gate::new(17, 0x0584, 1, Some(2), None), Clock::Apb(3));
+    impl_gate!(CRC, Gate::new(92, 0x08b4, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(CRYP1, Gate::new(83, 0x0888, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(CRYP2, Gate::new(84, 0x088c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(CSI, Gate::new(74, 0x0858, 1, Some(2), Some(0)), Clock::Flexgen(29));
-    impl_gate!(DCMI, Gate::new(76, 0x0860, 1, Some(2), Some(0)));
-    impl_gate!(DCMIPP, Gate::new(75, 0x085c, 1, Some(2), Some(0)));
-    impl_gate!(DDRPERFM, Gate::new(94, 0x08c0, 1, Some(2), Some(0)));
-    impl_gate!(DTS, Gate::new(91, 0x08b0, 1, Some(2), Some(0)));
+    impl_gate!(DCMI, Gate::new(76, 0x0860, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(DCMIPP, Gate::new(75, 0x085c, 1, Some(2), Some(0)), Clock::Flexgen(29));
+    impl_gate!(DDRPERFM, Gate::new(94, 0x08c0, 1, Some(2), Some(0)), Clock::Apb(4));
+    impl_gate!(DTS, Gate::new(91, 0x08b0, 1, Some(2), Some(0)), Clock::Dts);
     impl_gate!(ETH1, Gate::new(66, 0x07f0, 5, Some(6), Some(0)), Clock::Flexgen(54));
     impl_gate!(ETH2, Gate::new(67, 0x07f4, 5, Some(6), Some(0)), Clock::Flexgen(55));
     impl_gate!(FDCAN1, Gate::new(62, 0x07e0, 1, Some(2), Some(0)), Clock::Flexgen(26));
     impl_gate!(FDCAN2, Gate::new(62, 0x07e0, 1, Some(2), Some(0)), Clock::Flexgen(26));
-    impl_gate!(FDCAN_CCU, Gate::new(62, 0x07e0, 1, Some(2), Some(0)));
-    impl_gate!(FMC_Bank1E_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)));
-    impl_gate!(FMC_Bank1_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)));
-    impl_gate!(FMC_Bank3_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)));
-    impl_gate!(FMC_Common_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)));
+    impl_gate!(FDCAN_CCU, Gate::new(62, 0x07e0, 1, Some(2), Some(0)), Clock::Flexgen(26));
+    impl_gate!(FMC_Bank1E_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)), Clock::Flexgen(50));
+    impl_gate!(FMC_Bank1_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)), Clock::Flexgen(50));
+    impl_gate!(FMC_Bank3_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)), Clock::Flexgen(50));
+    impl_gate!(FMC_Common_R, Gate::new(1, 0x051c, 1, Some(2), Some(0)), Clock::Flexgen(50));
     impl_gate!(GPIOA, Gate::new(2, 0x052c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(GPIOB, Gate::new(3, 0x0530, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(GPIOC, Gate::new(4, 0x0534, 1, Some(2), Some(0)), Clock::LsMcu);
@@ -2247,11 +2246,11 @@ mod rcc_bindings {
     impl_gate!(GPIOH, Gate::new(9, 0x0548, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(GPIOI, Gate::new(10, 0x054c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(GPIOZ, Gate::new(11, 0x0558, 1, Some(2), Some(0)), Clock::LsMcu);
-    impl_gate!(HASH1, Gate::new(81, 0x0880, 1, Some(2), Some(0)));
-    impl_gate!(HASH1_DIGEST, Gate::new(81, 0x0880, 1, Some(2), Some(0)));
-    impl_gate!(HASH2, Gate::new(82, 0x0884, 1, Some(2), Some(0)));
-    impl_gate!(HASH2_DIGEST, Gate::new(82, 0x0884, 1, Some(2), Some(0)));
-    impl_gate!(HDP, Gate::new(63, 0x07e4, 1, None, Some(0)));
+    impl_gate!(HASH1, Gate::new(81, 0x0880, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(HASH1_DIGEST, Gate::new(81, 0x0880, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(HASH2, Gate::new(82, 0x0884, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(HASH2_DIGEST, Gate::new(82, 0x0884, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(HDP, Gate::new(63, 0x07e4, 1, None, Some(0)), Clock::Apb(3));
     impl_gate!(HPDMA1, Gate::new(12, 0x055c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(HPDMA1_Channel0, Gate::new(12, 0x055c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(HPDMA1_Channel1, Gate::new(12, 0x055c, 1, Some(2), Some(0)), Clock::LsMcu);
@@ -2309,7 +2308,7 @@ mod rcc_bindings {
     impl_gate!(I3C1, Gate::new(95, 0x08c8, 1, Some(2), Some(0)), Clock::Flexgen(14));
     impl_gate!(I3C2, Gate::new(96, 0x08cc, 1, Some(2), Some(0)), Clock::Flexgen(14));
     impl_gate!(I3C3, Gate::new(97, 0x08d0, 1, Some(2), Some(0)), Clock::Flexgen(36));
-    impl_gate!(IPCC1, Gate::new(15, 0x0570, 1, Some(2), Some(0)));
+    impl_gate!(IPCC1, Gate::new(15, 0x0570, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(IWDG1, Gate::new(85, 0x0894, 1, Some(2), None), Clock::Lsi);
     impl_gate!(IWDG2, Gate::new(86, 0x0898, 1, Some(2), None), Clock::Lsi);
     impl_gate!(IWDG3, Gate::new(87, 0x089c, 1, Some(2), None), Clock::Lsi);
@@ -2322,37 +2321,37 @@ mod rcc_bindings {
     impl_gate!(LPUART1, Gate::new(53, 0x07a0, 1, Some(2), Some(0)), Clock::Flexgen(39));
     impl_gate!(LTDC, Gate::new(73, 0x0840, 1, Some(2), Some(0)), Clock::Flexgen(27));
     impl_gate!(MDF1, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
-    impl_gate!(MDF1_Filter0, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter1, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter2, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter3, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter4, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter5, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter6, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(MDF1_Filter7, Gate::new(61, 0x07d8, 1, Some(2), Some(0)));
-    impl_gate!(OCTOSPI1, Gate::new(0, 0x0514, 1, Some(2), Some(0)));
-    impl_gate!(PKA, Gate::new(79, 0x0878, 1, Some(2), Some(0)));
-    impl_gate!(PSSI, Gate::new(76, 0x0860, 1, Some(2), Some(0)));
-    impl_gate!(RNG1, Gate::new(77, 0x0870, 1, Some(2), Some(0)));
-    impl_gate!(RNG2, Gate::new(78, 0x0874, 1, Some(2), Some(0)));
-    impl_gate!(RTC, Gate::new(16, 0x0578, 1, Some(2), None));
-    impl_gate!(SAES, Gate::new(80, 0x087c, 1, Some(2), Some(0)));
+    impl_gate!(MDF1_Filter0, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter1, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter2, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter3, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter4, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter5, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter6, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(MDF1_Filter7, Gate::new(61, 0x07d8, 1, Some(2), Some(0)), Clock::Flexgen(21));
+    impl_gate!(OCTOSPI1, Gate::new(0, 0x0514, 1, Some(2), Some(0)), Clock::Flexgen(48));
+    impl_gate!(PKA, Gate::new(79, 0x0878, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(PSSI, Gate::new(76, 0x0860, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(RNG1, Gate::new(77, 0x0870, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(RNG2, Gate::new(78, 0x0874, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(RTC, Gate::new(16, 0x0578, 1, Some(2), None), Clock::Rtc);
+    impl_gate!(SAES, Gate::new(80, 0x087c, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(SAI1, Gate::new(57, 0x07c4, 1, Some(2), Some(0)), Clock::Flexgen(22));
-    impl_gate!(SAI1_Block_A, Gate::new(57, 0x07c4, 1, Some(2), Some(0)));
-    impl_gate!(SAI1_Block_B, Gate::new(57, 0x07c4, 1, Some(2), Some(0)));
+    impl_gate!(SAI1_Block_A, Gate::new(57, 0x07c4, 1, Some(2), Some(0)), Clock::Flexgen(22));
+    impl_gate!(SAI1_Block_B, Gate::new(57, 0x07c4, 1, Some(2), Some(0)), Clock::Flexgen(22));
     impl_gate!(SAI2, Gate::new(58, 0x07c8, 1, Some(2), Some(0)), Clock::Flexgen(23));
-    impl_gate!(SAI2_Block_A, Gate::new(58, 0x07c8, 1, Some(2), Some(0)));
-    impl_gate!(SAI2_Block_B, Gate::new(58, 0x07c8, 1, Some(2), Some(0)));
+    impl_gate!(SAI2_Block_A, Gate::new(58, 0x07c8, 1, Some(2), Some(0)), Clock::Flexgen(23));
+    impl_gate!(SAI2_Block_B, Gate::new(58, 0x07c8, 1, Some(2), Some(0)), Clock::Flexgen(23));
     impl_gate!(SAI3, Gate::new(59, 0x07cc, 1, Some(2), Some(0)), Clock::Flexgen(24));
-    impl_gate!(SAI3_Block_A, Gate::new(59, 0x07cc, 1, Some(2), Some(0)));
-    impl_gate!(SAI3_Block_B, Gate::new(59, 0x07cc, 1, Some(2), Some(0)));
+    impl_gate!(SAI3_Block_A, Gate::new(59, 0x07cc, 1, Some(2), Some(0)), Clock::Flexgen(24));
+    impl_gate!(SAI3_Block_B, Gate::new(59, 0x07cc, 1, Some(2), Some(0)), Clock::Flexgen(24));
     impl_gate!(SAI4, Gate::new(60, 0x07d0, 1, Some(2), Some(0)), Clock::Flexgen(25));
-    impl_gate!(SAI4_Block_A, Gate::new(60, 0x07d0, 1, Some(2), Some(0)));
-    impl_gate!(SAI4_Block_B, Gate::new(60, 0x07d0, 1, Some(2), Some(0)));
+    impl_gate!(SAI4_Block_A, Gate::new(60, 0x07d0, 1, Some(2), Some(0)), Clock::Flexgen(25));
+    impl_gate!(SAI4_Block_B, Gate::new(60, 0x07d0, 1, Some(2), Some(0)), Clock::Flexgen(25));
     impl_gate!(SDMMC1, Gate::new(70, 0x0830, 1, Some(2), Some(0)), Clock::Flexgen(51));
     impl_gate!(SDMMC2, Gate::new(71, 0x0834, 1, Some(2), Some(0)), Clock::Flexgen(52));
     impl_gate!(SDMMC3, Gate::new(72, 0x0838, 1, Some(2), Some(0)), Clock::Flexgen(53));
-    impl_gate!(SERC, Gate::new(93, 0x08b8, 1, Some(2), Some(0)));
+    impl_gate!(SERC, Gate::new(93, 0x08b8, 1, Some(2), Some(0)), Clock::Apb(3));
     impl_gate!(SPDIFRX, Gate::new(45, 0x0778, 1, Some(2), Some(0)), Clock::Flexgen(12));
     impl_gate!(SPI1, Gate::new(39, 0x0758, 1, Some(2), Some(0)), Clock::Flexgen(16));
     impl_gate!(SPI2, Gate::new(40, 0x075c, 1, Some(2), Some(0)), Clock::Flexgen(10));
@@ -2360,8 +2359,8 @@ mod rcc_bindings {
     impl_gate!(SPI4, Gate::new(42, 0x0764, 1, Some(2), Some(0)), Clock::Flexgen(17));
     impl_gate!(SPI5, Gate::new(43, 0x0768, 1, Some(2), Some(0)), Clock::Flexgen(17));
     impl_gate!(SPI6, Gate::new(44, 0x076c, 1, Some(2), Some(0)), Clock::Flexgen(37));
-    impl_gate!(STGENC, Gate::new(69, 0x0824, 1, Some(2), None));
-    impl_gate!(STGENR, Gate::new(69, 0x0824, 1, Some(2), None));
+    impl_gate!(STGENC, Gate::new(69, 0x0824, 1, Some(2), None), Clock::Flexgen(33));
+    impl_gate!(STGENR, Gate::new(69, 0x0824, 1, Some(2), None), Clock::Flexgen(33));
     impl_gate!(TIM1, Gate::new(18, 0x0700, 1, Some(2), Some(0)), Clock::TimerGroup(2));
     impl_gate!(TIM10, Gate::new(26, 0x0720, 1, Some(2), Some(0)), Clock::TimerGroup(1));
     impl_gate!(TIM11, Gate::new(27, 0x0724, 1, Some(2), Some(0)), Clock::TimerGroup(1));
@@ -2385,10 +2384,10 @@ mod rcc_bindings {
     impl_gate!(USART2, Gate::new(47, 0x0780, 1, Some(2), Some(0)), Clock::Flexgen(8));
     impl_gate!(USART3, Gate::new(48, 0x0784, 1, Some(2), Some(0)), Clock::Flexgen(9));
     impl_gate!(USART6, Gate::new(51, 0x0790, 1, Some(2), Some(0)), Clock::Flexgen(19));
-    impl_gate!(USBH_EHCI, Gate::new(68, 0x07fc, 1, Some(2), Some(0)));
-    impl_gate!(USBH_OHCI, Gate::new(68, 0x07fc, 1, Some(2), Some(0)));
-    impl_gate!(VREFBUF, Gate::new(90, 0x08ac, 1, Some(2), Some(0)));
-    impl_gate!(WWDG1, Gate::new(89, 0x08a4, 1, Some(2), Some(0)));
+    impl_gate!(USBH_EHCI, Gate::new(68, 0x07fc, 1, Some(2), Some(0)), Clock::Flexgen(4));
+    impl_gate!(USBH_OHCI, Gate::new(68, 0x07fc, 1, Some(2), Some(0)), Clock::Flexgen(4));
+    impl_gate!(VREFBUF, Gate::new(90, 0x08ac, 1, Some(2), Some(0)), Clock::Apb(3));
+    impl_gate!(WWDG1, Gate::new(89, 0x08a4, 1, Some(2), Some(0)), Clock::Apb(3));
 }
 
 #[cfg(all(target_arch = "arm", target_os = "none"))]

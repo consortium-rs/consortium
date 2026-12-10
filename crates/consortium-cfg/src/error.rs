@@ -20,6 +20,10 @@ use thiserror::Error;
 pub enum CfgError {
     #[error("{0}")]
     ClockOption(String),
+    #[error("{0}")]
+    BoardClockClaim(String),
+    #[error("{0}")]
+    ClockLimit(String),
     #[error("clock node or source '{0}' is unavailable on this chip")]
     UnknownClock(String),
     #[error("{0}")]

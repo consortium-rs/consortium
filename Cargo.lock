@@ -733,6 +733,7 @@ version = "0.7.0"
 name = "consortium-hal"
 version = "0.7.0"
 dependencies = [
+ "consortium-core",
  "cortex-m",
  "critical-section",
  "defmt",
@@ -993,15 +994,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-pmi"
-version = "0.7.0"
-dependencies = [
- "consortium-core",
- "consortium-hal",
- "defmt",
-]
-
-[[package]]
 name = "consortium-pmi-cmse"
 version = "0.7.0"
 
@@ -1010,7 +1002,7 @@ name = "consortium-pmi-scmi"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
- "consortium-pmi",
+ "consortium-hal",
  "crc32fast",
  "defmt",
 ]

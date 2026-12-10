@@ -98,6 +98,8 @@ impl CfgError {
             Self::ClockOscillator(_) => "CFG0808",
             Self::BoardClock { .. } => "CFG0809",
             Self::ImpreciseClock { .. } => "CFG0810",
+            Self::BoardClockClaim(_) => "CFG0811",
+            Self::ClockLimit(_) => "CFG0812",
         })
     }
 }

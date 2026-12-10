@@ -78,18 +78,17 @@ resources
   Core(Mcore(Cm7)) Rw gpio.GPIO_IO00 Declared
 36: GpioPort("GPIO2") Intrinsic
   Core(Mcore(Cm7)) Rw gpio.GPIO_IO00 Implied { by: GpioPin("GPIO_IO00") }
-37: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+37: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-38: Clock("can2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 120, root: "CAN2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+38: Clock("can2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 120, root: "CAN2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.can2 Implied { by: Peripheral("CAN2") }
-39: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, expectations: [], requests: [] })
-40: Clock("lpi2c3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 129, root: "LPI2C3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [ClockRequest { rate: 24000000, source: None, check: true, origin: ManifestPath([Key("peripheral"), Key("lpi2c3"), Key("clock"), Key("rate")]) }] })
+39: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+40: Clock("lpi2c3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 129, root: "LPI2C3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c3")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3 Implied { by: Peripheral("LPI2C3") }
-  Core(Mcore(Cm7)) Rw peripheral.lpi2c3.clock.rate Declared
-41: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+41: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
-42: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-43: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+42: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+43: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
 Driver(Driver { name: "can2", instance: ResourceId(0), pins: [("rx", ResourceId(8)), ("tx", ResourceId(7))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(38)) })

@@ -284,9 +284,6 @@ fn generated_interrupt_bindings_compile() {
         let core = VisibleCore::Mcore(core);
         for name in peripherals {
             writeln!(manifest, "\n[peripheral.{name}]\nowner = \"{core}\"").unwrap();
-            if name.contains("i2c") {
-                writeln!(manifest, "clock = 24000000").unwrap();
-            }
         }
         let frozen =
             compile_with_diagnostics(&manifest, std::path::Path::new("Consortium.toml")).unwrap();

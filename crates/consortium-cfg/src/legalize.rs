@@ -137,13 +137,15 @@ pub(crate) fn apply(
         });
     }
     if timer_name != default {
-        let assumed_rate = match family {
-            Family::Stm32mp2 => "64 MHz",
-            Family::Imx93 | Family::Imx95 => "400/3 MHz",
+        let message = match family {
+            Family::Stm32mp2 => format!(
+                "only TIM2 can back the STM32MP2 time driver until {timer_name} is validated on hardware in C9.8"
+            ),
+            Family::Imx93 | Family::Imx95 => format!(
+                "only {default} can back the time driver until stage C resolves its rate from the clock IR. The current HAL bring-up assumes {default} at 400/3 MHz"
+            ),
         };
-        dcx.emit(diagnostic(format!(
-            "only {default} can back the time driver until stage C resolves its rate from the clock IR. The current HAL bring-up assumes {default} at {assumed_rate}"
-        )));
+        dcx.emit(diagnostic(message));
     }
     if narrow && !matches!(config.lints.narrow_time_driver, LintLevel::Allow) {
         let mut notice = diagnostic(format!(

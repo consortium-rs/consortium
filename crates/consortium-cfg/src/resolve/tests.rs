@@ -567,7 +567,6 @@ fn accepts_peripheral_present_on_core() {
 
         [peripheral.i2c1]
         owner = "cm33"
-        clock = 64000000
         frequency = 100000
     "#;
 

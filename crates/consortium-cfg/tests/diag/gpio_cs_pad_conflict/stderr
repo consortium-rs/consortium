@@ -1,3 +1,15 @@
+note[CFG0807]: clock ck_ker_spi1 needs a live rate; declare [clock.ck_flexgen_16] or add expect
+  ┌─ gpio_cs_pad_conflict/Consortium.toml:8:1
+  │
+8 │ [peripheral.spi1]
+  │ ^^^^^^^^^^^^^^^^^
+
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ gpio_cs_pad_conflict/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
 error[CFG0701]: multiple claims on pad PA1
    ┌─ gpio_cs_pad_conflict/Consortium.toml:7:7
    │

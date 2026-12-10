@@ -31,7 +31,7 @@ use std::{
 use consortium_core::{
     Chan, Doorbell, MaybeSend, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
 };
-use consortium_pmi::{
+use consortium_hal::pmi::{
     ClockId, ClockProvider, FunctionId, PinConfig, PinId, PinctrlProvider, PowerDomainId,
     PowerProvider, PowerState, ResetId, ResetProvider,
 };

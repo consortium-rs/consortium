@@ -24,6 +24,7 @@ use proc_macro2::TokenStream;
 use crate::analysis::Analyses;
 
 pub mod address;
+mod clocks;
 pub mod debug;
 pub mod doorbell;
 pub mod interrupt;
@@ -392,14 +393,14 @@ fn controller_init(
         .map(|ring| ring.initialize_controller())
         .unwrap_or_default();
 
-    // Sealed Embassy time driver: `bringup` statement (into `init`), the
-    // timer vector, and the `defmt::timestamp!` source.
+    // Embassy registration, timer initialization and vector, and the logger's timestamp.
     let time = crate::emit::rust::time::time_driver_codegen(
         &analyses.cores.peripherals.hal_crate,
         analyses.cores.time_drivers.get(&core).map(String::as_str),
         dbg_present,
     );
     let crate::emit::rust::time::TimeDriverCodegen {
+        registration: time_registration,
         timestamp,
         isr: time_isr,
         bringup: time_bringup,
@@ -411,6 +412,27 @@ fn controller_init(
     // unused binding (and of the HAL's once-only panic).
     let hal: syn::Path = syn::parse_str(&analyses.cores.peripherals.hal_crate)
         .expect("hal_crate must be a valid path");
+    let (clock_policy, clock_field, clock_default, clock_init) =
+        if let Some(setup) = analyses.clocks.get(&core) {
+            (
+                quote! { #[cfg(target_arch = "arm")] pub use #hal::rcc::ClockCheck; },
+                quote! { pub clock_check: ClockCheck, },
+                quote! { clock_check: ClockCheck::default(), },
+                clocks::initialize(setup, &hal),
+            )
+        } else {
+            Default::default()
+        };
+    let (time_field, time_default, time_init) =
+        if analyses.cores.peripherals.hal_crate == "::consortium_hal_stm32mp2" {
+            (quote! {}, quote! {}, time_bringup.clone())
+        } else {
+            (
+                quote! { pub time_driver: bool, },
+                quote! { time_driver: true, },
+                quote! { if config.time_driver { #time_bringup } },
+            )
+        };
     let hal_peripherals =
         if has_peripherals || !doorbell_arguments.is_empty() || !time_bringup.is_empty() {
             quote! {
@@ -454,8 +476,10 @@ fn controller_init(
         #endpoints
 
         #timestamp
+        #time_registration
         #vectors
         #peripheral_bindings
+        #clock_policy
 
         /// Runtime bring-up policy. Enabled manifest steps default on.
         #[cfg(target_arch = "arm")]
@@ -464,13 +488,14 @@ fn controller_init(
             pub logger: bool,
             pub mpu: bool,
             pub nvic: bool,
-            pub time_driver: bool,
+            #time_field
+            #clock_field
         }
 
         #[cfg(target_arch = "arm")]
         impl ::core::default::Default for Config {
             fn default() -> Self {
-                Self { logger: true, mpu: true, nvic: true, time_driver: true }
+                Self { logger: true, mpu: true, nvic: true, #time_default #clock_default }
             }
         }
 
@@ -488,7 +513,8 @@ fn controller_init(
                 #peripheral_nvic
             }
             #hal_peripherals
-            if config.time_driver { #time_bringup }
+            #clock_init
+            #time_init
             __consortium_install_channels(#(__p.#doorbell_arguments),*);
             let channels = Channels::take();
             let peripherals = #peripheral_value;

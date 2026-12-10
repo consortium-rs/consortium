@@ -69,8 +69,12 @@
 //! The [`interrupt`] module holds the typed bindings ([`bind_interrupts!`],
 //! `Binding`, `Handler`) that let an async driver require its interrupt to be
 //! forwarded, and [`mode`] the `Blocking`/`Async` typestate that goes with them.
-//! The [`timeout`] module bounds the
-//! drivers' blocking status polls so a stuck bus surfaces as an error.
+//! The [`claim`] module is the clock and pad claim seam: a backend slot each chip
+//! HAL holds, with per-key reference counts, that gates and ungates but never
+//! changes a rate. The [`timeout`] module bounds the
+//! drivers' blocking status polls so a stuck bus surfaces as an error. The [`pmi`]
+//! module holds the platform-management provider traits (clock, pin control,
+//! power, reset) that user code calls on a backend such as `consortium-pmi-scmi`.
 //!
 //! # `Peri` and `PeripheralType`
 //!
@@ -78,17 +82,20 @@
 //! dependents (the doorbell crates, the UART transport glue) can name a singleton
 //! handle without taking an Embassy dependency of their own.
 //!
-//! `no_std`, no features.
+//! `no_std`. Features: `defmt` derives `defmt::Format` on the shared types, and
+//! `std` makes [`pmi::MaybeSend`] require `Send`.
 
 mod assigned;
 pub use assigned::{Assigned, Instance, IntoAssigned};
 pub mod bus;
+pub mod claim;
 pub mod gpio;
 pub mod interrupt;
 pub mod line;
 pub mod mode;
 pub mod nvic;
 pub mod pinctrl;
+pub mod pmi;
 pub mod timeout;
 
 /// Ownership handle and marker trait for peripheral singletons, re-exported so

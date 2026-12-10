@@ -31,16 +31,15 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 13: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-14: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-15: Clock("lpi2c2_gate") Clock(ClockInfo { parent: Some(ResourceId(16)), gate: Some(Lpcg { index: 61, offset: 36672, shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+14: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+15: Clock("lpi2c2_gate") Clock(ClockInfo { parent: Some(ResourceId(16)), gate: Some(Lpcg { index: 61, offset: 36672, shared: false }), setting: Gate, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.lpi2c2 Implied { by: Peripheral("LPI2C2") }
-16: Clock("lpi2c2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [ClockRequest { rate: 24000000, source: None, check: true, origin: ManifestPath([Key("peripheral"), Key("lpi2c2"), Key("clock"), Key("rate")]) }] })
-  Core(Mcore(Cm33)) Rw peripheral.lpi2c2.clock.rate Declared
-17: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+16: Clock("lpi2c2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c2")])), check: true, expectations: [], requests: [] })
+17: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-18: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-19: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
-20: Clock("tpm1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 44, offset: 35584, shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, expectations: [], requests: [] })
+18: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+19: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+20: Clock("tpm1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 44, offset: 35584, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.tpm1 Implied { by: Peripheral("TPM1") }
 
 functions

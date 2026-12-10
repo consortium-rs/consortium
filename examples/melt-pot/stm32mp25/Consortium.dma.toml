@@ -81,10 +81,12 @@ owner = "cm33"
 
 # The P2.6/P3.1 check (`mcu/src/i2c_check.rs`) builds I2C1 from the generated
 # `Irqs`. Linux's DK device tree uses only I2C2 and I2C8; I2C1's pads are not
-# muxed, so the probe expects an error, not data. The 64 MHz kernel clock is an
-# unverified guess at flexgen channel 12; only the bus rate depends on it.
+# muxed, so the probe expects an error. The HAL reads the live kernel clock.
 [peripheral.i2c1]
 owner     = "cm33"
 secure    = false
-clock     = 64000000
 frequency = 100000
+
+# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+[clock.hse]
+rate = 40_000_000

@@ -605,25 +605,39 @@ kind adds one mapping.
 
 ## Clocks
 
-Decided on 2026-12-06. This is the manifest and IR side of P2.2 (clock enable) and P2.3
-(clock frequency) in the [implementation order](../hal/implementation-order.md). The
-schema and the IR are stage B. Carrying a request out, which differs per family, is
-stage C.
+Decided on 2026-12-06 and revised on 2026-12-10. This is the manifest and IR side of
+P2.2 (clock enable) and P2.3 (clock frequency) in the
+[implementation order](../hal/implementation-order.md). The schema and the IR are stage
+B. Stage C claims gates and checks rates. Since 2026-12-10 a controller core never sets
+a rate on any family: requests are rejected (`CFG0811`), and the manifest describes the
+board's tree instead ([Board clock declarations](#board-clock-declarations)).
 
 ### Who owns the clock tree
 
-On no supported family does the controller core own the clock tree. i.MX 95/952 passes
-a requested rate to the System Manager. STM32MP2 and i.MX 93 reject it (decided
-2026-12-08), and `expect` checks the rate the board runs:
+On no supported family does the controller core own the clock tree. Every family
+rejects a requested rate (STM32MP2 and i.MX 93 decided 2026-12-08, i.MX 95/952
+2026-12-10). The controller core gates and ungates its clocks, and `expect` checks the
+rate the board runs:
 
 | Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                          |
 | ----------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | nowhere: rejected (`CFG0811`); `expect` checks the board's flexgen rate              |
 | i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | nowhere: rejected (`CFG0811`); `expect` checks Linux's rate, plus a Linux-side guard |
-| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults        |
+| i.MX 95/952 | System Manager (SCMI `CLOCK_CONFIG_SET`)         | System Manager board code, then Linux over SCMI         | nowhere: rejected (`CFG0811`); `expect` checks `CLOCK_RATE_GET`                      |
 
-So the manifest says **what rate a peripheral needs**, never how to reach it. How is
-the family's plan in `emit::platform`.
+So the manifest says **what rate a peripheral needs** (`expect`), and may describe how
+the board reaches it. It never asks the controller core to change it. The System
+Manager draws the same line: `set` permission enables a clock, and only `exclusive`
+changes its parent or rate (`imx-sm`'s `rpc_scmi_clock.c`).
+
+If a controller core needs a rate the board does not run, **its firmware changes it
+itself** (decided 2026-12-10). It either asks its own A-core application over one of
+its IPC channels, which then changes the rate through Linux, or, on i.MX 95/952,
+calls `ClockProvider::set_rate` on `consortium-pmi-scmi`'s client, which the System
+Manager accepts only where the M7's logical machine holds `exclusive` on that clock.
+Consortium generates neither path, and standardizes one only when a use case asks
+for it. Firmware that changes a rate also passes the new rate to the drivers it
+builds afterwards: the snapshot behind `frequency()` is taken at boot.
 
 ### What Embassy taught
 
@@ -655,14 +669,14 @@ Consortium takes four things from this and changes one:
 ### The manifest
 
 ```toml
-# Request: the compiler makes it so, and claims what it changes.
+# AP rate request.
 [peripheral.i2c1]
-owner = "cm33"
+owner = "ap"
 clock = 64_000_000
 
-# Request with a pinned source: a constraint on the selection, not wiring.
+# AP request with a pinned source.
 [peripheral.usart3]
-owner = "cm33"
+owner = "ap"
 clock = { rate = 100_000_000, source = "pll7" }
 
 # Expectation: whatever the board runs must be this rate. Claims nothing.
@@ -670,16 +684,16 @@ clock = { rate = 100_000_000, source = "pll7" }
 owner = "cm33"
 clock = { expect = 100_000_000, tolerance = 1_000_000 }
 
-# A request whose runtime check is switched off.
+# A controller expectation whose runtime check is switched off.
 [peripheral.spi3]
 owner = "cm33"
-clock = { rate = 50_000_000, check = false }
+clock = { expect = 50_000_000, check = false }
 
 # Board node: an expectation does not claim it.
 [clock.pll4]
 expect = 800_000_000
 
-# Claimed node: explicit parameters under the reference manual's names.
+# Board declaration: explicit PLL parameters from board firmware.
 [clock.pll7]
 source = "hse"
 frefdiv = 1
@@ -688,7 +702,8 @@ postdiv1 = 1
 postdiv2 = 1
 ```
 
-Rules:
+Rules (the request forms are stage B schema; from stage C a request on a
+controller-core peripheral is `CFG0811`):
 
 - **`clock = <Hz>`** is shorthand for `clock = { rate = <Hz> }`. Leaving `clock` out
   means "whatever the board runs, read live". Only drivers that still take `clock_hz`
@@ -700,10 +715,10 @@ Rules:
 - **`source`** uses the vendor's node names (`pll7`, `hsi` on STM32MP2;
   `SYS_PLL1_PFD0_DIV2` on i.MX), checked against the chip database like pads and
   signals.
-- **`[clock.<node>]` with parameters** claims the node. Parameters are the family's
-  fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`, i.MX 93 `mfi`/`mfn`/
-  `mfd`/`rdiv`/`odiv`), checked by `FamilyRules`. No rate is solved for at a PLL. An
-  optional `owner` settles a node that several cores' requests share.
+- **`[clock.<node>]` with parameters** describes the board clock. PLL parameters
+  use the family's fields (STM32MP2 `frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`
+  and i.MX 93 `mfi`/`mfn`/`mfd`/`rdiv`/`odiv`). The resolver computes the
+  resulting rate from those fields. `owner` on a board declaration is `CFG0811`.
 - **Nodes the manifest does not list belong to the board.** Their rates come from the
   base configuration as `Owner::Bsp` claims and are read-only inputs to resolution.
   Claiming one the base locks or gives to another core is a conflict.
@@ -720,6 +735,71 @@ Rules:
 
 `frequency` stays the driver's bus rate, a setting of the `Driver` function, not a
 clock resource.
+
+### Board clock declarations
+
+Decided on 2026-12-10. On STM32MP2 the boot firmware (TF-A/OP-TEE `-rcc.dtsi`) programs
+the tree, and on i.MX 93 Linux does. A `[clock.<node>]` entry with settings on these
+families **describes** what that party programs. It claims nothing, the same way an
+oscillator's `rate` describes the fitted crystal. No firmware file is read.
+
+The tree is a chain of node kinds, and each family strings them together:
+
+| Kind         | Does                                       | STM32MP2                                                | i.MX 93                                                   |
+| ------------ | ------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------- |
+| `Oscillator` | a fitted or fixed rate                     | HSE, HSI, MSI, LSE, LSI                                 | `osc_24m`, 32 kHz                                         |
+| `Pll`        | reference → VCO → output, typed parameters | PLL4–8 (`frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`) | ARM/SYS/AUDIO/VIDEO PLL (`mfi`/`mfn`/`mfd`/`rdiv`/`odiv`) |
+| `Tap`        | a fixed or fractional PLL output           | none                                                    | PFD0–2, `DIV2`                                            |
+| `Root`       | select one parent, then divide             | flexgen channel: XBAR, ÷prediv, ÷findiv                 | `CLOCK_ROOT`: 4-input mux, ÷1..256                        |
+| `Divider`    | a fixed chain stage, possibly ×2           | LSMCU, APBx, `TIMGxPRE`                                 | none                                                      |
+| `Mux`        | select only                                | ADC `KERSEL`, RTC, PHYs                                 | rare                                                      |
+| `Gate`       | on or off; the claimed node                | `PERxCFGR`                                              | LPCG                                                      |
+
+```toml
+[clock.pll4]              # OP-TEE: st,pll cfg = <30 1 1 1>, src MUXSEL_HSE
+source = "hse"
+frefdiv = 1
+fbdiv = 30
+postdiv1 = 1
+postdiv2 = 1
+
+[clock.ck_flexgen_09]     # FLEXGEN_CFG(9, XBAR_SRC_HSI_KER, 0, 0): UART5's root
+source = "hsi"
+div = 1
+
+[clock.ck_ker_adc3]       # MUX_CFG(MUX_ADC3, MUX_ADC3_FLEX47)
+source = "ck_flexgen_47"
+
+[clock.lpuart1]           # i.MX 93 root, as Linux sets it
+source = "osc_24m"
+div = 1
+```
+
+- **`source`** is the selection on every kind that has one, checked against the node's
+  parents in `consortium-data`.
+- **`div`** is a root's total division. An STM32MP2 root also takes `prediv` ∈ {1, 2, 4,
+  1024} and `findiv` ∈ 1..=64, as written in `FLEXGEN_CFG`. Divisors are values, not
+  register codes (`FLEXGEN_CFG(ch, src, 0, 2)` is `prediv = 1, findiv = 3`).
+- **Rates are `Derived`** from the oscillator down a declared chain, so `expect`, the
+  node limits and recomputation under another crystal work at build time.
+- **`rate = <Hz>`** on a board node is the shorthand when the chain is unknown: a
+  `Stated` rate, baked and checked only at runtime.
+- **Only the path from each owned gate to the first known node is needed.** The first
+  node with an unknown rate is named in a note ("UART5's rate is unknown at build time:
+  declare `[clock.ck_flexgen_09]`, or add `expect`"). The rate is then read live, and
+  the runtime check still runs.
+- **`owner` on a declared node is `CFG0811`**: no core claims a board clock.
+- **Drift** between the manifest and the board is caught by the runtime check. Stage D
+  devkit presets can ship each board's declarations.
+- **i.MX 95/952 can skip them.** The System Manager's `boards/*/board.c` sets the boot
+  rates, and Linux changes the clocks its logical machine holds `exclusive` on, from
+  its device tree (`assigned-clock-rates` on `<&scmi_clk …>`, sent as
+  `CLOCK_RATE_SET`). Every rate the M7 owns is read with `CLOCK_RATE_GET` at boot, so
+  declarations only move `expect` checks to build time. They describe and claim
+  nothing, as on the other families.
+
+Stage B's explicit STM32MP2 PLL parameters claimed the node for a core or
+`Platform(ClockTree)`. From C9.3b they are declarations on STM32MP2 and i.MX 93.
 
 ### Oscillators
 
@@ -759,8 +839,8 @@ mode = "crystal"
     | LSI        | T<sub>J</sub> = −40 to 125 °C | 28.8 kHz   | 32 kHz | 33.6 kHz   |
 
     The checks use the full-temperature LSI range. On MP25 and MP23, MSI's `FREQSEL`
-    follows the board. To claim it, use `[clock.msi]` with `freqsel = 0` or
-    `freqsel = 1`. Set `owner` to assign the claim to a core. The nominal rate and
+    follows the board. To describe the setting, use `[clock.msi]` with `freqsel = 0`
+    or `freqsel = 1`. The nominal rate and
     bounds come from the selected row. MP21's MSI runs at 16 MHz only (DS14556 p. 19); its electrical table also lists
     `FREQSEL = 0`, copied from the MP25 datasheet, and the chip data leaves that row
     out.
@@ -802,14 +882,10 @@ mode = "crystal"
   as a `Board` rate; the chip's fixed value. A devkit therefore needs no `[clock.hse]`.
   A manifest rate that differs from the base tree's is a conflict with both labels,
   since one of the two describes another board.
-- **PLLs above a changed oscillator are recomputed, not re-solved.** A custom board's
-  BSP already tunes `st,pll` for its crystal: those parameters are imported as `Board`,
-  the PLL outputs are `Derived` from the new input, and requests select from them. PLL
-  parameters kept from a reference board are recomputed from the new input. A PLL whose
-  reference or VCO frequency leaves the chip's limits is an error naming it. Otherwise
-  its outputs shift (40 MHz to 32 MHz with the same dividers lowers each by 20%), and
-  requests that no longer reach their rate fail with the closest reachable one. The fix
-  is to claim the PLL with explicit parameters:
+- **PLLs above a changed oscillator are recomputed.** Declare the parameters
+  programmed by board firmware. If the reference, phase detector or VCO rate leaves
+  the chip's limits, `CFG0812` names the PLL. For example, a 32 MHz HSE and the
+  following parameters give a 1200 MHz VCO.
 
   ```toml
   [clock.pll4]
@@ -855,8 +931,9 @@ pub enum Rate {
 }
 ```
 
-A peripheral's driver claims its gate node, and a request also claims every node it
-changes. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
+A peripheral's driver claims its gate node. In stage B a request also claimed every
+node it changed; from stage C requests are rejected, and board declarations claim
+nothing. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
 Expectations add no grant.
 
 `freeze` computes rates from root to leaf in one pass. A node is `Derived` only when
@@ -912,11 +989,11 @@ expected range and the measured rate through defmt.
 The IR gives each clock its chain. Each family's plan writes its own order out, parent
 before child:
 
-| Family      | What the order becomes                                                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| STM32MP2    | none for rates: TF-A/OP-TEE apply the `st,pll`/`st,flexgen` entries; `init()` writes the `PERxCFGR` gates, then checks |
-| i.MX 93     | none for rates; after the hand-over, `init()` claims each LPCG gate through the CMSE services, then checks             |
-| i.MX 95/952 | `init()` SCMI calls: parent, rate, `CLOCK_CONFIG_SET` enable, then the check, all before any driver is built           |
+| Family      | What the order becomes                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| STM32MP2    | none for rates: TF-A/OP-TEE program the tree; constructors claim the `PERxCFGR` gates; `init()` checks             |
+| i.MX 93     | none for rates; after the hand-over, `init()` claims each LPCG gate through the CMSE services, then checks         |
+| i.MX 95/952 | none for rates; constructors claim with SCMI `CLOCK_CONFIG_SET`; `init()` reads `CLOCK_RATE_GET` into the snapshot |
 
 Gate reference counts for gates several peripherals share on one core stay at runtime
 (P2.2). Across cores, the IR's ownership rules replace them.
@@ -957,16 +1034,17 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 **Stage C, per family:**
 
 - chain resolution through muxes and dividers, so each owned peripheral's clock
-  resolves to a node the snapshot and `expect` can read, and `Board` rates for PLLs and
-  roots from the boot-firmware configuration. Requested rates become `Derived` on
-  i.MX 95/952 only; STM32MP2 and i.MX 93 reject them (`CFG0811`);
+  resolves to a node the snapshot and `expect` can read, with `Derived` rates from
+  [board clock declarations](#board-clock-declarations). Requested rates are rejected
+  on every family (`CFG0811`);
 - chain data for STM32MP2 kernel clocks that pass through a mux (FDCAN, the ADCs and
   others carry a gate but no `clock_root` on every die), so each has a parent to
   resolve through;
-- recomputing board-owned PLLs under a changed oscillator, and reference and VCO limits;
-- the oscillator override in `consortium.dtsi` and the TF-A/OP-TEE snippet;
+- recomputing declared PLLs under a changed oscillator, and reference and VCO limits;
+- the oscillator override in `consortium.dtsi`;
 - node limits;
-- the plan and its emission (RIF snippet, grant table, SCMI calls);
+- the plan and its emission (RIF snippet, grant table, SM snippet with `set`-level
+  clock rights);
 - the runtime check and `clock_check`;
 - `frequency()` replacing `clock_hz`.
 
@@ -1012,10 +1090,9 @@ In `legalize`:
   both labels;
 - a 16-bit timer is accepted, but the driver wakes on every counter overflow, so it is
   the `narrow_time_driver` lint, a warning by default;
-- until the timer's rate comes from the clock IR (stage C), only the family default is
-  accepted. Another instance is an error that says why: `bringup` assumes TIM2 at
-  64 MHz, which already runs the MP25 time base about 3× fast, and every other timer
-  would repeat it.
+- STM32MP2 generated `init()` uses the reserved timer's kernel clock. `CFG0901`
+  accepts TIM2 and keeps the remaining STM32MP2 candidates gated on hardware validation.
+  i.MX 9 still accepts only LPIT1 while its HAL bring-up uses a fixed rate.
 
 A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
 cannot reach TIM2) gets no time driver and a note, until SysTick.
@@ -1043,9 +1120,9 @@ cannot reach TIM2) gets no time driver and a note, until SysTick.
   `narrow_time_driver` lint, and the note for a core with no supported timer. The time
   driver's timer and clock claims carry `Generated { by: TimeDriver }`. The
   `Config::time_driver` knob is still generated until stage C.
-- **Stage C:** the timer's rate from the clock IR, the install from generated code,
-  the HAL features and `Config::time_driver` removed, and the other instances opened
-  once each has run on hardware.
+- **Stage C:** STM32MP2 implements clock-backed initialization and generated driver
+  registration in C9.4. Other instances open as each passes board validation.
+  i.MX 9 moves registration and rate resolution in its family stages.
 - **Stage D:** `"systick"` ([implementation order](../hal/implementation-order.md),
   step 16).
 

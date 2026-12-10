@@ -41,16 +41,14 @@ cm33 = "./mcu"
 
 [peripheral.i2c1]
 owner = "cm33"
-clock = 64_000_000
 frequency = 100_000
 
 [peripheral.usart3]
 owner = "cm33"
-clock = { rate = 100_000_000, source = "pll7", check = false }
+clock = { expect = 100_000_000, check = false }
 
 [peripheral.uart5]
 owner = "cm33"
-clock = 100_000_000
 
 [peripheral.usart2]
 owner = "cm33"
@@ -59,6 +57,14 @@ clock = { expect = 80_000_000, tolerance = 800_000 }
 [clock.hse]
 rate = 32_000_000
 mode = "crystal"
+
+[clock.ck_flexgen_09]
+source = "pll7"
+prediv = 2
+findiv = 4
+
+[clock.ck_flexgen_12]
+rate = 64_000_000
 
 [clock.pll7]
 source = "hse"
@@ -73,7 +79,7 @@ check = false
 "#;
 
 #[test]
-fn stores_requests_on_the_shared_root_and_expectations_without_claims() {
+fn board_declarations_resolve_shared_roots_without_claims() {
     let frozen = compile(&format!("{STM}{MP25}"));
     let ir = frozen.ir();
     let id = |name: &str| ir.resource_id(&ResourceKey::Clock(name.into())).unwrap();
@@ -92,16 +98,18 @@ fn stores_requests_on_the_shared_root_and_expectations_without_claims() {
     assert_eq!(ir.clock(pll7).unwrap().parent, Some(hse));
     let flexgen = id("ck_flexgen_09");
     let clock = ir.clock(flexgen).unwrap();
-    assert_eq!(clock.rate, Rate::Stated(100_000_000));
+    assert_eq!(clock.rate, Rate::Derived(100_000_000));
     assert_eq!(clock.parent, Some(pll7));
-    assert_eq!(clock.requests.len(), 2);
+    assert!(clock.requests.is_empty());
+    assert!(ir[flexgen].grants.is_empty());
+    assert!(ir[pll7].grants.is_empty());
     assert_eq!(
-        clock
-            .requests
-            .iter()
-            .filter(|request| request.check)
-            .count(),
-        1
+        ir.clock(id("ck_ker_uart5")).unwrap().rate,
+        Rate::Derived(100_000_000)
+    );
+    assert_eq!(
+        ir.clock(id("ck_ker_i2c1")).unwrap().rate,
+        Rate::Stated(64_000_000)
     );
     let uart = ir.clock(id("ck_ker_usart2")).unwrap();
     assert_eq!(
@@ -132,7 +140,7 @@ fn clock_dot_renders_topology_and_annotations() {
     for label in [
         r"hse\n32 MHz [Fixed]",
         r"pll7\n800 MHz [Derived]",
-        r"ck_ker_usart3\n100 MHz [Stated]\n[Gate]\ncm33",
+        r"ck_ker_uart5\n100 MHz [Derived]\n[Gate]\ncm33",
         r"ck_ker_tim2\n[Unknown]\n[Gate]\nTime driver",
         r"ck_ker_usart2\n[Unknown]\n[Gate]\n[Expect] 79.2–80.8 MHz",
         r"Accuracy: 63.68–64.32 MHz",
@@ -220,6 +228,13 @@ fn board_clock_matches_or_reports_both_oscillator_origins() {
     let frozen = compile_for_linux(&same, manifest, Some(&kernel)).unwrap();
     let info = frozen.ir().clock(hse).unwrap();
     assert_eq!(info.rate, Rate::Fixed(40_000_000));
+    let fragment = consortium_cfg::emit::linux::render(&frozen, &kernel, &[], false)
+        .unwrap()
+        .unwrap()
+        .fragment;
+    assert!(fragment.contains("&clk_hse {"));
+    assert!(fragment.contains("clock-frequency = <40000000>;"));
+    assert!(fragment.contains("st,digbypass;"));
     assert!(matches!(
         info.setting,
         ClockSetting::Oscillator(Some(OscillatorMode::DigitalBypass))
@@ -236,6 +251,15 @@ fn board_clock_matches_or_reports_both_oscillator_origins() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("CFG0807"), "{error}");
+    // Linux may expose the oscillator through SCMI without a local fixed-clock node.
+    fs::write(board.join("clock-board.dtsi"), "/ {};").unwrap();
+    let frozen = compile_for_linux(&same, manifest, Some(&kernel)).unwrap();
+    let fragment = consortium_cfg::emit::linux::render(&frozen, &kernel, &[], false)
+        .unwrap()
+        .unwrap()
+        .fragment;
+    assert!(!fragment.contains("clk_hse"));
+    assert_eq!(accuracy(&frozen, "hse").0, Rate::Fixed(40_000_000));
     fs::remove_dir_all(kernel).unwrap();
 }
 
@@ -253,13 +277,13 @@ fn clock_dumps_match_snapshots() {
         (
             "imx93",
             format!(
-                "{imx93}\n[peripheral.lpi2c1]\nowner = \"cm33\"\nclock = {{ rate = 24_000_000, source = \"OSC24M\" }}\n"
+                "{imx93}\n[peripheral.lpi2c1]\nowner = \"cm33\"\n[clock.lpi2c1]\nsource = \"OSC24M\"\ndiv = 1\n"
             ),
         ),
         (
             "imx95",
             format!(
-                "{imx95}\n[peripheral.lpi2c1]\nowner = \"cm7\"\nclock = {{ rate = 24_000_000, source = \"SYS_PLL1_PFD0_DIV2\" }}\n"
+                "{imx95}\n[peripheral.lpi2c1]\nowner = \"cm7\"\n[clock.lpi2c1]\nrate = 24_000_000\n"
             ),
         ),
     ] {
@@ -320,7 +344,7 @@ fn stm32_internal_oscillator_ranges_and_msi_selection() {
                 .to_string()
                 .contains("CFG0808")
         );
-        let select = format!("{source}\n[clock.msi]\nfreqsel = 0\nowner = \"cm33\"\n");
+        let select = format!("{source}\n[clock.msi]\nfreqsel = 0\n");
         if chip.starts_with("stm32mp21") {
             assert_eq!(
                 accuracy(&frozen, "msi"),
@@ -355,10 +379,7 @@ fn stm32_internal_oscillator_ranges_and_msi_selection() {
                 .ir()
                 .resource_id(&ResourceKey::Clock("msi".into()))
                 .unwrap();
-            assert_eq!(
-                selected.ir()[msi].grants[0].owner,
-                Owner::Core("cm33".parse().unwrap())
-            );
+            assert!(selected.ir()[msi].grants.is_empty());
         }
     }
 }
@@ -483,16 +504,6 @@ tolerance = 20_000_000
             .iter()
             .find(|diag| diag.code.as_str() == "CFG0810");
         assert_eq!(warning.is_some(), bounds == Unbounded);
-        let deeper = format!(
-            "{source}\n[peripheral.lpi2c1]\nowner = \"cm7\"\nclock = {{ rate = 100_000_000, source = \"FRO\" }}\n[clock.lpi2c1]\nexpect = 100_000_000\n"
-        );
-        let frozen = compile_for_linux(&deeper, manifest, Some(&kernel)).unwrap();
-        assert!(
-            frozen
-                .diagnostics()
-                .iter()
-                .any(|diag| diag.code.as_str() == "CFG0810")
-        );
     }
     let imx93 = STM.replace("stm32mp257fak3", "mimx9352avmxb");
     let unsupported = format!("{imx93}\n[clock.fro]\nexpect = 400_000_000");
@@ -559,6 +570,140 @@ fn clock_gate_claims_keep_their_peripheral_and_platform_origins() {
             Reason::Implied {
                 by: ResourceKey::Peripheral("LPSPI6".into())
             }
+        );
+    }
+}
+
+#[test]
+fn stm32_controller_chains_resolve_can_adc_and_timers() {
+    for (chip, adc, mux) in [
+        ("stm32mp215fan3", "adc2", "ck_ker_adc2"),
+        ("stm32mp235fai3", "adc3", "ck_ker_adc3"),
+        ("stm32mp257fak3", "adc3", "ck_ker_adc3"),
+    ] {
+        let profile = STM.replace("stm32mp257fak3", chip);
+        let source = format!(
+            r#"{profile}
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.fdcan1]
+owner = "cm33"
+clock = {{ expect = 32_000_000, tolerance = 200_000 }}
+
+[peripheral.{adc}]
+owner = "cm33"
+
+[clock.ck_flexgen_26]
+source = "hsi"
+div = 2
+
+[clock.{mux}]
+source = "icn_ls_mcu"
+
+[clock.icn_ls_mcu]
+div = 2
+
+[clock.ck_flexgen_00]
+source = "hsi"
+div = 1
+
+[clock.timg1]
+div = 2
+"#
+        );
+        let frozen = compile(&source);
+        assert_eq!(
+            accuracy(&frozen, "ck_ker_fdcan").0,
+            Rate::Derived(32_000_000)
+        );
+        assert_eq!(accuracy(&frozen, mux).0, Rate::Derived(32_000_000));
+        assert_eq!(
+            accuracy(&frozen, "ck_ker_tim2").0,
+            Rate::Derived(16_000_000)
+        );
+        assert!(
+            frozen.diagnostics().is_empty(),
+            "{:?}",
+            frozen.diagnostics()
+        );
+    }
+}
+
+#[test]
+fn clock_check_and_snapshot_are_lowered_separately() {
+    let frozen = compile(&format!("{STM}{MP25}"));
+    let rust = consortium_cfg::emit::rust::initialize(
+        frozen.analyses().unwrap(),
+        "cm33".parse().unwrap(),
+        &syn::parse_quote!(::shared),
+    )
+    .to_string();
+    assert!(rust.contains("pub clock_check : ClockCheck"));
+    assert!(rust.contains("ClockCheck :: Off"));
+    assert!(rust.contains("Clock :: Flexgen (12u8) , 64000000u32"));
+    assert!(rust.contains("79200000u32 , 80800000u32"));
+    assert!(rust.contains("pll_config (pll)"));
+    assert!(!rust.contains("\"ck_ker_usart3\""));
+    assert!(rust.find("install_snapshot").unwrap() < rust.find("Clocks :: live").unwrap());
+}
+
+#[test]
+fn controller_requests_are_rejected_on_every_family() {
+    for (chip, core, peripheral) in [
+        ("stm32mp257fak3", "cm33", "i2c1"),
+        ("mimx9352avmxb", "cm33", "lpi2c1"),
+        ("mimx9596xvt", "cm7", "lpi2c1"),
+        ("mimx9529avzxn", "cm7", "lpi2c3"),
+    ] {
+        let profile = STM.replace("stm32mp257fak3", chip);
+        for clock in ["24_000_000", r#"{ expect = 24_000_000, source = "hse" }"#] {
+            let source = format!(
+                "{profile}\n[peripheral.{peripheral}]\nowner = \"{core}\"\nclock = {clock}\n"
+            );
+            let error = compile_with_diagnostics(&source, Path::new("Consortium.toml"))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains("CFG0811") && error.contains("use expect"),
+                "{error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn pll_and_root_limits_follow_the_declared_oscillator() {
+    let source = format!("{STM}{MP25}");
+    assert_eq!(
+        accuracy(&compile(&source), "pll7").0,
+        Rate::Derived(800_000_000)
+    );
+    let faster = source
+        .replace("32_000_000", "40_000_000")
+        .replace("findiv = 4", "findiv = 5");
+    assert_eq!(
+        accuracy(&compile(&faster), "pll7").0,
+        Rate::Derived(1_000_000_000)
+    );
+
+    for (invalid, diagnostic) in [
+        (source.replace("fbdiv = 25", "fbdiv = 20"), "PLL VCO"),
+        (
+            source.replace("frefdiv = 1", "frefdiv = 8"),
+            "PLL phase detector",
+        ),
+        (
+            source.replace("findiv = 4", "findiv = 2"),
+            "ck_flexgen_09 runs at",
+        ),
+    ] {
+        let error = compile_with_diagnostics(&invalid, Path::new("Consortium.toml"))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("CFG0812") && error.contains(diagnostic),
+            "{error}"
         );
     }
 }

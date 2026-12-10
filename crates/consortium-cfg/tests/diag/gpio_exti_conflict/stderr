@@ -1,3 +1,9 @@
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ gpio_exti_conflict/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
 error[CFG0701]: multiple claims on EXTI line 1
   ┌─ gpio_exti_conflict/Consortium.toml:8:23
   │

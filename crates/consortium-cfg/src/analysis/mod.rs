@@ -40,6 +40,7 @@ use crate::{
     target::Target,
 };
 
+pub(crate) mod clocks;
 pub mod core_setup;
 pub mod memory_layout;
 mod uio_layout;
@@ -56,6 +57,7 @@ pub struct Analyses {
     pub linux: LinuxLayout,
     pub cores: CoreSetup,
     pub vectors: VectorTable,
+    pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
 }
 
 /// Physical layout shared by the Linux emitter and the build pipeline.
@@ -63,6 +65,7 @@ pub struct Analyses {
 pub struct LinuxLayout {
     pub uio: UioLayout,
     pub memory: MemoryLayout,
+    pub(crate) hse_override: Option<(u32, consortium_cfg_common::config::OscillatorMode)>,
 }
 
 /// The chip HAL crate the generated peripheral handles are typed against,
@@ -347,8 +350,26 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     let core_peripherals = lower_core_peripherals(target, &transceivers, &peripherals);
     let ipc = ShmNode::new(transceivers);
     let core_setup = core_setup::controllers(&ipc);
+    let hse_override = if target.family == crate::target::Family::Stm32mp2 {
+        ir.resource_id(&crate::ir::ResourceKey::Clock("hse".into()))
+            .and_then(|id| ir.clock(id))
+            .and_then(
+                |clock| match (clock.declaration.as_ref(), &clock.setting, clock.rate) {
+                    (
+                        Some(_),
+                        crate::ir::ClockSetting::Oscillator(Some(mode)),
+                        crate::ir::Rate::Fixed(hz),
+                    ) => Some((hz, *mode)),
+                    _ => None,
+                },
+            )
+    } else {
+        None
+    };
     Ok(Analyses {
+        clocks: clocks::stm32(ir),
         linux: LinuxLayout {
+            hse_override,
             uio: UioLayout { devices: uio },
             memory: MemoryLayout {
                 remoteproc: ir.remoteproc.clone(),

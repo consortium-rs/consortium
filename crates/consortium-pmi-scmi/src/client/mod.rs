@@ -35,7 +35,7 @@
 //!
 //! The per-protocol modules ([`base`], [`clock`], [`pinctrl`], [`power`],
 //! [`reset`]) encode parameters, decode return values, and implement
-//! `consortium-pmi`'s provider traits on [`Client`].
+//! `consortium_hal::pmi`'s provider traits on [`Client`].
 
 use consortium_core::{Chan, Doorbell, Region, TryError};
 

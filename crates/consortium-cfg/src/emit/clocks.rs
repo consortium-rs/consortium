@@ -49,7 +49,10 @@ pub fn render(ir: &SystemIr) -> String {
         if let Some(gate) = &clock.gate {
             writeln!(text, "  gate {gate:?}").unwrap();
         }
-        if !matches!(clock.setting, crate::ir::ClockSetting::Board) {
+        if !matches!(
+            clock.setting,
+            crate::ir::ClockSetting::Board | crate::ir::ClockSetting::Gate
+        ) {
             writeln!(text, "  setting {:?}", clock.setting).unwrap();
         }
         for grant in &resource.grants {

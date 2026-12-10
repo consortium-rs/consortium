@@ -4,14 +4,18 @@ use crate::pac::common::{RW, Reg};
 #[derive(Clone, Copy)]
 pub(super) struct GateState {
     users: u16,
-    was_enabled: bool,
+    /// The `EN`/`LPEN` bits that were already set before the first reference.
+    found: u32,
+}
+
+/// Run-mode and sleep-mode enables. A clock gated off in sleep would stop an
+/// async driver (or the time driver) while the core waits in WFI.
+fn mask(gate: Gate) -> u32 {
+    (1 << gate.enable_bit) | gate.low_power_enable_bit.map_or(0, |bit| 1 << bit)
 }
 
 impl GateState {
-    pub(super) const NEW: Self = Self {
-        users: 0,
-        was_enabled: false,
-    };
+    pub(super) const NEW: Self = Self { users: 0, found: 0 };
 
     pub(super) fn enable(&mut self, reg: Reg<u32, RW>, gate: Gate) {
         let users = self
@@ -19,10 +23,10 @@ impl GateState {
             .checked_add(1)
             .expect("RCC gate reference count overflow");
         if self.users == 0 {
-            let mask = 1 << gate.enable_bit;
+            let mask = mask(gate);
             let old = reg.read();
-            self.was_enabled = old & mask != 0;
-            if !self.was_enabled {
+            self.found = old & mask;
+            if self.found != mask {
                 reg.write_value(old | mask);
                 // Complete the enable before the caller accesses the peripheral.
                 let _ = reg.read();
@@ -36,8 +40,9 @@ impl GateState {
             .users
             .checked_sub(1)
             .expect("RCC gate reference count underflow");
-        if self.users == 0 && !self.was_enabled {
-            reg.modify(|value| *value &= !(1 << gate.enable_bit));
+        let opened = mask(gate) & !self.found;
+        if self.users == 0 && opened != 0 {
+            reg.modify(|value| *value &= !opened);
         }
     }
 
@@ -77,7 +82,8 @@ mod live {
         })
     }
 
-    /// Acquire a local reference to a run-mode gate. The first reference enables it.
+    /// Acquire a local reference to a gate. The first reference sets its run-mode
+    /// `EN` and sleep-mode `LPEN` bits.
     ///
     /// # Safety
     ///
@@ -87,7 +93,8 @@ mod live {
         with_gate(gate, |state, reg| state.enable(reg, gate));
     }
 
-    /// Release an enable reference. The final release restores the original EN bit.
+    /// Release an enable reference. The final release restores the `EN` and `LPEN`
+    /// bits it found.
     ///
     /// # Safety
     ///

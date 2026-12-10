@@ -29,13 +29,15 @@ pub const fn speed(grade: Speed) -> PinConfig {
     })
 }
 
-/// Apply a typed pin route through the GPIO registers.
+/// Apply a typed pin route through the installed claim backend, or the GPIO
+/// registers when none is installed.
 pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
-    owner: &Peri<'_, T>,
-    pad: Peri<'static, P>,
+    _owner: &Peri<'_, T>,
+    _pad: Peri<'static, P>,
     config: &[PinConfig],
 ) -> Result<(), PadError> {
-    assign_with(&mut Registers, owner, pad, config)
+    // SAFETY: The consumed pad owns this identity and PinFor supplies its route.
+    unsafe { crate::claim::apply_pad(P::ID, P::MUX, config) }
 }
 
 pub(crate) struct Registers;

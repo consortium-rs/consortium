@@ -221,7 +221,11 @@ fn freeze_reports_both_origins_of_conflicting_claims() {
             .legalize(&mut dcx)
             .unwrap();
         assert!(legalized.freeze(&mut dcx).is_err(), "{code}");
-        let diagnostic = &dcx.diagnostics()[0];
+        let diagnostic = dcx
+            .diagnostics()
+            .iter()
+            .find(|diagnostic| diagnostic.level == consortium_cfg::diag::Level::Error)
+            .unwrap();
         assert_eq!(diagnostic.code.as_str(), code);
         assert_eq!(diagnostic.labels.len(), 2);
     }
@@ -286,7 +290,10 @@ fn narrow_time_driver_lint_respects_the_manifest_level() {
         let source = format!("{manifest}{setting}");
         assert!(compile(&source, Path::new("Consortium.toml"), &mut dcx).is_err());
         assert!(dcx.diagnostics().iter().any(|diagnostic| {
-            diagnostic.level == Level::Error && diagnostic.message.contains("64 MHz")
+            diagnostic.level == Level::Error
+                && diagnostic
+                    .message
+                    .contains("until TIM3 is validated on hardware")
         }));
         assert_eq!(
             dcx.diagnostics()

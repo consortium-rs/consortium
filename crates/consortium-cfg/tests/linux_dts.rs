@@ -334,7 +334,10 @@ PA2 = { owner = "cm33", mode = "input" }
     let error = compile_for_linux(&occupied, manifest, Some(&kernel))
         .unwrap_err()
         .to_string();
-    assert!(error.starts_with("error[CFG0111]"), "{error}");
+    assert!(
+        error.lines().any(|line| line.starts_with("error[CFG0111]")),
+        "{error}"
+    );
     assert!(error.contains("pins.dtsi:6"), "{error}");
     assert!(error.contains("BSP pinctrl group"), "{error}");
     fs::remove_dir_all(kernel).unwrap();

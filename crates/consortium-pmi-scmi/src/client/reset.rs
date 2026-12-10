@@ -17,7 +17,7 @@
 //! The RESET protocol (0x16), as [`ResetProvider`].
 
 use consortium_core::{Doorbell, MaybeSend, Region};
-use consortium_pmi::{ResetId, ResetProvider};
+use consortium_hal::pmi::{ResetId, ResetProvider};
 
 use super::{Client, words};
 use crate::{Error, ProtocolId};

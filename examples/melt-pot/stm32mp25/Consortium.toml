@@ -87,3 +87,7 @@ secure   = false
 pin.miso = "PD1"
 pin.mosi = "PD9"
 pin.sck  = "PD11"
+
+# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+[clock.hse]
+rate = 40_000_000

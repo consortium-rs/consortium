@@ -52,8 +52,7 @@ pub struct ClockOptions {
     pub check: Option<bool>,
 }
 
-/// Named clock declarations may record a board expectation or explicitly
-/// specify a PLL in the register vocabulary of the target family.
+/// Board clock settings and expectations in the target clock tree.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClockNode {
@@ -65,6 +64,9 @@ pub struct ClockNode {
     pub check: Option<bool>,
     pub owner: Option<VisibleCore>,
     pub source: Option<String>,
+    pub div: Option<u32>,
+    pub prediv: Option<u16>,
+    pub findiv: Option<u8>,
     pub frefdiv: Option<u8>,
     pub fbdiv: Option<u16>,
     pub frac: Option<u32>,

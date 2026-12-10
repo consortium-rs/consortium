@@ -41,6 +41,31 @@ def stm32mp2(linux, die):
         }
     if not roots:
         raise ValueError(f"no {die} kernel clock edges found")
+
+    # RM0506 (MP21) and RM0457 (MP23/25), peripheral kernel clock
+    # distribution. Shared register names are expanded by annotate_chips.
+    def node_name(symbol):
+        if symbol.startswith("FLEXGEN_"):
+            return f"ck_flexgen_{int(symbol.split('_')[-1]):02}"
+        return symbol.lower()
+
+    for name, array in re.findall(
+        r'CLK_HW_INIT_PARENTS_DATA\("ck_ker_(adc\w+|dts)",\s*(\w+),', driver
+    ):
+        body = re.search(rf"\b{array}\[\] = \{{(.*?)\}};", driver, re.DOTALL)[1]
+        roots[name.upper()] = {
+            "name": f"ck_ker_{name}",
+            "index": None,
+            "sources": [
+                node_name(parent) for parent in re.findall(r"\.index = (\w+)", body)
+            ],
+        }
+
+    for name, parent in re.findall(
+        r'CLK_HW_INIT_INDEX\("ck_icn_[pm]_(\w+)",\s*(ICN_LS_MCU|ICN_APB[1-4]),',
+        driver,
+    ):
+        roots.setdefault(name.upper(), {"name": parent.lower(), "index": None})
     nodes = sorted(
         name.lower().removesuffix("_ck")
         for name in ids

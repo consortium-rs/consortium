@@ -130,10 +130,12 @@ compiles the wrapper into a DTB. To keep your own board build instead, add
 [peripheral.lpi2c1]
 owner     = "cm7"
 secure    = false
-clock     = 24000000
 frequency = 100000
 pin.sda   = { pad = "I2C1_SDA", bias = "pull-up", drive = "open-drain" }
 pin.scl   = "I2C1_SCL"
+
+[clock.lpi2c1]
+rate = 24_000_000
 ```
 
 Controller-owned peripherals become uppercase singleton fields under the generated
@@ -164,19 +166,33 @@ have one device with optional `baud` and `max_baud`. Linux devices can specify
 `compatible`. Timers can declare `function`, and ADCs and DACs can name indices
 with `channel.<name> = <index>`.
 
-### Clock requests and board inputs
+### Clock expectations and board inputs
 
-`clock = 64_000_000` requests a 64 MHz peripheral clock. Use the table form
-`clock = { rate = 64_000_000, source = "pll7" }` to constrain its source, or
-`clock = { expect = 64_000_000, tolerance = 640_000 }` to record an expectation.
-`frequency` still sets the driver's bus rate. Rate, frequency, and tolerance
-use integer hertz.
+Use `clock = { expect = 64_000_000, tolerance = 640_000 }` to check the board's
+kernel clock for a controller-owned peripheral. A rate request or pinned source
+on a controller peripheral is `CFG0811`. `frequency` sets the driver's bus rate.
+Rates, frequencies, and tolerances use integer hertz.
+
+Use `[clock.<node>]` to describe a board clock. For example, a STM32MP2 board
+that runs flexgen channel 9 from the 64 MHz HSI with a divide-by-two uses
+
+```toml
+[clock.ck_flexgen_09]
+source = "hsi"
+div = 2
+```
+
+A board node with `rate = 32_000_000` records a stated rate for use when the
+clock chain is unknown. STM32MP2 generated `init()` installs the clock snapshot
+and checks live RCC rates. Use `check = false` to skip an entry's runtime check
+or set the generated `Config::clock_check` to `ClockCheck::Off`.
 
 Declare an external STM32MP2 oscillator under `[clock.hse]` or `[clock.lse]`.
 For example, `rate = 32_000_000` and `mode = "crystal"` describe an HSE crystal.
 A declaration must agree with the selected BSP. The i.MX `OSC24M` input defaults
 to 24 MHz. Use `[clock.msi]` with `freqsel = 0` (4 MHz) or `freqsel = 1`
-(16 MHz) to claim MSI on STM32MP23 or STM32MP25. STM32MP21 uses 16 MHz MSI.
+(16 MHz) to record the board's MSI setting on STM32MP23 or STM32MP25.
+STM32MP21 uses 16 MHz MSI.
 
 Use `csti check --emit clocks` to inspect rates and accuracy ranges. Add
 `--format dot` for a Graphviz graph of the same tree, and render it with

@@ -13,11 +13,14 @@ rust-version.workspace = true
 
 [features]
 default = []
-defmt   = ["dep:defmt"]
+defmt   = ["consortium-core/defmt", "dep:defmt"]
+# Provider futures must be `Send` (`pmi::MaybeSend` requires it).
+std = ["consortium-core/std"]
 
 [dependencies]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
+consortium-core      = { default-features = false, path = "../consortium-core", version = "0.7.0" }
 cortex-m             = { version = "0.7" }
 defmt                = { optional = true, version = "1" }
 critical-section     = { version = "1.2.0" }

@@ -40,7 +40,7 @@
 
 use core::arch::asm;
 
-use consortium_pmi::{ClockId, ClockProvider};
+use consortium_hal_imx9::hal::pmi::{ClockId, ClockProvider};
 use consortium_pmi_scmi::{Client, Error, ProtocolId, Status};
 use embassy_time::with_timeout;
 

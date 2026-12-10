@@ -384,7 +384,7 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     /// ```
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         D: 'd,
     {
@@ -397,9 +397,12 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, D>, _hw: HwConfig) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, D>,
+        _hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // SAFETY: The caller supplies the configuration for this DMA channel.
-        Self::from_inner(unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) })
+        unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) }.map(Self::from_inner)
     }
 }
 
@@ -408,7 +411,7 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     pub fn new(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         D: 'd,
     {
@@ -425,9 +428,9 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
         peri: Peri<'d, D>,
         _hw: HwConfig,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         // SAFETY: The caller supplies the configuration for this DMA channel.
-        Self::from_inner(unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) })
+        unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) }.map(Self::from_inner)
     }
 }
 
@@ -479,6 +482,9 @@ impl<T: Instance + InterruptSignal<signal::ch>> Handler<T::Interrupt> for Interr
 pub struct AnyDmaChannel<'d, M> {
     channel: ChannelRegisters,
     line: Option<Line>,
+    /// The controller's RCC gate, released after [`Drop`] has halted the
+    /// channel. `None` only for fake-register tests.
+    _claim: Option<crate::claim::Claim>,
     _lifetime: PhantomData<(&'d mut (), M)>,
 }
 
@@ -492,13 +498,13 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     /// Claim a channel for polling without installing an interrupt binding.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Result<Self, crate::rif::NotOwned> {
+    ) -> Result<Self, crate::claim::ClaimError> {
         #[cfg(all(target_arch = "arm", target_os = "none"))]
-        crate::rif::require_dma(T::regs())?;
+        crate::rif::require_dma(T::regs()).map_err(|_| crate::claim::ClaimError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_blocking_raw(peri, hw) })
+        unsafe { Self::new_blocking_raw(peri, hw) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -507,7 +513,10 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw<T: Instance>(peri: Peri<'d, T>, _hw: HwConfig) -> Self {
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        _hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri)
     }
 }
@@ -517,13 +526,13 @@ impl<'d> AnyDmaChannel<'d, Async> {
     pub fn new<T: Instance + InterruptSignal<signal::ch> + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Result<Self, crate::rif::NotOwned> {
+    ) -> Result<Self, crate::claim::ClaimError> {
         #[cfg(all(target_arch = "arm", target_os = "none"))]
-        crate::rif::require_dma(T::regs())?;
+        crate::rif::require_dma(T::regs()).map_err(|_| crate::claim::ClaimError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_raw(peri, hw, irqs) })
+        unsafe { Self::new_raw(peri, hw, irqs) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -536,8 +545,8 @@ impl<'d> AnyDmaChannel<'d, Async> {
         peri: Peri<'d, T>,
         _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Self {
-        let mut driver = Self::new_inner(peri);
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let mut driver = Self::new_inner(peri)?;
         driver.channel.interrupts = true;
         driver
             .channel
@@ -547,7 +556,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
         driver.line = Some(T::LINE);
         // SAFETY: the binding proves the vector calls the channel's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
-        driver
+        Ok(driver)
     }
 
     #[cfg(test)]
@@ -560,24 +569,27 @@ impl<'d> AnyDmaChannel<'d, Async> {
                 interrupts: true,
             },
             line: None,
+            _claim: None,
             _lifetime: PhantomData,
         }
     }
 }
 
 impl<'d, M> AnyDmaChannel<'d, M> {
-    fn new_inner<T: Instance>(_peri: Peri<'d, T>) -> Self {
+    fn new_inner<T: Instance>(_peri: Peri<'d, T>) -> Result<Self, crate::claim::ClaimError> {
+        let claim = crate::claim::enable::<T>()?;
         let channel = ChannelRegisters {
             ch: T::regs(),
             state: T::state(),
             interrupts: false,
         };
         channel.halt();
-        Self {
+        Ok(Self {
             channel,
             line: None,
+            _claim: Some(claim),
             _lifetime: PhantomData,
-        }
+        })
     }
 }
 

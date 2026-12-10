@@ -91,7 +91,7 @@ impl Chip {
                 ipc_base: 0x0006_4000,
                 dbg_base: 0x0006_2000,
                 hal_crate: "consortium-hal-stm32mp2",
-                hal_features: &["defmt", "rt", "stm32mp25x", "time-driver-gp-tim"],
+                hal_features: &["defmt", "rt", "stm32mp25x"],
                 tick_hz: "tick-hz-1_000_000",
                 tcm: None,
                 remoteproc: None,

@@ -54,14 +54,24 @@ impl_ipcc!(IPCC2, 2);
 
 /// Create a doorbell over IPCC instance `N`, bank `S`, consuming its singleton.
 ///
-/// The instance number is checked at compile time.
-pub fn ipcc<S: Side, const N: usize, T: IpccWindow>(_peri: Peri<'static, T>) -> IpccDoorbell<S, N> {
+/// The instance number is checked at compile time. The instance's RCC gate is
+/// claimed for the rest of the program, since a doorbell is never torn down.
+///
+/// # Panics
+///
+/// Panics if an installed claim backend refuses the gate. The built-in backend
+/// cannot refuse; IPCC channels carry their own RIF settings, so there is no
+/// RIFSC check here.
+pub fn ipcc<S: Side, const N: usize, T: IpccWindow + crate::rcc::Gated>(
+    _peri: Peri<'static, T>,
+) -> IpccDoorbell<S, N> {
     const {
         assert!(
             T::INSTANCE == N,
             "IpccDoorbell instance number does not match the peripheral singleton",
         );
     }
+    claim_forever::<T>();
     // SAFETY: the consumed singleton proves ownership of instance N. PHYS_BASE
     // preserves the register model's security alias. A caller stealing the
     // singleton for a second bell must use disjoint channels.
@@ -72,11 +82,21 @@ pub fn ipcc<S: Side, const N: usize, T: IpccWindow>(_peri: Peri<'static, T>) -> 
 ///
 /// HSEM has one instance, so `N` must be `1`.
 #[cfg(any(feature = "stm32mp23x", feature = "stm32mp25x"))]
+///
+/// # Panics
+///
+/// As for [`ipcc`].
 pub fn hsem<S: Side, const N: usize>(
     _peri: Peri<'static, peripherals::HSEM>,
 ) -> HsemDoorbell<S, N> {
+    claim_forever::<peripherals::HSEM>();
     // SAFETY: the consumed singleton proves ownership of HSEM. Evaluating
     // PHYS_BASE checks N and preserves the register model's security alias.
     // A caller stealing the singleton for a second bell must use disjoint semaphores.
     unsafe { HsemDoorbell::new_mapped(Hsem::<S, N>::PHYS_BASE) }
+}
+
+fn claim_forever<T: crate::rcc::Gated>() {
+    let claim = crate::claim::enable::<T>().expect("doorbell clock claim refused");
+    core::mem::forget(claim);
 }

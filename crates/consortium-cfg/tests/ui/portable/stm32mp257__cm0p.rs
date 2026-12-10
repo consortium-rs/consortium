@@ -70,7 +70,6 @@ pub struct Config {
     pub logger: bool,
     pub mpu: bool,
     pub nvic: bool,
-    pub time_driver: bool,
 }
 #[cfg(target_arch = "arm")]
 impl ::core::default::Default for Config {
@@ -79,7 +78,6 @@ impl ::core::default::Default for Config {
             logger: true,
             mpu: true,
             nvic: true,
-            time_driver: true,
         }
     }
 }
@@ -116,7 +114,6 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_stm32mp2::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
-    if config.time_driver {}
     __consortium_install_channels(__p.IPCC2);
     let channels = Channels::take();
     let peripherals = Peripherals {};
