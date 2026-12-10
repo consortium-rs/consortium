@@ -16,19 +16,19 @@
 
 //! Pin multiplexing and electrical configuration.
 
-use crate::MaybeSend;
+use super::MaybeSend;
 
-crate::resource_id! {
+super::resource_id! {
     /// A pin (pad), numbered by the backend (an SCMI pin identifier on an SCMI backend).
     PinId
 }
 
-crate::resource_id! {
+super::resource_id! {
     /// A mux function, numbered by the backend.
     FunctionId
 }
 
-pub use consortium_hal::pinctrl::PinConfig;
+pub use crate::pinctrl::PinConfig;
 
 /// Muxes pins and configures their electrical properties.
 pub trait PinctrlProvider {

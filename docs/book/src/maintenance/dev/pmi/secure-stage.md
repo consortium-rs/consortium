@@ -78,8 +78,8 @@ Decided on 2026-12-02, revised where marked:
 2. **One crate, `consortium-pmi-cmse`** _(renamed 2026-12-08)_. It holds the fixed
    reset routine, the grant-table format, the `stage!` macro, the CMSE entry points,
    and `Cmse`, the non-secure handle that implements `consortium_hal::claim::ClaimBackend`
-   and `consortium_pmi::ClockProvider`. It is named after how requests travel, as
-   `consortium-pmi-scmi` is. `consortium-pmi` stays a pure trait seam, and
+   and `consortium_hal::pmi::ClockProvider`. It is named after how requests travel, as
+   `consortium-pmi-scmi` is. `consortium_hal::pmi` stays a pure trait seam, and
    `consortium-runtime-mcu` stays portable.
 3. **Suspend is unsupported for now, and documented.** TF-A re-initializes `TRDC_N`
    (OCRAM) and `TRDC_W` (GPIO2–4, AIPS2/3) from its own table when NICMIX or WAKEUPMIX
@@ -241,7 +241,7 @@ i.MX 95 uses for its SCMI provider.
 - **`PadApplier`** (the seam's supertrait): computes the IOMUXC words from the `PadId`,
   `Mux` and `PinConfig`s that `assign_pins!` passes, and makes one `pad_claim` call per
   pad. The slice never crosses into secure state, only the four words it produced.
-- **`consortium_pmi::ClockProvider`**, for runtime use: `enable`/`disable` go through the
+- **`consortium_hal::pmi::ClockProvider`**, for runtime use: `enable`/`disable` go through the
   same counted path as the HAL's claims, `set_rate` returns `Unsupported`, and `rate`
   reads the HAL's CCM reader. The services never wait, so the futures resolve on their
   first poll.

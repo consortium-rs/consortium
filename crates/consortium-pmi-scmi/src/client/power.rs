@@ -17,7 +17,7 @@
 //! The POWER protocol (0x11), as [`PowerProvider`].
 
 use consortium_core::{Doorbell, MaybeSend, Region};
-use consortium_pmi::{PowerDomainId, PowerProvider, PowerState};
+use consortium_hal::pmi::{PowerDomainId, PowerProvider, PowerState};
 
 use super::{Client, word, words};
 use crate::{Error, ProtocolId};

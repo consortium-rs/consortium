@@ -110,8 +110,9 @@ consortium_hal::__i3c_device!();
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// The current core has no static grant for this peripheral.
-    NotOwned,
+    /// The claim was refused: the RIF CID filter grants the instance to another
+    /// compartment, or an installed claim backend refused its clock gate.
+    NotGranted(crate::claim::ClaimError),
     /// A requested frequency is zero or outside the eight-bit timing range.
     InvalidFrequency,
 }
@@ -336,6 +337,8 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct I3c<'d, M: crate::mode::Mode> {
+    /// The RCC gate, released after [`Drop`] has disabled the controller.
+    _claim: crate::claim::Claim,
     regs: I3C,
     state: &'static State,
     hw: HwConfig,
@@ -350,14 +353,14 @@ pub struct I3c<'d, M: crate::mode::Mode> {
 impl<'d> I3c<'d, Blocking> {
     /// Configure an instance as a polling controller.
     ///
-    /// The driver reads the instance's kernel clock. The platform must leave the
-    /// instance clocked and pinned out. Nothing is touched if `config` does
-    /// not fit the timing fields.
+    /// The driver reads the instance's kernel clock and claims its RCC gate. The
+    /// platform must leave the instance pinned out. Nothing is touched if
+    /// `config` does not fit the timing fields.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -408,7 +411,7 @@ impl<'d> I3c<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -445,6 +448,7 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         let t = timing(hw, clock_hz, &config)?;
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
@@ -453,6 +457,7 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
         disable_interrupts(regs);
         program(regs, t);
         Ok(Self {
+            _claim: claim,
             regs,
             state: T::state(),
             hw,

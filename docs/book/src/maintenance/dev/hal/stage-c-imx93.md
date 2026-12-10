@@ -54,15 +54,18 @@ Checked against `9d5bdd9`:
   `clock_hz`. There is no CCM reader. The PAC has `ccm`, but no TRDC block.
 - **Pins.** The i.MX 93 register `PadApplier` writes IOMUXC from the CM33 and clears
   `PCNS`. That was correct for a secure CM33, but not once user code is non-secure and
-  IOMUXC stays secure-only. `install_applier`/`take_applier` exist in `hal-imx9::pinctrl`;
-  C9.3 replaces them with `claim::install`/`take`.
+  IOMUXC stays secure-only. C9.3 replaced
+  `hal-imx9::pinctrl`'s `install_applier`/`take_applier` with `claim::install`/`take`.
+  With nothing installed, i.MX 93 pads still go through the secure IOMUXC alias.
 - **Configuration.** `PlatformUser::SecureStage` and `Function::SecureStage` exist in the
   IR sketch. Nothing resolves them.
 - **Shared parts from step 9:**
   - C9.0 moved `MuDoorbell`'s constructor to `hal-imx9::bell::mu`, so its gate becomes
     a claim;
-  - C9.3 added `consortium-hal::claim`: the `ClaimBackend` trait, the chip HAL's
-    installed slot, per-key reference counts and `claim::enable::<T>()`.
+  - C9.3 added `consortium-hal::claim`: the `ClaimBackend` trait and the
+    `Claims<N>` slot with per-key reference counts, held by each chip HAL. C9.5a
+    generates i.MX 93's per-instance keys (the LPCG offsets) and claims GPIO banks
+    through the seam; this step moves the drivers to `claim::enable::<T>()`.
 
   This step adds `consortium-pmi-cmse`: the secure side and its claim backend.
 
@@ -95,7 +98,9 @@ Checked against `9d5bdd9`:
    pinned `source` on a CM33 peripheral is `CFG0811`, with a hint to use `expect`. CCM's
    roots keep the rates Linux set, and the runtime check reports a change.
    No claim backend changes a rate, and the CMSE crate's `ClockProvider::set_rate`
-   returns `Unsupported`. See secure-stage decision 9.
+   returns `Unsupported`. See secure-stage decision 9. As on STM32MP2 (decision 1
+   there), a `[clock.<root>]` entry with `source` and `div` describes the root Linux
+   sets, claims nothing, and gives the snapshot a `Derived` rate.
 3. **The Linux guard** _(proposed)_. It matters only when Linux's `clk_disable_unused`
    runs _after_ the gates were claimed, that is, when U-Boot or an early
    `remoteproc` starts the CM33. `run.sh` loads the firmware after boot, so the HIL path
@@ -175,7 +180,9 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
   holding another owner's resource is an error naming both. Two peripherals in one 64 KiB
   AIPS block with different owners are the common case. Resources in a domain TF-A
   re-initializes get the suspend warning.
-- `CFG0811`: a `clock = <Hz>` or pinned `source` on a CM33 peripheral (decision 2).
+- `CFG0811`: a `clock = <Hz>` or pinned `source` on a CM33 peripheral (decision 2). The
+  check itself lands for every family in STM32MP2's C9.3b; this step adds its i.MX 93
+  case to `tests/diag/`.
 - `MemoryLayout` moves the vector and flash windows up by the stage's size and adds
   `S_CODE`, which holds the `.interrupts` section, the NSC entry-point section (32-byte
   aligned) and the secure stack. That is the hand-written part of
@@ -228,7 +235,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
   - its `PadApplier` encodes the `PinFor` row and `PinConfig`s into the three IOMUXC
     words and calls `pad_claim`;
   - statuses map to `ClaimError::NotGranted` and `ClaimError::Denied(status)`;
-  - it also implements `consortium_pmi::ClockProvider` for runtime use: `set_rate`
+  - it also implements `consortium_hal::pmi::ClockProvider` for runtime use: `set_rate`
     returns `Unsupported`, and `rate` reads C10.6's CCM reader.
 
   Because the seam counts references per key, the backend sees only the first enable
@@ -259,7 +266,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 - **Generated `init()`**, the same sequence as STM32MP2:
   1. check `__pmi_cmse_version()` against the generated table hash;
   2. `claim::install(Cmse)` before the first driver, the doorbell and the time driver;
-  3. one `assign_pins!` per owned driver, as C9.5 emits it, through the installed
+  3. one `assign_pins!` per owned driver, as C9.5b emits it, through the installed
      backend;
   4. the snapshot, the check and the time driver;
   5. `Cmse` handed to user code as `Peripherals::PLATFORM`, for its `ClockProvider`.

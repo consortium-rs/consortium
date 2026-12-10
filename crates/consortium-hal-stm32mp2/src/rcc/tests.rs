@@ -211,6 +211,13 @@ fn shared_gate_and_boot_state() {
     state.enable(register, gate);
     state.disable(register, gate);
     assert_eq!(register.read(), low_power | enable);
+
+    // A closed gate is opened for run and sleep mode, and closed again.
+    register.write_value(0);
+    state.enable(register, gate);
+    assert_eq!(register.read(), low_power | enable);
+    state.disable(register, gate);
+    assert_eq!(register.read(), 0);
 }
 
 #[test]

@@ -190,6 +190,7 @@ dependencies = [
 name = "consortium-hal"
 version = "0.7.0"
 dependencies = [
+ "consortium-core",
  "cortex-m",
  "critical-section",
  "defmt",
@@ -356,20 +357,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-pmi"
-version = "0.7.0"
-dependencies = [
- "consortium-core",
- "consortium-hal",
- "defmt",
-]
-
-[[package]]
 name = "consortium-pmi-scmi"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
- "consortium-pmi",
+ "consortium-hal",
  "defmt",
 ]
 
@@ -913,7 +905,6 @@ dependencies = [
  "consortium-hal-imx9",
  "consortium-ipc",
  "consortium-ipc-transport-memory",
- "consortium-pmi",
  "consortium-pmi-scmi",
  "consortium-runtime-mcu",
  "cortex-m",

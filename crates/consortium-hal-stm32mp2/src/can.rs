@@ -178,8 +178,9 @@ impl embedded_can::Frame for Frame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// The current core has no static grant for this peripheral.
-    NotOwned,
+    /// The claim was refused: the RIF CID filter grants the instance to another
+    /// compartment, or an installed claim backend refused its clock gate.
+    NotGranted(crate::claim::ClaimError),
     /// The bit rate is zero, or the kernel clock cannot reach it with the
     /// fixed 16-quantum bit time and the 9-bit prescaler.
     BitrateOutOfRange,
@@ -188,7 +189,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
-            Self::NotOwned => "peripheral is not owned by this core",
+            Self::NotGranted(error) => return write!(f, "claim refused: {error}"),
             Self::BitrateOutOfRange => "CAN bit rate out of range",
         })
     }
@@ -473,6 +474,8 @@ pub struct CanTx<'d, M: Mode> {
     state: &'static State,
     msg_ram: *mut u8,
     ram_offset: usize,
+    /// This half's reference to the shared FDCAN gate, released after [`Drop`].
+    _claim: crate::claim::Claim,
     _phantom: PhantomData<(&'d mut (), M)>,
 }
 
@@ -484,6 +487,8 @@ pub struct CanRx<'d, M: Mode> {
     state: &'static State,
     msg_ram: *mut u8,
     ram_offset: usize,
+    /// This half's reference to the shared FDCAN gate, released after [`Drop`].
+    _claim: crate::claim::Claim,
     _phantom: PhantomData<(&'d mut (), M)>,
 }
 
@@ -523,7 +528,7 @@ impl<'d> Can<'d, Blocking> {
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         // SAFETY: Assigned proves this singleton's platform configuration.
         unsafe { Self::new_blocking_raw(peri, hw, T::frequency(), config) }
     }
@@ -532,7 +537,8 @@ impl<'d> Can<'d, Blocking> {
     ///
     /// # Safety
     ///
-    /// The platform must leave the instance clocked and pinned. The message RAM
+    /// The platform must leave the instance pinned; the constructor claims its
+    /// RCC gate. The message RAM
     /// base and offset in `hw` must describe a region of at least [`REGION_BYTES`]
     /// reserved for this instance for `'d`.
     pub unsafe fn new_blocking_raw<T: Instance>(
@@ -573,7 +579,7 @@ impl<'d> Can<'d, Async> {
     ) -> Result<Self, ConfigError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         // SAFETY: Assigned proves this singleton's platform configuration.
         unsafe { Self::new_raw(peri, irqs, hw, T::frequency(), config) }
     }
@@ -612,6 +618,7 @@ impl<'d, M: Mode> Can<'d, M> {
         config: Config,
     ) -> Result<Self, ConfigError> {
         let prescaler = nbrp(clock_hz, config.bitrate)?;
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
@@ -624,6 +631,7 @@ impl<'d, M: Mode> Can<'d, M> {
                 state,
                 msg_ram: msg_ram_base as *mut u8,
                 ram_offset: msg_ram_offset,
+                _claim: claim.duplicate(),
                 _phantom: PhantomData,
             },
             rx: CanRx {
@@ -631,6 +639,7 @@ impl<'d, M: Mode> Can<'d, M> {
                 state,
                 msg_ram: msg_ram_base as *mut u8,
                 ram_offset: msg_ram_offset,
+                _claim: claim,
                 _phantom: PhantomData,
             },
             clock_hz,

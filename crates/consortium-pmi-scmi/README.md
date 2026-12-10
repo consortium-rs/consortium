@@ -1,6 +1,7 @@
 # consortium-pmi-scmi
 
-An SCMI agent for Consortium: the first backend of `consortium-pmi`.
+An SCMI agent for Consortium: a backend for `consortium-hal`'s platform-management
+providers (`consortium_hal::pmi`).
 
 SCMI — Arm's System Control and Management Interface (DEN0056) — is how an agent asks
 a platform for clocks, pins, power, and resets it does not own. On i.MX 95 the
@@ -19,7 +20,7 @@ binding is a choice of region and bell (an i.MX MU, an STM32 IPCC, an Arm MHU), 
 protocol code.
 
 ```rust,ignore
-use consortium_pmi::{ClockId, ClockProvider};
+use consortium_hal::pmi::{ClockId, ClockProvider};
 use consortium_pmi_scmi::{Client, Completion, Smt};
 
 let smt = Smt::new(region)?;                      // the SM's mailbox window

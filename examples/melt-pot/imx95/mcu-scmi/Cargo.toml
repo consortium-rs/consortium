@@ -53,10 +53,8 @@ consortium-runtime-mcu = { default-features = false, features = [
   "macros",
 ], path = "../../../../crates/consortium-runtime-mcu", version = "0.7.0" }
 
-# The SCMI agent under test, and the provider traits its clock calls go through.
-consortium-pmi = { features = [
-  "defmt",
-], path = "../../../../crates/consortium-pmi", version = "0.7.0" }
+# The SCMI agent under test. Its clock calls go through `consortium_hal::pmi`,
+# reached as `consortium_hal_imx9::hal::pmi`.
 consortium-pmi-scmi = { features = [
   "defmt",
 ], path = "../../../../crates/consortium-pmi-scmi", version = "0.7.0" }

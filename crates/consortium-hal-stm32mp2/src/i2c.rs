@@ -137,8 +137,9 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// The current core has no static grant for this peripheral.
-    NotOwned,
+    /// The claim was refused: the RIF CID filter grants the instance to another
+    /// compartment, or an installed claim backend refused its clock gate.
+    NotGranted(crate::claim::ClaimError),
     /// No `TIMINGR` setting reaches [`HwConfig::frequency`] from the kernel
     /// clock: it is zero, above half the clock, or below what the largest
     /// prescaler and SCL counts can divide down to.
@@ -347,6 +348,8 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct I2c<'d, T: Instance, M: Mode> {
     _peri: Peri<'d, T>,
+    /// The RCC gate, released after [`Drop`] has disabled the controller.
+    _claim: crate::claim::Claim,
     regs: I2C,
     state: &'static State,
     timeout: Timeout,
@@ -359,9 +362,9 @@ pub struct I2c<'d, T: Instance, M: Mode> {
 impl<'d, T: Instance> I2c<'d, T, Blocking> {
     /// Initialize an I2C instance as a polling master.
     ///
-    /// The driver reads the instance's kernel clock. The platform must leave the
-    /// instance clocked and pinned out. Nothing is touched if `config` is out
-    /// of range.
+    /// The driver reads the instance's kernel clock and claims its RCC gate. The
+    /// platform must leave the instance pinned out. Nothing is touched if
+    /// `config` is out of range.
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
@@ -369,7 +372,7 @@ impl<'d, T: Instance> I2c<'d, T, Blocking> {
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -423,7 +426,7 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> I2c<'d, T, Async> {
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -460,6 +463,7 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
         let t = timing(clock_hz, hw.frequency)?;
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
         // Configure while the peripheral is disabled, from a clean `CR1`: no
         // interrupt or DMA request is enabled until a transfer asks for one.
@@ -469,6 +473,7 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
 
         Ok(Self {
             _peri: peri,
+            _claim: claim,
             regs: r,
             state: T::state(),
             timeout: config.timeout,

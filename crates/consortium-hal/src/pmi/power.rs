@@ -16,9 +16,9 @@
 
 //! Power-domain control.
 
-use crate::MaybeSend;
+use super::MaybeSend;
 
-crate::resource_id! {
+super::resource_id! {
     /// A power domain, numbered by the backend.
     PowerDomainId
 }

@@ -360,3 +360,27 @@ changed. The work landed in data, platform plumbing and new chips:
   register models and Linux UIO constructor. Generated MCU code and the i.MX95
   SCMI example use the new constructors.
   [Implementation and verification](stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals).
+
+### Dec 10, 2026
+
+- **C9.3a.** The claim seam. `consortium-hal::claim` holds `ClaimBackend` (gate and
+  ungate only, `PadApplier` as supertrait), `ClaimError`, `ClockKey` and `Claims<N>`,
+  a backend slot with per-key reference counts that each chip HAL keeps as a static.
+  STM32MP2 drivers (ADC, CAN, DMA, I2C, I3C, LPTIM, SPI, TIM, UART, IWDG), its time
+  driver and its IPCC/HSEM doorbells claim their RCC gate; the built-in backend opens
+  `EN` and `LPEN`, so a clock stays on in WFI. Safe constructors check the RIF CID
+  first (`claim::check`), and a refusal is `ConfigError::NotGranted(ClaimError)` or a
+  `ClaimError`, so raw constructors became fallible. `hal-imx9` replaces
+  `pinctrl::install_applier`/`take_applier` with `claim::install`/`take`.
+  Host-tested on every chip feature, with Cortex-M33/M7/M0+ checks; not run on a board.
+  [The plan](stage-c-stm32mp2.md#c93-clock-resolution-and-generated-claims).
+- **`consortium-pmi` merged into `consortium-hal`** as `consortium_hal::pmi`, beside
+  `claim`: drivers claim gates through one, user code calls providers through the
+  other. `consortium-pmi-scmi` and the `mcu-scmi` firmware use the new path, and
+  `consortium-hal` gained a `std` feature for `MaybeSend`. The backends stay separate
+  crates, split by mechanism (SCMI, CMSE), not chip.
+- **Rates are user code's** (decided 2026-12-10). The planned A-core
+  `assigned-clock-rates` lowering is dropped. A firmware that needs a rate asks its
+  A-core over its own IPC channel or, on i.MX 95/952, calls `set_rate` through
+  `consortium-pmi-scmi`; the i.MX 95 snippet keeps the M7's `exclusive` clock right
+  for that. A standard path comes only on demand.

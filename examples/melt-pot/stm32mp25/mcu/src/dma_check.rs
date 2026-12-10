@@ -144,8 +144,8 @@ fn dma_snapshot(channel: DMA_Channel) -> (u32, u32, u32) {
         "HWCHK-DMA HPDMA3 SECCFGR={=u32:#x} PRIVCFGR={=u32:#x} CCIDCFGR={=u32:#x} CSEMCR={=u32:#x}",
         dma.SECCFGR().read().0,
         dma.PRIVCFGR().read().0,
-        channel.CCIDCFGR().read(),
-        channel.CSEMCR().read()
+        channel.CCIDCFGR().read().0,
+        channel.CSEMCR().read().0
     );
     (ccr, ctr2, cbr1)
 }
@@ -163,7 +163,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     let tim3cfgr = rcc.TIM3CFGR().read().0;
 
     // SAFETY: The board grants this timer and configures its kernel clock.
-    let timer = unsafe { Timer::new_raw(tim3, TIM_CLOCK_HZ) };
+    let timer = unsafe { Timer::new_raw(tim3, TIM_CLOCK_HZ) }.expect("TIM3 clock claim refused");
     let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch1).enable();
     let cr1 = rd(CR1);
@@ -192,7 +192,8 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     let typed = unsafe { HPDMA3_Channel0::steal() };
     // SAFETY: The MCU owns this DMA channel for the duration of the check.
     let mut typed =
-        unsafe { DmaChannel::new_raw(typed, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) };
+        unsafe { DmaChannel::new_raw(typed, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) }
+            .expect("HPDMA3 clock claim refused");
 
     let start = Instant::now();
     let (outcome, elapsed) = {
@@ -258,7 +259,8 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     let wrong = unsafe { HPDMA3_Channel1::steal() };
     // SAFETY: The MCU owns this DMA channel for the duration of the check.
     let mut wrong =
-        unsafe { AnyDmaChannel::new_raw(wrong, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) };
+        unsafe { AnyDmaChannel::new_raw(wrong, consortium_hal_stm32mp2::dma::HwConfig, DmaIrqs) }
+            .expect("HPDMA3 clock claim refused");
     wr(DIER, rd(DIER) | DIER_CC1DE);
     // SAFETY: `CCR1` is a TIM3 data register, and the channel only moves data
     // when request 97 fires, which nothing enables.

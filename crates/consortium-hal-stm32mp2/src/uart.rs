@@ -101,8 +101,9 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
-    /// The current core has no static grant for this peripheral.
-    NotOwned,
+    /// The claim was refused: the RIF CID filter grants the instance to another
+    /// compartment, or an installed claim backend refused its clock gate.
+    NotGranted(crate::claim::ClaimError),
     /// The baud rate exceeds the attached device's maximum.
     DeviceBaudExceeded,
     /// The baud rate is outside the range of the supplied clock.
@@ -114,7 +115,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
-            Self::NotOwned => "peripheral is not owned by this core",
+            Self::NotGranted(error) => return write!(f, "claim refused: {error}"),
             Self::BaudrateOutOfRange => "UART baud rate out of range",
             Self::EmptyRxBuffer => "UART receive buffer is empty",
             Self::DeviceBaudExceeded => "UART baud exceeds the device maximum",
@@ -442,6 +443,9 @@ fn check_and_clear_errors(r: USART) -> Result<(), Error> {
 struct Half<'d, M: Mode> {
     regs: USART,
     state: &'static State,
+    /// This half's reference to the RCC gate, released after [`Drop`] has
+    /// handed the half back, so the last one closes it after the UART stops.
+    _claim: crate::claim::Claim,
     _borrow: PhantomData<(&'d mut (), M)>,
 }
 
@@ -471,13 +475,13 @@ pub struct Uart<'d, M: Mode> {
 }
 
 impl<'d> Uart<'d, Blocking> {
-    /// Initialize the UART for polling I/O. The platform must leave the
-    /// instance clocked and pinned out. Invalid rates leave it untouched.
+    /// Initialize the UART for polling I/O, claiming its RCC gate. The platform
+    /// must leave the instance pinned out. Invalid rates leave it untouched.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -536,7 +540,7 @@ impl<'d> Uart<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -576,6 +580,7 @@ impl<'d, M: Mode> Uart<'d, M> {
         check_device_baud(baudrate, max_baud)?;
         let baud = baud_divisor(clock_hz, baudrate, T::LPUART)?;
 
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
         state.prepare(regs, baud, false, hw.swap_rx_tx);
@@ -584,6 +589,7 @@ impl<'d, M: Mode> Uart<'d, M> {
                 half: Half {
                     regs,
                     state,
+                    _claim: claim.duplicate(),
                     _borrow: PhantomData,
                 },
             },
@@ -591,6 +597,7 @@ impl<'d, M: Mode> Uart<'d, M> {
                 half: Half {
                     regs,
                     state,
+                    _claim: claim,
                     _borrow: PhantomData,
                 },
             },
@@ -1016,7 +1023,7 @@ impl<'d> BufferedUart<'d> {
         config: Config,
         rx_buf: &'static mut [u8],
     ) -> Result<Self, ConfigError> {
-        crate::rif::require_peripheral::<T>().map_err(|_| ConfigError::NotOwned)?;
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -1056,6 +1063,7 @@ impl<'d> BufferedUart<'d> {
         rx_buf: &'d mut [u8],
         use_uart: impl for<'scope> FnOnce(BufferedUart<'scope>) -> R,
     ) -> Result<R, ConfigError> {
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -1108,6 +1116,7 @@ impl<'d> BufferedUart<'d> {
             return Err(ConfigError::EmptyRxBuffer);
         }
 
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
         state.prepare(regs, baud, true, hw.swap_rx_tx);
@@ -1119,6 +1128,7 @@ impl<'d> BufferedUart<'d> {
                 half: Half {
                     regs,
                     state,
+                    _claim: claim.duplicate(),
                     _borrow: PhantomData,
                 },
             },
@@ -1126,6 +1136,7 @@ impl<'d> BufferedUart<'d> {
                 half: Half {
                     regs,
                     state,
+                    _claim: claim,
                     _borrow: PhantomData,
                 },
             },
@@ -1460,11 +1471,13 @@ mod tests {
         let first = Half::<'_, Async> {
             regs,
             state: &STATE,
+            _claim: crate::claim::enable::<crate::peripherals::USART2>().unwrap(),
             _borrow: PhantomData,
         };
         let second = Half::<'_, Async> {
             regs,
             state: &STATE,
+            _claim: crate::claim::enable::<crate::peripherals::USART2>().unwrap(),
             _borrow: PhantomData,
         };
 
@@ -1493,11 +1506,13 @@ mod tests {
         let first = Half::<'_, Async> {
             regs,
             state: &STATE,
+            _claim: crate::claim::enable::<crate::peripherals::USART2>().unwrap(),
             _borrow: PhantomData,
         };
         let second = Half::<'_, Async> {
             regs,
             state: &STATE,
+            _claim: crate::claim::enable::<crate::peripherals::USART2>().unwrap(),
             _borrow: PhantomData,
         };
 

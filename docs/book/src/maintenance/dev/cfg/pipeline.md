@@ -605,25 +605,39 @@ kind adds one mapping.
 
 ## Clocks
 
-Decided on 2026-12-06. This is the manifest and IR side of P2.2 (clock enable) and P2.3
-(clock frequency) in the [implementation order](../hal/implementation-order.md). The
-schema and the IR are stage B. Carrying a request out, which differs per family, is
-stage C.
+Decided on 2026-12-06 and revised on 2026-12-10. This is the manifest and IR side of
+P2.2 (clock enable) and P2.3 (clock frequency) in the
+[implementation order](../hal/implementation-order.md). The schema and the IR are stage
+B. Stage C claims gates and checks rates. Since 2026-12-10 a controller core never sets
+a rate on any family: requests are rejected (`CFG0811`), and the manifest describes the
+board's tree instead ([Board clock declarations](#board-clock-declarations)).
 
 ### Who owns the clock tree
 
-On no supported family does the controller core own the clock tree. i.MX 95/952 passes
-a requested rate to the System Manager. STM32MP2 and i.MX 93 reject it (decided
-2026-12-08), and `expect` checks the rate the board runs:
+On no supported family does the controller core own the clock tree. Every family
+rejects a requested rate (STM32MP2 and i.MX 93 decided 2026-12-08, i.MX 95/952
+2026-12-10). The controller core gates and ungates its clocks, and `expect` checks the
+rate the board runs:
 
 | Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                          |
 | ----------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | nowhere: rejected (`CFG0811`); `expect` checks the board's flexgen rate              |
 | i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | nowhere: rejected (`CFG0811`); `expect` checks Linux's rate, plus a Linux-side guard |
-| i.MX 95/952 | System Manager                                   | System Manager                                          | SCMI `CLOCK_CONFIG_SET`/`CLOCK_RATE_SET` from `init()`, or SM `.cfg` defaults        |
+| i.MX 95/952 | System Manager (SCMI `CLOCK_CONFIG_SET`)         | System Manager board code, then Linux over SCMI         | nowhere: rejected (`CFG0811`); `expect` checks `CLOCK_RATE_GET`                      |
 
-So the manifest says **what rate a peripheral needs**, never how to reach it. How is
-the family's plan in `emit::platform`.
+So the manifest says **what rate a peripheral needs** (`expect`), and may describe how
+the board reaches it. It never asks the controller core to change it. The System
+Manager draws the same line: `set` permission enables a clock, and only `exclusive`
+changes its parent or rate (`imx-sm`'s `rpc_scmi_clock.c`).
+
+If a controller core needs a rate the board does not run, **its firmware changes it
+itself** (decided 2026-12-10). It either asks its own A-core application over one of
+its IPC channels, which then changes the rate through Linux, or, on i.MX 95/952,
+calls `ClockProvider::set_rate` on `consortium-pmi-scmi`'s client, which the System
+Manager accepts only where the M7's logical machine holds `exclusive` on that clock.
+Consortium generates neither path, and standardizes one only when a use case asks
+for it. Firmware that changes a rate also passes the new rate to the drivers it
+builds afterwards: the snapshot behind `frequency()` is taken at boot.
 
 ### What Embassy taught
 
@@ -688,7 +702,8 @@ postdiv1 = 1
 postdiv2 = 1
 ```
 
-Rules:
+Rules (the request forms are stage B schema; from stage C a request on a
+controller-core peripheral is `CFG0811`):
 
 - **`clock = <Hz>`** is shorthand for `clock = { rate = <Hz> }`. Leaving `clock` out
   means "whatever the board runs, read live". Only drivers that still take `clock_hz`
@@ -720,6 +735,71 @@ Rules:
 
 `frequency` stays the driver's bus rate, a setting of the `Driver` function, not a
 clock resource.
+
+### Board clock declarations
+
+Decided on 2026-12-10. On STM32MP2 the boot firmware (TF-A/OP-TEE `-rcc.dtsi`) programs
+the tree, and on i.MX 93 Linux does. A `[clock.<node>]` entry with settings on these
+families **describes** what that party programs. It claims nothing, the same way an
+oscillator's `rate` describes the fitted crystal. No firmware file is read.
+
+The tree is a chain of node kinds, and each family strings them together:
+
+| Kind         | Does                                       | STM32MP2                                                | i.MX 93                                                   |
+| ------------ | ------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------- |
+| `Oscillator` | a fitted or fixed rate                     | HSE, HSI, MSI, LSE, LSI                                 | `osc_24m`, 32 kHz                                         |
+| `Pll`        | reference → VCO → output, typed parameters | PLL4–8 (`frefdiv`/`fbdiv`/`frac`/`postdiv1`/`postdiv2`) | ARM/SYS/AUDIO/VIDEO PLL (`mfi`/`mfn`/`mfd`/`rdiv`/`odiv`) |
+| `Tap`        | a fixed or fractional PLL output           | none                                                    | PFD0–2, `DIV2`                                            |
+| `Root`       | select one parent, then divide             | flexgen channel: XBAR, ÷prediv, ÷findiv                 | `CLOCK_ROOT`: 4-input mux, ÷1..256                        |
+| `Divider`    | a fixed chain stage, possibly ×2           | LSMCU, APBx, `TIMGxPRE`                                 | none                                                      |
+| `Mux`        | select only                                | ADC `KERSEL`, RTC, PHYs                                 | rare                                                      |
+| `Gate`       | on or off; the claimed node                | `PERxCFGR`                                              | LPCG                                                      |
+
+```toml
+[clock.pll4]              # OP-TEE: st,pll cfg = <30 1 1 1>, src MUXSEL_HSE
+source = "hse"
+frefdiv = 1
+fbdiv = 30
+postdiv1 = 1
+postdiv2 = 1
+
+[clock.ck_flexgen_09]     # FLEXGEN_CFG(9, XBAR_SRC_HSI_KER, 0, 0): UART5's root
+source = "hsi"
+div = 1
+
+[clock.ck_ker_adc3]       # MUX_CFG(MUX_ADC3, MUX_ADC3_FLEX47)
+source = "ck_flexgen_47"
+
+[clock.lpuart1]           # i.MX 93 root, as Linux sets it
+source = "osc_24m"
+div = 1
+```
+
+- **`source`** is the selection on every kind that has one, checked against the node's
+  parents in `consortium-data`.
+- **`div`** is a root's total division. An STM32MP2 root also takes `prediv` ∈ {1, 2, 4,
+  1024} and `findiv` ∈ 1..=64, as written in `FLEXGEN_CFG`. Divisors are values, not
+  register codes (`FLEXGEN_CFG(ch, src, 0, 2)` is `prediv = 1, findiv = 3`).
+- **Rates are `Derived`** from the oscillator down a declared chain, so `expect`, the
+  node limits and recomputation under another crystal work at build time.
+- **`rate = <Hz>`** on a board node is the shorthand when the chain is unknown: a
+  `Stated` rate, baked and checked only at runtime.
+- **Only the path from each owned gate to the first known node is needed.** The first
+  node with an unknown rate is named in a note ("UART5's rate is unknown at build time:
+  declare `[clock.ck_flexgen_09]`, or add `expect`"). The rate is then read live, and
+  the runtime check still runs.
+- **`owner` on a declared node is `CFG0811`**: no core claims a board clock.
+- **Drift** between the manifest and the board is caught by the runtime check. Stage D
+  devkit presets can ship each board's declarations.
+- **i.MX 95/952 can skip them.** The System Manager's `boards/*/board.c` sets the boot
+  rates, and Linux changes the clocks its logical machine holds `exclusive` on, from
+  its device tree (`assigned-clock-rates` on `<&scmi_clk …>`, sent as
+  `CLOCK_RATE_SET`). Every rate the M7 owns is read with `CLOCK_RATE_GET` at boot, so
+  declarations only move `expect` checks to build time. They describe and claim
+  nothing, as on the other families.
+
+Stage B's explicit STM32MP2 PLL parameters claimed the node for a core or
+`Platform(ClockTree)`. From C9.3b they are declarations on STM32MP2 and i.MX 93.
 
 ### Oscillators
 
@@ -855,8 +935,9 @@ pub enum Rate {
 }
 ```
 
-A peripheral's driver claims its gate node, and a request also claims every node it
-changes. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
+A peripheral's driver claims its gate node. In stage B a request also claimed every
+node it changed; from stage C requests are rejected, and board declarations claim
+nothing. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
 Expectations add no grant.
 
 `freeze` computes rates from root to leaf in one pass. A node is `Derived` only when
@@ -912,11 +993,11 @@ expected range and the measured rate through defmt.
 The IR gives each clock its chain. Each family's plan writes its own order out, parent
 before child:
 
-| Family      | What the order becomes                                                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| STM32MP2    | none for rates: TF-A/OP-TEE apply the `st,pll`/`st,flexgen` entries; `init()` writes the `PERxCFGR` gates, then checks |
-| i.MX 93     | none for rates; after the hand-over, `init()` claims each LPCG gate through the CMSE services, then checks             |
-| i.MX 95/952 | `init()` SCMI calls: parent, rate, `CLOCK_CONFIG_SET` enable, then the check, all before any driver is built           |
+| Family      | What the order becomes                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| STM32MP2    | none for rates: TF-A/OP-TEE program the tree; constructors claim the `PERxCFGR` gates; `init()` checks             |
+| i.MX 93     | none for rates; after the hand-over, `init()` claims each LPCG gate through the CMSE services, then checks         |
+| i.MX 95/952 | none for rates; constructors claim with SCMI `CLOCK_CONFIG_SET`; `init()` reads `CLOCK_RATE_GET` into the snapshot |
 
 Gate reference counts for gates several peripherals share on one core stay at runtime
 (P2.2). Across cores, the IR's ownership rules replace them.
@@ -957,16 +1038,17 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 **Stage C, per family:**
 
 - chain resolution through muxes and dividers, so each owned peripheral's clock
-  resolves to a node the snapshot and `expect` can read, and `Board` rates for PLLs and
-  roots from the boot-firmware configuration. Requested rates become `Derived` on
-  i.MX 95/952 only; STM32MP2 and i.MX 93 reject them (`CFG0811`);
+  resolves to a node the snapshot and `expect` can read, with `Derived` rates from
+  [board clock declarations](#board-clock-declarations). Requested rates are rejected
+  on every family (`CFG0811`);
 - chain data for STM32MP2 kernel clocks that pass through a mux (FDCAN, the ADCs and
   others carry a gate but no `clock_root` on every die), so each has a parent to
   resolve through;
-- recomputing board-owned PLLs under a changed oscillator, and reference and VCO limits;
-- the oscillator override in `consortium.dtsi` and the TF-A/OP-TEE snippet;
+- recomputing declared PLLs under a changed oscillator, and reference and VCO limits;
+- the oscillator override in `consortium.dtsi`;
 - node limits;
-- the plan and its emission (RIF snippet, grant table, SCMI calls);
+- the plan and its emission (RIF snippet, grant table, SM snippet with `set`-level
+  clock rights);
 - the runtime check and `clock_check`;
 - `frequency()` replacing `clock_hz`.
 

@@ -1,8 +1,9 @@
 # Platform Management Subsystem
 
 Platform management (PMI) is how a core obtains resources it does not own: clocks,
-pins, power domains, and resets. It is the subsystem behind `consortium-pmi` and its
-backends, of which `consortium-pmi-scmi` is the first. (PMI is not HMI: one is the
+pins, power domains, and resets. It is the subsystem behind `consortium-hal`'s `pmi` and
+`claim` modules and their backends: `consortium-pmi-scmi` and `consortium-pmi-cmse`.
+The provider traits were the `consortium-pmi` crate until 2026-12-10. (PMI is not HMI: one is the
 platform's control plane, the other the user interface.)
 
 ## Why it exists
@@ -26,10 +27,10 @@ which row they are on.
 HAL drivers, generated init()
         │  ClockProvider / PinctrlProvider / PowerProvider / ResetProvider
         ▼
-consortium-pmi            provider traits, opaque u32 ids, async (RPITIT + MaybeSend)
+consortium-hal::pmi       provider traits, opaque u32 ids, async (RPITIT + MaybeSend)
         │
         ├── consortium-pmi-scmi   SCMI agent: header, status, SMT, BASE/CLOCK/PINCTRL/POWER/RESET
-        ├── (chip HAL)            direct register backend — future
+        ├── consortium-pmi-cmse   Armv8-M secure stage and services (i.MX 93)
         └── (consortium-pmi-rpmi) RISC-V — future
         │
         ▼

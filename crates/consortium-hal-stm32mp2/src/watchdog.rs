@@ -121,6 +121,9 @@ pub(crate) use impl_watchdog;
 pub struct Watchdog<'d> {
     hw: HwConfig,
     regs: IWDG,
+    /// The RCC gate of the register interface. Releasing it does not stop a
+    /// started watchdog, which counts on LSI.
+    _claim: crate::claim::Claim,
     _lifetime: PhantomData<&'d mut ()>,
 }
 
@@ -128,12 +131,12 @@ impl<'d> Watchdog<'d> {
     /// Claim an IWDG without modifying it or starting a stopped watchdog.
     pub fn new<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Result<Self, crate::rif::NotOwned> {
-        crate::rif::require_peripheral::<T>()?;
+    ) -> Result<Self, crate::claim::ClaimError> {
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_raw(peri, hw) })
+        unsafe { Self::new_raw(peri, hw) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -142,13 +145,17 @@ impl<'d> Watchdog<'d> {
     ///
     /// The platform must grant access and apply the pins and clocks described by
     /// this instance's configuration.
-    pub unsafe fn new_raw<T: Instance>(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
+    pub unsafe fn new_raw<T: Instance>(
+        _peri: Peri<'d, T>,
+        hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
-        Self {
+        Ok(Self {
+            _claim: crate::claim::enable::<T>()?,
             regs: T::regs(),
             hw,
             _lifetime: PhantomData,
-        }
+        })
     }
 
     /// Configure and start reset-on-expiry operation, then reload the counter.
@@ -224,6 +231,7 @@ mod tests {
         let mut watchdog = Watchdog {
             hw: HwConfig { reload: 4095 },
             regs,
+            _claim: crate::claim::enable::<crate::peripherals::IWDG1>().unwrap(),
             _lifetime: PhantomData,
         };
         watchdog
@@ -251,6 +259,7 @@ mod tests {
         let mut watchdog = Watchdog {
             hw: HwConfig { reload: 4095 },
             regs,
+            _claim: crate::claim::enable::<crate::peripherals::IWDG1>().unwrap(),
             _lifetime: PhantomData,
         };
         assert_eq!(
@@ -273,6 +282,7 @@ mod tests {
         let mut watchdog = Watchdog {
             hw: HwConfig { reload: 4095 },
             regs,
+            _claim: crate::claim::enable::<crate::peripherals::IWDG1>().unwrap(),
             _lifetime: PhantomData,
         };
         assert_eq!(watchdog.start(Config::default()), Err(Error::SyncTimeout));

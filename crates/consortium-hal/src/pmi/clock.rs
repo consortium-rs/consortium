@@ -16,9 +16,9 @@
 
 //! Clock gating and rate control.
 
-use crate::MaybeSend;
+use super::MaybeSend;
 
-crate::resource_id! {
+super::resource_id! {
     /// A clock, numbered by the backend (an SCMI clock domain on an SCMI backend).
     ClockId
 }

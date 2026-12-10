@@ -16,17 +16,18 @@ When this step is done:
 - generated `init()` builds the SCMI agent from the chip database's `platform.scmi`
   record and installs `consortium-pmi-scmi`'s claim backend in the HAL's claim seam
   (C9.3), before any driver is built;
-- each owned peripheral's clock is set to its requested rate if any (`CLOCK_PARENT_SET`,
-  `CLOCK_RATE_SET`, from `init()`), and turned on (`CLOCK_CONFIG_SET`) by its claim. Its
-  rate is read back into the snapshot (`CLOCK_RATE_GET`) that `T::frequency()` returns,
-  and the runtime check compares the two;
+- each owned peripheral's clock is turned on (`CLOCK_CONFIG_SET`) by its claim, and
+  nothing else: generated code never sets a rate or a parent, as on every family (STM32MP2
+  decision 4). Its rate is read into the snapshot (`CLOCK_RATE_GET`) that
+  `T::frequency()` returns, and the runtime check compares it with each `expect`;
 - `assign_pins!` is the same call as on STM32MP2, applied through
   `PINCTRL_SETTINGS_CONFIGURE`, split to the 104-byte window;
 - the LPIT1 time driver takes `busaon`'s rate from `CLOCK_RATE_GET`, not `LPIT1_RATE`;
 - `csti build` stages `dist/platform/imx95-sm.cfg.snippet` and a report: the `imx-sm`
   lines that give the M7's logical machine its resources;
-- after `init()`, the agent is handed to user code as a `consortium-pmi` provider. It
-  shares the client with the claim backend.
+- after `init()`, the agent is handed to user code as a `consortium_hal::pmi`
+  provider. It shares the client with the claim backend, and is how user code changes
+  a rate it needs (`ClockProvider::set_rate`).
 
 ## Where things stand
 
@@ -34,7 +35,7 @@ Checked against `9d5bdd9`:
 
 - **The agent.** `consortium-pmi-scmi` implements BASE, CLOCK, PINCTRL, POWER and RESET
   over SMT with the System Manager's CRC32. It has `Client::call` (async) and
-  `Client::blocking_call` (`client/mod.rs:129`). The `consortium-pmi` provider traits are
+  `Client::blocking_call` (`client/mod.rs:129`). The `consortium_hal::pmi` provider traits are
   async only. BASE passed polled and doorbell-completed, and the M7's rights matched
   `mx95frdmrpmsg.cfg` (`HIL S1`/`S2`, Dec 7). All of that was hand-written firmware
   (`mcu-scmi`). Nothing generated constructs the agent.
@@ -79,13 +80,13 @@ Checked against `9d5bdd9`:
 2. **Blocking provider forms.** `init()` needs blocking clock and pin calls. Proposal:
    generated code calls typed blocking helpers on `consortium-pmi-scmi`'s protocol modules
    (`clock::config_set_blocking(&mut client, id, …)`), and the provider traits stay
-   async. A `Blocking*Provider` set in `consortium-pmi` would be its first use and can
+   async. A `Blocking*Provider` set in `consortium_hal::pmi` would be its first use and can
    wait for a second backend.
 3. **When the System Manager refuses.** Generated `init()` is infallible today. Proposal,
    from the pin-assignment note: panic with the SCMI status and the manifest entry
    (`peripheral.lpi2c1.clock: Denied`). A refusal is a configuration error, because the
    board's System Manager does not grant what the manifest assigns. This covers what
-   `init()` itself issues: rate requests and pins. Clocks are claimed by driver
+   `init()` itself issues: pins (no rate requests are issued; see C11.3). Clocks are claimed by driver
    constructors (STM32MP2 decision 5), which return `ConfigError::NotGranted` carrying
    `ClaimError::Denied(status)` instead.
 4. **One SCMI channel, two users** _(proposed 2026-12-08)_. The claim backend and user
@@ -101,7 +102,7 @@ Checked against `9d5bdd9`:
 | --------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
 | C11.1     | Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
 | C11.2     | SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
-| C11.3     | Clock calls: enable, parent/rate, `CLOCK_RATE_GET` snapshot, runtime check       | IR snapshots; fake-server clock script                                | 1–1.5 days   |
+| C11.3     | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
 | C11.4     | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
 | C11.5     | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report               | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | C11.6     | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
@@ -152,17 +153,22 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   The seam's per-key counts enable a shared root once and disable it on its last
   release. Calls are blocking, with `Completion::Poll` and a deadline (decision 2). A
   timeout is `ClaimError::TimedOut`.
-- For a request, generated `init()` sends `CLOCK_PARENT_SET` when `source` is pinned,
-  then `CLOCK_RATE_SET`, before any claim. The order stays parent, rate, enable, as the
-  pipeline note's table says. i.MX 95/952 is the one family that accepts rate requests,
-  because the System Manager owns and arbitrates the clock.
+- No rate or parent is set (decided 2026-12-10). A `clock = <Hz>` or pinned `source` on
+  an M7 peripheral is `CFG0811`, as on STM32MP2 and i.MX 93, so the controller core
+  behaves the same on every family. The System Manager agrees with the split: in
+  `imx-sm`'s `rpc_scmi_clock.c`, enabling a clock needs the `set` permission, while a
+  parent, rate or extended-config change needs `exclusive`. The rates come from the
+  System Manager's board code, from Linux, and from user code that calls `set_rate`
+  itself. `.cfg` has no rate syntax (rates are set
+  in `boards/*/board.c`, such as the ADC root), so a configuration snippet cannot set
+  one either.
 - Every owned node's rate is read with `CLOCK_RATE_GET` into the snapshot, and the
-  runtime check compares it with each request and `expect`. On this family the read is
+  runtime check compares it with each `expect`. On this family the read is
   the check, so `Unknown` rates become known at boot. `clock_check = Off` skips only the
   comparison, not the read, because `frequency()` needs the value.
-- `consortium-cfg`: a request on a clock `LM1` cannot set in the supported configuration
-  (the record could carry the configuration's clock rights) is a build-time warning
-  until P6.4's snippet is applied. The authority is the System Manager's answer at boot.
+- Board declarations are optional on this family, since every rate is known at boot.
+  `[clock.<node>]` settings on a System Manager node describe `board.c` or Linux and
+  claim nothing, as on the other families.
 
 ### C11.4: `frequency()` and LPIT1
 
@@ -189,22 +195,29 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   present under `LM1` in `mx95frdmrpmsg.cfg`. This is the host-side proof that the fixed
   board grants what the manifest asks for. A manifest asking for LPI2C1 fails the test,
   and the report names the missing line.
-- Before building, check the open point from P6.4: whether owning a device resource
-  also carries its clock, reset and power rights, and whether assigning it ungates its
-  LPCG. Read it in the System Manager's sources and record it in the snippet's report.
+- P6.4's open point is answered in `imx-sm`: owning a device resource carries its clock,
+  power-domain, daisy and LPI rights. `LPUART3` expands to `PD_WAKEUP, CLK_LPUART3,
+MBC_W0=…, DAISY_LPUART3_*, PERLPI_LPUART3` (`devices/MIMX95/configtool/wakeupmix.cfg`)
+  at the `api=` level of the logical machine's `OWNER:` default. The FRDM's `LM1` has
+  `api=all`, which gives the M7 `exclusive` on LPUART3's clock. The snippet keeps that:
+  user code may change a rate itself with `ClockProvider::set_rate` (decided
+  2026-12-10), and generated code never does. (Narrowing was considered: a later
+  `CLK_<root> SET` line would win, since `configtool.pl`'s `get_perms` keeps the last
+  line that names a resource, but it would also refuse the user's own call.) Whether assigning a
+  resource ungates its LPCG is still to be read before building.
 
 ### C11.6: the board run
 
 `examples/melt-pot/imx95/Consortium.platform.toml`, built to `dist-platform`, owning
-LPUART3 with `pin.tx = "GPIO_IO14"`, `pin.rx = "GPIO_IO15"` and `clock = <Hz>`, and
+LPUART3 with `pin.tx = "GPIO_IO14"`, `pin.rx = "GPIO_IO15"` and `clock = { expect = <Hz> }`, and
 CAN1. The firmware is the regular `mcu` crate, not `mcu-scmi`, because generated `init()`
 now does what `mcu-scmi` did by hand. It prints `HIL P<n>`, and `run.sh` grades them.
 
 - **`HIL P1` agent.** Generated `init()` reached its first driver. BASE answered, and
   the agent was handed to user code. A runtime `CLOCK_RATE_GET` through the async,
   doorbell-completed provider matches the snapshot.
-- **`HIL P2` clocks.** LPUART3's root is on at the requested rate, read back and
-  checked. The runtime check passes. LPIT1's snapshot rate is 400/3 MHz, and the sensor
+- **`HIL P2` clocks.** LPUART3's root is on, read back and checked against its
+  `expect`. The runtime check passes. LPIT1's snapshot rate is 400/3 MHz, and the sensor
   interval on Linux's clock is 1.00 s ± 2%.
 - **`HIL P3` pins.** `assign_pins!` applied GPIO_IO14/15 over SCMI (a `PINCTRL_REQUEST`
   answer is not enough: the settings call must succeed). LPUART3 transmits 64 bytes, and

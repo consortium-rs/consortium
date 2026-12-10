@@ -29,7 +29,7 @@ pub const fn speed(grade: Speed) -> [PinConfig; 2] {
     [PinConfig::SlewRate(slew), PinConfig::DriveStrength(drive)]
 }
 
-/// Apply a typed route with the chip's default backend.
+/// Apply a typed route through the installed claim backend, or the chip's fallback.
 pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
     _owner: &Peri<'_, T>,
     _pad: Peri<'static, P>,
@@ -39,8 +39,27 @@ pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
     unsafe { apply(P::ID, P::MUX, config) }
 }
 
-#[cfg(feature = "mimx93")]
+/// Apply a route through the installed claim backend, or the chip's fallback.
+///
+/// # Safety
+///
+/// The caller owns the pad, and `mux` describes a valid route for it.
 pub(crate) unsafe fn apply(pad: PadId, mux: Mux, config: &[PinConfig]) -> Result<(), PadError> {
+    // SAFETY: Forwarded from the caller.
+    unsafe { crate::claim::apply_pad(pad, mux, config) }
+}
+
+/// Apply a route through the CM33's secure IOMUXC alias.
+///
+/// # Safety
+///
+/// As for [`apply`], and the core must be running secure.
+#[cfg(feature = "mimx93")]
+pub(crate) unsafe fn apply_registers(
+    pad: PadId,
+    mux: Mux,
+    config: &[PinConfig],
+) -> Result<(), PadError> {
     let mut registers = Registers(0x543c_0000 as *mut u32);
     // SAFETY: The caller owns the pad; this is the CM33 secure IOMUXC alias.
     unsafe { registers.apply(pad, mux, config) }
@@ -108,112 +127,9 @@ fn pad_bits(config: &[PinConfig]) -> Result<(u32, u32), PadError> {
     Ok((mask, value))
 }
 
-#[cfg(not(feature = "mimx93"))]
-mod installed {
-    use super::*;
-    use core::cell::RefCell;
-    use critical_section::Mutex;
-
-    pub type Backend = &'static mut (dyn PadApplier + Send);
-
-    enum Slot {
-        Empty,
-        Ready(Backend),
-        InUse,
-    }
-
-    static APPLIER: Mutex<RefCell<Slot>> = Mutex::new(RefCell::new(Slot::Empty));
-
-    /// Install the backend for generated initialization.
-    /// Returns the supplied backend if the slot is already occupied.
-    pub fn install_applier(applier: Backend) -> Result<(), Backend> {
-        critical_section::with(|cs| {
-            let mut slot = APPLIER.borrow_ref_mut(cs);
-            if matches!(*slot, Slot::Empty) {
-                *slot = Slot::Ready(applier);
-                Ok(())
-            } else {
-                Err(applier)
-            }
-        })
-    }
-
-    /// Recover the backend after initialization, for runtime use.
-    pub fn take_applier() -> Result<Backend, PadError> {
-        take(Slot::Empty)
-    }
-
-    fn take(replacement: Slot) -> Result<Backend, PadError> {
-        critical_section::with(|cs| {
-            let mut slot = APPLIER.borrow_ref_mut(cs);
-            match *slot {
-                Slot::Empty => Err(PadError::NoApplier),
-                Slot::InUse => Err(PadError::ApplierBusy),
-                Slot::Ready(_) => match core::mem::replace(&mut *slot, replacement) {
-                    Slot::Ready(backend) => Ok(backend),
-                    _ => unreachable!(),
-                },
-            }
-        })
-    }
-
-    struct Restore(Option<Backend>);
-
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let backend = self.0.take().unwrap();
-            critical_section::with(|cs| *APPLIER.borrow_ref_mut(cs) = Slot::Ready(backend));
-        }
-    }
-
-    pub(crate) unsafe fn apply(pad: PadId, mux: Mux, config: &[PinConfig]) -> Result<(), PadError> {
-        let mut restore = Restore(Some(take(Slot::InUse)?));
-        // SAFETY: The caller owns the pad and supplies the generated route.
-        // The backend runs outside the critical section.
-        unsafe { restore.0.as_deref_mut().unwrap().apply(pad, mux, config) }
-    }
-}
-
-#[cfg(not(feature = "mimx93"))]
-pub use installed::{install_applier, take_applier};
-
-#[cfg(not(feature = "mimx93"))]
-pub(crate) use installed::apply;
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[cfg(not(feature = "mimx93"))]
-    #[test]
-    fn installed_backend_is_recovered_after_an_applier_error() {
-        struct Denied;
-        impl PadApplier for Denied {
-            unsafe fn apply(
-                &mut self,
-                _pad: PadId,
-                _mux: Mux,
-                _config: &[PinConfig],
-            ) -> Result<(), PadError> {
-                assert_eq!(take_applier().err(), Some(PadError::ApplierBusy));
-                Err(PadError::Denied(-3))
-            }
-        }
-
-        let pad = PadId {
-            name: "TEST",
-            bank: None,
-        };
-        // SAFETY: The slot is empty, so this path performs no hardware access.
-        let missing = unsafe { apply(pad, Mux::Gpio, &[]) };
-        assert_eq!(missing, Err(PadError::NoApplier));
-
-        assert!(install_applier(std::boxed::Box::leak(std::boxed::Box::new(Denied))).is_ok());
-        // SAFETY: The fake backend performs no hardware access.
-        let result = unsafe { apply(pad, Mux::Gpio, &[]) };
-        assert_eq!(result, Err(PadError::Denied(-3)));
-        assert!(take_applier().is_ok());
-    }
 
     #[test]
     fn writes_mux_sion_daisy_and_pad_control() {

@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description            = "SCMI (Arm System Control and Management Interface) backend for consortium-pmi"
+description            = "SCMI (Arm System Control and Management Interface) backend for consortium-hal's platform-management providers"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-pmi-scmi"
@@ -29,7 +29,7 @@ rust-version.workspace = true
 
 [dependencies]
 consortium-core = { path = "../consortium-core", version = "0.7.0" }
-consortium-pmi  = { path = "../consortium-pmi", version = "0.7.0" }
+consortium-hal  = { path = "../consortium-hal", version = "0.7.0" }
 defmt           = { optional = true, version = "1" }
 
 [dev-dependencies]
@@ -39,9 +39,9 @@ crc32fast = "1.5.6"
 
 [features]
 # Derive `defmt::Format` on the protocol and error types.
-defmt = ["consortium-core/defmt", "consortium-pmi/defmt", "dep:defmt"]
+defmt = ["consortium-core/defmt", "consortium-hal/defmt", "dep:defmt"]
 # Provider futures must be `Send` (`MaybeSend` requires it).
-std = ["consortium-core/std", "consortium-pmi/std"]
+std = ["consortium-core/std", "consortium-hal/std"]
 
 [lints]
 workspace = true

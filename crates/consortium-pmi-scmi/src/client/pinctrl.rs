@@ -23,7 +23,7 @@
 //! needs.
 
 use consortium_core::{Doorbell, MaybeSend, Region};
-use consortium_pmi::{FunctionId, PinConfig, PinId, PinctrlProvider};
+use consortium_hal::pmi::{FunctionId, PinConfig, PinId, PinctrlProvider};
 
 use super::{Client, words};
 use crate::{Error, ProtocolId};

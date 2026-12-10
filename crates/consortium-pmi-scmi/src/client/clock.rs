@@ -21,7 +21,7 @@
 //! `clock.c` does.
 
 use consortium_core::{Doorbell, MaybeSend, Region};
-use consortium_pmi::{ClockId, ClockProvider};
+use consortium_hal::pmi::{ClockId, ClockProvider};
 
 use super::{Client, word, words};
 use crate::{Error, ProtocolId};

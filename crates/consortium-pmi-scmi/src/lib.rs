@@ -22,7 +22,7 @@
 //! agent asks a platform for clocks, pins, power and resets it does not own. On
 //! i.MX 95 the platform is the System Manager on the CM33, and the M7 is one of
 //! its agents. [`Client`] speaks the agent side and implements
-//! `consortium-pmi`'s [`ClockProvider`], [`PinctrlProvider`], [`PowerProvider`]
+//! `consortium_hal::pmi`'s [`ClockProvider`], [`PinctrlProvider`], [`PowerProvider`]
 //! and [`ResetProvider`] on top of it.
 //!
 //! # Transport
@@ -57,10 +57,10 @@
 //! core acting as the system manager for others — is planned and fits the same
 //! header, status and SMT layers.
 //!
-//! [`ClockProvider`]: consortium_pmi::ClockProvider
-//! [`PinctrlProvider`]: consortium_pmi::PinctrlProvider
-//! [`PowerProvider`]: consortium_pmi::PowerProvider
-//! [`ResetProvider`]: consortium_pmi::ResetProvider
+//! [`ClockProvider`]: consortium_hal::pmi::ClockProvider
+//! [`PinctrlProvider`]: consortium_hal::pmi::PinctrlProvider
+//! [`PowerProvider`]: consortium_hal::pmi::PowerProvider
+//! [`ResetProvider`]: consortium_hal::pmi::ResetProvider
 //! [`Region`]: consortium_core::Region
 //! [`Doorbell`]: consortium_core::Doorbell
 //!

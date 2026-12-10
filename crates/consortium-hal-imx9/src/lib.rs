@@ -216,6 +216,8 @@ pub mod bell;
 
 pub mod can;
 
+pub mod claim;
+
 pub mod dma;
 
 pub mod gpio;

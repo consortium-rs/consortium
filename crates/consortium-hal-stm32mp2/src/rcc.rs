@@ -341,6 +341,10 @@ impl Gate {
         }
     }
 
+    /// Index in the chip's gate table, shared by every instance behind this gate.
+    pub const fn index(self) -> usize {
+        self.index
+    }
     pub const fn offset(self) -> u16 {
         self.offset
     }

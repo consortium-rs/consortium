@@ -155,8 +155,10 @@ instance.
       from driver constructors" choice above: a claim is checked by RIF, the secure
       stage or the System Manager, so it is never a silent write. Constructors claim,
       `Drop` releases, and generated `init()` only installs the backend.
-    - **No clock rate is changed** on STM32MP2 or i.MX 93 (`CFG0811`); i.MX 95/952
-      passes requests to the System Manager.
+    - **No clock rate is changed** by a controller core on any family (`CFG0811`,
+      extended to i.MX 95/952 on 2026-12-10). The seam gates and ungates only; a rate
+      the controller core needs is its firmware's to change, through the A-core or
+      a direct SCMI call, and is standardized only on demand.
 
 - [ ] **P2.3 Kernel-clock frequency.** Replace the `clock_hz` constructor argument with a
       generated `frequency()` read from the live mux/divider registers (Embassy's

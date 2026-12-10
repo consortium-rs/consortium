@@ -342,22 +342,26 @@ pub struct LowPowerTimer<'d, T, M> {
     /// Counting continuously, so a configuration change that has to disable
     /// the timer restarts it.
     continuous: bool,
+    /// The RCC gate, released after [`Drop`] has stopped the timer. `None`
+    /// only for fake-register tests.
+    _claim: Option<crate::claim::Claim>,
     _instance: PhantomData<(&'d mut T, M)>,
 }
 
 impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
-    /// Configure a timer for polling. The platform must leave its clock available.
+    /// Configure a timer for polling, claiming its RCC gate. The platform sets
+    /// its kernel clock.
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>()?;
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_blocking_raw(peri, T::frequency()) })
+        unsafe { Self::new_blocking_raw(peri, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -366,7 +370,10 @@ impl<'d, T: Instance> LowPowerTimer<'d, T, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured for the supplied kernel rate.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, clock_hz: u32) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri, clock_hz, None)
     }
 }
@@ -404,15 +411,15 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
     pub fn new(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>()?;
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_raw(peri, irqs, T::frequency()) })
+        unsafe { Self::new_raw(peri, irqs, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -425,17 +432,25 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> LowPowerTimer<'d, T, Async>
         peri: Peri<'d, T>,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         clock_hz: u32,
-    ) -> Self {
-        let timer = Self::new_inner(peri, clock_hz, Some(T::LINE));
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let timer = Self::new_inner(peri, clock_hz, Some(T::LINE))?;
         // SAFETY: the binding proves the vector calls this timer's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
-        timer
+        Ok(timer)
     }
 }
 
 impl<'d, T: Instance, M> LowPowerTimer<'d, T, M> {
-    fn new_inner(_peri: Peri<'d, T>, clock_hz: u32, line: Option<Line>) -> Self {
-        Self::over(T::regs(), clock_hz, T::state(), line)
+    fn new_inner(
+        _peri: Peri<'d, T>,
+        clock_hz: u32,
+        line: Option<Line>,
+    ) -> Result<Self, crate::claim::ClaimError> {
+        assert!(clock_hz > 0);
+        let claim = crate::claim::enable::<T>()?;
+        let mut timer = Self::over(T::regs(), clock_hz, T::state(), line);
+        timer._claim = Some(claim);
+        Ok(timer)
     }
 }
 
@@ -459,6 +474,7 @@ impl<'d, T, M> LowPowerTimer<'d, T, M> {
             state,
             line,
             continuous: false,
+            _claim: None,
             _instance: PhantomData,
         }
     }

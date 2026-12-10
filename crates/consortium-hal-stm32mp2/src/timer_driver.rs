@@ -271,12 +271,22 @@ impl Driver for GpTimerTimeDriver {
 /// multiple of `embassy_time_driver::TICK_HZ` with a divider that fits the
 /// 16-bit prescaler, or initialization panics. The caller must also route and
 /// enable the instance's interrupt to [`on_timer_interrupt`].
+///
+/// The instance's RIF grant is checked and its RCC gate claimed for the rest of
+/// the program.
 pub fn init_timer<T: Instance>(
     peri: Peri<'static, T>,
     clock_hz: u32,
-) -> Result<(), crate::rif::NotOwned> {
-    crate::rif::require_peripheral::<T>()?;
+) -> Result<(), crate::claim::ClaimError> {
+    crate::claim::check::<T>()?;
+    claim_forever::<T>()?;
     init_owned_timer(peri, clock_hz);
+    Ok(())
+}
+
+/// The time driver runs until reset, so its gate is never released.
+fn claim_forever<T: Instance>() -> Result<(), crate::claim::ClaimError> {
+    core::mem::forget(crate::claim::enable::<T>()?);
     Ok(())
 }
 
@@ -381,25 +391,18 @@ pub fn on_timer_interrupt() {
 /// # Panics
 ///
 /// Panics if TIM2 has no NVIC line on this core.
-pub fn bringup(tim2: Peri<'static, crate::peripherals::TIM2>) -> Result<(), crate::rif::NotOwned> {
-    const RCC_BASE_NS: *mut () = 0x4420_0000 as *mut ();
+pub fn bringup(
+    tim2: Peri<'static, crate::peripherals::TIM2>,
+) -> Result<(), crate::claim::ClaimError> {
     const TIM2_CLOCK_HZ: u32 = 64_000_000;
-    crate::rif::require_peripheral::<crate::peripherals::TIM2>()?;
+    crate::claim::check::<crate::peripherals::TIM2>()?;
     let irq = <crate::peripherals::TIM2 as Instance>::LINES
         .irq
         .and_then(|line| line.nvic())
         .expect("TIM2 has no direct NVIC line on this core");
 
-    // SAFETY: `RCC_BASE_NS` is the STM32MP257F non-secure RCC register block;
-    // enabling TIM2's kernel/low-power clock is the documented boot handoff for
-    // this board.
-    let rcc = unsafe { crate::pac::peripherals::rcc::RCC::from_ptr(RCC_BASE_NS) };
-    rcc.TIM2CFGR().modify(|w| {
-        w.set_TIM2RST(false);
-        w.set_TIM2EN(true);
-        w.set_TIM2LPEN(true);
-    });
-
+    // Opens TIM2's run- and sleep-mode clock enables through the claim seam.
+    claim_forever::<crate::peripherals::TIM2>()?;
     init_owned_timer(tim2, TIM2_CLOCK_HZ);
 
     // SAFETY: `irq` is TIM2's vector from the chip database; the handler

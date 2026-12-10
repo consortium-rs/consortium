@@ -217,6 +217,9 @@ pub struct Timer<'d, T> {
     tim: TIM_GP,
     clock_hz: u32,
     width: TimerWidth,
+    /// The RCC gate, released after [`Drop`] has stopped the counter. `None`
+    /// only for fake-register tests.
+    _claim: Option<crate::claim::Claim>,
     _instance: PhantomData<&'d mut T>,
 }
 
@@ -225,18 +228,18 @@ impl<'d, T: Instance> Timer<'d, T> {
     ///
     /// The counter width comes from the chip database, so 32-bit timers such as
     /// TIM2 and TIM5 are recognized without the caller declaring it. The
-    /// platform must leave the instance's RCC kernel clock enabled.
+    /// constructor claims the instance's RCC gate.
     pub fn new(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>()?;
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, _) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_raw(peri, T::frequency()) })
+        unsafe { Self::new_raw(peri, T::frequency()) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -245,15 +248,20 @@ impl<'d, T: Instance> Timer<'d, T> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured for the supplied kernel rate.
-    pub unsafe fn new_raw(_peri: Peri<'d, T>, clock_hz: u32) -> Self {
+    pub unsafe fn new_raw(
+        _peri: Peri<'d, T>,
+        clock_hz: u32,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
         assert!(clock_hz > 0, "timer clock must be non-zero");
-        Self {
+        let claim = crate::claim::enable::<T>()?;
+        Ok(Self {
             tim: T::regs(),
             clock_hz,
             width: T::WIDTH,
+            _claim: Some(claim),
             _instance: PhantomData,
-        }
+        })
     }
 }
 
@@ -266,6 +274,7 @@ impl<'d, T> Timer<'d, T> {
             tim,
             clock_hz,
             width,
+            _claim: None,
             _instance: PhantomData,
         }
     }

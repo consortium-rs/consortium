@@ -88,6 +88,8 @@ pub enum Error {
 /// Polling ADC driver over instance `T`.
 pub struct Adc<'d, T, M> {
     adc: ADC,
+    /// The RCC gate, released after [`Drop`] has disabled the converter.
+    _claim: crate::claim::Claim,
     active: bool,
     irq: Option<(&'static State, Line)>,
     _instance: PhantomData<(&'d mut T, M)>,
@@ -205,19 +207,20 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 }
 
 impl<'d, T: Instance> Adc<'d, T, Blocking> {
-    /// Configure the ADC for polling. The platform supplies its clock.
+    /// Configure the ADC for polling, claiming its RCC gate. The platform sets
+    /// its kernel clock.
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>()?;
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_blocking_raw(peri, hw, config) })
+        unsafe { Self::new_blocking_raw(peri, hw, config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -226,7 +229,11 @@ impl<'d, T: Instance> Adc<'d, T, Blocking> {
     ///
     /// The platform must grant access and apply the pins and clocks described by
     /// this instance's configuration.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, _hw: HwConfig, config: Config) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, T>,
+        _hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri, config)
     }
 }
@@ -237,15 +244,15 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Adc<'d, T, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
-    ) -> Result<Self, crate::rif::NotOwned>
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
-        crate::rif::require_peripheral::<T>()?;
+        crate::claim::check::<T>()?;
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
-        Ok(unsafe { Self::new_raw(peri, irqs, hw, config) })
+        unsafe { Self::new_raw(peri, irqs, hw, config) }
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -259,18 +266,19 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Adc<'d, T, Async> {
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         _hw: HwConfig,
         config: Config,
-    ) -> Self {
-        let mut adc = Self::new_inner(peri, config);
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let mut adc = Self::new_inner(peri, config)?;
         adc.irq = Some((T::state(), T::LINE));
         // SAFETY: the binding proves the vector calls this ADC's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
-        adc
+        Ok(adc)
     }
 }
 
 impl<'d, T: Instance, M> Adc<'d, T, M> {
-    fn new_inner(_peri: Peri<'d, T>, config: Config) -> Self {
+    fn new_inner(_peri: Peri<'d, T>, config: Config) -> Result<Self, crate::claim::ClaimError> {
         assert!(config.sample_time <= 7);
+        let claim = crate::claim::enable::<T>()?;
         let adc = T::regs();
 
         adc.IER().write_value(Default::default());
@@ -295,16 +303,17 @@ impl<'d, T: Instance, M> Adc<'d, T, M> {
         // ADRDY is write-one-to-clear.
         adc.ISR().write(|w| w.set_ADRDY(true));
 
-        Self::over(adc)
+        Ok(Self::over(adc, claim))
     }
 }
 
 impl<'d, T, M> Adc<'d, T, M> {
     /// Build a driver over a register block: the singleton's in [`Adc::new`],
     /// or a plain array standing in for the ADC in tests.
-    fn over(adc: ADC) -> Self {
+    fn over(adc: ADC, claim: crate::claim::Claim) -> Self {
         Self {
             adc,
+            _claim: claim,
             active: false,
             irq: None,
             _instance: PhantomData,
@@ -724,7 +733,11 @@ mod dma_support {
             // for the ADC register block; it covers every offset the driver
             // touches, and the `&mut` borrow keeps it alive and unaliased for the
             // returned driver's lifetime.
-            Adc::over(unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) })
+            let adc = unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) };
+            Adc::over(
+                adc,
+                crate::claim::enable::<crate::peripherals::ADC1>().unwrap(),
+            )
         }
 
         #[test]
@@ -804,7 +817,9 @@ mod tests {
         // ADC register block; it covers every offset `configure_sequence` writes, and
         // it outlives `driver`, which is the only holder of the pointer.
         let adc = unsafe { ADC::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut driver = Adc::<crate::peripherals::ADC1, crate::hal::mode::Blocking>::over(adc);
+        let claim = crate::claim::enable::<crate::peripherals::ADC1>().unwrap();
+        let mut driver =
+            Adc::<crate::peripherals::ADC1, crate::hal::mode::Blocking>::over(adc, claim);
         let channels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         driver.configure_sequence(&channels).unwrap();
         assert_eq!(registers[0x30 / 4] & 0xf, 15);

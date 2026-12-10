@@ -206,10 +206,11 @@ controller core.
      keeps its setup in one list property, which an include cannot extend, so the
      complete file waits for step 15. Plus the CID check at driver construction. Brings
      in the RIFSC/RISAF/RISAB/IAC PAC blocks from Phase 5 and the RIF part of P4.4.
-   - P2.3 reads the rates the board runs. A rate request on an M33 peripheral is
-     rejected (`CFG0811`, decided 2026-12-08), so no flexgen entries are emitted. The
-     board's `-rcc.dtsi` is imported only to give `Board` rates for the snapshot and to
-     check `expect`.
+   - P2.3 reads the rates the board runs. A rate request on a controller-core
+     peripheral is rejected on every family (`CFG0811`, decided 2026-12-08, extended to
+     i.MX 95/952 on 2026-12-10), so no flexgen entries are emitted. The manifest
+     describes the board's clock chain (`[clock.<node>]` settings that claim nothing),
+     which gives the snapshot its rates and lets `expect` be checked at build time.
    - **P6.5 and the A-core side:** disabled nodes, `pinctrl` for `ap`-owned pins,
      `gpio-line-names` and `gpio-keys`/`gpio-leds` nodes,
      `dma-channel-mask`, all in the generated `consortium.dtsi`. This is shared code,
