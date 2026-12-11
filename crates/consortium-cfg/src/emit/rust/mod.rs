@@ -470,8 +470,14 @@ fn controller_init(
         }
     };
 
+    let stage = analyses
+        .imx93_stage
+        .as_ref()
+        .filter(|(owner, _)| *owner == core)
+        .map(|(_, stage)| stage.render());
     quote! {
         #endpoints
+        #stage
 
         #timestamp
         #time_registration

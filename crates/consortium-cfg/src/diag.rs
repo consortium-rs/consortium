@@ -90,6 +90,7 @@ impl CfgError {
             Self::ScmiConflict { .. } => "CFG0702",
             Self::SecureStageUnmapped { .. } => "CFG0703",
             Self::SecureStageConflict { .. } => "CFG0704",
+            Self::SecureStagePlan { .. } => "CFG0705",
             Self::ClockOption(_) => "CFG0801",
             Self::UnknownClock(_) => "CFG0802",
             Self::ClockConflict(_) => "CFG0803",

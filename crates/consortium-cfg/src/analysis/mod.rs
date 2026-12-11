@@ -60,6 +60,7 @@ pub struct Analyses {
     pub linux: LinuxLayout,
     pub cores: CoreSetup,
     pub vectors: VectorTable,
+    pub(crate) imx93_stage: Option<(VisibleCore, crate::emit::platform::imx93::Plan)>,
     pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
 }
 
@@ -369,7 +370,10 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     } else {
         None
     };
+    let vectors = VectorTable { doorbells: bella };
+    let imx93_stage = crate::emit::platform::imx93::plan(ir, &vectors)?;
     Ok(Analyses {
+        imx93_stage,
         clocks: clocks::stm32(ir),
         linux: LinuxLayout {
             hse_override,
@@ -396,7 +400,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
                 })
                 .collect(),
         },
-        vectors: VectorTable { doorbells: bella },
+        vectors,
     })
 }
 

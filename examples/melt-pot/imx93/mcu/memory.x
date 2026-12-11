@@ -26,13 +26,16 @@ SECTIONS
 
 SECTIONS
 {
-  .nsc : ALIGN(32)
+  .nsc ORIGIN(S_CODE) + LENGTH(S_CODE) - 0x20 : ALIGN(32)
   {
+    FILL(0x00000000)
+    __nsc_start = .;
     KEEP(*(.nsc))
     KEEP(*(.nsc.*))
-    . = ALIGN(32);
+    . = __nsc_start + 0x20;
   } > S_CODE
 } INSERT AFTER .interrupts;
+ASSERT(ADDR(.interrupts) + SIZEOF(.interrupts) <= ADDR(.nsc), "secure stage overlaps NSC veneers");
 
 SECTIONS
 {

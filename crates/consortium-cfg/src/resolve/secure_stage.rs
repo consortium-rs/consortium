@@ -263,7 +263,7 @@ fn different_owners(
 
 /// Outer `None` means the resource has no address (for example a pad or line).
 /// Inner `None` means an address-bearing resource could not be resolved.
-fn address(
+pub(crate) fn address(
     database: &ChipDatabase,
     map: &ChipMap,
     resource: &Resource,

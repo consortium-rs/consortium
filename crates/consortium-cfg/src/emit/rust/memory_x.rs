@@ -15,7 +15,8 @@
 use std::fmt::Write as _;
 
 use crate::analysis::memory_layout::{
-    LinkerMemory, LinkerMemoryError, LinkerRegionAttributes, RemoteprocMemoryLayout,
+    IMX93_NSC_BYTES, LinkerMemory, LinkerMemoryError, LinkerRegionAttributes,
+    RemoteprocMemoryLayout,
 };
 
 pub fn render(layout: &RemoteprocMemoryLayout) -> Result<String, LinkerMemoryError> {
@@ -52,9 +53,19 @@ impl LinkerMemory {
                 let nsc = self.secure_stage
                     && region.name.as_str() == "S_CODE"
                     && section.output == ".nsc";
-                let alignment = if nsc { " ALIGN(32)" } else { "" };
-                writeln!(out, "  {} :{alignment}", section.output).expect("String write");
+                if nsc {
+                    writeln!(
+                        out,
+                        "  .nsc ORIGIN(S_CODE) + LENGTH(S_CODE) - {IMX93_NSC_BYTES:#x} : ALIGN(32)"
+                    )
+                    .expect("String write");
+                } else {
+                    writeln!(out, "  {} :", section.output).expect("String write");
+                }
                 out.push_str("  {\n");
+                if nsc {
+                    out.push_str("    FILL(0x00000000)\n    __nsc_start = .;\n");
+                }
                 for input in &section.inputs {
                     if section.keep {
                         writeln!(out, "    KEEP(*({input}))").expect("String write");
@@ -63,10 +74,17 @@ impl LinkerMemory {
                     }
                 }
                 if nsc {
-                    out.push_str("    . = ALIGN(32);\n");
+                    writeln!(out, "    . = __nsc_start + {IMX93_NSC_BYTES:#x};")
+                        .expect("String write");
                 }
                 writeln!(out, "  }} > {}", region.name.as_str()).expect("String write");
                 writeln!(out, "}} INSERT AFTER {};", section.insert_after).expect("String write");
+                if nsc {
+                    writeln!(
+                        out,
+                        "ASSERT(ADDR(.interrupts) + SIZEOF(.interrupts) <= ADDR(.nsc), \"secure stage overlaps NSC veneers\");"
+                    ).expect("String write");
+                }
             }
         }
         out

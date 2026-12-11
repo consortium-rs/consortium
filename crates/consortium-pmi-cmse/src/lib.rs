@@ -34,11 +34,12 @@ mod reset;
 ///             // Code and system TCM grants follow.
 ///         ],
 ///         sau: [/* regions, including NSC, then SAU_CTRL */],
-///         core: [/* NSACR and SHCSR */],
+///         core: [/* NSACR, SHCSR and NVIC_ITNS */],
 ///         ocram: [[0x5902_6580, 0x8888_8888, 0x8888_8888]],
 ///     ],
 ///     clocks: [{ lpcg: 0x8a00, grant: [0x5428_0454, 0x8000_0000, 0x8000_0000] }],
-///     pads: [{ pad: 42, mux: 1, daisy: 0, ctl: 0x051e }],
+///     pads: [{ pad: 0x10, mux: 0x10, daisy: 0, ctl: 0x021e,
+///              ctl_offset: 0x1c0, ctl_mask: 0x67e, gpio: [0x5381_0010, 1, 0] }],
 /// }
 /// ```
 ///
@@ -49,6 +50,8 @@ mod reset;
 /// masks must cover every NSE bit the firmware can set and must leave blocks
 /// outside its grants intact. Keep the stage's code and stack blocks secure.
 /// The optional debug ring must be covered by the OCRAM grants.
+/// Multiple clock rows may have the same LPCG key when one gate controls
+/// registers in multiple TRDC words. An enable or disable applies all its rows.
 ///
 /// The linker script must place and keep `.s0_vectors`, `.s1_text`, and
 /// `.s2_ops`, in that order, in the `.interrupts` output section at the boot
@@ -67,7 +70,9 @@ macro_rules! stage {
             ocram: [$($ocram:expr),* $(,)?] $(,)?
         ],
         clocks: [$({ lpcg: $lpcg:expr, grant: $clock_grant:expr }),* $(,)?],
-        pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr }),* $(,)?]
+        pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr
+                  $(, ctl_offset: $ctl_offset:expr, ctl_mask: $ctl_mask:expr, gpio: $gpio:expr)?
+                }),* $(,)?]
         $(,)?
     ) => {
         const _: () = {
@@ -79,7 +84,9 @@ macro_rules! stage {
             const CORE: &[Op] = &[$($core),*];
             const OCRAM: &[Op] = &[$($ocram),*];
             const CLOCKS: &[Clock] = &[$(Clock { lpcg: $lpcg, grant: $clock_grant }),*];
-            const PADS: &[Pad] = &[$(Pad { pad: $pad, mux: $mux, daisy: $daisy, ctl: $ctl }),*];
+            const PADS: &[Pad] = &[$(
+                $crate::stage!(@pad $pad, $mux, $daisy, $ctl $(, $ctl_offset, $ctl_mask, $gpio)?)
+            ),*];
 
             #[unsafe(no_mangle)]
             #[unsafe(link_section = ".s2_ops")]
@@ -97,6 +104,15 @@ macro_rules! stage {
         };
 
         $crate::__stage_reset!($crate::stage!(@breadcrumbs $($breadcrumbs)?));
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr) => {
+        $crate::stage!(@pad $pad, $mux, $daisy, $ctl, 0, 0, [0; 3])
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr, $offset:expr, $mask:expr, $gpio:expr) => {
+        $crate::__stage::Pad {
+            pad: $pad, mux: $mux, daisy: $daisy, ctl: $ctl,
+            ctl_offset: $offset, ctl_mask: $mask, gpio: $gpio,
+        }
     };
     (@breadcrumbs) => { 0 };
     (@breadcrumbs $addr:expr) => { $addr };

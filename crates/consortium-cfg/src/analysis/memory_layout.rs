@@ -16,6 +16,9 @@ use consortium_cfg_common::config::VisibleCore;
 pub use consortium_cfg_common::database::VectorPlacement;
 use thiserror::Error;
 
+/// Four 8-byte CMSE veneers fit in one SAU granule.
+pub(crate) const IMX93_NSC_BYTES: u32 = 32;
+
 /// Resolved memory contracts shared by the linker, ELF validator, and DTS backend.
 #[derive(Debug, Clone, Default)]
 pub struct MemoryLayout {

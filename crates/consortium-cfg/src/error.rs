@@ -349,6 +349,9 @@ pub enum CfgError {
         block: u16,
     },
 
+    #[error("cannot plan the i.MX 93 secure stage for {resource}: {detail}")]
+    SecureStagePlan { resource: String, detail: String },
+
     #[error("{resource} is reserved for SCMI")]
     ScmiConflict {
         resource: String,

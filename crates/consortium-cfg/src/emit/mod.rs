@@ -19,6 +19,7 @@
 pub mod bsp;
 pub mod format;
 pub mod linux;
+pub(crate) mod platform;
 pub mod rust;
 
 pub mod clocks;

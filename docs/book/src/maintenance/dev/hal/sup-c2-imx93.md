@@ -121,7 +121,7 @@ Checked against `9d5bdd9`:
 | SUP-C2.1  | **Done (2026-12-09).** Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first | build for `thumbv8m.main-none-eabihf`; table-walker host tests | 2–3 days     |
 | SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
 | SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
-| SUP-C2.4  | `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)                                      | table snapshots; plan diagnostics                              | 2–3 days     |
+| SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                              | 2–3 days     |
 | SUP-C2.5  | CMSE services and the CMSE claim backend                                                                          | fake-register host tests; entry/exit encoding tests            | 3 days       |
 | SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs                    | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
 | SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                                         | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
@@ -191,12 +191,15 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
   blocks and preserves the flash end. `S_CODE` holds `.interrupts` and the 32-byte
   aligned NSC section. `S_RAM` reserves system TCM block 0 for the secure stack.
   The melt-pot manifests use these defaults. Their hand-written reset routine
-  remains in use until the grant table is generated.
+  remains in use while their drivers still access CCM and IOMUXC directly.
 
 ### SUP-C2.4: the grant table
 
 `emit::platform::imx93`. Its plan maps grants onto units and can fail. Its artifact is
-the `stage!` invocation inside `consortium.gen.rs`. Three parts:
+the `stage!` invocation inside `consortium.gen.rs`. Firmware can link it by
+calling `__consortium_secure_stage!()`. Melt-pot will use the generated stage
+when the CMSE services and claim backend are wired into driver bring-up.
+The table has three parts:
 
 1. **reset entries**, in the order of SUP-C2.1: the read-only policy and CCM, TCM, SAU
    regions, `MSPLIM_S`, `NSACR`, `SHCSR`, `NVIC_ITNS` for every line in the core's
@@ -206,7 +209,7 @@ the `stage!` invocation inside `consortium.gen.rs`. Three parts:
    TRDC's secure alias. An entry is keyed by its LPCG offset, which is the `ClockKey`
    the HAL passes for that instance (`T::LPCG`), so no table index crosses into secure
    state. Peripherals sharing a gate or a block point at the same one, so the services'
-   reference counts can find them;
+   reference counts can find them. A key can have multiple rows when its grant spans TRDC words;
 3. **pad entries**, one per owned pad: `SW_MUX_CTL_PAD_*`, `SELECT_INPUT` and
    `SW_PAD_CTL_PAD_*` words, computed at build time from the same `database/signal` rows
    that generate `PinFor`, so a manifest pad and the HAL's impl cannot disagree. GPIO

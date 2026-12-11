@@ -161,7 +161,7 @@ blocks 0–1, which stay secure):
      the entry points, then `SAU_CTRL.ENABLE`;
    - `MSPLIM_S` at the base of the services' secure stack, `NSACR` (FPU to non-secure)
      and `SHCSR.SECUREFAULTENA`.
-4. **Route every interrupt to non-secure** (`NVIC_ITNS`).
+4. **Route the interrupts assigned to CM33 firmware to non-secure** (`NVIC_ITNS`).
 5. **Grant shared memory last.** OCRAM blocks for the IPC and debug windows are granted
    after the last breadcrumb, so the stage can report up to the handover.
 6. **Hand over:** `VTOR_NS`, `AIRCR.BFHFNMINS` (only now: once set, faults go through
@@ -434,7 +434,8 @@ offset comes from the LPCG table, not from this note.
 
 **Memory layout.** Secure-stage defaults move the vector and flash origins up by
 two code TCM blocks and preserve the flash end. `S_CODE` holds the `.interrupts`
-output section and the 32-byte aligned `.nsc` entry-point section. `S_RAM` keeps
+output section and reserves its last 32 bytes for the four CMSE veneers in
+`.nsc`. The linker pads the slot with zeros. `S_RAM` keeps
 system TCM block 0 for the secure stack, below user code's RAM.
 
 **`csti` post-processing.** The rename rule is already in place: when the firmware links

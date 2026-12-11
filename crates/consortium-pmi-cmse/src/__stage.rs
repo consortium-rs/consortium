@@ -28,10 +28,17 @@ pub struct Clock {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Pad {
+    /// IOMUXC mux-register byte offset, also the stable pad key.
     pub pad: u32,
     pub mux: u32,
+    /// Input-select byte offset in the high half and the selector in the low half.
+    /// Zero indicates that the route has no input-select register.
     pub daisy: u32,
     pub ctl: u32,
+    pub ctl_offset: u32,
+    pub ctl_mask: u32,
+    /// Secure RGPIO PCNS operation, or zeroes for a non-GPIO route.
+    pub gpio: Op,
 }
 
 /// Record count followed by fixed-width records (three words per `Op`).
