@@ -2272,11 +2272,11 @@ mod dma_bindings {
 mod gpio_bindings {
     use ::consortium_hal::line::Line;
 
-    crate::gpio::impl_gpio!(GPIO1, 0x4740_0000, { int0: Line::Nvic(10) => GPIO1_0, int1: Line::Nvic(11) => GPIO1_1 });
-    crate::gpio::impl_gpio!(GPIO2, 0x4381_0000, { int0: Line::Nvic(49) => GPIO2_0, int1: Line::Nvic(50) => GPIO2_1 });
-    crate::gpio::impl_gpio!(GPIO3, 0x4382_0000, { int0: Line::Nvic(51) => GPIO3_0, int1: Line::Nvic(52) => GPIO3_1 });
-    crate::gpio::impl_gpio!(GPIO4, 0x4384_0000, { int0: Line::Nvic(53) => GPIO4_0, int1: Line::Nvic(54) => GPIO4_1 });
-    crate::gpio::impl_gpio!(GPIO5, 0x4385_0000, { int0: Line::Nvic(55) => GPIO5_0, int1: Line::Nvic(56) => GPIO5_1 });
+    crate::gpio::impl_gpio!(GPIO1, 0x4740_0000, None, { int0: Line::Nvic(10) => GPIO1_0, int1: Line::Nvic(11) => GPIO1_1 });
+    crate::gpio::impl_gpio!(GPIO2, 0x4381_0000, None, { int0: Line::Nvic(49) => GPIO2_0, int1: Line::Nvic(50) => GPIO2_1 });
+    crate::gpio::impl_gpio!(GPIO3, 0x4382_0000, None, { int0: Line::Nvic(51) => GPIO3_0, int1: Line::Nvic(52) => GPIO3_1 });
+    crate::gpio::impl_gpio!(GPIO4, 0x4384_0000, None, { int0: Line::Nvic(53) => GPIO4_0, int1: Line::Nvic(54) => GPIO4_1 });
+    crate::gpio::impl_gpio!(GPIO5, 0x4385_0000, None, { int0: Line::Nvic(55) => GPIO5_0, int1: Line::Nvic(56) => GPIO5_1 });
 }
 
 mod i2c_bindings {

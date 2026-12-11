@@ -60,9 +60,17 @@ impl<M> Clone for PinHw<'_, M> {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __gpio_modes {
-    () => {
+    ($chip:ident) => {
         /// An assigned, type-erased GPIO pin carrying its electrical settings.
-        pub type Assigned<'d, M> = $crate::Assigned<'d, RawPin, $crate::gpio::PinHw<'d, M>>;
+        pub type Assigned<'d, M> =
+            $crate::Assigned<'d, RawPin, $crate::gpio::PinHw<'d, M>, Option<$chip::claim::Claim>>;
+
+        /// Preload the assigned output level before enabling the output driver.
+        #[doc(hidden)]
+        pub fn prepare_output(pin: &Assigned<'_, OutputMode>) {
+            pin.peripheral().write(pin.hardware().polarity.apply(pin.hardware().initial.is_active()));
+            pin.peripheral().set_output(true);
+        }
 
         /// A dedicated GPIO output.
         pub struct Output<'d>(Assigned<'d, OutputMode>);
@@ -71,8 +79,7 @@ macro_rules! __gpio_modes {
             /// Preload the assigned initial level and enable the output.
             pub fn new(pin: impl $crate::IntoAssigned<Assigned = Assigned<'d, OutputMode>>) -> Self {
                 let pin = pin.into_assigned();
-                pin.peripheral().write(pin.hardware().polarity.apply(pin.hardware().initial.is_active()));
-                pin.peripheral().set_output(true);
+                prepare_output(&pin);
                 Self(pin)
             }
 

@@ -48,6 +48,27 @@ fn macro_applies_signal_routes_in_order() {
 }
 
 #[test]
+#[should_panic(expected = "peripheral.lpuart2.pin.tx: not granted")]
+fn macro_reports_a_refused_pad_against_its_manifest_entry() {
+    struct Denied;
+    impl PadApplier for Denied {
+        unsafe fn apply(&mut self, _: PadId, _: Mux, _: &[PinConfig]) -> Result<(), PadError> {
+            Err(PadError::Denied(-3))
+        }
+    }
+
+    // SAFETY: The applier performs no MMIO, and no other handle to LPUART2 exists in this test.
+    let owner = unsafe { peripherals::LPUART2::steal() };
+    // SAFETY: As above; no other handle to the UART2_TXD pad exists in this test.
+    let tx = unsafe { peripherals::UART2_TXD::steal() };
+    let error = assign_pins!(with &mut Denied, &owner, { TX: tx }).unwrap_err();
+    assert_eq!(error.signal, "TX");
+    assert_eq!(error.pad.name, "UART2_TXD");
+    assert_eq!(error.error, PadError::Denied(-3));
+    error.panic_for("peripheral.lpuart2");
+}
+
+#[test]
 fn typed_pin_ownership_and_modes() {
     let t = trybuild::TestCases::new();
     t.pass("tests/ui/pin/pass/*.rs");

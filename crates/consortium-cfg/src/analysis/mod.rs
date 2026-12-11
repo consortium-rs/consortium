@@ -18,15 +18,18 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::config::{Party, VisibleCore};
+use consortium_cfg_common::config::{GpioMode, Initial, Party, VisibleCore};
 use consortium_cfg_common::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
 
 use crate::emit::rust::address::{Address, ApAddress};
+use crate::emit::rust::assignment::{
+    Device, DeviceKind, DriverAssignment, GpioAssignment, Pad, Select,
+};
 use crate::emit::rust::debug::{DebugLogs, DebugRing, ElfLocation};
 use crate::emit::rust::interrupt::InterruptLine;
 use crate::emit::rust::ipc::{Channel, DoorbellMeta, DoorbellRingerSide, ShmNode, Transceiver};
 use crate::emit::rust::peripheral::{
-    PeripheralHandler, PeripheralInstance, PeripheralInterrupt, PeripheralKind, Peripherals,
+    PeripheralHandler, PeripheralInstance, PeripheralInterrupt, Peripherals,
 };
 use crate::emit::rust::region::Region;
 use uio_layout::SharedWindow;
@@ -36,8 +39,8 @@ use vector_table::{BellA, HardwareDoorbell};
 use crate::{
     Frozen,
     error::CfgError,
-    ir::{Function, Owner, ResourceInfo, ResourceKey, SystemIr, WindowSide},
-    target::Target,
+    ir::{self, Function, Owner, ResourceId, ResourceInfo, ResourceKey, SystemIr, WindowSide},
+    target::{Family, Target},
 };
 
 pub(crate) mod clocks;
@@ -412,6 +415,7 @@ fn lower_core_peripherals(
         .iter()
         .flat_map(|t| [t.channel_primary.0, t.channel_secondary.0])
         .chain(peripherals.instances.iter().map(|p| p.owner))
+        .chain(peripherals.gpios.iter().map(|gpio| gpio.owner))
         .filter(|core| matches!(core, VisibleCore::Mcore(_)))
         .collect();
     cores.sort_by_key(|core| core.to_string());
@@ -435,10 +439,38 @@ fn lower_core_peripherals(
 fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
     let target = ir.target();
     let mut instances = Vec::new();
+    let mut gpios = Vec::new();
+    let mut names = HashMap::new();
 
     for function in ir.functions() {
-        let Function::Driver(peripheral) = function else {
-            continue;
+        let peripheral = match function {
+            Function::Driver(peripheral) => peripheral,
+            Function::Gpio(gpio) => {
+                let Owner::Core(owner @ VisibleCore::Mcore(_)) = ir[gpio.pin].grants[0].owner
+                else {
+                    continue;
+                };
+                let pad = gpio_pad(ir, gpio.pin)?;
+                let site = format!("gpio.{}", pad.name);
+                require_pin_backend(target.family, &site)?;
+                let mode = gpio.mode.unwrap_or(GpioMode::Flex);
+                if mode == GpioMode::Analog && target.family != Family::Stm32mp2 {
+                    return Err(CfgError::GpioRule(format!(
+                        "{site}: analog mode is unavailable on this chip"
+                    )));
+                }
+                claim_field(&mut names, owner, gpio.name.to_ascii_uppercase(), &site)?;
+                gpios.push(GpioAssignment {
+                    owner,
+                    name: gpio.name.clone(),
+                    pad,
+                    mode,
+                    active: gpio.active,
+                    initial: gpio.initial.unwrap_or(Initial::Inactive),
+                });
+                continue;
+            }
+            _ => continue,
         };
         let Owner::Core(owner @ VisibleCore::Mcore(_)) = ir[peripheral.instance].grants[0].owner
         else {
@@ -449,7 +481,7 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
         let Some(map) = target.chipmap(owner)? else {
             continue;
         };
-        let (singleton, kind, interrupts) = if let Some(channel) = map.edma_channel(name) {
+        let (singleton, module, interrupts) = if let Some(channel) = map.edma_channel(name) {
             let mut interrupts = Vec::new();
             if let Some(irq) = channel.completion {
                 interrupts.push(driver_interrupt(map, irq, PeripheralHandler::Driver("dma")));
@@ -461,42 +493,231 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                     PeripheralHandler::DmaError(channel.controller.to_string()),
                 ));
             }
-            (channel.name, PeripheralKind::Other, interrupts)
+            (channel.name, Some("dma"), interrupts)
         } else if let Some(entry) = map.peripheral(name) {
-            let interrupts = peripheral_interrupts(map, entry);
-            let kind = match entry.kind() {
-                "i2c" | "lpi2c" => PeripheralKind::I2c {
-                    frequency: peripheral.hw.frequency.unwrap_or(100_000),
-                },
-                "gpio" | "rgpio" => PeripheralKind::Gpio,
-                _ => PeripheralKind::Other,
-            };
-            (entry.name.clone(), kind, interrupts)
+            (
+                entry.name.clone(),
+                driver_module(entry.kind()),
+                peripheral_interrupts(map, entry),
+            )
         } else {
             consortium_log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
             continue;
+        };
+
+        let site = format!("peripheral.{name}");
+        claim_field(&mut names, owner, singleton.clone(), &site)?;
+        let mut pins = Vec::new();
+        for (signal, pad) in &peripheral.pins {
+            require_pin_backend(target.family, &format!("{site}.pin.{signal}"))?;
+            pins.push((signal.clone(), peripheral_pad(ir, *pad)?));
+        }
+        let mut devices = Vec::new();
+        for device in &peripheral.devices {
+            let site = format!("{site}.device.{}", device.name);
+            claim_field(
+                &mut names,
+                owner,
+                format!("{singleton}_{}", device.name.to_ascii_uppercase()),
+                &site,
+            )?;
+            devices.push(lower_device(ir, device, &site)?);
+        }
+        let clock = peripheral.clock.and_then(|id| ir.clock(id));
+        let clock_hz = clock.and_then(|clock| {
+            clock
+                .rate
+                .hertz()
+                .or_else(|| clock.expectations.first().map(|expected| expected.rate))
+        });
+        if target.family != Family::Stm32mp2
+            && matches!(
+                module,
+                Some("can" | "i2c" | "i3c" | "spi" | "timer" | "uart")
+            )
+            && clock_hz.is_none()
+        {
+            return Err(CfgError::Manifest(format!(
+                "{site}: supply the board's functional clock rate for this controller driver"
+            )));
+        }
+        let watchdog_ticks = if module == Some("watchdog") {
+            Some(watchdog_ticks(
+                target.family,
+                peripheral.hw.timeout,
+                clock_hz,
+                &site,
+            )?)
+        } else {
+            None
         };
 
         instances.push(PeripheralInstance {
             owner,
             key: name.clone(),
             singleton,
-            kind,
-            clock_hz: peripheral
-                .clock
-                .and_then(|clock| ir.clock(clock))
-                .and_then(|clock| clock.rate.hertz()),
+            assignment: DriverAssignment {
+                module,
+                hw: peripheral.hw.clone(),
+                clock_hz,
+                watchdog_ticks,
+                gpio_cs_pcs: peripheral.gpio_cs_pcs,
+                pins,
+                devices,
+            },
             interrupts,
         });
     }
 
     // Deterministic emit order regardless of the config map iteration order.
     instances.sort_by(|a, b| a.key.cmp(&b.key));
+    gpios.sort_by(|a, b| a.name.cmp(&b.name));
 
     Ok(Peripherals {
         hal_crate: hal_crate_path(&target.chip),
+        family: target.family,
         instances,
+        gpios,
     })
+}
+
+fn driver_module(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "adc" => "adc",
+        "can" | "fdcan" => "can",
+        "dma_channel" => "dma",
+        "i2c" | "lpi2c" => "i2c",
+        "i3c" => "i3c",
+        "lptim" => "lptim",
+        "lptmr" => "lptmr",
+        "lpspi" | "spi" => "spi",
+        "tim" | "tpm" => "timer",
+        "lpuart" | "usart" => "uart",
+        "iwdg" | "wdog" => "watchdog",
+        _ => return None,
+    })
+}
+
+fn require_pin_backend(family: Family, site: &str) -> Result<(), CfgError> {
+    if family == Family::Imx95 {
+        return Err(CfgError::Manifest(format!(
+            "{site}: controller pin lowering on i.MX 95/952 requires the SCMI pin-control backend"
+        )));
+    }
+    Ok(())
+}
+
+fn claim_field(
+    names: &mut HashMap<(VisibleCore, String), String>,
+    core: VisibleCore,
+    name: String,
+    site: &str,
+) -> Result<(), CfgError> {
+    if let Some(first) = names.insert((core, name.clone()), site.to_owned()) {
+        return Err(CfgError::InvalidName(format!(
+            "{site} and {first} both generate field '{name}' on {core}"
+        )));
+    }
+    Ok(())
+}
+
+fn peripheral_pad(ir: &SystemIr, id: ResourceId) -> Result<Pad, CfgError> {
+    let entry = &ir[id];
+    if let (ResourceKey::Pad(name), ResourceInfo::Pad { electrical, .. }) =
+        (&entry.key, &entry.info)
+    {
+        return Ok(Pad {
+            name: name.clone(),
+            config: *electrical,
+        });
+    }
+    Err(CfgError::Manifest(format!(
+        "{} has no resolved pad route",
+        entry.key
+    )))
+}
+
+fn gpio_pad(ir: &SystemIr, id: ResourceId) -> Result<Pad, CfgError> {
+    if let ResourceInfo::GpioPin { pad, .. } = ir[id].info {
+        return peripheral_pad(ir, pad);
+    }
+    unreachable!("validated GPIO pin")
+}
+
+fn lower_device(
+    ir: &SystemIr,
+    device: &ir::AttachedDevice,
+    site: &str,
+) -> Result<Device, CfgError> {
+    let kind = match device.kind {
+        ir::DeviceKind::Spi {
+            ref cs,
+            mode,
+            bit_order,
+            frequency,
+            active,
+        } => {
+            let cs = match *cs {
+                ir::Select::Hardware(index) => Select::Hardware(index),
+                ir::Select::Gpio(id) => {
+                    require_pin_backend(ir.target().family, &format!("{site}.cs.pin"))?;
+                    Select::Gpio(gpio_pad(ir, id)?)
+                }
+            };
+            DeviceKind::Spi {
+                cs,
+                mode,
+                bit_order,
+                frequency: frequency.unwrap_or(1_000_000),
+                active,
+            }
+        }
+        ir::DeviceKind::I2c { address } => DeviceKind::I2c(address),
+        ir::DeviceKind::I3c {
+            static_address,
+            pid,
+            assigned_address,
+        } => DeviceKind::I3c {
+            static_address,
+            pid,
+            assigned_address,
+        },
+        ir::DeviceKind::Uart { baud, max_baud } => {
+            let baud = baud.unwrap_or_else(|| max_baud.map_or(115_200, |max| max.min(115_200)));
+            DeviceKind::Uart { baud, max_baud }
+        }
+    };
+    Ok(Device {
+        name: device.name.clone(),
+        kind,
+    })
+}
+
+fn watchdog_ticks(
+    family: Family,
+    seconds: Option<u32>,
+    clock_hz: Option<u32>,
+    site: &str,
+) -> Result<u16, CfgError> {
+    let stm = family == Family::Stm32mp2;
+    let max = if stm { 0x0fff } else { u16::MAX };
+    let Some(seconds) = seconds else {
+        return Ok(max);
+    };
+    let ticks = if stm {
+        (u64::from(seconds) * u64::from(clock_hz.unwrap_or(32_000))).div_ceil(256) - 1
+    } else {
+        let clock_hz = clock_hz.ok_or_else(|| CfgError::Manifest(format!(
+            "{site}.timeout: declare the watchdog's board clock rate before setting a timeout in seconds"
+        )))?;
+        u64::from(seconds) * u64::from(clock_hz)
+    };
+    if ticks > u64::from(max) || (!stm && ticks < 3) {
+        return Err(CfgError::PeripheralProperty(format!(
+            "{site}.timeout is outside the watchdog's default prescaler range"
+        )));
+    }
+    Ok(ticks as u16)
 }
 
 /// The endpoint root seeds the debug ELF path until the builder knows the artifact path.

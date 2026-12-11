@@ -1,7 +1,7 @@
 @ Copyright 2026 Ethan Wu
 @ SPDX-License-Identifier: Apache-2.0
 @
-@ i.MX 93 CM33 secure stage (roadmap P6.3 prototype).
+@ i.MX 93 CM33 secure stage (roadmap SUP-C2 prototype).
 @
 @ Runs once, in secure state, from the CM33's boot address (code TCM 0x0FFE0000,
 @ TRDC blocks 0-1, which stay secure). It applies the op table `S_OPS`

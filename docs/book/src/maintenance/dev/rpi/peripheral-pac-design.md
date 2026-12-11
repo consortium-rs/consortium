@@ -465,6 +465,9 @@ The generated struct wraps `imxrt_hal::instance::*` tokens. `imxrt-ral` instance
 
 ## Implementation Plan
 
+_Superseded: this plan predates the chip HALs and the configuration pipeline. Current
+work is ordered in the [roadmap](../roadmap.md)._
+
 ### Phase 1 — Schema & Validation (1 week)
 
 - [ ] Add `PeripheralEntry { master: String, secure: Option<bool>, clock: Option<String> }` to `consortium-cfg-common`.

@@ -44,24 +44,21 @@ mtu           = 128
 [peripheral.lpuart3]
 owner  = "cm7"
 secure = false
-pin.tx = "GPIO_IO14"
-pin.rx = "GPIO_IO15"
 
 [peripheral.lpi2c3]
 owner     = "cm7"
 secure    = false
 frequency = 400000
-pin.sda   = "GPIO_IO28"
-pin.scl   = "GPIO_IO29"
 
 [peripheral.can2]
 owner  = "cm7"
 secure = false
-pin.tx = "GPIO_IO25"
-pin.rx = "GPIO_IO27"
-
-[gpio]
-GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }
 
 [clock.lpi2c3]
+rate = 24_000_000
+
+[clock.lpuart3]
+rate = 24_000_000
+
+[clock.can2]
 rate = 24_000_000

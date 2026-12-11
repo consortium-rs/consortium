@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! P2.6/P3.1 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
+//! SUP-A4 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
 //! Built only from `../Consortium.dma.toml`, which gives the CM33
@@ -38,9 +38,9 @@
 //! to the 24 MHz oscillator first, because Linux switches off the roots no
 //! kernel driver claims. A BusFault between `probe` and its `ok` line, or a
 //! stalled bus, is the board configuration, not the bindings, and moves the
-//! check to stage C.
+//! check to SUP-C.
 
-use consortium_hal_imx9::Peri;
+use consortium_hal_imx9::Assigned;
 use consortium_hal_imx9::i2c::{self, I2c};
 use consortium_hal_imx9::interrupt::typelevel::{Interrupt, LPI2C2 as Line};
 use consortium_hal_imx9::peripherals::LPI2C2;
@@ -61,7 +61,7 @@ const MSR: usize = 0x4435_0014;
 const LPI2C2_ROOT: usize = 0x4445_0000 + 0x1100;
 
 /// Run after the DMA check, before the IPC bring-up.
-pub async fn run(peri: Peri<'static, LPI2C2>) {
+pub async fn run(mut peri: Assigned<'static, LPI2C2>) {
     // SAFETY: LPI2C2's own clock root; Linux leaves LPI2C2 unused, and the
     // secure stage grants the CM33 the CCM.
     let root = unsafe {
@@ -77,13 +77,6 @@ pub async fn run(peri: Peri<'static, LPI2C2>) {
     let before = Line::is_enabled();
 
     let config = i2c::Config::default();
-    let hw = i2c::HwConfig {
-        clock_hz: crate::LPI2C2_CLOCK_HZ,
-        frequency: crate::LPI2C2_FREQUENCY,
-    };
-    // SAFETY: The board grants this instance to the MCU. Its clock and pads
-    // match the generated manifest configuration.
-    let mut peri = unsafe { consortium_hal_imx9::Assigned::new(peri, hw) };
     let first = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
             defmt::info!("HWCHK-I2C probe LPI2C2 ok");

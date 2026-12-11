@@ -54,7 +54,7 @@ pub(crate) trait SealedInstance {
 
 ::consortium_hal::lines! {
     /// Interrupt lines of a GPIO port: none. Edges reach the core through
-    /// EXTI, not the port (P3.2).
+    /// EXTI, not the port (SUP-D1).
     pub struct Lines {}
 }
 
@@ -137,7 +137,7 @@ pub(crate) use impl_gpio_pin;
 
 /// Assign a pad to GPIO before handing it to the application.
 ///
-/// The platform must provide access to the pin and keep its bank clocked.
+/// The platform must grant access to the pin and its bank's clock.
 ///
 /// # Safety
 ///
@@ -154,7 +154,9 @@ pub unsafe fn assign<'d, M, P: GpioPin>(
         port: P::Bank::regs(),
         pin: P::INDEX,
     };
-    pinctrl::apply(raw.port, raw.pin, Mux::Gpio, config)?;
+    let claim = crate::claim::gpio_bank(raw.port.as_ptr() as usize).map_err(PadError::BankClock)?;
+    // SAFETY: This assignment holds the pad and its bank claim.
+    unsafe { crate::claim::apply_pad(P::ID, Mux::Gpio, config) }?;
     // SAFETY: The consumed pad singleton is the unique owner of this line.
     let erased = unsafe { Peri::new_unchecked(raw) };
     let hw = PinHw {
@@ -164,7 +166,7 @@ pub unsafe fn assign<'d, M, P: GpioPin>(
         mode: PhantomData,
     };
     // SAFETY: The chip applier has applied the supplied GPIO route and pad settings.
-    Ok(unsafe { Assigned::new(erased, hw) })
+    Ok(unsafe { Assigned::new_claimed(erased, hw, claim) })
 }
 
 /// Type-erased GPIO identity held by an assigned pin.
@@ -207,7 +209,13 @@ impl RawPin {
     }
 }
 
-consortium_hal::__gpio_modes!();
+consortium_hal::__gpio_modes!(crate);
+
+/// Disable the digital path for the assigned analog pad.
+#[doc(hidden)]
+pub fn prepare_analog(pin: &Assigned<'_, AnalogMode>) {
+    critical_section::with(|_| pinctrl::set_mode(pin.peripheral().port, pin.peripheral().pin, 3));
+}
 
 /// Holds a pad in STM32 analog mode.
 pub struct Analog<'d> {
@@ -218,9 +226,7 @@ impl<'d> Analog<'d> {
     /// Disable the digital input and output.
     pub fn new(pin: impl crate::IntoAssigned<Assigned = Assigned<'d, AnalogMode>>) -> Self {
         let pin = pin.into_assigned();
-        critical_section::with(|_| {
-            pinctrl::set_mode(pin.peripheral().port, pin.peripheral().pin, 3)
-        });
+        prepare_analog(&pin);
         Self { _pin: pin }
     }
 }
@@ -243,7 +249,7 @@ mod tests {
             mode: PhantomData,
         };
         // SAFETY: The fake pad represents the stated configuration.
-        let mut out = Output::new(unsafe { Assigned::new(pin, hw) });
+        let mut out = Output::new(unsafe { Assigned::new_claimed(pin, hw, None) });
         assert_eq!(regs[0], 1 << 4);
         assert_eq!(regs[6], 1 << 2); // BSRR: inactive is physically high.
         out.set_active();

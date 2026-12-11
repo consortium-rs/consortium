@@ -49,10 +49,10 @@ mod i2c_check;
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
     hil::launched();
-    // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
+    // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.TIM3).await;
-    // P2.6/P3.1 typed-interrupt check, in the same build.
+    // SUP-A4 typed-interrupt check, in the same build.
     #[cfg(dma_check)]
     i2c_check::run(_p.I2C1).await;
     spawner.spawn(hil::monitor().unwrap());

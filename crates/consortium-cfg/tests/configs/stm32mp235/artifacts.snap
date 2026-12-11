@@ -486,7 +486,23 @@ fn _generated() {
         );
         __consortium_install_channels(__p.IPCC1);
         let channels = Channels::take();
-        let peripherals = Peripherals { SPI1: __p.SPI1 };
+        ::consortium_hal_stm32mp2::assign_pins!(
+            & __p.SPI1, { MISO : __p.PD1 => [], MOSI : __p.PD9 => [], SCK : __p.PD11 =>
+            [], }
+        )
+            .unwrap_or_else(|error| error.panic_for("peripheral.spi1"));
+        let peripherals = Peripherals {
+            SPI1: {
+                // SAFETY: This instance has its validated settings and declared pad routes.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::Assigned::new(
+                        __p.SPI1,
+                        ::consortium_hal_stm32mp2::spi::HwConfig,
+                    )
+                };
+                assigned
+            },
+        };
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: resources ready"
         );
@@ -507,14 +523,11 @@ fn _generated() {
             Self::Connect(e)
         }
     }
-    /// Peripheral singletons this endpoint is allowed to construct.
-    ///
-    /// This type deliberately has no `Drop` implementation so fields may
-    /// be moved into drivers independently.
+    /// Hardware assigned to this endpoint.
     #[cfg(target_arch = "arm")]
     #[allow(non_snake_case)]
     pub struct Peripherals {
-        pub SPI1: ::consortium_hal_stm32mp2::Peri<
+        pub SPI1: ::consortium_hal_stm32mp2::Assigned<
             'static,
             ::consortium_hal_stm32mp2::peripherals::SPI1,
         >,

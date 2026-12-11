@@ -44,7 +44,7 @@ pub(crate) fn apply(
     let diagnostic = |message| Diagnostic::error(Code::TIME_DRIVER, message).at(at.clone());
     let Some(width) = timer_width(family, &timer_name) else {
         let message = if timer_name == "SYSTICK" {
-            "SysTick time-driver support is planned for stage D".into()
+            "SysTick time-driver support is planned for SUP-D5".into()
         } else {
             format!("{timer_name} is unsupported by the {family:?} time driver")
         };
@@ -95,7 +95,7 @@ pub(crate) fn apply(
             {
                 notice.level = Level::Note;
                 notice.message = format!(
-                    "{core} has no supported time-driver timer. SysTick support is planned for stage D"
+                    "{core} has no supported time-driver timer. SysTick support is planned for SUP-D5"
                 );
             }
             dcx.emit(notice);
@@ -139,10 +139,10 @@ pub(crate) fn apply(
     if timer_name != default {
         let message = match family {
             Family::Stm32mp2 => format!(
-                "only TIM2 can back the STM32MP2 time driver until {timer_name} is validated on hardware in C9.8"
+                "only TIM2 can back the STM32MP2 time driver until {timer_name} is validated on hardware in SUP-C1.8"
             ),
             Family::Imx93 | Family::Imx95 => format!(
-                "only {default} can back the time driver until stage C resolves its rate from the clock IR. The current HAL bring-up assumes {default} at 400/3 MHz"
+                "only {default} can back the time driver until SUP-C resolves its rate from the clock IR. The current HAL bring-up assumes {default} at 400/3 MHz"
             ),
         };
         dcx.emit(diagnostic(message));

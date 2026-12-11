@@ -1,21 +1,21 @@
-# i.MX 95 System Manager Binding (P6.1 Plan)
+# SUP-B2 i.MX 95 System Manager Binding (Plan)
 
 **Date:** 2026-12-05
-**Status:** Done 2026-12-07 ([board run](../../log/dec-7-imx95-scmi.md)). Plan for step 8 of the
-[implementation order](../hal/implementation-order.md#stage-b-shared-seams-complete-2026-12-07)
-(stage B's second step; the first is the [Configuration Pipeline](../cfg/pipeline.md)).
-Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; stage B supports
+**Status:** Done (2026-12-07); see the [changelog](../hal/hal-changelog.md#dec-7-2026) and the [board run](../../log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
+[roadmap](../roadmap.md#sup-b-shared-seams)
+(the first SUP-B step is the [Configuration Pipeline](../cfg/pipeline.md), SUP-B1).
+Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; SUP-B supports
 NXP's official and `rpmsg` System Manager configurations only; the BASE board check
-moves into stage B. No open questions.
+moves into SUP-B. No open questions.
 **Scope:** the first item of [What is not built](index.md#what-is-not-built): which MU,
 which lines and which SMT window the System Manager gives the M7, recorded in the chip
 database, with configuration reserving them. Plus the agent changes the record turns
-out to need. Lowering clock and pin settings into SCMI calls (P2.2–P2.4) and the System
-Manager configuration emitter (P6.4) stay in stage C, step 11.
+out to need. Lowering clock and pin settings into SCMI calls (SUP-C0.1–SUP-C0.3) and the System
+Manager configuration emitter (SUP-C3.5) stay in SUP-C3.
 
 ## Supported configurations
 
-Stage B supports these System Manager configurations
+SUP-B supports these System Manager configurations
 (`submodules/imx-sm/configs/`, tag `android-17.0.0_1.0.0`), and no others:
 
 | Chip     | Official                      | `rpmsg`                                               |
@@ -24,7 +24,7 @@ Stage B supports these System Manager configurations
 | i.MX 952 | `mx952evk.cfg`                | `other/mx952evkrpmsg.cfg`, `other/mx952frdmrpmsg.cfg` |
 
 The `alt`, `android`, `jailhouse`, `netc`, `sof`, `rte` and `frdm-pro` variants are not
-supported. A board running another configuration needs P6.4, which emits the
+supported. A board running another configuration needs SUP-C3.5, which emits the
 configuration from the manifest; until then there is no manifest override for the
 record.
 
@@ -66,7 +66,7 @@ What each part means, read from the System Manager's sources:
   - `Completion::Poll`: no flag, no interrupt; the agent watches the free bit.
 
   The completion line is a fact about this configuration, so it goes in the record.
-  Stage C's generated `init()` uses the doorbell form from an async context and
+  SUP-C's generated `init()` uses the doorbell form from an async context and
   `blocking_call` with polling from the synchronous one.
 
 - **Which window.** `MB_MU_SmaGet` puts channel _n_'s buffer at the MU's base plus
@@ -79,12 +79,12 @@ What each part means, read from the System Manager's sources:
   canonical offsets (MU5's `cm7` party is `0x04610000`), and a core adds the
   peripheral alias for its world, non-secure `0x40000000` here, as `consortium-cfg`
   does for doorbell windows; the record's `shmem` follows the same convention. The
-  first board run of B8.4 used the canonical `0x04611000` as an address and took a
+  first board run of SUP-B2.4 used the canonical `0x04611000` as an address and took a
   precise bus fault on `channel_status` (2026-12-07).
 - **The buffer is 128 bytes.** `SMT_BUFFER_SIZE` is 128 with a 24-byte header, and the
   System Manager rejects a `length` over 104 (the header word and 100 payload bytes)
   with `SM_ERR_PROTOCOL_ERROR`. The PMI note's "up to ~2 KB" pinctrl requests do not
-  fit; stage C must split `PINCTRL_SETTINGS_CONFIGURE` to the window, and the record's
+  fit; SUP-C must split `PINCTRL_SETTINGS_CONFIGURE` to the window, and the record's
   length is what tells the client.
 - **`check=crc32` is required, and the agent does not do it yet.** The System Manager
   writes the check kind into `impStatus` (offset `0x08`) and a CRC over the header and
@@ -183,13 +183,13 @@ note already sketches:
   manifests change to include it.
 
 That needs M1 of the pipeline (resolvers and `freeze`), which landed with M0–M5 on
-2026-12-06; `PlatformUser::ScmiAgent` already exists in the IR. B8.3 reads the record,
-so it follows B8.1 and lands before the agent changes: the order is B8.1, B8.3, B8.2,
-B8.4. The SMT buffers are `Memory` resources inside MU5's A register window, which the
+2026-12-06; `PlatformUser::ScmiAgent` already exists in the IR. SUP-B2.3 reads the record,
+so it follows SUP-B2.1 and lands before the agent changes: the order is SUP-B2.1, SUP-B2.3, SUP-B2.2,
+SUP-B2.4. The SMT buffers are `Memory` resources inside MU5's A register window, which the
 same resolver grants as a `DoorbellWindow`; `freeze` must accept that nesting for one
-owner, and B8.3 tests it.
+owner, and SUP-B2.3 tests it.
 
-No generated code changes in P6.1. Stage C's step 11 is the first to construct the
+No generated code changes in SUP-B2. SUP-C3 is the first to construct the
 agent in generated `init()`.
 
 ## Agent changes in `consortium-pmi-scmi`
@@ -233,21 +233,21 @@ agent in generated `init()`.
 
 | Step      | Contents                                                                                                                                       | Evidence                                                     | Estimate         |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------- |
-| B8.1      | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                                                                                    | `consortium-data` rule test; the `pac-test` provenance check | 1 day            |
-| B8.3      | The `scmi` resolver and its conflict                                                                                                           | one diagnostic UI test; IR snapshots                         | 0.5–1 day        |
-| B8.2      | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1–1.5 days       |
-| B8.4      | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
+| SUP-B2.1  | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                                                                                    | `consortium-data` rule test; the `pac-test` provenance check | 1 day            |
+| SUP-B2.3  | The `scmi` resolver and its conflict                                                                                                           | one diagnostic UI test; IR snapshots                         | 0.5–1 day        |
+| SUP-B2.2  | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1–1.5 days       |
+| SUP-B2.4  | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
 | **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
 
-The rows are in landing order. All four landed on 2026-12-07; B8.4 passed on the board
-that day ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). The
+The rows are in landing order. All four: done (2026-12-07); see the
+[changelog](../hal/hal-changelog.md#dec-7-2026). The
 System Manager's CRC is implemented in the agent with its own 16-entry table rather
-than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. B8.2 depends on neither B8.1 nor B8.3. B8.4 needs both
-B8.1's values and B8.2's CRC and ECC-safe access, since the System Manager answers an
-unchecked request with −129. If B8.4 finds the record wrong, B8.1 is corrected and
-B8.3's IR snapshots are regenerated.
+than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. SUP-B2.2 depends on neither SUP-B2.1 nor SUP-B2.3. SUP-B2.4 needs both
+SUP-B2.1's values and SUP-B2.2's CRC and ECC-safe access, since the System Manager answers an
+unchecked request with −129. If SUP-B2.4 finds the record wrong, SUP-B2.1 is corrected and
+SUP-B2.3's IR snapshots are regenerated.
 
-### B8.4: the BASE check
+### SUP-B2.4: the BASE check
 
 A hand-written M7 firmware, loaded through the FRDM's TCM layout under
 `mx95frdmrpmsg`, builds the agent from the record's values: `MuDoorbell` on `MU5_MUA`,
@@ -281,6 +281,6 @@ compared the 16-byte name fields whole, including the bytes after the NUL, which
 System Manager leaves as residue. Both were bugs in the check firmware. The record and
 the agent needed no change.
 
-This brings BASE forward from step 11's "first SCMI hardware run". BASE needs no clock
-or pin rights; step 11 keeps the check that the configuration grants the M7 its clocks.
+This brings BASE forward from SUP-C3's "first SCMI hardware run". BASE needs no clock
+or pin rights; SUP-C3.6 keeps the check that the configuration grants the M7 its clocks.
 i.MX 952 has no board, so its record is checked by the provenance test only.

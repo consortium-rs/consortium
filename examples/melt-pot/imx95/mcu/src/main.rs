@@ -135,10 +135,10 @@ mod irq_check;
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
     hil::launched();
-    // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
+    // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.LPUART3).await;
-    // P2.7 IRQSTEER check, in the same build. After the DMA check, so a
+    // SUP-A3 IRQSTEER check, in the same build. After the DMA check, so a
     // System Manager that denies the M7 IRQSTEER still leaves its result.
     #[cfg(dma_check)]
     irq_check::run().await;

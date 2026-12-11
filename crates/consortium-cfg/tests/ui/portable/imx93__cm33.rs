@@ -138,6 +138,11 @@ mod __consortium_vectors {
 }
 #[cfg(target_arch = "arm")]
 const _: () = ::core::assert!(
+    ::consortium_hal_imx9::Interrupt::I3C2 as u16 == 61u16,
+    "I3C2 is interrupt 61 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+);
+#[cfg(target_arch = "arm")]
+const _: () = ::core::assert!(
     ::consortium_hal_imx9::Interrupt::LPI2C1 as u16 == 13u16,
     "LPI2C1 is interrupt 13 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
 );
@@ -145,7 +150,9 @@ const _: () = ::core::assert!(
 ::consortium_hal_imx9::bind_interrupts!(
     #[doc = r" Interrupt bindings for this endpoint's manifest-owned"] #[doc =
     r" peripherals. Pass `Irqs` to each driver's async constructor."] pub struct Irqs {
-    LPI2C1 => ::consortium_hal_imx9::i2c::InterruptHandler <
+    I3C2 => ::consortium_hal_imx9::i3c::InterruptHandler <
+    ::consortium_hal_imx9::peripherals::I3C2 >; LPI2C1 =>
+    ::consortium_hal_imx9::i2c::InterruptHandler <
     ::consortium_hal_imx9::peripherals::LPI2C1 >; }
 );
 /// Runtime bring-up policy. Enabled manifest steps default on.
@@ -264,6 +271,14 @@ fn init(config: Config) -> (Peripherals, Channels) {
         // priority-based critical section depends on it.
         unsafe {
             ::consortium_hal_imx9::hal::nvic::set_priority(
+                ::consortium_hal_imx9::Interrupt::I3C2,
+                0x80u8,
+            )
+        };
+        // SAFETY: no driver has enabled the line yet, so no
+        // priority-based critical section depends on it.
+        unsafe {
+            ::consortium_hal_imx9::hal::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::LPI2C1,
                 0x80u8,
             )
@@ -280,7 +295,74 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     __consortium_install_channels(__p.MU1_MUB, __p.MU2_MUB);
     let channels = Channels::take();
-    let peripherals = Peripherals { LPI2C1: __p.LPI2C1 };
+    ::consortium_hal_imx9::assign_pins!(
+        & __p.I3C2, { SCL : __p.ENET1_MDC => [], SDA : __p.ENET1_MDIO => [], }
+    )
+        .unwrap_or_else(|error| error.panic_for("peripheral.i3c2"));
+    ::consortium_hal_imx9::assign_pins!(
+        & __p.LPI2C1, { SCL : __p.I2C1_SCL =>
+        [::consortium_hal_imx9::pinctrl::PinConfig::OpenDrain,
+        ::consortium_hal_imx9::pinctrl::speed(::consortium_hal_imx9::pinctrl::Speed::Medium)
+        [0],
+        ::consortium_hal_imx9::pinctrl::speed(::consortium_hal_imx9::pinctrl::Speed::Medium)
+        [1], ::consortium_hal_imx9::pinctrl::PinConfig::InputSchmitt(true),
+        ::consortium_hal_imx9::pinctrl::PinConfig::DriveStrength(5u32)], SDA : __p
+        .I2C1_SDA => [], }
+    )
+        .unwrap_or_else(|error| error.panic_for("peripheral.lpi2c1"));
+    let peripherals = Peripherals {
+        I3C2: {
+            // SAFETY: This instance has its validated settings and declared pad routes.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::Assigned::new(
+                    __p.I3C2,
+                    ::consortium_hal_imx9::i3c::HwConfig {
+                        clock_hz: 24000000u32,
+                        push_pull_hz: 4000000u32,
+                        i2c_hz: 400000u32,
+                    },
+                )
+            };
+            assigned
+        },
+        I3C2_SENSOR: ::consortium_hal_imx9::i3c::Device::from_manifest(::consortium_hal_imx9::i3c::DeviceHwConfig {
+            static_address: ::core::option::Option::None,
+            pid: ::core::option::Option::Some(305419896u64),
+            assigned_address: ::core::option::Option::Some(48u8),
+        }),
+        LPI2C1: {
+            // SAFETY: This instance has its validated settings and declared pad routes.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::Assigned::new(
+                    __p.LPI2C1,
+                    ::consortium_hal_imx9::i2c::HwConfig {
+                        clock_hz: 24000000u32,
+                        frequency: 100000u32,
+                    },
+                )
+            };
+            assigned
+        },
+        STATUS_HEARTBEAT: {
+            let pin = {
+                // SAFETY: The manifest assigns this pad, its GPIO access and its electrical settings.
+                let assigned = unsafe {
+                    ::consortium_hal_imx9::gpio::assign::<
+                        ::consortium_hal_imx9::gpio::OutputMode,
+                        _,
+                    >(
+                        __p.GPIO_IO00,
+                        ::consortium_hal_imx9::gpio::Polarity::ActiveHigh,
+                        ::consortium_hal_imx9::gpio::Initial::Inactive,
+                        const { &[] },
+                    )
+                };
+                assigned.unwrap_or_else(|error| error.panic_for("gpio.GPIO_IO00"))
+            };
+            ::consortium_hal_imx9::gpio::prepare_output(&pin);
+            pin
+        },
+    };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
 }
@@ -299,19 +381,23 @@ for ConsortiumError {
         Self::Connect(e)
     }
 }
-/// Peripheral singletons this endpoint is allowed to construct.
-///
-/// This type deliberately has no `Drop` implementation so fields may
-/// be moved into drivers independently.
+/// Hardware assigned to this endpoint.
 #[cfg(target_arch = "arm")]
 #[allow(non_snake_case)]
 pub struct Peripherals {
-    pub LPI2C1: ::consortium_hal_imx9::Peri<
+    pub I3C2: ::consortium_hal_imx9::Assigned<
+        'static,
+        ::consortium_hal_imx9::peripherals::I3C2,
+    >,
+    pub I3C2_SENSOR: ::consortium_hal_imx9::i3c::Device,
+    pub LPI2C1: ::consortium_hal_imx9::Assigned<
         'static,
         ::consortium_hal_imx9::peripherals::LPI2C1,
     >,
+    pub STATUS_HEARTBEAT: ::consortium_hal_imx9::gpio::Assigned<
+        'static,
+        ::consortium_hal_imx9::gpio::OutputMode,
+    >,
 }
-pub const LPI2C1_CLOCK_HZ: u32 = 24000000u32;
-pub const LPI2C1_FREQUENCY: u32 = 100000u32;
 
 fn main() {}

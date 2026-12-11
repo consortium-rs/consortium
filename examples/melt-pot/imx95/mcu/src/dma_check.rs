@@ -21,11 +21,11 @@
 //! bytes received through LPUART3's internal loopback.
 //!
 //! The loopback also enables the channel's completion line from the generated
-//! `LINES.ch` (P2.7) and counts entries into its vector, `DMA5_2_2_3`.
+//! `LINES.ch` (SUP-A3) and counts entries into its vector, `DMA5_2_2_3`.
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use consortium_hal_imx9::Peri;
+use consortium_hal_imx9::Assigned;
 use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaRequest};
 use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
@@ -61,7 +61,7 @@ bind_interrupts!(struct DmaIrqs {
 });
 
 /// Run after the debug ring is available and before the IPC bring-up.
-pub async fn run(_uart: Peri<'static, LPUART3>) {
+pub async fn run(_uart: Assigned<'static, LPUART3>) {
     // SAFETY: the manifest gives this check LPUART3, and the SM grants the
     // M7 both LPUART3 and EDMA2 channel 2 with access to its management page.
     let (uart, dma) = unsafe {

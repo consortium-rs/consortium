@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! The B8.4 BASE check (`docs/book/src/maintenance/dev/pmi/imx95-binding.md`).
+//! The SUP-B2.4 BASE check (`docs/book/src/maintenance/dev/pmi/sup-b2-imx95-binding.md`).
 //!
 //! The agent is built from the `platform.scmi` record in
 //! `crates/consortium-data/database/memory/mimx95.yaml`: MU5 window A

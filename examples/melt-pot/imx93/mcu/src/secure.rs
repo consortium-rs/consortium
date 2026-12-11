@@ -17,7 +17,7 @@
 //! i.MX 93 CM33 secure stage: a fixed assembly routine (`secure.s`) and the op
 //! table it applies before handing over to this firmware in non-secure state.
 //!
-//! Prototype for roadmap P6.3. The table is hand-written for the bring-up
+//! Prototype for roadmap SUP-C2. The table is hand-written for the bring-up
 //! manifest (no `[peripheral.*]`, MU1 doorbell, LPIT1 time driver, IPC and
 //! debug ring in OCRAM); `consortium-cfg` is meant to generate it later.
 //!
@@ -40,7 +40,7 @@ core::arch::global_asm!(include_str!("secure.s"), options(raw));
 /// One read-modify-write: `*address = (*address & !clear_mask) | set_bits`.
 type Op = [u32; 3];
 
-/// Extra grants for the P2.5 DMA check (`Consortium.dma.toml`, see `build.rs`).
+/// Extra grants for the SUP-A1 DMA check (`Consortium.dma.toml`, see `build.rs`).
 const DMA_CHECK_OPS: usize = if cfg!(dma_check) { 4 } else { 0 };
 
 /// Ordered register writes the secure stage applies; ends at address 0.
@@ -76,7 +76,7 @@ static S_OPS: [Op; 27 + DMA_CHECK_OPS] = [
     [0x5428_044C, 0x0000_0088, 0x0000_0088],
     #[cfg(dma_check)] // block 49, TPM1
     [0x5428_0458, 0x0000_0080, 0x0000_0080],
-    #[cfg(dma_check)] // block 53, LPI2C2 (0x4435_0000), for the P2.6 I2C check
+    #[cfg(dma_check)] // block 53, LPI2C2 (0x4435_0000), for the SUP-A4 I2C check
     [0x5428_0458, 0x0080_0000, 0x0080_0000],
     // OCRAM (TRDC_N MBC3, word 0 of both mem0 and mem1, blocks 0-7 of 16 KiB:
     // the IPC window and the debug ring; the CM33's accesses are checked in mem1)

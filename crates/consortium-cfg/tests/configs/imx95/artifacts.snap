@@ -623,7 +623,21 @@ fn _generated() {
         }
         __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
         let channels = Channels::take();
-        let peripherals = Peripherals { LPI2C1: __p.LPI2C1 };
+        let peripherals = Peripherals {
+            LPI2C1: {
+                // SAFETY: This instance has its validated settings and declared pad routes.
+                let assigned = unsafe {
+                    ::consortium_hal_imx9::Assigned::new(
+                        __p.LPI2C1,
+                        ::consortium_hal_imx9::i2c::HwConfig {
+                            clock_hz: 24000000u32,
+                            frequency: 100000u32,
+                        },
+                    )
+                };
+                assigned
+            },
+        };
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: resources ready"
         );
@@ -644,19 +658,14 @@ fn _generated() {
             Self::Connect(e)
         }
     }
-    /// Peripheral singletons this endpoint is allowed to construct.
-    ///
-    /// This type deliberately has no `Drop` implementation so fields may
-    /// be moved into drivers independently.
+    /// Hardware assigned to this endpoint.
     #[cfg(target_arch = "arm")]
     #[allow(non_snake_case)]
     pub struct Peripherals {
-        pub LPI2C1: ::consortium_hal_imx9::Peri<
+        pub LPI2C1: ::consortium_hal_imx9::Assigned<
             'static,
             ::consortium_hal_imx9::peripherals::LPI2C1,
         >,
     }
-    pub const LPI2C1_CLOCK_HZ: u32 = 24000000u32;
-    pub const LPI2C1_FREQUENCY: u32 = 100000u32;
 }
 ```

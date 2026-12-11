@@ -11,27 +11,6 @@
 //! singleton: each `Instance` carries its gate as `const LPCG`, looked up here by
 //! singleton name, and the constructor calls [`ungate`] before any MMIO.
 
-/// `CCM_CTRL` base in the CM33's non-secure view (`mimx93_cm33.json`).
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const CCM_BASE: usize = 0x4445_0000;
-
-// LPCG register offsets within one gate, from Linux's `clk-gate-93.c`.
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const DIRECT_OFFSET: usize = 0x00;
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const LPM_CUR_OFFSET: usize = 0x1c;
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const AUTHEN_OFFSET: usize = 0x30;
-/// `AUTHEN.CPULPM_EN`: the gate follows `LPM_CUR` rather than `DIRECT`.
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const AUTHEN_CPULPM_EN: u32 = 1 << 2;
-/// `LPM_CUR` setting that keeps the clock on in every CPU mode.
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const LPM_SETTING_ON: u32 = 0x4;
-/// `DIRECT.ON`.
-#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-const DIRECT_ON: u32 = 1 << 0;
-
 /// The CCM-relative offset of the LPCG gating peripheral singleton `name`, or
 /// `None` when this core need not (or cannot) open one.
 ///
@@ -70,38 +49,115 @@ pub const fn lpcg(name: &str) -> Option<u32> {
 /// `DIRECT.ON`. If this core's domain is not on the gate's `AUTHEN` whitelist
 /// the write is ignored, and the peripheral's first access still faults.
 pub fn ungate(offset: Option<u32>) {
-    #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
+    #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
     if let Some(offset) = offset {
-        let gate = CCM_BASE + offset as usize;
-        // Every access below targets an LPCG register block inside `CCM_CTRL`,
-        // an always-clocked block the CM33 can reach; the offsets come from the
-        // vendor gate table above. Opening an already-open gate is idempotent,
-        // and only the consumer of the gated peripheral's singleton calls this.
-        //
-        // SAFETY: `AUTHEN` of the gate described above.
-        let authen = unsafe { ((gate + AUTHEN_OFFSET) as *const u32).read_volatile() };
-        if authen & AUTHEN_CPULPM_EN != 0 {
-            // SAFETY: `LPM_CUR` of the gate described above.
-            unsafe { ((gate + LPM_CUR_OFFSET) as *mut u32).write_volatile(LPM_SETTING_ON) };
-        } else {
-            let direct = (gate + DIRECT_OFFSET) as *mut u32;
-            // SAFETY: `DIRECT` of the gate described above.
-            let value = unsafe { direct.read_volatile() };
-            // SAFETY: as above; sets only `DIRECT.ON`, preserving the rest.
-            unsafe { direct.write_volatile(value | DIRECT_ON) };
+        open_gate(offset);
+    }
+    #[cfg(not(all(feature = "mimx93", target_arch = "arm", target_os = "none")))]
+    let _ = offset;
+}
+
+#[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
+pub(crate) use gate::{GateState, open_gate};
+
+#[cfg(all(
+    feature = "mimx93",
+    any(test, all(target_arch = "arm", target_os = "none"))
+))]
+mod gate {
+    /// `CCM_CTRL` base in the CM33's non-secure view (`mimx93_cm33.json`).
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    const CCM_BASE: usize = 0x4445_0000;
+
+    // LPCG register offsets within one gate, from Linux's `clk-gate-93.c`.
+    const DIRECT_OFFSET: usize = 0x00;
+    const LPM_CUR_OFFSET: usize = 0x1c;
+    const AUTHEN_OFFSET: usize = 0x30;
+    /// `AUTHEN.CPULPM_EN`: the gate follows `LPM_CUR` rather than `DIRECT`.
+    const AUTHEN_CPULPM_EN: u32 = 1 << 2;
+    /// `LPM_CUR` setting that keeps the clock on in every CPU mode.
+    const LPM_SETTING_ON: u32 = 0x4;
+    const LPM_SETTING_MASK: u32 = 0x7;
+    /// `DIRECT.ON`.
+    const DIRECT_ON: u32 = 1 << 0;
+
+    /// The register and value found before enabling an LPCG.
+    pub(crate) struct GateState {
+        register: usize,
+        previous: u32,
+        mask: u32,
+    }
+
+    impl GateState {
+        pub(crate) fn restore(self) {
+            // SAFETY: The claim has just released its last reference to this LPCG.
+            unsafe {
+                let register = self.register as *mut u32;
+                let current = register.read_volatile();
+                register.write_volatile((current & !self.mask) | self.previous);
+            }
+            sync_gate();
         }
-        // The peripheral access that follows must not overtake the gate write:
-        // the two target different Device regions, which Armv8-M does not order.
+    }
+
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    pub(crate) fn open_gate(offset: u32) -> GateState {
+        // SAFETY: Callers supply LPCG offsets from the chip's generated clock table.
+        unsafe { open_at(CCM_BASE + offset as usize) }
+    }
+
+    unsafe fn open_at(gate: usize) -> GateState {
+        // SAFETY: The caller supplied an LPCG base inside the always-clocked CCM.
+        let authen = unsafe { ((gate + AUTHEN_OFFSET) as *const u32).read_volatile() };
+        let (offset, mask, on) = if authen & AUTHEN_CPULPM_EN != 0 {
+            (LPM_CUR_OFFSET, LPM_SETTING_MASK, LPM_SETTING_ON)
+        } else {
+            (DIRECT_OFFSET, DIRECT_ON, DIRECT_ON)
+        };
+        let register = (gate + offset) as *mut u32;
+        // SAFETY: Both offsets are registers of the supplied LPCG.
+        let previous = unsafe { register.read_volatile() };
+        // SAFETY: As above. Preserve fields outside the gate control.
+        unsafe { register.write_volatile((previous & !mask) | on) };
+        sync_gate();
+        GateState {
+            register: register as usize,
+            previous: previous & mask,
+            mask,
+        }
+    }
+
+    fn sync_gate() {
+        // The subsequent peripheral access must not overtake a CCM write.
         core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
-        // SAFETY: `dsb sy` only waits for outstanding memory accesses; it reads
-        // and writes no registers or memory of its own.
+        // SAFETY: DSB only waits for outstanding memory accesses.
         #[cfg(target_arch = "arm")]
         unsafe {
             core::arch::asm!("dsb sy", options(nostack, preserves_flags));
         }
     }
-    #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
-    let _ = offset;
+
+    #[test]
+    fn releasing_a_gate_restores_direct_and_low_power_settings() {
+        let mut registers = [0u32; AUTHEN_OFFSET / 4 + 1];
+        registers[DIRECT_OFFSET / 4] = 0x10;
+        registers[LPM_CUR_OFFSET / 4] = 0x2;
+        let base = registers.as_mut_ptr() as usize;
+
+        // SAFETY: The array spans a complete fake LPCG register block.
+        let direct = unsafe { open_at(base) };
+        assert_eq!(registers[DIRECT_OFFSET / 4], 0x11);
+        registers[DIRECT_OFFSET / 4] |= 0x4;
+        direct.restore();
+        assert_eq!(registers[DIRECT_OFFSET / 4], 0x14);
+
+        registers[AUTHEN_OFFSET / 4] = AUTHEN_CPULPM_EN;
+        // SAFETY: The array still backs the fake LPCG.
+        let low_power = unsafe { open_at(base) };
+        assert_eq!(registers[LPM_CUR_OFFSET / 4], LPM_SETTING_ON);
+        low_power.restore();
+        assert_eq!(registers[LPM_CUR_OFFSET / 4], 0x2);
+    }
 }
 
 /// Length of the gate key in singleton `name`: all of it, less a trailing
@@ -143,7 +199,7 @@ const fn prefix_eq(entry: &[u8], name: &[u8], len: usize) -> bool {
 
 #[cfg(all(test, feature = "mimx93", not(feature = "mimx95")))]
 mod tests {
-    use super::lpcg;
+    use super::*;
 
     #[test]
     fn bring_up_gates_match_the_vendor_table() {

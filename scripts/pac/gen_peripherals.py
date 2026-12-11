@@ -128,7 +128,7 @@ class Steer:
     the same counter as its NVIC lines, and the IRQSTEER peripheral's own dump
     lines are its outputs. Source `n` is input `n - base`. `base` is not
     `first`: on the FRDM-i.MX95 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247)
-    assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (P2.7,
+    assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (SUP-A3,
     December 3, 2026). Each output serves 64 inputs: Linux's
     `irq-imx-irqsteer.c` sizes one output per 64 interrupts for the same IP.
     """
@@ -277,7 +277,7 @@ STM32MP2_BINDINGS = (
     # STM32MP2 dumps list every HPDMA/LPDMA channel as its own peripheral at
     # its own page, so no synthesis is needed and each has its own line.
     Binding("crate::dma::impl_dma_channel", ("dma_channel",), lines={None: "ch"}),
-    # GPIO edges reach the core through EXTI, not the port (P3.2).
+    # GPIO edges reach the core through EXTI, not the port (SUP-D1).
     Binding("crate::gpio::impl_gpio", ("gpio",)),
     Binding("crate::i2c::impl_i2c", ("i2c",)),
     Binding("crate::i3c::impl_i3c", ("i3c",)),
@@ -722,6 +722,29 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
             clock_arg = f", {clock}" if clock is not None else ""
             out.append(f"    impl_gate!({instance}, {gate}{clock_arg});")
     out.extend(["}", ""])
+    out.extend(
+        [
+            "pub(crate) fn gpio_gate(base: usize) -> Option<crate::rcc::Gate> {",
+            "    match base {",
+        ]
+    )
+    cm0_banks = set()
+    if target.chip == "stm32mp25_cm33":
+        cm0 = json.loads((CHIP_DIR / "stm32mp25_cm0p.json").read_text())
+        cm0_banks = {
+            p["name"]
+            for p in cm0["peripherals"]
+            if p["block"].split("/")[0] == "gpio" and "clock" not in p
+        }
+    for p in records:
+        if p["block"].split("/")[0] != "gpio":
+            continue
+        name, base = p["name"], hex_literal(p["base_address"])
+        guard = ""
+        if name in cm0_banks:
+            guard = " if !crate::claim::is_cortex_m0_plus()"
+        out.append(f"        {base}{guard} => Some(peripherals::{name}::RCC),")
+    out.extend(["        _ => None,", "    }", "}", ""])
     return out
 
 
@@ -831,6 +854,13 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                 continue
 
             arguments = [name, base]
+            if kind == "rgpio":
+                clock = (
+                    f"Some(<crate::peripherals::{name} as crate::claim::Claimable>::CLOCK_KEY)"
+                    if peripheral.get("clock", {}).get("kind") == "lpcg"
+                    else "None"
+                )
+                arguments.append(clock)
             if binding.variant_default:
                 arguments.append(binding.variants.get(name, binding.variant_default))
             arguments.append(line_list(fields))
@@ -868,6 +898,15 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.extend(f'    ("{n}", {o:#06x}),' for n, o in gates)
         out.append("];")
         out.append("")
+        offsets = dict(gates)
+        out.append("crate::claim::lpcg_keys! {")
+        for instance in singleton_names(peripherals, target):
+            source = (
+                instance if instance in offsets else re.sub(r"_CH\d+$", "", instance)
+            )
+            if source in offsets:
+                out.append(f"    {instance} => {offsets[source]:#06x},")
+        out.extend(["}", ""])
 
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}

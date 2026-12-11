@@ -28,6 +28,7 @@ export const site: Site = {
     { label: 'Transports', href: '#transports' },
     { label: 'Crates', href: '#crates' },
     { label: 'Targets', href: '#targets' },
+    { label: 'Roadmap', href: `${docs}/maintenance/dev/roadmap.html` },
     { label: 'Docs', href: docs },
   ],
 
@@ -69,9 +70,9 @@ export const site: Site = {
       ecosystem: {
         tag: 'Ecosystem',
         title: 'Integration Layers',
-        sub: 'ONNX & ROS & Zenoh',
+        sub: 'Zenoh bridge, C interop, ONNX Runtime',
         accent: 'neutral',
-        badge: 'in development',
+        badge: 'planned',
       },
       controller: {
         tag: 'Controller',
@@ -82,7 +83,7 @@ export const site: Site = {
       wired: {
         tag: 'Wired',
         title: 'Remote Controller',
-        sub: 'External components like ESC',
+        sub: 'Other chips, e.g. a motor controller',
         accent: 'neutral',
       },
     },
@@ -92,7 +93,7 @@ export const site: Site = {
       wired: 'FDCAN / UART',
     },
     footnote:
-      'Badged parts are not production-ready: TEE code is generated to compile against Teaclave but is not yet formally tested, the HMI is untested, and the integration layers are in development.',
+      'Badged parts are not production-ready: TEE code compiles against Teaclave but has not passed a board run, the HMI has not been graded on a display, and the integration layers are planned.',
   },
 
   manifest: {
@@ -140,7 +141,7 @@ export const site: Site = {
         crate: 'consortium-ipc-transport-uart',
         signal: 'byte arrival',
         desc: '`COBS(chan | payload | CRC32)` framing. Tokio serial on Linux, an IRQ-buffered `BufferedUart` on firmware.',
-        status: 'Crate API',
+        status: 'Crate API · not yet hardware-tested',
         accent: 'accent2',
       },
       {
@@ -148,7 +149,7 @@ export const site: Site = {
         crate: 'consortium-ipc-transport-fdcan',
         signal: 'frame arrival',
         desc: 'One header byte segments messages across classic or FD frames. Each direction binds its own CAN identifier.',
-        status: 'Crate API',
+        status: 'Crate API · not yet hardware-tested',
         accent: 'accent2',
       },
     ],
@@ -170,13 +171,19 @@ export const site: Site = {
       {
         category: 'Core IPC',
         name: 'consortium-ipc',
-        desc: 'Typed `Channel` and `Transceiver`, transport and doorbell traits, and `IpcSafe`.',
+        desc: 'Typed `Channel` and `Transceiver` over any transport, and `IpcSafe`.',
         accent: 'accent',
+      },
+      {
+        category: 'Core',
+        name: 'consortium-core',
+        desc: 'Shared-memory regions, IPCC/MU/HSEM/GPIO doorbells, and the transport traits every subsystem shares.',
+        accent: 'accent2',
       },
       {
         category: 'Transport',
         name: 'consortium-ipc-transport-memory',
-        desc: 'Descriptor/slot shared memory with IPCC, MU and HSEM doorbells.',
+        desc: 'Descriptor/slot shared memory, with optional acknowledged sends.',
         accent: 'accent2',
       },
       {
@@ -206,8 +213,14 @@ export const site: Site = {
       {
         category: 'HAL / PAC',
         name: 'consortium-hal',
-        desc: 'Singleton-owned drivers and generated PACs for i.MX 9 and STM32MP2.',
+        desc: 'Singleton-owned drivers with typed interrupts, DMA and pins, over generated PACs for i.MX 9 and STM32MP2.',
         accent: 'accent',
+      },
+      {
+        category: 'Platform',
+        name: 'consortium-pmi-scmi',
+        desc: 'An SCMI agent for clocks, pins, power and resets owned by a system manager.',
+        accent: 'accent2',
       },
       {
         category: 'Build',
@@ -247,7 +260,7 @@ export const site: Site = {
   targets: {
     id: 'targets',
     title: 'Supported chips & targets',
-    lede: 'STM32MP25, i.MX 93 and i.MX 95 are officially supported and tested in hardware. STM32MP23 and STM32MP21 reuse the STM32MP25 support and i.MX 952 reuses the i.MX 95 support without formal verification, and i.MX 937, i.MX 93W and i.MX 94 are planned.',
+    lede: 'STM32MP25, i.MX 93 and i.MX 95 pass hardware-in-the-loop runs of IPC, debug logging and bring-up. A chip is called officially supported once TEE, wired transports and an HMI on a display also pass on its board. STM32MP23 and STM32MP21 reuse the STM32MP25 support and i.MX 952 reuses the i.MX 95 support, tested on the host only; i.MX 937, i.MX 93W and i.MX 94 come after ST and NXP support is complete.',
     chips: [
       {
         name: 'STM32MP25',
@@ -255,7 +268,7 @@ export const site: Site = {
         controller: 'Cortex-M33',
         doorbells: 'IPCC',
         support: 'official',
-        supportLabel: 'Verified',
+        supportLabel: 'Hardware-tested',
         firstHil: '2026-07-23',
         note: 'Advanced industrial HMI, AI and multimedia.',
       },
@@ -265,7 +278,7 @@ export const site: Site = {
         controller: 'Cortex-M33',
         doorbells: 'MU',
         support: 'official',
-        supportLabel: 'Verified',
+        supportLabel: 'Hardware-tested',
         firstHil: '2026-10-31',
         note: 'Low-power intelligent edge devices.',
       },
@@ -275,7 +288,7 @@ export const site: Site = {
         controller: 'Cortex-M7',
         doorbells: 'MU',
         support: 'official',
-        supportLabel: 'Verified',
+        supportLabel: 'Hardware-tested',
         firstHil: '2026-11-07',
         note: 'High-performance edge AI and multi-camera vision.',
       },
@@ -284,8 +297,8 @@ export const site: Site = {
         cores: 'A35 + M33',
         controller: 'Cortex-M33',
         doorbells: 'IPCC',
-        support: 'official',
-        supportLabel: 'Derived from MP25',
+        support: 'derived',
+        supportLabel: 'Derived from MP25 · board run planned',
         note: 'Mid-range HMI and lightweight edge AI.',
       },
       {
@@ -293,8 +306,8 @@ export const site: Site = {
         cores: 'A35 + M33',
         controller: 'Cortex-M33',
         doorbells: 'IPCC',
-        support: 'in-progress',
-        supportLabel: 'In progress',
+        support: 'derived',
+        supportLabel: 'Derived from MP25 · board run postponed',
         note: 'Cost-sensitive industrial control and gateways.',
       },
       {
@@ -302,8 +315,8 @@ export const site: Site = {
         cores: 'A55 + M7 + M33 · NPU/GPU/VPU',
         controller: 'Cortex-M7',
         doorbells: 'MU',
-        support: 'official',
-        supportLabel: 'Derived from i.MX 95',
+        support: 'derived',
+        supportLabel: 'Derived from i.MX 95 · awaiting a board',
         note: 'Graphics, video, vision and machine learning at the edge.',
       },
       {
@@ -372,6 +385,8 @@ export const site: Site = {
     copyright: '© 2026 Consortium project · Apache-2.0',
     links: [
       { label: 'Docs', href: docs },
+      { label: 'Roadmap', href: `${docs}/maintenance/dev/roadmap.html` },
+      { label: 'Changelog', href: `${docs}/maintenance/changelog.html` },
       { label: 'GitHub', href: github },
       { label: 'Crates.io', href: 'https://crates.io/crates/consortium-ipc' },
     ],

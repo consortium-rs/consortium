@@ -9,11 +9,11 @@ error[E0277]: `Peri<'_, consortium_hal_imx9::peripherals::LPI2C1>` is not an `As
   = help: the trait `IntoAssigned` is not implemented for `Peri<'_, consortium_hal_imx9::peripherals::LPI2C1>`
   = note: a bare `Peri` carries no hardware configuration and no proof that the platform was set up for it
   = note: use the field of the generated `Peripherals`; for bring-up without a manifest, call the driver's `unsafe` `*_raw` constructor (`new_raw`, `new_blocking_raw`, ...) with an explicit `HwConfig`
-help: the trait `IntoAssigned` is implemented for `Assigned<'d, T, H>`
+help: the trait `IntoAssigned` is implemented for `Assigned<'d, T, H, C>`
  --> $WORKSPACE/crates/consortium-hal/src/assigned.rs
   |
-  | impl<'d, T: PeripheralType, H> IntoAssigned for Assigned<'d, T, H> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | impl<'d, T: PeripheralType, H, C> IntoAssigned for Assigned<'d, T, H, C> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `consortium_hal_imx9::i2c::I2c::<'d, Blocking>::new_blocking`
  --> src/i2c.rs
   |

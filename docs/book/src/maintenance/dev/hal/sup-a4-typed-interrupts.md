@@ -1,7 +1,7 @@
-# P2.6 Typed Interrupts with P3.1 `Peri<'d, T>`: Implementation Plan
+# SUP-A4 Typed Interrupts with `Peri<'d, T>`: Implementation Plan
 
-_Written 2026-12-03, before implementation. Stage A, step 4 of the
-[implementation order](implementation-order.md#stage-a-typed-hal-about-56-weeks)._
+_Written 2026-12-03, before implementation. Item SUP-A4 of the
+[roadmap](../roadmap.md#sup-a-typed-hal)._
 
 The two items land as one pass because both change every driver constructor in both chip
 HALs. When this pass is done:
@@ -30,7 +30,7 @@ These facts were checked against the tree at `3f940d6`.
   time drivers, `irqsteer::enable` and STM32MP2 LPTIM (`lptim.rs:547`) enable a line
   themselves. For I2C, `consortium-cfg` generates the vector and the NVIC enable
   (`components/peripheral.rs`). For every other driver the application has to do both.
-- **Lines are already data.** Since P2.7, each `Instance` carries
+- **Lines are already data.** Since SUP-A3, each `Instance` carries
   `const LINES: Lines`, with one `Option<Line>` per signal. A `Line` is `Nvic(n)` or
   `Steered { input, output, line }`. The new binding is built on this.
 - **Driver shapes are inconsistent.** Some drivers are generic over the instance
@@ -71,14 +71,14 @@ maintainer that day.
    handler. Code that has to call a handler by hand can call
    `<InterruptHandler<T> as Handler<_>>::on_interrupt()`, which is `unsafe`, as it is in
    Embassy. The GPIO `on_interrupt::<T>(pending_mask)` stays as it is, because GPIO has
-   no async path until P3.2.
+   no async path until SUP-D1.
 4. **Steered sources bind to their output's typelevel interrupt.** A steered instance's
    `type Interrupt` is the IRQSTEER output that carries it (`IRQSTEER_3` on the i.MX 95
    CM7). The user binds `IRQSTEER_3 => spi::InterruptHandler<LPSPI9>`, and the generated
    vector calls every handler bound to it. The constructor enables the source through
    `irqsteer::enable(Steered)`, which unmasks the input and enables the output and its
    NVIC line. Status-word dispatch, which calls only the asserted inputs' handlers, is an
-   optimisation left to P2.8. This works today because every `State::on_interrupt` acts
+   optimisation left to SUP-A5. This works today because every `State::on_interrupt` acts
    only on flags that are both enabled and asserted. Step 3 audits that property per
    driver.
 5. **Priority is not the constructor's job.** As in Embassy, constructors unpend and
@@ -99,7 +99,7 @@ maintainer that day.
 
 ### `consortium-hal`
 
-_Implemented (steps 1 and 2, 2026-12-04)._ The fork keeps the traits in
+_Done (2026-12-04)._ The fork keeps the traits in
 `consortium-hal` once and has each chip HAL declare only its line types, rather than
 having one macro generate a whole `interrupt` module per HAL:
 
@@ -141,7 +141,7 @@ was already in the graph through the PAC. Existing `use <hal>::interrupt;` plus
 
 ### The generator (`gen_peripherals.py`)
 
-_Implemented (step 2)._
+_Done (2026-12-04)._
 
 - Each `peripherals/<chip>.rs` gets
   `pub mod typelevel { typelevel_interrupts! { crate; … } }`, listing
@@ -183,7 +183,7 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
 
 - **Lifetimes.** Every driver gets a `'d` lifetime: `I2c<'d, M>`, `Uart<'d, M>`,
   `Timer<'d, T>`, `DmaChannel<'d, D, M>`, and so on. Each driver keeps its current choice
-  of generic or erased instance, because the P2.5 DMA methods need `T` on drivers that
+  of generic or erased instance, because the SUP-A1 DMA methods need `T` on drivers that
   have DMA paths. Generic drivers retain the lifetime with `Peri<'d, T>` or
   `PhantomData<&'d mut T>`. Erased drivers store `PhantomData<&'d mut ()>` beside
   their register handles. _Changed with I2C:_
@@ -214,8 +214,8 @@ InterruptSignal<signal::irq> {}`) to keep its signatures short.
   `BufferedUart` in both HALs. Each implementation disables the block, reprograms it,
   re-enables it, and returns `ConfigError` for an unreachable rate. I2C gets a `Config`
   struct for the first time: `i2c::Config { frequency, timeout }`. `clock_hz` stays a
-  constructor argument stored in the driver until P2.3 reads clock rates live.
-- **i.MX 93 LPCG.** The `ungate` calls in constructors stay as they are. P6.3 moves
+  constructor argument stored in the driver until SUP-C0.2 reads clock rates live.
+- **i.MX 93 LPCG.** The `ungate` calls in constructors stay as they are. SUP-C2 moves
   them into the secure stage.
 
 ### Per-driver scope
@@ -233,8 +233,8 @@ driver's `on_interrupt`.
 | DMA channels (both)                | `ch`; i.MX also binds the controller's shared `error` line                       |           |             |
 | LPTIM (MP2), LPTMR (i.MX)          | `irq`                                                                            |           |             |
 | ADC (both)                         | MP2 `irq`; i.MX `eoc` for regular conversions                                    |           |             |
-| Timer and its modes (both)         | none: MP2 modes poll (P4.6), i.MX capture is DMA-backed                          | Yes       |             |
-| GPIO, watchdog (both)              | none (GPIO edges are P3.2)                                                       | Yes       |             |
+| Timer and its modes (both)         | none: MP2 modes poll (SUP-E1.6), i.MX capture is DMA-backed                      | Yes       |             |
+| GPIO, watchdog (both)              | none (GPIO edges are SUP-D1)                                                     | Yes       |             |
 
 ### GPIO, watchdog, and timer lifetimes
 
@@ -272,14 +272,14 @@ the async channel because the interrupt handler keeps track of buffer laps.
   `consortium.gen.rs`, one entry per manifest-owned I2C line. `Peripherals::nvic` stops
   enabling those lines, because the constructor now does that, and only sets their
   priority. Update the UI tests in `tests/ui/portable/` and the snapshots.
-  Generating `Irqs` for every other driver is P2.8, which becomes a matter of adding
+  Generating `Irqs` for every other driver is SUP-A5, which becomes a matter of adding
   rows to that table.
 - **`consortium-ipc-transport-uart`.** The chip re-exports and the documentation
   example use `BufferedUart::new(p.USART2, Irqs, …, RX_RING.init(…))`. The
   re-exported driver and its halves carry the peripheral borrow lifetime.
 - **`consortium-ipc-transport-fdcan-embedded`.** `CanBusTx`/`CanBusRx` become
   `CanBusTx<'d>`/`CanBusRx<'d>`, and the `split()` helpers take a `Can<'d, Async>`, which
-  only a binding can build. _Done with CAN._
+  only a binding can build. _Done (2026-12-05)._
 - **`consortium-runtime-mcu`.** Check its re-exports and its `static_buf!` docs against
   the new buffer lifetimes.
 - **melt-pot.** `dma_check.rs` (all three boards) and `irq_check.rs` (i.MX 95) replace
@@ -290,75 +290,33 @@ the async channel because the interrupt handler keeps track of buffer laps.
   - AGENTS.md: "Peripheral Singletons", the HAL paragraphs, and "Interrupts are the
     application's" in both HAL `lib.rs` files.
   - The HAL index's "common shape" section.
-  - The status of P2.6 and P3.1 in the gap roadmap and in step 4 of the
-    implementation order.
+  - The status of SUP-A4 in the gap analysis and the roadmap.
 
 ## Steps
 
 All the steps go in one PR as an ordered series of commits, like #91–#93. Each commit
 builds for the host and for the M-core targets (`just linux-full`) on its own.
 
-1. **`consortium-hal` machinery** (about 1 day; _done 2026-12-04_). This covers the
+1. **`consortium-hal` machinery** (about 1 day; _done (2026-12-04)_). This covers the
    interrupt fork,
    `bind_interrupts!`, `mode`, and host tests for the expansion. Both HALs mount
    `pub mod interrupt` and implement `enable_line`/`disable_line`. No driver changes yet.
-2. **Generator** (about 0.5 day; _done 2026-12-04_). Emit the `typelevel_interrupts!`
+2. **Generator** (about 0.5 day; _done (2026-12-04)_). Emit the `typelevel_interrupts!`
    list and the line types in `impl_*!`, regenerate all six maps, and add the `pac-test`
    cross-check. `just pac-verify` must stay clean.
 3. **Driver pass** (about 3–4 days). Work in table order, one commit per driver per HAL,
-   and start with I2C because `consortium-cfg` depends on it. _I2C done 2026-12-04, in
-   both HALs and in one commit with its step 4 share, since removing
-   `i2c::on_interrupt` breaks the generated vectors. Its spurious-call audit passed: both
-   handlers act only on flags that are enabled and asserted. `SetConfig` comes from
-   `embassy-embedded-hal` 0.6.0, whose crates.io release still depends on
-   `embassy-hal-internal` 0.4, so the lockfile carries both 0.4 and 0.5._ Each commit covers the
+   and start with I2C because `consortium-cfg` depends on it. _Done (2026-12-05); see the [changelog](hal-changelog.md#dec-4-2026)._ Each commit covers the
    lifetime, the mode split, the binding, `Drop`, and `SetConfig` where the table lists
    it. It also includes the downstream crate that uses the driver: the UART transport
    with UART, and the FDCAN glue with CAN. It also records the result of the
    spurious-call audit from decision 4. For UART, both HALs check the active mode
    before accessing registers on a shared vector. Plain RX and TX service only
    asserted, enabled sources. Buffered RX drains only on enabled RX-ready and
-   handles overrun under the same RX interrupt enable. _SPI done 2026-12-05, in both
-   HALs, as `Spi<'d, M>` (both erased; no DMA methods yet). Its spurious-call audit
-   passed: both handlers act only on flags that are enabled and asserted. A frequency
-   below the slowest divider is now `ConfigError::FrequencyOutOfRange`; it used to
-   clamp and run faster than asked. A frequency above the fastest still runs at the
-   fastest, which stays within the request. The i.MX 952 LPSPI9, steered through
-   `IRQSTEER_11`, links with its binding. I3C and CAN done 2026-12-05, in both HALs, as
-   `I3c<'d, M>` and `Can<'d, M>` (erased), with the FDCAN glue. Neither has a steered
-   instance on any chip. Their spurious-call audits passed: the I3C handlers act only on
-   enabled, asserted sources, and the CAN handlers do that and, like UART's, also return
-   unless an async driver is live, since a disabled FlexCAN or an M_CAN left in `INIT`
-   is not a register file worth reading. CAN keeps its line and half count in `State`
-   because its halves split; the last half dropped disables the controller and the line.
-   I3C's `clock_hz` moved out of `Config` into the constructor, and `set_timeout` became
-   `Config::timeout`, as for SPI. A CAN bit rate the prescaler cannot reach is now
-   `ConfigError::BitrateOutOfRange`; it used to clamp. The i.MX error and wakeup lines
-   and the MP2 `it1` line stay unbound, because no handler services them. DMA,
-   LPTIM/LPTMR and ADC done 2026-12-05; i.MX eDMA errors go to a controller-level
-   handler, and a shared error source stays enabled until its last channel drops.
-   The mode parameter then lost its default on every driver: `new` lives only on
-   `Async` and `new_blocking` only on `Blocking`. GPIO, watchdog and timers (the `'d`
-   only tier) done 2026-12-05; a dropped timer stops its counter, and MP2 `Timer::free`
-   needs an owned singleton. Step 3 is complete._
+   handles overrun under the same RX interrupt enable.
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
-   enable, and update the UI tests and snapshots. _Done with I2C in step 3._ What is left
-   is anything the other drivers add.
-5. **Examples and docs** (about 0.5 day). _Done 2026-12-05. melt-pot's `dma_check.rs`
-   on all three boards binds through `bind_interrupts!`, and the i.MX 95 `irq_check.rs`
-   binds its ten IRQSTEER output vectors the same way. AGENTS.md, both HAL `lib.rs`
-   docs, the HAL index, the implementation order and the gap roadmap describe the
-   finished state._
-6. **Hardware run** (about 1 day). See the next section. _Run 2026-12-05
-   ([log](../../log/dec-5-typed-interrupts.md)). MP25 and i.MX 93 passed: the DMA
-   vectors bound through `bind_interrupts!` ran once each, and an async I2C driver
-   built from the generated `Irqs` resolved a NACK probe through its interrupt. Its line
-   was masked before construction and after each drop, and it did the same after a
-   reborrow and `set_config` to 400 kHz. On i.MX 95 the DMA check passed, but the M7's
-   first LPI2C1 access was a BusFault: the RPMsg System Manager configuration does not
-   grant it. That check moves to stage C (step 11 of the implementation order). A
-   re-run without it passed the IRQSTEER check: all ten output vectors, bound through
-   `bind_interrupts!`, ran once for their forced inputs._
+   enable, and update the UI tests and snapshots. _Done (2026-12-04)._
+5. **Examples and docs** (about 0.5 day). _Done (2026-12-05)._
+6. **Hardware run** (about 1 day). See the next section. _Done (2026-12-05); see the [changelog](hal-changelog.md#dec-5-2026)._
 
 The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because the
 `Drop` work for reborrowing was not counted there.
@@ -400,7 +358,7 @@ The async driver is I2C on every board, with no device and unmuxed pads, so each
 must end in an error the driver only sees through its interrupt
 (`mcu/src/i2c_check.rs`, `HWCHK-I2C` lines). The instances are ones Linux's device tree
 leaves alone: I2C1 on MP25 and LPI2C2 on i.MX 93. i.MX 95's LPI2C1 was tried and is
-deferred to stage C.
+deferred to SUP-C.
 
 ## Risks
 

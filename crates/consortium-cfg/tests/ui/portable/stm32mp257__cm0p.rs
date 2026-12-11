@@ -135,10 +135,7 @@ for ConsortiumError {
         Self::Connect(e)
     }
 }
-/// Peripheral singletons this endpoint is allowed to construct.
-///
-/// This type deliberately has no `Drop` implementation so fields may
-/// be moved into drivers independently.
+/// Hardware assigned to this endpoint.
 #[cfg(target_arch = "arm")]
 #[allow(non_snake_case)]
 pub struct Peripherals {}

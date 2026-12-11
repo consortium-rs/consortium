@@ -14,7 +14,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# The B8.4 SCMI check firmware, built by `csti build --manifest
+# The SUP-B2.4 SCMI check firmware, built by `csti build --manifest
 # ../Consortium.scmi.toml`. Like `../mcu`, it `include!`s the generated
 # `src/consortium.gen.rs` and is excluded from the workspace so it builds into
 # its own `target/`.

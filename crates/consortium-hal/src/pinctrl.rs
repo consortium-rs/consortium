@@ -112,6 +112,63 @@ pub enum PadError {
     ApplierBusy,
     Denied(i32),
     TimedOut,
+    /// The GPIO bank clock could not be claimed before accessing the pad.
+    BankClock(crate::claim::ClaimError),
+}
+
+impl PadError {
+    /// Report a refusal or configuration error against the manifest entry.
+    pub fn panic_for(&self, entry: impl core::fmt::Display) -> ! {
+        match self {
+            Self::Denied(_)
+            | Self::BankClock(
+                crate::claim::ClaimError::NotGranted | crate::claim::ClaimError::Denied(_),
+            ) => panic!("{entry}: not granted"),
+            error => panic!("{entry}: {error:?}"),
+        }
+    }
+}
+
+/// A failure to route one signal in an `assign_pins!` invocation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AssignError {
+    /// The signal key written in the invocation (for example, `TX`).
+    pub signal: &'static str,
+    pub pad: PadId,
+    pub error: PadError,
+}
+
+impl AssignError {
+    /// Report the failure against the manifest peripheral entry.
+    pub fn panic_for(&self, peripheral: &str) -> ! {
+        struct SignalKey(&'static str);
+        impl core::fmt::Display for SignalKey {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                use core::fmt::Write;
+                for ch in self.0.chars() {
+                    f.write_char(ch.to_ascii_lowercase())?;
+                }
+                Ok(())
+            }
+        }
+        let signal = SignalKey(self.signal.strip_prefix('_').unwrap_or(self.signal));
+        self.error
+            .panic_for(format_args!("{peripheral}.pin.{signal}"))
+    }
+}
+
+/// Capture the consumed pad's identity before invoking a typed route.
+#[doc(hidden)]
+pub fn with_pad<P: Pad, T>(
+    signal: &'static str,
+    pad: Peri<'static, P>,
+    assign: impl FnOnce(Peri<'static, P>) -> Result<T, PadError>,
+) -> Result<T, AssignError> {
+    assign(pad).map_err(|error| AssignError {
+        signal,
+        pad: P::ID,
+        error,
+    })
 }
 
 /// A blocking pin-control backend.
@@ -142,21 +199,25 @@ pub fn assign_with<T: PeripheralType, S, P: PinFor<T, S>>(
 #[macro_export]
 macro_rules! __assign_pins {
     ($chip:ident; with $applier:expr, $owner:expr, { $($key:ident : $pad:expr $(=> [$($cfg:expr),* $(,)?])?),* $(,)? }) => {{
-        (|| -> ::core::result::Result<(), $chip::pinctrl::PadError> {
+        (|| -> ::core::result::Result<(), $crate::pinctrl::AssignError> {
             let owner = $owner;
             let applier = $applier;
-            $($chip::pinctrl::assign_with::<_, $chip::signal::$key, _>(
-                &mut *applier, owner, $pad, &[$($($cfg),*)?],
-            )?;)*
+            $($crate::pinctrl::with_pad(stringify!($key), $pad, |pad| {
+                $chip::pinctrl::assign_with::<_, $chip::signal::$key, _>(
+                    &mut *applier, owner, pad, &[$($($cfg),*)?],
+                )
+            })?;)*
             Ok(())
         })()
     }};
     ($chip:ident; $owner:expr, { $($key:ident : $pad:expr $(=> [$($cfg:expr),* $(,)?])?),* $(,)? }) => {{
-        (|| -> ::core::result::Result<(), $chip::pinctrl::PadError> {
+        (|| -> ::core::result::Result<(), $crate::pinctrl::AssignError> {
             let owner = $owner;
-            $($chip::pinctrl::assign::<_, $chip::signal::$key, _>(
-                owner, $pad, &[$($($cfg),*)?],
-            )?;)*
+            $($crate::pinctrl::with_pad(stringify!($key), $pad, |pad| {
+                $chip::pinctrl::assign::<_, $chip::signal::$key, _>(
+                    owner, pad, &[$($($cfg),*)?],
+                )
+            })?;)*
             Ok(())
         })()
     }};

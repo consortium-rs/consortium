@@ -156,3 +156,13 @@ machines. It records the resolved command without executing it.
 Deployment remains an integration decision: the generated recipe, device tree, kernel
 configuration, boot arguments, and systemd unit are inputs to the product image rather
 than an imperative board updater.
+
+## Known limits
+
+- **A-core suspend on i.MX 93.** When Linux resumes from suspend, TF-A takes back the
+  OCRAM and WAKEUPMIX grants the controller core runs with, so the CM33 firmware does not
+  survive A-core suspend. Keep suspend disabled on i.MX 93 systems that run Consortium
+  firmware.
+- **Boot firmware.** Configuration that belongs to boot firmware (OP-TEE's RIF trees on
+  STM32MP2, the System Manager configuration on i.MX 95/952) is staged in `dist/`.
+  Rebuilding and flashing that firmware is the BSP's job.

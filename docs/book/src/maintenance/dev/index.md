@@ -7,3 +7,6 @@ written before the current manifest, runtime entry macros, or build pipeline exi
 For current usage, begin with the [User Guide](../../content/guide/index.md). When a
 development note conflicts with the guide or with crate source, the current source is
 authoritative.
+
+The [Project Roadmap](roadmap.md) orders all work and records its state. The subsystem
+chapters below hold the detailed plans it links to.

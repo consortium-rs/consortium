@@ -8,9 +8,10 @@ pub trait Instance: PeripheralType {
 }
 
 /// A peripheral and the platform configuration applied to that same instance.
-pub struct Assigned<'d, T: PeripheralType, H = <T as Instance>::Hw> {
+pub struct Assigned<'d, T: PeripheralType, H = <T as Instance>::Hw, C = ()> {
     peri: Peri<'d, T>,
     hw: H,
+    _claim: C,
 }
 
 impl<'d, T: PeripheralType, H> Assigned<'d, T, H> {
@@ -23,7 +24,33 @@ impl<'d, T: PeripheralType, H> Assigned<'d, T, H> {
     /// reservations used by the driver.
     #[doc(hidden)]
     pub const unsafe fn new(peri: Peri<'d, T>, hw: H) -> Self {
-        Self { peri, hw }
+        Self {
+            peri,
+            hw,
+            _claim: (),
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn into_parts(self) -> (Peri<'d, T>, H) {
+        (self.peri, self.hw)
+    }
+}
+
+impl<'d, T: PeripheralType, H, C> Assigned<'d, T, H, C> {
+    /// Attach a resource claim to a platform assignment.
+    ///
+    /// # Safety
+    ///
+    /// The platform must satisfy the requirements of [`Assigned::new`], and
+    /// `claim` must cover the resources used by the assignment.
+    #[doc(hidden)]
+    pub const unsafe fn new_claimed(peri: Peri<'d, T>, hw: H, claim: C) -> Self {
+        Self {
+            peri,
+            hw,
+            _claim: claim,
+        }
     }
 
     /// Borrow the singleton and copy its hardware configuration.
@@ -33,13 +60,15 @@ impl<'d, T: PeripheralType, H> Assigned<'d, T, H> {
     /// block that owns the field fails with "does not live long enough". To keep a
     /// driver or a split half beyond that scope, build it from the owned field
     /// instead of a reborrow.
-    pub fn reborrow(&mut self) -> Assigned<'_, T, H>
+    pub fn reborrow(&mut self) -> Assigned<'_, T, H, C>
     where
         H: Copy,
+        C: Default,
     {
         Assigned {
             peri: self.peri.reborrow(),
             hw: self.hw,
+            _claim: C::default(),
         }
     }
 
@@ -51,11 +80,6 @@ impl<'d, T: PeripheralType, H> Assigned<'d, T, H> {
     #[doc(hidden)]
     pub fn peripheral(&self) -> &T {
         &self.peri
-    }
-
-    #[doc(hidden)]
-    pub fn into_parts(self) -> (Peri<'d, T>, H) {
-        (self.peri, self.hw)
     }
 }
 
@@ -82,9 +106,9 @@ pub trait IntoAssigned: sealed::Sealed {
     fn into_assigned(self) -> Self::Assigned;
 }
 
-impl<T: PeripheralType, H> sealed::Sealed for Assigned<'_, T, H> {}
+impl<T: PeripheralType, H, C> sealed::Sealed for Assigned<'_, T, H, C> {}
 
-impl<'d, T: PeripheralType, H> IntoAssigned for Assigned<'d, T, H> {
+impl<'d, T: PeripheralType, H, C> IntoAssigned for Assigned<'d, T, H, C> {
     type Assigned = Self;
 
     fn into_assigned(self) -> Self {

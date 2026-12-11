@@ -1,22 +1,22 @@
-# Track R: Re-runs Without a Cold Reset (Plan)
+# SUP-R: Re-runs Without a Cold Reset (Plan)
 
 **Date:** 2026-12-05
-**Status:** Plan for Track R (moved after stage C on 2026-12-07; not started) of the
-[implementation order](../hal/implementation-order.md#track-r-re-runs-without-a-cold-reset-about-15-weeks-after-stage-c).
-Decided on 2026-12-05: warm `reboot` is not supported and is not a Track R event;
+**Status:** Plan for SUP-R (moved after SUP-C on 2026-12-07; not started) of the
+[roadmap](../roadmap.md#sup-r-re-runs-without-a-cold-reset).
+Decided on 2026-12-05: warm `reboot` is not supported and is not a SUP-R event;
 firmware recovers from a restarted peer by reconnecting through `unsplit`; i.MX 95 is
-measured on the FRDM's TCM layout only, until P6.4 emits a System Manager configuration
+measured on the FRDM's TCM layout only, until SUP-C3.5 emits a System Manager configuration
 that grants Linux the M7's DDR. No open questions.
-**Scope:** the whole of Track R. The problem statement is
+**Scope:** the whole of SUP-R. The problem statement is
 [Re-runs Without a Cold Reset](rerun-state.md). This page turns its "Direction" into
 steps, adds the memory-placement work it did not cover, and says what counts as done.
 **Not in scope:** the i.MX 93 secure stage's revoke-first step (Issue 2), which lands in
-stage C with the generated stage; re-granting on resume (Issue 3), which is stage D; and
+SUP-C with the generated stage; re-granting on resume (Issue 3), which is SUP-D; and
 warm `reboot` (below).
 
 ## Goal
 
-Every HIL result so far is valid only from a power-on reset. Track R is done when, on
+Every HIL result so far is valid only from a power-on reset. SUP-R is done when, on
 each of the three boards (STM32MP257F-DK, FRDM-i.MX93, FRDM-i.MX95), the melt-pot
 bring-up passes **five times in a row** for each of these events, with no power cycle
 in between:
@@ -71,19 +71,19 @@ What this changes:
    event.
 2. **A peer can outlive the other side's run.** On an application restart the
    controller core keeps running, already past `Connect`, with its IPC window and debug
-   ring intact. Nothing in today's protocol notices; [R2](#r2-noticing-a-restarted-peer)
+   ring intact. Nothing in today's protocol notices; [SUP-R2](#sup-r2-noticing-a-restarted-peer)
    does. (The other way to get there, Linux attaching to a controller core that kept
    running across a warm reboot, is out of scope with warm `reboot` itself.)
 3. **A cached window can hide a stale peer.** The CM7 invalidates the window before
-   each handshake read (`region.invalidate()`), which is right; R1's new fields need the
+   each handshake read (`region.invalidate()`), which is right; SUP-R1's new fields need the
    same treatment, and must not share a cache line with a field the other side writes
-   while this side is writing (see [R1](#r1-a-session-in-the-handshake)).
+   while this side is writing (see [SUP-R1](#sup-r1-a-session-in-the-handshake)).
 4. **ECC TCM must be written before it is read.** On a TCM layout, any read of a word
    no run has written since the domain powered up can fault. Today that only matters for
-   the stack and for sections the loader does not fill; R0 records whether the boards
+   the stack and for sections the loader does not fill; SUP-R0 records whether the boards
    initialize TCM ECC, so the protocol never reads TCM it has not written.
 
-### R0: Measure the survival matrix
+### SUP-R0: Measure the survival matrix
 
 Before changing a protocol, measure what each event actually keeps, per memory and per
 board, because the problem statement's table is partly inferred.
@@ -97,7 +97,7 @@ board, because the problem statement's table is partly inferred.
   logical machine was reset (the SM's `lmm` messages in `dmesg`).
 - On i.MX 95 only the FRDM's TCM layout is measured. The DDR layout needs a System
   Manager configuration that grants Linux the M7's DDR, which the FRDM's `rpmsg`
-  configuration does not; it is measured once P6.4 emits one. Until then the i.MX 95 DDR
+  configuration does not; it is measured once SUP-C3.5 emits one. Until then the i.MX 95 DDR
   column is marked "not measured", and the STM32MP2 CM33 is the measured case of
   DDR-resident firmware.
 
@@ -106,7 +106,7 @@ by a measured one, one row per (event, memory), one column per board, dated. Any
 that contradicts an assumption below changes the step that relies on it before it is
 written. _1 day, mostly board time._
 
-## R1: A session in the handshake
+## SUP-R1: A session in the handshake
 
 ### The bug
 
@@ -172,7 +172,7 @@ echoes a `P` chosen after it started, and the secondary needs a confirm that ech
 
 `Connect` keeps its contract: one call, async, no timeout, `Params` unchanged
 (`DescriptorLayout`). Generated code does not change. After `connect`, each half keeps
-(`P`, `S`) for [R2](#r2-noticing-a-restarted-peer).
+(`P`, `S`) for [SUP-R2](#sup-r2-noticing-a-restarted-peer).
 
 ### Nonces
 
@@ -186,7 +186,7 @@ A nonce only has to differ from the previous run's value in the same window.
   primary on the AP zeroed it, the old value is 0 and the stale fields it would compare
   against are 0 too.
 
-R0 confirms the second rule's premise: that a `no_std` primary's window is not cleared
+SUP-R0 confirms the second rule's premise: that a `no_std` primary's window is not cleared
 between its runs by something else. If the probe finds otherwise on some board, that
 side needs an entropy source (the chips' TRNG, through a later HAL driver) instead.
 
@@ -194,7 +194,7 @@ side needs an entropy source (the chips' TRNG, through a later HAL driver) inste
 
 The four words share one 64-byte line, written by both sides. That is safe only
 because the handshake alternates: each side writes its words, flushes and rings, and
-the other side invalidates before it reads. R1 keeps that discipline and adds a test
+the other side invalidates before it reads. SUP-R1 keeps that discipline and adds a test
 over `CachedRegion` with a fake doorbell. The existing fields (`state`, the agreed
 transfer size) already rely on the same alternation.
 
@@ -215,9 +215,9 @@ doorbells, each in the Tokio and `async_atomic_waker` suites:
 
 _2–3 days._
 
-## R2: Noticing a restarted peer
+## SUP-R2: Noticing a restarted peer
 
-R1 makes a fresh pair of runs agree. It does not cover one side restarting while the
+SUP-R1 makes a fresh pair of runs agree. It does not cover one side restarting while the
 other stays past `Connect`, which is what an application restart is.
 
 Detection is cheap, because every receive already wakes on the peer's doorbell and
@@ -231,7 +231,7 @@ reads the descriptor region:
 Recovery, one per side:
 
 - **Firmware:** reconnect. Because `Connect` must precede `split()`, the halves are
-  rejoined first: R2 adds `SharedMemoryTransport::unsplit(tx, rx)`, which checks the two
+  rejoined first: SUP-R2 adds `SharedMemoryTransport::unsplit(tx, rx)`, which checks the two
   halves came from one transport, and the melt-pot MCU example runs the loop: on
   `PeerRestarted`, drop the channels, `unsplit`, `connect`, rebuild the channels. The
   firmware does not reset itself.
@@ -242,7 +242,7 @@ Recovery, one per side:
 return `PeerRestarted`, and `unsplit` + `connect` then completes with the new primary.
 _1 day._
 
-## R3: The UIO interrupt re-armed on open
+## SUP-R3: The UIO interrupt re-armed on open
 
 `uio_pdrv_genirq` masks the line in its handler until userspace writes `1`. An
 interrupt the kernel took before the application opened `/dev/uioN` (a stale ack from
@@ -256,14 +256,14 @@ before it ever writes.
 - The comment in `irq.rs` that the loop "never writes to the fd before its first wait"
   becomes the opposite rule, with the reason.
 - Services bound after `open` miss that first pass, so the generated AP `init()` binds
-  every doorbell before it calls anything that waits; R3 checks that order in the
+  every doorbell before it calls anything that waits; SUP-R3 checks that order in the
   generated code and states it on `bind_service`.
 
 **Tests:** the socketpair harness in `irq.rs` gains a case where a count is already
 pending before the loop starts, and one where the write must come before the first
 wait. _Half a day._
 
-## R4: Debug-ring headers that name their run
+## SUP-R4: Debug-ring headers that name their run
 
 Until the new firmware's logger initializes the ring, the AP reads whatever the last
 run left, and takes it for this run's.
@@ -278,22 +278,22 @@ run left, and takes it for this run's.
   When the application starts the controller core itself (`RemoteProc::start`), it
   records the epoch before starting and trusts the ring only once the epoch has changed.
 - Breadcrumbs written outside the logger (the secure stage's) adopt the same epoch in
-  stage C.
+  SUP-C.
 
 **Tests:** `crates/consortium-dbg/tests/descriptor.rs` (init increments, skips 0) and
 `tests/ring.rs` (a reader that sees the epoch change resynchronizes and reports it).
 _1 day._
 
-## R5: `run.sh` and the evidence runs
+## SUP-R5: `run.sh` and the evidence runs
 
 - `scripts/hil/run.sh` gains `--event app|rproc` and `--repeat N`, and drops the
-  "valid from power-on only" caveat once R1–R4 are in.
+  "valid from power-on only" caveat once SUP-R1–SUP-R4 are in.
 - Its "Clear the stale IPC descriptor" step (a `devmem`/`memtool`/UIO write of 0 to the
   window's first word) goes away. It hides Issue 1 rather than fixing it, and the
   evidence runs must show the handshake rejecting stale state on its own.
 - A `--stale` mode reproduces Issue 1 on purpose: it runs once, kills the application
   without letting it close, restarts the controller core first and the application
-  second. Before Track R this passes falsely; after, it passes with the right session
+  second. Before SUP-R this passes falsely; after, it passes with the right session
   numbers in both logs.
 - As every HIL step: `sync` before a power cycle, and the board's `md5sum` of each
   staged artifact checked before a run counts.
@@ -304,29 +304,29 @@ entry. On i.MX 95 it is run on the FRDM's TCM layout. _1 day plus board time._
 ## Order and estimate
 
 ```text
-R0 measure ──► R1 handshake ──► R2 peer restart ──┐
-          └──► R3 UIO re-arm ─────────────────────┼──► R5 evidence runs
-          └──► R4 debug epoch ────────────────────┘
+SUP-R0 measure ──► SUP-R1 handshake ──► SUP-R2 peer restart ──┐
+          └──► SUP-R3 UIO re-arm ─────────────────────┼──► SUP-R5 evidence runs
+          └──► SUP-R4 debug epoch ────────────────────┘
 ```
 
-R3 and R4 are independent of R1 and of each other.
+SUP-R3 and SUP-R4 are independent of SUP-R1 and of each other.
 
-| Step  | Contents                           | Estimate         |
-| ----- | ---------------------------------- | ---------------- |
-| R0    | Survival matrix (i.MX 95 TCM only) | 1 day            |
-| R1    | CIPC v2 session handshake          | 2–3 days         |
-| R2    | `PeerRestarted`, `unsplit`         | 1 day            |
-| R3    | UIO re-arm on open                 | 0.5 day          |
-| R4    | `CDBG` epoch                       | 1 day            |
-| R5    | `run.sh` modes, three-board matrix | 1 day + board    |
-| **R** |                                    | **6.5–7.5 days** |
+| Step      | Contents                           | Estimate         |
+| --------- | ---------------------------------- | ---------------- |
+| SUP-R0    | Survival matrix (i.MX 95 TCM only) | 1 day            |
+| SUP-R1    | CIPC v2 session handshake          | 2–3 days         |
+| SUP-R2    | `PeerRestarted`, `unsplit`         | 1 day            |
+| SUP-R3    | UIO re-arm on open                 | 0.5 day          |
+| SUP-R4    | `CDBG` epoch                       | 1 day            |
+| SUP-R5    | `run.sh` modes, three-board matrix | 1 day + board    |
+| **SUP-R** |                                    | **6.5–7.5 days** |
 
-That is more than the 4–6 days the implementation order gave, because of R0 and R2,
-the memory-placement half. Track R depends on nothing in stage B or C. On 2026-12-07,
-before it had started, it was moved after stage C: stage C's board runs take a cold
-reset between attempts, and R0's matrix is measured on the layouts stage C produces.
+That is more than the 4–6 days the old implementation order gave, because of SUP-R0 and SUP-R2,
+the memory-placement half. SUP-R depends on nothing in SUP-B or C. On 2026-12-07,
+before it had started, it was moved after SUP-C: SUP-C's board runs take a cold
+reset between attempts, and SUP-R0's matrix is measured on the layouts SUP-C produces.
 
 ## Deferred
 
-- **The i.MX 95 DDR layout**, measured once P6.4 emits a System Manager configuration
-  that grants Linux the M7's DDR; R0's probe and R5's matrix are rerun on it then.
+- **The i.MX 95 DDR layout**, measured once SUP-C3.5 emits a System Manager configuration
+  that grants Linux the M7's DDR; SUP-R0's probe and SUP-R5's matrix are rerun on it then.

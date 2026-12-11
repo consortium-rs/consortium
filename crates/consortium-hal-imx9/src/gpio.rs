@@ -48,9 +48,8 @@ pub(crate) trait SealedInstance {
     fn regs() -> RGPIO;
     /// This port's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
+    /// The clock claim for this bank, if the chip supplies a key.
+    fn clock() -> Option<&'static crate::claim::BankClock>;
 }
 
 ::consortium_hal::lines! {
@@ -76,11 +75,17 @@ pub trait Instance: SealedInstance + PeripheralType {
 /// Bind a generated peripheral singleton to this driver. Invoked only by the
 /// generated `peripherals` module.
 macro_rules! impl_gpio {
-    ($instance:ident, $base:expr, $lines:tt) => {
+    ($instance:ident, $base:expr, $key:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, gpio, $instance, $lines);
 
         impl crate::gpio::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+            fn clock() -> Option<&'static crate::claim::BankClock> {
+                static CLOCK: Option<crate::claim::BankClock> = match $key {
+                    Some(key) => Some(crate::claim::BankClock::new(key)),
+                    None => None,
+                };
+                CLOCK.as_ref()
+            }
 
             #[inline]
             fn regs() -> crate::pac::peripherals::rgpio::RGPIO {
@@ -191,8 +196,11 @@ fn assign_inner<'d, M, P: GpioPin>(
     config: &'d [PinConfig],
     apply: impl FnOnce(pinctrl::PadId, Mux, &[PinConfig]) -> Result<(), PadError>,
 ) -> Result<Assigned<'d, M>, PadError> {
+    let claim = P::Bank::clock()
+        .map(crate::claim::BankClock::enable)
+        .transpose()
+        .map_err(PadError::BankClock)?;
     apply(P::ID, P::MUX, config)?;
-    crate::clock::ungate(P::Bank::LPCG);
     let raw = RawPin {
         port: P::Bank::regs(),
         pin: P::INDEX,
@@ -212,7 +220,7 @@ fn assign_inner<'d, M, P: GpioPin>(
         mode: PhantomData,
     };
     // SAFETY: The chip applier has applied the supplied GPIO route and pad settings.
-    Ok(unsafe { Assigned::new(erased, hw) })
+    Ok(unsafe { Assigned::new_claimed(erased, hw, claim) })
 }
 
 /// Type-erased GPIO identity held by an assigned pin.
@@ -259,4 +267,4 @@ impl RawPin {
     }
 }
 
-consortium_hal::__gpio_modes!();
+consortium_hal::__gpio_modes!(crate);

@@ -306,9 +306,44 @@ fn init(config: Config) -> (Peripherals, Channels) {
     __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
     let channels = Channels::take();
     let peripherals = Peripherals {
-        CAN2: __p.CAN2,
-        LPI2C3: __p.LPI2C3,
-        LPUART3: __p.LPUART3,
+        CAN2: {
+            // SAFETY: This instance has its validated settings and declared pad routes.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::Assigned::new(
+                    __p.CAN2,
+                    ::consortium_hal_imx9::can::HwConfig {
+                        clock_hz: 24000000u32,
+                    },
+                )
+            };
+            assigned
+        },
+        LPI2C3: {
+            // SAFETY: This instance has its validated settings and declared pad routes.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::Assigned::new(
+                    __p.LPI2C3,
+                    ::consortium_hal_imx9::i2c::HwConfig {
+                        clock_hz: 24000000u32,
+                        frequency: 400000u32,
+                    },
+                )
+            };
+            assigned
+        },
+        LPUART3: {
+            // SAFETY: This instance has its validated settings and declared pad routes.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::Assigned::new(
+                    __p.LPUART3,
+                    ::consortium_hal_imx9::uart::HwConfig {
+                        clock_hz: 24000000u32,
+                        device: ::core::option::Option::None,
+                    },
+                )
+            };
+            assigned
+        },
     };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
@@ -328,27 +363,22 @@ for ConsortiumError {
         Self::Connect(e)
     }
 }
-/// Peripheral singletons this endpoint is allowed to construct.
-///
-/// This type deliberately has no `Drop` implementation so fields may
-/// be moved into drivers independently.
+/// Hardware assigned to this endpoint.
 #[cfg(target_arch = "arm")]
 #[allow(non_snake_case)]
 pub struct Peripherals {
-    pub CAN2: ::consortium_hal_imx9::Peri<
+    pub CAN2: ::consortium_hal_imx9::Assigned<
         'static,
         ::consortium_hal_imx9::peripherals::CAN2,
     >,
-    pub LPI2C3: ::consortium_hal_imx9::Peri<
+    pub LPI2C3: ::consortium_hal_imx9::Assigned<
         'static,
         ::consortium_hal_imx9::peripherals::LPI2C3,
     >,
-    pub LPUART3: ::consortium_hal_imx9::Peri<
+    pub LPUART3: ::consortium_hal_imx9::Assigned<
         'static,
         ::consortium_hal_imx9::peripherals::LPUART3,
     >,
 }
-pub const LPI2C3_CLOCK_HZ: u32 = 24000000u32;
-pub const LPI2C3_FREQUENCY: u32 = 400000u32;
 
 fn main() {}

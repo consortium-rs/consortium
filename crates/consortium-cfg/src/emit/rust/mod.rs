@@ -24,6 +24,7 @@ use proc_macro2::TokenStream;
 use crate::analysis::Analyses;
 
 pub mod address;
+pub(crate) mod assignment;
 mod clocks;
 pub mod debug;
 pub mod doorbell;
@@ -371,16 +372,13 @@ fn controller_init(
         .nvic_enable(&core, &analyses.cores.peripherals.hal_crate);
 
     // Peripheral singleton allowlist and interrupt bindings.
-    let peripherals = analyses.cores.peripherals.initialize(core);
+    let assignment = analyses.cores.peripherals.assignment(core);
+    let peripheral_def = assignment.definition;
+    let peripheral_init = assignment.init;
+    let peripheral_value = assignment.value;
+    let has_peripherals = assignment.takes_singletons;
     let peripheral_bindings = analyses.cores.peripherals.bindings(core);
-    let peripheral_arguments = analyses.cores.peripherals.arguments(core);
-    let has_peripherals = !peripheral_arguments.is_empty();
     let peripheral_nvic = analyses.cores.peripherals.nvic(core);
-    let peripheral_value = if has_peripherals {
-        quote! { Peripherals { #(#peripheral_arguments: __p.#peripheral_arguments),* } }
-    } else {
-        quote! { Peripherals {} }
-    };
 
     // A `[dbg.<core>]` logger means `defmt` is linked: reset the CDBG ring
     // first thing (before any trace) and emit a `defmt::timestamp!` source.
@@ -517,6 +515,7 @@ fn controller_init(
             #time_init
             __consortium_install_channels(#(__p.#doorbell_arguments),*);
             let channels = Channels::take();
+            #peripheral_init
             let peripherals = #peripheral_value;
             ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
             (peripherals, channels)
@@ -540,6 +539,6 @@ fn controller_init(
             }
         }
 
-        #peripherals
+        #peripheral_def
     }
 }

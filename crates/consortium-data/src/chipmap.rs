@@ -60,7 +60,7 @@ const INPUTS_PER_OUTPUT: u16 = 64;
 /// The first steered source number on the i.MX 95/952 CM7, whose NVIC has 240
 /// lines. Input 0 is not this number: on the FRDM-i.MX95 MU7_A (244),
 /// MSGINTR1 (246) and MSGINTR2 (247) assert inputs 10, 12 and 13, so the
-/// base is 234 (P2.7, December 3, 2026; i.MX 952 assumed alike).
+/// base is 234 (SUP-A3, December 3, 2026; i.MX 952 assumed alike).
 const FIRST_STEERED: u16 = 240;
 
 /// All bundled per-core chip dumps.
@@ -689,7 +689,7 @@ mod tests {
     }
 
     /// A peripheral lists every line it raises, not only the one named after
-    /// it: the advanced timers' four and FDCAN's two (P2.7 binds them).
+    /// it: the advanced timers' four and FDCAN's two (SUP-A3 binds them).
     #[test]
     fn peripherals_list_every_interrupt_line() {
         let map = load("stm32mp257fak3", "cm33").unwrap();

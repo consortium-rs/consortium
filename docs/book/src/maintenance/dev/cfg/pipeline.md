@@ -1,14 +1,14 @@
 # Configuration Pipeline (Design Note)
 
 **Date:** 2026-12-05
-**Status:** M0–M5 implemented (2026-12-06). M3 emits Linux DTS fragments and wrappers.
-M5 is stage B's clock and time-driver work; see the [clock](#stages) and
+**Status:** SUP-B1.0–B1.5 implemented (2026-12-06). SUP-B1.3 emits Linux DTS fragments and wrappers.
+SUP-B1.5 is the clock and time-driver work; see the [clock](#stages) and
 [time-driver](#time-driver) stages.
 Vendor BSP and board boot verification remain open. Decided on 2026-12-05: a single IR
 (resources and functions, owners only on grants); four phase types, `Parsed`,
 `Resolved`, `Legalized` and `Frozen`; spans as manifest paths plus a `SourceMap`; stable
 diagnostic codes from the start; one crate; unit plans as a backend step after
-`freeze`; `Bsp` imports only the base DTS in stage B; overlay mode removed; structured
+`freeze`; `Bsp` imports only the base DTS in SUP-B; overlay mode removed; structured
 data for every emitted configuration file; a single `dist/README.md`; the `=m` UIO
 binding; typed BitBake install steps only.
 **Revised on 2026-12-06:** Consortium emits **pieces**, not whole files. On Linux that
@@ -16,15 +16,14 @@ is a `consortium.dtsi` the board `.dts` includes, plus a two-line wrapper the bu
 compiles. Boot-firmware inputs (RIF, flexgen, the System Manager configuration) are
 snippets with a report, pasted into the user's files. Generating complete, consolidated
 trees and boot-firmware files (one resolved `/ { }`, nodes placed under the parent that
-covers them, edits in place) moves to [stage D](#stage-d-complete-generated-trees).
+covers them, edits in place) moves to [SUP-D4](#sup-d4-complete-generated-trees).
 Comparing reprinted board trees with working ones from the FRDM-i.MX93, FRDM-i.MX95
 and STM32MP257F-DK showed how much that needs, mostly outside the IR.
-**Scope:** the refactor and the fragment output are stage B (step 7 of the
-implementation order). Stage C adds the per-family plans and their snippets. Stage D
-adds complete generated trees.
+**Scope:** the refactor and the fragment output are `SUP-B1`. `SUP-C` adds the
+per-family plans and their snippets. `SUP-D4` adds complete generated trees.
 **Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
 **Builds on:** the [access-control IR](../hal/pin-assignment.md#access-control-ir), the
-[implementation order](../hal/implementation-order.md) (stage B, step 7) and the
+[roadmap](../roadmap.md#sup-b-shared-seams) (`SUP-B1`) and the
 [i.MX 93 secure stage](../pmi/secure-stage.md), whose grant table is one of the backends.
 
 ## Why change it
@@ -36,7 +35,7 @@ adds complete generated trees.
   without an endpoint, a steered doorbell). Ownership is in neither: there is no single
   place that knows every claim on a pad, a channel or a window.
 - **Owners are copied.** `PeripheralInstance.owner`, the doorbell parties and the debug
-  core each carry the core that owns them, so stage B's new claims (pads, GPIO pins,
+  core each carry the core that owns them, so SUP-B's new claims (pads, GPIO pins,
   EXTI lines, chip selects) would add more copies.
 - **The IR generates its own code.** `components` types hold both data and `quote!`
   logic, and about 500 lines of `bridge.rs` (`LoweredIr::initialize`,
@@ -51,7 +50,7 @@ adds complete generated trees.
   forms (merge and overlay) with different capabilities, and the build copies the
   base tree's include closure beside it.
 
-Stage B adds the largest schema change so far and stage C adds three new backends. The
+SUP-B adds the largest schema change so far and SUP-C adds three new backends. The
 structure should change before they do.
 
 ## The pipeline
@@ -74,7 +73,7 @@ Frozen ── analyses ──► UioLayout, MemoryLayout, VectorTable, …   (co
   ├─ emit::rust     per-core consortium.gen.rs, memory.x  (today's bridge + components)
   ├─ emit::linux    consortium.dtsi + wrapper .dts, Kconfig fragment
   ├─ emit::bsp      BitBake recipe, kernel .bbappend, systemd unit, README.md
-  └─ emit::platform plan → artifact, per family (stage C)
+  └─ emit::platform plan → artifact, per family (SUP-C)
        ├─ stm32mp2  RIF plan  → OP-TEE RIF and RCC snippets
        ├─ imx93     TRDC plan → secure-stage grant table + memory.x shift
        └─ imx95     SM plan   → imx-sm .cfg snippet
@@ -120,11 +119,11 @@ always explained why, and warnings travel in the `DiagCtxt` alongside an `Ok`.
 A phase keeps going after an error, so one run reports every problem. Two rules stop
 one mistake from producing a cascade:
 
-- **Error resources** (from M4). A name that fails to resolve becomes a resource whose
+- **Error resources** (from SUP-B1.4). A name that fails to resolve becomes a resource whose
   `info` is `ResourceInfo::Error`. Conflict analysis and later checks skip it, as
-  rustc's error type is skipped by type checking. In M1 the checks still run before
+  rustc's error type is skipped by type checking. In SUP-B1.1 the checks still run before
   `resolve` and stop the pipeline on any error, so a resolver never sees an unresolved
-  name; the error resource arrives with M4, when checks move into the resolvers.
+  name; the error resource arrives with SUP-B1.4, when checks move into the resolvers.
 - **Unknown is not an error.** A chip with no bundled chip map or signal map yields
   `ResourceInfo::Unknown`. The checks that need the data are skipped, as today, but
   `freeze` emits one note per kind it could not check, rather than skipping silently.
@@ -156,7 +155,7 @@ pub struct Target {
 none, so it imports no `Bsp` claims and says so in a note.
 
 Per-family unit data (RIFSC indexes, the TRDC block map, SM resource names) is not part
-of `Target` in stage B. Each stage C plan brings what it needs from `consortium-data`.
+of `Target` in SUP-B. Each SUP-C plan brings what it needs from `consortium-data`.
 
 ## The IR
 
@@ -181,7 +180,7 @@ pub enum ResourceKey {
     DoorbellWindow { block: String, side: Side },
     Memory(String),                         // by window name; overlap is checked by range
     Clock(String),                          // by vendor node name; see [Clocks](#clocks)
-    // stage C: Reset(..), Power(..)
+    // SUP-C: Reset(..), Power(..)
 }
 
 pub struct Resource {
@@ -246,8 +245,8 @@ pub enum Function {
     DebugRing  { core: VisibleCore, memory: ResourceId, mtu: u32 },
     TimeDriver { core: VisibleCore, timer: ResourceId },
     Remoteproc { core: VisibleCore, regions: Vec<ResourceId> },
-    ScmiAgent  { core: VisibleCore, mu: ResourceId, window: ResourceId },   // P6.1
-    SecureStage { core: VisibleCore, blocks: Vec<ResourceId> },             // P6.3
+    ScmiAgent  { core: VisibleCore, mu: ResourceId, window: ResourceId },   // SUP-B2
+    SecureStage { core: VisibleCore, blocks: Vec<ResourceId> },             // SUP-C2
 }
 ```
 
@@ -351,7 +350,7 @@ Facts that more than one backend needs, computed once from `Frozen` and passed t
   unit, today in `consortium-builder`. They are generated from the manifest's build
   settings plus the list of artifacts the other backends produced, so they move next to
   them; the builder keeps compiling and staging.
-- **`emit::platform`** (stage C) runs in two steps per family. A **plan** maps logical
+- **`emit::platform`** (SUP-C) runs in two steps per family. A **plan** maps logical
   resources onto the firewall's units (RIFSC indexes, TRDC blocks and MBC policies,
   SAU and RISAF regions, SM resources) and can fail: two peripherals with different
   owners in one TRDC block, or more SAU regions than the core has. Merging adjacent
@@ -384,9 +383,9 @@ Every file Consortium writes, after this change:
 | `<recipe>.bb`                      | `dist/`                    | BitBake                    | `BbFile`                                                                     |
 | `README.md`                        | `dist/`                    | Markdown                   | string template: prose, not configuration; the one README for the whole tree |
 | `--emit` dumps                     | stdout                     | text or JSON               | `serde`                                                                      |
-| RIF and RCC snippets (stage C)     | `dist/platform/`           | DTS entries (OP-TEE)       | `consortium_dts` cells, printed as list entries, plus a report               |
-| i.MX 93 grant table (stage C)      | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
-| SM configuration snippet (stage C) | `dist/platform/`           | `imx-sm` `.cfg` lines      | `SmConfig`, printed as the lines to add, plus a report                       |
+| RIF and RCC snippets (SUP-C)       | `dist/platform/`           | DTS entries (OP-TEE)       | `consortium_dts` cells, printed as list entries, plus a report               |
+| i.MX 93 grant table (SUP-C)        | inside `consortium.gen.rs` | Rust                       | `TokenStream`                                                                |
+| SM configuration snippet (SUP-C)   | `dist/platform/`           | `imx-sm` `.cfg` lines      | `SmConfig`, printed as the lines to add, plus a report                       |
 
 Going away: the `.dtso` overlay, `dts/linux`'s copied include closure, and the boot
 fragments (`boot/extlinux-uio.cfg`, `boot/boot.cmd` and their per-family READMEs); see
@@ -400,7 +399,7 @@ list: a later definition replaces it. An included file holding only Consortium's
 entries would either replace the board's other entries or be replaced by them. The
 System Manager configuration is one file per board for the same reason. So in stages
 B and C, Consortium prints the entries that must be present, each with the manifest
-entry that asked for it, and the user puts them in their own file. Stage D generates
+entry that asked for it, and the user puts them in their own file. SUP-D generates
 the complete files.
 
 ### Structured data first
@@ -430,13 +429,13 @@ Each model is only as deep as its consumers need:
 | `BbFile`          | ordered assignments (`=`, `?=`, `+=`, `:append`, `:prepend`) with typed values, and `do_install` as typed install steps; see [BitBake](#bitbake) |
 | `SystemdUnit`     | sections of ordered keys, values escaped by the printer                                                                                          |
 | `LinkerScript`    | `MEMORY` regions, region aliases and the section placements Consortium owns                                                                      |
-| `SmConfig`        | logical machines and their resources, pins, clocks and memory (stage C)                                                                          |
+| `SmConfig`        | logical machines and their resources, pins, clocks and memory (SUP-C)                                                                            |
 
 ### The Linux device tree
 
 Overlay mode is removed: `[dts] mode`, `[dts] configfs`, `render_overlay`, and
 `CONFIG_OF_OVERLAY`/`CONFIG_OF_CONFIGFS` in the Kconfig fragment. Overlays could not
-delete properties, which remoteproc needs, and P6.5's exclusion work would have
+delete properties, which remoteproc needs, and SUP-C0.4's exclusion work would have
 widened the gap.
 
 The board tree is read, never reprinted. Consortium emits one include and a wrapper:
@@ -472,7 +471,7 @@ The board tree is read, never reprinted. Consortium emits one include and a wrap
      interrupts and clocks;
    - the remoteproc fixup: `/delete-property/ mboxes` and `mbox-names`,
      `memory-region`, `status = "okay"`;
-   - later, P6.5's disabled nodes, `pinctrl`, `gpio-keys` and `gpio-leds`.
+   - later, SUP-C0.4's disabled nodes, `pinctrl`, `gpio-keys` and `gpio-leds`.
 
    `/delete-*/` is safe here because the file is compiled with the board, by `dtc`.
    Only runtime overlays cannot delete, which is why overlay mode went away.
@@ -489,8 +488,8 @@ the Consortium delta is one short file to review.
 
 **The mailbox properties still need a board check.** In July, a label override with
 `/delete-property/` failed to remove the `mboxes` properties from the STM32MP257 `m33`
-node; the cause was not investigated. The M3 integration test compiles a fixture with
-those properties from a BSP override and checks that the compiled DTB has neither. M3
+node; the cause was not investigated. The SUP-B1.3 integration test compiles a fixture with
+those properties from a BSP override and checks that the compiled DTB has neither. SUP-B1.3
 closes when `mboxes` and `mbox-names` are also gone from the booted DK's
 `/sys/firmware/devicetree/base`.
 
@@ -606,9 +605,9 @@ kind adds one mapping.
 ## Clocks
 
 Decided on 2026-12-06 and revised on 2026-12-10. This is the manifest and IR side of
-P2.2 (clock enable) and P2.3 (clock frequency) in the
-[implementation order](../hal/implementation-order.md). The schema and the IR are stage
-B. Stage C claims gates and checks rates. Since 2026-12-10 a controller core never sets
+SUP-C0.1 (clock enable) and SUP-C0.2 (clock frequency) in the
+[roadmap](../roadmap.md). The schema and the IR are stage
+B. SUP-C claims gates and checks rates. Since 2026-12-10 a controller core never sets
 a rate on any family: requests are rejected (`CFG0811`), and the manifest describes the
 board's tree instead ([Board clock declarations](#board-clock-declarations)).
 
@@ -619,7 +618,7 @@ rejects a requested rate (STM32MP2 and i.MX 93 decided 2026-12-08, i.MX 95/952
 2026-12-10). The controller core gates and ungates its clocks, and `expect` checks the
 rate the board runs:
 
-| Family      | Gate (P2.2)                                      | Rate (P2.3)                                             | Where a requested rate goes                                                          |
+| Family      | Gate (SUP-C0.1)                                  | Rate (SUP-C0.2)                                         | Where a requested rate goes                                                          |
 | ----------- | ------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | STM32MP2    | `RCC_xxxCFGR`, writable by the CID RIFSC assigns | flexgen channel, CID1 secure, programmed by TF-A/OP-TEE | nowhere: rejected (`CFG0811`); `expect` checks the board's flexgen rate              |
 | i.MX 93     | LPCG                                             | CCM `CLOCK_ROOT` mux and divider, owned by Linux        | nowhere: rejected (`CFG0811`); `expect` checks Linux's rate, plus a Linux-side guard |
@@ -658,7 +657,7 @@ Consortium takes four things from this and changes one:
   one obvious answer. There is no PLL synthesis.
 - **Explicit, typed parameters at PLLs.** A PLL the manifest claims is written with
   the family's reference-manual fields, checked against `consortium-data`.
-- **A build-time snapshot that drivers query.** P2.3's `frequency()` replaces the
+- **A build-time snapshot that drivers query.** SUP-C0.2's `frequency()` replaces the
   `clock_hz` constructor arguments.
 - **The order is written out in each family's plan.** There is no generic graph
   scheduler.
@@ -702,12 +701,12 @@ postdiv1 = 1
 postdiv2 = 1
 ```
 
-Rules (the request forms are stage B schema; from stage C a request on a
+Rules (the request forms are SUP-B schema; from SUP-C a request on a
 controller-core peripheral is `CFG0811`):
 
 - **`clock = <Hz>`** is shorthand for `clock = { rate = <Hz> }`. Leaving `clock` out
   means "whatever the board runs, read live". Only drivers that still take `clock_hz`
-  require it until P2.3 lands.
+  require it until SUP-C0.2 lands.
 - **A request** is resolved from the peripheral up to the nearest parent the board
   already runs, through muxes and integer dividers. A rate no chain reaches is an error
   that gives the closest reachable rate. Every node the request changes is claimed for
@@ -789,7 +788,7 @@ div = 1
   declare `[clock.ck_flexgen_09]`, or add `expect`"). The rate is then read live, and
   the runtime check still runs.
 - **`owner` on a declared node is `CFG0811`**: no core claims a board clock.
-- **Drift** between the manifest and the board is caught by the runtime check. Stage D
+- **Drift** between the manifest and the board is caught by the runtime check. SUP-D
   devkit presets can ship each board's declarations.
 - **i.MX 95/952 can skip them.** The System Manager's `boards/*/board.c` sets the boot
   rates, and Linux changes the clocks its logical machine holds `exclusive` on, from
@@ -798,8 +797,8 @@ div = 1
   declarations only move `expect` checks to build time. They describe and claim
   nothing, as on the other families.
 
-Stage B's explicit STM32MP2 PLL parameters claimed the node for a core or
-`Platform(ClockTree)`. From C9.3b they are declarations on STM32MP2 and i.MX 93.
+SUP-B's explicit STM32MP2 PLL parameters claimed the node for a core or
+`Platform(ClockTree)`. From SUP-C1.3b they are declarations on STM32MP2 and i.MX 93.
 
 ### Oscillators
 
@@ -931,8 +930,8 @@ pub enum Rate {
 }
 ```
 
-A peripheral's driver claims its gate node. In stage B a request also claimed every
-node it changed; from stage C requests are rejected, and board declarations claim
+A peripheral's driver claims its gate node. In SUP-B a request also claimed every
+node it changed; from SUP-C requests are rejected, and board declarations claim
 nothing. `TimeDriver` claims TIM2's or LPIT1's clock as `Owner::Platform(TimeDriver)`.
 Expectations add no grant.
 
@@ -996,11 +995,11 @@ before child:
 | i.MX 95/952 | none for rates; constructors claim with SCMI `CLOCK_CONFIG_SET`; `init()` reads `CLOCK_RATE_GET` into the snapshot |
 
 Gate reference counts for gates several peripherals share on one core stay at runtime
-(P2.2). Across cores, the IR's ownership rules replace them.
+(SUP-C0.1). Across cores, the IR's ownership rules replace them.
 
 ### Stages
 
-**Stage B: implemented (M5, 2026-12-06).** Reviewed against the IR and `--emit clocks`
+**SUP-B: implemented (SUP-B1.5, 2026-12-06).** Reviewed against the IR and `--emit clocks`
 snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 
 - schema: `rate`, `source`, `expect`, `tolerance` and `check` on peripherals, and
@@ -1013,7 +1012,7 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
   internal-oscillator accuracy ranges, `Board` rates and conflicts from the base tree's
   `fixed-clock` nodes;
 - explicit STM32MP2 PLL parameters give `Derived` rates and scaled accuracy ranges,
-  and are checked (`CFG0804`). This was planned for stage C;
+  and are checked (`CFG0804`). This was planned for SUP-C;
 - conflict checks: owners per node, non-shared gates claimed twice, different requests
   under one root;
 - `CFG0801`–`CFG0810`, the `unchecked_clock` and `imprecise_clock` lints,
@@ -1031,7 +1030,7 @@ snapshots; `cargo test -p consortium-cfg` passes with snapshot updates disabled.
 - each clock diagnostic has a case in `tests/diag/`. The `cfg0809` case checks that
   a board clock conflict labels both the manifest and the included BSP source.
 
-**Stage C, per family:**
+**SUP-C, per family:**
 
 - chain resolution through muxes and dividers, so each owned peripheral's clock
   resolves to a node the snapshot and `expect` can read, with `Derived` rates from
@@ -1064,10 +1063,10 @@ time_driver = "tim2"    # explicit family default (STM32MP2)
 ```
 
 - **A string names the instance.** STM32MP2's driver supports `tim2`, `tim3`, `tim4`,
-  `tim5`, `tim12` and `tim15`; i.MX 9 takes an LPIT. Stage B accepts the family
+  `tim5`, `tim12` and `tim15`; i.MX 9 takes an LPIT. SUP-B accepts the family
   default.
 - **Booleans are rejected.** `false` is an error that says every controller core gets
-  a time driver, and that `"systick"` (stage D) is the choice that needs no peripheral.
+  a time driver, and that `"systick"` (SUP-D) is the choice that needs no peripheral.
   `true` is rejected as redundant: omit the key. The project is pre-release, so no
   shim keeps either.
 
@@ -1075,7 +1074,7 @@ time_driver = "tim2"    # explicit family default (STM32MP2)
 HAL's default `time-driver-gp-tim`/`time-driver-lpit` feature still installed the
 global driver, so `embassy-time` compiled and every `Timer::after` waited forever. The
 manifest, the HAL feature and the generated `Config::time_driver` knob were three
-switches that could disagree. With the install in generated code (stage C), the
+switches that could disagree. With the install in generated code (SUP-C), the
 manifest is the only switch, the HAL features and the `Config::time_driver` knob go
 away, and firmware that wants another time base picks it here.
 
@@ -1097,7 +1096,7 @@ In `legalize`:
 A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
 cannot reach TIM2) gets no time driver and a note, until SysTick.
 
-### SysTick (stage D)
+### SysTick (SUP-D5)
 
 `time_driver = "systick"` backs the driver with the core's own SysTick:
 
@@ -1113,18 +1112,17 @@ cannot reach TIM2) gets no time driver and a note, until SysTick.
 
 ### Stages
 
-- **Stage B: implemented (2026-12-06).** `time_driver` is omitted or a timer name,
+- **SUP-B: implemented (2026-12-06).** `time_driver` is omitted or a timer name,
   and both booleans are rejected with the messages above (`CFG0001`). The other checks
   are `CFG0901`: an unsupported timer, no direct NVIC vector, a timer other than the
-  family default (`only TIM2 can back the time driver until stage C …`), the
+  family default (`only TIM2 can back the time driver until SUP-C …`), the
   `narrow_time_driver` lint, and the note for a core with no supported timer. The time
   driver's timer and clock claims carry `Generated { by: TimeDriver }`. The
-  `Config::time_driver` knob is still generated until stage C.
-- **Stage C:** STM32MP2 implements clock-backed initialization and generated driver
-  registration in C9.4. Other instances open as each passes board validation.
+  `Config::time_driver` knob is still generated until SUP-C.
+- **SUP-C:** STM32MP2 implements clock-backed initialization and generated driver
+  registration in SUP-C1.4. Other instances open as each passes board validation.
   i.MX 9 moves registration and rate resolution in its family stages.
-- **Stage D:** `"systick"` ([implementation order](../hal/implementation-order.md),
-  step 16).
+- **SUP-D5:** `"systick"` ([roadmap](../roadmap.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
 
 ## Diagnostics
 
@@ -1196,7 +1194,7 @@ pub struct Diagnostic {
 | `CFG0602` | A remoteproc database entry does not name a visible core.                                    |
 | `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                              |
 | `CFG0604` | The remoteproc linker layout is invalid.                                                     |
-| `CFG0605` | Retired with device-tree overlay mode in M3.                                                 |
+| `CFG0605` | Retired with device-tree overlay mode in SUP-B1.3.                                           |
 | `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                          |
 | `CFG0701` | Multiple claims require the same exclusive hardware resource.                                |
 | `CFG0801` | A clock declaration combines incompatible fields.                                            |
@@ -1221,7 +1219,7 @@ pub struct Diagnostic {
 | `ir`                 | `Frozen`: resources with grants and origins, then functions                                                            |
 | `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`                                                                |
 | `clocks`             | each clock's chain, rate and rate tag, claims, expectations; `--format dot` for Graphviz ([Clock trees](#clock-trees)) |
-| `plan`               | the family's unit plan (stage C)                                                                                       |
+| `plan`               | the family's unit plan (SUP-C)                                                                                         |
 | `rust:<core>`, `dts` | the generated file, without writing it                                                                                 |
 
 The IR is `serde::Serialize`, so `--emit ir --format json` is the input a check against
@@ -1265,7 +1263,7 @@ no parent recorded there.
 - **Diagnostic UI tests.** `tests/diag/<case>/Consortium.toml` with an expected
   `stderr`, as rustc's `compiletest` does. One case per diagnostic code; they replace
   the rejection tests in `session.rs`.
-- **IR snapshots** for every example and melt-pot manifest (`--emit ir`). Stage C's
+- **IR snapshots** for every example and melt-pot manifest (`--emit ir`). SUP-C's
   backend tests start from these.
 - **Backend snapshots** stay where they are (`tests/snap.rs`, `tests/conf.rs`).
 - **The verifier** runs after each pass under `cfg(test)` and `debug_assertions`.
@@ -1288,7 +1286,7 @@ consortium-cfg/src/
     rust/            ap, mcu, ipc, bell, peripheral, pins, gpio, time, dbg, region, memory_x
     linux/           base (cpp, parse, resolve), dtsi, uio, kconfig, modules
     bsp/             recipe, bbappend, systemd, readme
-    platform/        stm32mp2 (rif, rcc), imx93 (grant table), imx95 (sm cfg) — stage C snippets
+    platform/        stm32mp2 (rif, rcc), imx93 (grant table), imx95 (sm cfg) — SUP-C snippets
     format/          KconfigFragment, BbFile, SystemdUnit, LinkerScript, SmConfig:
                      models and printers
   artifact.rs        Artifact { path, body, origins }; the list the builder stages
@@ -1301,13 +1299,13 @@ hand-off; it no longer renders any configuration text itself.
 `Session`, `bridge` and `components` go away. Since the project is pre-release, no
 compatibility layer is kept for them.
 
-## Stage D: complete generated trees
+## SUP-D4: complete generated trees
 
-Deferred on 2026-12-06 from M3, and written down here so the fragment work does not
-close doors. Nothing in this section is built before stage D. Every item replaces a
+Deferred on 2026-12-06 from SUP-B1.3, and written down here so the fragment work does not
+close doors. Nothing in this section is built before SUP-D. Every item replaces a
 piece with the complete file it belongs in, using the same inputs, so the schema and the
-IR do not change for it. (The stage D SysTick time driver is a runtime item, described
-under [Time driver](#systick-stage-d).)
+IR do not change for it. (The SUP-D SysTick time driver is a runtime item, described
+under [Time driver](#systick-sup-d5).)
 
 - **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
   applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
@@ -1339,28 +1337,28 @@ under [Time driver](#systick-stage-d).)
 
 ## Migration
 
-All six steps are stage B. M1 and M2 are pure refactors: their evidence is that every
+All six items are `SUP-B1`. SUP-B1.1 and SUP-B1.2 are pure refactors: their evidence is that every
 snapshot, and the generated `consortium.gen.rs` and DTS of every melt-pot manifest,
-stays byte for byte the same. M3 changes output on purpose and is reviewed as a diff.
+stays byte for byte the same. SUP-B1.3 changes output on purpose and is reviewed as a diff.
 
-| Step | Contents                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                    |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0   | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                       | UI tests; existing tests pass                                                                                                                                                                               |
-| M1   | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                   | snapshots and generated output unchanged                                                                                                                                                                    |
-| M2   | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
-| M3   | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
-| M4   | Stage B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                          | one UI test per new rule; IR snapshots                                                                                                                                                                      |
-| M5   | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                             | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
+| Item     | Contents                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUP-B1.0 | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                       | UI tests; existing tests pass                                                                                                                                                                               |
+| SUP-B1.1 | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                   | snapshots and generated output unchanged                                                                                                                                                                    |
+| SUP-B1.2 | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
+| SUP-B1.3 | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
+| SUP-B1.4 | SUP-B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                            | one UI test per new rule; IR snapshots                                                                                                                                                                      |
+| SUP-B1.5 | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                             | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
 
-M4 and M5 are the schema work step 7 of the implementation order already described. M0–M3 add
-an estimated two to two and a half weeks to stage B.
+SUP-B1.4 and SUP-B1.5 are the schema work; SUP-B1.0–B1.3 added an estimated two to two
+and a half weeks to `SUP-B`.
 
 ## Open points
 
 Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
 through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
 `.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
-stages B and C, with complete generation in [stage D](#stage-d-complete-generated-trees);
+SUP-B and C, with complete generation in [SUP-D](#sup-d4-complete-generated-trees);
 on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
 PLL parameters, `expect` without grants, and runtime checks on by default with
 per-entry and per-build opt-outs. Every manifest rate and tolerance is an integer in Hz: unit

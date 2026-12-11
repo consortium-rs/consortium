@@ -481,10 +481,7 @@ fn _generated() {
             Self::Connect(e)
         }
     }
-    /// Peripheral singletons this endpoint is allowed to construct.
-    ///
-    /// This type deliberately has no `Drop` implementation so fields may
-    /// be moved into drivers independently.
+    /// Hardware assigned to this endpoint.
     #[cfg(target_arch = "arm")]
     #[allow(non_snake_case)]
     pub struct Peripherals {}
@@ -567,15 +564,31 @@ fn _generated() {
     }
     #[cfg(target_arch = "arm")]
     const _: () = ::core::assert!(
+        ::consortium_hal_stm32mp2::Interrupt::I2C2 as u16 == 110u16,
+        "I2C2 is interrupt 110 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+    );
+    #[cfg(target_arch = "arm")]
+    const _: () = ::core::assert!(
         ::consortium_hal_stm32mp2::Interrupt::SPI1 as u16 == 112u16,
         "SPI1 is interrupt 112 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+    );
+    #[cfg(target_arch = "arm")]
+    const _: () = ::core::assert!(
+        ::consortium_hal_stm32mp2::Interrupt::USART2 as u16 == 115u16,
+        "USART2 is interrupt 115 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
     #[cfg(target_arch = "arm")]
     ::consortium_hal_stm32mp2::bind_interrupts!(
         #[doc = r" Interrupt bindings for this endpoint's manifest-owned"] #[doc =
         r" peripherals. Pass `Irqs` to each driver's async constructor."] pub struct Irqs
-        { SPI1 => ::consortium_hal_stm32mp2::spi::InterruptHandler <
-        ::consortium_hal_stm32mp2::peripherals::SPI1 >; }
+        { I2C2 => ::consortium_hal_stm32mp2::i2c::InterruptHandler <
+        ::consortium_hal_stm32mp2::peripherals::I2C2 >; SPI1 =>
+        ::consortium_hal_stm32mp2::spi::InterruptHandler <
+        ::consortium_hal_stm32mp2::peripherals::SPI1 >; USART2 =>
+        ::consortium_hal_stm32mp2::uart::InterruptHandler <
+        ::consortium_hal_stm32mp2::peripherals::USART2 >,
+        ::consortium_hal_stm32mp2::uart::BufferedInterruptHandler <
+        ::consortium_hal_stm32mp2::peripherals::USART2 >; }
     );
     #[cfg(target_arch = "arm")]
     pub use ::consortium_hal_stm32mp2::rcc::ClockCheck;
@@ -661,7 +674,23 @@ fn _generated() {
             // priority-based critical section depends on it.
             unsafe {
                 ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+                    ::consortium_hal_stm32mp2::Interrupt::I2C2,
+                    0x80u8,
+                )
+            };
+            // SAFETY: no driver has enabled the line yet, so no
+            // priority-based critical section depends on it.
+            unsafe {
+                ::consortium_hal_stm32mp2::hal::nvic::set_priority(
                     ::consortium_hal_stm32mp2::Interrupt::SPI1,
+                    0x80u8,
+                )
+            };
+            // SAFETY: no driver has enabled the line yet, so no
+            // priority-based critical section depends on it.
+            unsafe {
+                ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+                    ::consortium_hal_stm32mp2::Interrupt::USART2,
                     0x80u8,
                 )
             };
@@ -732,7 +761,175 @@ fn _generated() {
         );
         __consortium_install_channels(__p.IPCC1);
         let channels = Channels::take();
-        let peripherals = Peripherals { SPI1: __p.SPI1 };
+        ::consortium_hal_stm32mp2::assign_pins!(
+            & __p.SPI1, { MISO : __p.PD1 => [], MOSI : __p.PD9 => [], SCK : __p.PD11 =>
+            [], }
+        )
+            .unwrap_or_else(|error| error.panic_for("peripheral.spi1"));
+        ::consortium_hal_stm32mp2::assign_pins!(
+            & __p.USART2, { RX : __p.PA10 =>
+            [::consortium_hal_stm32mp2::pinctrl::PinConfig::PullUp], TX : __p.PA4 =>
+            [::consortium_hal_stm32mp2::pinctrl::PinConfig::PushPull,
+            ::consortium_hal_stm32mp2::pinctrl::speed(::consortium_hal_stm32mp2::pinctrl::Speed::High)],
+            }
+        )
+            .unwrap_or_else(|error| error.panic_for("peripheral.usart2"));
+        let peripherals = Peripherals {
+            I2C2: {
+                // SAFETY: This instance has its validated settings and declared pad routes.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::Assigned::new(
+                        __p.I2C2,
+                        ::consortium_hal_stm32mp2::i2c::HwConfig {
+                            frequency: 400000u32,
+                        },
+                    )
+                };
+                assigned
+            },
+            I2C2_BRIDGE: {
+                // SAFETY: The address and width come from the validated device assignment.
+                let device = unsafe {
+                    ::consortium_hal_stm32mp2::i2c::Device::new(::consortium_hal_stm32mp2::i2c::DeviceHwConfig {
+                        address: 656u16,
+                    })
+                };
+                device
+            },
+            I2C2_EEPROM: {
+                // SAFETY: The address and width come from the validated device assignment.
+                let device = unsafe {
+                    ::consortium_hal_stm32mp2::i2c::Device::new(::consortium_hal_stm32mp2::i2c::DeviceHwConfig {
+                        address: 80u8,
+                    })
+                };
+                device
+            },
+            SPI1: {
+                // SAFETY: This instance has its validated settings and declared pad routes.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::Assigned::new(
+                        __p.SPI1,
+                        ::consortium_hal_stm32mp2::spi::HwConfig,
+                    )
+                };
+                assigned
+            },
+            SPI1_IMU: {
+                let pin = {
+                    // SAFETY: The manifest assigns this pad, its GPIO access and its electrical settings.
+                    let assigned = unsafe {
+                        ::consortium_hal_stm32mp2::gpio::assign::<
+                            ::consortium_hal_stm32mp2::gpio::OutputMode,
+                            _,
+                        >(
+                            __p.PA0,
+                            ::consortium_hal_stm32mp2::gpio::Polarity::ActiveLow,
+                            ::consortium_hal_stm32mp2::gpio::Initial::Inactive,
+                            const { &[] },
+                        )
+                    };
+                    assigned
+                        .unwrap_or_else(|error| {
+                            error.panic_for("peripheral.spi1.device.imu.cs.pin")
+                        })
+                };
+                // SAFETY: The manifest reserves this GPIO chip select for the device.
+                let device = unsafe {
+                    ::consortium_hal_stm32mp2::spi::Device::new_gpio(
+                        pin,
+                        ::consortium_hal_stm32mp2::spi::DeviceHwConfig {
+                            mode: ::consortium_hal_stm32mp2::hal::bus::spi::MODE_3,
+                            lsb_first: true,
+                            frequency: 2000000u32,
+                            polarity: ::consortium_hal_stm32mp2::gpio::Polarity::ActiveLow,
+                        },
+                    )
+                };
+                device
+            },
+            USART2: {
+                // SAFETY: This instance has its validated settings and declared pad routes.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::Assigned::new(
+                        __p.USART2,
+                        ::consortium_hal_stm32mp2::uart::HwConfig {
+                            swap_rx_tx: true,
+                            device: ::core::option::Option::Some(::consortium_hal_stm32mp2::uart::DeviceHwConfig {
+                                baud: 57600u32,
+                                max_baud: ::core::option::Option::Some(115200u32),
+                            }),
+                        },
+                    )
+                };
+                assigned
+            },
+            USART2_CONSOLE: ::consortium_hal_stm32mp2::uart::DeviceHwConfig {
+                baud: 57600u32,
+                max_baud: ::core::option::Option::Some(115200u32),
+            },
+            PF2: {
+                let pin = {
+                    // SAFETY: The manifest assigns this pad, its GPIO access and its electrical settings.
+                    let assigned = unsafe {
+                        ::consortium_hal_stm32mp2::gpio::assign::<
+                            ::consortium_hal_stm32mp2::gpio::AnalogMode,
+                            _,
+                        >(
+                            __p.PF2,
+                            ::consortium_hal_stm32mp2::gpio::Polarity::ActiveHigh,
+                            ::consortium_hal_stm32mp2::gpio::Initial::Inactive,
+                            const { &[] },
+                        )
+                    };
+                    assigned.unwrap_or_else(|error| error.panic_for("gpio.PF2"))
+                };
+                ::consortium_hal_stm32mp2::gpio::prepare_analog(&pin);
+                pin
+            },
+            INPUT_SWITCH: {
+                // SAFETY: The manifest assigns this pad, its GPIO access and its electrical settings.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::gpio::assign::<
+                        ::consortium_hal_stm32mp2::gpio::InputMode,
+                        _,
+                    >(
+                        __p.PA1,
+                        ::consortium_hal_stm32mp2::gpio::Polarity::ActiveHigh,
+                        ::consortium_hal_stm32mp2::gpio::Initial::Inactive,
+                        const {
+                            &[::consortium_hal_stm32mp2::pinctrl::PinConfig::PullUp]
+                        },
+                    )
+                };
+                assigned.unwrap_or_else(|error| error.panic_for("gpio.PA1"))
+            },
+            STATUS_LED: {
+                let pin = {
+                    // SAFETY: The manifest assigns this pad, its GPIO access and its electrical settings.
+                    let assigned = unsafe {
+                        ::consortium_hal_stm32mp2::gpio::assign::<
+                            ::consortium_hal_stm32mp2::gpio::OutputMode,
+                            _,
+                        >(
+                            __p.PH6,
+                            ::consortium_hal_stm32mp2::gpio::Polarity::ActiveLow,
+                            ::consortium_hal_stm32mp2::gpio::Initial::Active,
+                            const {
+                                &[
+                                    ::consortium_hal_stm32mp2::pinctrl::speed(
+                                        ::consortium_hal_stm32mp2::pinctrl::Speed::Medium,
+                                    ),
+                                ]
+                            },
+                        )
+                    };
+                    assigned.unwrap_or_else(|error| error.panic_for("gpio.PH6"))
+                };
+                ::consortium_hal_stm32mp2::gpio::prepare_output(&pin);
+                pin
+            },
+        };
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: resources ready"
         );
@@ -753,16 +950,37 @@ fn _generated() {
             Self::Connect(e)
         }
     }
-    /// Peripheral singletons this endpoint is allowed to construct.
-    ///
-    /// This type deliberately has no `Drop` implementation so fields may
-    /// be moved into drivers independently.
+    /// Hardware assigned to this endpoint.
     #[cfg(target_arch = "arm")]
     #[allow(non_snake_case)]
     pub struct Peripherals {
-        pub SPI1: ::consortium_hal_stm32mp2::Peri<
+        pub I2C2: ::consortium_hal_stm32mp2::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::peripherals::I2C2,
+        >,
+        pub I2C2_BRIDGE: ::consortium_hal_stm32mp2::i2c::Device<u16>,
+        pub I2C2_EEPROM: ::consortium_hal_stm32mp2::i2c::Device<u8>,
+        pub SPI1: ::consortium_hal_stm32mp2::Assigned<
             'static,
             ::consortium_hal_stm32mp2::peripherals::SPI1,
+        >,
+        pub SPI1_IMU: ::consortium_hal_stm32mp2::spi::Device<'static>,
+        pub USART2: ::consortium_hal_stm32mp2::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::peripherals::USART2,
+        >,
+        pub USART2_CONSOLE: ::consortium_hal_stm32mp2::uart::DeviceHwConfig,
+        pub PF2: ::consortium_hal_stm32mp2::gpio::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::gpio::AnalogMode,
+        >,
+        pub INPUT_SWITCH: ::consortium_hal_stm32mp2::gpio::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::gpio::InputMode,
+        >,
+        pub STATUS_LED: ::consortium_hal_stm32mp2::gpio::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::gpio::OutputMode,
         >,
     }
 }

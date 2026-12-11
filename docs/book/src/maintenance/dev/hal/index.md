@@ -40,7 +40,7 @@ and between the two chip families — stays predictable.
   `InterruptHandler<T>`, enables the line, and gives a `Driver<'d, Async>`;
   `new_blocking` gives a `Driver<'d, Blocking>` without the async methods. Neither
   needs a type annotation, but a signature that names the driver spells its mode. GPIO
-  edge interrupts are not wired yet (P3.2), so GPIO keeps its `on_interrupt::<T>()`.
+  edge interrupts are not wired yet (SUP-D1), so GPIO keeps its `on_interrupt::<T>()`.
 - **The application owns the vector table.** Per the workspace convention shared with the
   core doorbells, no HAL crate installs interrupt handlers. The application's
   `bind_interrupts!` defines each vector it binds, and the async constructor enables

@@ -293,7 +293,7 @@ pub struct Driver {
     pub clock: Option<ResourceId>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HwConfig {
     pub frequency: Option<u32>,
     pub i2c_frequency: Option<u32>,
@@ -456,7 +456,7 @@ pub struct SystemIr {
     pub(crate) index: BTreeMap<ResourceKey, ResourceId>,
     pub(crate) functions: Vec<Function>,
     pub(crate) debug_mode: DbgMode,
-    // M1 keeps the existing linker/ELF model. M2 will move it into MemoryLayout.
+    // SUP-B1.1 keeps the existing linker/ELF model. SUP-B1.2 will move it into MemoryLayout.
     pub(crate) remoteproc: std::collections::HashMap<VisibleCore, RemoteprocMemoryLayout>,
 }
 

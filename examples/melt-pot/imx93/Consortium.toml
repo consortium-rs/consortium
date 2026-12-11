@@ -30,7 +30,7 @@ workspace = "nested"
 # [remoteproc.cm33]
 # ram = { origin = 0x20003000, length = 0x1B000 }
 
-# P6.3 prototype, as in `Consortium.bringup.toml`: the MCU crate always links the
+# SUP-C2 prototype, as in `Consortium.bringup.toml`: the MCU crate always links the
 # secure stage (mcu/src/secure.s), so every manifest building it must place the
 # stage at the boot address and move the firmware up 8 KiB. Its hand-written op
 # table (mcu/src/secure.rs) grants only the bring-up resources (MU1, LPIT1, the

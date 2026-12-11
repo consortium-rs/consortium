@@ -1,7 +1,7 @@
 //! Apply generated pin routes without taking ownership of the peripheral.
 
 pub use consortium_hal::pinctrl::{
-    Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed, assign_with,
+    AssignError, Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed, assign_with,
 };
 
 use crate::{Peri, PeripheralType};
@@ -36,6 +36,12 @@ pub fn assign<T: PeripheralType, S, P: PinFor<T, S>>(
     _pad: Peri<'static, P>,
     config: &[PinConfig],
 ) -> Result<(), PadError> {
+    // The bank is needed while programming GPIO registers for the alternate route.
+    let _claim = if let Some((base, _)) = P::ID.bank {
+        crate::claim::gpio_bank(base).map_err(PadError::BankClock)?
+    } else {
+        None
+    };
     // SAFETY: The consumed pad owns this identity and PinFor supplies its route.
     unsafe { crate::claim::apply_pad(P::ID, P::MUX, config) }
 }

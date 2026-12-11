@@ -56,19 +56,16 @@ pin.sda = "I2C2_SDA"
 pin.scl = "I2C2_SCL"
 
 [peripheral.lpspi2]
-owner    = "cm33"
-secure   = false
-pin.sin  = "UART1_RXD"
-pin.sout = "UART2_RXD"
-pin.sck  = "UART2_TXD"
+owner  = "cm33"
+secure = false
 
 [peripheral.lpi2c1]
 owner     = "cm7"
 secure    = false
 frequency = 100000
 
-[gpio]
-GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }
-
 [clock.lpi2c1]
+rate = 24_000_000
+
+[clock.lpspi2]
 rate = 24_000_000

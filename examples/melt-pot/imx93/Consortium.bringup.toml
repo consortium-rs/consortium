@@ -35,7 +35,7 @@ workspace = "nested"
 # [remoteproc.cm33]
 # ram = { origin = 0x20003000, length = 0x1B000 }
 
-# P6.3 prototype: a secure stage (mcu/src/secure.s) owns code TCM blocks 0-1 at
+# SUP-C2 prototype: a secure stage (mcu/src/secure.s) owns code TCM blocks 0-1 at
 # the CM33's boot address and hands over to this firmware in non-secure state.
 # The Embassy firmware moves up 8 KiB: its vector table to 0x0FFE2000 (TRDC
 # block 2), code after it. NXP's imx_rproc boots the CM33 from the ELF section

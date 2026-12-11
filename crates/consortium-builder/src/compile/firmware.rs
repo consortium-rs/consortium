@@ -115,7 +115,7 @@ fn objcopy_or_default(configured: Option<String>) -> String {
 ///
 /// A firmware that already links a section of that name supplies its own boot
 /// vectors, such as an i.MX 93 secure stage that runs before `cortex-m-rt`'s table
-/// (roadmap P6.3). Its `.vector_table` is then left as is, and the supplied
+/// (roadmap SUP-C2). Its `.vector_table` is then left as is, and the supplied
 /// section is only checked to exist; the pre-rename check still holds
 /// `.vector_table` to the vector window.
 async fn objcopy_firmware(

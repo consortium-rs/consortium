@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-# B8.4 hardware check: BASE over the System Manager's SCMI channel. The same
+# SUP-B2.4 hardware check: BASE over the System Manager's SCMI channel. The same
 # system as `Consortium.bringup.toml`, except that the CM7 endpoint is
 # `mcu-scmi`, a firmware that first talks to the System Manager as SCMI agent
 # `M7` and then serves the usual `sensor` channel. Build with
@@ -11,7 +11,7 @@
 # the chip database's `platform.scmi` record, not from this file: the System
 # Manager owns them under every supported configuration, `consortium-cfg`
 # reserves them (an `[[ipc.channel]]` on MU5 is CFG0702), and no generated code
-# constructs the agent until stage C. The firmware builds it by hand from the
+# constructs the agent until SUP-C. The firmware builds it by hand from the
 # record's values and logs `HWCHK-SCMI` lines into the defmt ring. The board must
 # run `mx95frdmrpmsg`, as for the bring-up build; its SCMI_AGENT0 is the record's.
 
