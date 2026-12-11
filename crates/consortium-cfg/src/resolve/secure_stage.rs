@@ -87,7 +87,8 @@ pub(super) fn regions(database: &ChipDatabase) -> [RemoteprocNamedRegion; 2] {
             name: "S_RAM".into(),
             attributes: LinkerRegionAttributes::new(true, true, false),
             window: tcm_window(database, "system_tcm", 1),
-            sections: Vec::new(),
+            // The CMSE services' counts, below the secure stack.
+            sections: vec![keep(".s_state", &[".s3_state"], ".bss")],
         },
     ]
 }

@@ -70,6 +70,15 @@ __s_reset:
     bl      .Lapply_ops
     dsb     sy
     isb     sy
+    @ The services' counts start from zero on every start, as the grants do.
+    ldr     r0, =__s_state_start
+    ldr     r1, =__s_state_end
+    movs    r2, #0
+4:  cmp     r0, r1
+    bhs     5f
+    str     r2, [r0], #4
+    b       4b
+5:
     .if CRUMB_NS
     ldr     r9, =CRUMB_S
     .endif

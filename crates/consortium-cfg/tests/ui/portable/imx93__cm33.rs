@@ -140,7 +140,7 @@ macro_rules! __consortium_secure_stage {
         0x03d00000, ctl : 0x00000000, ctl_offset : 0x0000024c, ctl_mask : 0x00000000,
         gpio : [0x00000000, 0x00000000, 0x00000000] }, { pad : 0x00000010, mux :
         0x00000010, daisy : 0x00000000, ctl : 0x00000000, ctl_offset : 0x000001c0,
-        ctl_mask : 0x00000000, gpio : [0x53810010, 0x00000001, 0x00000000] }, { pad :
+        ctl_mask : 0x00000000, gpio : [0x53810010, 0x00000001, 0x00000001] }, { pad :
         0x00000170, mux : 0x00000010, daisy : 0x00000000, ctl : 0x000018be, ctl_offset :
         0x00000320, ctl_mask : 0x000019fe, gpio : [0x00000000, 0x00000000, 0x00000000] },
         { pad : 0x00000174, mux : 0x00000010, daisy : 0x00000000, ctl : 0x00000000,

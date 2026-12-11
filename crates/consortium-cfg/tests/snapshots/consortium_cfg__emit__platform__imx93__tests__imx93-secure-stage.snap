@@ -37,7 +37,7 @@ macro_rules! __consortium_secure_stage {
         }, { lpcg : 0x00008e00, grant : [0x5247046c, 0x00000080, 0x00000080] }], pads :
         [{ pad : 0x00000010, mux : 0x00000010, daisy : 0x00000000, ctl : 0x00000400,
         ctl_offset : 0x000001c0, ctl_mask : 0x00000600, gpio : [0x53810010, 0x00000001,
-        0x00000000] }, { pad : 0x00000014, mux : 0x00000005, daisy : 0x04300001, ctl :
+        0x00000001] }, { pad : 0x00000014, mux : 0x00000005, daisy : 0x04300001, ctl :
         0x0000130e, ctl_offset : 0x000001c4, ctl_mask : 0x000017fe, gpio : [0x00000000,
         0x00000000, 0x00000000] }], }
     };

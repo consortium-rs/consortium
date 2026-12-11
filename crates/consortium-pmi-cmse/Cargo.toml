@@ -17,7 +17,7 @@
 [package]
 authors.workspace      = true
 categories.workspace   = true
-description            = "Secure reset stage for the i.MX 93 Cortex-M33"
+description            = "Secure reset stage, CMSE services and claim backend for the i.MX 93 Cortex-M33"
 edition.workspace      = true
 keywords.workspace     = true
 license.workspace      = true
@@ -29,3 +29,18 @@ version.workspace      = true
 
 [lints]
 workspace = true
+
+[dependencies]
+# The non-secure claim backend only; the secure side depends on `core` alone.
+consortium-hal = { optional = true, path = "../consortium-hal", version = "0.7.0" }
+defmt          = { optional = true, version = "1" }
+
+[features]
+default = []
+# Derive `defmt::Format` on the non-secure side's types.
+defmt = ["consortium-hal?/defmt", "dep:defmt"]
+# The non-secure side: `Cmse`, the `consortium-hal` claim backend for i.MX 93.
+mimx93 = ["dep:consortium-hal"]
+
+[dev-dependencies]
+object = { default-features = false, features = ["elf", "read_core", "std"], version = "0.41" }

@@ -212,10 +212,16 @@ pub(crate) fn plan(
             }
             (ResourceKey::GpioPin(_), ResourceInfo::GpioPin { pad, port, line }) => {
                 let entry = peripheral(map, port)?;
-                // RGPIO PCNS is a writable register through the secure alias.
+                // RGPIO PCNS.NSE<n> lets non-secure code drive pin n. Only the
+                // secure alias can write it, and only before the port's block is
+                // granted to non-secure code (claims run in that order).
                 gpio_pads.insert(
                     *pad,
-                    [entry.base + SECURE_ALIAS_OFFSET + 0x10, 1 << line, 0],
+                    [
+                        entry.base + SECURE_ALIAS_OFFSET + 0x10,
+                        1 << line,
+                        1 << line,
+                    ],
                 );
             }
             (ResourceKey::Pad(_), ResourceInfo::Pad { .. }) => pad_ids.push(ResourceId(index)),
@@ -667,9 +673,22 @@ bias = "pull-down"
             addr == NVIC_ITNS
                 && set & ((1 << 15) | (1 << 22) | (1 << 24)) == (1 << 15) | (1 << 22) | (1 << 24)
         }));
-        assert_eq!(stage.pads[0].gpio, [0x5381_0010, 1, 0]);
+        assert_eq!(stage.pads[0].gpio, [0x5381_0010, 1, 1]);
         assert_eq!(stage.pads[1].daisy, 0x0430_0001);
         assert_eq!(stage.pads[1].ctl, 0x130e);
+
+        // `stage!` builds the services' gate and row tables in const context and
+        // refuses (at compile time) rows that are not adjacent per key or that
+        // touch more than NSE bits. Run the same builders on this table.
+        let clocks: Vec<_> = stage
+            .clocks
+            .iter()
+            .map(|&(lpcg, grant)| consortium_pmi_cmse::__stage::Clock { lpcg, grant })
+            .collect();
+        assert!(consortium_pmi_cmse::__stage::gate_count(&clocks) > 0);
+        for clock in &clocks {
+            let _ = consortium_pmi_cmse::__stage::rows::<1>(std::slice::from_ref(clock));
+        }
 
         let rendered = crate::render(stage.render()).unwrap();
         let mut settings = insta::Settings::clone_current();
@@ -681,6 +700,149 @@ bias = "pull-down"
         let ap = crate::render(rust::initialize(analyses, VisibleCore::Ap, &ty_crate)).unwrap();
         assert!(cm33.contains(&rendered));
         assert!(!ap.contains("__consortium_secure_stage"));
+    }
+
+    /// The services match a pad claim word for word, so the non-secure
+    /// applier's encoding of the settings `init()` passes must equal the entry
+    /// this module writes for the same manifest pad.
+    #[test]
+    fn pad_entries_match_the_cmse_applier() {
+        use consortium_hal_imx9::hal::pinctrl::{Mux as HalMux, PinConfig};
+
+        // `emit::rust::assignment::pad_config`, with hal-imx9's i.MX 93 speed table.
+        fn pin_configs(config: PadConfig) -> Vec<PinConfig> {
+            let mut out = Vec::new();
+            out.extend(config.bias.map(|bias| match bias {
+                Bias::Disable => PinConfig::BiasDisable,
+                Bias::PullUp => PinConfig::PullUp,
+                Bias::PullDown => PinConfig::PullDown,
+            }));
+            out.extend(config.drive.map(|drive| match drive {
+                Drive::OpenDrain => PinConfig::OpenDrain,
+                Drive::PushPull => PinConfig::PushPull,
+            }));
+            if let Some(speed) = config.speed {
+                let (slew, strength) = match speed {
+                    Speed::Low => (0, 1),
+                    Speed::Medium => (1, 2),
+                    Speed::High => (2, 4),
+                    Speed::VeryHigh => (3, 4),
+                };
+                out.extend([
+                    PinConfig::SlewRate(slew),
+                    PinConfig::DriveStrength(strength),
+                ]);
+            }
+            out.extend(config.schmitt.map(PinConfig::InputSchmitt));
+            out.extend(
+                config
+                    .vendor
+                    .dse
+                    .map(|dse| PinConfig::DriveStrength(dse.into())),
+            );
+            out
+        }
+
+        let route = HalMux::Iomuxc {
+            mux: 0x98,
+            mode: 2,
+            input: Some((0x3cc, 1)),
+            config: 0x248,
+            sion: false,
+        };
+        let biases = [
+            None,
+            Some(Bias::Disable),
+            Some(Bias::PullUp),
+            Some(Bias::PullDown),
+        ];
+        let drives = [None, Some(Drive::PushPull), Some(Drive::OpenDrain)];
+        let speeds = [
+            None,
+            Some(Speed::Low),
+            Some(Speed::Medium),
+            Some(Speed::High),
+            Some(Speed::VeryHigh),
+        ];
+        for bias in biases {
+            for drive in drives {
+                for speed in speeds {
+                    for schmitt in [None, Some(false), Some(true)] {
+                        for dse in [None, Some(1), Some(6)] {
+                            let mut config = PadConfig {
+                                bias,
+                                drive,
+                                speed,
+                                schmitt,
+                                ..Default::default()
+                            };
+                            config.vendor.dse = dse;
+                            let (mask, value) = pad_control(config);
+                            let words =
+                                consortium_pmi_cmse::encode_pad(route, &pin_configs(config))
+                                    .unwrap();
+                            assert_eq!(words[3], mask << 16 | value, "{config:?}");
+                        }
+                    }
+                }
+            }
+        }
+
+        // The route words, for every pad of a manifest with a GPIO (SION) and a
+        // peripheral input.
+        let source = format!(
+            "{MELT_POT}\n[peripheral.lpuart5]\nowner = \"cm33\"\n\
+             pin.rx = {{ pad = \"GPIO_IO01\", bias = \"pull-up\" }}\n\
+             clock = {{ expect = 24_000_000, check = false }}\n\
+             [gpio.GPIO_IO00]\nowner = \"cm33\"\nmode = \"input\"\n"
+        );
+        let frozen = frozen(&source);
+        let (_, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+        let ir = frozen.ir();
+        assert!(!stage.pads.is_empty());
+        for pad in &stage.pads {
+            let resource = ir
+                .resources()
+                .iter()
+                .find(|resource| {
+                    matches!(resource.info, ResourceInfo::Pad {
+                        mux: Mux::Iomuxc { mux_register, .. }, ..
+                    } if mux_register == 0x543c_0000 + pad.mux_offset)
+                })
+                .unwrap();
+            let ResourceInfo::Pad {
+                mux:
+                    Mux::Iomuxc {
+                        mux_mode,
+                        input,
+                        config_register,
+                        ..
+                    },
+                electrical,
+            } = resource.info
+            else {
+                unreachable!()
+            };
+            let route = HalMux::Iomuxc {
+                mux: pad.mux_offset as u16,
+                mode: mux_mode,
+                input: input.map(|(address, select)| ((address - 0x543c_0000) as u16, select)),
+                config: (config_register - 0x543c_0000) as u16,
+                sion: pad.mux & 0x10 != 0,
+            };
+            let words = consortium_pmi_cmse::encode_pad(route, &pin_configs(electrical)).unwrap();
+            assert_eq!(
+                words,
+                [
+                    pad.mux_offset,
+                    pad.mux,
+                    pad.daisy,
+                    pad.ctl_mask << 16 | pad.ctl
+                ],
+                "{}",
+                resource.key
+            );
+        }
     }
 
     #[test]

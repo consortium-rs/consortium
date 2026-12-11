@@ -1,0 +1,24 @@
+# A firmware image that links `stage!` for the CMSE encoding checks in
+# `tests/elf.rs`. It is its own workspace and is never published.
+
+[package]
+edition = "2024"
+name    = "consortium-pmi-cmse-fixture"
+publish = false
+version = "0.0.0"
+
+[workspace]
+
+[dependencies]
+consortium-hal      = { path = "../../../consortium-hal" }
+consortium-pmi-cmse = { features = ["mimx93"], path = "../.." }
+
+[profile.release]
+codegen-units = 1
+debug         = true
+lto           = true
+opt-level     = "s"
+panic         = "abort"
+
+[profile.dev]
+panic = "abort"

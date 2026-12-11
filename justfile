@@ -126,6 +126,7 @@ cargo-lint:
     cargo clippy -p consortium-core --features std,mimx952 --all-targets -- -D warnings
     cargo clippy -p consortium-core --features std,stm32mp25x --all-targets -- -D warnings
     cargo clippy -p consortium-tee --no-default-features --features ta --all-targets -- -D warnings
+    cargo clippy -p consortium-pmi-cmse --features mimx93 --all-targets -- -D warnings
 
 # Lint JavaScript and TypeScript through Vite+
 oxlint:
@@ -486,18 +487,21 @@ test-hal-host:
     cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp23x
     cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp25x
 
-# Run host-side platform-management tests: the provider traits and the SCMI agent
-# against its scripted fake platform.
+# Run host-side platform-management tests: the provider traits, the SCMI agent
+# against its scripted fake platform, and the CMSE services' model and encoding
+# (the latter links a CM33 fixture image).
 test-pmi-host:
     cargo test -p consortium-hal
     cargo test -p consortium-pmi-scmi
     cargo test -p consortium-pmi-scmi --features std
+    cargo test -p consortium-pmi-cmse --features mimx93
 
 # Type-check the PMI crates for the controller cores.
 check-pmi-m:
     cargo check -p consortium-pmi-scmi --target {{ m8_target }}
     cargo check -p consortium-pmi-scmi --target {{ m7_target }}
     cargo check -p consortium-pmi-scmi --target {{ m7_target }} --features defmt
+    cargo check -p consortium-pmi-cmse --target {{ m8_target }} --features mimx93
 
 # ── RISC-V (rv32imc) ────────────────────────────────────────────────────────
 

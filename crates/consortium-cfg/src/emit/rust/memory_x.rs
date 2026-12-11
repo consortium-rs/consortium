@@ -45,7 +45,7 @@ impl LinkerMemory {
             writeln!(out, "\n_stext = {stext:#010x};").expect("String write");
         }
         if self.secure_stage {
-            out.push_str("\n__s_stack_base = ORIGIN(S_RAM);\n__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);\n");
+            out.push_str("\n__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);\n");
         }
         for region in self.regions() {
             for section in &region.sections {
@@ -53,6 +53,21 @@ impl LinkerMemory {
                 let nsc = self.secure_stage
                     && region.name.as_str() == "S_CODE"
                     && section.output == ".nsc";
+                if self.secure_stage
+                    && region.name.as_str() == "S_RAM"
+                    && section.output == ".s_state"
+                {
+                    // Zeroed by the reset stage; the secure stack takes the rest.
+                    out.push_str("  .s_state (NOLOAD) : ALIGN(8)\n  {\n    __s_state_start = .;\n");
+                    for input in &section.inputs {
+                        writeln!(out, "    KEEP(*({input}))").expect("String write");
+                    }
+                    out.push_str("    . = ALIGN(8);\n    __s_state_end = .;\n  } > S_RAM\n");
+                    writeln!(out, "}} INSERT AFTER {};", section.insert_after)
+                        .expect("String write");
+                    out.push_str("__s_stack_base = __s_state_end;\nASSERT(__s_stack_top - __s_stack_base >= 0x200, \"secure stage state leaves too little secure stack\");\n");
+                    continue;
+                }
                 if nsc {
                     writeln!(
                         out,

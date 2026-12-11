@@ -11,7 +11,6 @@ MEMORY
 
 _stext = 0x0ffe3000;
 
-__s_stack_base = ORIGIN(S_RAM);
 __s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);
 
 SECTIONS
@@ -36,6 +35,19 @@ SECTIONS
   } > S_CODE
 } INSERT AFTER .interrupts;
 ASSERT(ADDR(.interrupts) + SIZEOF(.interrupts) <= ADDR(.nsc), "secure stage overlaps NSC veneers");
+
+SECTIONS
+{
+  .s_state (NOLOAD) : ALIGN(8)
+  {
+    __s_state_start = .;
+    KEEP(*(.s3_state))
+    . = ALIGN(8);
+    __s_state_end = .;
+  } > S_RAM
+} INSERT AFTER .bss;
+__s_stack_base = __s_state_end;
+ASSERT(__s_stack_top - __s_stack_base >= 0x200, "secure stage state leaves too little secure stack");
 
 SECTIONS
 {

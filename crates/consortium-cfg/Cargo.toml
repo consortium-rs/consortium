@@ -61,6 +61,8 @@ consortium-hal-imx9 = { default-features = false, features = [
 consortium-hal-stm32mp2 = { default-features = false, features = [
   "stm32mp25x",
 ], path = "../consortium-hal-stm32mp2" }
+# The CMSE applier's pad encoding is checked against the grant table's pad entries.
+consortium-pmi-cmse = { features = ["mimx93"], path = "../consortium-pmi-cmse" }
 # Generated code names the Type-A bells under `bell::{ipcc,mu,hsem}`, which core
 # exposes only with a chip of each family selected.
 consortium-core                 = { features = ["mimx95", "std", "stm32mp25x"], path = "../consortium-core" }

@@ -19,14 +19,14 @@
 pub type Op = [u32; 3];
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Clock {
     pub lpcg: u32,
     pub grant: Op,
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Pad {
     /// IOMUXC mux-register byte offset, also the stable pad key.
     pub pad: u32,
@@ -41,11 +41,253 @@ pub struct Pad {
     pub gpio: Op,
 }
 
+/// One LPCG gate the clock services may open: its key and its rows in `__s_rows`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Gate {
+    pub lpcg: u32,
+    pub first: u16,
+    pub rows: u16,
+}
+
+/// One TRDC word of a gate's grant: its NSE bits and the byte offset of the
+/// word's eight block counters in `__s_block_counts`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row {
+    pub addr: u32,
+    pub bits: u32,
+    pub counters: u32,
+}
+
+/// Secure-only state the services keep in `.s3_state` (system TCM block 0).
+/// The reset routine zeroes it; only the assembly writes it.
+#[repr(C)]
+pub struct State<const N: usize>(core::cell::UnsafeCell<[u32; N]>);
+
+// SAFETY: Only the secure services touch the state, with PRIMASK_S raised.
+unsafe impl<const N: usize> Sync for State<N> {}
+
+impl<const N: usize> State<N> {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
+        Self(core::cell::UnsafeCell::new([0; N]))
+    }
+}
+
+/// The service ABI version, in the high byte of `__pmi_cmse_version()`.
+pub const ABI_VERSION: u32 = 1;
+
+/// Statuses the services return in `r0`.
+pub mod status {
+    pub const OK: u32 = 0;
+    pub const NOT_GRANTED: u32 = 1;
+    pub const INVALID: u32 = 2;
+    pub const COUNT: u32 = 3;
+    pub const UNSUPPORTED: u32 = 4;
+}
+
+/// Number of distinct LPCG keys. Rows of one key must be adjacent.
+pub const fn gate_count(clocks: &[Clock]) -> usize {
+    let mut count = 0;
+    let mut index = 0;
+    while index < clocks.len() {
+        if index == 0 || clocks[index - 1].lpcg != clocks[index].lpcg {
+            let mut earlier = 0;
+            while earlier < index {
+                assert!(
+                    clocks[earlier].lpcg != clocks[index].lpcg,
+                    "clock rows of one LPCG key must be adjacent"
+                );
+                earlier += 1;
+            }
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+/// Number of distinct TRDC words across the clock rows.
+pub const fn word_count(clocks: &[Clock]) -> usize {
+    let mut count = 0;
+    let mut index = 0;
+    while index < clocks.len() {
+        if first_word(clocks, index) == index {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+const fn first_word(clocks: &[Clock], index: usize) -> usize {
+    let mut earlier = 0;
+    while earlier < index {
+        if clocks[earlier].grant[0] == clocks[index].grant[0] {
+            return earlier;
+        }
+        earlier += 1;
+    }
+    index
+}
+
+const fn word_slot(clocks: &[Clock], index: usize) -> u32 {
+    let first = first_word(clocks, index);
+    let mut slot = 0;
+    let mut earlier = 0;
+    while earlier < first {
+        if first_word(clocks, earlier) == earlier {
+            slot += 1;
+        }
+        earlier += 1;
+    }
+    slot
+}
+
+pub const fn gates<const N: usize>(clocks: &[Clock]) -> Table<Gate, N> {
+    let mut entries = [Gate {
+        lpcg: 0,
+        first: 0,
+        rows: 0,
+    }; N];
+    let mut gate = 0;
+    let mut index = 0;
+    while index < clocks.len() {
+        if index == 0 || clocks[index - 1].lpcg != clocks[index].lpcg {
+            entries[gate] = Gate {
+                lpcg: clocks[index].lpcg,
+                first: index as u16,
+                rows: 0,
+            };
+            gate += 1;
+        }
+        entries[gate - 1].rows += 1;
+        index += 1;
+    }
+    assert!(gate == N);
+    Table {
+        len: N as u32,
+        entries,
+    }
+}
+
+pub const fn rows<const N: usize>(clocks: &[Clock]) -> Table<Row, N> {
+    assert!(N == clocks.len());
+    let mut entries = [Row {
+        addr: 0,
+        bits: 0,
+        counters: 0,
+    }; N];
+    let mut index = 0;
+    while index < N {
+        let [addr, clear, set] = clocks[index].grant;
+        // A claim grants and revokes only NSE bits, keeping each block's policy.
+        assert!(
+            clear == set && set & !0x8888_8888 == 0 && set != 0,
+            "clock grants must set NSE bits only"
+        );
+        entries[index] = Row {
+            addr,
+            bits: set,
+            counters: 8 * word_slot(clocks, index),
+        };
+        index += 1;
+    }
+    Table {
+        len: N as u32,
+        entries,
+    }
+}
+
+/// The CCM grant the clock services lift while they write an LPCG: the first
+/// reset grant, or zeroes when the table has no clock rows.
+pub const fn ccm(grants: &[Op], clocks: &[Clock]) -> Op {
+    if clocks.is_empty() {
+        return [0; 3];
+    }
+    assert!(!grants.is_empty(), "clock rows need the CCM grant first");
+    grants[0]
+}
+
+const fn fnv(mut hash: u32, words: &[u32]) -> u32 {
+    let mut index = 0;
+    while index < words.len() {
+        let bytes = words[index].to_le_bytes();
+        let mut byte = 0;
+        while byte < 4 {
+            hash ^= bytes[byte] as u32;
+            hash = hash.wrapping_mul(0x0100_0193);
+            byte += 1;
+        }
+        index += 1;
+    }
+    hash
+}
+
+const fn fnv_ops(mut hash: u32, ops: &[Op]) -> u32 {
+    let mut index = 0;
+    while index < ops.len() {
+        hash = fnv(hash, &ops[index]);
+        index += 1;
+    }
+    hash
+}
+
+/// `__pmi_cmse_version()`'s answer: [`ABI_VERSION`] in bits 31:24 and the low
+/// 24 bits of a 32-bit FNV-1a hash over the table's little-endian words, in
+/// macro order: breadcrumbs, policy, grants, sau, core, ocram, each clock's
+/// key and grant, then each pad's nine words.
+#[allow(clippy::too_many_arguments)]
+pub const fn version(
+    breadcrumbs: u32,
+    policy: &[Op],
+    grants: &[Op],
+    sau: &[Op],
+    core: &[Op],
+    ocram: &[Op],
+    clocks: &[Clock],
+    pads: &[Pad],
+) -> u32 {
+    let mut hash = fnv(0x811c_9dc5, &[breadcrumbs]);
+    hash = fnv_ops(hash, policy);
+    hash = fnv_ops(hash, grants);
+    hash = fnv_ops(hash, sau);
+    hash = fnv_ops(hash, core);
+    hash = fnv_ops(hash, ocram);
+    let mut index = 0;
+    while index < clocks.len() {
+        hash = fnv(hash, &[clocks[index].lpcg]);
+        hash = fnv(hash, &clocks[index].grant);
+        index += 1;
+    }
+    index = 0;
+    while index < pads.len() {
+        let pad = pads[index];
+        hash = fnv(
+            hash,
+            &[
+                pad.pad,
+                pad.mux,
+                pad.daisy,
+                pad.ctl,
+                pad.ctl_offset,
+                pad.ctl_mask,
+                pad.gpio[0],
+                pad.gpio[1],
+                pad.gpio[2],
+            ],
+        );
+        index += 1;
+    }
+    (ABI_VERSION << 24) | (hash & 0x00ff_ffff)
+}
+
 /// Record count followed by fixed-width records (three words per `Op`).
 #[repr(C)]
 pub struct Table<T, const N: usize> {
-    len: u32,
-    entries: [T; N],
+    pub(crate) len: u32,
+    pub(crate) entries: [T; N],
 }
 
 impl<T: Copy, const N: usize> Table<T, N> {

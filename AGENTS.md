@@ -1168,8 +1168,10 @@ block with the pointer lifetime or ownership invariant.
 - Use `just test hal host` for each chip HAL's tests and trybuild suites, run once per
   chip feature (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`);
   CI runs it with `just test pmi host`.
-- Use `just test pmi host` for the provider traits and the SCMI agent's fake-platform
-  tests, and `just check-pmi-m` for the controller-core targets.
+- Use `just test pmi host` for the provider traits, the SCMI agent's fake-platform
+  tests and the CMSE services (a host model of their bodies, plus `tests/elf.rs`,
+  which links a CM33 fixture image and checks the veneers and exit sequence), and
+  `just check-pmi-m` for the controller-core targets.
 - Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`
   for the no-std-shaped shared-memory future path.
 - UART protocol changes should run `cargo test -p consortium-ipc-transport-uart`,

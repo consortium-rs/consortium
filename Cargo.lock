@@ -617,6 +617,7 @@ dependencies = [
  "consortium-ipc",
  "consortium-ipc-transport-memory",
  "consortium-log",
+ "consortium-pmi-cmse",
  "consortium-runtime-app",
  "insta",
  "prettyplease",
@@ -996,6 +997,11 @@ dependencies = [
 [[package]]
 name = "consortium-pmi-cmse"
 version = "0.7.0"
+dependencies = [
+ "consortium-hal",
+ "defmt",
+ "object 0.41.0",
+]
 
 [[package]]
 name = "consortium-pmi-scmi"

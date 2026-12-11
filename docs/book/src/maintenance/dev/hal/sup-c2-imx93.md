@@ -122,7 +122,7 @@ Checked against `9d5bdd9`:
 | SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
 | SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
 | SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                              | 2–3 days     |
-| SUP-C2.5  | CMSE services and the CMSE claim backend                                                                          | fake-register host tests; entry/exit encoding tests            | 3 days       |
+| SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests            | 3 days       |
 | SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs                    | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
 | SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                                         | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
 | SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                                        | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
@@ -176,6 +176,8 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
 
 ### SUP-C2.3: resolver and `Session` checks
 
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
+
 - A `secure_stage` resolver adds `Function::SecureStage` for the CM33 (unless opted out)
   and grants the stage's TCM blocks and the boot section to
   `Owner::Platform(SecureStage)`.
@@ -194,6 +196,8 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
   remains in use while their drivers still access CCM and IOMUXC directly.
 
 ### SUP-C2.4: the grant table
+
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
 
 `emit::platform::imx93`. Its plan maps grants onto units and can fail. Its artifact is
 the `stage!` invocation inside `consortium.gen.rs`. Firmware can link it by
@@ -216,6 +220,8 @@ The table has three parts:
    pins also carry their port's `PCNS` bit.
 
 ### SUP-C2.5: the services and the CMSE backend
+
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
 
 As [The Services](../pmi/secure-stage.md#the-services) and
 [CMSE on Stable Rust](../pmi/secure-stage.md#cmse-on-stable-rust) describe:
