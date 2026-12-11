@@ -659,6 +659,7 @@ fn lowers_shared_irqsteer_outputs_and_edma_error_handlers() {
 
         [peripheral.lpspi9]
         owner = "cm7"
+        clock = { expect = 24_000_000, check = false }
 
         [peripheral.edma5_2_ch0]
         owner = "cm7"

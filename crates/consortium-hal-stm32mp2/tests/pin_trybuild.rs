@@ -1,9 +1,87 @@
 #![cfg(feature = "stm32mp25x")]
 
 use consortium_hal_stm32mp2::{
-    assign_pins, peripherals,
+    assign_pins, claim, gpio, peripherals,
     pinctrl::{Mux, PadApplier, PadError, PadId, PinConfig},
 };
+
+#[test]
+fn assigned_pins_share_the_bank_claim_until_the_last_pin_drops() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::Relaxed},
+    };
+
+    #[derive(Default)]
+    struct Calls {
+        opens: AtomicUsize,
+        closes: AtomicUsize,
+    }
+
+    struct Backend(Arc<Calls>);
+
+    impl PadApplier for Backend {
+        unsafe fn apply(&mut self, pad: PadId, _: Mux, _: &[PinConfig]) -> Result<(), PadError> {
+            match pad.name {
+                "PA2" => Err(PadError::Denied(-3)),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    impl claim::ClaimBackend for Backend {
+        fn clock_enable(&mut self, key: claim::ClockKey) -> Result<(), claim::ClaimError> {
+            assert_eq!(key, claim::key(peripherals::GPIOA::RCC));
+            self.0.opens.fetch_add(1, Relaxed);
+            Ok(())
+        }
+
+        fn clock_disable(&mut self, key: claim::ClockKey) -> Result<(), claim::ClaimError> {
+            assert_eq!(key, claim::key(peripherals::GPIOA::RCC));
+            self.0.closes.fetch_add(1, Relaxed);
+            Ok(())
+        }
+    }
+
+    let calls = Arc::new(Calls::default());
+    assert!(claim::install(Box::leak(Box::new(Backend(calls.clone())))).is_ok());
+    // SAFETY: These stand-ins are exclusively owned and the backend performs no MMIO.
+    let (mut first, second, denied) = unsafe {
+        (
+            gpio::assign::<gpio::OutputMode, _>(
+                peripherals::PA0::steal(),
+                Default::default(),
+                Default::default(),
+                &[],
+            )
+            .unwrap(),
+            gpio::assign::<gpio::OutputMode, _>(
+                peripherals::PA1::steal(),
+                Default::default(),
+                Default::default(),
+                &[],
+            )
+            .unwrap(),
+            gpio::assign::<gpio::OutputMode, _>(
+                peripherals::PA2::steal(),
+                Default::default(),
+                Default::default(),
+                &[],
+            ),
+        )
+    };
+    assert_eq!(denied.err(), Some(PadError::Denied(-3)));
+    assert_eq!(calls.opens.load(Relaxed), 1);
+    {
+        let borrowed = first.reborrow();
+        assert_eq!(borrowed.hardware().polarity, gpio::Polarity::ActiveHigh);
+    }
+    drop(first);
+    assert_eq!(calls.closes.load(Relaxed), 0);
+    drop(second);
+    assert_eq!(calls.closes.load(Relaxed), 1);
+    assert!(claim::take().is_ok());
+}
 
 #[derive(Default)]
 struct Recorder(Vec<(PadId, Mux, Vec<PinConfig>)>);

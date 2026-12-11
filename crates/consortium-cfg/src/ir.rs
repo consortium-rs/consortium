@@ -293,7 +293,7 @@ pub struct Driver {
     pub clock: Option<ResourceId>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HwConfig {
     pub frequency: Option<u32>,
     pub i2c_frequency: Option<u32>,

@@ -1,7 +1,7 @@
 //! Apply generated pin routes without taking ownership of the peripheral.
 
 pub use consortium_hal::pinctrl::{
-    Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed, assign_with,
+    AssignError, Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed, assign_with,
 };
 
 use crate::{Peri, PeripheralType};

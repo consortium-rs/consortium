@@ -48,9 +48,25 @@ codec         = "rkyv"
 owner     = "cm33"
 secure    = false
 frequency = 100000
+pin.scl = { pad = "I2C1_SCL", speed = "medium", drive = "open-drain", schmitt = true, vendor.dse = 5 }
+pin.sda = "I2C1_SDA"
 
 [gpio]
 GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm33" }
 
 [clock.lpi2c1]
+rate = 24_000_000
+
+[peripheral.i3c2]
+owner = "cm33"
+frequency = 4_000_000
+i2c_frequency = 400_000
+pin.scl = "ENET1_MDC"
+pin.sda = "ENET1_MDIO"
+
+[peripheral.i3c2.device.sensor]
+pid = 0x1234_5678
+assigned_address = 0x30
+
+[clock.i3c2]
 rate = 24_000_000

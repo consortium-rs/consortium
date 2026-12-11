@@ -39,7 +39,7 @@ resources
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 18: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 19: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-20: Clock("tpm1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 44, offset: 35584, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+20: Clock("tpm1_gate") Clock(ClockInfo { parent: Some(ResourceId(14)), gate: Some(Lpcg { index: 44, offset: 35584, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [ClockExpectation { rate: 133333333, min: 133333333, max: 133333333, check: false, origin: ManifestPath([Key("clock"), Key("tpm1"), Key("expect")]) }], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.tpm1 Implied { by: Peripheral("TPM1") }
 
 functions

@@ -41,7 +41,7 @@
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use consortium_hal_imx9::Peri;
+use consortium_hal_imx9::Assigned;
 use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaChannel, DmaController, DmaRequest};
 use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
@@ -55,8 +55,6 @@ const C0SC: usize = TPM1_BASE + 0x20;
 const C0V: usize = TPM1_BASE + 0x24;
 const CNSC_DMA: u32 = 1 << 0;
 const CNSC_CHIE: u32 = 1 << 6;
-/// TPM1's AON bus clock rate for this check.
-const TPM_CLOCK_HZ: u32 = 400_000_000 / 3;
 const PWM_HZ: u32 = 1_000;
 /// Tail of the `sensor` window (OCRAM `0x2048_0000`, length `0x4000`).
 const SCRATCH: usize = 0x2048_3F00;
@@ -105,16 +103,8 @@ fn values() -> &'static [u32] {
 }
 
 /// Run the check once, after `init()` (the defmt ring exists from then on).
-pub async fn run(tpm1: Peri<'static, TPM1>) {
-    // SAFETY: The board grants this timer and configures its kernel clock.
-    let timer = unsafe {
-        Timer::new_raw(
-            tpm1,
-            consortium_hal_imx9::timer::HwConfig {
-                clock_hz: TPM_CLOCK_HZ,
-            },
-        )
-    };
+pub async fn run(tpm1: Assigned<'static, TPM1>) {
+    let timer = Timer::new(tpm1);
     let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch0).enable();
     let values = values();

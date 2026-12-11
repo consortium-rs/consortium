@@ -61,3 +61,35 @@ pin.sck  = "PD11"
 [peripheral.spi1.clock]
 expect    = 64_000_000
 tolerance = 320_000
+
+[peripheral.spi1.device.imu]
+cs = { pin = "PA0" }
+mode = 3
+bit_order = "lsb"
+frequency = 2_000_000
+cs_active = "low"
+
+[peripheral.i2c2]
+owner = "cm33"
+frequency = 400_000
+
+[peripheral.i2c2.device.eeprom]
+address = 0x50
+
+[peripheral.i2c2.device.bridge]
+address = 0x290
+
+[peripheral.usart2]
+owner = "cm33"
+swap_rx_tx = true
+pin.tx = { pad = "PA4", speed = "high", drive = "push-pull" }
+pin.rx = { pad = "PA10", bias = "pull-up" }
+
+[peripheral.usart2.device.console]
+baud = 57_600
+max_baud = 115_200
+
+[gpio]
+PH6 = { owner = "cm33", name = "status_led", mode = "output", active = "low", initial = "active", speed = "medium" }
+PA1 = { owner = "cm33", name = "input_switch", mode = "input", bias = "pull-up" }
+PF2 = { owner = "cm33", mode = "analog" }

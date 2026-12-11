@@ -3141,6 +3141,24 @@ mod rcc_bindings {
     impl_gate!(WWDG2, Gate::new(112, 0x08a0, 1, Some(2), Some(0)), Clock::LsMcu);
 }
 
+pub(crate) fn gpio_gate(base: usize) -> Option<crate::rcc::Gate> {
+    match base {
+        0x4424_0000 => Some(peripherals::GPIOA::RCC),
+        0x4425_0000 => Some(peripherals::GPIOB::RCC),
+        0x4426_0000 => Some(peripherals::GPIOC::RCC),
+        0x4427_0000 => Some(peripherals::GPIOD::RCC),
+        0x4428_0000 => Some(peripherals::GPIOE::RCC),
+        0x4429_0000 => Some(peripherals::GPIOF::RCC),
+        0x442a_0000 => Some(peripherals::GPIOG::RCC),
+        0x442b_0000 => Some(peripherals::GPIOH::RCC),
+        0x442c_0000 => Some(peripherals::GPIOI::RCC),
+        0x442d_0000 => Some(peripherals::GPIOJ::RCC),
+        0x442e_0000 => Some(peripherals::GPIOK::RCC),
+        0x4620_0000 if !crate::claim::is_cortex_m0_plus() => Some(peripherals::GPIOZ::RCC),
+        _ => None,
+    }
+}
+
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub(crate) const RIFSC_BASE: usize = 0x4208_0000;
 

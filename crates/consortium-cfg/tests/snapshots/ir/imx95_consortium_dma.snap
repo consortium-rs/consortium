@@ -44,7 +44,7 @@ resources
 19: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 20: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-21: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+21: Clock("lpuart3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 142, root: "LPUART3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart3")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
 22: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 23: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })

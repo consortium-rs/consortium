@@ -80,29 +80,6 @@ debug   = "http://127.0.0.1:5173/"
 source  = "website"
 build   = "website/dist"
 
-# The peripherals below exercise codegen. On NXP's stock System Manager
-# configurations they are not the M7's: LPI2C1 is the SM's PMIC bus and
-# LPSPI6 and GPIO2 also require SM grants for the M7. The HIL bring-up
-# manifest (Consortium.bringup.toml) uses none.
-[peripheral.lpspi6]
-owner    = "cm7"
-secure   = false
-pin.sin  = "GPIO_IO01"
-pin.sout = "GPIO_IO02"
-pin.sck  = "GPIO_IO03"
-
-[gpio]
-GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm7" }
-
-# CM7-owned I2C bus for a real temperature sensor. The generated bring-up
-# constructs an `lpi2c1` handle (base + IRQ baked in, NVIC enabled) clocked from
-# the 24 MHz LPI2C root at a 100 kHz standard-mode bus rate.
-[peripheral.lpi2c1]
-owner     = "cm7"
-secure    = false
-frequency = 100000
-pin.sda   = "I2C1_SDA"
-pin.scl   = "I2C1_SCL"
-
-[clock.lpi2c1]
-rate = 24_000_000
+# MCU pin assignments require the SCMI pin-control backend. The stock
+# System Manager also reserves the PMIC bus and does not grant these pads
+# to the M7, so the example leaves those peripherals to platform firmware.

@@ -43,7 +43,7 @@ use core::pin::pin;
 use core::ptr::{read_volatile, write_volatile};
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use consortium_hal_stm32mp2::Peri;
+use consortium_hal_stm32mp2::Assigned;
 use consortium_hal_stm32mp2::bind_interrupts;
 use consortium_hal_stm32mp2::dma::{self, AnyDmaChannel, DmaChannel, DmaRequest};
 use consortium_hal_stm32mp2::interrupt::{self, typelevel::Handler};
@@ -68,9 +68,6 @@ const DIER_CC1DE: u32 = 1 << 9;
 const HPDMA3_BASE: usize = 0x4042_0000;
 const HPDMA3_CH0: usize = HPDMA3_BASE + 0x50;
 const HPDMA3_CH1: usize = HPDMA3_BASE + 0xD0;
-/// TIM3's kernel clock, assumed equal to TIM2's (64 MHz, the time driver's);
-/// the measured duration checks it.
-const TIM_CLOCK_HZ: u32 = 64_000_000;
 const PWM_HZ: u32 = 1_000;
 /// Tail of the `sensor` window (SRAM `0x2006_4000`, length `0x4000`).
 const SCRATCH: usize = 0x2006_7F00;
@@ -151,7 +148,7 @@ fn dma_snapshot(channel: DMA_Channel) -> (u32, u32, u32) {
 }
 
 /// Run the check once, after `init()` (the defmt ring exists from then on).
-pub async fn run(tim3: Peri<'static, TIM3>) {
+pub async fn run(tim3: Assigned<'static, TIM3>) {
     // SAFETY: the non-secure RCC block for this STM32MP25 instance;
     // only TIM3's own configuration register is written.
     let rcc = unsafe { RCC::from_ptr(RCC_BASE_NS as *mut ()) };
@@ -162,8 +159,8 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
     });
     let tim3cfgr = rcc.TIM3CFGR().read().0;
 
-    // SAFETY: The board grants this timer and configures its kernel clock.
-    let timer = unsafe { Timer::new_raw(tim3, TIM_CLOCK_HZ) }.expect("TIM3 clock claim refused");
+    let timer = Timer::new(tim3).expect("TIM3 clock claim refused");
+    let clock_hz = timer.clock_hz();
     let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch1).enable();
     let cr1 = rd(CR1);
@@ -181,7 +178,7 @@ pub async fn run(tim3: Peri<'static, TIM3>) {
         cnt_before,
         cnt_after
     );
-    if cr1 & 1 == 0 || psc != 0 || arr != TIM_CLOCK_HZ / PWM_HZ - 1 || cnt_before == cnt_after {
+    if cr1 & 1 == 0 || psc != 0 || arr != clock_hz / PWM_HZ - 1 || cnt_before == cnt_after {
         defmt::error!("HWCHK-DMA typed FAIL TIM3 programming or counter readback");
         return;
     }

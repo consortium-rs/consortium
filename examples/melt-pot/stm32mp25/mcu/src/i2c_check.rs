@@ -25,7 +25,7 @@
 //! if:
 //!
 //! 1. the line is masked before the driver exists;
-//! 2. `I2c::new_raw(p.I2C1, Irqs, …)` enables it;
+//! 2. `I2c::new(p.I2C1, Irqs, …)` enables it;
 //! 3. the probe resolves (with any result) before [`DEADLINE`];
 //! 4. dropping the driver masks the line again;
 //! 5. the same singleton, reborrowed, builds a second driver, `set_config`
@@ -40,7 +40,7 @@
 //! progress at all, means RIF does not give the CM33 I2C1: the board
 //! configuration, not the bindings, and the check moves to SUP-C.
 
-use consortium_hal_stm32mp2::Peri;
+use consortium_hal_stm32mp2::Assigned;
 use consortium_hal_stm32mp2::i2c::{self, I2c};
 use consortium_hal_stm32mp2::interrupt::typelevel::{I2C1 as Line, Interrupt};
 use consortium_hal_stm32mp2::pac::peripherals::rcc::RCC;
@@ -59,7 +59,7 @@ const ISR: usize = 0x4012_0018;
 const RCC_BASE_NS: usize = 0x4420_0000;
 
 /// Run after the DMA check, before the IPC bring-up.
-pub async fn run(mut peri: Peri<'static, I2C1>) {
+pub async fn run(mut peri: Assigned<'static, I2C1>) {
     // SAFETY: the non-secure RCC block; only I2C1's own configuration
     // register is written.
     let rcc = unsafe { RCC::from_ptr(RCC_BASE_NS as *mut ()) };
@@ -75,20 +75,7 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
     let before = Line::is_enabled();
 
     let config = i2c::Config::default();
-    let hw = i2c::HwConfig {
-        frequency: crate::I2C1_FREQUENCY,
-    };
-    // SAFETY: The DK grants this instance to the MCU and the RCC gate is
-    // enabled above. The probe reads the live kernel clock.
-    let first = match unsafe {
-        I2c::new_raw(
-            peri.reborrow(),
-            crate::Irqs,
-            hw,
-            consortium_hal_stm32mp2::peripherals::I2C1::frequency(),
-            config,
-        )
-    } {
+    let first = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
             defmt::info!("HWCHK-I2C probe I2C1 ok");
             let enabled = Line::is_enabled();
@@ -108,16 +95,7 @@ pub async fn run(mut peri: Peri<'static, I2C1>) {
         !Line::is_enabled()
     );
 
-    // SAFETY: The first driver released the singleton and the platform setup is unchanged.
-    let second = match unsafe {
-        I2c::new_raw(
-            peri.reborrow(),
-            crate::Irqs,
-            hw,
-            consortium_hal_stm32mp2::peripherals::I2C1::frequency(),
-            config,
-        )
-    } {
+    let second = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
             let enabled = Line::is_enabled();
             let mut runtime = config;

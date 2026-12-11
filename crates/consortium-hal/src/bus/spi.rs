@@ -1,6 +1,8 @@
 //! Per-device SPI settings and transaction ownership.
 
 use embedded_hal::delay::DelayNs;
+pub use embedded_hal::spi::{MODE_0, MODE_1, MODE_2, MODE_3};
+
 use embedded_hal::spi::{ErrorKind, ErrorType, Mode, Operation};
 
 use super::SharedBus;

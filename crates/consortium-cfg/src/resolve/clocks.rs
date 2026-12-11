@@ -489,7 +489,12 @@ fn apply_options(
                 None,
             )?;
         }
-        if device.gate.is_none() {
+        // Some i.MX driver instances have no clock record in the chip map.
+        // Firmware still needs the board's nominal rate for its divisors.
+        let nominal_only = options.check == Some(false)
+            && matches!(owner, Owner::Core(VisibleCore::Mcore(_)))
+            && catalog.target.family != Family::Stm32mp2;
+        if device.gate.is_none() && !nominal_only {
             report(
                 CfgError::UnreadableClock(format!("the owner cannot read clock '{}'", device.name)),
                 at.key("expect"),

@@ -16,9 +16,8 @@
 
 //! Peripheral bring-up code generation.
 //!
-//! Emits the manifest-owned HAL singleton allowlist, configuration constants,
-//! the `Irqs` interrupt bindings ([`Peripherals::bindings`]), and NVIC
-//! priorities.
+//! Emits the `Irqs` interrupt bindings ([`Peripherals::bindings`]) and NVIC
+//! priorities for manifest-owned HAL peripherals.
 //!
 //! Drivers take the chip HAL's peripheral singletons rather than MMIO bases, so
 //! generated `init` moves only declared fields out of `hal::init()`. Bases no
@@ -36,17 +35,6 @@ use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
 use crate::emit::rust::interrupt::InterruptLine;
-
-/// A codegen-supported peripheral kind, resolved for one instance.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PeripheralKind {
-    /// I2C master configuration constants.
-    I2c { frequency: u32 },
-    /// GPIO port (no interrupt bring-up yet).
-    Gpio,
-    /// A declared singleton with no Consortium-owned driver policy.
-    Other,
-}
 
 /// A driver handler and the CPU line that delivers its interrupt.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,14 +56,12 @@ pub(crate) enum PeripheralHandler {
 pub struct PeripheralInstance {
     /// Core that owns (and constructs) this peripheral.
     pub owner: VisibleCore,
-    /// Config key, used verbatim as the handle field/ident (e.g. `lpi2c1`).
+    /// Config key used in manifest diagnostics (e.g. `lpi2c1`).
     pub key: String,
     /// Chip HAL peripheral singleton for this instance, spelled as the chip
     /// database does (e.g. `LPI2C1`). Names the type the driver is handed.
     pub singleton: String,
-    /// The resolved driver kind and its parameters.
-    pub kind: PeripheralKind,
-    pub clock_hz: Option<u32>,
+    pub(crate) assignment: super::assignment::DriverAssignment,
     /// Interrupt handlers used by the async driver.
     pub interrupts: Vec<PeripheralInterrupt>,
 }
@@ -88,51 +74,11 @@ pub struct Peripherals {
     pub hal_crate: String,
     /// Instances for every core; [`Peripherals::initialize`] filters by core.
     pub instances: Vec<PeripheralInstance>,
+    pub(crate) gpios: Vec<super::assignment::GpioAssignment>,
+    pub(crate) family: crate::target::Family,
 }
 
 impl Peripherals {
-    /// Emit the peripheral bring-up module for `core`, or `None` when that core
-    /// owns no codegen-supported peripherals (so the generated file is
-    /// unchanged for peripheral-free cores).
-    pub fn initialize(&self, core: VisibleCore) -> Option<TokenStream> {
-        let owned: Vec<&PeripheralInstance> =
-            self.instances.iter().filter(|p| p.owner == core).collect();
-        let hal: syn::Path =
-            syn::parse_str(&self.hal_crate).expect("hal_crate must be a valid path");
-        let mut fields = Vec::new();
-        let mut constants = Vec::new();
-
-        for instance in owned {
-            let singleton = ident(&instance.singleton);
-            fields.push(quote! {
-                pub #singleton: #hal::Peri<'static, #hal::peripherals::#singleton>
-            });
-
-            if let Some(clock_hz) = instance.clock_hz {
-                let clock_const = ident(&format!("{}_CLOCK_HZ", instance.singleton));
-                constants.push(quote! { pub const #clock_const: u32 = #clock_hz; });
-            }
-            if let PeripheralKind::I2c { frequency } = instance.kind {
-                let frequency_const = ident(&format!("{}_FREQUENCY", instance.singleton));
-                constants.push(quote! { pub const #frequency_const: u32 = #frequency; });
-            }
-        }
-
-        Some(quote! {
-            /// Peripheral singletons this endpoint is allowed to construct.
-            ///
-            /// This type deliberately has no `Drop` implementation so fields may
-            /// be moved into drivers independently.
-            #[cfg(target_arch = "arm")]
-            #[allow(non_snake_case)]
-            pub struct Peripherals {
-                #(#fields,)*
-            }
-
-            #(#constants)*
-        })
-    }
-
     /// The `Irqs` binding struct for `core`'s owned peripherals, or nothing
     /// when none of them has a line to bind.
     ///
@@ -254,16 +200,6 @@ impl Peripherals {
             });
         quote! { #(#statements)* }
     }
-
-    /// The singleton idents `peripherals` takes on `core`, in parameter order,
-    /// so `init` can spell the matching `hal::init()` fields.
-    pub fn arguments(&self, core: VisibleCore) -> Vec<Ident> {
-        self.instances
-            .iter()
-            .filter(|p| p.owner == core)
-            .map(|p| ident(&p.singleton))
-            .collect()
-    }
 }
 
 /// Emit one IRQSTEER output vector and its typed bindings.
@@ -316,7 +252,7 @@ fn irqsteer_vector(
 
 /// Build a Rust identifier from a config key or symbol, sanitizing characters
 /// the manifest allows but Rust does not.
-fn ident(raw: &str) -> Ident {
+pub(super) fn ident(raw: &str) -> Ident {
     let mut out = String::with_capacity(raw.len());
     for ch in raw.chars() {
         if ch.is_ascii_alphanumeric() || ch == '_' {
@@ -348,12 +284,13 @@ mod tests {
     fn peripherals(owner: VisibleCore, irq: InterruptLine) -> Peripherals {
         Peripherals {
             hal_crate: "::consortium_hal_stm32mp2".to_string(),
+            family: crate::target::Family::Stm32mp2,
+            gpios: Vec::new(),
             instances: vec![PeripheralInstance {
                 owner,
                 key: "i2c8".to_string(),
                 singleton: "I2C8".to_string(),
-                clock_hz: Some(24_000_000),
-                kind: PeripheralKind::I2c { frequency: 100_000 },
+                assignment: Default::default(),
                 interrupts: vec![PeripheralInterrupt {
                     line: irq,
                     steering: None,

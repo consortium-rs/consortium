@@ -18,7 +18,7 @@ use crate::rcc::{Gate, Gated};
 
 /// Distinct gates one core can hold at once. RCC has about 120; a controller core
 /// drives far fewer.
-const SLOTS: usize = 32;
+const SLOTS: usize = 32 + 12; // Up to twelve additional GPIO banks.
 
 static CLAIMS: Claims<SLOTS> = Claims::new();
 
@@ -61,6 +61,24 @@ pub(crate) fn enable_gate(gate: Gate) -> Result<Claim, ClaimError> {
         Ok(())
     })?;
     Ok(Claim { gate })
+}
+
+/// Claim a GPIO bank by the base supplied by the generated pad or bank binding.
+pub(crate) fn gpio_bank(base: usize) -> Result<Option<Claim>, ClaimError> {
+    crate::chip::gpio_gate(base).map(enable_gate).transpose()
+}
+
+// MP25 reuses the M33 singleton map on the CM0+, where GPIOZ has no RCC gate.
+#[cfg(feature = "stm32mp25x")]
+pub(crate) fn is_cortex_m0_plus() -> bool {
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    {
+        // SAFETY: SCB.CPUID is an architecturally defined read-only register.
+        let cpuid = unsafe { core::ptr::read_volatile(0xE000_ED00 as *const u32) };
+        cpuid >> 4 & 0xFFF == 0xC60
+    }
+    #[cfg(not(all(target_arch = "arm", target_os = "none")))]
+    false
 }
 
 /// Apply a pad route through the installed backend, or the GPIO registers.

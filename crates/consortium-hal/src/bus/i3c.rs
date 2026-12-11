@@ -39,6 +39,7 @@ impl DeviceHwConfig {
 /// The platform's assignment of one I3C device.
 pub struct Device {
     hw: DeviceHwConfig,
+    preassigned: bool,
 }
 
 impl Device {
@@ -48,7 +49,28 @@ impl Device {
     /// assigned address must have been programmed during bus bring-up.
     #[doc(hidden)]
     pub const unsafe fn new(hw: DeviceHwConfig) -> Self {
-        Self { hw }
+        Self {
+            hw,
+            preassigned: true,
+        }
+    }
+
+    /// Declare the expected identity. DAA must bind its address before transfers.
+    #[doc(hidden)]
+    pub const fn from_manifest(hw: DeviceHwConfig) -> Self {
+        Self {
+            hw,
+            preassigned: false,
+        }
+    }
+
+    #[doc(hidden)]
+    pub const fn assigned_address(&self) -> Option<u8> {
+        if self.preassigned {
+            self.hw.assigned_address
+        } else {
+            None
+        }
     }
 
     #[doc(hidden)]
@@ -77,11 +99,12 @@ macro_rules! __i3c_device {
             /// Build an I3C target handle using the address assigned at bring-up.
             /// A target without a preassigned address can be bound after DAA.
             pub const fn new(bus: &'a SharedBus<I3c<'d, M>>, device: Device) -> Self {
+                let address = device.assigned_address();
                 let hw = device.into_hw();
                 Self {
                     bus,
                     hw,
-                    address: hw.assigned_address,
+                    address,
                     mode: BusMode::I3cSdr,
                 }
             }

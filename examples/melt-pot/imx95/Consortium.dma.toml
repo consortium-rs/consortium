@@ -103,3 +103,7 @@ mtu           = 128
 # The DMA check configures LPUART3's internal loopback directly.
 [peripheral.lpuart3]
 owner = "cm7"
+
+# Nominal board root used by the loopback divider.
+[clock.lpuart3]
+rate = 24_000_000

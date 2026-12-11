@@ -285,6 +285,11 @@ fn generated_interrupt_bindings_compile() {
         for name in peripherals {
             writeln!(manifest, "\n[peripheral.{name}]\nowner = \"{core}\"").unwrap();
         }
+        if core == VisibleCore::Mcore(McoreName::Cm7) {
+            for name in ["can1", "i3c1", "lpi2c1", "lpspi1", "lpuart1"] {
+                writeln!(manifest, "\n[clock.{name}]\nrate = 24_000_000").unwrap();
+            }
+        }
         let frozen =
             compile_with_diagnostics(&manifest, std::path::Path::new("Consortium.toml")).unwrap();
         let bindings = frozen.analyses().unwrap().cores.peripherals.bindings(core);
