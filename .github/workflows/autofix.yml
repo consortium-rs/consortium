@@ -1,0 +1,62 @@
+name: autofix.ci # needed to securely identify the workflow
+
+# Applies the formatters and the fast lint fixers from `just fix`, then lets
+# autofix.ci push the result to the pull request. `cargo clippy --fix` is left
+# out: it compiles the PR (OP-TEE SDK and all), which `linters.yml` already does.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  autofix:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.3
+        with:
+          # `just rustfmt` runs `cargo fmt` per manifest, which resolves the
+          # vendor submodules as path dependencies.
+          submodules: recursive
+
+      - name: Setup just
+        uses: extractions/setup-just@v4
+
+      - name: Install taplo
+        uses: taiki-e/install-action@v2
+        with:
+          tool: taplo
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v8.2.0
+
+      - name: Setup vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '24'
+          cache: true
+
+      - name: Install Vite+ dependencies
+        run: vp install
+
+      - name: Ensure rustfmt
+        run: rustup component add rustfmt
+
+      - name: Apply JavaScript and TypeScript fixes
+        # Unfixable findings fail `linters.yml`; keep going to push the rest.
+        continue-on-error: true
+        run: just oxfix
+
+      - name: Apply Python fixes
+        # Unfixable findings fail `linters.yml`; keep going to push the rest.
+        continue-on-error: true
+        run: just ruff-fix
+
+      - name: Format Rust, frontend, Python and TOML
+        run: just fmt
+
+      - uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a
