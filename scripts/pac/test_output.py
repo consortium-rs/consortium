@@ -953,10 +953,16 @@ def check_imx93_root_reader(linux):
         sources = {
             "clk-composite-93.c": {
                 "CCM_STAT_OFFSET": "STAT_OFFSET",
-                **{name: name for name in (
-                    "CCM_DIV_WIDTH", "CCM_MUX_SHIFT", "CCM_MUX_MASK",
-                    "CCM_OFF_SHIFT", "CCM_BUSY_SHIFT",
-                )},
+                **{
+                    name: name
+                    for name in (
+                        "CCM_DIV_WIDTH",
+                        "CCM_MUX_SHIFT",
+                        "CCM_MUX_MASK",
+                        "CCM_OFF_SHIFT",
+                        "CCM_BUSY_SHIFT",
+                    )
+                },
             },
             "clk-fracn-gppll.c": {
                 name: name for name in ("PLL_NUMERATOR", "PLL_DENOMINATOR", "PLL_DIV")

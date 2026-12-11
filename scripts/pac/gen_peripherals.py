@@ -908,7 +908,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                 out.append(f"    {instance} => {offsets[source]:#06x},")
         out.extend(["}", ""])
 
-        out.append("/// i.MX 93 functional roots from the chip dump's clock_root records.")
+        out.append(
+            "/// i.MX 93 functional roots from the chip dump's clock_root records."
+        )
         out.append("pub(crate) const CLOCK_ROOTS: &[crate::clock::imx93::Root] = &[")
         for peripheral in peripherals:
             root = peripheral.get("clock_root")
@@ -926,7 +928,6 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                 ]
             )
         out.extend(["];", ""])
-
 
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}
