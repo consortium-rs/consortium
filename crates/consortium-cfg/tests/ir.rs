@@ -236,7 +236,7 @@ fn time_driver_rejects_booleans() {
     let manifest = include_str!("diag/cfg0701/Consortium.toml");
     for (value, message) in [
         ("true", "Omit the key"),
-        ("false", "Use `systick` (stage D)"),
+        ("false", "Use `systick` (SUP-D5)"),
     ] {
         let manifest = manifest.replace("\"tim2\"", value);
         let mut dcx = DiagCtxt::default();

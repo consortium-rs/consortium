@@ -54,7 +54,7 @@ pub(crate) trait SealedInstance {
 
 ::consortium_hal::lines! {
     /// Interrupt lines of a GPIO port: none. Edges reach the core through
-    /// EXTI, not the port (P3.2).
+    /// EXTI, not the port (SUP-D1).
     pub struct Lines {}
 }
 

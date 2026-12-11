@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-# P2.5 hardware DMA check: `Consortium.bringup.toml` plus one `[peripheral.*]`
+# SUP-A1 hardware DMA check: `Consortium.bringup.toml` plus one `[peripheral.*]`
 # entry. Declaring it hands the generated module `TIM3`, and `mcu/build.rs`
 # compiles `mcu/src/dma_check.rs` into the firmware only when it does; the check
 # runs once after `init()` and logs `HWCHK-DMA` lines into the defmt ring, then the
@@ -79,7 +79,7 @@ mtu           = 128
 [peripheral.tim3]
 owner = "cm33"
 
-# The P2.6/P3.1 check (`mcu/src/i2c_check.rs`) builds I2C1 from the generated
+# The SUP-A4 check (`mcu/src/i2c_check.rs`) builds I2C1 from the generated
 # `Irqs`. Linux's DK device tree uses only I2C2 and I2C8; I2C1's pads are not
 # muxed, so the probe expects an error. The HAL reads the live kernel clock.
 [peripheral.i2c1]

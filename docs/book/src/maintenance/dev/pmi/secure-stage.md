@@ -13,8 +13,8 @@ firmware non-secure on an FRDM-i.MX93
 - _(later on 2026-12-08)_ claims go through `consortium-hal::claim`, a seam in the HAL,
   and this crate provides its i.MX 93 backend instead of a `Claims` handle of its own.
 
-Nothing below is generated yet. This is roadmap P6.3, built in
-[stage C, step 10](../hal/stage-c-imx93.md).
+Nothing below is generated yet. This is roadmap SUP-C2, built in
+[SUP-C2](../hal/sup-c2-imx93.md).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
@@ -61,7 +61,7 @@ references per key, so the same calls run on every family against a different ba
 - `consortium-pmi-scmi`'s backend on i.MX 95/952.
 
 Drivers claim in their constructors and release on `Drop`
-([stage C, STM32MP2, decision 5](../hal/stage-c-stm32mp2.md#decisions-to-confirm),
+([SUP-C, STM32MP2, decision 5](../hal/sup-c1-stm32mp2.md#decisions-to-confirm),
 decided 2026-12-08). The
 STM32MP25 CM0+ has no TrustZone, and uses the register backend.
 
@@ -96,7 +96,7 @@ Decided on 2026-12-02, revised where marked:
    is a host-testable snapshot diff, not new code.
 6. **IOMUXC stays secure-only, and CCM is read-only for user code** _(revised
    2026-12-08)_. User code can neither re-mux a pad nor gate a clock directly, and it
-   reads the clock roots for `frequency()` (roadmap P2.3). The read-only grant is a
+   reads the clock roots for `frequency()` (roadmap SUP-C0.2). The read-only grant is a
    free `TRDC_A` MBC0 policy set to `NP(R) | NU(R)`, confirmed on hardware on
    2026-12-03
    ([engineering log, Step 10](../../log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
@@ -137,9 +137,9 @@ Decided on 2026-12-02, revised where marked:
     and this crate implements it; no chip HAL depends on this crate. A chip HAL calling
     a PMI crate directly would close the cycle `consortium-core → chip HAL → PMI crate
 → consortium-core`, and Cargo rejects package cycles even through optional
-    dependencies. Stage C removes the first edge too, by moving the doorbell
+    dependencies. SUP-C removes the first edge too, by moving the doorbell
     constructors into the chip HALs
-    ([stage C, STM32MP2, C9.0](../hal/stage-c-stm32mp2.md#c90-doorbell-constructors-move-to-the-chip-hals)).
+    ([SUP-C, STM32MP2, SUP-C1.0](../hal/sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals)).
 
 ## What the Stage Does
 
@@ -318,7 +318,7 @@ waits for a service that needs it.
 - every entry point user code calls resolves into that section;
 - the secure stack is reserved, and the `MSPLIM_S` value in the table is its base.
 
-**Hardware (stage C's `HIL P<n>`, see the [plan](../hal/stage-c-imx93.md#c109-the-board-run)):**
+**Hardware (SUP-C's `HIL P<n>`, see the [plan](../hal/sup-c2-imx93.md#sup-c29-the-board-run)):**
 
 - `__pmi_cmse_version()` answers from non-secure state with the build's table hash;
 - after each entry point returns, an `asm!` probe reads `r1`–`r3` and `r12` as zero;
@@ -334,7 +334,7 @@ SYSCFG holds. In the DK's A35-TD configuration that secure side already belongs 
 boot firmware. The Linux tree reserves `tfm-code@80000000` and `tfm-data@80900000` next
 to `cm33-cube-fw@80100000`, and the `m33` remoteproc node programs only
 `st,syscfg-nsvtor`. So a secure image Consortium does not build hands over to our
-non-secure one. That is an inference from the tree. Stage C's `HIL P1` on the DK reads
+non-secure one. That is an inference from the tree. SUP-C's `HIL P1` on the DK reads
 SYSCFG's secure vector register and the code it points to, to confirm it.
 
 Even with a secure side of its own, the M33 is CID2, not the trusted-domain CID, so it
@@ -491,7 +491,7 @@ Each is a new entry point under the same rules, so none changes the ABI:
    `examples/melt-pot/imx93/mcu/src/secure.s`, the services, `stage!`, and `Cmse`.
 2. TRDC geometry in `consortium-data`, the i.MX 93 renderer, `Session` checks
    (including `CFG0811`), and the automatic layout shift.
-3. The claim seam in `consortium-hal` (stage C, step 9), and `hal-imx9`'s constructors
+3. The claim seam in `consortium-hal` (SUP-C1.3), and `hal-imx9`'s constructors
    claiming through it; `ungate` and the CM33 register pad applier become the opt-out
    backend.
 4. The three layout checks, the CMSE checks, and fixture tests for the existing rename

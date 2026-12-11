@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! B8.4: BASE over the i.MX 95 System Manager's SCMI channel, on the CM7.
+//! SUP-B2.4: BASE over the i.MX 95 System Manager's SCMI channel, on the CM7.
 //!
 //! Built from `../Consortium.scmi.toml`. The generated `init()` brings the core
 //! up exactly as in the bring-up build (defmt ring, MPU, NVIC for MU7, time
@@ -27,7 +27,7 @@
 //! bring-up run, plus `HIL S1` (BASE) and `HIL S2` (the agent's clock, pin and
 //! peripheral rights, [`rights`]), this check's verdicts.
 //!
-//! The agent is hand-built: stage C's generated `init()` will construct it from
+//! The agent is hand-built: SUP-C's generated `init()` will construct it from
 //! the chip database's `platform.scmi` record, but until then nothing does, so
 //! [`scmi`] repeats the record's values.
 

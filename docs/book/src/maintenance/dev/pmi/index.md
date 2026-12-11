@@ -17,7 +17,7 @@ Who owns a resource differs per chip, and so does how a core gets it:
 | RISC-V platforms  | A platform microcontroller                  | Asks it over RPMI              |
 
 Before PMI, the i.MX 95 path did not exist: `consortium-hal-imx9`'s `clock` module is
-deliberately inert there, and [pin assignment](../hal/pin-assignment.md) step 4 had no
+deliberately inert there, and [pin assignment](../hal/pin-assignment.md) item 4 had no
 way to mux a pad from the M7. Drivers and generated `init()` should not have to know
 which row they are on.
 
@@ -76,9 +76,9 @@ shared-memory IPC transport into `consortium-core` first.
    not from the reference manual. That belongs in the chip database as an SCMI record
    (transport bell, a2p/p2a lines, shmem window, agent), with `Session` reserving the MU
    so no `[[ipc.channel]]` can claim it. Built in
-   [i.MX 95 System Manager Binding](imx95-binding.md) (P6.1, 2026-12-07), with BASE
+   [i.MX 95 System Manager Binding](sup-b2-imx95-binding.md) (SUP-B2, 2026-12-07), with BASE
    passed on an FRDM-i.MX95. The agent is still built by hand; generated `init()`
-   constructs it in stage C.
+   constructs it in SUP-C.
 2. **Lowering.** `consortium-cfg` should turn `[peripheral.*] clock`/`frequency` and
    `pin.*` into provider calls for SM chips. Generated MCU `init()` is synchronous and
    infallible today, so this needs either an async bring-up step or a polled one.

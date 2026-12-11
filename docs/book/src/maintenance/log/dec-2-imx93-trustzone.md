@@ -24,7 +24,7 @@ remoteproc and NXP's TF-A, as before.
 1. **Generate the op table.** It is hand-written in `mcu/src/secure.rs`;
    `consortium-cfg` should emit it from the manifest (the i.MX 93 renderer of the
    access-control IR), with the block arithmetic from the
-   [TRDC table](../dev/hal/embassy-gap-roadmap.md#trdc-from-the-cm33).
+   [TRDC table](../dev/hal/hal-decisions.md#trdc-from-the-cm33).
 2. **Make CCM read-only for user code.** The prototype grants user code the whole CCM
    because HAL drivers still open their LPCG gates at runtime. The generated stage
    should open the gates itself and grant CCM read-only (Step 10), so `frequency()` can

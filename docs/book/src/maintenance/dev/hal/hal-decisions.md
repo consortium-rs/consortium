@@ -4,15 +4,15 @@
 
 ## Database
 
-Re-verified on 2026-11-30. Since Phase 1, the HAL drivers themselves have barely
+Re-verified on 2026-11-30. Since `SUP-0`, the HAL drivers themselves have barely
 changed. The work landed in data, platform plumbing and new chips:
 
 - **Signal databases** (#58–#60): per-family pin, mux, package and DMA-request data
   (`database/signal/<family>.json`, `consortium_data::signal`), checked against CubeMX,
-  plus manifest pin validation in `Session`. This is the data half of P2.4/P2.5; see
+  plus manifest pin validation in `Session`. This is the data half of SUP-A6/SUP-A1; see
   those items.
 - **Platform management** (#66, #69): `consortium-pmi` provider traits and the
-  `consortium-pmi-scmi` agent. This is the client half of P6.1; see that item.
+  `consortium-pmi-scmi` agent. This is the client half of SUP-B2; see that item.
 - **Type-A doorbells** (#40–#42, #65): IPCC, MU and HSEM share one wait/ISR protocol in
   `consortium_core::bell`, with each block supplying only its register model.
 - **i.MX 952** (#63, #64, #77, #82): its own singleton map, interrupt table, eight
@@ -25,64 +25,64 @@ changed. The work landed in data, platform plumbing and new chips:
   `wait_event` unmasks again. That removes a read-modify-write race with task-side
   `dier_modify` and the `DIEROK` spin inside the vector, while keeping one interrupt per
   wait, so a fast-recurring event cannot tail-chain the handler and starve the task. _Residue:_ the `DIEROK` wait is a fixed poll count (`SYNC_POLLS`)
-  that gives up silently, not P1.2's `Timeout`.
+  that gives up silently, not SUP-0.2's `Timeout`.
 - **i.MX 95 LPIT1 rate** (#73): measured at 400/3 MHz on the FRDM-i.MX95, not the
   24 MHz assumed before; `LPIT1_RATE` is now one constant for every family. It is still
-  a reference-board constant rather than a register read (P2.3).
+  a reference-board constant rather than a register read (SUP-C0.2).
 
-## Decision on Phase 2
+## Decisions on generated metadata and lowering
 
-**Status (2026-12-03): not complete; P2.1 and P2.5 are implemented.** Every decision behind
-Phase 2 is now made, on all three families (the last ones are the
+**Status (2026-12-03): not complete; SUP-A2 and SUP-A1 are implemented.** Every decision behind
+generated metadata and its lowering (`SUP-A`, `SUP-C0`) is now made, on all three families (the last ones are the
 [clock decisions](#clock-decisions-2026-12-03) below the table), so what remains is
-implementation. The i.MX 95/952 halves of P2.2 and P2.3 wait on P6.1's binding:
+implementation. The i.MX 95/952 halves of SUP-C0.1 and SUP-C0.2 wait on SUP-B2's binding:
 
-| Item | Decided                                                                                                                                        | Data and hardware facts                                                                                          | Implemented           | Remaining                                                                                                                                                 |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2.1 | Yes: generator-side data, no runtime `METADATA`                                                                                                | Pins, DMA requests, every interrupt line and clock gates generated; `just pac-test` checks them                  | Yes (2026-12-03)      | Register versions, when a driver needs them                                                                                                               |
-| P2.2 | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable                                                         | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`                         | No                    | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates are claimed through the [CMSE services](../pmi/secure-stage.md) (P6.3) |
-| P2.3 | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI                                                                   | Confirmed on hardware: the M33 reads flexgen unfiltered                                                          | No                    | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                                          |
-| P2.4 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR, `HwConfig`, named `[gpio]`, one `assign_pins!` with per-chip appliers | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF                          | HAL side (2026-12-05) | Schema (Stage B) and per-family lowering (Stage C); see the [implementation plan](pin-assignment.md#implementation-plan)                                  |
-| P2.5 | Yes; STM32MP2 cut 2 only                                                                                                                       | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes                   | None                                                                                                                                                      |
-| P2.6 | Embassy's `interrupt_mod!` / `bind_interrupts!`                                                                                                | None needed                                                                                                      | Yes (2026-12-05)      | i.MX 95 I2C check (Stage C, step 11)                                                                                                                      |
-| P2.7 | Includes the eDMA paired-line fix and the IRQSTEER driver                                                                                      | Direct DMA lines verified on all three boards; IRQSTEER register model and source `n` → input `n - 234` measured | Yes (2026-12-03)      | Measure i.MX 952's steering (assumed alike)                                                                                                               |
-| P2.8 | Typed bindings for each async driver, grouped by CPU vector                                                                                    | None needed                                                                                                      | Implemented           | Hardware check of generated IRQSTEER dispatch                                                                                                             |
+| Item             | Decided                                                                                                                                        | Data and hardware facts                                                                                          | Implemented           | Remaining                                                                                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUP-A2           | Yes: generator-side data, no runtime `METADATA`                                                                                                | Pins, DMA requests, every interrupt line and clock gates generated; `just pac-test` checks them                  | Yes (2026-12-03)      | Register versions, when a driver needs them                                                                                                                 |
+| SUP-C0.1         | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable                                                         | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`                         | No                    | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates are claimed through the [CMSE services](../pmi/secure-stage.md) (SUP-C2) |
+| SUP-C0.2         | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI                                                                   | Confirmed on hardware: the M33 reads flexgen unfiltered                                                          | No                    | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                                            |
+| SUP-A6, SUP-C0.3 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR, `HwConfig`, named `[gpio]`, one `assign_pins!` with per-chip appliers | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF                          | HAL side (2026-12-05) | Schema (SUP-B) and per-family lowering (SUP-C); see the [implementation plan](pin-assignment.md#implementation-plan)                                        |
+| SUP-A1           | Yes; STM32MP2 cut 2 only                                                                                                                       | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes                   | None                                                                                                                                                        |
+| SUP-A4           | Embassy's `interrupt_mod!` / `bind_interrupts!`                                                                                                | None needed                                                                                                      | Yes (2026-12-05)      | i.MX 95 I2C check (SUP-C, step 11)                                                                                                                          |
+| SUP-A3           | Includes the eDMA paired-line fix and the IRQSTEER driver                                                                                      | Direct DMA lines verified on all three boards; IRQSTEER register model and source `n` → input `n - 234` measured | Yes (2026-12-03)      | Measure i.MX 952's steering (assumed alike)                                                                                                                 |
+| SUP-A5           | Typed bindings for each async driver, grouped by CPU vector                                                                                    | None needed                                                                                                      | Implemented           | Hardware check of generated IRQSTEER dispatch                                                                                                               |
 
 Two things to keep in view while implementing. GPIO ownership is per pin on STM32MP2
 and per port on i.MX, with signal pins per pad on every family (decided 2026-12-03 in
 [Ownership granularity](pin-assignment.md#ownership-granularity); ST's own DK
 configuration mixes owners within a port, so a uniform per-port rule was dropped). And
-on i.MX 93, P6.3 moves pads and clock gates out of driver
-constructors into the secure stage, so P2.2 and P2.4 should target that, not
+on i.MX 93, SUP-C2 moves pads and clock gates out of driver
+constructors into the secure stage, so SUP-C0.1 and SUP-C0.3 should target that, not
 constructors.
 
 ### Clock decisions (2026-12-03)
 
-1. ~~**i.MX 93 clock frequency under P6.3.**~~ _Decided and confirmed on hardware
-   (2026-12-03):_ the secure stage grants user code the CCM **read-only**, so P2.3
+1. ~~**i.MX 93 clock frequency under SUP-C2.**~~ _Decided and confirmed on hardware
+   (2026-12-03):_ the secure stage grants user code the CCM **read-only**, so SUP-C0.2
    reads the clock roots live, as on STM32MP2, and the stage remains the only writer
    from the CM33. The grant is a free `TRDC_A` MBC0 policy (TF-A configures only 0, 6
    and 7, and locks none) set to `NP(R) | NU(R)` = `0x44`, with `NSE` on the CCM block.
    HWCHK7 proved it on IOMUXC, in the same MBC: a non-secure read succeeded and a
    non-secure write was a precise BusFault
    ([engineering log, Step 10](../../log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
-2. ~~**i.MX 95/952 clock enable (P2.2).**~~ _Decided (2026-12-03):_ generated `init()`
+2. ~~**i.MX 95/952 clock enable (SUP-C0.1).**~~ _Decided (2026-12-03):_ generated `init()`
    always requests each owned clock on over SCMI (`CLOCK_CONFIG_SET`). That is correct
    whether or not assigning a resource to an LM already ungates its LPCG, so the SM
    documentation question no longer decides anything; it costs one call per clock at
    boot.
-3. ~~**i.MX 95/952 clock frequency (P2.3).**~~ _Decided (2026-12-03):_ `frequency()`
+3. ~~**i.MX 95/952 clock frequency (SUP-C0.2).**~~ _Decided (2026-12-03):_ `frequency()`
    always asks the SM (`CLOCK_RATE_GET`), never reads CCM, since the SM owns the roots
    and may change them. Whether the CM7 could read CCM directly no longer matters.
 
 **Check for 2 and 3:** both need the SM to grant the M7's LM SCMI rights on the clocks
 of the resources it owns, a property of the board's `.cfg` (`mx95frdmrpmsg.cfg` today,
-P6.4's output later); without them both calls return `DENIED`. The first P6.1 hardware
+SUP-C3.5's output later); without them both calls return `DENIED`. The first SUP-B2 hardware
 run, enabling and querying LPIT1's clock from the M7, checks that and both decisions.
-Neither can be implemented before P6.1's i.MX 95 binding. The STM32MP2 RIF
+Neither can be implemented before SUP-B2's i.MX 95 binding. The STM32MP2 RIF
 renderer's own open points (shared pins, secure A-core pins) are recorded in
-[Ownership granularity](pin-assignment.md#ownership-granularity); they belong to P6.2,
-not Phase 2.
+[Ownership granularity](pin-assignment.md#ownership-granularity); they belong to SUP-C1.6,
+not `SUP-C0`.
 
 ### Data sources
 
@@ -100,7 +100,7 @@ omits HSEM, EXTI1/2, IPCC2 and the whole CM0+ context; the CMSIS headers and HAL
 macros (`__HAL_RCC_HSEM_CLK_ENABLE`, `__HAL_RCC_IPCC2_CLK_ENABLE`) still cover them.
 The i.MX 93 SDK `fsl_clock.{h,c}` already carries the LPCG gate per IP and every root's
 four mux sources; only PLL arithmetic and limits are missing. On i.MX 95 the SDK
-`CLOCK_EnableClock` is an empty stub, because the System Manager owns clocks (P6.1).
+`CLOCK_EnableClock` is an empty stub, because the System Manager owns clocks (SUP-B2).
 
 Chip-dump fixes made during the survey:
 
@@ -139,59 +139,59 @@ Chip-dump fixes made during the survey:
 
 **STM32MP2** (MP21 / MP23 / MP25; CM33 and CM0+)
 
-| Item      | Data                                    | From existing data                                                                                     | From RM / DS                                                                                                          |
-| --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| P2.1      | Instances, base addresses               | CMSIS headers → `consortium-data` chip dumps (done)                                                    | —                                                                                                                     |
-| P2.1      | Register kind/version                   | CubeMX MCU XML `IP Version` (e.g. `sci3_v2_3`, `i2c2_v1_3`)                                            | —                                                                                                                     |
-| P2.1/P2.4 | Pins and AF                             | CubeMX `GPIO-STM32MP2{,1,3}_gpio_v1_0_Modes.xml` (AF per pin and signal); balls per package in MCU XML | **RM:** confirm GPIOZ is the CM0+'s only port (the header declares no other)                                          |
-| P2.1/P2.5 | DMA request signals                     | Numbers: `stm32mp2xx_hal_dma.h` (327 defines); names: CubeMX `HPDMA-*_Modes.xml`                       | ~~**DS/errata:** cut 1 vs cut 2~~ (cut 2 only, 2026-12-02); **RM:** check each name                                   |
-| P2.1      | DMA channels                            | CMSIS / CubeMX: HPDMA1–3 × 16, LPDMA × 4                                                               | **RM:** per-channel FIFO size and 2D/linked-list support; which HPDMA the M33 should use. MP23 has no LPDMA (DS14634) |
-| P2.1/P2.6 | Interrupts                              | CMSIS `_cm33.h` / `_cm0.h`; CubeMX `NVIC2-*_Modes.xml` maps IRQ → instance                             | **RM:** fan-out of CM0+ aggregated lines (`EXTI2_L/H`)                                                                |
-| P2.1      | NVIC priority bits                      | CMSIS `__NVIC_PRIO_BITS` (M33 = 4, CM0+ = 2)                                                           | —                                                                                                                     |
-| P2.1      | IPs CubeMX omits (HSEM, EXTI1/2, IPCC2) | CMSIS headers (base, IRQs); HAL RCC macros                                                             | **RM:** which core may reach them; required RIF settings                                                              |
-| P2.2      | Enable/reset bits                       | HAL `__HAL_RCC_*_CLK_ENABLE` / `_FORCE_RESET` (`xxxCFGR.EN/RST`)                                       | —                                                                                                                     |
-| P2.2      | Shared enable bits (refcount)           | CubeMX `ClockEnableMode` (e.g. `ADC12`)                                                                | —                                                                                                                     |
-| P2.2/P2.3 | RCC ownership and readability           | —                                                                                                      | **RM (RCC/RIF):** what a non-owner CID may read/write under `RCC_RxCIDCFGR`                                           |
-| P2.3      | Peripheral → flexgen (`XBAR`) channel   | CubeMX `plugins/clock/STM32MP2{,1}.xml` (e.g. USART1 = XBAR19); HAL `RCC_PERIPHCLK_*`                  | **DS/errata:** `RCC_PERIPHCLK_*` indices shift between cuts                                                           |
-| P2.3      | Mux sources and dividers                | HAL `stm32mp2xx_hal_rcc_ex.h` (XBAR sources, divider ranges); CubeMX clock XML                         | **RM:** exact `FINDIV`/`PREDIV` and PLL formulas                                                                      |
-| P2.3      | Max kernel frequency                    | CubeMX clock XML (not yet verified)                                                                    | **DS:** frequency limits table                                                                                        |
-| P2.7      | Every signal (TIM BRK/UP/TRG_COM/CC, …) | Encoded in CMSIS IRQ names, cross-checked with `NVIC2` XML                                             | —                                                                                                                     |
-| P2.8      | `consortium-cfg` vectors                | Derived from P2.6/P2.7                                                                                 | —                                                                                                                     |
-| P3.5      | Stop-mode behaviour                     | —                                                                                                      | **RM:** per-peripheral Stop1/Stop2/LP-Stop/LPLV-Stop table                                                            |
+| Item              | Data                                    | From existing data                                                                                     | From RM / DS                                                                                                          |
+| ----------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| SUP-A2            | Instances, base addresses               | CMSIS headers → `consortium-data` chip dumps (done)                                                    | —                                                                                                                     |
+| SUP-A2            | Register kind/version                   | CubeMX MCU XML `IP Version` (e.g. `sci3_v2_3`, `i2c2_v1_3`)                                            | —                                                                                                                     |
+| SUP-A2/SUP-C0.3   | Pins and AF                             | CubeMX `GPIO-STM32MP2{,1,3}_gpio_v1_0_Modes.xml` (AF per pin and signal); balls per package in MCU XML | **RM:** confirm GPIOZ is the CM0+'s only port (the header declares no other)                                          |
+| SUP-A2/SUP-A1     | DMA request signals                     | Numbers: `stm32mp2xx_hal_dma.h` (327 defines); names: CubeMX `HPDMA-*_Modes.xml`                       | ~~**DS/errata:** cut 1 vs cut 2~~ (cut 2 only, 2026-12-02); **RM:** check each name                                   |
+| SUP-A2            | DMA channels                            | CMSIS / CubeMX: HPDMA1–3 × 16, LPDMA × 4                                                               | **RM:** per-channel FIFO size and 2D/linked-list support; which HPDMA the M33 should use. MP23 has no LPDMA (DS14634) |
+| SUP-A2/SUP-A4     | Interrupts                              | CMSIS `_cm33.h` / `_cm0.h`; CubeMX `NVIC2-*_Modes.xml` maps IRQ → instance                             | **RM:** fan-out of CM0+ aggregated lines (`EXTI2_L/H`)                                                                |
+| SUP-A2            | NVIC priority bits                      | CMSIS `__NVIC_PRIO_BITS` (M33 = 4, CM0+ = 2)                                                           | —                                                                                                                     |
+| SUP-A2            | IPs CubeMX omits (HSEM, EXTI1/2, IPCC2) | CMSIS headers (base, IRQs); HAL RCC macros                                                             | **RM:** which core may reach them; required RIF settings                                                              |
+| SUP-C0.1          | Enable/reset bits                       | HAL `__HAL_RCC_*_CLK_ENABLE` / `_FORCE_RESET` (`xxxCFGR.EN/RST`)                                       | —                                                                                                                     |
+| SUP-C0.1          | Shared enable bits (refcount)           | CubeMX `ClockEnableMode` (e.g. `ADC12`)                                                                | —                                                                                                                     |
+| SUP-C0.1/SUP-C0.2 | RCC ownership and readability           | —                                                                                                      | **RM (RCC/RIF):** what a non-owner CID may read/write under `RCC_RxCIDCFGR`                                           |
+| SUP-C0.2          | Peripheral → flexgen (`XBAR`) channel   | CubeMX `plugins/clock/STM32MP2{,1}.xml` (e.g. USART1 = XBAR19); HAL `RCC_PERIPHCLK_*`                  | **DS/errata:** `RCC_PERIPHCLK_*` indices shift between cuts                                                           |
+| SUP-C0.2          | Mux sources and dividers                | HAL `stm32mp2xx_hal_rcc_ex.h` (XBAR sources, divider ranges); CubeMX clock XML                         | **RM:** exact `FINDIV`/`PREDIV` and PLL formulas                                                                      |
+| SUP-C0.2          | Max kernel frequency                    | CubeMX clock XML (not yet verified)                                                                    | **DS:** frequency limits table                                                                                        |
+| SUP-A3            | Every signal (TIM BRK/UP/TRG_COM/CC, …) | Encoded in CMSIS IRQ names, cross-checked with `NVIC2` XML                                             | —                                                                                                                     |
+| SUP-A5            | `consortium-cfg` vectors                | Derived from SUP-A4/SUP-A3                                                                             | —                                                                                                                     |
+| SUP-D3            | Stop-mode behaviour                     | —                                                                                                      | **RM:** per-peripheral Stop1/Stop2/LP-Stop/LPLV-Stop table                                                            |
 
 **i.MX 93** (CM33) **/ i.MX 95** (CM7)
 
-| Item      | Data                                                        | From existing data                                                                                                                                                                                                | From TRM / DS                                                                                                                                                     |
-| --------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P2.1      | Instances, base addresses                                   | SDK `*_COMMON.h` → chip dumps (done)                                                                                                                                                                              | —                                                                                                                                                                 |
-| P2.1      | Register kind/version                                       | —                                                                                                                                                                                                                 | **TRM:** `VERID`/`PARAM` reset values per IP                                                                                                                      |
-| P2.1/P2.4 | Pins, mux, daisy                                            | SDK `fsl_iomuxc.h`; CT 95: 758 pads, 907 connections (269 with daisy); CT 93: 306 balls, 601 connections (141 with daisy). CT adds ball, power group and signal direction. Per-package sets: see below            | **TRM (IOMUXC):** which functions require `SION` (CT never forces it)                                                                                             |
-| P2.1/P2.5 | DMA request signals                                         | 95: `fsl_edma_soc.h`; 93: `periph/PERI_DMA.h` (CT 93 `DMA3.js`/`DMA4.js` duplicate it)                                                                                                                            | —                                                                                                                                                                 |
-| P2.1      | DMA channels                                                | `FSL_FEATURE_EDMA_*`; channel IRQ names (DMA5 lines serve channel pairs)                                                                                                                                          | —                                                                                                                                                                 |
-| P2.1/P2.6 | Interrupts                                                  | SDK IRQ enum; CT 95 `resource_tables/interrupts.xml` maps vector → device/function per core, but only 93 of 819 CM7 vectors                                                                                       | **95 TRM:** CM7 vectors that reach the NVIC directly vs through IRQSTEER (channel/master/slice), and the `Reserved*` entries. **93:** no table; interrupt chapter |
-| P2.1      | NVIC priority bits                                          | CT 95 (CM7 = 4, CM33 = 3); CMSIS header on 93                                                                                                                                                                     | —                                                                                                                                                                 |
-| P2.2      | Clock gate (93)                                             | `fsl_clock.h` `clock_ip_name_t`: LPCG index per IP (127 entries; shared gates appear as `kCLOCK_Mu_A`/`_B`); P1.4's `clock::lpcg`                                                                                 | **TRM (CCM):** confirm the shared-gate list only                                                                                                                  |
-| P2.2      | Clock gate (95)                                             | SM-owned: `imx-sm` `DEV_SM_CLK_*` IDs and per-LM ownership in `configs/*.cfg`; gating goes over SCMI (P6.1)                                                                                                       | **SM docs:** whether assigning a resource to an LM ungates its LPCG                                                                                               |
-| P2.2      | Reset                                                       | —                                                                                                                                                                                                                 | **TRM (SRC):** confirm per-domain resets only, so `reset` stays `None`                                                                                            |
-| P2.3      | Root mux sources and divider (93)                           | `fsl_clock.c` `s_clockSourceName[root][0..3]` (every root's four sources); `CLOCK_Get/SetRootClockMux`/`Div` give the `CLOCK_ROOTn_CONTROL` semantics                                                             | —                                                                                                                                                                 |
-| P2.3      | Root mux sources and divider (95)                           | CT 95 `clocks/CCM.xml`, `TOP.xml`: mux table with control values, `DIV+1`, `OFF` bit                                                                                                                              | —                                                                                                                                                                 |
-| P2.3      | PLL / DFS frequency                                         | CT 95 `clocks/*_PLL*.xml`: VCO from `RDIV`, `MFI + MFN/MFD`, `ODIV`; DFS = VCO / (`MFI + MFN/5`), optional ÷2. The 93 SDK only writes these fields; its `CLOCK_GetIpFreq` uses a hard-coded `g_clockSourceFreq[]` | **93 TRM:** confirm the PLL is the same IP as on 95, and the `RDIV`/`ODIV` encoding                                                                               |
-| P2.3      | Peripheral → bus and functional root                        | CT 95 `module_clocks.xml` (e.g. LPUART1 → `BUS_AON` + `LPUART1_CLK_ROOT`); functional root on 93 by name (`kCLOCK_Root_*`)                                                                                        | **93 TRM (CCM):** bus root per IP                                                                                                                                 |
-| P2.3      | Max frequency per root                                      | 95: CT limits per voltage mode (OD/NM); `imx-sm` `ES_MAX_HZ_*`/`ES_MIN_HZ_*`                                                                                                                                      | **93 DS:** clock-root limits table (the SDK states only CM33 = 250 MHz at OD)                                                                                     |
-| P2.3      | Runtime frequency (95)                                      | SCMI clock-rate query (P6.1)                                                                                                                                                                                      | **SM docs / TRM:** whether the CM7 may read CCM directly                                                                                                          |
-| P2.7      | Every signal (CAN `IRQ`/`ERROR`, GPIO `_0`/`_1`, DMA pairs) | Encoded in IRQ names; CT 95 covers CAN                                                                                                                                                                            | **TRM:** what each GPIO `_0`/`_1` line carries; DMA channel-pair → line mapping                                                                                   |
-| P2.8      | `consortium-cfg` vectors                                    | Derived from P2.6/P2.7                                                                                                                                                                                            | —                                                                                                                                                                 |
-| P3.5      | Stop-mode behaviour                                         | 95: `imx-sm` `fsl_cpu.c` LPI table (GPIO1–5, CAN1–5, LPUART1–8, WDOG3–5)                                                                                                                                          | **TRM (GPC):** the rest of 95, all of 93                                                                                                                          |
+| Item            | Data                                                        | From existing data                                                                                                                                                                                                | From TRM / DS                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUP-A2          | Instances, base addresses                                   | SDK `*_COMMON.h` → chip dumps (done)                                                                                                                                                                              | —                                                                                                                                                                 |
+| SUP-A2          | Register kind/version                                       | —                                                                                                                                                                                                                 | **TRM:** `VERID`/`PARAM` reset values per IP                                                                                                                      |
+| SUP-A2/SUP-C0.3 | Pins, mux, daisy                                            | SDK `fsl_iomuxc.h`; CT 95: 758 pads, 907 connections (269 with daisy); CT 93: 306 balls, 601 connections (141 with daisy). CT adds ball, power group and signal direction. Per-package sets: see below            | **TRM (IOMUXC):** which functions require `SION` (CT never forces it)                                                                                             |
+| SUP-A2/SUP-A1   | DMA request signals                                         | 95: `fsl_edma_soc.h`; 93: `periph/PERI_DMA.h` (CT 93 `DMA3.js`/`DMA4.js` duplicate it)                                                                                                                            | —                                                                                                                                                                 |
+| SUP-A2          | DMA channels                                                | `FSL_FEATURE_EDMA_*`; channel IRQ names (DMA5 lines serve channel pairs)                                                                                                                                          | —                                                                                                                                                                 |
+| SUP-A2/SUP-A4   | Interrupts                                                  | SDK IRQ enum; CT 95 `resource_tables/interrupts.xml` maps vector → device/function per core, but only 93 of 819 CM7 vectors                                                                                       | **95 TRM:** CM7 vectors that reach the NVIC directly vs through IRQSTEER (channel/master/slice), and the `Reserved*` entries. **93:** no table; interrupt chapter |
+| SUP-A2          | NVIC priority bits                                          | CT 95 (CM7 = 4, CM33 = 3); CMSIS header on 93                                                                                                                                                                     | —                                                                                                                                                                 |
+| SUP-C0.1        | Clock gate (93)                                             | `fsl_clock.h` `clock_ip_name_t`: LPCG index per IP (127 entries; shared gates appear as `kCLOCK_Mu_A`/`_B`); SUP-0.4's `clock::lpcg`                                                                              | **TRM (CCM):** confirm the shared-gate list only                                                                                                                  |
+| SUP-C0.1        | Clock gate (95)                                             | SM-owned: `imx-sm` `DEV_SM_CLK_*` IDs and per-LM ownership in `configs/*.cfg`; gating goes over SCMI (SUP-B2)                                                                                                     | **SM docs:** whether assigning a resource to an LM ungates its LPCG                                                                                               |
+| SUP-C0.1        | Reset                                                       | —                                                                                                                                                                                                                 | **TRM (SRC):** confirm per-domain resets only, so `reset` stays `None`                                                                                            |
+| SUP-C0.2        | Root mux sources and divider (93)                           | `fsl_clock.c` `s_clockSourceName[root][0..3]` (every root's four sources); `CLOCK_Get/SetRootClockMux`/`Div` give the `CLOCK_ROOTn_CONTROL` semantics                                                             | —                                                                                                                                                                 |
+| SUP-C0.2        | Root mux sources and divider (95)                           | CT 95 `clocks/CCM.xml`, `TOP.xml`: mux table with control values, `DIV+1`, `OFF` bit                                                                                                                              | —                                                                                                                                                                 |
+| SUP-C0.2        | PLL / DFS frequency                                         | CT 95 `clocks/*_PLL*.xml`: VCO from `RDIV`, `MFI + MFN/MFD`, `ODIV`; DFS = VCO / (`MFI + MFN/5`), optional ÷2. The 93 SDK only writes these fields; its `CLOCK_GetIpFreq` uses a hard-coded `g_clockSourceFreq[]` | **93 TRM:** confirm the PLL is the same IP as on 95, and the `RDIV`/`ODIV` encoding                                                                               |
+| SUP-C0.2        | Peripheral → bus and functional root                        | CT 95 `module_clocks.xml` (e.g. LPUART1 → `BUS_AON` + `LPUART1_CLK_ROOT`); functional root on 93 by name (`kCLOCK_Root_*`)                                                                                        | **93 TRM (CCM):** bus root per IP                                                                                                                                 |
+| SUP-C0.2        | Max frequency per root                                      | 95: CT limits per voltage mode (OD/NM); `imx-sm` `ES_MAX_HZ_*`/`ES_MIN_HZ_*`                                                                                                                                      | **93 DS:** clock-root limits table (the SDK states only CM33 = 250 MHz at OD)                                                                                     |
+| SUP-C0.2        | Runtime frequency (95)                                      | SCMI clock-rate query (SUP-B2)                                                                                                                                                                                    | **SM docs / TRM:** whether the CM7 may read CCM directly                                                                                                          |
+| SUP-A3          | Every signal (CAN `IRQ`/`ERROR`, GPIO `_0`/`_1`, DMA pairs) | Encoded in IRQ names; CT 95 covers CAN                                                                                                                                                                            | **TRM:** what each GPIO `_0`/`_1` line carries; DMA channel-pair → line mapping                                                                                   |
+| SUP-A5          | `consortium-cfg` vectors                                    | Derived from SUP-A4/SUP-A3                                                                                                                                                                                        | —                                                                                                                                                                 |
+| SUP-D3          | Stop-mode behaviour                                         | 95: `imx-sm` `fsl_cpu.c` LPI table (GPIO1–5, CAN1–5, LPUART1–8, WDOG3–5)                                                                                                                                          | **TRM (GPC):** the rest of 95, all of 93                                                                                                                          |
 
 The SM model shipped with CT 95 (`sm/sm_model`) covers TRDC security (MDAC/MBC/MRC) only,
 and CT `POWER_MODES.xml` names RUN/WAIT/STOP without per-peripheral detail; neither feeds
-Phase 2.
+`SUP-A` or `SUP-C0`.
 
 ### Package and revision variants
 
 The _line_ (MP257, MP215, 9352, 9596) fixes registers, interrupts, DMA requests and which
 GPIO ports exist; the _package_ fixes which pins exist and, on the smallest STM32MP21
-package, which peripherals. P2.4 therefore needs the package as well as the line, as
+package, which peripherals. SUP-C0.3 therefore needs the package as well as the line, as
 Embassy's metapac chip names do (`stm32h743zi`). Today the cargo features (`stm32mp25x`,
 `mimx95`) and `[profile] chip` name only the line.
 
@@ -223,7 +223,7 @@ STM32MP2 silicon cut does change DMA request numbers, but only cut 2 is supporte
 
 1. i.MX 95 CM7 IRQSTEER routing. Driver requirements surveyed in
    [i.MX 95/952 IRQSTEER](#imx-95952-irqsteer). Decided on 2026-12-01: the driver is part
-   of P2.7. Register model and source numbering (`n - 234`) measured on hardware on
+   of SUP-A3. Register model and source numbering (`n - 234`) measured on hardware on
    2026-12-03.
 2. ~~STM32MP2 silicon cut identification.~~ Decided on 2026-12-02: cut 2 only, and
    `init()` refuses cut 1 (see [STM32MP2 silicon cuts](#stm32mp2-silicon-cuts)).
@@ -254,14 +254,14 @@ Flexgen rates in the reference config, `src / (prediv + 1) / (findiv + 1)`: chan
 (USART3/5) and 20 (USART6) are HSI_KER at 64 MHz, 12 (I2C1/2) is PLL4 / 12 = 100 MHz, and
 47 (ADC3) is PLL5 / 4 = 133 MHz, matching the `.ioc` roots.
 
-What this means beyond P2.2/P2.3: the RIF assignment itself (RIFSC, per-pin GPIO, RCC
+What this means beyond SUP-C0.1/SUP-C0.2: the RIF assignment itself (RIFSC, per-pin GPIO, RCC
 resources) lives in the TF-A/OP-TEE device trees, which Consortium does not generate yet.
 Under [Pin Assignment option A](pin-assignment.md#decision-the-manifest-owns-pins), an M33-owned
 peripheral or pad is only usable if that config gives it to CID2. _Decided
 (2026-11-30):_ `consortium-cfg` **emits** it, through a platform-neutral
 [access-control IR](pin-assignment.md#access-control-ir) rendered as TF-A/OP-TEE
 fragments on STM32MP2, `init()` code on i.MX 93, and System Manager configuration on
-i.MX 95/952. This belongs with P6.2.
+i.MX 95/952. This belongs with SUP-C1.6.
 
 ### STM32MP2 silicon cuts
 
@@ -277,10 +277,10 @@ things, both now taken at their cut 2 values:
 
 - **HPDMA requests 166–183 do not exist on cut 1** (`stm32mp2xx_hal_dma.h`): LPUART1
   RX/TX, I2C8 RX/TX/EVC, SPI8 RX/TX, ADF1_FLT0, LPTIM3/LPTIM4 IC1/IC2/UE, and I3C4
-  RX/TX/CMD/STAT. P2.5 generates them like every other request, with no marker or
+  RX/TX/CMD/STAT. SUP-A1 generates them like every other request, with no marker or
   runtime check.
 - **USART FIFOs are 16 entries on cut 1 and 64 on cut 2** (`stm32mp2xx_hal_uart_ex.c`).
-  P4.1 may assume 64.
+  SUP-E1.1 may assume 64.
 
 Everything else behind the switch (the DCMIPP IP plug and DDR controller registers)
 belongs to the A35 side. The RCC headers carry no cut switch.
@@ -288,13 +288,13 @@ belongs to the A35 side. The RCC headers carry no cut switch.
 So that a cut 1 board fails loudly rather than misbehaving on those request lines, the
 STM32MP23/25 HAL's `init()` reads `DBGMCU_IDCODE` (`0x4A01_0000`, readable from the
 non-secure M33) and panics if `REV_ID` is `0x1000` (`IS_DEVICE_REV_A()` in ST's
-`stm32mp257fxx_cm33.h`). Landed with P2.5 (2026-12-03). STM32MP21 is a separate die and not
+`stm32mp257fxx_cm33.h`). Landed with SUP-A1 (2026-12-03). STM32MP21 is a separate die and not
 affected. The check runs on the Cortex-M33 only (by `SCB.CPUID`): the CM0+ also calls
 `init()`, and whether it can read DBGMCU is unverified.
 
 ### i.MX 95/952 IRQSTEER
 
-_Decided (2026-12-01): the driver is part of P2.7._ Steered sources get real lines rather
+_Decided (2026-12-01): the driver is part of SUP-A3._ Steered sources get real lines rather
 than being marked unsupported, because on i.MX 952 ordinary peripherals (LPSPI9, GPT2–5,
 SAI6, XSPI1) have no other interrupt path. What the driver takes, surveyed on 2026-11-30 from the chip dumps
 and the generated PAC.
@@ -331,13 +331,13 @@ input 10, MSGINTR1 (246) input 12 and MSGINTR2 (247) input 13, so source \_n* is
    set bit. Sources are level-sensitive and IRQSTEER latches nothing, so nothing is
    acknowledged at IRQSTEER; each peripheral's own `on_interrupt` clears its source, as
    it does today.
-3. **A steered line type.** Done (P2.7): `consortium_hal::line::Line` is
+3. **A steered line type.** Done (SUP-A3): `consortium_hal::line::Line` is
    `Nvic(u16)` or `Steered { input, output, line }`, computed by `gen_peripherals.py`
-   and carried in each driver's `Instance::LINES`. P2.6's binding then knows whether to
+   and carried in each driver's `Instance::LINES`. SUP-A4's binding then knows whether to
    enable a CM7 line or an IRQSTEER input plus its output.
 4. **Generated vectors.** `consortium-cfg` emits the `IRQSTEER_<m>` vector only for
    outputs serving a manifest-owned peripheral. Each vector reads the pending inputs
-   for its output and dispatches statically to their typed handlers (P2.8).
+   for its output and dispatches statically to their typed handlers (SUP-A5).
 5. **Ownership.** The System Manager must grant the M7 the IRQSTEER block and keep its
    clock on. Through the [access-control IR](pin-assignment.md#access-control-ir), that is
    one more SM-config resource. The stock `mx95frdm.cfg` makes the M7's LM its owner
@@ -349,7 +349,7 @@ input 10, MSGINTR1 (246) input 12 and MSGINTR2 (247) input 13, so source \_n* is
    driver end to end: the RPMsg SM config grants the M7 no DMA5_3 channel.
 
 **Size.** About one PR for the HAL module and tests, plus the steered-line type in the
-generator (shared with P2.7) and the vectors in `consortium-cfg` (shared with P2.8).
+generator (shared with SUP-A3) and the vectors in `consortium-cfg` (shared with SUP-A5).
 
 **Why it matters more on i.MX 952.** On i.MX 95 the steered sources are secondary: MU
 sides the CM7 does not use (its doorbell is MU7*B, a direct line), MSGINTR, and the
@@ -359,7 +359,7 @@ reachable \_only* through IRQSTEER.
 ## Hardware checks
 
 Facts that only a board can settle, each with the exact registers to read. None blocks
-starting P2.5, P2.7 or P2.6. Read from the **controller core's firmware** (a few
+starting SUP-A1, SUP-A3 or SUP-A4. Read from the **controller core's firmware** (a few
 `defmt` lines in the melt-pot MCU, decoded on the AP): a debugger reads as the debug
 domain (DDCID), which RIF lets through, so it would not prove what the core itself can
 reach.
@@ -406,7 +406,7 @@ Consequence for the HAL today: `consortium-hal-imx9`'s `gpio` driver never touch
 `PCNS`, so on i.MX 93 a CM33 `Pin` is silently inert (reads 0, writes ignored) unless
 something else made it secure. Until generated `init()` does it, the driver should
 clear the pin's `PCNS` bit when the pin is taken. That fix is for today's secure CM33;
-P6.3 replaces it with a TRDC grant of the whole port. i.MX 95/952 GPIO goes through the
+SUP-C2 replaces it with a TRDC grant of the whole port. i.MX 95/952 GPIO goes through the
 System Manager's configuration instead and is not affected by this result.
 
 ### CPU security state
@@ -424,14 +424,14 @@ Read from each controller core's firmware right after `init()`: `SCB.CPUID`
 So "secure" describes the security attribute on a core's bus accesses, not the core.
 Isolation from Linux comes from the core's identity: CID 2 under RIF on STM32MP2, its
 TRDC domain (DID 2 on i.MX 93, DID 4 on i.MX 95) on i.MX. Only the i.MX 93 CM33 chooses
-its own attribute, which is what P6.3 fixes to non-secure for user code. Two
+its own attribute, which is what SUP-C2 fixes to non-secure for user code. Two
 consequences:
 
 - The `[peripheral.*] secure = true` rejection rests on "the singletons carry only the
   non-secure alias". On a secure i.MX 93 CM33 the alias does not decide the attribute,
-  so the rule's reason is wrong today, and becomes right again under P6.3.
+  so the rule's reason is wrong today, and becomes right again under SUP-C2.
 - The `PCNS` route for i.MX 93 GPIO (above) only works while the CM33 is secure. Under
-  P6.3, user code and Linux are both non-secure, so GPIO isolation moves to TRDC grants
+  SUP-C2, user code and Linux are both non-secure, so GPIO isolation moves to TRDC grants
   per port, per domain, as on i.MX 95.
 
 ### TRDC from the CM33

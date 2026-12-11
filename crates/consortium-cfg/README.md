@@ -120,7 +120,7 @@ doorbell's address, and any enabled node already claiming a shared window. It em
 
 Use `[dts] base` to select another BSP board source. Boot-firmware inputs (STM32MP2
 RIF and flexgen, the i.MX 95 System Manager configuration) will be snippets the user
-adds to their own files; complete generated trees are stage D of the
+adds to their own files; complete generated trees are SUP-D of the
 [configuration pipeline](../../docs/book/src/maintenance/dev/cfg/pipeline.md).
 
 ## Adding to the schema

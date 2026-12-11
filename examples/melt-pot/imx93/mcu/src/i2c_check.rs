@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! P2.6/P3.1 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
+//! SUP-A4 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
 //! Built only from `../Consortium.dma.toml`, which gives the CM33
@@ -38,7 +38,7 @@
 //! to the 24 MHz oscillator first, because Linux switches off the roots no
 //! kernel driver claims. A BusFault between `probe` and its `ok` line, or a
 //! stalled bus, is the board configuration, not the bindings, and moves the
-//! check to stage C.
+//! check to SUP-C.
 
 use consortium_hal_imx9::Peri;
 use consortium_hal_imx9::i2c::{self, I2c};

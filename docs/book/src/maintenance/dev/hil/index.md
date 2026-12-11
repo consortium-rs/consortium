@@ -40,7 +40,7 @@ Later investigations on the same boards are in the
 over the ring, never from a debugger. A debugger accesses memory as the debug domain,
 which RIF and TRDC let through, so it says nothing about what the core itself can do.
 
-## DMA Check (P2.5)
+## DMA Check (SUP-A1)
 
 Each board also has a `Consortium.dma.toml`: the bring-up manifest plus one device in
 `[peripheral.*]` (TPM1 on i.MX 93, LPUART3 on i.MX 95, TIM3 on STM32MP25). Build it with
@@ -78,7 +78,7 @@ read the cores' TCM. Each board also needs some setup:
 - **STM32MP25:** RIF must assign TIM3 and HPDMA3 channels 0/1 to the M33. A cut 1 chip
   stops in `init()` before the check runs.
 
-## IRQ Check (P2.7)
+## IRQ Check (SUP-A3)
 
 The same `dist-dma` build checks the generated interrupt lines (`Instance::LINES`) and
 logs `HWCHK-IRQ` lines:
@@ -110,7 +110,7 @@ committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 <deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
 `sync` keeps the old firmware.
 
-## I2C Check (P2.6/P3.1)
+## I2C Check (SUP-A4)
 
 On MP25 and i.MX 93 the same `dist-dma` build also runs `mcu/src/i2c_check.rs`. It
 builds an async I2C driver from the `Irqs` struct the generated module binds and logs
@@ -132,12 +132,12 @@ Each board needs some setup:
 - **STM32MP25:** the check enables I2C1's RCC kernel clock; RIF lets the M33 reach it.
 - **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
   LPI2C1 (a BusFault on its first register access, 2026-12-05), so the check waits for
-  stage C.
+  SUP-C.
 
 A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
 STM32MP25), which tells a stalled bus apart from a missing interrupt.
 
-## SCMI Check (P6.1, B8.4)
+## SCMI Check (SUP-B2, SUP-B2.4)
 
 i.MX 95 only. Build `--manifest Consortium.scmi.toml --dist dist-scmi` in
 `examples/melt-pot/imx95` and run it with `run.sh imx95 dist-scmi`. The manifest is the
@@ -190,10 +190,10 @@ not the probes. Passed on 2026-12-07, all 13 graded results as configured
   report through the debug ring's header, which the HIL trace prints.
 - **Giving a controller core another resource** means RIF (OP-TEE's device tree) on
   STM32MP2, the System Manager configuration in `imx-boot` on i.MX 95/952, and TRDC
-  ops in the firmware's secure stage on i.MX 93. Each stage C plan's "Granting
-  resources on the board" section has the steps: [STM32MP2](../hal/stage-c-stm32mp2.md#granting-resources-on-the-board),
-  [i.MX 93](../hal/stage-c-imx93.md#granting-resources-on-the-board),
-  [i.MX 95/952](../hal/stage-c-imx95.md#granting-resources-on-the-board).
+  ops in the firmware's secure stage on i.MX 93. Each SUP-C plan's "Granting
+  resources on the board" section has the steps: [STM32MP2](../hal/sup-c1-stm32mp2.md#granting-resources-on-the-board),
+  [i.MX 93](../hal/sup-c2-imx93.md#granting-resources-on-the-board),
+  [i.MX 95/952](../hal/sup-c3-imx95.md#granting-resources-on-the-board).
 - **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
   fixups); see each board's bring-up log.
 
@@ -207,4 +207,4 @@ On the STM32MP257F-DK, firmware time runs about 3× fast: the TIM2 time driver a
 64 MHz kernel clock that the board does not have
 ([Dec 5 log](../../log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
 MP25 durations in `HWCHK` lines are in that time base, and the 1 s sensor period is
-about 0.33 s. The fix is stage C's clock work.
+about 0.33 s. The fix is SUP-C's clock work.

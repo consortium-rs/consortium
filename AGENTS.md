@@ -121,7 +121,7 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 
 The root workspace includes `crates/*` and `examples/melt-pot/shared`. Per-endpoint
 example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` (and
-`imx95/mcu-scmi`, the B8.4 SCMI check firmware) are excluded
+`imx95/mcu-scmi`, the SUP-B2.4 SCMI check firmware) are excluded
 because the builder pipeline generates `src/consortium.gen.rs` for them and resolves
 their artifacts outside plain workspace `cargo check`.
 
@@ -397,7 +397,7 @@ which consume the peripheral singleton and check the instance at compile time. M
 also checks the window type. The Linux runtime selects the chip on core and uses
 `BellA::new_mapped` with UIO.
 
-Plan: `docs/book/src/maintenance/dev/hal/stage-c-stm32mp2.md`.
+Plan: `docs/book/src/maintenance/dev/hal/sup-c1-stm32mp2.md`.
 
 **A bell's `Side` is its register window or bank, not the transport's descriptor role.**
 For an i.MX MU, `Primary` means MUA and `Secondary` means MUB — which half of the block
@@ -446,7 +446,7 @@ writes those registers itself; on i.MX 95/952 the System Manager owns them and t
 must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 `docs/book/src/maintenance/dev/pmi/index.md`.
 
-**The claim seam** (decided 2026-12-08; HAL side implemented 2026-12-10, C9.3a) in
+**The claim seam** (decided 2026-12-08; HAL side implemented 2026-12-10, SUP-C1.3a) in
 `consortium-hal::claim`:
 
 - **The trait.** `ClaimBackend` has `clock_enable`/`clock_disable` over a per-chip
@@ -462,9 +462,9 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
   driver in WFI) and restores the bits it found. A refusal is each driver's
   `ConfigError::NotGranted(ClaimError)` or a `ClaimError`, so raw constructors are
   fallible. `assign_pins!` goes through the installed backend. `hal-imx9` holds only
-  the slot for pads so far. C9.5a (planned) claims GPIO banks through the seam in
+  the slot for pads so far. SUP-C1.5a (planned) claims GPIO banks through the seam in
   both HALs and generates i.MX 93's keys; i.MX 95/952 GPIO banks have no System
-  Manager clock, so their pins claim nothing. i.MX 95/952 keys come with C11.3.
+  Manager clock, so their pins claim nothing. i.MX 95/952 keys come with SUP-C3.3.
 - **The backends** depend on `consortium-hal`, never the reverse:
   - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
   - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
@@ -540,9 +540,9 @@ The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, l
 0–2, SMT buffers at canonical `0x04611000` + 0x80 × n, which the M7 reaches through the
 non-secure peripheral alias at `0x44611000`, `check: crc32`); `consortium-cfg` reserves
 those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
-(`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/imx95-binding.md`.
+(`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/sup-b2-imx95-binding.md`.
 
-The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (B8.4; firmware
+The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (SUP-B2.4; firmware
 `examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`, graded as `HIL S1`
 by `scripts/hil/run.sh imx95 dist-scmi`). It showed agent 1 `M7`, the same answers
 polled and doorbell-completed, and a corrupted CRC refused with −129. Compare SCMI name
@@ -592,7 +592,7 @@ each with `shared`). An interrupt line that no rule or table entry accounts for 
 the run; attribute it, or mark it unowned, in the family's `IrqTable`. The i.MX 93
 HAL's `clock::lpcg` reads the generated `LPCG` table in `peripherals/imx93.rs`, and
 `just pac-test` checks those offsets against Linux's `clk-imx93.c`. The data's
-consumers are P2.2 (enable/reset) and P2.7 (multi-line bindings); register versions are
+consumers are SUP-C0.1 (enable/reset) and SUP-A3 (multi-line bindings); register versions are
 deferred until a driver needs them.
 
 The i.MX9 register IR is deduplicated by layout across families, in the order
@@ -622,7 +622,7 @@ i.MX 95/952). As in Embassy, driver modules have no features: every one is alway
 compiled, and a binary pays only for what it constructs. Which core owns a peripheral is
 settled by the manifest and the singletons, so a feature per driver would isolate
 nothing. Only the Embassy time driver (`time-driver-lpit` / `time-driver-gp-tim`, on by
-default) is a feature, because it installs the global `embassy-time-driver`; stage C
+default) is a feature, because it installs the global `embassy-time-driver`; SUP-C
 moves the install into generated `init()` and removes both features. They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
@@ -702,9 +702,9 @@ assumed to number alike.
 drivers. Each vector reads pending inputs once and dispatches their typed handlers.
 Generated Type-A doorbells require a direct NVIC line.
 
-Typed bindings (P2.6) cover every driver with an async path, and passed on MP25 and
-i.MX 93 hardware on 2026-12-05; the i.MX 95 I2C check waits for stage C, because its
-System Manager does not grant the M7 LPI2C1. The plan is `docs/book/src/maintenance/dev/hal/typed-interrupts.md`. I2C, in both HALs, is the
+Typed bindings (SUP-A4) cover every driver with an async path, and passed on MP25 and
+i.MX 93 hardware on 2026-12-05; the i.MX 95 I2C check waits for SUP-C, because its
+System Manager does not grant the M7 LPI2C1. The plan is `docs/book/src/maintenance/dev/hal/sup-a4-typed-interrupts.md`. I2C, in both HALs, is the
 reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` one of
 `mode::{Blocking, Async}`, built by `new_blocking(peri, clock_hz, Config)` or
 `new(peri, Irqs, clock_hz, Config)` (both return `Result<_, ConfigError>`). The async
@@ -718,7 +718,7 @@ argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in 
 HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
 UART and CAN keep their line and half count in `State` because their halves split, and
 their handlers do nothing unless an async driver is live. DMA, ADC, LPTMR/LPTIM and the
-timer DMA paths are migrated too; only GPIO keeps a public `on_interrupt` (until P3.2).
+timer DMA paths are migrated too; only GPIO keeps a public `on_interrupt` (until SUP-D1).
 The mode parameter has no default on any driver: `new` is defined only on the `Async`
 type and `new_blocking` only on the `Blocking` one, so either infers its mode with no
 annotation, while a signature naming the type spells it (`DmaChannel<'_, D, Async>`).
@@ -813,8 +813,8 @@ Current top-level schema:
   `time_driver` names the timer behind the controller-core Embassy time driver, timer
   vector, and `defmt::timestamp!`: omitted means the family default (STM32MP2 TIM2,
   i.MX 9 LPIT1), and every controller core gets one. `true` and `false` are rejected;
-  a timer other than the default is `CFG0901` until stage C takes its rate from the
-  clock IR, and `"systick"` comes in stage D. A core with no supported timer (the
+  a timer other than the default is `CFG0901` until SUP-C takes its rate from the
+  clock IR, and `"systick"` comes in SUP-D5. A core with no supported timer (the
   STM32MP25 CM0+) gets a note and no driver. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted
@@ -831,7 +831,7 @@ Current top-level schema:
   source and then that file, which `dtc` compiles. Boot-firmware inputs (STM32MP2 RIF
   and flexgen, the i.MX 95 SM configuration) are stage-C snippets the user pastes,
   because their list properties and files cannot take an include. One resolved tree,
-  `[board]`/devkit presets and complete boot-firmware files are deferred to stage D
+  `[board]`/devkit presets and complete boot-firmware files are deferred to SUP-D
   (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
 - `[dbg.<core>]` declares a defmt logger on coprocessor `<core>` (e.g. `[dbg.cm33]`)
@@ -857,7 +857,7 @@ Current top-level schema:
   dimensions to the Pocket runtime.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
-  a kernel-clock rate; from stage C every family's controller core rejects it as
+  a kernel-clock rate; from SUP-C every family's controller core rejects it as
   `CFG0811` and takes `expect` instead (decided 2026-12-10); the table form adds
   `source`, or replaces the request with `expect`/`tolerance`, and `check = false`
   drops its runtime check. Keys are the vendor's
@@ -870,11 +870,11 @@ Current top-level schema:
   declare what is fitted (STM32MP2 HSE 16–48 MHz, LSE 32.768 kHz; i.MX takes only its
   24 MHz crystal); MSI takes `freqsel`; an STM32MP2 PLL takes explicit parameters, never
   a solved rate; any node takes `expect`, which never claims it. Nodes not listed
-  belong to the board. Planned in C9.3b: on STM32MP2 and i.MX 93, settings on a node
+  belong to the board. Planned in SUP-C1.3b: on STM32MP2 and i.MX 93, settings on a node
   (PLL parameters, a root's `source`/`div`) describe what the board programs and claim
   nothing. `csti check --emit clocks` prints the resolved tree, and
   `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
-  and its stage B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
+  and its SUP-B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
 
 `compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
@@ -888,7 +888,7 @@ windows in the memory database (a doorbell party's `memory`, a `platform.scmi`
 channel's `shmem`) are canonical offsets too: a core adds `peripheral.aliases` for its
 world (i.MX 95/952: non-secure `0x4000_0000`, secure `0x5000_0000`), as
 `consortium-cfg` does when it lowers doorbell windows. Firmware that hard-codes one of
-these values must add the alias itself: the first B8.4 run used MU5's canonical SMT
+these values must add the alias itself: the first SUP-B2.4 run used MU5's canonical SMT
 buffer `0x04611000` as an M7 address and bus-faulted; the M7 reaches it at
 `0x44611000`, where NXP's CM7 header puts `MU5_MUA`. i.MX 95 shares
 DDR `0x88000000..0x8A000000` (the M7 has no OCRAM grant), and the FRDM's rpmsg SM
@@ -1017,7 +1017,7 @@ Generated `consortium.gen.rs` exposes Embassy-shaped resources. `Config` is
 every manifest-selected step. MCU `init(Config) -> (Peripherals, Channels)` is
 infallible; AP `init(Config) -> Result<(Peripherals, Channels), ConsortiumInitError>` is
 fallible because UIO opening and debug-console construction can fail. MCU knobs are
-`logger`, `mpu`, `nvic`, and `time_driver` (to be removed in stage C with the manifest
+`logger`, `mpu`, `nvic`, and `time_driver` (to be removed in SUP-C with the manifest
 opt-out); AP knobs are `tracing`, `uio_irqs`, and
 `dbg_console`. Cache enablement has no knob: a cached manifest window always enables the
 required cache policy.
@@ -1049,7 +1049,7 @@ data cache for cached windows, and brings up the Embassy time driver (STM32MP2 T
 i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
 `consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
 `bringup` assumes TIM2 at 64 MHz; on the STM32MP257F-DK Embassy time runs about 3× fast
-(Dec 5, 2026), so treat MP25 durations as suspect until stage C takes the rate from
+(Dec 5, 2026), so treat MP25 durations as suspect until SUP-C takes the rate from
 flexgen.
 
 `consortium-runtime-spl` currently exposes small domain/peripheral/role traits for
@@ -1265,6 +1265,13 @@ current workspace. The mdBook lives under `docs/book/`. Treat `docs/book/src/dev
 the dated `docs/book/src/log/**` entries as design/debugging history; introductions are
 useful conceptual context, but verify all of them against current source before making
 them normative.
+
+Work is ordered in one place: `docs/book/src/maintenance/dev/roadmap.md`. Its IDs are
+`TRACK-<stage><step>.<item>` (`SUP-C1.3`, `COM-A2`), with tracks `SUP`, `COM`, `EXP`,
+`BRD` and `CLN`; use them in code comments, diagnostics and docs. Subsystem folders hold
+the detailed plans, named after the item they implement (`hal/sup-c1-stm32mp2.md`), and
+never order work themselves. The roadmap's old ID map translates IDs in commit messages
+and dated logs (`P2.6`, `C9.3`, `M5`, `B8.4`, `Track R`).
 
 ## Dependency Policy
 

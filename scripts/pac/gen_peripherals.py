@@ -128,7 +128,7 @@ class Steer:
     the same counter as its NVIC lines, and the IRQSTEER peripheral's own dump
     lines are its outputs. Source `n` is input `n - base`. `base` is not
     `first`: on the FRDM-i.MX95 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247)
-    assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (P2.7,
+    assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (SUP-A3,
     December 3, 2026). Each output serves 64 inputs: Linux's
     `irq-imx-irqsteer.c` sizes one output per 64 interrupts for the same IP.
     """
@@ -277,7 +277,7 @@ STM32MP2_BINDINGS = (
     # STM32MP2 dumps list every HPDMA/LPDMA channel as its own peripheral at
     # its own page, so no synthesis is needed and each has its own line.
     Binding("crate::dma::impl_dma_channel", ("dma_channel",), lines={None: "ch"}),
-    # GPIO edges reach the core through EXTI, not the port (P3.2).
+    # GPIO edges reach the core through EXTI, not the port (SUP-D1).
     Binding("crate::gpio::impl_gpio", ("gpio",)),
     Binding("crate::i2c::impl_i2c", ("i2c",)),
     Binding("crate::i3c::impl_i3c", ("i3c",)),

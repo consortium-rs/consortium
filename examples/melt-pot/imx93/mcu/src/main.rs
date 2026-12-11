@@ -108,7 +108,7 @@ unsafe fn HardFault(ef: &ExceptionFrame) -> ! {
         sfsr,
         sfar
     );
-    // P6.3 prototype breadcrumb: before `init()` the debug ring's header is not a
+    // SUP-C2 prototype breadcrumb: before `init()` the debug ring's header is not a
     // live ring yet, so record the fault where the AP's HIL trace prints it
     // (word 0 = 0x5EC00BAD, write/read = PC low/high half, flags = CFSR low half).
     // SAFETY: aligned writes into this core's debug-ring window, which nothing
@@ -126,13 +126,13 @@ unsafe fn HardFault(ef: &ExceptionFrame) -> ! {
 }
 
 /// Sleeps forever with interrupts masked.
-/// P6.3 prototype probe: the secure stage calls this with `BLXNS` to test a
+/// SUP-C2 prototype probe: the secure stage calls this with `BLXNS` to test a
 /// non-secure instruction fetch; it only returns.
 #[unsafe(no_mangle)]
 #[inline(never)]
 extern "C" fn __ns_probe() {}
 
-/// P6.3 prototype breadcrumb: the first thing user code runs after the secure
+/// SUP-C2 prototype breadcrumb: the first thing user code runs after the secure
 /// stage's `BXNS`, before `.data`/`.bss` exist.
 #[cortex_m_rt::pre_init]
 unsafe fn pre_init() {
@@ -160,16 +160,16 @@ mod secure;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
-    // P6.3 prototype breadcrumb: user code reached `main` (the logger's init below
+    // SUP-C2 prototype breadcrumb: user code reached `main` (the logger's init below
     // overwrites it on success).
     // SAFETY: aligned write to the debug ring's header before the logger exists.
     unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0004) };
     let (_p, c) = init(Config::default());
     hil::launched();
-    // P2.5 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
+    // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.TPM1).await;
-    // P2.6/P3.1 typed-interrupt check, in the same build.
+    // SUP-A4 typed-interrupt check, in the same build.
     #[cfg(dma_check)]
     i2c_check::run(_p.LPI2C2).await;
     spawner.spawn(hil::monitor().unwrap());

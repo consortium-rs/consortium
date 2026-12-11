@@ -30,7 +30,7 @@ Steps 1–3 made pin and DMA data generated, checked, and enforced at the manife
   `<NAME>_<SIGNAL>`, be bonded out in the package the part number implies, and be
   assigned once. This applies to **every owner**: an `ap` peripheral is checked exactly
   like a `cm33`/`cm7` one.
-- Typed DMA requests (P2.5), generated from the same rows, landed on 2026-12-03.
+- Typed DMA requests (SUP-A1), generated from the same rows, landed on 2026-12-03.
 
 The HAL generator reads the signal data to emit pad singletons and routes.
 `consortium-cfg` still has to lower this data into generated code and DTS `pinctrl`. i.MX sources carry no package data, so pads missing from
@@ -323,7 +323,7 @@ Linux's i.MX 93 and i.MX 95 board trees:
   through `vendor.dse`, whose documentation carries that obligation. Linux's boards use
   X6 for SD clocks (`0x13fe`, `0x57e`).
 - The table is derived from the headers, not from the reference manuals' pad
-  electrical tables; read those before the board runs of stage C.
+  electrical tables; read those before the board runs of SUP-C.
 
 This is how a muxed pin, such as an I2C `sda`, gets its speed: on the pin, in the same
 vocabulary GPIO uses. `assign_pins!` and an SCMI backend receive the
@@ -456,13 +456,13 @@ The resolver therefore checks:
   port with two owners is an error. That includes GPIO-backed pins outside `[gpio]`:
   the GPIO doorbell, and any chip select, reset or interrupt line a driver drives
   through the GPIO controller. Signal pins keep their per-pad check and ignore the
-  port's owner. A controller-owned port is removed from Linux entirely (roadmap P6.5),
+  port's owner. A controller-owned port is removed from Linux entirely (roadmap SUP-C0.4),
   so none of its pins can be a Linux GPIO.
 
 The per-port rule is applied on i.MX 93 even while the CM33 runs secure, so a manifest
-stays valid when P6.3 lands. Each pin's owner feeds the access-control IR: per-pin RIF on
+stays valid when SUP-C2 lands. Each pin's owner feeds the access-control IR: per-pin RIF on
 STM32MP2; on i.MX 93 the pin's RGPIO `PCNS` bit while the CM33 runs secure, and a
-per-port TRDC grant under P6.3; the System Manager's per-port GPIO grant on i.MX 95/952.
+per-port TRDC grant under SUP-C2; the System Manager's per-port GPIO grant on i.MX 95/952.
 
 For the STM32MP2 RIF renderer:
 
@@ -539,11 +539,11 @@ pub fn assign<T, S, P: PinFor<T, S>>(
 | i.MX 95/952                  | Installed by generated `init()`: the SCMI agent, sending `PINCTRL_SETTINGS_CONFIGURE`                                                                             |
 
 On i.MX 95/952 the planned generated `init()` builds the SCMI agent from the
-chip-database record (the System Manager's MU lines and SMT window, roadmap P6.1).
+chip-database record (the System Manager's MU lines and SMT window, roadmap SUP-B2).
 It constructs MU5 through `consortium_hal_imx9::bell::mu` and installs the agent
 before `assign_pins!`. The applier uses `Client::blocking_call` during synchronous
-MCU initialization. The same installed agent later serves P2.2's clock requests.
-See the [i.MX 95/952 plan](stage-c-imx95.md).
+MCU initialization. The same installed agent later serves SUP-C0.1's clock requests.
+See the [i.MX 95/952 plan](sup-c3-imx95.md).
 
 - **Every `assign` returns a `Result`.** The register appliers never fail; the SCMI one
   can be denied or time out. Generated `init()` stays infallible and panics with the
@@ -568,7 +568,7 @@ See the [i.MX 95/952 plan](stage-c-imx95.md).
   both aliases, and Linux leaves unclaimed pads alone (hardware, 2026-12-02). Every RGPIO
   pin resets non-secure (`PCNS` = all ones); the secure CM33's accesses to a non-secure
   pin's data and direction bits are read-as-zero, write-ignored, and the CM33 may clear
-  the bit itself. That holds while the CM33 runs secure; under P6.3, a CM33-owned GPIO
+  the bit itself. That holds while the CM33 runs secure; under SUP-C2, a CM33-owned GPIO
   port is a TRDC grant per port instead.
 - **i.MX 95/952.** NXP's MCUX SDK sets SM pins only over SCMI
   (`components/sm/pinctrl/sm_pinctrl.c`). The SM's SCMI pinctrl has **no functions or
@@ -606,7 +606,7 @@ Until [stage D](../cfg/pipeline.md#stage-d-complete-generated-trees) the STM32MP
 i.MX 95/952 outputs are snippets with a report, not complete files: the entries the
 board's `*-rif.dtsi` or `.cfg` must contain, which the user adds to their own file. A
 RIF firewall keeps its setup in one list property and the SM configuration is one file
-per board, so neither can take an include. Stage D generates the complete files as the
+per board, so neither can take an include. SUP-D generates the complete files as the
 board's file plus the manifest's edits.
 
 The IR is also what a check against an existing board configuration would compare
@@ -648,7 +648,7 @@ routes. Board verification remains pending.
    as the reference driver, then I3C, UART, ADC and the watchdog. Re-express
    `gpio::Assigned` as `Assigned` with `gpio::PinHw<M>`. Add device settings types and a
    bus-sharing `SpiDevice` (and the I2C/I3C device handles) over `spi::Device` and its
-   kin. Trybuild covers passing a raw `Peri` to a safe constructor. This changes every constructor P2.6 just changed, which is accepted:
+   kin. Trybuild covers passing a raw `Peri` to a safe constructor. This changes every constructor SUP-A4 just changed, which is accepted:
    there was no `HwConfig` decision then.
 
 ### Stage B, step 7: schema and validation
@@ -677,7 +677,7 @@ Step 8 (the P6.1 i.MX 95 binding) is the i.MX 95 applier's prerequisite.
      `*_FREQUENCY`/`*_CLOCK_HZ` constants, and one `Assigned` device field per bus device;
    - the `ap` DTS backend: `pinctrl` groups with generic pinconf, `gpio-line-names`,
      `gpio-keys`/`gpio-leds` nodes, and bus-device child nodes;
-   - the RIF renderer's per-pin GPIO and EXTI entries, together with P6.2.
+   - the RIF renderer's per-pin GPIO and EXTI entries, together with SUP-C1.6.
 
    Snapshot tests under `crates/consortium-cfg/tests/`. **Board run on the DK:** an
    M33-owned UART on manifest pads, the orange LED (PH6) as a named active-low output,
@@ -694,7 +694,7 @@ Step 8 (the P6.1 i.MX 95 binding) is the i.MX 95 applier's prerequisite.
 
 ### Stage D, step 12: edges
 
-12. **`Input<'d, Async>` with P3.2:** the STM32MP2 EXTI PAC block, RGPIO edges on i.MX,
+12. **`Input<'d, Async>` with SUP-D1:** the STM32MP2 EXTI PAC block, RGPIO edges on i.MX,
     and generated `Irqs` entries for pins with `interrupt`. **Board run** on each family:
     one edge per press, no re-entry.
 
@@ -704,4 +704,4 @@ validates `function`.
 ## Open points
 
 - **i.MX speed presets** are header-derived; confirm them against the reference
-  manuals' pad electrical tables before stage C's board runs.
+  manuals' pad electrical tables before SUP-C's board runs.

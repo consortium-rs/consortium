@@ -46,7 +46,7 @@ pub(crate) unsafe fn apply_pad(pad: PadId, mux: Mux, config: &[PinConfig]) -> Re
         }
         #[cfg(not(feature = "mimx93"))]
         {
-            // TODO(C11.3): `consortium-pmi-scmi`'s claim backend applies i.MX 95/952
+            // TODO(SUP-C3.3): `consortium-pmi-scmi`'s claim backend applies i.MX 95/952
             // pads with SCMI PINCTRL. The System Manager owns IOMUXC, so this core
             // has no register fallback: without that backend every pad is refused.
             Err(PadError::NoApplier)

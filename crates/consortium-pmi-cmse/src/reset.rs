@@ -23,7 +23,7 @@ macro_rules! __stage_reset {
         #[cfg(all(target_arch = "arm", target_os = "none"))]
         ::core::arch::global_asm!(
             r#"
-@ i.MX 93 CM33 secure reset stage, based on the melt-pot P6.3 prototype.
+@ i.MX 93 CM33 secure reset stage, based on the melt-pot SUP-C2 prototype.
 @ Reset and the fault handler use registers only. In particular, the reset
 @ handler saves the non-secure vectors before granting their TCM blocks.
 

@@ -21,7 +21,7 @@
 //! bytes received through LPUART3's internal loopback.
 //!
 //! The loopback also enables the channel's completion line from the generated
-//! `LINES.ch` (P2.7) and counts entries into its vector, `DMA5_2_2_3`.
+//! `LINES.ch` (SUP-A3) and counts entries into its vector, `DMA5_2_2_3`.
 
 use core::sync::atomic::{AtomicU32, Ordering};
 

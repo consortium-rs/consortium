@@ -1,6 +1,6 @@
 # STM32MP25 and i.MX 93, December 2, 2026 (Hardware Checks for Phase 2)
 
-Phase 2 of the [HAL gap roadmap](../dev/hal/embassy-gap-roadmap.md) left four questions that
+Phase 2 of the [HAL gap roadmap](../dev/hal/embassy-gap.md) left four questions that
 only a board could answer. They were run on an STM32MP257F-DK (bought February 2026,
 OpenSTLinux default TF-A/OP-TEE) and an FRDM-i.MX93 (`imx93-11x11-lpddr4x-frdm`), each
 from the melt-pot bring-up firmware (`Consortium.bringup.toml`).

@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! P2.5 hardware check (STM32MP257F-DK): one typed DMA transfer through a
+//! SUP-A1 hardware check (STM32MP257F-DK): one typed DMA transfer through a
 //! generated request impl, and a wrong-request control.
 //!
 //! Built only from `../Consortium.dma.toml`, which declares `[peripheral.tim3]`;
@@ -81,7 +81,7 @@ const EXPECTED_US: u64 = COUNT as u64 * 1_000_000 / PWM_HZ as u64;
 const REQUEST_CC1: u8 = 96;
 const REQUEST_CC2: u8 = 97;
 
-/// Entries into channel 0's vector: the P2.7 evidence that the generated
+/// Entries into channel 0's vector: the SUP-A3 evidence that the generated
 /// `LINES.ch` is the line the channel raises.
 static CH0_HITS: AtomicU32 = AtomicU32::new(0);
 

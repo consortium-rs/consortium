@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! FRDM-i.MX95 IRQSTEER check (P2.7), logged as `HWCHK-IRQ` lines.
+//! FRDM-i.MX95 IRQSTEER check (SUP-A3), logged as `HWCHK-IRQ` lines.
 //!
 //! Three steps, each logged before it touches a block, so a BusFault from a
 //! System Manager configuration that does not grant the M7 that block is

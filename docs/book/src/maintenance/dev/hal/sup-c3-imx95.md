@@ -1,21 +1,21 @@
-# Stage C, i.MX 95/952: Implementation Plan
+# SUP-C3 i.MX 95/952: Implementation Plan
 
-_Written 2026-12-07, before implementation, against `9d5bdd9`. Stage C, step 11 of the
-[implementation order](implementation-order.md#stage-c-one-family-at-a-time). Estimate:
-about 1–1.5 weeks. Follows the [STM32MP2](stage-c-stm32mp2.md) and
-[i.MX 93](stage-c-imx93.md) plans, and builds on step 8's
-[System Manager binding](../pmi/imx95-binding.md)._
+_Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C3 of the
+[roadmap](../roadmap.md#sup-c-one-family-at-a-time). Estimate:
+about 1–1.5 weeks. Follows the [STM32MP2](sup-c1-stm32mp2.md) and
+[i.MX 93](sup-c2-imx93.md) plans, and builds on SUP-B2's
+[System Manager binding](../pmi/sup-b2-imx95-binding.md)._
 
 On i.MX 95/952 the System Manager owns clocks, pins and power, and the M7 asks over
 SCMI. So this step adds no register writes. It adds a generated SCMI agent that carries
-out P2.2–P2.4, plus the emitter of the System Manager configuration that would grant
-those resources (P6.4).
+out SUP-C0.1–SUP-C0.3, plus the emitter of the System Manager configuration that would grant
+those resources (SUP-C3.5).
 
 When this step is done:
 
 - generated `init()` builds the SCMI agent from the chip database's `platform.scmi`
   record and installs `consortium-pmi-scmi`'s claim backend in the HAL's claim seam
-  (C9.3), before any driver is built;
+  (SUP-C1.3), before any driver is built;
 - each owned peripheral's clock is turned on (`CLOCK_CONFIG_SET`) by its claim, and
   nothing else: generated code never sets a rate or a parent, as on every family (STM32MP2
   decision 4). Its rate is read into the snapshot (`CLOCK_RATE_GET`) that
@@ -45,9 +45,9 @@ Checked against `9d5bdd9`:
 - **Clock data.** Chip-dump peripherals carry `clock.scmi` System Manager root ids. The
   clock IR names i.MX 95/952 nodes by lowercase root (`lpuart3`, `busaon` = 43). All
   rates are `Stated` or `Unknown`.
-- **HAL.** `hal-imx9::clock` is inert on i.MX 95. Drivers take `clock_hz`. After step 9,
-  `MuDoorbell` is built by `hal-imx9::bell::mu` (C9.0), and constructors claim through
-  `consortium-hal::claim` (C9.3), which has no default backend on i.MX.
+- **HAL.** `hal-imx9::clock` is inert on i.MX 95. Drivers take `clock_hz`. After SUP-C1,
+  `MuDoorbell` is built by `hal-imx9::bell::mu` (SUP-C1.0), and constructors claim through
+  `consortium-hal::claim` (SUP-C1.3), which has no default backend on i.MX.
   `LPIT1_RATE` = 400/3 MHz was measured on the FRDM, and is assumed, not measured, on
   i.MX 952.
 - **The board's rights.** The FRDM boots `mx95frdmrpmsg.cfg`. Its `LM1` (`M7`) owns
@@ -56,7 +56,7 @@ Checked against `9d5bdd9`:
 
 ## Constraints
 
-- **Track R comes after stage C** (decided 2026-12-07). Board runs start from a power-on
+- **SUP-R comes after SUP-C** (decided 2026-12-07). Board runs start from a power-on
   reset.
 - **The board image does not change.** The FRDM keeps `mx95frdmrpmsg.cfg`. The emitted
   `.cfg` snippet is checked on the host against that file, and the board run uses only
@@ -69,14 +69,14 @@ Checked against `9d5bdd9`:
 
 ## Decisions to confirm
 
-1. **The P2.6 I2C check carried from stage A** _(decided 2026-12-07: substitute)._ It
+1. **The SUP-A4 I2C check carried from `SUP-A`** _(decided 2026-12-07: substitute)._ It
    needs an LPI2C the System Manager grants the M7, and `mx95frdmrpmsg.cfg` grants none.
-   Step 4's item is closed with the same check on a driver the configuration does grant:
+   SUP-A4's item is closed with the same check on a driver the configuration does grant:
    async LPUART3 from the generated `Irqs`, with internal loopback, and a reborrow round
    trip with `SetConfig` to a second baud rate (`HIL P4`). The I2C variant waits for a
    board whose System Manager configuration grants the M7 an LPI2C
    ([Granting resources on the board](#granting-resources-on-the-board) says how), at the
-   latest in stage D.
+   latest in SUP-D.
 2. **Blocking provider forms.** `init()` needs blocking clock and pin calls. Proposal:
    generated code calls typed blocking helpers on `consortium-pmi-scmi`'s protocol modules
    (`clock::config_set_blocking(&mut client, id, …)`), and the provider traits stay
@@ -86,7 +86,7 @@ Checked against `9d5bdd9`:
    from the pin-assignment note: panic with the SCMI status and the manifest entry
    (`peripheral.lpi2c1.clock: Denied`). A refusal is a configuration error, because the
    board's System Manager does not grant what the manifest assigns. This covers what
-   `init()` itself issues: pins (no rate requests are issued; see C11.3). Clocks are claimed by driver
+   `init()` itself issues: pins (no rate requests are issued; see SUP-C3.3). Clocks are claimed by driver
    constructors (STM32MP2 decision 5), which return `ConfigError::NotGranted` carrying
    `ClaimError::Denied(status)` instead.
 4. **One SCMI channel, two users** _(proposed 2026-12-08)_. The claim backend and user
@@ -100,18 +100,18 @@ Checked against `9d5bdd9`:
 
 | Step      | Contents                                                                         | Evidence                                                              | Estimate     |
 | --------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
-| C11.1     | Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
-| C11.2     | SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
-| C11.3     | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
-| C11.4     | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
-| C11.5     | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report               | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
-| C11.6     | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
+| SUP-C3.1  | Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
+| SUP-C3.2  | SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
+| SUP-C3.3  | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
+| SUP-C3.4  | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
+| SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report               | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
+| SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
 | **Total** |                                                                                  |                                                                       | **~1.5 wks** |
 
-C11.1 comes first. C11.2 and C11.3 are independent of each other. C11.5 depends only on
+SUP-C3.1 comes first. SUP-C3.2 and SUP-C3.3 are independent of each other. SUP-C3.5 depends only on
 the IR and can land in parallel.
 
-### C11.1: the agent in `init()`
+### SUP-C3.1: the agent in `init()`
 
 - `emit/rust` gains a `scmi` component for cores with a `ScmiAgent` function. It builds
   a `MuDoorbell` on the MU5 window-A singleton with `hal_imx9::bell::mu(p.MU5_MUA)`.
@@ -131,7 +131,7 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   to the shared client, typed as the PMI providers, for runtime use with doorbell
   completion.
 
-### C11.2: pins over SCMI
+### SUP-C3.2: pins over SCMI
 
 - `ScmiClaims`' `PadApplier` impl (the supertrait of `ClaimBackend`), in
   `consortium-pmi-scmi`. `assign_pins!` uses the installed backend, so generated
@@ -145,7 +145,7 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
 - Requests longer than the record's window (104 bytes) are split per pin. The splitter
   is a pure function with tests at the boundary.
 
-### C11.3: clocks over SCMI
+### SUP-C3.3: clocks over SCMI
 
 - `ScmiClaims::clock_enable(key)`/`clock_disable(key)` send `CLOCK_CONFIG_SET` with
   `key` = the instance's System Manager clock id. `gen_peripherals.py` generates that id
@@ -170,17 +170,17 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   `[clock.<node>]` settings on a System Manager node describe `board.c` or Linux and
   claim nothing, as on the other families.
 
-### C11.4: `frequency()` and LPIT1
+### SUP-C3.4: `frequency()` and LPIT1
 
 - On i.MX 95/952, `T::frequency()` returns the snapshot. There is no live register to
   read, and a runtime SCMI call per query would block.
 - The time driver takes `busaon`'s snapshot rate, so `LPIT1_RATE` is deleted on every
-  family once C10.5 has replaced it on i.MX 93. The i.MX 952 rate becomes a measured
+  family once SUP-C2.5 has replaced it on i.MX 93. The i.MX 952 rate becomes a measured
   value at its first boot instead of an assumption.
 - `hal-imx9::clock`'s inert i.MX 95 paths are removed, and drivers lose `clock_hz` as on
   the other families.
 
-### C11.5: the System Manager snippet (P6.4)
+### SUP-C3.5: the System Manager snippet (SUP-C3.5)
 
 - `SmConfig` in `emit/format/`: logical machines with their `OWNER`/`ACCESS` resources,
   `PIN_<pad>` entries, clock and peripheral-LPI entries, and memory windows. Its printer
@@ -195,7 +195,7 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   present under `LM1` in `mx95frdmrpmsg.cfg`. This is the host-side proof that the fixed
   board grants what the manifest asks for. A manifest asking for LPI2C1 fails the test,
   and the report names the missing line.
-- P6.4's open point is answered in `imx-sm`: owning a device resource carries its clock,
+- SUP-C3.5's open point is answered in `imx-sm`: owning a device resource carries its clock,
   power-domain, daisy and LPI rights. `LPUART3` expands to `PD_WAKEUP, CLK_LPUART3,
 MBC_W0=…, DAISY_LPUART3_*, PERLPI_LPUART3` (`devices/MIMX95/configtool/wakeupmix.cfg`)
   at the `api=` level of the logical machine's `OWNER:` default. The FRDM's `LM1` has
@@ -206,7 +206,7 @@ MBC_W0=…, DAISY_LPUART3_*, PERLPI_LPUART3` (`devices/MIMX95/configtool/wakeupm
   line that names a resource, but it would also refuse the user's own call.) Whether assigning a
   resource ungates its LPCG is still to be read before building.
 
-### C11.6: the board run
+### SUP-C3.6: the board run
 
 `examples/melt-pot/imx95/Consortium.platform.toml`, built to `dist-platform`, owning
 LPUART3 with `pin.tx = "GPIO_IO14"`, `pin.rx = "GPIO_IO15"` and `clock = { expect = <Hz> }`, and
@@ -238,10 +238,10 @@ reorganization decides its fate.
 
 ## Granting resources on the board
 
-The board image is fixed for stage C, but this is how a resource the M7 does not own
+The board image is fixed for SUP-C, but this is how a resource the M7 does not own
 today (an LPI2C for the I2C check, a DMA5_3 channel, more pads) is given to it. On this
 family the grant lives in the System Manager's configuration, which is compiled into the
-System Manager image inside `imx-boot`. C11.5's snippet holds the lines; these steps put
+System Manager image inside `imx-boot`. SUP-C3.5's snippet holds the lines; these steps put
 them on the board.
 
 **1. Edit the configuration.** The FRDM boots `configs/other/mx95frdmrpmsg.cfg` from
@@ -260,12 +260,12 @@ PIN_I2C2_SDA        OWNER
 ```
 
 and delete the same three lines from `LM2`. Check the pad names in the file's own
-`PIN_*` list and against C11.5's snippet; they follow the pad, not the signal. Memory
+`PIN_*` list and against SUP-C3.5's snippet; they follow the pad, not the signal. Memory
 grants are `DATA`/`EXEC` lines with `begin`/`end` (the M7's DDR window
 `0x80000000..0x89FFFFFF` is one). No `CLK_*` line is needed for an owned peripheral:
 `LM1` lists none, yet `HIL S2` measured all rights on LPUART3's and CAN1's clocks and
-none on LPI2C1's, so owning a resource carries its clock rights. C11.5 records this as
-the answer to P6.4's open point, with that run as evidence.
+none on LPI2C1's, so owning a resource carries its clock rights. SUP-C3.5 records this as
+the answer to SUP-C3.5's open point, with that run as evidence.
 
 **2. Regenerate and build the System Manager.** The `.cfg` is not read at run time:
 `configtool.pl` turns it into `configs/<name>/config_*.h`, and those are compiled in.
@@ -311,7 +311,7 @@ the M33 debug UART at boot. A configuration it cannot accept fails there, before
 belongs to `LM1`, but Linux's driver will still probe and fail noisily. Disable the
 node (`&lpi2c2 { status = "disabled"; };`) in the board tree, which for HIL is
 `references/dts/imx95-15x15-frdm.rpmsg.dts`, and drop any `pinctrl` that uses the pads.
-C9.7's generated `consortium.dtsi` does the same for boards that boot it. LPI2C2 is a convenient first
+SUP-C1.7's generated `consortium.dtsi` does the same for boards that boot it. LPI2C2 is a convenient first
 grant on the FRDM: that tree has only an `i2c1` alias for it (`0x44350000`) and no
 device node, so Linux uses nothing on it.
 
@@ -323,7 +323,7 @@ the new one to `mcu-scmi`'s expectations and re-run `dist-scmi` before trusting 
 ## Out of scope
 
 - Rebuilding `imx-boot` with the snippet as part of a HIL run, and a complete `.cfg`:
-  stage D, step 15.
+  SUP-D4.
 - System Manager notifications and delayed responses, NXP vendor protocols, and a
   platform/server role.
 - A steered source driving a real driver: still blocked, because `LM1` owns no DMA5_3

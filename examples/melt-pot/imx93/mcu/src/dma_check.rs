@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! P2.5 hardware check (FRDM-i.MX93): one typed DMA transfer through a
+//! SUP-A1 hardware check (FRDM-i.MX93): one typed DMA transfer through a
 //! generated request impl, and a wrong-request control.
 //!
 //! Built only from `../Consortium.dma.toml`, which declares `[peripheral.tpm1]`;
@@ -64,7 +64,7 @@ const COUNT: usize = 8;
 /// Expected duration, eight PWM periods.
 const EXPECTED_US: u64 = COUNT as u64 * 1_000_000 / PWM_HZ as u64;
 
-/// Entries into channel 23's vector: the P2.7 evidence that the generated
+/// Entries into channel 23's vector: the SUP-A3 evidence that the generated
 /// `LINES.ch` is the line the channel raises.
 static CH23_HITS: AtomicU32 = AtomicU32::new(0);
 

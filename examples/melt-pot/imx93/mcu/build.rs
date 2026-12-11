@@ -5,7 +5,7 @@ fn main() {
 
     // `Consortium.dma.toml` declares `[peripheral.tpm1]`, so the module
     // `csti build` generates from it hands out `TPM1`; only that build runs the
-    // P2.5 DMA check (`src/dma_check.rs`). Every other manifest leaves it out.
+    // SUP-A1 DMA check (`src/dma_check.rs`). Every other manifest leaves it out.
     println!("cargo:rustc-check-cfg=cfg(dma_check)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();

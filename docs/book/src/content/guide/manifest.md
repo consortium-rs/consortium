@@ -216,7 +216,7 @@ PC2 = { owner = "ap", name = "stop", active = "low", use.key = { code = "KEY_ESC
 A controller pin can use `input`, `output`, `flex`, or `analog` mode. An AP pin
 with no consumer can name the line. A key consumer implies its own interrupt.
 The resolver records these settings and claims in the IR. Generated pin
-initialization and Linux consumer nodes land with the Stage C backends.
+initialization and Linux consumer nodes land with the SUP-C backends.
 
 ### `[lints]`
 

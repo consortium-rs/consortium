@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-# P2.5 hardware DMA check: `Consortium.bringup.toml` plus one `[peripheral.*]`
+# SUP-A1 hardware DMA check: `Consortium.bringup.toml` plus one `[peripheral.*]`
 # entry. Declaring it hands the generated module `LPUART3`, and `mcu/build.rs`
 # compiles `mcu/src/dma_check.rs` into the firmware only when it does; the check
 # runs once after `init()` and logs `HWCHK-DMA` lines into the defmt ring, then the
@@ -9,7 +9,7 @@
 #
 # LPUART3 uses internal loopback. EDMA5_2 channel 2 carries TX request 17;
 # the firmware polls completion and counts the channel's interrupt. The same
-# build runs `mcu/src/irq_check.rs` (P2.7), which forces every IRQSTEER output
+# build runs `mcu/src/irq_check.rs` (SUP-A3), which forces every IRQSTEER output
 # and raises MSGINTR1, logging `HWCHK-IRQ` lines; that needs the SM to grant
 # the M7 IRQSTEER and MSGINTR1. The System Manager's RPMsg config
 # grants these resources to the M7 and must leave their clocks enabled.

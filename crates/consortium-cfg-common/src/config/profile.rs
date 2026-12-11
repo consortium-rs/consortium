@@ -125,7 +125,7 @@ fn timer_name<'de, D: serde::Deserializer<'de>>(
             Err(E::custom(if enabled {
                 "time_driver = true is redundant. Omit the key to use the family default"
             } else {
-                "every controller core gets a time driver. Use `systick` (stage D) for a time driver that needs no peripheral"
+                "every controller core gets a time driver. Use `systick` (SUP-D5) for a time driver that needs no peripheral"
             }))
         }
     }

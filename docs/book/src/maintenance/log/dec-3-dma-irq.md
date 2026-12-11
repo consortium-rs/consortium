@@ -1,11 +1,11 @@
 # MP25, i.MX 93 and i.MX 95, December 3, 2026 (DMA and IRQ on Hardware)
 
-The first runs close roadmap item P2.5 ([HAL gap roadmap](../dev/hal/embassy-gap-roadmap.md)).
+The first runs close roadmap item P2.5 ([HAL gap roadmap](../dev/hal/embassy-gap.md)).
 A later run the same day checks the interrupt lines and the IRQSTEER driver of P2.7 on
 the FRDM-i.MX95; see [i.MX 95: Interrupt Lines and IRQSTEER](#imx-95-interrupt-lines-and-irqsteer-p27).
 The request numbers that P2.5 generates from `database/signal` had only been checked
 against vendor headers and host tests. Each board ran its `Consortium.dma.toml` build
-(`dist-dma`, see [the HIL procedure](../dev/hil/index.md#dma-check-p25)). It is the
+(`dist-dma`, see [the HIL procedure](../dev/hil/index.md#dma-check-sup-a1)). It is the
 bring-up firmware plus one `[peripheral.*]` entry and `mcu/src/dma_check.rs`, which runs
 once after `init()` and logs `HWCHK-DMA` lines into the debug ring. The boards were an
 FRDM-i.MX93, an FRDM-i.MX95 and an STM32MP257F-DK.
@@ -100,7 +100,7 @@ interrupt signal, each a `consortium_hal::line::Line`, either `Nvic(n)` or
 `Steered { input, output, line }`. It also added the `irqsteer` module to
 `consortium-hal-imx9`. The `dist-dma` build gained `mcu/src/irq_check.rs`, which runs
 after the DMA check and logs `HWCHK-IRQ` lines (see
-[the HIL procedure](../dev/hil/index.md#irq-check-p27)). The board ran NXP's
+[the HIL procedure](../dev/hil/index.md#irq-check-sup-a3)). The board ran NXP's
 `mx95frdmrpmsg.cfg` System Manager configuration, as before. The run had four parts:
 
 1. **dma.** The LPUART3 loopback above also enables `EDMA5_2_CH2`'s completion line,
@@ -156,7 +156,7 @@ when the AP drains the ring; the IPC bring-up then ran as usual.
 ### Where MSGINTR Lands
 
 A second i.MX 95 run added a `scan` step (see
-[the HIL procedure](../dev/hil/index.md#irq-check-p27)). It switches off the ten output
+[the HIL procedure](../dev/hil/index.md#irq-check-sup-a3)). It switches off the ten output
 lines, unmasks all 640 inputs, then writes each MSI channel of MSGINTR1 and MSGINTR2 and
 logs every input whose status went from 0 to 1. Steps 1–3 repeated the first run's
 results.
@@ -197,7 +197,7 @@ HWCHK-IRQ scan end
 A third i.MX 95 run left every input unmasked after the scan. Right after each of the
 first five sensor sends, which ring MU7 side A (source 244), it read the status words
 64 times and logged every asserted input (`ring` in
-[the HIL procedure](../dev/hil/index.md#irq-check-p27)). MU7_A stays asserted only
+[the HIL procedure](../dev/hil/index.md#irq-check-sup-a3)). MU7_A stays asserted only
 until Linux's doorbell service masks it, so a send can come back with nothing seen.
 
 ```text

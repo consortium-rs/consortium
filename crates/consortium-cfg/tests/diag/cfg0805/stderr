@@ -1,4 +1,4 @@
-note[CFG0901]: cm0p has no supported time-driver timer. SysTick support is planned for stage D
+note[CFG0901]: cm0p has no supported time-driver timer. SysTick support is planned for SUP-D5
   ┌─ cfg0805/Consortium.toml:1:1
   │
 1 │ [profile]

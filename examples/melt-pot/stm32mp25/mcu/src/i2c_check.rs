@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! P2.6/P3.1 hardware check (STM32MP257F-DK), logged as `HWCHK-I2C` lines: an
+//! SUP-A4 hardware check (STM32MP257F-DK), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
 //! Built only from `../Consortium.dma.toml`, which gives the CM33
@@ -38,7 +38,7 @@
 //! guess at flexgen channel 12 and only sets the bus rate, which a NACK probe
 //! does not depend on. A BusFault between `probe` and its `ok` line, or no
 //! progress at all, means RIF does not give the CM33 I2C1: the board
-//! configuration, not the bindings, and the check moves to stage C.
+//! configuration, not the bindings, and the check moves to SUP-C.
 
 use consortium_hal_stm32mp2::Peri;
 use consortium_hal_stm32mp2::i2c::{self, I2c};
