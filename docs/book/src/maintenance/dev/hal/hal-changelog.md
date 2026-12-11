@@ -574,7 +574,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `S_CODE`), `NSACR`, `SHCSR`, `NVIC_ITNS` for every owned and doorbell line, OCRAM
   windows, then one clock row per LPCG key and TRDC word (MU1 and MU2 share key
   `0x8500` across `TRDC_A` and `TRDC_W`), and one pad row per owned pad. Nothing
-  invokes the macro yet. Host-tested (`imx93-secure-stage` snapshot, artifact
+  invokes the macro yet. Host-tested (`imx93_secure_stage` snapshot, artifact
   snapshots).
 - **SUP-C2.5.** The CMSE services and the claim backend. [The
   plan](sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend).

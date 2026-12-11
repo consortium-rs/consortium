@@ -759,7 +759,7 @@ bias = "pull-down"
         let rendered = crate::render(stage.render()).unwrap();
         let mut settings = insta::Settings::clone_current();
         settings.set_snapshot_path(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots"));
-        settings.bind(|| insta::assert_snapshot!("imx93-secure-stage", rendered));
+        settings.bind(|| insta::assert_snapshot!("imx93_secure_stage", rendered));
 
         let ty_crate = syn::parse_str("::shared").unwrap();
         let cm33 = crate::render(rust::initialize(analyses, *core, &ty_crate)).unwrap();
