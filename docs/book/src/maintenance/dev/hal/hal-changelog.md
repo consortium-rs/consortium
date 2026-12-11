@@ -560,3 +560,99 @@ changed. The work landed in data, platform plumbing and new chips:
   FDCAN instances get fixed, word-aligned slices of the shared CAN SRAM. The melt-pot
   checks use the generated fields. Host-tested (UI tests, trybuild); the board run is
   SUP-C1.8.
+- **SUP-C2.3.** The secure stage is resolved: `Function::SecureStage` for the i.MX 93
+  CM33 (opt out with `[remoteproc.cm33] secure_stage = false`), its TCM blocks owned
+  by `Owner::Platform(SecureStage)`, and `Session` checks that every resource user code
+  touches maps to a grantable TRDC block, that no block holds two owners' resources,
+  and that resources in TF-A-reinitialized domains get the suspend warning
+  (`tests/diag/imx93_trdc_*`). `CFG0811` gains its i.MX 93 case
+  (`imx93_clock_claim`). `MemoryLayout` moves the vector and flash origins up two code
+  TCM blocks and adds `S_CODE`/`S_RAM`; the melt-pot `memory.x` follows. Host-tested.
+- **SUP-C2.4.** `emit::platform::imx93` plans the grant table and renders it as a
+  `__consortium_secure_stage!` macro in the CM33's `consortium.gen.rs`: the read-only
+  CCM policy and grant, TCM, SAU (with the NSC region as the last 32 bytes of
+  `S_CODE`), `NSACR`, `SHCSR`, `NVIC_ITNS` for every owned and doorbell line, OCRAM
+  windows, then one clock row per LPCG key and TRDC word (MU1 and MU2 share key
+  `0x8500` across `TRDC_A` and `TRDC_W`), and one pad row per owned pad. Nothing
+  invokes the macro yet. Host-tested (`imx93_secure_stage` snapshot, artifact
+  snapshots).
+- **SUP-C2.5.** The CMSE services and the claim backend. [The
+  plan](sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend).
+
+  - `stage!` now also emits `__pmi_cmse_version`, `__pmi_cmse_clock_enable`,
+    `__pmi_cmse_clock_disable` and `__pmi_cmse_pad_claim`. Each is an `SG; B.W` veneer
+    in `.nsc` (four 8-byte veneers fill the 32-byte slot) and a wrapper that raises
+    `PRIMASK_S`, calls the body, restores `r4`–`r12` and `lr`, zeroes `r1`–`r3`,
+    `r12` and `APSR_nzcvqg`, then `bxns lr` (`services.rs`).
+  - The bodies count references per gate (count plus the gate bits found, restored on
+    the last release) and per TRDC block (one byte each), from gate and row tables the
+    macro builds in const context. A request that would saturate or underflow a count
+    changes nothing (status 3). Enable opens the LPCG, then grants; disable revokes,
+    then restores the LPCG. Pad claims match all four words and write CTL, daisy, mux,
+    then the GPIO port's `PCNS`.
+  - Found on the way: CCM's read-only non-secure grant (SUP-C2.4) also refuses the
+    services' own secure LPCG writes, because a block with `NSE` set refuses secure
+    accesses. The services return CCM's block to its boot state (secure, GLBAC0) around
+    each write.
+  - Fixed from SUP-C2.4: GPIO pad rows cleared `PCNS.NSE<n>`, which would have left the
+    pin secure-only. They now set it.
+  - The counts live in `.s3_state`, which the generated `memory.x` places at the base
+    of `S_RAM` (NOLOAD, zeroed by the reset stage after revoke-first), with
+    `__s_stack_base` at its end.
+  - `__pmi_cmse_version()` answers `ABI_VERSION << 24` and 24 bits of an FNV-1a hash
+    of the table, computed by the macro. SUP-C2.6's `init()` check needs the generator
+    to compute the same hash.
+  - `consortium_pmi_cmse::Cmse` (`mimx93` feature, depends on `consortium-hal`) is the
+    non-secure side: `ClaimBackend` over the entry points (status 1 is
+    `ClaimError::NotGranted`, others `Denied(status)`), a `PadApplier` whose
+    `encode_pad` packs the route and `PinConfig`s into the four words, and a
+    `ClockProvider` whose `set_rate` is `Unsupported`. `rate` is `Unsupported` too
+    until SUP-C2.6's CCM reader.
+  - Evidence: a host model of the bodies over a fake register file (grant, refuse,
+    shared gate, shared block, ordering, no side effects on refusal); `tests/elf.rs`
+    links a CM33 fixture image and checks the veneers, the clearing sequence before
+    every `bxns`, and that no secure function has a coprocessor or FP encoding;
+    `consortium-cfg` checks `encode_pad` against the generator's pad rows for every
+    combination of pad settings and the rows' const invariants. Not run on a board
+    (SUP-C2.9).
+
+- **SUP-C2.6.** CCM reading and the backends in `init()`. [The
+  plan](sup-c2-imx93.md#sup-c26-reading-ccm-and-the-backends-in-init).
+
+  - `hal-imx9::clock` (`clock/imx93.rs`) reads each functional root's `CLOCK_ROOT`
+    mux and divider over the live PLL and SYS PLL PFD rates. `Clocks::snapshot()`
+    is installed by generated `init()`, and `frequency()` returns the snapshot when
+    one is installed and the live read otherwise. `just pac-test` checks the roots
+    against the chip clock topology and, with `CONSORTIUM_TEST_KERNEL`, the register
+    constants against Linux's `clk-composite-93.c` and `clk-fracn-gppll.c`.
+  - LPIT1's time driver takes its rate from CCM on i.MX 93; `LPIT1_RATE` remains the
+    i.MX 95/952 value. A manifest no longer has to state the functional rate of an
+    i.MX 93 controller driver whose root the reader knows.
+  - Every i.MX 9 constructor claims its gate with `claim::enable::<T>()` (MU
+    doorbells included) and keeps the `Claim` until its last handle drops; MU and
+    LPIT1 hold theirs for good. `clock::ungate` is gone. With no backend installed,
+    an i.MX 93 claim is `ClaimError::NoBackend`, and i.MX pads are
+    `PadError::NoApplier`.
+  - `hal-imx9::claim::Registers` is the built-in register backend (`ungate` and the
+    secure IOMUXC applier), for the all-secure opt-out
+    (`[remoteproc.cm33] secure_stage = false`) only.
+  - Generated CM33 `init()` links `__consortium_secure_stage!()`, checks
+    `__pmi_cmse_version()` against the hash the generator computes
+    (`Plan::expected_version`, the same `consortium_pmi_cmse` function the macro runs),
+    installs `Cmse` before pins, the doorbell and the time driver, claims pins, then
+    installs the snapshot and starts the time driver. User code gets the handle as
+    `Peripherals::PLATFORM`; its `ClockProvider::rate` reads the live CCM rate. So
+    `consortium-cfg` now depends on `consortium-pmi-cmse`.
+  - The reset stage also grants ANATOP read-only (the audio and video PLLs the reader
+    needs), with CCM's policy, in the same MBC.
+  - GPIO pads changed order from SUP-C2.5: a GPIO pad claim now requires its bank's
+    clock to be held (pins claim their bank first, SUP-C1.5a) and lifts the bank's
+    TRDC `NSE` bit around the secure `PCNS` write, as the clock services do for CCM.
+    Pad rows carry the bank's TRDC word and mask (`gpio_trdc`).
+  - Melt-pot i.MX 93 links the generated stage. `i2c_check` lost its `CLOCK_ROOT`
+    write and hand-written gate, and `Consortium.dma.toml` declares its two eDMA
+    channels so their grants and bindings are generated. The prototype
+    (`secure.s`, `secure.rs`) is no longer compiled; SUP-C2.9 deletes it.
+  - Evidence: HAL host tests on every chip feature, `pac-test`, the PMI and cfg
+    suites, and `csti check` of both melt-pot i.MX 93 manifests. Not run on a board
+    (SUP-C2.9).

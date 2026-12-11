@@ -286,6 +286,8 @@ pub struct EdmaChannel<'map> {
     pub name: String,
     /// The controller's canonical peripheral name.
     pub controller: &'map str,
+    /// Hardware channel number within the controller.
+    pub index: u8,
     /// Completion interrupt, including a line shared by a channel pair.
     pub completion: Option<&'map IrqEntry>,
     /// Controller-wide error interrupt, when this core can receive it.
@@ -367,6 +369,7 @@ impl ChipMap {
         Some(EdmaChannel {
             name: format!("{}_CH{channel}", controller.name),
             controller: &controller.name,
+            index: channel,
             completion: completion.map(|line| &line.irq),
             error: error.map(|line| &line.irq),
         })
@@ -383,6 +386,11 @@ impl ChipMap {
     /// Look up an interrupt by name (case-insensitive).
     pub fn irq(&self, name: &str) -> Option<&IrqEntry> {
         self.irqs.get(&name.to_ascii_lowercase())
+    }
+
+    /// Every external interrupt in the core map, in unspecified order.
+    pub fn irq_entries(&self) -> impl Iterator<Item = &IrqEntry> {
+        self.irqs.values()
     }
 
     /// Look up an interrupt by its external interrupt number.

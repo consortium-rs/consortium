@@ -908,6 +908,27 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                 out.append(f"    {instance} => {offsets[source]:#06x},")
         out.extend(["}", ""])
 
+        out.append(
+            "/// i.MX 93 functional roots from the chip dump's clock_root records."
+        )
+        out.append("pub(crate) const CLOCK_ROOTS: &[crate::clock::imx93::Root] = &[")
+        for peripheral in peripherals:
+            root = peripheral.get("clock_root")
+            if not root or root["index"] is None or len(root["sources"]) != 4:
+                continue
+            sources = ", ".join(f'"{source}"' for source in root["sources"])
+            name, index = peripheral["name"], root["index"]
+            out.extend(
+                [
+                    "    crate::clock::imx93::Root {",
+                    f'        instance: "{name}",',
+                    f"        index: {index},",
+                    f"        parents: [{sources}],",
+                    "    },",
+                ]
+            )
+        out.extend(["];", ""])
+
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}
         singletons = set(singleton_names(peripherals, target))

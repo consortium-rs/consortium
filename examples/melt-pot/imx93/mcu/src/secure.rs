@@ -24,7 +24,7 @@
 //! Nothing here is called from Rust: the routine is the CM33's reset entry.
 //! `.s0_vectors` opens the `.interrupts` output section, which NXP's `imx_rproc`
 //! takes the boot address from, placed at the boot address by
-//! `[remoteproc.cm33.regions]` in the manifest. The routine reaches the table by
+//! the generated remoteproc memory layout. The routine reaches the table by
 //! symbol.
 //!
 //! TRDC is written through its secure alias (`0x5…`): the SAU's peripheral

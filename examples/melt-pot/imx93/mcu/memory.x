@@ -4,11 +4,14 @@ MEMORY
   m_interrupts (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1000
   FLASH (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1e000
   S_CODE (rx) : ORIGIN = 0x0ffe0000, LENGTH = 0x2000
+  S_RAM (rw) : ORIGIN = 0x20000000, LENGTH = 0x1000
   m_rsc_tbl_in_tcm (rw) : ORIGIN = 0x2001e000, LENGTH = 0x1000
   RAM (rwx) : ORIGIN = 0x20003000, LENGTH = 0x1b000
 }
 
 _stext = 0x0ffe3000;
+
+__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);
 
 SECTIONS
 {
@@ -19,6 +22,32 @@ SECTIONS
     KEEP(*(.s2_ops))
   } > S_CODE
 } INSERT AFTER .rodata;
+
+SECTIONS
+{
+  .nsc ORIGIN(S_CODE) + LENGTH(S_CODE) - 0x20 : ALIGN(32)
+  {
+    FILL(0x00000000)
+    __nsc_start = .;
+    KEEP(*(.nsc))
+    KEEP(*(.nsc.*))
+    . = __nsc_start + 0x20;
+  } > S_CODE
+} INSERT AFTER .interrupts;
+ASSERT(ADDR(.interrupts) + SIZEOF(.interrupts) <= ADDR(.nsc), "secure stage overlaps NSC veneers");
+
+SECTIONS
+{
+  .s_state (NOLOAD) : ALIGN(8)
+  {
+    __s_state_start = .;
+    KEEP(*(.s3_state))
+    . = ALIGN(8);
+    __s_state_end = .;
+  } > S_RAM
+} INSERT AFTER .bss;
+__s_stack_base = __s_state_end;
+ASSERT(__s_stack_top - __s_stack_base >= 0x200, "secure stage state leaves too little secure stack");
 
 SECTIONS
 {

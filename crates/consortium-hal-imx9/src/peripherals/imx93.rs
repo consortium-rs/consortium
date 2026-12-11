@@ -1876,6 +1876,525 @@ crate::claim::lpcg_keys! {
     WDOG5 => 0x8400,
 }
 
+/// i.MX 93 functional roots from the chip dump's clock_root records.
+pub(crate) const CLOCK_ROOTS: &[crate::clock::imx93::Root] = &[
+    crate::clock::imx93::Root {
+        instance: "ADC1",
+        index: 78,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "CAN1",
+        index: 23,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "CAN2",
+        index: 24,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "ENET_QOS",
+        index: 7,
+        parents: ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"],
+    },
+    crate::clock::imx93::Root {
+        instance: "FLEXIO1",
+        index: 10,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "FLEXIO2",
+        index: 11,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "GPIO1",
+        index: 3,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "GPIO2",
+        index: 5,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "GPIO3",
+        index: 5,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "GPIO4",
+        index: 5,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "I3C1",
+        index: 49,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "I3C2",
+        index: 50,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "ISI",
+        index: 70,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LCDIF",
+        index: 70,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C1",
+        index: 33,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C2",
+        index: 34,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C3",
+        index: 35,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C4",
+        index: 36,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C5",
+        index: 37,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C6",
+        index: 38,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C7",
+        index: 39,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPI2C8",
+        index: 40,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPIT1",
+        index: 6,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPIT2",
+        index: 5,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI1",
+        index: 41,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI2",
+        index: 42,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI3",
+        index: 43,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI4",
+        index: 44,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI5",
+        index: 45,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI6",
+        index: 46,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI7",
+        index: 47,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPSPI8",
+        index: 48,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPTMR1",
+        index: 14,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPTMR2",
+        index: 15,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART1",
+        index: 25,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART2",
+        index: 26,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART3",
+        index: 27,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART4",
+        index: 28,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART5",
+        index: 29,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART6",
+        index: 30,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART7",
+        index: 31,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "LPUART8",
+        index: 32,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "MIPI_DSI",
+        index: 70,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "PDM",
+        index: 79,
+        parents: ["osc_24m", "audio_pll", "video_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "PXP",
+        index: 70,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "SAI1",
+        index: 54,
+        parents: ["osc_24m", "audio_pll", "video_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "SAI2",
+        index: 55,
+        parents: ["osc_24m", "audio_pll", "video_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "SAI3",
+        index: 56,
+        parents: ["osc_24m", "audio_pll", "video_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "SPDIF",
+        index: 85,
+        parents: ["osc_24m", "audio_pll", "video_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM1",
+        index: 6,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM2",
+        index: 17,
+        parents: ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM3",
+        index: 5,
+        parents: [
+            "osc_24m",
+            "sys_pll_pfd0_div2",
+            "sys_pll_pfd1_div2",
+            "video_pll",
+        ],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM4",
+        index: 19,
+        parents: ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM5",
+        index: 20,
+        parents: ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "TPM6",
+        index: 21,
+        parents: ["osc_24m", "sys_pll_pfd0", "audio_pll", "clk_ext1"],
+    },
+    crate::clock::imx93::Root {
+        instance: "USDHC1",
+        index: 51,
+        parents: ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"],
+    },
+    crate::clock::imx93::Root {
+        instance: "USDHC2",
+        index: 52,
+        parents: ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"],
+    },
+    crate::clock::imx93::Root {
+        instance: "USDHC3",
+        index: 53,
+        parents: ["osc_24m", "sys_pll_pfd0", "sys_pll_pfd1", "sys_pll_pfd2"],
+    },
+];
+
 mod dma_requests {
     crate::dma::dma_trait_impl!(can::RxDma, CAN1, Dma3, DMA3_CH1, 1);
     crate::dma::dma_trait_impl!(i3c::TxDma, I3C1, Dma3, DMA3_CH5, 5);

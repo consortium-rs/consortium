@@ -42,6 +42,7 @@ pub(crate) mod bsp;
 pub(crate) mod clocks;
 mod devices;
 mod pins;
+pub(crate) mod secure_stage;
 
 pub(crate) type Report<'a> =
     dyn FnMut(CfgError, ManifestPath, Option<ManifestPath>) -> Result<(), CfgError> + 'a;
@@ -469,7 +470,7 @@ impl Resolver<'_> {
         layouts.sort_by_key(|layout| layout.core.to_string());
         for layout in layouts {
             let at = path("remoteproc").key(layout.core.to_string());
-            let mut add = |at: ManifestPath, window: RemoteprocMemoryWindow| {
+            let mut add = |at: ManifestPath, window: RemoteprocMemoryWindow, grant: Grant| {
                 ir.claim(
                     ResourceKey::Memory(at.to_string()),
                     ResourceInfo::RemoteprocMemory {
@@ -477,20 +478,52 @@ impl Resolver<'_> {
                         length: window.length,
                         reserved: window.reserve,
                     },
-                    declared(Owner::Core(layout.core), at),
+                    grant,
                 )
             };
-            let mut regions = vec![
-                add(at.clone().key("vector"), layout.vector.window),
-                add(at.clone().key("flash"), layout.flash),
-                add(at.clone().key("shmem"), layout.shmem.window),
-                add(at.clone().key("ram"), layout.ram),
-            ];
-            for region in &layout.regions {
+            let mut regions = Vec::new();
+            let mut secure_regions = Vec::new();
+            for (region, window) in [
+                (at.clone().key("vector"), layout.vector.window),
+                (at.clone().key("flash"), layout.flash),
+                (at.clone().key("shmem"), layout.shmem.window),
+                (at.clone().key("ram"), layout.ram),
+            ] {
                 regions.push(add(
-                    at.clone().key("regions").key(&region.name),
-                    region.window,
+                    region.clone(),
+                    window,
+                    declared(Owner::Core(layout.core), region),
                 ));
+            }
+            for region in &layout.regions {
+                let region_path = at.clone().key("regions").key(&region.name);
+                if layout.secure_stage && secure_stage::is_stage_region(&region.name) {
+                    let by = PlatformUser::SecureStage;
+                    secure_regions.push(add(
+                        region_path,
+                        region.window,
+                        Grant {
+                            owner: Owner::Platform(by),
+                            access: Access::Rw,
+                            origin: Origin {
+                                path: at.clone().key("secure_stage"),
+                                reason: Reason::Generated { by },
+                            },
+                        },
+                    ));
+                } else {
+                    regions.push(add(
+                        region_path.clone(),
+                        region.window,
+                        declared(Owner::Core(layout.core), region_path),
+                    ));
+                }
+            }
+            if let Ok(regions) = secure_regions.try_into() {
+                ir.0.functions.push(Function::SecureStage {
+                    core: layout.core,
+                    regions,
+                });
             }
             ir.0.functions.push(Function::Remoteproc {
                 core: layout.core,
@@ -1353,6 +1386,43 @@ impl Resolver<'_> {
                 continue;
             }
             let overrides = self.config.remoteproc.get(name);
+            let stage_supported =
+                self.target.family == crate::target::Family::Imx93 && name == "cm33";
+            let stage_override = overrides.and_then(|value| value.secure_stage);
+            if !stage_supported && stage_override.is_some() {
+                report(
+                    CfgError::RemoteprocInvalidLayout {
+                        core: name.clone(),
+                        detail: "secure_stage is only available for the i.MX 93 CM33".into(),
+                    },
+                    remoteproc.clone().key(name).key("secure_stage"),
+                    None,
+                )?;
+            }
+            let secure_stage = stage_supported && stage_override.unwrap_or(true);
+            if secure_stage {
+                for party in self.config.endpoints.keys().filter(|party| {
+                    party.core() == core && matches!(party, Party::Mcore { secure: true, .. })
+                }) {
+                    report(
+                        CfgError::RemoteprocInvalidLayout {
+                            core: name.clone(),
+                            detail: "the secure stage hands over to a non-secure CM33 endpoint"
+                                .into(),
+                        },
+                        path("endpoints").key(party.to_string()),
+                        None,
+                    )?;
+                }
+            }
+            let mut vector_default = default.vector.window;
+            let mut flash_default = default.flash;
+            if secure_stage {
+                let size = secure_stage::code_window(&self.target.database).length;
+                vector_default.origin += size;
+                flash_default.origin += size;
+                flash_default.length -= size;
+            }
             let window = |default: consortium_cfg_common::database::RemoteprocWindow,
                           override_window: Option<
                 &consortium_cfg_common::config::RemoteprocWindowOverride,
@@ -1369,7 +1439,7 @@ impl Resolver<'_> {
                         .unwrap_or(default.reserve),
                 }
             };
-            let regions = overrides
+            let mut regions: Vec<_> = overrides
                 .into_iter()
                 .flat_map(|value| &value.regions)
                 .map(|(region_name, region)| RemoteprocNamedRegion {
@@ -1396,7 +1466,11 @@ impl Resolver<'_> {
                         .collect(),
                 })
                 .collect();
+            if secure_stage {
+                regions.extend(secure_stage::regions(&self.target.database));
+            }
             let layout = RemoteprocMemoryLayout {
+                secure_stage,
                 core,
                 compatible: default.compatible.clone(),
                 vector_section: default.vector_section.clone(),
@@ -1408,10 +1482,10 @@ impl Resolver<'_> {
                         default.vector.write,
                         default.vector.execute,
                     ),
-                    window: window(default.vector.window, overrides.map(|value| &value.vector)),
+                    window: window(vector_default, overrides.map(|value| &value.vector)),
                     sections: Vec::new(),
                 },
-                flash: window(default.flash, overrides.map(|value| &value.flash)),
+                flash: window(flash_default, overrides.map(|value| &value.flash)),
                 shmem: RemoteprocNamedRegion {
                     name: default.shmem.name.clone(),
                     attributes: LinkerRegionAttributes::new(
@@ -1425,7 +1499,7 @@ impl Resolver<'_> {
                 ram: window(default.ram, overrides.map(|value| &value.ram)),
                 regions,
             };
-            if let Err(error) = layout.validate() {
+            if let Err(error) = layout.linker_memory() {
                 let label = if overrides.is_some() {
                     remoteproc.clone().key(name)
                 } else {

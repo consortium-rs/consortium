@@ -176,6 +176,8 @@ impl embedded_can::Frame for Frame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Platform clock claim refused.
+    NotGranted(crate::claim::ClaimError),
     /// The bit rate is zero, or the protocol-engine clock cannot reach it
     /// with the fixed 16-quantum bit time and the 8-bit prescaler.
     BitrateOutOfRange,
@@ -184,6 +186,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
+            Self::NotGranted(error) => return core::fmt::Display::fmt(error, f),
             Self::BitrateOutOfRange => "CAN bit rate out of range",
         })
     }
@@ -344,14 +347,11 @@ pub struct HwConfig {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> CAN;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -380,9 +380,9 @@ macro_rules! impl_can {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, can, $instance, $lines);
 
-        impl crate::can::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::can::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::can::CAN {
                 // SAFETY: `$base` is this instance's FlexCAN base as extracted
@@ -455,6 +455,7 @@ impl Default for Config {
 /// Drives the transmit mailbox and parks on the instance's transmit waker, so
 /// it can run concurrently with a [`CanRx`] for the same instance.
 pub struct CanTx<'d, M: Mode> {
+    _claim: crate::claim::Claim,
     regs: CAN,
     state: &'static State,
     _phantom: PhantomData<(&'d mut (), M)>,
@@ -464,6 +465,7 @@ pub struct CanTx<'d, M: Mode> {
 ///
 /// Drives the receive mailbox and parks on the instance's receive waker.
 pub struct CanRx<'d, M: Mode> {
+    _claim: crate::claim::Claim,
     regs: CAN,
     state: &'static State,
     _phantom: PhantomData<(&'d mut (), M)>,
@@ -588,17 +590,19 @@ impl<'d, M: Mode> Can<'d, M> {
         let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
         let state = T::state();
         state.prepare(r);
         let this = Self {
             tx: CanTx {
+                _claim: claim.retain(),
                 regs: r,
                 state,
                 _phantom: PhantomData,
             },
             rx: CanRx {
+                _claim: claim,
                 regs: r,
                 state,
                 _phantom: PhantomData,

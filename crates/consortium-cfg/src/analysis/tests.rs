@@ -378,7 +378,9 @@ fn imx93_cm33_remoteproc_lowers_to_a_tcm_layout() {
     let layout = &ir.linux.memory.remoteproc[&"cm33".parse().unwrap()];
 
     assert_eq!(layout.compatible, "fsl,imx93-cm33");
-    assert_eq!(layout.vector.window.origin, 0x0FFE_0000);
+    assert!(layout.secure_stage);
+    assert_eq!(layout.vector.window.origin, 0x0FFE_2000);
+    assert_eq!(layout.flash.end(), Some(0x1000_0000));
     assert_eq!(layout.ram.origin, 0x2000_3000);
     // TCM is not DRAM, so nothing here is carved out of the kernel map.
     assert!(!layout.vector.window.reserve);
@@ -390,6 +392,17 @@ fn imx93_cm33_remoteproc_lowers_to_a_tcm_layout() {
     let memory_x = layout.linker_memory().unwrap().render();
     assert!(memory_x.contains("m_interrupts"), "{memory_x}");
     assert!(memory_x.contains("m_rsc_tbl_in_tcm"), "{memory_x}");
+
+    let opted_out = analyze(&format!(
+        "{manifest}\n[remoteproc.cm33]\nsecure_stage = false"
+    ));
+    let layout = &opted_out.linux.memory.remoteproc[&"cm33".parse().unwrap()];
+    assert!(!layout.secure_stage);
+    assert_eq!(layout.vector.window.origin, 0x0FFE_0000);
+    assert!(layout.regions.is_empty());
+    let memory_x = layout.linker_memory().unwrap().render();
+    assert!(!memory_x.contains("S_CODE"), "{memory_x}");
+    assert!(!memory_x.contains("__s_stack"), "{memory_x}");
 }
 
 #[test]

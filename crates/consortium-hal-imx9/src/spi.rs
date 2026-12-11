@@ -133,6 +133,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Platform clock claim refused.
+    NotGranted(crate::claim::ClaimError),
     /// The PCS index or polarity mask is outside this controller's capabilities.
     InvalidChipSelect,
     /// [`Config::frequency`] is zero, or below the slowest SCK the divider
@@ -217,15 +219,12 @@ impl State {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     const PCS_COUNT: u8;
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPSPI;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -252,12 +251,13 @@ macro_rules! impl_spi {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, spi, $instance, $lines);
 
+        crate::claim::clocked!($instance);
+
         impl crate::spi::SealedInstance for crate::peripherals::$instance {
             const PCS_COUNT: u8 = match stringify!($instance).as_bytes() {
                 b"LPSPI4" => 3,
                 _ => 2,
             };
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
             #[inline]
             fn regs() -> crate::pac::peripherals::lpspi::LPSPI {
@@ -315,6 +315,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct Spi<'d, M: crate::mode::Mode> {
+    _claim: crate::claim::Claim,
     regs: LPSPI,
     state: &'static State,
     clock_hz: u32,
@@ -436,7 +437,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         let div = sckdiv(hw.clock_hz, config.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
 
         // Software-reset the logic and FIFOs, then release the reset. The
@@ -451,6 +452,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 
         let (cpol, cpha) = mode_bits(config.mode);
         Ok(Self {
+            _claim: claim,
             regs: r,
             state: T::state(),
             clock_hz: hw.clock_hz,

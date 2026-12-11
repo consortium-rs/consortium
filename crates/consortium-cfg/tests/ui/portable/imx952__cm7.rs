@@ -56,7 +56,8 @@ fn __consortium_install_channels(
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             8usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu8_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu8_mub)
+            .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(5u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
@@ -89,7 +90,8 @@ fn __consortium_install_channels(
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             7usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu7_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu7_mub)
+            .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.

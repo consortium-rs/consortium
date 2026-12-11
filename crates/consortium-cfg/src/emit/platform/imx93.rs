@@ -1,0 +1,961 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// SPDX-License-Identifier: Apache-2.0
+
+//! Lowers the resolved CM33 resources into the secure reset stage's ABI.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use consortium_cfg_common::{
+    config::{
+        PadConfig, VisibleCore,
+        pin::{Bias, Drive, Speed},
+    },
+    database::{ChipDatabase, TrdcController, TrdcMbc, TrdcMemory},
+};
+use consortium_data::{
+    chipmap::{ChipMap, ClockGate, IrqEntry, PeripheralEntry},
+    signal::Mux,
+};
+use proc_macro2::{Span, TokenStream};
+use quote::quote;
+
+use crate::{
+    CfgError,
+    analysis::{VectorTable, memory_layout::IMX93_NSC_BYTES},
+    ir::{
+        Function, Owner, PlatformUser, Resource, ResourceId, ResourceInfo, ResourceKey, SystemIr,
+    },
+    resolve::secure_stage,
+};
+
+type Op = [u32; 3];
+type Ops = BTreeMap<u32, (u32, u32)>;
+
+const SECURE_ALIAS_OFFSET: u32 = 0x1000_0000;
+const NVIC_ITNS: u32 = 0xe000_e380;
+
+#[derive(Debug)]
+pub(crate) struct Plan {
+    breadcrumbs: Option<u32>,
+    policy: Op,
+    grants: Vec<Op>,
+    sau: Vec<Op>,
+    core: Vec<Op>,
+    ocram: Vec<Op>,
+    clocks: Vec<(u32, Op)>,
+    pads: Vec<Pad>,
+}
+
+#[derive(Debug)]
+struct Pad {
+    mux_offset: u32,
+    mux: u32,
+    daisy: u32,
+    ctl: u32,
+    ctl_offset: u32,
+    ctl_mask: u32,
+    gpio: Op,
+    gpio_trdc: [u32; 2],
+}
+
+pub(crate) fn plan(
+    ir: &SystemIr,
+    vectors: &VectorTable,
+) -> Result<Option<(VisibleCore, Plan)>, CfgError> {
+    let Some((core, stage)) = ir.functions().iter().find_map(|function| match function {
+        Function::SecureStage { core, regions } => Some((*core, regions)),
+        _ => None,
+    }) else {
+        return Ok(None);
+    };
+
+    let database = &ir.target().database;
+    let map = ir
+        .target()
+        .chipmap(core)?
+        .expect("i.MX 93 has a CM33 chip map");
+    let owner = Owner::Core(core);
+    let ccm = map.peripheral("CCM_CTRL").expect("i.MX 93 has CCM");
+    let mut ccm_blocks = blocks(database, (ccm.base, 1));
+    let [(ccm, block)] = ccm_blocks.as_mut_slice() else {
+        return Err(err("CCM", "expected one TRDC block"));
+    };
+    let ro_policy = (0..8)
+        .find(|index| !ccm.mbc.reserved_glbac.contains(index))
+        .ok_or_else(|| err("CCM", "the TRDC MBC has no free read-only GLBAC policy"))?;
+    let policy = [
+        ccm.mbc_base() + 0x20 + 4 * u32::from(ro_policy),
+        u32::MAX,
+        0x44,
+    ];
+    let ccm_grant = ccm.op(*block, Some(ro_policy));
+
+    // ANATOP contains the programmable audio and video PLLs in one block.
+    // Give the CCM reader the same read-only policy there.
+    let audio_pll = peripheral(map, "AUDIOPLL")?;
+    let analog = blocks(database, (audio_pll.base, 1));
+    let [(bank, index)] = analog.as_slice() else {
+        return Err(err("ANATOP", "expected one TRDC block"));
+    };
+    if bank.mbc_base() != ccm.mbc_base() {
+        return Err(err(
+            "ANATOP",
+            "expected the CCM read-only policy in the same MBC",
+        ));
+    }
+    let analog_grant = bank.op(*index, Some(ro_policy));
+
+    let mut tcm = Ops::new();
+    let mut ocram = Ops::new();
+    let mut breadcrumbs = None;
+    let mut irqs = BTreeSet::new();
+    let mut clocks = BTreeMap::<u32, Ops>::new();
+    let mut gpio_pads = BTreeMap::new();
+    let mut force_input = BTreeSet::new();
+    let mut pad_ids = Vec::new();
+
+    for function in ir.functions() {
+        match function {
+            Function::Remoteproc {
+                core: remote,
+                regions,
+            } if *remote == core => {
+                for &region in regions {
+                    let resource = &ir[region];
+                    let window = secure_stage::address(database, map, resource)
+                        .flatten()
+                        .expect("Session validated the remoteproc region");
+                    add_memory(
+                        database,
+                        window,
+                        resource,
+                        &mut tcm,
+                        &["code_tcm", "system_tcm"],
+                    )?;
+                }
+            }
+            Function::IpcChannel(channel) => {
+                let Some(endpoint) = channel.endpoints.iter().find(|ep| ep.party.core() == core)
+                else {
+                    continue;
+                };
+                let resource = &ir[channel.memory];
+                let window = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("Session validated the IPC window");
+                add_memory(database, window, resource, &mut ocram, &["OCRAM"])?;
+                // Use the active endpoint's window, never the AP side of the MU.
+                let resource = &ir[endpoint.window];
+                let (base, len) = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("Session validated the MU window");
+                let entry = map
+                    .peripheral_entries()
+                    .find(|entry| entry.kind() == "mu" && entry.base == base)
+                    .ok_or_else(|| err_for(resource, "no matching MU in the CM33 map"))?;
+                add_clock(database, resource, entry, (base, len), &mut clocks)?;
+            }
+            Function::DebugRing {
+                core: debug_core,
+                memory,
+                ..
+            } if *debug_core == core => {
+                let resource = &ir[*memory];
+                let window = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("Session validated the debug window");
+                add_memory(database, window, resource, &mut ocram, &["OCRAM"])?;
+                breadcrumbs = Some(window.0);
+            }
+            Function::Driver(driver) if ir[driver.instance].grants[0].owner == owner => {
+                let name = driver.name.to_ascii_uppercase();
+                if name.starts_with("LPI2C") || name.starts_with("I3C") {
+                    force_input.extend(driver.pins.iter().map(|(_, id)| *id));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Doorbell vectors use the raw line resolved for the selected MU party.
+    irqs.extend(vectors.doorbells.bells.iter().filter_map(|bell| {
+        bell.irq
+            .get(&core)
+            .and_then(|line| u16::try_from(line.number).ok())
+    }));
+
+    for (index, resource) in ir.resources().iter().enumerate() {
+        if !resource.grants.iter().any(|grant| {
+            grant.owner == owner || grant.owner == Owner::Platform(PlatformUser::TimeDriver)
+        }) {
+            continue;
+        }
+        match (&resource.key, &resource.info) {
+            (ResourceKey::Peripheral(name) | ResourceKey::GpioPort(name), _) => {
+                let entry = peripheral(map, name)?;
+                add_clock(database, resource, entry, (entry.base, 1), &mut clocks)?;
+                irqs.extend(entry.irqs.iter().map(|line| nvic_line(map, &line.irq)));
+            }
+            (ResourceKey::DmaChannel(name), _) => {
+                let channel = map
+                    .edma_channel(name)
+                    .ok_or_else(|| err_for(resource, "no eDMA channel geometry"))?;
+                let entry = peripheral(map, channel.controller)?;
+                let stride = match channel.controller {
+                    "DMA3" => 0x1_0000,
+                    "DMA4" => 0x1000,
+                    _ => return Err(err_for(resource, "no i.MX 93 eDMA channel stride")),
+                };
+                let channel_base = entry.base + 0x1_0000 + u32::from(channel.index) * stride;
+                add_clock(database, resource, entry, (entry.base, 1), &mut clocks)?;
+                add_clock(
+                    database,
+                    resource,
+                    entry,
+                    (channel_base, stride),
+                    &mut clocks,
+                )?;
+                for line in channel.completion.into_iter().chain(channel.error) {
+                    irqs.insert(nvic_line(map, line));
+                }
+            }
+            (ResourceKey::GpioPin(_), ResourceInfo::GpioPin { pad, port, line }) => {
+                let entry = peripheral(map, port)?;
+                // RGPIO PCNS.NSE<n> lets non-secure code drive pin n. Only the
+                // secure alias can write it, and only before the port's block is
+                // granted to non-secure code (claims run in that order).
+                let blocks = blocks(database, (entry.base, 1));
+                let [(bank, block)] = blocks.as_slice() else {
+                    return Err(err_for(resource, "GPIO bank must map to one TRDC block"));
+                };
+                let [word, mask, _] = bank.op(*block, None);
+                gpio_pads.insert(
+                    *pad,
+                    (
+                        [
+                            entry.base + SECURE_ALIAS_OFFSET + 0x10,
+                            1 << line,
+                            1 << line,
+                        ],
+                        [word, mask],
+                    ),
+                );
+            }
+            (ResourceKey::Pad(_), ResourceInfo::Pad { .. }) => pad_ids.push(ResourceId(index)),
+            _ => {}
+        }
+    }
+
+    let pads = pad_ids
+        .into_iter()
+        .map(|id| {
+            let gpio = gpio_pads.get(&id).copied();
+            Pad::new(ir, id, gpio, gpio.is_some() || force_input.contains(&id))
+        })
+        .collect::<Result<_, _>>()?;
+
+    let mut core_ops = vec![
+        [0xe000_ed8c, 0xc00, 0xc00],     // NSACR: permit non-secure FPU access.
+        [0xe000_ed24, 1 << 19, 1 << 19], // SHCSR.SECUREFAULTENA.
+    ];
+    let mut itns = BTreeMap::<u16, u32>::new();
+    for irq in irqs {
+        *itns.entry(irq / 32).or_default() |= 1 << (irq % 32);
+    }
+    // Write every implemented group, clearing stale routing on restarts.
+    if let Some(max_irq) = map.irq_entries().map(|irq| irq.number).max() {
+        core_ops.extend((0..=max_irq / 32).map(|word| {
+            [
+                NVIC_ITNS + 4 * u32::from(word),
+                u32::MAX,
+                itns.get(&word).copied().unwrap_or(0),
+            ]
+        }));
+    }
+
+    let sau = sau_ops(ir, stage, !ocram.is_empty())?;
+    Ok(Some((
+        core,
+        Plan {
+            breadcrumbs,
+            policy,
+            grants: [ccm_grant, analog_grant]
+                .into_iter()
+                .chain(ops(tcm))
+                .collect(),
+            sau,
+            core: core_ops,
+            ocram: ops(ocram).collect(),
+            clocks: clocks
+                .into_iter()
+                .flat_map(|(key, grants)| ops(grants).map(move |op| (key, op)))
+                .collect(),
+            pads,
+        },
+    )))
+}
+
+fn peripheral<'a>(map: &'a ChipMap, name: &str) -> Result<&'a PeripheralEntry, CfgError> {
+    map.peripheral(name)
+        .ok_or_else(|| err(name, "missing CM33 peripheral"))
+}
+
+fn nvic_line(map: &ChipMap, irq: &IrqEntry) -> u16 {
+    map.steering(irq).map_or(irq.number, |route| route.line)
+}
+
+fn err(resource: impl ToString, detail: &str) -> CfgError {
+    CfgError::SecureStagePlan {
+        resource: resource.to_string(),
+        detail: detail.into(),
+    }
+}
+
+fn err_for(resource: &Resource, detail: &str) -> CfgError {
+    err(
+        format!("{} ({})", resource.key, resource.grants[0].origin.path),
+        detail,
+    )
+}
+
+#[derive(Clone, Copy)]
+struct Bank<'a> {
+    trdc: &'a TrdcController,
+    mbc: &'a TrdcMbc,
+    memory: &'a TrdcMemory,
+}
+
+impl Bank<'_> {
+    fn mbc_base(&self) -> u32 {
+        self.trdc.secure_base + 0x1_0000 + u32::from(self.mbc.index) * 0x2000
+    }
+
+    fn op(&self, block: u16, policy: Option<u8>) -> Op {
+        // MEMn_CFG offsets from the MBC's DID slice (IMX93RM, TRDC PAC).
+        let port = [0x40, 0x180, 0x1a8, 0x1d0][usize::from(self.memory.port)];
+        let address =
+            self.mbc_base() + u32::from(self.memory.did) * 0x200 + port + u32::from(block / 8) * 4;
+        let shift = (block % 8) * 4;
+        if let Some(policy) = policy {
+            [address, 0xf << shift, (8 | u32::from(policy)) << shift]
+        } else {
+            // Keep the boot policy. Revoke clears only this block's NSE bit.
+            [address, 8 << shift, 8 << shift]
+        }
+    }
+}
+
+fn banks(database: &ChipDatabase) -> impl Iterator<Item = Bank<'_>> {
+    database.platform.trdc.iter().flat_map(|trdc| {
+        trdc.mbcs.iter().flat_map(move |mbc| {
+            mbc.memories
+                .iter()
+                .map(move |memory| Bank { trdc, mbc, memory })
+        })
+    })
+}
+
+fn blocks(database: &ChipDatabase, (base, len): (u32, u32)) -> Vec<(Bank<'_>, u16)> {
+    banks(database)
+        .flat_map(|bank| {
+            bank.memory
+                .blocks_for(base, len)
+                .into_iter()
+                .flatten()
+                .map(move |block| (bank, block))
+        })
+        .collect()
+}
+
+fn merge(ops: &mut Ops, [address, clear, set]: Op) {
+    let word = ops.entry(address).or_default();
+    word.0 |= clear;
+    word.1 |= set;
+}
+
+fn ops(words: Ops) -> impl Iterator<Item = Op> {
+    words
+        .into_iter()
+        .map(|(address, (clear, set))| [address, clear, set])
+}
+
+fn add_memory(
+    database: &ChipDatabase,
+    window: (u32, u32),
+    resource: &Resource,
+    grants: &mut Ops,
+    allowed: &[&str],
+) -> Result<(), CfgError> {
+    let blocks = blocks(database, window);
+    if blocks.is_empty()
+        || blocks
+            .iter()
+            .any(|(bank, _)| !allowed.contains(&bank.memory.name.as_str()))
+    {
+        return Err(err_for(
+            resource,
+            &format!("expected a window in {}", allowed.join(" or ")),
+        ));
+    }
+    for (bank, block) in blocks {
+        merge(grants, bank.op(block, None));
+    }
+    Ok(())
+}
+
+fn add_clock(
+    database: &ChipDatabase,
+    resource: &Resource,
+    entry: &PeripheralEntry,
+    window: (u32, u32),
+    clocks: &mut BTreeMap<u32, Ops>,
+) -> Result<(), CfgError> {
+    let Some(ClockGate::Lpcg { offset, .. }) = entry.clock else {
+        return Err(err_for(resource, "no LPCG key in the CM33 chip map"));
+    };
+    let blocks = blocks(database, window);
+    if blocks.is_empty() {
+        return Err(err_for(resource, "the register window has no TRDC block"));
+    }
+    for (bank, block) in blocks {
+        merge(clocks.entry(offset).or_default(), bank.op(block, None));
+    }
+    Ok(())
+}
+
+fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Vec<Op>, CfgError> {
+    let database = &ir.target().database;
+    let mut regions = Vec::new();
+    let mut nsc_limit = 0;
+    for (id, name) in stage.iter().zip(["code_tcm", "system_tcm"]) {
+        let ResourceInfo::RemoteprocMemory { origin, length, .. } = ir[*id].info else {
+            unreachable!("secure-stage TCM is a resolved remoteproc resource");
+        };
+        let memory = banks(database)
+            .find(|bank| bank.memory.name == name)
+            .expect("i.MX 93 TRDC geometry covers both TCM windows")
+            .memory;
+        let limit = u32::try_from(origin + length).expect("secure-stage TCM is 32-bit");
+        let end = memory.base + memory.block_size * u32::from(memory.block_count);
+        regions.push((limit, end, false));
+        if name == "code_tcm" {
+            nsc_limit = limit;
+        }
+    }
+    if has_ocram {
+        // Use the reachable OCRAM window from the core map. TRDC controls
+        // access to its individual blocks and grants only the requested ones.
+        let ocram = database
+            .memory
+            .regions
+            .iter()
+            .find(|region| region.name == "OCRAM")
+            .ok_or_else(|| err("OCRAM", "no reachable OCRAM window in the chip database"))?;
+        let base = ocram.base + crate::analysis::memory_alias(database, ocram.base, false);
+        regions.push((base, base + ocram.length, false));
+    }
+    regions.push((0x4000_0000, 0x5000_0000, false));
+    regions.push((nsc_limit - IMX93_NSC_BYTES, nsc_limit, true));
+
+    let mut result = Vec::new();
+    // Disable the previous SAU configuration before replacing all eight slots.
+    result.push([0xe000_edd0, 3, 0]);
+    for index in 0..8 {
+        result.push([0xe000_edd8, u32::MAX, index]);
+        let rlar = if let Some(&(base, end, nsc)) = regions.get(index as usize) {
+            result.push([0xe000_eddc, u32::MAX, base]);
+            ((end - 1) & !31) | 1 | (u32::from(nsc) << 1)
+        } else {
+            0
+        };
+        result.push([0xe000_ede0, u32::MAX, rlar]);
+    }
+    result.push([0xe000_edd0, 3, 1]);
+    Ok(result)
+}
+
+impl Pad {
+    fn new(
+        ir: &SystemIr,
+        id: ResourceId,
+        gpio: Option<(Op, [u32; 2])>,
+        sion: bool,
+    ) -> Result<Self, CfgError> {
+        let resource = &ir[id];
+        let ResourceInfo::Pad {
+            mux:
+                Mux::Iomuxc {
+                    mux_register,
+                    mux_mode,
+                    input,
+                    config_register,
+                },
+            electrical,
+        } = resource.info
+        else {
+            return Err(err_for(resource, "missing i.MX 93 IOMUXC route"));
+        };
+        let offset = |address: u32| {
+            if (0x543c_0000..0x543c_1000).contains(&address) && address.is_multiple_of(4) {
+                Ok(address - 0x543c_0000)
+            } else {
+                Err(err_for(
+                    resource,
+                    "IOMUXC register outside the secure window",
+                ))
+            }
+        };
+        let daisy = match input {
+            Some((address, select)) => (offset(address)? << 16) | u32::from(select),
+            None => 0,
+        };
+        let (ctl_mask, ctl) = pad_control(electrical);
+        let (gpio, gpio_trdc) = gpio.unwrap_or(([0; 3], [0; 2]));
+        Ok(Self {
+            mux_offset: offset(mux_register)?,
+            mux: u32::from(mux_mode) | (u32::from(sion) << 4),
+            daisy,
+            ctl,
+            ctl_offset: offset(config_register)?,
+            ctl_mask,
+            gpio,
+            gpio_trdc,
+        })
+    }
+}
+
+fn pad_control(config: PadConfig) -> (u32, u32) {
+    // Match hal-imx9 pinctrl::speed and pad_bits. Vendor DSE overrides speed.
+    let mut mask = 0;
+    let mut value = 0;
+    if let Some(bias) = config.bias {
+        mask |= 0x600;
+        value |= match bias {
+            Bias::Disable => 0,
+            Bias::PullUp => 0x200,
+            Bias::PullDown => 0x400,
+        };
+    }
+    if let Some(drive) = config.drive {
+        mask |= 0x800;
+        value |= u32::from(drive == Drive::OpenDrain) << 11;
+    }
+    let strength = config.speed.map(|speed| {
+        let (slew, strength) = match speed {
+            Speed::Low => (0, 1),
+            Speed::Medium => (1, 2),
+            Speed::High => (2, 4),
+            Speed::VeryHigh => (3, 4),
+        };
+        mask |= 0x180;
+        value |= slew << 7;
+        strength
+    });
+    if let Some(strength) = config.vendor.dse.or(strength) {
+        mask |= 0x7e;
+        value |= ((1 << strength) - 1) << 1;
+    }
+    if let Some(schmitt) = config.schmitt {
+        mask |= 0x1000;
+        value |= u32::from(schmitt) << 12;
+    }
+    (mask, value)
+}
+
+impl Plan {
+    pub(crate) fn expected_version(&self) -> u32 {
+        use consortium_pmi_cmse::__stage::{Clock, Pad, version};
+        let clocks: Vec<_> = self
+            .clocks
+            .iter()
+            .map(|&(lpcg, grant)| Clock { lpcg, grant })
+            .collect();
+        let pads: Vec<_> = self
+            .pads
+            .iter()
+            .map(|pad| Pad {
+                pad: pad.mux_offset,
+                mux: pad.mux,
+                daisy: pad.daisy,
+                ctl: pad.ctl,
+                ctl_offset: pad.ctl_offset,
+                ctl_mask: pad.ctl_mask,
+                gpio: pad.gpio,
+                gpio_trdc: pad.gpio_trdc,
+            })
+            .collect();
+        version(
+            self.breadcrumbs.unwrap_or(0),
+            &[self.policy],
+            &self.grants,
+            &self.sau,
+            &self.core,
+            &self.ocram,
+            &clocks,
+            &pads,
+        )
+    }
+
+    pub(crate) fn render(&self) -> TokenStream {
+        let breadcrumbs = self.breadcrumbs.map(|base| {
+            let base = hex(base);
+            quote! { breadcrumbs: #base, }
+        });
+        let policy = op_tokens(self.policy);
+        let grants = self.grants.iter().copied().map(op_tokens);
+        let sau = self.sau.iter().copied().map(op_tokens);
+        let core = self.core.iter().copied().map(op_tokens);
+        let ocram = self.ocram.iter().copied().map(op_tokens);
+        let clocks = self.clocks.iter().map(|&(key, op)| {
+            let lpcg = hex(key);
+            let grant = op_tokens(op);
+            quote! { { lpcg: #lpcg, grant: #grant } }
+        });
+        let pads = self.pads.iter().map(|pad| {
+            let [key, mux, daisy, ctl, ctl_offset, ctl_mask] = [
+                pad.mux_offset,
+                pad.mux,
+                pad.daisy,
+                pad.ctl,
+                pad.ctl_offset,
+                pad.ctl_mask,
+            ]
+            .map(hex);
+            let gpio = op_tokens(pad.gpio);
+            let [word, mask] = pad.gpio_trdc.map(hex);
+            quote! { { pad: #key, mux: #mux, daisy: #daisy, ctl: #ctl,
+            ctl_offset: #ctl_offset, ctl_mask: #ctl_mask, gpio: #gpio, gpio_trdc: [#word, #mask] } }
+        });
+        quote! {
+            #[allow(unused_macros)]
+            macro_rules! __consortium_secure_stage {
+                () => {
+                    ::consortium_pmi_cmse::stage! {
+                        #breadcrumbs
+                        reset: [
+                            policy: [#policy],
+                            grants: [#(#grants),*],
+                            sau: [#(#sau),*],
+                            core: [#(#core),*],
+                            ocram: [#(#ocram),*],
+                        ],
+                        clocks: [#(#clocks),*],
+                        pads: [#(#pads),*],
+                    }
+                };
+            }
+        }
+    }
+}
+
+fn hex(value: u32) -> syn::LitInt {
+    syn::LitInt::new(&format!("{value:#010x}"), Span::call_site())
+}
+
+fn op_tokens(op: Op) -> TokenStream {
+    let [addr, clear, set] = op.map(hex);
+    quote! { [#addr, #clear, #set] }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::{compile, diag::DiagCtxt, emit::rust};
+
+    const MELT_POT: &str = include_str!("../../../../../examples/melt-pot/imx93/Consortium.toml");
+
+    fn frozen(source: &str) -> crate::Frozen {
+        let path = Path::new("Consortium.toml");
+        crate::compile_with_diagnostics(source, path).unwrap()
+    }
+
+    #[test]
+    fn imx93_grant_table_snapshot() {
+        let source = format!(
+            r#"{MELT_POT}
+
+[[ipc.channel]]
+name = "second"
+doorbell = "mu2"
+pattern = "memory"
+primary = "cm33"
+secondary = "linux"
+party.linux = {{ chan = 0, type = "Command" }}
+party.cm33 = {{ chan = 1, type = "SensorReading" }}
+config.memory = {{ base = 0x0048c000, length = 0x4000 }}
+mtu = 128
+
+[peripheral.dma3_ch23]
+owner = "cm33"
+
+[peripheral.dma3_ch24]
+owner = "cm33"
+
+[peripheral.lpuart5]
+owner = "cm33"
+pin.rx = {{ pad = "GPIO_IO01", bias = "pull-up", speed = "high", schmitt = true, vendor.dse = 3 }}
+clock = {{ expect = 24_000_000, check = false }}
+
+[gpio.GPIO_IO00]
+owner = "cm33"
+mode = "input"
+bias = "pull-down"
+"#,
+        );
+        let frozen = frozen(&source);
+        let analyses = frozen.analyses().unwrap();
+        let (core, stage) = analyses.imx93_stage.as_ref().unwrap();
+
+        assert_eq!(stage.breadcrumbs, Some(0x2048_4000));
+        assert_eq!(stage.policy, [0x5428_0024, u32::MAX, 0x44]);
+        assert_eq!(stage.grants[0], [0x5428_0460, 0x00f0_0000, 0x0090_0000]);
+        assert_eq!(stage.grants[2], [0x5428_2440, 0x8888_8800, 0x8888_8800]);
+        assert_eq!(
+            stage.ocram,
+            [[0x5902_6440, 0x8088, 0x8088], [0x5902_6580, 0x8088, 0x8088]]
+        );
+        assert!(
+            stage
+                .clocks
+                .contains(&(0x8500, [0x5428_0450, 0x8000, 0x8000]))
+        );
+        assert!(
+            stage
+                .clocks
+                .contains(&(0x8500, [0x5247_0460, 0x0008_0000, 0x0008_0000]))
+        );
+        assert!(stage.clocks.contains(&(0x8540, [0x5428_044c, 0x88, 0x88])));
+        assert!(stage.clocks.contains(&(0x88c0, [0x5247_0580, 8, 8])));
+        assert!(stage.core.iter().any(|&[addr, _, set]| {
+            addr == NVIC_ITNS
+                && set & ((1 << 15) | (1 << 22) | (1 << 24)) == (1 << 15) | (1 << 22) | (1 << 24)
+        }));
+        assert_eq!(stage.pads[0].gpio, [0x5381_0010, 1, 1]);
+        assert_eq!(stage.pads[1].daisy, 0x0430_0001);
+        assert_eq!(stage.pads[1].ctl, 0x130e);
+
+        // `stage!` builds the services' gate and row tables in const context and
+        // refuses (at compile time) rows that are not adjacent per key or that
+        // touch more than NSE bits. Run the same builders on this table.
+        let clocks: Vec<_> = stage
+            .clocks
+            .iter()
+            .map(|&(lpcg, grant)| consortium_pmi_cmse::__stage::Clock { lpcg, grant })
+            .collect();
+        assert!(consortium_pmi_cmse::__stage::gate_count(&clocks) > 0);
+        for clock in &clocks {
+            let _ = consortium_pmi_cmse::__stage::rows::<1>(std::slice::from_ref(clock));
+        }
+
+        let rendered = crate::render(stage.render()).unwrap();
+        let mut settings = insta::Settings::clone_current();
+        settings.set_snapshot_path(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots"));
+        settings.bind(|| insta::assert_snapshot!("imx93_secure_stage", rendered));
+
+        let ty_crate = syn::parse_str("::shared").unwrap();
+        let cm33 = crate::render(rust::initialize(analyses, *core, &ty_crate)).unwrap();
+        let ap = crate::render(rust::initialize(analyses, VisibleCore::Ap, &ty_crate)).unwrap();
+        assert!(cm33.contains(&rendered));
+        assert!(!ap.contains("__consortium_secure_stage"));
+    }
+
+    /// The services match a pad claim word for word, so the non-secure
+    /// applier's encoding of the settings `init()` passes must equal the entry
+    /// this module writes for the same manifest pad.
+    #[test]
+    fn pad_entries_match_the_cmse_applier() {
+        use consortium_hal_imx9::hal::pinctrl::{Mux as HalMux, PinConfig};
+
+        // `emit::rust::assignment::pad_config`, with hal-imx9's i.MX 93 speed table.
+        fn pin_configs(config: PadConfig) -> Vec<PinConfig> {
+            let mut out = Vec::new();
+            out.extend(config.bias.map(|bias| match bias {
+                Bias::Disable => PinConfig::BiasDisable,
+                Bias::PullUp => PinConfig::PullUp,
+                Bias::PullDown => PinConfig::PullDown,
+            }));
+            out.extend(config.drive.map(|drive| match drive {
+                Drive::OpenDrain => PinConfig::OpenDrain,
+                Drive::PushPull => PinConfig::PushPull,
+            }));
+            if let Some(speed) = config.speed {
+                let (slew, strength) = match speed {
+                    Speed::Low => (0, 1),
+                    Speed::Medium => (1, 2),
+                    Speed::High => (2, 4),
+                    Speed::VeryHigh => (3, 4),
+                };
+                out.extend([
+                    PinConfig::SlewRate(slew),
+                    PinConfig::DriveStrength(strength),
+                ]);
+            }
+            out.extend(config.schmitt.map(PinConfig::InputSchmitt));
+            out.extend(
+                config
+                    .vendor
+                    .dse
+                    .map(|dse| PinConfig::DriveStrength(dse.into())),
+            );
+            out
+        }
+
+        let route = HalMux::Iomuxc {
+            mux: 0x98,
+            mode: 2,
+            input: Some((0x3cc, 1)),
+            config: 0x248,
+            sion: false,
+        };
+        let biases = [
+            None,
+            Some(Bias::Disable),
+            Some(Bias::PullUp),
+            Some(Bias::PullDown),
+        ];
+        let drives = [None, Some(Drive::PushPull), Some(Drive::OpenDrain)];
+        let speeds = [
+            None,
+            Some(Speed::Low),
+            Some(Speed::Medium),
+            Some(Speed::High),
+            Some(Speed::VeryHigh),
+        ];
+        for bias in biases {
+            for drive in drives {
+                for speed in speeds {
+                    for schmitt in [None, Some(false), Some(true)] {
+                        for dse in [None, Some(1), Some(6)] {
+                            let mut config = PadConfig {
+                                bias,
+                                drive,
+                                speed,
+                                schmitt,
+                                ..Default::default()
+                            };
+                            config.vendor.dse = dse;
+                            let (mask, value) = pad_control(config);
+                            let words =
+                                consortium_pmi_cmse::encode_pad(route, &pin_configs(config))
+                                    .unwrap();
+                            assert_eq!(words[3], mask << 16 | value, "{config:?}");
+                        }
+                    }
+                }
+            }
+        }
+
+        // The route words, for every pad of a manifest with a GPIO (SION) and a
+        // peripheral input.
+        let source = format!(
+            "{MELT_POT}\n[peripheral.lpuart5]\nowner = \"cm33\"\n\
+             pin.rx = {{ pad = \"GPIO_IO01\", bias = \"pull-up\" }}\n\
+             clock = {{ expect = 24_000_000, check = false }}\n\
+             [gpio.GPIO_IO00]\nowner = \"cm33\"\nmode = \"input\"\n"
+        );
+        let frozen = frozen(&source);
+        let (_, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+        let ir = frozen.ir();
+        assert!(!stage.pads.is_empty());
+        for pad in &stage.pads {
+            let resource = ir
+                .resources()
+                .iter()
+                .find(|resource| {
+                    matches!(resource.info, ResourceInfo::Pad {
+                        mux: Mux::Iomuxc { mux_register, .. }, ..
+                    } if mux_register == 0x543c_0000 + pad.mux_offset)
+                })
+                .unwrap();
+            let ResourceInfo::Pad {
+                mux:
+                    Mux::Iomuxc {
+                        mux_mode,
+                        input,
+                        config_register,
+                        ..
+                    },
+                electrical,
+            } = resource.info
+            else {
+                unreachable!()
+            };
+            let route = HalMux::Iomuxc {
+                mux: pad.mux_offset as u16,
+                mode: mux_mode,
+                input: input.map(|(address, select)| ((address - 0x543c_0000) as u16, select)),
+                config: (config_register - 0x543c_0000) as u16,
+                sion: pad.mux & 0x10 != 0,
+            };
+            let words = consortium_pmi_cmse::encode_pad(route, &pin_configs(electrical)).unwrap();
+            assert_eq!(
+                words,
+                [
+                    pad.mux_offset,
+                    pad.mux,
+                    pad.daisy,
+                    pad.ctl_mask << 16 | pad.ctl
+                ],
+                "{}",
+                resource.key
+            );
+        }
+    }
+
+    #[test]
+    fn no_stage_when_opted_out_or_no_cm33_endpoint() {
+        let opted_out = format!("{MELT_POT}\n[remoteproc.cm33]\nsecure_stage = false\n");
+        assert!(frozen(&opted_out).analyses().unwrap().imx93_stage.is_none());
+
+        let source = "[profile]\nchip = \"mimx9352\"\nshared = \"./shared\"\ndeploy_root = \"/opt/consortium\"\n";
+        assert!(frozen(source).analyses().unwrap().imx93_stage.is_none());
+    }
+
+    #[test]
+    fn stage_without_ipc_or_debug_omits_ocram_grants_and_breadcrumbs() {
+        let source = r#"
+[profile]
+chip = "mimx9352"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm33 = "./mcu"
+"#;
+        let frozen = frozen(source);
+        let (_, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+        assert_eq!(stage.breadcrumbs, None);
+        assert!(stage.ocram.is_empty());
+        assert_eq!(
+            stage.clocks,
+            [(0x8a00, [0x5428_0454, 0x8000_0000, 0x8000_0000])]
+        );
+    }
+
+    #[test]
+    fn plan_rejects_peripheral_without_an_lpcg() {
+        let source = format!("{MELT_POT}\n[peripheral.lpcac_pc]\nowner = \"cm33\"\n");
+        let frozen = compile(
+            &source,
+            Path::new("Consortium.toml"),
+            &mut DiagCtxt::default(),
+        )
+        .unwrap();
+        let err = frozen.analyses().unwrap_err();
+        assert_eq!(err.code().as_str(), "CFG0705");
+        assert!(
+            err.to_string()
+                .contains("LPCAC_PC (peripheral.lpcac_pc.owner): no LPCG key"),
+            "{err}"
+        );
+    }
+}

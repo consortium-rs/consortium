@@ -60,6 +60,7 @@ pub struct Analyses {
     pub linux: LinuxLayout,
     pub cores: CoreSetup,
     pub vectors: VectorTable,
+    pub(crate) imx93_stage: Option<(VisibleCore, crate::emit::platform::imx93::Plan)>,
     pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
 }
 
@@ -369,7 +370,10 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     } else {
         None
     };
+    let vectors = VectorTable { doorbells: bella };
+    let imx93_stage = crate::emit::platform::imx93::plan(ir, &vectors)?;
     Ok(Analyses {
+        imx93_stage,
         clocks: clocks::stm32(ir),
         linux: LinuxLayout {
             hse_override,
@@ -396,7 +400,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
                 })
                 .collect(),
         },
-        vectors: VectorTable { doorbells: bella },
+        vectors,
     })
 }
 
@@ -536,6 +540,10 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 Some("can" | "i2c" | "i3c" | "spi" | "timer" | "uart")
             )
             && clock_hz.is_none()
+            && !(target.family == Family::Imx93
+                && map
+                    .peripheral(name)
+                    .is_some_and(|entry| entry.clock_root.is_some()))
         {
             return Err(CfgError::Manifest(format!(
                 "{site}: supply the board's functional clock rate for this controller driver"
@@ -819,7 +827,7 @@ fn memory_type(database: &ChipDatabase, base: u32) -> MemoryRegionType {
 /// The alias offset a core in the given security world adds to `base`: the
 /// chip's memory alias for SRAM windows, `0` for DRAM (which every core
 /// addresses physically) or when the chip declares no alias.
-fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
+pub(crate) fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
     if !memory_type(database, base).aliased() {
         return 0;
     }
@@ -833,7 +841,7 @@ fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
 
 /// The peripheral (doorbell) alias base for the given security world, or `0` if
 /// the chip declares none.
-fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
+pub(crate) fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
     database
         .peripheral
         .aliases

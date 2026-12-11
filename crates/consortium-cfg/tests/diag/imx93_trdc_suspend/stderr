@@ -1,0 +1,5 @@
+error[CFG0113]: Linux suspend is unsupported: TF-A reinitializes NICMIX, which contains dbg.cm33.memory
+   ┌─ imx93_trdc_suspend/Consortium.toml:13:10
+   │
+13 │ memory = { base = 0x00484000, length = 0x2000 }
+   │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

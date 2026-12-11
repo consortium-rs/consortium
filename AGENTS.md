@@ -461,10 +461,13 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
   The built-in path sets `EN` and `LPEN` (a clock gated in sleep stops an async
   driver in WFI) and restores the bits it found. A refusal is each driver's
   `ConfigError::NotGranted(ClaimError)` or a `ClaimError`, so raw constructors are
-  fallible. `assign_pins!` goes through the installed backend. `hal-imx9` holds only
-  the slot for pads so far. SUP-C1.5a (planned) claims GPIO banks through the seam in
-  both HALs and generates i.MX 93's keys; i.MX 95/952 GPIO banks have no System
-  Manager clock, so their pins claim nothing. i.MX 95/952 keys come with SUP-C3.3.
+  fallible. `assign_pins!` goes through the installed backend. GPIO pins claim their
+  bank's clock first (SUP-C1.5a). On i.MX 93 every constructor claims its LPCG
+  through the seam (MU and LPIT1 for good), with no built-in fallback
+  (`ClaimError::NoBackend`): generated `init()` installs `consortium-pmi-cmse`'s
+  `Cmse`, or `hal-imx9::claim::Registers` for the all-secure opt-out (SUP-C2.6).
+  i.MX 95/952 GPIO banks have no System Manager clock, so their pins claim nothing;
+  their keys come with SUP-C3.3.
 - **The backends** depend on `consortium-hal`, never the reverse:
   - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
   - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
@@ -1168,8 +1171,10 @@ block with the pointer lifetime or ownership invariant.
 - Use `just test hal host` for each chip HAL's tests and trybuild suites, run once per
   chip feature (`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`stm32mp23x`/`stm32mp25x`);
   CI runs it with `just test pmi host`.
-- Use `just test pmi host` for the provider traits and the SCMI agent's fake-platform
-  tests, and `just check-pmi-m` for the controller-core targets.
+- Use `just test pmi host` for the provider traits, the SCMI agent's fake-platform
+  tests and the CMSE services (a host model of their bodies, plus `tests/elf.rs`,
+  which links a CM33 fixture image and checks the veneers and exit sequence), and
+  `just check-pmi-m` for the controller-core targets.
 - Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`
   for the no-std-shaped shared-memory future path.
 - UART protocol changes should run `cargo test -p consortium-ipc-transport-uart`,

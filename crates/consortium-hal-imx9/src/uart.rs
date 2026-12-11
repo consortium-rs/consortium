@@ -101,6 +101,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Platform clock claim refused.
+    NotGranted(crate::claim::ClaimError),
     /// The baud rate exceeds the attached device's maximum.
     DeviceBaudExceeded,
     /// The baud rate is outside the range of the supplied clock.
@@ -112,6 +114,7 @@ pub enum ConfigError {
 impl core::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
+            Self::NotGranted(error) => return core::fmt::Display::fmt(error, f),
             Self::BaudrateOutOfRange => "UART baud rate out of range",
             Self::EmptyRxBuffer => "UART receive buffer is empty",
             Self::DeviceBaudExceeded => "UART baud exceeds the device maximum",
@@ -301,14 +304,11 @@ impl State {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPUART;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -335,9 +335,9 @@ macro_rules! impl_uart {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, uart, $instance, $lines);
 
-        impl crate::uart::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::uart::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lpuart::LPUART {
                 // SAFETY: `$base` is this instance's base as extracted from the
@@ -434,6 +434,7 @@ fn check_and_clear_errors(r: LPUART) -> Result<(), Error> {
 
 // Each half keeps the erased singleton borrow alive until after its drop.
 struct Half<'d, M: Mode> {
+    _claim: crate::claim::Claim,
     regs: LPUART,
     state: &'static State,
     _borrow: PhantomData<(&'d mut (), M)>,
@@ -564,13 +565,14 @@ impl<'d, M: Mode> Uart<'d, M> {
         check_device_baud(baudrate, max_baud)?;
         let baud = sbr_value(hw.clock_hz, baudrate)?;
         // The gate must be open before touching LPUART registers.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
         state.prepare(regs, baud, false);
         Ok(Self {
             rx: UartRx {
                 half: Half {
+                    _claim: claim.retain(),
                     regs,
                     state,
                     _borrow: PhantomData,
@@ -578,6 +580,7 @@ impl<'d, M: Mode> Uart<'d, M> {
             },
             tx: UartTx {
                 half: Half {
+                    _claim: claim,
                     regs,
                     state,
                     _borrow: PhantomData,
@@ -1045,7 +1048,7 @@ impl<'d> BufferedUart<'d> {
         if rx_buf.is_empty() {
             return Err(ConfigError::EmptyRxBuffer);
         }
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
         state.prepare(regs, baud, true);
@@ -1055,6 +1058,7 @@ impl<'d> BufferedUart<'d> {
         Ok(Self {
             rx: BufferedUartRx {
                 half: Half {
+                    _claim: claim.retain(),
                     regs,
                     state,
                     _borrow: PhantomData,
@@ -1062,6 +1066,7 @@ impl<'d> BufferedUart<'d> {
             },
             tx: UartTx {
                 half: Half {
+                    _claim: claim,
                     regs,
                     state,
                     _borrow: PhantomData,
@@ -1349,11 +1354,13 @@ mod tests {
         // SAFETY: IRQ routing is disabled and the storage outlives both halves.
         unsafe { STATE.rx_ring.init(ring.as_mut_ptr(), ring.len()) };
         let first = Half::<'_, Async> {
+            _claim: crate::claim::Claim::unclaimed(),
             regs,
             state: &STATE,
             _borrow: PhantomData,
         };
         let second = Half::<'_, Async> {
+            _claim: crate::claim::Claim::unclaimed(),
             regs,
             state: &STATE,
             _borrow: PhantomData,
@@ -1382,11 +1389,13 @@ mod tests {
         // SAFETY: the guard shuts down the ring before the storage expires.
         unsafe { STATE.rx_ring.init(ring.as_mut_ptr(), ring.len()) };
         let first = Half::<'_, Async> {
+            _claim: crate::claim::Claim::unclaimed(),
             regs,
             state: &STATE,
             _borrow: PhantomData,
         };
         let second = Half::<'_, Async> {
+            _claim: crate::claim::Claim::unclaimed(),
             regs,
             state: &STATE,
             _borrow: PhantomData,

@@ -358,12 +358,9 @@ impl Driver for LpitTimeDriver {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPIT;
-    /// The CCM gate [`init_timer`] opens before the first register access
-    /// (see [`crate::clock`]).
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -390,6 +387,8 @@ macro_rules! impl_lpit {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, timer_driver, $instance, $lines);
 
+        crate::claim::clocked!($instance);
+
         impl crate::timer_driver::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lpit::LPIT {
@@ -398,8 +397,6 @@ macro_rules! impl_lpit {
                 // to can be held by only one driver at a time.
                 unsafe { crate::pac::peripherals::lpit::LPIT::from_ptr($base as *mut ()) }
             }
-
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
         }
 
         impl crate::timer_driver::Instance for crate::peripherals::$instance {
@@ -419,16 +416,20 @@ pub(crate) use impl_lpit;
 /// # Panics
 ///
 /// Panics if `TICK_HZ / rate` does not reduce to a ratio of 32-bit integers.
-pub fn init_timer<T: Instance>(peri: Peri<'static, T>, rate: Rate) {
+pub fn init_timer<T: Instance>(
+    peri: Peri<'static, T>,
+    rate: Rate,
+) -> Result<(), crate::claim::ClaimError> {
     // Owning the singleton for the program's lifetime is what makes the
     // driver's exclusive register access safe; it is consumed here.
     let _ = peri;
     // On i.MX 93 Linux has closed the gate of a peripheral no kernel driver
     // claims; the first register write would BusFault without this.
-    crate::clock::ungate(T::LPCG);
+    core::mem::forget(crate::claim::enable::<T>()?);
     // SAFETY: `T::regs()` is the instance's database-resolved LPIT block, and
     // the consumed singleton guarantees nothing else drives it.
-    unsafe { DRIVER.init(T::regs().as_ptr(), rate) }
+    unsafe { DRIVER.init(T::regs().as_ptr(), rate) };
+    Ok(())
 }
 
 /// Handle the selected LPIT interrupt.
@@ -436,24 +437,22 @@ pub fn on_timer_interrupt() {
     DRIVER.on_interrupt();
 }
 
-/// LPIT1's functional clock on the reference boards: 400/3 MHz on every family.
+/// LPIT1's reference-board fallback on i.MX 95/952.
 ///
-/// - i.MX 93: `bus_aon_root`, which Linux's CCM driver sets up as
-///   `sys_pll_pfd1` (800 MHz) / 2 (`sys_pll_pfd1_div2`) / 3 = 400/3 MHz
-///   (FRDM-i.MX93 `clk_summary`; Linux prints it rounded up as 133333334).
 /// - i.MX 95: the System Manager clocks LPIT1 from the 133 MHz bus/AON root, not
 ///   the 24 MHz oscillator. Measured on the FRDM-i.MX95 (`mx95frdmrpmsg` SM
 ///   config, November 2026): with a 24 MHz rate assumed, a 1 s `Timer` elapsed
 ///   in 0.180 s of wall time, i.e. 24 MHz / 0.18 = 400/3 MHz.
 /// - i.MX 952: taken to match i.MX 95 (same System Manager, LPIT1 at the same AON
 ///   address); not yet confirmed on hardware or against a reference manual.
+#[cfg(not(feature = "mimx93"))]
 pub const LPIT1_RATE: Rate = Rate::ratio(400_000_000, 3);
 
 /// Bring up the conventional i.MX9 Embassy time driver (LPIT1) and route its
 /// interrupt line.
 ///
-/// This encodes the reference-board wiring: LPIT1 at [`LPIT1_RATE`], at NVIC
-/// priority `0x80`. Any `embassy-time` `tick-hz-*` rate works; the driver
+/// i.MX 93 reads LPIT1's functional rate through CCM. The i.MX 95/952
+/// fallback is 400/3 MHz. The driver uses NVIC priority `0x80`. Any `embassy-time` `tick-hz-*` rate works; the driver
 /// converts. On i.MX 95 the System Manager must leave LPIT1 clocked and
 /// accessible to the CM7; on i.MX 93 [`init_timer`] opens the LPIT1 gate itself
 /// (see [`crate::clock`]). The caller (the generated `init`) still owns the
@@ -468,14 +467,31 @@ pub const LPIT1_RATE: Rate = Rate::ratio(400_000_000, 3);
 /// # Panics
 ///
 /// Panics if the instance has no NVIC line on this core, or if the tick rate
-/// and [`LPIT1_RATE`] do not reduce to a 32-bit ratio.
+/// and the LPIT1 rate do not reduce to a 32-bit ratio.
 pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
     let irq = <crate::peripherals::LPIT1 as Instance>::LINES
         .irq
         .and_then(|line| line.nvic())
         .expect("LPIT1 has no direct NVIC line on this core");
 
-    init_timer(lpit1, LPIT1_RATE);
+    #[cfg(feature = "mimx93")]
+    let rate = {
+        use crate::clock::Clocked;
+        let rate =
+            crate::peripherals::LPIT1::frequency().expect("cannot read the LPIT1 functional clock");
+        match (
+            u32::try_from(rate.numerator),
+            u32::try_from(rate.denominator),
+        ) {
+            (Ok(num), Ok(den)) => Rate::ratio(num, den),
+            // Some fractional PLLs exceed the timer scaler's representation.
+            // Keep the full fraction whenever it fits; otherwise use whole Hz.
+            _ => Rate::hz(u32::try_from(rate.whole_hz()).expect("LPIT1 clock exceeds u32")),
+        }
+    };
+    #[cfg(not(feature = "mimx93"))]
+    let rate = LPIT1_RATE;
+    init_timer(lpit1, rate).expect("LPIT1 clock claim refused");
 
     // SAFETY: `irq` is LPIT1's vector from the chip database; the handler
     // forwarding to the time driver is installed by the generated code.

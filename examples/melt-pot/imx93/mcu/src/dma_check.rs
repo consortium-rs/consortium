@@ -35,16 +35,12 @@
 //! eDMA3 cannot read the CM33's TCM, so the source values live at the tail of
 //! the `sensor` IPC window in OCRAM: the transport uses only its first 0x280
 //! bytes, Linux maps the window but touches only those, and eDMA3 reaches
-//! OCRAM at the CM33's address. The secure stage grants the non-secure CM33
-//! eDMA3 and TPM1 in TRDC (`secure.rs`, under `cfg(dma_check)`).
+//! OCRAM at the CM33's address. The generated secure stage grants eDMA3 and TPM1.
 
 use core::ptr::{read_volatile, write_volatile};
-use core::sync::atomic::{AtomicU32, Ordering};
 
 use consortium_hal_imx9::Assigned;
-use consortium_hal_imx9::bind_interrupts;
 use consortium_hal_imx9::dma::{self, AnyDmaChannel, DmaChannel, DmaController, DmaRequest};
-use consortium_hal_imx9::interrupt::{self, typelevel::Handler};
 use consortium_hal_imx9::peripherals::{DMA3_CH23, DMA3_CH24, TPM1};
 use consortium_hal_imx9::timer::{Ch0, Channel, Timer};
 use embassy_time::{Duration, Instant, with_timeout};
@@ -61,24 +57,6 @@ const SCRATCH: usize = 0x2048_3F00;
 const COUNT: usize = 8;
 /// Expected duration, eight PWM periods.
 const EXPECTED_US: u64 = COUNT as u64 * 1_000_000 / PWM_HZ as u64;
-
-/// Entries into channel 23's vector: the SUP-A3 evidence that the generated
-/// `LINES.ch` is the line the channel raises.
-static CH23_HITS: AtomicU32 = AtomicU32::new(0);
-
-struct CountCompletion;
-
-impl Handler<interrupt::typelevel::DMA3_23> for CountCompletion {
-    unsafe fn on_interrupt() {
-        CH23_HITS.fetch_add(1, Ordering::Relaxed);
-    }
-}
-
-bind_interrupts!(struct DmaIrqs {
-    DMA3_24 => dma::InterruptHandler<DMA3_CH24>;
-    DMA3_23 => CountCompletion, dma::InterruptHandler<DMA3_CH23>;
-    DMA3_ERROR => <DMA3_CH23 as dma::Instance>::ErrorHandler;
-});
 
 fn rd(address: usize) -> u32 {
     // SAFETY: a TPM1 register; TPM1 is this core's (`[peripheral.tpm1]`).
@@ -103,8 +81,12 @@ fn values() -> &'static [u32] {
 }
 
 /// Run the check once, after `init()` (the defmt ring exists from then on).
-pub async fn run(tpm1: Assigned<'static, TPM1>) {
-    let timer = Timer::new(tpm1);
+pub async fn run(
+    tpm1: Assigned<'static, TPM1>,
+    typed: Assigned<'static, DMA3_CH23>,
+    wrong: Assigned<'static, DMA3_CH24>,
+) {
+    let timer = Timer::new(tpm1).expect("TPM1 clock claim refused");
     let mut pwm = timer.into_pwm(PWM_HZ);
     pwm.channel(Channel::Ch0).enable();
     let values = values();
@@ -115,12 +97,7 @@ pub async fn run(tpm1: Assigned<'static, TPM1>) {
         SCRATCH
     );
 
-    // SAFETY: `Consortium.dma.toml` gives no one else eDMA3 channels 23/24,
-    // and this check is their only user.
-    let typed = unsafe { DMA3_CH23::steal() };
-    // SAFETY: The MCU owns this DMA channel for the duration of the check.
-    let mut typed =
-        unsafe { DmaChannel::new_raw(typed, consortium_hal_imx9::dma::HwConfig, DmaIrqs) };
+    let mut typed = DmaChannel::new(typed, crate::Irqs).expect("DMA3_CH23 claim refused");
 
     let mut passed = false;
     for chie in [false, true] {
@@ -172,7 +149,7 @@ pub async fn run(tpm1: Assigned<'static, TPM1>) {
     let line = <DMA3_CH23 as dma::Instance>::LINES
         .ch
         .and_then(|line| line.nvic());
-    let hits = CH23_HITS.load(Ordering::Relaxed);
+    let hits = typed.completion_interrupts();
     defmt::info!(
         "HWCHK-IRQ dma {=str} DMA3_CH23 line={=u16} hits={=u32}",
         if passed && line.is_some() && hits > 0 {
@@ -186,11 +163,7 @@ pub async fn run(tpm1: Assigned<'static, TPM1>) {
 
     // The control: request 24 never comes from channel 0. Keep `CHIE` as the
     // passing variant needed it, so only the request differs.
-    // SAFETY: see the typed channel.
-    let wrong = unsafe { DMA3_CH24::steal() };
-    // SAFETY: The MCU owns this DMA channel for the duration of the check.
-    let mut wrong =
-        unsafe { AnyDmaChannel::new_raw(wrong, consortium_hal_imx9::dma::HwConfig, DmaIrqs) };
+    let mut wrong = AnyDmaChannel::new(wrong, crate::Irqs).expect("DMA3_CH24 claim refused");
     wr(C0SC, rd(C0SC) | CNSC_DMA | CNSC_CHIE);
     // SAFETY: `C0V` is a TPM data register and eDMA3 channel 24 hears only
     // request 24, so the transfer writes nothing unless that request fires.

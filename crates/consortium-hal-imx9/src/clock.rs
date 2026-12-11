@@ -7,9 +7,7 @@
 //! drives is such a gate, and touching it raises a precise BusFault on its first
 //! register access — LPIT1's `MCR` write at `0x442F_0008` was the first one seen.
 //!
-//! Drivers therefore open their gate where they consume the peripheral's
-//! singleton: each `Instance` carries its gate as `const LPCG`, looked up here by
-//! singleton name, and the constructor calls [`ungate`] before any MMIO.
+//! Drivers claim their gate through the installed backend before the first MMIO access.
 
 /// The CCM-relative offset of the LPCG gating peripheral singleton `name`, or
 /// `None` when this core need not (or cannot) open one.
@@ -42,20 +40,10 @@ pub const fn lpcg(name: &str) -> Option<u32> {
     }
 }
 
-/// Opens the LPCG at `offset` (from [`lpcg`]); `None` is a no-op.
-///
-/// Mirrors Linux's `imx93_clk_gate_do_hardware`: a gate under CPU low-power
-/// control (`AUTHEN.CPULPM_EN`) is opened through `LPM_CUR`, any other through
-/// `DIRECT.ON`. If this core's domain is not on the gate's `AUTHEN` whitelist
-/// the write is ignored, and the peripheral's first access still faults.
-pub fn ungate(offset: Option<u32>) {
-    #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
-    if let Some(offset) = offset {
-        open_gate(offset);
-    }
-    #[cfg(not(all(feature = "mimx93", target_arch = "arm", target_os = "none")))]
-    let _ = offset;
-}
+#[cfg(feature = "mimx93")]
+pub(crate) mod imx93;
+#[cfg(feature = "mimx93")]
+pub use imx93::{Clocked, Clocks, Frequency, frequency, live_lpcg_rate};
 
 #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
 pub(crate) use gate::{GateState, open_gate};
@@ -65,9 +53,9 @@ pub(crate) use gate::{GateState, open_gate};
     any(test, all(target_arch = "arm", target_os = "none"))
 ))]
 mod gate {
-    /// `CCM_CTRL` base in the CM33's non-secure view (`mimx93_cm33.json`).
+    /// `CCM_CTRL` secure alias used by the all-secure register backend.
     #[cfg(all(target_arch = "arm", target_os = "none"))]
-    const CCM_BASE: usize = 0x4445_0000;
+    const CCM_BASE: usize = 0x5445_0000;
 
     // LPCG register offsets within one gate, from Linux's `clk-gate-93.c`.
     const DIRECT_OFFSET: usize = 0x00;
@@ -90,12 +78,12 @@ mod gate {
 
     impl GateState {
         pub(crate) fn restore(self) {
-            // SAFETY: The claim has just released its last reference to this LPCG.
-            unsafe {
-                let register = self.register as *mut u32;
-                let current = register.read_volatile();
-                register.write_volatile((current & !self.mask) | self.previous);
-            }
+            let register = self.register as *mut u32;
+            // SAFETY: The claim has just released its last reference to this LPCG,
+            // and `register` is the gate register `open_at` read.
+            let current = unsafe { register.read_volatile() };
+            // SAFETY: As above; only the gate-control bits are restored.
+            unsafe { register.write_volatile((current & !self.mask) | self.previous) };
             sync_gate();
         }
     }

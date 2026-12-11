@@ -93,7 +93,7 @@ impl Fields {
 }
 
 impl Peripherals {
-    pub(super) fn assignment(&self, core: VisibleCore) -> Codegen {
+    pub(super) fn assignment(&self, core: VisibleCore, cmse: bool) -> Codegen {
         let hal: Path = syn::parse_str(&self.hal_crate).expect("valid HAL path");
         let mut fields = Fields::default();
         let mut init = TokenStream::new();
@@ -165,12 +165,20 @@ impl Peripherals {
                 value,
             );
         }
+        let takes_singletons = !fields.definitions.is_empty();
+        if cmse {
+            fields.push(
+                ident("PLATFORM"),
+                quote! { ::consortium_pmi_cmse::Cmse },
+                quote! { __platform },
+            );
+        }
         let Fields {
             definitions,
             values,
         } = fields;
         Codegen {
-            takes_singletons: !definitions.is_empty(),
+            takes_singletons,
             definition: quote! {
                 /// Hardware assigned to this endpoint.
                 #[cfg(target_arch = "arm")]
@@ -192,12 +200,29 @@ fn hardware(hal: &Path, family: Family, instance: &PeripheralInstance) -> Option
     let ty = quote! { #hal::#name::HwConfig };
     let stm = family == Family::Stm32mp2;
     let rate = assignment.clock_hz;
+    let rate_tokens = || {
+        if family == Family::Imx93 {
+            let instance = &instance.singleton;
+            let live = quote! {
+                #hal::clock::frequency(#instance)
+                    .and_then(|rate| u32::try_from(rate.whole_hz()).ok())
+            };
+            if let Some(hz) = rate {
+                quote! { #live.unwrap_or(#hz) }
+            } else {
+                quote! { #live.expect(concat!("cannot read the functional clock for ", #instance)) }
+            }
+        } else {
+            let hz = rate.expect("validated functional clock rate");
+            quote! { #hz }
+        }
+    };
     let hw = &assignment.hw;
     Some(match (module, stm) {
         ("i2c", _) => {
             let frequency = hw.frequency.unwrap_or(100_000);
             let clock = (!stm).then(|| {
-                let hz = rate.expect("validated functional clock rate");
+                let hz = rate_tokens();
                 quote! { clock_hz: #hz, }
             });
             quote! { #ty { #clock frequency: #frequency } }
@@ -206,7 +231,7 @@ fn hardware(hal: &Path, family: Family, instance: &PeripheralInstance) -> Option
             let push_pull_hz = hw.frequency.unwrap_or(4_000_000);
             let i2c_hz = hw.i2c_frequency.unwrap_or(400_000);
             let clock = (!stm).then(|| {
-                let hz = rate.expect("validated functional clock rate");
+                let hz = rate_tokens();
                 quote! { clock_hz: #hz, }
             });
             quote! { #ty { #clock push_pull_hz: #push_pull_hz, i2c_hz: #i2c_hz } }
@@ -222,13 +247,13 @@ fn hardware(hal: &Path, family: Family, instance: &PeripheralInstance) -> Option
                 let swap = hw.swap_rx_tx.unwrap_or_default();
                 quote! { swap_rx_tx: #swap }
             } else {
-                let hz = rate.expect("validated functional clock rate");
+                let hz = rate_tokens();
                 quote! { clock_hz: #hz }
             };
             quote! { #ty { #clock_or_swap, device: #device } }
         }
         ("spi", false) => {
-            let clock_hz = rate.expect("validated functional clock rate");
+            let clock_hz = rate_tokens();
             let gpio_pcs = option_tokens(assignment.gpio_cs_pcs);
             let active_high_pcs = assignment
                 .devices
@@ -244,7 +269,7 @@ fn hardware(hal: &Path, family: Family, instance: &PeripheralInstance) -> Option
             quote! { #ty { clock_hz: #clock_hz, gpio_pcs: #gpio_pcs, active_high_pcs: #active_high_pcs } }
         }
         ("timer" | "can", false) => {
-            let clock_hz = rate.expect("validated functional clock rate");
+            let clock_hz = rate_tokens();
             quote! { #ty { clock_hz: #clock_hz } }
         }
         ("can", true) => {

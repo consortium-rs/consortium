@@ -94,7 +94,7 @@ pub async fn run() {
     // SAFETY: generated `init()` takes the HAL bundle once and hands out only the
     // manifest's singletons; MU5 is reserved for the SCMI agent (CFG0702), so no
     // other code in this image holds `MU5_MUA`.
-    let bell: Bell = bell::mu(unsafe { peripherals::MU5_MUA::steal() });
+    let bell: Bell = bell::mu(unsafe { peripherals::MU5_MUA::steal() }).expect("MU5 clock claim refused");
     enable_completion_line();
     // SAFETY: `SMT_BASE..SMT_BASE + SMT_LEN` is channel 0's buffer in MU5's
     // internal SRAM, which the System Manager's configuration grants the M7 and

@@ -60,6 +60,9 @@ consortium-hal-imx9 = { default-features = false, features = [
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
 
 # Firmware runtime.
+consortium-pmi-cmse = { features = [
+  "mimx93",
+], path = "../../../../crates/consortium-pmi-cmse", version = "0.7.0" }
 consortium-dbg = { default-features = false, features = [
   "logger",
 ], path = "../../../../crates/consortium-dbg", version = "0.7.0" }

@@ -156,7 +156,6 @@ mod dma_check;
 mod hil;
 #[cfg(dma_check)]
 mod i2c_check;
-mod secure;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -168,7 +167,7 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     hil::launched();
     // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
-    dma_check::run(_p.TPM1).await;
+    dma_check::run(_p.TPM1, _p.DMA3_CH23, _p.DMA3_CH24).await;
     // SUP-A4 typed-interrupt check, in the same build.
     #[cfg(dma_check)]
     i2c_check::run(_p.LPI2C2).await;

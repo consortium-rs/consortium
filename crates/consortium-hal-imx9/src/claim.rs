@@ -1,13 +1,4 @@
-//! Clock-gate and pad claims through the shared seam.
-//!
-//! The installed backend answers pad routes now. On i.MX 93 it will be
-//! `consortium-pmi-cmse`'s CMSE services and on i.MX 95/952
-//! `consortium-pmi-scmi`'s System Manager agent; neither changes a clock rate.
-//! i.MX 93's LPCG keys are generated now. GPIO banks use them through this seam.
-//!
-//! With nothing installed, i.MX 93 routes pads through the secure IOMUXC alias,
-//! and i.MX 95/952 refuses with [`PadError::NoApplier`]: the System Manager owns
-//! its pads.
+//! Clock and pad ownership through the installed platform backend.
 
 pub use consortium_hal::claim::{Backend, ClaimBackend, ClaimError, ClockKey};
 
@@ -15,7 +6,10 @@ use consortium_hal::claim::Claims;
 
 use crate::pinctrl::{Mux, PadError, PadId, PinConfig};
 
-/// Distinct clock keys one core can hold at once.
+/// Reserve one slot per listed gate, including shared keys.
+#[cfg(feature = "mimx93")]
+const SLOTS: usize = crate::chip::LPCG.len();
+#[cfg(not(feature = "mimx93"))]
 const SLOTS: usize = 32;
 
 static CLAIMS: Claims<SLOTS> = Claims::new();
@@ -58,73 +52,149 @@ macro_rules! lpcg_keys {
 #[cfg(feature = "mimx93")]
 pub(crate) use lpcg_keys;
 
-pub(crate) struct BankClock {
-    key: ClockKey,
-    #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
-    previous: critical_section::Mutex<core::cell::Cell<Option<crate::clock::GateState>>>,
+/// A controller driver whose singleton may own an LPCG.
+pub(crate) trait Clocked {
+    const LPCG: Option<u32>;
 }
+
+macro_rules! clocked {
+    ($instance:ident) => {
+        impl crate::claim::Clocked for crate::peripherals::$instance {
+            const LPCG: Option<u32> = crate::clock::lpcg(stringify!($instance));
+        }
+
+        #[cfg(feature = "mimx93")]
+        impl crate::clock::Clocked for crate::peripherals::$instance {
+            const NAME: &'static str = stringify!($instance);
+        }
+    };
+}
+pub(crate) use clocked;
+
+pub(crate) fn enable<T: Clocked>() -> Result<Claim, ClaimError> {
+    Claim::acquire(T::LPCG.map(ClockKey))
+}
+
+pub(crate) struct BankClock(ClockKey);
 
 impl BankClock {
     pub(crate) const fn new(key: ClockKey) -> Self {
-        Self {
-            key,
-            #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
-            previous: critical_section::Mutex::new(core::cell::Cell::new(None)),
-        }
+        Self(key)
     }
 
-    pub(crate) fn enable(&'static self) -> Result<Claim, ClaimError> {
-        CLAIMS.enable(self.key, || {
-            #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
-            critical_section::with(|cs| {
-                self.previous
-                    .borrow(cs)
-                    .set(Some(crate::clock::open_gate(self.key.0)));
-            });
-            Ok(())
-        })?;
-        Ok(Claim(self))
+    pub(crate) fn enable(&self) -> Result<Claim, ClaimError> {
+        Claim::acquire(Some(self.0))
     }
 }
 
-/// A held reference to a GPIO bank's clock gate.
+/// A held reference to a peripheral clock gate.
 #[must_use = "dropping a claim releases the clock gate"]
-pub struct Claim(&'static BankClock);
+pub struct Claim(Option<ClockKey>);
+
+impl Claim {
+    fn acquire(key: Option<ClockKey>) -> Result<Self, ClaimError> {
+        if let Some(key) = key {
+            CLAIMS.enable(key, || Err(ClaimError::NoBackend))?;
+        }
+        Ok(Self(key))
+    }
+
+    pub(crate) fn retain(&self) -> Self {
+        if let Some(key) = self.0 {
+            CLAIMS.retain(key);
+        }
+        Self(self.0)
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn unclaimed() -> Self {
+        Self(None)
+    }
+}
 
 impl Drop for Claim {
     fn drop(&mut self) {
-        let _ = CLAIMS.disable(self.0.key, || {
-            #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
-            critical_section::with(|cs| {
-                self.0.previous.borrow(cs).take().unwrap().restore();
-            });
-            Ok(())
-        });
+        if let Some(key) = self.0 {
+            let _ = CLAIMS.disable(key, || Err(ClaimError::NoBackend));
+        }
     }
 }
 
-/// Apply a pad route through the installed backend, or the chip's fallback.
-///
-/// # Safety
-///
-/// The caller owns the pad, and `mux` describes a valid route for it.
+/// Apply the route using the installed backend.
 pub(crate) unsafe fn apply_pad(pad: PadId, mux: Mux, config: &[PinConfig]) -> Result<(), PadError> {
-    let fallback = || {
-        #[cfg(feature = "mimx93")]
-        {
-            // SAFETY: Forwarded from the caller.
-            unsafe { crate::pinctrl::apply_registers(pad, mux, config) }
+    // SAFETY: The caller owns the pad, and the route is valid for it.
+    unsafe { CLAIMS.apply_pad(pad, mux, config, || Err(PadError::NoApplier)) }
+}
+
+/// Register backend for the all-secure i.MX 93 opt-out.
+#[cfg(feature = "mimx93")]
+pub struct Registers {
+    #[cfg(all(target_arch = "arm", target_os = "none"))]
+    gates: [Option<(ClockKey, crate::clock::GateState)>; SLOTS],
+}
+
+#[cfg(feature = "mimx93")]
+impl Registers {
+    /// # Safety
+    ///
+    /// The firmware must be running secure and own the CCM and IOMUXC registers
+    /// of the resources it claims. Use one register backend per core.
+    pub const unsafe fn new() -> Self {
+        Self {
+            #[cfg(all(target_arch = "arm", target_os = "none"))]
+            gates: [const { None }; SLOTS],
         }
-        #[cfg(not(feature = "mimx93"))]
+    }
+}
+
+#[cfg(feature = "mimx93")]
+impl ClaimBackend for Registers {
+    fn clock_enable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
+        #[cfg(all(target_arch = "arm", target_os = "none"))]
         {
-            // TODO(SUP-C3.3): `consortium-pmi-scmi`'s claim backend applies i.MX 95/952
-            // pads with SCMI PINCTRL. The System Manager owns IOMUXC, so this core
-            // has no register fallback: without that backend every pad is refused.
-            Err(PadError::NoApplier)
+            if !crate::chip::LPCG.iter().any(|&(_, offset)| offset == key.0) {
+                return Err(ClaimError::NotGranted);
+            }
+            let slot = self
+                .gates
+                .iter_mut()
+                .find(|slot| slot.is_none())
+                .ok_or(ClaimError::Busy)?;
+            *slot = Some((key, crate::clock::open_gate(key.0)));
+            Ok(())
         }
-    };
-    // SAFETY: Forwarded from the caller.
-    unsafe { CLAIMS.apply_pad(pad, mux, config, fallback) }
+        #[cfg(not(all(target_arch = "arm", target_os = "none")))]
+        {
+            let _ = key;
+            Err(ClaimError::NoBackend)
+        }
+    }
+
+    fn clock_disable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
+        #[cfg(all(target_arch = "arm", target_os = "none"))]
+        {
+            let slot = self
+                .gates
+                .iter_mut()
+                .find(|slot| slot.as_ref().is_some_and(|(held, _)| *held == key))
+                .ok_or(ClaimError::NotGranted)?;
+            slot.take().unwrap().1.restore();
+            Ok(())
+        }
+        #[cfg(not(all(target_arch = "arm", target_os = "none")))]
+        {
+            let _ = key;
+            Err(ClaimError::NoBackend)
+        }
+    }
+}
+
+#[cfg(feature = "mimx93")]
+impl consortium_hal::pinctrl::PadApplier for Registers {
+    unsafe fn apply(&mut self, pad: PadId, mux: Mux, config: &[PinConfig]) -> Result<(), PadError> {
+        // SAFETY: The backend is constructed in the secure opt-out; the caller owns the pad.
+        unsafe { crate::pinctrl::apply_registers(pad, mux, config) }
+    }
 }
 
 #[cfg(all(test, not(feature = "mimx93")))]
@@ -167,6 +237,52 @@ mod tests {
         // SAFETY: The fake backend performs no hardware access.
         let result = unsafe { apply_pad(pad, Mux::Gpio, &[]) };
         assert_eq!(result, Err(PadError::Denied(-3)));
+        assert!(take().is_ok());
+    }
+}
+
+#[cfg(all(test, feature = "mimx93"))]
+mod imx93_tests {
+    use super::*;
+    use consortium_hal::pinctrl::PadApplier;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[test]
+    fn clock_claim_requires_a_backend_and_split_halves_share_it() {
+        static ENABLED: AtomicU32 = AtomicU32::new(0);
+        struct Fake;
+        impl PadApplier for Fake {
+            unsafe fn apply(&mut self, _: PadId, _: Mux, _: &[PinConfig]) -> Result<(), PadError> {
+                unreachable!()
+            }
+        }
+        impl ClaimBackend for Fake {
+            fn clock_enable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
+                assert_eq!(key.0, 0x8500);
+                assert_eq!(ENABLED.fetch_add(1, Ordering::Relaxed), 0);
+                Ok(())
+            }
+
+            fn clock_disable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
+                assert_eq!(key.0, 0x8500);
+                assert_eq!(ENABLED.fetch_sub(1, Ordering::Relaxed), 1);
+                Ok(())
+            }
+        }
+
+        assert_eq!(
+            enable::<crate::peripherals::MU1_MUB>().err(),
+            Some(ClaimError::NoBackend)
+        );
+        assert!(install(std::boxed::Box::leak(std::boxed::Box::new(Fake))).is_ok());
+        let first = enable::<crate::peripherals::MU1_MUB>().unwrap();
+        let second = enable::<crate::peripherals::MU2_MUB>().unwrap();
+        let retained = second.retain();
+        drop(first);
+        drop(second);
+        assert_eq!(ENABLED.load(Ordering::Relaxed), 1);
+        drop(retained);
+        assert_eq!(ENABLED.load(Ordering::Relaxed), 0);
         assert!(take().is_ok());
     }
 }

@@ -24,9 +24,9 @@ use consortium_core::{
     },
 };
 
-use crate::{Peri, PeripheralType, clock, peripherals};
+use crate::{Peri, PeripheralType, peripherals};
 
-trait SealedMuWindow {}
+trait SealedMuWindow: crate::claim::Clocked {}
 
 /// A peripheral singleton naming one MU register window.
 #[allow(private_bounds)]
@@ -35,18 +35,16 @@ pub trait MuWindow: PeripheralType + SealedMuWindow {
     type Side: Side;
     /// 1-based MU instance number.
     const INSTANCE: usize;
-    /// LPCG clock-gate offset to open before first access, where the chip has one.
-    const LPCG: Option<u32>;
 }
 
 macro_rules! impl_mu {
     ($instance:ident, $side:ty, $number:expr) => {
+        crate::claim::clocked!($instance);
         impl SealedMuWindow for peripherals::$instance {}
 
         impl MuWindow for peripherals::$instance {
             type Side = $side;
             const INSTANCE: usize = $number;
-            const LPCG: Option<u32> = clock::lpcg(stringify!($instance));
         }
     };
 }
@@ -75,7 +73,7 @@ impl_mu!(MU8_MUB, Secondary, 8);
 /// at compile time.
 pub fn mu<S: Side, const N: usize, T: MuWindow<Side = S>>(
     _peri: Peri<'static, T>,
-) -> MuDoorbell<S, N> {
+) -> Result<MuDoorbell<S, N>, crate::claim::ClaimError> {
     const {
         assert!(
             T::INSTANCE == N,
@@ -83,9 +81,9 @@ pub fn mu<S: Side, const N: usize, T: MuWindow<Side = S>>(
         );
     }
     // On i.MX93 the gate may be closed unless Linux has claimed the MU.
-    clock::ungate(T::LPCG);
+    core::mem::forget(crate::claim::enable::<T>()?);
     // SAFETY: the consumed singleton proves ownership of the physical window
     // selected by S and N. A caller stealing the singleton for a second bell
     // must use disjoint lines. Shared enable-register writes are serialized.
-    unsafe { MuDoorbell::new_mapped(Mu::<S, N>::PHYS_BASE) }
+    Ok(unsafe { MuDoorbell::new_mapped(Mu::<S, N>::PHYS_BASE) })
 }

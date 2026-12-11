@@ -169,6 +169,8 @@ impl Default for Config {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Platform clock claim refused.
+    NotGranted(crate::claim::ClaimError),
     /// No prescaler and SCL counts reach [`HwConfig::frequency`] from the
     /// functional clock: it is zero, above half the clock, or below what the
     /// largest prescaler and counts can divide down to.
@@ -282,14 +284,11 @@ impl State {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPI2C;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -316,9 +315,9 @@ macro_rules! impl_i2c {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, i2c, $instance, $lines);
 
-        impl crate::i2c::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::i2c::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lpi2c::LPI2C {
                 // SAFETY: `$base` is this instance's LPI2C base as extracted
@@ -375,6 +374,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct I2c<'d, M: Mode> {
+    _claim: crate::claim::Claim,
     regs: LPI2C,
     state: &'static State,
     timeout: Timeout,
@@ -483,7 +483,7 @@ impl<'d, M: Mode> I2c<'d, M> {
         let clock = clock_config(hw.clock_hz, hw.frequency)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
 
         // Software reset, which also clears every interrupt enable.
@@ -492,6 +492,7 @@ impl<'d, M: Mode> I2c<'d, M> {
         program(r, clock);
 
         Ok(Self {
+            _claim: claim,
             regs: r,
             state: T::state(),
             timeout: config.timeout,

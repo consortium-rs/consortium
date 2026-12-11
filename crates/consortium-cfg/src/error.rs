@@ -75,6 +75,8 @@ pub enum CfgError {
     InvalidName(String),
     #[error("Linux suspend configuration is unavailable for manifest-managed pins")]
     SuspendUnsupported,
+    #[error("Linux suspend is unsupported: TF-A reinitializes {domain}, which contains {resource}")]
+    SecureStageSuspend { resource: String, domain: String },
 
     #[error("failed to parse Consortium manifest: {0}")]
     Manifest(String),
@@ -332,6 +334,23 @@ pub enum CfgError {
 
     #[error("multiple claims on {resource}")]
     ResourceConflict { resource: String },
+
+    #[error("{resource} does not map to a grantable i.MX 93 TRDC block")]
+    SecureStageUnmapped { resource: String },
+
+    #[error(
+        "{first} and {second} have different owners but share {controller} {memory} block {block}"
+    )]
+    SecureStageConflict {
+        first: String,
+        second: String,
+        controller: String,
+        memory: String,
+        block: u16,
+    },
+
+    #[error("cannot plan the i.MX 93 secure stage for {resource}: {detail}")]
+    SecureStagePlan { resource: String, detail: String },
 
     #[error("{resource} is reserved for SCMI")]
     ScmiConflict {

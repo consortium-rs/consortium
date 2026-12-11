@@ -56,7 +56,8 @@ fn __consortium_install_channels(
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             1usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub)
+            .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
@@ -85,7 +86,8 @@ fn __consortium_install_channels(
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             2usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu2_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu2_mub)
+            .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(5u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
@@ -102,6 +104,57 @@ fn __consortium_install_channels(
         }
     });
 }
+#[allow(unused_macros)]
+macro_rules! __consortium_secure_stage {
+    () => {
+        ::consortium_pmi_cmse::stage! { breadcrumbs : 0x20484000, reset : [policy :
+        [[0x54280024, 0xffffffff, 0x00000044]], grants : [[0x54280460, 0x00f00000,
+        0x00900000], [0x54280464, 0x0000000f, 0x00000009], [0x54282440, 0x88888800,
+        0x88888800], [0x54282444, 0x88888888, 0x88888888], [0x54282448, 0x88888888,
+        0x88888888], [0x5428244c, 0x88888888, 0x88888888], [0x54282580, 0x88888000,
+        0x88888000], [0x54282584, 0x88888888, 0x88888888], [0x54282588, 0x88888888,
+        0x88888888], [0x5428258c, 0x08888888, 0x08888888]], sau : [[0xe000edd0,
+        0x00000003, 0x00000000], [0xe000edd8, 0xffffffff, 0x00000000], [0xe000eddc,
+        0xffffffff, 0x0ffe2000], [0xe000ede0, 0xffffffff, 0x0fffffe1], [0xe000edd8,
+        0xffffffff, 0x00000001], [0xe000eddc, 0xffffffff, 0x20001000], [0xe000ede0,
+        0xffffffff, 0x2001ffe1], [0xe000edd8, 0xffffffff, 0x00000002], [0xe000eddc,
+        0xffffffff, 0x20480000], [0xe000ede0, 0xffffffff, 0x204bffe1], [0xe000edd8,
+        0xffffffff, 0x00000003], [0xe000eddc, 0xffffffff, 0x40000000], [0xe000ede0,
+        0xffffffff, 0x4fffffe1], [0xe000edd8, 0xffffffff, 0x00000004], [0xe000eddc,
+        0xffffffff, 0x0ffe1fe0], [0xe000ede0, 0xffffffff, 0x0ffe1fe3], [0xe000edd8,
+        0xffffffff, 0x00000005], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd8,
+        0xffffffff, 0x00000006], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd8,
+        0xffffffff, 0x00000007], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd0,
+        0x00000003, 0x00000001]], core : [[0xe000ed8c, 0x00000c00, 0x00000c00],
+        [0xe000ed24, 0x00080000, 0x00080000], [0xe000e380, 0xffffffff, 0x0140a000],
+        [0xe000e384, 0xffffffff, 0x26000000], [0xe000e388, 0xffffffff, 0x00000000],
+        [0xe000e38c, 0xffffffff, 0x00000000], [0xe000e390, 0xffffffff, 0x00000000],
+        [0xe000e394, 0xffffffff, 0x00000000], [0xe000e398, 0xffffffff, 0x40000000]],
+        ocram : [[0x59026440, 0x00000888, 0x00000888], [0x59026580, 0x00000888,
+        0x00000888]],], clocks : [{ lpcg : 0x00008500, grant : [0x52470460, 0x00080000,
+        0x00080000] }, { lpcg : 0x00008500, grant : [0x54280450, 0x00008000, 0x00008000]
+        }, { lpcg : 0x000088c0, grant : [0x52470580, 0x00000008, 0x00000008] }, { lpcg :
+        0x00008a00, grant : [0x54280454, 0x80000000, 0x80000000] }, { lpcg : 0x00008f00,
+        grant : [0x54280458, 0x00080000, 0x00080000] }, { lpcg : 0x00009340, grant :
+        [0x52470468, 0x00000800, 0x00000800] }], pads : [{ pad : 0x00000098, mux :
+        0x00000012, daisy : 0x03cc0000, ctl : 0x00000000, ctl_offset : 0x00000248,
+        ctl_mask : 0x00000000, gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc :
+        [0x00000000, 0x00000000] }, { pad : 0x0000009c, mux : 0x00000012, daisy :
+        0x03d00000, ctl : 0x00000000, ctl_offset : 0x0000024c, ctl_mask : 0x00000000,
+        gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc : [0x00000000, 0x00000000]
+        }, { pad : 0x00000010, mux : 0x00000010, daisy : 0x00000000, ctl : 0x00000000,
+        ctl_offset : 0x000001c0, ctl_mask : 0x00000000, gpio : [0x53810010, 0x00000001,
+        0x00000001], gpio_trdc : [0x52470580, 0x00000008] }, { pad : 0x00000170, mux :
+        0x00000010, daisy : 0x00000000, ctl : 0x000018be, ctl_offset : 0x00000320,
+        ctl_mask : 0x000019fe, gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc :
+        [0x00000000, 0x00000000] }, { pad : 0x00000174, mux : 0x00000010, daisy :
+        0x00000000, ctl : 0x00000000, ctl_offset : 0x00000324, ctl_mask : 0x00000000,
+        gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc : [0x00000000, 0x00000000]
+        }], }
+    };
+}
+#[cfg(all(target_arch = "arm", target_os = "none"))]
+__consortium_secure_stage!();
 #[cfg(target_arch = "arm")]
 defmt::timestamp!(
     "{=u32}", { use ::core::sync::atomic:: { AtomicU32, Ordering }; static COUNT :
@@ -179,6 +232,22 @@ impl ::core::default::Default for Config {
 /// unconnected IPC transport into its generated endpoint state.
 #[cfg(target_arch = "arm")]
 fn init(config: Config) -> (Peripherals, Channels) {
+    static __BACKEND: ::consortium_runtime_mcu::static_cell::StaticCell<
+        ::consortium_pmi_cmse::Cmse,
+    > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
+    // SAFETY: The linked stage is the CM33 reset entry and handed over to this code in non-secure state.
+    let __platform = unsafe { ::consortium_pmi_cmse::Cmse::new() }
+        .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
+    let version = __platform.version();
+    assert_eq!(
+        (u32::from(version.abi) << 24) | version.table, 26693870u32,
+        "CMSE table version mismatch"
+    );
+    let __backend = __BACKEND.init(__platform);
+    assert!(
+        ::consortium_hal_imx9::claim::install(__backend).is_ok(),
+        "claim backend already installed"
+    );
     if config.logger {
         // SAFETY: the ring is this core's validated `[dbg]` window,
         // written only by this logger and read by the host.
@@ -287,14 +356,6 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_imx9::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
-    if config.time_driver {
-        ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
-        ::consortium_runtime_mcu::log::trace!(
-            "consortium controller init: time driver up"
-        );
-    }
-    __consortium_install_channels(__p.MU1_MUB, __p.MU2_MUB);
-    let channels = Channels::take();
     ::consortium_hal_imx9::assign_pins!(
         & __p.I3C2, { SCL : __p.ENET1_MDC => [], SDA : __p.ENET1_MDIO => [], }
     )
@@ -310,6 +371,15 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .I2C1_SDA => [], }
     )
         .unwrap_or_else(|error| error.panic_for("peripheral.lpi2c1"));
+    ::consortium_hal_imx9::clock::Clocks::snapshot().install();
+    if config.time_driver {
+        ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
+        ::consortium_runtime_mcu::log::trace!(
+            "consortium controller init: time driver up"
+        );
+    }
+    __consortium_install_channels(__p.MU1_MUB, __p.MU2_MUB);
+    let channels = Channels::take();
     let peripherals = Peripherals {
         I3C2: {
             // SAFETY: This instance has its validated settings and declared pad routes.
@@ -317,7 +387,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 ::consortium_hal_imx9::Assigned::new(
                     __p.I3C2,
                     ::consortium_hal_imx9::i3c::HwConfig {
-                        clock_hz: 24000000u32,
+                        clock_hz: ::consortium_hal_imx9::clock::frequency("I3C2")
+                            .and_then(|rate| u32::try_from(rate.whole_hz()).ok())
+                            .unwrap_or(24000000u32),
                         push_pull_hz: 4000000u32,
                         i2c_hz: 400000u32,
                     },
@@ -336,7 +408,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 ::consortium_hal_imx9::Assigned::new(
                     __p.LPI2C1,
                     ::consortium_hal_imx9::i2c::HwConfig {
-                        clock_hz: 24000000u32,
+                        clock_hz: ::consortium_hal_imx9::clock::frequency("LPI2C1")
+                            .and_then(|rate| u32::try_from(rate.whole_hz()).ok())
+                            .unwrap_or(24000000u32),
                         frequency: 100000u32,
                     },
                 )
@@ -362,6 +436,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
             ::consortium_hal_imx9::gpio::prepare_output(&pin);
             pin
         },
+        PLATFORM: __platform,
     };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
@@ -398,6 +473,7 @@ pub struct Peripherals {
         'static,
         ::consortium_hal_imx9::gpio::OutputMode,
     >,
+    pub PLATFORM: ::consortium_pmi_cmse::Cmse,
 }
 
 fn main() {}

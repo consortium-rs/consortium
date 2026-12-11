@@ -31,8 +31,6 @@ macro_rules! __stage_reset {
     .cpu cortex-m33                  @ i.MX 93 has DSP, including APSR.GE
     .thumb
 
-    .equ ICTR,       0xE000E004
-    .equ NVIC_ITNS0, 0xE000E380
     .equ AIRCR,      0xE000ED0C
     .equ VTOR_NS,    0xE002ED08
     .equ CFSR,       0xE000ED28
@@ -72,6 +70,15 @@ __s_reset:
     bl      .Lapply_ops
     dsb     sy
     isb     sy
+    @ The services' counts start from zero on every start, as the grants do.
+    ldr     r0, =__s_state_start
+    ldr     r1, =__s_state_end
+    movs    r2, #0
+4:  cmp     r0, r1
+    bhs     5f
+    str     r2, [r0], #4
+    b       4b
+5:
     .if CRUMB_NS
     ldr     r9, =CRUMB_S
     .endif
@@ -92,20 +99,9 @@ __s_reset:
 
     ldr     r0, =__s_stack_base
     msr     MSPLIM, r0
-    ldr     r0, =__s_core            @ NSACR and SHCSR
+    ldr     r0, =__s_core            @ NSACR, SHCSR and NVIC ITNS
     bl      .Lapply_ops
     progress 2                      @ reset configuration applied
-
-    @ Every interrupt to non-secure: NVIC_ITNS[0 ..= ICTR.INTLINESNUM] = ~0.
-    ldr     r0, =ICTR
-    ldr     r1, [r0]
-    and     r1, r1, #0xF
-    adds    r1, r1, #1
-    ldr     r0, =NVIC_ITNS0
-    mvn     r2, #0
-1:  str     r2, [r0], #4
-    subs    r1, r1, #1
-    bne     1b
 
     progress 3                      @ granting OCRAM, then handing over
     ldr     r0, =__s_ocram

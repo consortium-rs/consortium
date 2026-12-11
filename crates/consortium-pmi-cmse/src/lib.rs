@@ -14,13 +14,28 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Secure reset stage for the i.MX 93 Cortex-M33.
+//! Secure reset stage and CMSE services for the i.MX 93 Cortex-M33.
+//!
+//! [`stage!`] emits the secure side: the reset routine that grants user code
+//! what it needs to start and hands over in non-secure state, and four CMSE entry
+//! points (`__pmi_cmse_version`, `__pmi_cmse_clock_enable`,
+//! `__pmi_cmse_clock_disable`, `__pmi_cmse_pad_claim`) that grant clocks and pads
+//! from the same table afterwards. It depends on nothing beyond `core`.
+//!
+//! With the `mimx93` feature, [`Cmse`] is the non-secure side: the
+//! `consortium_hal::claim` backend that calls those entry points.
 
 #![no_std]
 
 #[doc(hidden)]
 pub mod __stage;
+#[cfg(feature = "mimx93")]
+mod cmse;
 mod reset;
+mod services;
+
+#[cfg(feature = "mimx93")]
+pub use cmse::{Cmse, Error, Version, encode_pad};
 
 /// Emit the secure stage and its grant table for one i.MX 93 CM33 firmware.
 ///
@@ -34,27 +49,41 @@ mod reset;
 ///             // Code and system TCM grants follow.
 ///         ],
 ///         sau: [/* regions, including NSC, then SAU_CTRL */],
-///         core: [/* NSACR and SHCSR */],
+///         core: [/* NSACR, SHCSR and NVIC_ITNS */],
 ///         ocram: [[0x5902_6580, 0x8888_8888, 0x8888_8888]],
 ///     ],
 ///     clocks: [{ lpcg: 0x8a00, grant: [0x5428_0454, 0x8000_0000, 0x8000_0000] }],
-///     pads: [{ pad: 42, mux: 1, daisy: 0, ctl: 0x051e }],
+///     pads: [{ pad: 0x10, mux: 0x10, daisy: 0, ctl: 0x021e,
+///              ctl_offset: 0x1c0, ctl_mask: 0x67e, gpio: [0x5381_0010, 1, 0] }],
 /// }
 /// ```
 ///
 /// Each operation is `[addr, clear, set]` and writes `(old & !clear) | set`.
+/// The first `grants` entry is CCM's read-only grant. The clock services return
+/// that block to its boot state (secure, GLBAC0) while they write an LPCG,
+/// because a block granted to non-secure code refuses secure accesses.
+/// Clock `grant` entries set NSE bits only, with `clear == set`. Their rows of
+/// one LPCG key must be adjacent.
 /// Only `grants`, `ocram`, and clock `grant` entries are replayed with `set = 0`
 /// at reset, before the stage reads the non-secure vectors. Keep only DID 2
 /// TRDC block words in these lists, using their secure addresses. The clear
 /// masks must cover every NSE bit the firmware can set and must leave blocks
 /// outside its grants intact. Keep the stage's code and stack blocks secure.
 /// The optional debug ring must be covered by the OCRAM grants.
+/// Multiple clock rows may have the same LPCG key when one gate controls
+/// registers in multiple TRDC words. An enable or disable applies all its rows.
 ///
 /// The linker script must place and keep `.s0_vectors`, `.s1_text`, and
 /// `.s2_ops`, in that order, in the `.interrupts` output section at the boot
 /// address. It must define `__s_stack_top` and `__s_stack_base` for the secure
 /// stack and `__vector_table` at the non-secure vector origin. The stack must
 /// be eight-byte aligned and accessible in secure state throughout reset.
+/// It must also place `.s3_state` (the services' counts, zeroed at reset)
+/// between `__s_state_start` and `__s_state_end` in secure RAM, and `.nsc`
+/// (the four 8-byte entry veneers) in the SAU's NSC region.
+///
+/// A pad claim's arguments are the pad's mux-register offset, its mux word, its
+/// daisy word, and `ctl_mask << 16 | ctl`. They must match an entry exactly.
 #[macro_export]
 macro_rules! stage {
     (
@@ -67,19 +96,27 @@ macro_rules! stage {
             ocram: [$($ocram:expr),* $(,)?] $(,)?
         ],
         clocks: [$({ lpcg: $lpcg:expr, grant: $clock_grant:expr }),* $(,)?],
-        pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr }),* $(,)?]
+        pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr
+                  $(, ctl_offset: $ctl_offset:expr, ctl_mask: $ctl_mask:expr, gpio: $gpio:expr $(, gpio_trdc: $gpio_trdc:expr)? )?
+                }),* $(,)?]
         $(,)?
     ) => {
         const _: () = {
-            use $crate::__stage::{Clock, Op, Pad, Table, revoke_ops};
+            use $crate::__stage::{
+                Clock, Gate, Op, Pad, Row, State, Table, ccm, gate_count, gates, revoke_ops,
+                rows, version, word_count,
+            };
 
+            const BREADCRUMBS: u32 = $crate::stage!(@breadcrumbs $($breadcrumbs)?);
             const POLICY: &[Op] = &[$($policy),*];
             const GRANTS: &[Op] = &[$($grant),*];
             const SAU: &[Op] = &[$($sau),*];
             const CORE: &[Op] = &[$($core),*];
             const OCRAM: &[Op] = &[$($ocram),*];
             const CLOCKS: &[Clock] = &[$(Clock { lpcg: $lpcg, grant: $clock_grant }),*];
-            const PADS: &[Pad] = &[$(Pad { pad: $pad, mux: $mux, daisy: $daisy, ctl: $ctl }),*];
+            const PADS: &[Pad] = &[$(
+                $crate::stage!(@pad $pad, $mux, $daisy, $ctl $(, $ctl_offset, $ctl_mask, $gpio $(, $gpio_trdc)? )?)
+            ),*];
 
             #[unsafe(no_mangle)]
             #[unsafe(link_section = ".s2_ops")]
@@ -94,9 +131,59 @@ macro_rules! stage {
             $crate::stage!(@table __s_ocram, Op, OCRAM);
             $crate::stage!(@table __s_clocks, Clock, CLOCKS);
             $crate::stage!(@table __s_pads, Pad, PADS);
+
+            const GATES: usize = gate_count(CLOCKS);
+            const WORDS: usize = word_count(CLOCKS);
+
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s2_ops")]
+            #[used]
+            static __s_gates: Table<Gate, GATES> = gates(CLOCKS);
+
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s2_ops")]
+            #[used]
+            static __s_rows: Table<Row, { CLOCKS.len() }> = rows(CLOCKS);
+
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s2_ops")]
+            #[used]
+            static __s_ccm: Op = ccm(GRANTS, CLOCKS);
+
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s2_ops")]
+            #[used]
+            static __s_version: u32 =
+                version(BREADCRUMBS, POLICY, GRANTS, SAU, CORE, OCRAM, CLOCKS, PADS);
+
+            // Per gate: count in bits 7:0, the gate bits found in 15:8.
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s3_state")]
+            #[used]
+            static __s_gate_state: State<GATES> = State::new();
+
+            // One byte per block of each TRDC word the clock rows touch.
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s3_state")]
+            #[used]
+            static __s_block_counts: State<{ 2 * WORDS }> = State::new();
         };
 
         $crate::__stage_reset!($crate::stage!(@breadcrumbs $($breadcrumbs)?));
+        $crate::__stage_services!();
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr) => {
+        $crate::stage!(@pad $pad, $mux, $daisy, $ctl, 0, 0, [0; 3])
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr, $offset:expr, $mask:expr, $gpio:expr) => {
+        $crate::stage!(@pad $pad, $mux, $daisy, $ctl, $offset, $mask, $gpio, [0; 2])
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr, $offset:expr, $mask:expr,
+        $gpio:expr, $gpio_trdc:expr) => {
+        $crate::__stage::Pad {
+            pad: $pad, mux: $mux, daisy: $daisy, ctl: $ctl,
+            ctl_offset: $offset, ctl_mask: $mask, gpio: $gpio, gpio_trdc: $gpio_trdc,
+        }
     };
     (@breadcrumbs) => { 0 };
     (@breadcrumbs $addr:expr) => { $addr };

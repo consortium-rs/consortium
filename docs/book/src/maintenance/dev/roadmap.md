@@ -44,7 +44,7 @@ dated [engineering logs](../log/index.md) keep the IDs they were written with; t
 
 | Track                     | Contents                                                                                   | State                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` under way (C1.0–C1.5, C2.1–C2.2 done) |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` under way (C1.0–C1.5, C2.1–C2.6 done) |
 | **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                       | `-memory` validated on hardware; wired transports host-tested only      |
 | **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI are stubs                     |
 | **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                                     | Not started; gated on ST and NXP being complete                         |
@@ -212,10 +212,10 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-im
 | ---------- | ----------------------------------------- | ----------------- |
 | `SUP-C2.1` | The reset routine                         | Done (2026-12-09) |
 | `SUP-C2.2` | TRDC geometry                             | Done (2026-12-09) |
-| `SUP-C2.3` | Resolver and `Session` checks             | Open              |
-| `SUP-C2.4` | The grant table                           | Open              |
-| `SUP-C2.5` | The services and the CMSE backend         | Open              |
-| `SUP-C2.6` | Reading CCM, and the backends in `init()` | Open              |
+| `SUP-C2.3` | Resolver and `Session` checks             | Done (2026-12-11) |
+| `SUP-C2.4` | The grant table                           | Done (2026-12-11) |
+| `SUP-C2.5` | The services and the CMSE backend         | Done (2026-12-11) |
+| `SUP-C2.6` | Reading CCM, and the backends in `init()` | Done (2026-12-11) |
 | `SUP-C2.7` | Checks and the device tree                | Open              |
 | `SUP-C2.8` | ELF checks and breadcrumbs                | Open              |
 | `SUP-C2.9` | The board run                             | Open              |

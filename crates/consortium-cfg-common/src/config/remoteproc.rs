@@ -21,6 +21,9 @@ pub type Remoteproc = HashMap<String, RemoteprocCore>;
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RemoteprocCore {
+    /// Enable the i.MX 93 CM33 secure stage (on by default on that chip).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secure_stage: Option<bool>,
     #[serde(default)]
     pub vector: RemoteprocWindowOverride,
     #[serde(default)]

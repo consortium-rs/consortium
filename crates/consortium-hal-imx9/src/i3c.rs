@@ -114,6 +114,8 @@ consortium_hal::__i3c_device!();
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// Platform clock claim refused.
+    NotGranted(crate::claim::ClaimError),
     /// A requested frequency is zero or cannot fit the hardware dividers.
     InvalidFrequency,
 }
@@ -252,14 +254,11 @@ impl State {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> I3C;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -289,9 +288,9 @@ macro_rules! impl_i3c {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, i3c, $instance, $lines);
 
-        impl crate::i3c::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::i3c::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::i3c::I3C {
                 // SAFETY: `$base` is this instance's base as extracted from the
@@ -348,6 +347,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
 pub struct I3c<'d, M: crate::mode::Mode> {
+    _claim: crate::claim::Claim,
     regs: I3C,
     state: &'static State,
     hw: HwConfig,
@@ -456,7 +456,7 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
         let _ = peri;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
 
         regs.MCONFIG().write(|w| w.set_MSTENA(0));
@@ -471,6 +471,7 @@ impl<'d, M: crate::mode::Mode> I3c<'d, M> {
         });
         program(regs, b);
         Ok(Self {
+            _claim: claim,
             regs,
             state: T::state(),
             hw,

@@ -371,10 +371,25 @@ fn controller_init(
         .doorbells
         .nvic_enable(&core, &analyses.cores.peripherals.hal_crate);
 
+    let stage = analyses
+        .imx93_stage
+        .as_ref()
+        .filter(|(owner, _)| *owner == core)
+        .map(|(_, stage)| stage);
+    let imx93 = analyses
+        .linux
+        .memory
+        .remoteproc
+        .get(&core)
+        .is_some_and(|layout| layout.compatible == "fsl,imx93-cm33");
     // Peripheral singleton allowlist and interrupt bindings.
-    let assignment = analyses.cores.peripherals.assignment(core);
+    let assignment = analyses.cores.peripherals.assignment(core, stage.is_some());
     let peripheral_def = assignment.definition;
-    let peripheral_init = assignment.init;
+    let (early_pins, peripheral_init) = if imx93 {
+        (assignment.init, TokenStream::new())
+    } else {
+        (TokenStream::new(), assignment.init)
+    };
     let peripheral_value = assignment.value;
     let has_peripherals = assignment.takes_singletons;
     let peripheral_bindings = analyses.cores.peripherals.bindings(core);
@@ -470,8 +485,45 @@ fn controller_init(
         }
     };
 
+    let (stage, claim_init) = if let Some(stage) = stage {
+        let version = stage.expected_version();
+        let table = stage.render();
+        (
+            quote! {
+                #table
+                #[cfg(all(target_arch = "arm", target_os = "none"))]
+                __consortium_secure_stage!();
+            },
+            quote! {
+                static __BACKEND: ::consortium_runtime_mcu::static_cell::StaticCell<::consortium_pmi_cmse::Cmse> =
+                    ::consortium_runtime_mcu::static_cell::StaticCell::new();
+                /// SAFETY: The linked stage is the CM33 reset entry and handed over to this code in non-secure state.
+                let __platform = unsafe { ::consortium_pmi_cmse::Cmse::new() }
+                    .with_rate_reader(#hal::clock::live_lpcg_rate);
+                let version = __platform.version();
+                assert_eq!((u32::from(version.abi) << 24) | version.table, #version, "CMSE table version mismatch");
+                let __backend = __BACKEND.init(__platform);
+                assert!(#hal::claim::install(__backend).is_ok(), "claim backend already installed");
+            },
+        )
+    } else if imx93 {
+        (
+            TokenStream::new(),
+            quote! {
+                static __BACKEND: ::consortium_runtime_mcu::static_cell::StaticCell<#hal::claim::Registers> =
+                    ::consortium_runtime_mcu::static_cell::StaticCell::new();
+                /// SAFETY: The secure-stage opt-out boots this CM33 firmware in secure state.
+                let __backend = __BACKEND.init(unsafe { #hal::claim::Registers::new() });
+                assert!(#hal::claim::install(__backend).is_ok(), "claim backend already installed");
+            },
+        )
+    } else {
+        (TokenStream::new(), TokenStream::new())
+    };
+    let ccm_snapshot = imx93.then(|| quote! { #hal::clock::Clocks::snapshot().install(); });
     quote! {
         #endpoints
+        #stage
 
         #timestamp
         #time_registration
@@ -501,6 +553,7 @@ fn controller_init(
         /// unconnected IPC transport into its generated endpoint state.
         #[cfg(target_arch = "arm")]
         fn init(config: Config) -> (Peripherals, Channels) {
+            #claim_init
             if config.logger { #logger_init }
             ::consortium_runtime_mcu::log::trace!("consortium controller init: mpu/nvic bring-up");
             #steal
@@ -511,6 +564,8 @@ fn controller_init(
                 #peripheral_nvic
             }
             #hal_peripherals
+            #early_pins
+            #ccm_snapshot
             #clock_init
             #time_init
             __consortium_install_channels(#(__p.#doorbell_arguments),*);

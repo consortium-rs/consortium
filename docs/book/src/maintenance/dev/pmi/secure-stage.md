@@ -13,8 +13,9 @@ firmware non-secure on an FRDM-i.MX93
 - _(later on 2026-12-08)_ claims go through `consortium-hal::claim`, a seam in the HAL,
   and this crate provides its i.MX 93 backend instead of a `Claims` handle of its own.
 
-Nothing below is generated yet. This is roadmap SUP-C2, built in
-[SUP-C2](../hal/sup-c2-imx93.md).
+This is roadmap SUP-C2, built in [SUP-C2](../hal/sup-c2-imx93.md). The reset stage,
+the grant table, the services and generated `init()`'s use of them exist
+(SUP-C2.1–C2.6); nothing has run on a board yet (SUP-C2.9).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
@@ -161,7 +162,7 @@ blocks 0–1, which stay secure):
      the entry points, then `SAU_CTRL.ENABLE`;
    - `MSPLIM_S` at the base of the services' secure stack, `NSACR` (FPU to non-secure)
      and `SHCSR.SECUREFAULTENA`.
-4. **Route every interrupt to non-secure** (`NVIC_ITNS`).
+4. **Route the interrupts assigned to CM33 firmware to non-secure** (`NVIC_ITNS`).
 5. **Grant shared memory last.** OCRAM blocks for the IPC and debug windows are granted
    after the last breadcrumb, so the stage can report up to the handover.
 6. **Hand over:** `VTOR_NS`, `AIRCR.BFHFNMINS` (only now: once set, faults go through
@@ -180,10 +181,10 @@ at most four 32-bit scalars in `r0`–`r3` and returns a status in `r0`:
 
 | Entry point                                  | Arguments                                              | Does                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `__pmi_cmse_version()`                       | none                                                   | returns the service ABI version and a hash of the grant table                            |
+| `__pmi_cmse_version()`                       | none                                                   | returns the ABI version (bits 31:24) and 24 bits of the grant table's FNV-1a hash        |
 | `__pmi_cmse_clock_enable(key)`               | the instance's LPCG offset (its HAL `ClockKey`)        | if an entry has that key: the first reference opens the LPCG, then grants the TRDC block |
 | `__pmi_cmse_clock_disable(key)`              | the same                                               | the last reference revokes the TRDC block, then closes the LPCG                          |
-| `__pmi_cmse_pad_claim(pad, mux, daisy, ctl)` | pad index; mux word; daisy register and value; pad CTL | writes `SW_MUX_CTL`, `SELECT_INPUT` and `SW_PAD_CTL` if the tuple matches an entry       |
+| `__pmi_cmse_pad_claim(pad, mux, daisy, ctl)` | mux offset; mux word; daisy offset and value; CTL mask | writes `SW_PAD_CTL`, `SELECT_INPUT` and `SW_MUX_CTL` if the tuple matches an entry       |
 
 Statuses:
 
@@ -212,9 +213,19 @@ How they behave:
 - **The LPCG write follows Linux's `imx93_clk_gate_do_hardware`:** through `LPM_CUR`
   when `AUTHEN.CPULPM_EN` is set, otherwise through `DIRECT.ON`. The branch is code in
   the service, decided at runtime, as in today's `clock::ungate`.
+- **CCM is lifted around the write.** User code reads CCM through a non-secure,
+  read-only grant, and a TRDC block with `NSE` set refuses _secure_ accesses. So the
+  service returns CCM's block to its boot state (secure, GLBAC0, as revoke-first
+  leaves it), writes the LPCG through the secure alias, and restores the grant, all
+  under `PRIMASK_S`. CCM's grant is the first reset grant in the table. ANATOP,
+  whose PLLs the HAL's CCM reader also reads, gets the same read-only grant.
 - **Pads are claim-only.** No service releases or re-muxes a pad. A GPIO-function pad's
-  claim also clears its `PCNS` bit, and the GPIO port is claimed as a peripheral
-  (`clock_enable` on its gate and block).
+  claim also sets its port's `PCNS.NSE<n>` bit, so non-secure code may drive the pin,
+  and the GPIO port is claimed as a peripheral (`clock_enable` on its gate and block).
+  A GPIO pad claim requires the port's clock to be held already (a pin claims its
+  bank first), and because the granted block refuses secure accesses, the service
+  lifts the bank's `NSE` bit around the secure `PCNS` write, as it does for CCM.
+  `ICNS`, which non-secure GPIO interrupts would need, is not written yet.
 - **Requests are checked against the table, never trusted.** A clock key must name an
   entry, and a pad claim must match one exactly. The non-secure side cannot name an
   arbitrary register: it passes a key or a value tuple, and the service writes only
@@ -226,7 +237,9 @@ How they behave:
   cannot interleave with one in progress. The services do not wait on hardware, so the
   masked window is a few dozen cycles.
 - **Secure state** (reference counts, the secure stack) lives in system TCM block 0,
-  which the stage keeps secure.
+  which the stage keeps secure. The counts are in `.s3_state` at its base, which the
+  reset stage zeroes on every start, as revoke-first clears the grants. A gate the
+  previous run left open is then found open and left open on the last release.
 
 ## The Non-Secure Side
 
@@ -371,8 +384,8 @@ access-control IR  ── i.MX 93 renderer ──► grant table + layout
   │                                            │
   ▼                                            ▼
 consortium.gen.rs                          memory.x
-  consortium_pmi_cmse::stage!{..}            S_CODE region (`.interrupts`, NSC,
-  (grant table, breadcrumbs on/off)          secure stack), user code moved up
+  consortium_pmi_cmse::stage!{..}            S_CODE (`.interrupts`, NSC),
+  (grant table, breadcrumbs on/off)          S_RAM (secure stack), user code moved up
   init(): claim::install(Cmse)               │
   │                                            │
   └──────────────► cargo build (one link) ◄────┘
@@ -432,11 +445,13 @@ under the symbol the routine and services read. It selects the breadcrumb varian
 The generator writes `LPIT1_LPCG` as its number. It is named here only because the
 offset comes from the LPCG table, not from this note.
 
-**Memory layout.** `remoteproc.rs` moves the vector and flash windows up by the stage's
-size. It adds the `S_CODE` region, which holds the `.interrupts` output section, the
-NSC entry-point section and the secure stack. That is the lowering the prototype wrote
-by hand in `[remoteproc.cm33]`. User code's RAM starts after system TCM block 0, which
-the stage keeps.
+**Memory layout.** Secure-stage defaults move the vector and flash origins up by
+two code TCM blocks and preserve the flash end. `S_CODE` holds the `.interrupts`
+output section and reserves its last 32 bytes for the four CMSE veneers in
+`.nsc`. The linker pads the slot with zeros. `S_RAM` keeps
+system TCM block 0, below user code's RAM: the services' `.s_state` (NOLOAD) at its
+base, then the secure stack, whose limit `__s_stack_base` is the state's end. The
+script asserts that at least 512 bytes of stack remain.
 
 **`csti` post-processing.** The rename rule is already in place: when the firmware links
 the boot-vector section itself, `.vector_table` keeps its name

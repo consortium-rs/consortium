@@ -15,7 +15,8 @@
 use std::fmt::Write as _;
 
 use crate::analysis::memory_layout::{
-    LinkerMemory, LinkerMemoryError, LinkerRegionAttributes, RemoteprocMemoryLayout,
+    IMX93_NSC_BYTES, LinkerMemory, LinkerMemoryError, LinkerRegionAttributes,
+    RemoteprocMemoryLayout,
 };
 
 pub fn render(layout: &RemoteprocMemoryLayout) -> Result<String, LinkerMemoryError> {
@@ -43,11 +44,43 @@ impl LinkerMemory {
         if let Some(stext) = self.stext() {
             writeln!(out, "\n_stext = {stext:#010x};").expect("String write");
         }
+        if self.secure_stage {
+            out.push_str("\n__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);\n");
+        }
         for region in self.regions() {
             for section in &region.sections {
                 out.push_str("\nSECTIONS\n{\n");
-                writeln!(out, "  {} :", section.output).expect("String write");
+                let nsc = self.secure_stage
+                    && region.name.as_str() == "S_CODE"
+                    && section.output == ".nsc";
+                if self.secure_stage
+                    && region.name.as_str() == "S_RAM"
+                    && section.output == ".s_state"
+                {
+                    // Zeroed by the reset stage; the secure stack takes the rest.
+                    out.push_str("  .s_state (NOLOAD) : ALIGN(8)\n  {\n    __s_state_start = .;\n");
+                    for input in &section.inputs {
+                        writeln!(out, "    KEEP(*({input}))").expect("String write");
+                    }
+                    out.push_str("    . = ALIGN(8);\n    __s_state_end = .;\n  } > S_RAM\n");
+                    writeln!(out, "}} INSERT AFTER {};", section.insert_after)
+                        .expect("String write");
+                    out.push_str("__s_stack_base = __s_state_end;\nASSERT(__s_stack_top - __s_stack_base >= 0x200, \"secure stage state leaves too little secure stack\");\n");
+                    continue;
+                }
+                if nsc {
+                    writeln!(
+                        out,
+                        "  .nsc ORIGIN(S_CODE) + LENGTH(S_CODE) - {IMX93_NSC_BYTES:#x} : ALIGN(32)"
+                    )
+                    .expect("String write");
+                } else {
+                    writeln!(out, "  {} :", section.output).expect("String write");
+                }
                 out.push_str("  {\n");
+                if nsc {
+                    out.push_str("    FILL(0x00000000)\n    __nsc_start = .;\n");
+                }
                 for input in &section.inputs {
                     if section.keep {
                         writeln!(out, "    KEEP(*({input}))").expect("String write");
@@ -55,8 +88,18 @@ impl LinkerMemory {
                         writeln!(out, "    *({input})").expect("String write");
                     }
                 }
+                if nsc {
+                    writeln!(out, "    . = __nsc_start + {IMX93_NSC_BYTES:#x};")
+                        .expect("String write");
+                }
                 writeln!(out, "  }} > {}", region.name.as_str()).expect("String write");
                 writeln!(out, "}} INSERT AFTER {};", section.insert_after).expect("String write");
+                if nsc {
+                    writeln!(
+                        out,
+                        "ASSERT(ADDR(.interrupts) + SIZEOF(.interrupts) <= ADDR(.nsc), \"secure stage overlaps NSC veneers\");"
+                    ).expect("String write");
+                }
             }
         }
         out

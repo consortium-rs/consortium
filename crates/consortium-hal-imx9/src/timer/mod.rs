@@ -84,12 +84,9 @@ pub struct HwConfig {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> TPM;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -116,9 +113,9 @@ macro_rules! impl_tpm {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, timer, $instance, $lines);
 
-        impl crate::timer::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::timer::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::tpm::TPM {
                 // SAFETY: `$base` is this instance's TPM base as extracted from
@@ -167,6 +164,7 @@ pub enum Polarity {
 ///
 /// Dropping this handle stops the counter and leaves the channel configuration in place.
 pub struct Timer<'d, T> {
+    _claim: crate::claim::Claim,
     tpm: TPM,
     clock_hz: u32,
     _instance: PhantomData<&'d mut T>,
@@ -177,7 +175,9 @@ impl<'d, T: Instance> Timer<'d, T> {
     ///
     /// The platform must leave the instance's clock root enabled; `clock_hz` is
     /// the frequency it runs at.
-    pub fn new(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>) -> Self
+    pub fn new(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
@@ -193,17 +193,21 @@ impl<'d, T: Instance> Timer<'d, T> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_raw(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
+    pub unsafe fn new_raw(
+        _peri: Peri<'d, T>,
+        hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
         assert!(hw.clock_hz > 0, "timer clock must be non-zero");
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
-        Self {
+        let claim = crate::claim::enable::<T>()?;
+        Ok(Self {
+            _claim: claim,
             tpm: T::regs(),
             clock_hz: hw.clock_hz,
             _instance: PhantomData,
-        }
+        })
     }
 }
 
@@ -213,6 +217,7 @@ impl<'d, T> Timer<'d, T> {
     #[cfg(test)]
     pub(crate) fn over(tpm: TPM, clock_hz: u32) -> Self {
         Self {
+            _claim: crate::claim::Claim::unclaimed(),
             tpm,
             clock_hz,
             _instance: PhantomData,
