@@ -615,3 +615,44 @@ changed. The work landed in data, platform plumbing and new chips:
     `consortium-cfg` checks `encode_pad` against the generator's pad rows for every
     combination of pad settings and the rows' const invariants. Not run on a board
     (SUP-C2.9).
+
+- **SUP-C2.6.** CCM reading and the backends in `init()`. [The
+  plan](sup-c2-imx93.md#sup-c26-reading-ccm-and-the-backends-in-init).
+
+  - `hal-imx9::clock` (`clock/imx93.rs`) reads each functional root's `CLOCK_ROOT`
+    mux and divider over the live PLL and SYS PLL PFD rates. `Clocks::snapshot()`
+    is installed by generated `init()`, and `frequency()` returns the snapshot when
+    one is installed and the live read otherwise. `just pac-test` checks the roots
+    against the chip clock topology and, with `CONSORTIUM_TEST_KERNEL`, the register
+    constants against Linux's `clk-composite-93.c` and `clk-fracn-gppll.c`.
+  - LPIT1's time driver takes its rate from CCM on i.MX 93; `LPIT1_RATE` remains the
+    i.MX 95/952 value. A manifest no longer has to state the functional rate of an
+    i.MX 93 controller driver whose root the reader knows.
+  - Every i.MX 9 constructor claims its gate with `claim::enable::<T>()` (MU
+    doorbells included) and keeps the `Claim` until its last handle drops; MU and
+    LPIT1 hold theirs for good. `clock::ungate` is gone. With no backend installed,
+    an i.MX 93 claim is `ClaimError::NoBackend`, and i.MX pads are
+    `PadError::NoApplier`.
+  - `hal-imx9::claim::Registers` is the built-in register backend (`ungate` and the
+    secure IOMUXC applier), for the all-secure opt-out
+    (`[remoteproc.cm33] secure_stage = false`) only.
+  - Generated CM33 `init()` links `__consortium_secure_stage!()`, checks
+    `__pmi_cmse_version()` against the hash the generator computes
+    (`Plan::expected_version`, the same `consortium_pmi_cmse` function the macro runs),
+    installs `Cmse` before pins, the doorbell and the time driver, claims pins, then
+    installs the snapshot and starts the time driver. User code gets the handle as
+    `Peripherals::PLATFORM`; its `ClockProvider::rate` reads the live CCM rate. So
+    `consortium-cfg` now depends on `consortium-pmi-cmse`.
+  - The reset stage also grants ANATOP read-only (the audio and video PLLs the reader
+    needs), with CCM's policy, in the same MBC.
+  - GPIO pads changed order from SUP-C2.5: a GPIO pad claim now requires its bank's
+    clock to be held (pins claim their bank first, SUP-C1.5a) and lifts the bank's
+    TRDC `NSE` bit around the secure `PCNS` write, as the clock services do for CCM.
+    Pad rows carry the bank's TRDC word and mask (`gpio_trdc`).
+  - Melt-pot i.MX 93 links the generated stage. `i2c_check` lost its `CLOCK_ROOT`
+    write and hand-written gate, and `Consortium.dma.toml` declares its two eDMA
+    channels so their grants and bindings are generated. The prototype
+    (`secure.s`, `secure.rs`) is no longer compiled; SUP-C2.9 deletes it.
+  - Evidence: HAL host tests on every chip feature, `pac-test`, the PMI and cfg
+    suites, and `csti check` of both melt-pot i.MX 93 manifests. Not run on a board
+    (SUP-C2.9).

@@ -118,14 +118,11 @@ pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> LPTMR;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -152,9 +149,9 @@ macro_rules! impl_lptmr {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, lptmr, $instance, $lines);
 
-        impl crate::lptmr::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::lptmr::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::lptmr::LPTMR {
                 // SAFETY: `$base` is this instance's LPTMR base as extracted
@@ -214,6 +211,7 @@ fn program(regs: LPTMR, config: Config) {
 
 /// Exclusive LPTMR driver over instance `T`.
 pub struct Lptmr<'d, T, M> {
+    _claim: crate::claim::Claim,
     regs: LPTMR,
     state: &'static State,
     line: Option<Line>,
@@ -225,7 +223,7 @@ impl<'d, T: Instance> Lptmr<'d, T, Blocking> {
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
@@ -241,7 +239,11 @@ impl<'d, T: Instance> Lptmr<'d, T, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, _hw: HwConfig, config: Config) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, T>,
+        _hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri, config, None)
     }
 }
@@ -280,7 +282,7 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Lptmr<'d, T, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
@@ -301,27 +303,38 @@ impl<'d, T: Instance + InterruptSignal<signal::irq>> Lptmr<'d, T, Async> {
         _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
-    ) -> Self {
-        let timer = Self::new_inner(peri, config, Some(T::LINE));
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let timer = Self::new_inner(peri, config, Some(T::LINE))?;
         // SAFETY: the binding proves the vector calls this timer's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
-        timer
+        Ok(timer)
     }
 }
 
 impl<'d, T: Instance, M> Lptmr<'d, T, M> {
-    fn new_inner(_peri: Peri<'d, T>, config: Config, line: Option<Line>) -> Self {
-        crate::clock::ungate(T::LPCG);
-        Self::over(T::regs(), T::state(), config, line)
+    fn new_inner(
+        _peri: Peri<'d, T>,
+        config: Config,
+        line: Option<Line>,
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let claim = crate::claim::enable::<T>()?;
+        Ok(Self::over(T::regs(), T::state(), config, line, claim))
     }
 }
 
 impl<'d, T, M> Lptmr<'d, T, M> {
     /// Build a driver over a register block: the singleton's in [`Lptmr::new`],
     /// or a plain array standing in for the LPTMR in tests.
-    fn over(regs: LPTMR, state: &'static State, config: Config, line: Option<Line>) -> Self {
+    fn over(
+        regs: LPTMR,
+        state: &'static State,
+        config: Config,
+        line: Option<Line>,
+        claim: crate::claim::Claim,
+    ) -> Self {
         program(regs, config);
         Self {
+            _claim: claim,
             regs,
             state,
             line,
@@ -675,6 +688,7 @@ mod tests {
                 free_running: true,
             },
             None,
+            crate::claim::Claim::unclaimed(),
         );
         assert_eq!(registers[1] & 0x7f, 2 | (3 << 3));
         timer.configure_pulse_counter(PulseInput::Input2, PulsePolarity::Falling);
@@ -690,8 +704,13 @@ mod tests {
         let mut registers = [0u32; 4];
         // SAFETY: the fake register block remains available for the timer.
         let regs = unsafe { LPTMR::from_ptr(registers.as_mut_ptr().cast()) };
-        let mut timer =
-            Lptmr::<crate::peripherals::LPTMR1, Async>::over(regs, &STATE, Config::default(), None);
+        let mut timer = Lptmr::<crate::peripherals::LPTMR1, Async>::over(
+            regs,
+            &STATE,
+            Config::default(),
+            None,
+            crate::claim::Claim::unclaimed(),
+        );
         regs.CSR().write(|w| w.set_TCF(true));
         STATE.on_interrupt(regs);
         assert!(!STATE.pending.load(Ordering::Acquire));
@@ -719,6 +738,7 @@ mod tests {
             &STATE,
             Config::default(),
             None,
+            crate::claim::Claim::unclaimed(),
         );
         timer.set_compare(1234);
         timer.start();

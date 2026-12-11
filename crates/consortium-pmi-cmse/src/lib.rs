@@ -97,7 +97,7 @@ macro_rules! stage {
         ],
         clocks: [$({ lpcg: $lpcg:expr, grant: $clock_grant:expr }),* $(,)?],
         pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr
-                  $(, ctl_offset: $ctl_offset:expr, ctl_mask: $ctl_mask:expr, gpio: $gpio:expr)?
+                  $(, ctl_offset: $ctl_offset:expr, ctl_mask: $ctl_mask:expr, gpio: $gpio:expr $(, gpio_trdc: $gpio_trdc:expr)? )?
                 }),* $(,)?]
         $(,)?
     ) => {
@@ -115,7 +115,7 @@ macro_rules! stage {
             const OCRAM: &[Op] = &[$($ocram),*];
             const CLOCKS: &[Clock] = &[$(Clock { lpcg: $lpcg, grant: $clock_grant }),*];
             const PADS: &[Pad] = &[$(
-                $crate::stage!(@pad $pad, $mux, $daisy, $ctl $(, $ctl_offset, $ctl_mask, $gpio)?)
+                $crate::stage!(@pad $pad, $mux, $daisy, $ctl $(, $ctl_offset, $ctl_mask, $gpio $(, $gpio_trdc)? )?)
             ),*];
 
             #[unsafe(no_mangle)]
@@ -176,9 +176,13 @@ macro_rules! stage {
         $crate::stage!(@pad $pad, $mux, $daisy, $ctl, 0, 0, [0; 3])
     };
     (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr, $offset:expr, $mask:expr, $gpio:expr) => {
+        $crate::stage!(@pad $pad, $mux, $daisy, $ctl, $offset, $mask, $gpio, [0; 2])
+    };
+    (@pad $pad:expr, $mux:expr, $daisy:expr, $ctl:expr, $offset:expr, $mask:expr,
+        $gpio:expr, $gpio_trdc:expr) => {
         $crate::__stage::Pad {
             pad: $pad, mux: $mux, daisy: $daisy, ctl: $ctl,
-            ctl_offset: $offset, ctl_mask: $mask, gpio: $gpio,
+            ctl_offset: $offset, ctl_mask: $mask, gpio: $gpio, gpio_trdc: $gpio_trdc,
         }
     };
     (@breadcrumbs) => { 0 };

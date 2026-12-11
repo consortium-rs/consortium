@@ -14,8 +14,8 @@ firmware non-secure on an FRDM-i.MX93
   and this crate provides its i.MX 93 backend instead of a `Claims` handle of its own.
 
 This is roadmap SUP-C2, built in [SUP-C2](../hal/sup-c2-imx93.md). The reset stage,
-the grant table and the services exist (SUP-C2.1–C2.5); generated `init()` does not
-install `Cmse` yet (SUP-C2.6), and nothing has run on a board (SUP-C2.9).
+the grant table, the services and generated `init()`'s use of them exist
+(SUP-C2.1–C2.6); nothing has run on a board yet (SUP-C2.9).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
@@ -217,13 +217,15 @@ How they behave:
   read-only grant, and a TRDC block with `NSE` set refuses _secure_ accesses. So the
   service returns CCM's block to its boot state (secure, GLBAC0, as revoke-first
   leaves it), writes the LPCG through the secure alias, and restores the grant, all
-  under `PRIMASK_S`. CCM's grant is the first reset grant in the table.
+  under `PRIMASK_S`. CCM's grant is the first reset grant in the table. ANATOP,
+  whose PLLs the HAL's CCM reader also reads, gets the same read-only grant.
 - **Pads are claim-only.** No service releases or re-muxes a pad. A GPIO-function pad's
   claim also sets its port's `PCNS.NSE<n>` bit, so non-secure code may drive the pin,
   and the GPIO port is claimed as a peripheral (`clock_enable` on its gate and block).
-  `PCNS` is written through the secure alias, which the port's block refuses once it
-  is granted, so a GPIO pad must be claimed before its port (generated `init()` claims
-  pads first). `ICNS`, which non-secure GPIO interrupts would need, is not written yet.
+  A GPIO pad claim requires the port's clock to be held already (a pin claims its
+  bank first), and because the granted block refuses secure accesses, the service
+  lifts the bank's `NSE` bit around the secure `PCNS` write, as it does for CCM.
+  `ICNS`, which non-secure GPIO interrupts would need, is not written yet.
 - **Requests are checked against the table, never trusted.** A clock key must name an
   entry, and a pad claim must match one exactly. The non-secure side cannot name an
   arbitrary register: it passes a key or a value tuple, and the service writes only

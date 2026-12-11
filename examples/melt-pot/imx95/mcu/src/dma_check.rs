@@ -104,7 +104,8 @@ pub async fn run(_uart: Assigned<'static, LPUART3>) {
         )
     };
     // SAFETY: The MCU owns the reserved DMA channel for this check.
-    let mut tx_dma = unsafe { AnyDmaChannel::new_raw(tx_dma, dma::HwConfig, DmaIrqs) };
+    let mut tx_dma = unsafe { AnyDmaChannel::new_raw(tx_dma, dma::HwConfig, DmaIrqs) }
+        .expect("DMA claim refused");
     let data = uart.DATA().as_ptr().cast::<u8>();
 
     // SAFETY: the low byte of DATA is the transmit sink for request 17.

@@ -168,10 +168,19 @@ __s_services:
     orr     lr, r9, r12, lsl #16
     cmp     lr, r3
     beq     3f
-2:  adds    r4, r4, #36
+2:  adds    r4, r4, #44
     subs    r5, r5, #1
     b       1b
-3:  ldr     r5, =IOMUXC_S
+3:  ldr     r0, [r4, #24]           @ GPIO pads require a held bank clock
+    cbz     r0, 7f
+    ldr     r0, [r4, #36]           @ TRDC word and NSE mask
+    cmp     r0, #0
+    beq     .Lnot_granted
+    ldr     r1, [r4, #40]
+    ldr     r0, [r0]
+    tst     r0, r1
+    beq     .Lnot_granted
+7:  ldr     r5, =IOMUXC_S
     cmp     r12, #0
     beq     4f
     ldr     lr, [r5, r10]
@@ -187,12 +196,20 @@ __s_services:
     ldr     r6, [r4, #24]           @ RGPIO PCNS operation, if any
     cmp     r6, #0
     beq     6f
+    ldr     r9, [r4, #36]
+    ldr     r10, [r4, #40]
+    ldr     r12, [r9]
+    bic     lr, r12, r10
+    str     lr, [r9]                @ NSE blocks secure access to PCNS
+    dsb     sy
     ldr     r7, [r4, #28]
     ldr     r8, [r4, #32]
     ldr     lr, [r6]
     bic     lr, lr, r7
     orr     lr, lr, r8
     str     lr, [r6]
+    dsb     sy
+    str     r12, [r9]               @ restore the held bank's non-secure grant
 6:  dsb     sy
     movs    r0, #0
     pop     {{pc}}
@@ -552,6 +569,10 @@ mod tests {
             }) else {
                 return status::NOT_GRANTED;
             };
+            let [trdc, nse] = entry.gpio_trdc;
+            if entry.gpio[0] != 0 && (trdc == 0 || self.read(trdc) & nse == 0) {
+                return status::NOT_GRANTED;
+            }
             if entry.ctl_mask != 0 {
                 let word = self.read(IOMUXC_S + entry.ctl_offset);
                 self.write(
@@ -565,8 +586,11 @@ mod tests {
             self.write(IOMUXC_S + entry.pad, entry.mux);
             let [addr, clear, set] = entry.gpio;
             if addr != 0 {
+                let grant = self.read(trdc);
+                self.write(trdc, grant & !nse);
                 let word = self.read(addr);
                 self.write(addr, word & !clear | set);
+                self.write(trdc, grant);
             }
             status::OK
         }
@@ -613,6 +637,7 @@ mod tests {
             ctl_offset: 0x248,
             ctl_mask: 0x0e7e,
             gpio: [0; 3],
+            gpio_trdc: [0; 2],
         },
         Pad {
             pad: 0x10,
@@ -622,6 +647,7 @@ mod tests {
             ctl_offset: 0x1c0,
             ctl_mask: 0,
             gpio: [0x5381_0010, 1, 1],
+            gpio_trdc: [0x5247_0580, 8],
         },
     ];
 
@@ -639,7 +665,7 @@ mod tests {
         assert_eq!(ROWS.entries.map(|row| row.counters), [0, 8, 16, 24, 24]);
         assert_eq!(core::mem::size_of::<Gate>(), 8);
         assert_eq!(core::mem::size_of::<Row>(), 12);
-        assert_eq!(core::mem::size_of::<Pad>(), 36);
+        assert_eq!(core::mem::size_of::<Pad>(), 44);
         assert_eq!(core::mem::offset_of!(Pad, gpio), 24);
     }
 
@@ -751,12 +777,17 @@ mod tests {
             ]
         );
         model.log.clear();
+        assert_eq!(model.pad_claim(0x10, 0x10, 0, 0), status::NOT_GRANTED);
+        assert!(model.log.is_empty());
+        model.regs.insert(0x5247_0580, 0x88);
         assert_eq!(model.pad_claim(0x10, 0x10, 0, 0), status::OK);
         assert_eq!(
             model.log,
             [
                 Access::Write(IOMUXC_S + 0x10, 0x10),
-                Access::Write(0x5381_0010, 1)
+                Access::Write(0x5247_0580, 0x80),
+                Access::Write(0x5381_0010, 1),
+                Access::Write(0x5247_0580, 0x88),
             ]
         );
     }

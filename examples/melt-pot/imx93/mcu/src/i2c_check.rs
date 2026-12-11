@@ -32,13 +32,8 @@
 //!    moves it to a different poll budget, and its probe also resolves; dropping it masks the
 //!    line.
 //!
-//! A timeout logs `MSR`, which separates a stalled bus (`BBF`) from a missing
-//! interrupt. The secure stage grants the non-secure CM33 LPI2C2 in TRDC
-//! (`secure.rs`, under `cfg(dma_check)`), and the check sets LPI2C2's CCM root
-//! to the 24 MHz oscillator first, because Linux switches off the roots no
-//! kernel driver claims. A BusFault between `probe` and its `ok` line, or a
-//! stalled bus, is the board configuration, not the bindings, and moves the
-//! check to SUP-C.
+//! A timeout logs `MSR` to distinguish a stalled bus from a missing interrupt.
+//! The manifest grants LPI2C2 to the CM33. The board owns its clock root.
 
 use consortium_hal_imx9::Assigned;
 use consortium_hal_imx9::i2c::{self, I2c};
@@ -55,25 +50,8 @@ const DEADLINE: Duration = Duration::from_millis(50);
 /// LPI2C2's `MSR`, read raw when a probe times out.
 const MSR: usize = 0x4435_0014;
 
-/// LPI2C2's clock root control register (`clk-imx93.c`: `lpi2c2_root` at
-/// CCM + 0x1100). Zero selects the 24 MHz oscillator, divides by one, and
-/// clears `OFF` (bit 24).
-const LPI2C2_ROOT: usize = 0x4445_0000 + 0x1100;
-
 /// Run after the DMA check, before the IPC bring-up.
 pub async fn run(mut peri: Assigned<'static, LPI2C2>) {
-    // SAFETY: LPI2C2's own clock root; Linux leaves LPI2C2 unused, and the
-    // secure stage grants the CM33 the CCM.
-    let root = unsafe {
-        let before = core::ptr::read_volatile(LPI2C2_ROOT as *const u32);
-        core::ptr::write_volatile(LPI2C2_ROOT as *mut u32, 0);
-        (before, core::ptr::read_volatile(LPI2C2_ROOT as *const u32))
-    };
-    defmt::info!(
-        "HWCHK-I2C probe LPI2C2 root={=u32:#010x}->{=u32:#010x}",
-        root.0,
-        root.1
-    );
     let before = Line::is_enabled();
 
     let config = i2c::Config::default();

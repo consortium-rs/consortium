@@ -575,9 +575,12 @@ impl DoorbellMeta {
                 } else {
                     (None, quote::quote! { #singleton })
                 };
+                let claim = (self.r#type == HardwareDoorbellPeripheralType::Mu).then(|| {
+                    quote::quote! { .expect("MU clock claim refused") }
+                });
                 quote::quote! {
                     #safety
-                    let #doorbell_ident: #doorbell = #hal::bell::#constructor(#singleton);
+                    let #doorbell_ident: #doorbell = #hal::bell::#constructor(#singleton)#claim;
                 }
             }
         };

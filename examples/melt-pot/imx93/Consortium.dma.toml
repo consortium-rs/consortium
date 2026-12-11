@@ -7,9 +7,8 @@
 # usual IPC bring-up continues. Build with
 # `csti build --manifest Consortium.dma.toml --dist dist-dma`.
 #
-# TPM1 runs PWM; eDMA3 channels 23/24 (no chip-map entry, so the check
-# steals them) carry the typed transfer and the control. `mcu/src/secure.rs` grants
-# the non-secure CM33 eDMA3 and TPM1 in TRDC for this build.
+# TPM1 runs PWM. The generated CM33 grant table includes eDMA3 channels 23/24
+# for the typed transfer and its control.
 
 # melt-pot on i.MX93: CA55 Linux application + CM33 real-time firmware.
 #
@@ -87,3 +86,9 @@ rate = 24_000_000
 [clock.tpm1]
 expect = 133_333_333
 check  = false
+
+[peripheral.dma3_ch23]
+owner = "cm33"
+
+[peripheral.dma3_ch24]
+owner = "cm33"

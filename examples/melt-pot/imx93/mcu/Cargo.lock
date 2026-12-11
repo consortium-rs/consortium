@@ -190,6 +190,7 @@ dependencies = [
 name = "consortium-hal"
 version = "0.7.0"
 dependencies = [
+ "consortium-core",
  "cortex-m",
  "critical-section",
  "embassy-hal-internal 0.5.0",
@@ -234,6 +235,8 @@ dependencies = [
  "embassy-embedded-hal",
  "embassy-hal-internal 0.5.0",
  "embassy-sync",
+ "embassy-time-driver",
+ "embassy-time-queue-utils",
  "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -352,6 +355,13 @@ name = "consortium-pac-stm32mp2"
 version = "0.7.0"
 dependencies = [
  "cortex-m",
+]
+
+[[package]]
+name = "consortium-pmi-cmse"
+version = "0.7.0"
+dependencies = [
+ "consortium-hal",
 ]
 
 [[package]]
@@ -895,6 +905,7 @@ dependencies = [
  "consortium-hal-imx9",
  "consortium-ipc",
  "consortium-ipc-transport-memory",
+ "consortium-pmi-cmse",
  "consortium-runtime-mcu",
  "cortex-m",
  "cortex-m-rt",

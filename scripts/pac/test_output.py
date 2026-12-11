@@ -927,6 +927,53 @@ def test_pin_impls():
     return passed, failed
 
 
+def check_imx93_root_reader(linux):
+    hal = REPO / "crates" / "consortium-hal-imx9" / "src"
+    chip = json.loads((OUTPUT_DIR / "chip" / "mimx93_cm33.json").read_text())
+    expected = {
+        entry["name"]: (root["index"], root["sources"])
+        for entry in chip["peripherals"]
+        if (root := entry.get("clock_root"))
+        and root["index"] is not None
+        and len(root["sources"]) == 4
+    }
+    source = (hal / "peripherals" / "imx93.rs").read_text()
+    emitted = {
+        name: (int(index), re.findall(r'"([^"]+)"', parents))
+        for name, index, parents in re.findall(
+            r'Root\s*\{\s*instance:\s*"([^"]+)",\s*index:\s*(\d+),\s*parents:\s*\[([^\]]+)\]',
+            source,
+        )
+    }
+    if emitted != expected:
+        print("mimx93: HAL functional roots differ from the chip clock topology")
+        return False
+    if linux:
+        driver = Path(linux) / "drivers" / "clk" / "imx"
+        sources = {
+            "clk-composite-93.c": {
+                "CCM_STAT_OFFSET": "STAT_OFFSET",
+                **{name: name for name in (
+                    "CCM_DIV_WIDTH", "CCM_MUX_SHIFT", "CCM_MUX_MASK",
+                    "CCM_OFF_SHIFT", "CCM_BUSY_SHIFT",
+                )},
+            },
+            "clk-fracn-gppll.c": {
+                name: name for name in ("PLL_NUMERATOR", "PLL_DENOMINATOR", "PLL_DIV")
+            },
+        }
+        reader = (hal / "clock" / "imx93.rs").read_text()
+        for name, constants in sources.items():
+            reference = (driver / name).read_text()
+            for rust_name, linux_name in constants.items():
+                rust = re.search(rf"const {rust_name}: u32 = (\w+);", reader)
+                kernel = re.search(rf"^#define\s+{linux_name}\s+(\w+)", reference, re.M)
+                if not rust or not kernel or int(rust[1], 0) != int(kernel[1], 0):
+                    print(f"mimx93: {rust_name} disagrees with Linux {name}")
+                    return False
+    return True
+
+
 def test_clock_topology():
     catalog = json.loads(CATALOG.read_text())
     linux = os.environ.get("CONSORTIUM_TEST_KERNEL")
@@ -937,7 +984,9 @@ def test_clock_topology():
                 "Clock topology differs from Linux/MCUX; regenerate with clock_topology.py"
             )
             return 0, 1
-    passed = failed = 0
+    if not check_imx93_root_reader(linux):
+        return 0, 1
+    passed, failed = 1, 0
     for path in sorted((OUTPUT_DIR / "chip").glob("*.json")):
         chip = json.loads(path.read_text())
         nodes = chip.get("clock_nodes", [])

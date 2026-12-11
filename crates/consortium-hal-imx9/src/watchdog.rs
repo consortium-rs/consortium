@@ -73,11 +73,8 @@ pub enum Error {
     SyncTimeout,
 }
 
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     fn regs() -> WDOG;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -99,9 +96,9 @@ macro_rules! impl_watchdog {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, watchdog, $instance, $lines);
 
-        impl crate::watchdog::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::watchdog::SealedInstance for crate::peripherals::$instance {
             fn regs() -> crate::pac::peripherals::wdog::WDOG {
                 // SAFETY: The generator supplies this WDOG's base; its singleton
                 // is consumed by the driver for exclusive ownership.
@@ -122,6 +119,7 @@ pub(crate) use impl_watchdog;
 
 /// Exclusive watchdog handle. Drop never disables or refreshes the hardware.
 pub struct Watchdog<'d> {
+    _claim: crate::claim::Claim,
     hw: HwConfig,
     regs: WDOG,
     _lifetime: PhantomData<&'d mut ()>,
@@ -131,7 +129,7 @@ impl<'d> Watchdog<'d> {
     /// Claim a watchdog without changing its current configuration.
     pub fn new<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -144,16 +142,20 @@ impl<'d> Watchdog<'d> {
     ///
     /// The platform must grant access and apply the pins and clocks described by
     /// this instance's configuration.
-    pub unsafe fn new_raw<T: Instance>(_peri: Peri<'d, T>, hw: HwConfig) -> Self {
+    pub unsafe fn new_raw<T: Instance>(
+        _peri: Peri<'d, T>,
+        hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // The singleton borrow keeps register access exclusive for the handle's lifetime.
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
-        Self {
+        let claim = crate::claim::enable::<T>()?;
+        Ok(Self {
+            _claim: claim,
             regs: T::regs(),
             hw,
             _lifetime: PhantomData,
-        }
+        })
     }
 
     /// Start or reconfigure the watchdog, keeping future updates enabled.
@@ -275,6 +277,7 @@ mod tests {
         // SAFETY: The aligned backing array covers WDOG and outlives the handle.
         let regs = unsafe { WDOG::from_ptr(words.as_mut_ptr().cast()) };
         let mut watchdog = Watchdog {
+            _claim: crate::claim::Claim::unclaimed(),
             hw: HwConfig {
                 timeout_ticks: u16::MAX,
             },

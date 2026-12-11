@@ -62,6 +62,7 @@ struct Pad {
     ctl_offset: u32,
     ctl_mask: u32,
     gpio: Op,
+    gpio_trdc: [u32; 2],
 }
 
 pub(crate) fn plan(
@@ -95,6 +96,21 @@ pub(crate) fn plan(
         0x44,
     ];
     let ccm_grant = ccm.op(*block, Some(ro_policy));
+
+    // ANATOP contains the programmable audio and video PLLs in one block.
+    // Give the CCM reader the same read-only policy there.
+    let audio_pll = peripheral(map, "AUDIOPLL")?;
+    let analog = blocks(database, (audio_pll.base, 1));
+    let [(bank, index)] = analog.as_slice() else {
+        return Err(err("ANATOP", "expected one TRDC block"));
+    };
+    if bank.mbc_base() != ccm.mbc_base() {
+        return Err(err(
+            "ANATOP",
+            "expected the CCM read-only policy in the same MBC",
+        ));
+    }
+    let analog_grant = bank.op(*index, Some(ro_policy));
 
     let mut tcm = Ops::new();
     let mut ocram = Ops::new();
@@ -215,13 +231,21 @@ pub(crate) fn plan(
                 // RGPIO PCNS.NSE<n> lets non-secure code drive pin n. Only the
                 // secure alias can write it, and only before the port's block is
                 // granted to non-secure code (claims run in that order).
+                let blocks = blocks(database, (entry.base, 1));
+                let [(bank, block)] = blocks.as_slice() else {
+                    return Err(err_for(resource, "GPIO bank must map to one TRDC block"));
+                };
+                let [word, mask, _] = bank.op(*block, None);
                 gpio_pads.insert(
                     *pad,
-                    [
-                        entry.base + SECURE_ALIAS_OFFSET + 0x10,
-                        1 << line,
-                        1 << line,
-                    ],
+                    (
+                        [
+                            entry.base + SECURE_ALIAS_OFFSET + 0x10,
+                            1 << line,
+                            1 << line,
+                        ],
+                        [word, mask],
+                    ),
                 );
             }
             (ResourceKey::Pad(_), ResourceInfo::Pad { .. }) => pad_ids.push(ResourceId(index)),
@@ -262,7 +286,10 @@ pub(crate) fn plan(
         Plan {
             breadcrumbs,
             policy,
-            grants: std::iter::once(ccm_grant).chain(ops(tcm)).collect(),
+            grants: [ccm_grant, analog_grant]
+                .into_iter()
+                .chain(ops(tcm))
+                .collect(),
             sau,
             core: core_ops,
             ocram: ops(ocram).collect(),
@@ -455,7 +482,12 @@ fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Ve
 }
 
 impl Pad {
-    fn new(ir: &SystemIr, id: ResourceId, gpio: Option<Op>, sion: bool) -> Result<Self, CfgError> {
+    fn new(
+        ir: &SystemIr,
+        id: ResourceId,
+        gpio: Option<(Op, [u32; 2])>,
+        sion: bool,
+    ) -> Result<Self, CfgError> {
         let resource = &ir[id];
         let ResourceInfo::Pad {
             mux:
@@ -485,6 +517,7 @@ impl Pad {
             None => 0,
         };
         let (ctl_mask, ctl) = pad_control(electrical);
+        let (gpio, gpio_trdc) = gpio.unwrap_or(([0; 3], [0; 2]));
         Ok(Self {
             mux_offset: offset(mux_register)?,
             mux: u32::from(mux_mode) | (u32::from(sion) << 4),
@@ -492,7 +525,8 @@ impl Pad {
             ctl,
             ctl_offset: offset(config_register)?,
             ctl_mask,
-            gpio: gpio.unwrap_or([0; 3]),
+            gpio,
+            gpio_trdc,
         })
     }
 }
@@ -536,6 +570,39 @@ fn pad_control(config: PadConfig) -> (u32, u32) {
 }
 
 impl Plan {
+    pub(crate) fn expected_version(&self) -> u32 {
+        use consortium_pmi_cmse::__stage::{Clock, Pad, version};
+        let clocks: Vec<_> = self
+            .clocks
+            .iter()
+            .map(|&(lpcg, grant)| Clock { lpcg, grant })
+            .collect();
+        let pads: Vec<_> = self
+            .pads
+            .iter()
+            .map(|pad| Pad {
+                pad: pad.mux_offset,
+                mux: pad.mux,
+                daisy: pad.daisy,
+                ctl: pad.ctl,
+                ctl_offset: pad.ctl_offset,
+                ctl_mask: pad.ctl_mask,
+                gpio: pad.gpio,
+                gpio_trdc: pad.gpio_trdc,
+            })
+            .collect();
+        version(
+            self.breadcrumbs.unwrap_or(0),
+            &[self.policy],
+            &self.grants,
+            &self.sau,
+            &self.core,
+            &self.ocram,
+            &clocks,
+            &pads,
+        )
+    }
+
     pub(crate) fn render(&self) -> TokenStream {
         let breadcrumbs = self.breadcrumbs.map(|base| {
             let base = hex(base);
@@ -562,11 +629,10 @@ impl Plan {
             ]
             .map(hex);
             let gpio = op_tokens(pad.gpio);
+            let [word, mask] = pad.gpio_trdc.map(hex);
             quote! { { pad: #key, mux: #mux, daisy: #daisy, ctl: #ctl,
-            ctl_offset: #ctl_offset, ctl_mask: #ctl_mask, gpio: #gpio } }
+            ctl_offset: #ctl_offset, ctl_mask: #ctl_mask, gpio: #gpio, gpio_trdc: [#word, #mask] } }
         });
-        // Consumers opt into linking this stage until their claim backends
-        // can use the read-only CCM policy and secure IOMUXC services.
         quote! {
             #[allow(unused_macros)]
             macro_rules! __consortium_secure_stage {
@@ -652,7 +718,7 @@ bias = "pull-down"
         assert_eq!(stage.breadcrumbs, Some(0x2048_4000));
         assert_eq!(stage.policy, [0x5428_0024, u32::MAX, 0x44]);
         assert_eq!(stage.grants[0], [0x5428_0460, 0x00f0_0000, 0x0090_0000]);
-        assert_eq!(stage.grants[1], [0x5428_2440, 0x8888_8800, 0x8888_8800]);
+        assert_eq!(stage.grants[2], [0x5428_2440, 0x8888_8800, 0x8888_8800]);
         assert_eq!(
             stage.ocram,
             [[0x5902_6440, 0x8088, 0x8088], [0x5902_6580, 0x8088, 0x8088]]

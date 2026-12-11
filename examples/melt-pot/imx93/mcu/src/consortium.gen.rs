@@ -25,7 +25,8 @@ fn __consortium_install_channels(
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
             ::consortium_ipc::Secondary,
             1usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub);
+        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub)
+            .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
@@ -42,6 +43,40 @@ fn __consortium_install_channels(
         }
     });
 }
+#[allow(unused_macros)]
+macro_rules! __consortium_secure_stage {
+    () => {
+        ::consortium_pmi_cmse::stage! { breadcrumbs : 0x20484000, reset : [policy :
+        [[0x54280024, 0xffffffff, 0x00000044]], grants : [[0x54280460, 0x00f00000,
+        0x00900000], [0x54280464, 0x0000000f, 0x00000009], [0x54282440, 0x88888800,
+        0x88888800], [0x54282444, 0x88888888, 0x88888888], [0x54282448, 0x88888888,
+        0x88888888], [0x5428244c, 0x88888888, 0x88888888], [0x54282580, 0x88888000,
+        0x88888000], [0x54282584, 0x88888888, 0x88888888], [0x54282588, 0x88888888,
+        0x88888888], [0x5428258c, 0x08888888, 0x08888888]], sau : [[0xe000edd0,
+        0x00000003, 0x00000000], [0xe000edd8, 0xffffffff, 0x00000000], [0xe000eddc,
+        0xffffffff, 0x0ffe2000], [0xe000ede0, 0xffffffff, 0x0fffffe1], [0xe000edd8,
+        0xffffffff, 0x00000001], [0xe000eddc, 0xffffffff, 0x20001000], [0xe000ede0,
+        0xffffffff, 0x2001ffe1], [0xe000edd8, 0xffffffff, 0x00000002], [0xe000eddc,
+        0xffffffff, 0x20480000], [0xe000ede0, 0xffffffff, 0x204bffe1], [0xe000edd8,
+        0xffffffff, 0x00000003], [0xe000eddc, 0xffffffff, 0x40000000], [0xe000ede0,
+        0xffffffff, 0x4fffffe1], [0xe000edd8, 0xffffffff, 0x00000004], [0xe000eddc,
+        0xffffffff, 0x0ffe1fe0], [0xe000ede0, 0xffffffff, 0x0ffe1fe3], [0xe000edd8,
+        0xffffffff, 0x00000005], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd8,
+        0xffffffff, 0x00000006], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd8,
+        0xffffffff, 0x00000007], [0xe000ede0, 0xffffffff, 0x00000000], [0xe000edd0,
+        0x00000003, 0x00000001]], core : [[0xe000ed8c, 0x00000c00, 0x00000c00],
+        [0xe000ed24, 0x00080000, 0x00080000], [0xe000e380, 0xffffffff, 0x00408000],
+        [0xe000e384, 0xffffffff, 0x00000000], [0xe000e388, 0xffffffff, 0x00000000],
+        [0xe000e38c, 0xffffffff, 0x00000000], [0xe000e390, 0xffffffff, 0x00000000],
+        [0xe000e394, 0xffffffff, 0x00000000], [0xe000e398, 0xffffffff, 0x00000000]],
+        ocram : [[0x59026440, 0x00000088, 0x00000088], [0x59026580, 0x00000088,
+        0x00000088]],], clocks : [{ lpcg : 0x00008500, grant : [0x54280450, 0x00008000,
+        0x00008000] }, { lpcg : 0x00008a00, grant : [0x54280454, 0x80000000, 0x80000000]
+        }], pads : [], }
+    };
+}
+#[cfg(all(target_arch = "arm", target_os = "none"))]
+__consortium_secure_stage!();
 #[cfg(target_arch = "arm")]
 defmt::timestamp!(
     "{=u32}", { use ::core::sync::atomic:: { AtomicU32, Ordering }; static COUNT :
@@ -90,6 +125,22 @@ impl ::core::default::Default for Config {
 /// unconnected IPC transport into its generated endpoint state.
 #[cfg(target_arch = "arm")]
 fn init(config: Config) -> (Peripherals, Channels) {
+    static __BACKEND: ::consortium_runtime_mcu::static_cell::StaticCell<
+        ::consortium_pmi_cmse::Cmse,
+    > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
+    // SAFETY: The linked stage is the CM33 reset entry and handed over to this code in non-secure state.
+    let __platform = unsafe { ::consortium_pmi_cmse::Cmse::new() }
+        .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
+    let version = __platform.version();
+    assert_eq!(
+        (u32::from(version.abi) << 24) | version.table, 23246052u32,
+        "CMSE table version mismatch"
+    );
+    let __backend = __BACKEND.init(__platform);
+    assert!(
+        ::consortium_hal_imx9::claim::install(__backend).is_ok(),
+        "claim backend already installed"
+    );
     if config.logger {
         // SAFETY: the ring is this core's validated `[dbg]` window,
         // written only by this logger and read by the host.
@@ -148,6 +199,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_imx9::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
+    ::consortium_hal_imx9::clock::Clocks::snapshot().install();
     if config.time_driver {
         ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
         ::consortium_runtime_mcu::log::trace!(
@@ -156,7 +208,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     __consortium_install_channels(__p.MU1_MUB);
     let channels = Channels::take();
-    let peripherals = Peripherals {};
+    let peripherals = Peripherals {
+        PLATFORM: __platform,
+    };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
 }
@@ -175,10 +229,9 @@ for ConsortiumError {
         Self::Connect(e)
     }
 }
-/// Peripheral singletons this endpoint is allowed to construct.
-///
-/// This type deliberately has no `Drop` implementation so fields may
-/// be moved into drivers independently.
+/// Hardware assigned to this endpoint.
 #[cfg(target_arch = "arm")]
 #[allow(non_snake_case)]
-pub struct Peripherals {}
+pub struct Peripherals {
+    pub PLATFORM: ::consortium_pmi_cmse::Cmse,
+}

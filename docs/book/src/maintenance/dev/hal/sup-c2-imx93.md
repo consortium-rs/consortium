@@ -20,9 +20,9 @@ When this step is done:
 
 - every i.MX 93 CM33 build links `consortium-pmi-cmse`, with a grant table rendered from
   the IR, and user code runs non-secure;
-- the reset stage grants TCM, read-only CCM and the shared windows in TRDC, sets up the
-  SAU with an NSC region, and hands over. It revokes its previous grants first, so a
-  `remoteproc` stop/start needs no SoC reset;
+- the reset stage grants TCM, read-only CCM and ANATOP, and the shared windows in
+  TRDC, sets up the SAU with an NSC region, and hands over. It revokes its previous
+  grants first, so a `remoteproc` stop/start needs no SoC reset;
 - every owned peripheral's clock (LPCG gate plus TRDC block) and pads are claimed
   through the HAL's claim seam. Its installed backend, from `consortium-pmi-cmse`, calls
   the services, which check each request against the table. The HAL's `clock::ungate`
@@ -123,7 +123,7 @@ Checked against `9d5bdd9`:
 | SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
 | SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                              | 2–3 days     |
 | SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests            | 3 days       |
-| SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs                    | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
+| SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
 | SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                                         | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
 | SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                                        | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
 | SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                                      | dated log entry                                                | 2 days       |
@@ -192,17 +192,16 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
 - `MemoryLayout` moves the default vector and flash origins up by two code TCM
   blocks and preserves the flash end. `S_CODE` holds `.interrupts` and the 32-byte
   aligned NSC section. `S_RAM` reserves system TCM block 0 for the secure stack.
-  The melt-pot manifests use these defaults. Their hand-written reset routine
-  remains in use while their drivers still access CCM and IOMUXC directly.
+  The melt-pot manifests use these defaults. SUP-C2.6 links the generated reset
+  stage with the CMSE claim backend.
 
 ### SUP-C2.4: the grant table
 
 **Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
 
 `emit::platform::imx93`. Its plan maps grants onto units and can fail. Its artifact is
-the `stage!` invocation inside `consortium.gen.rs`. Firmware can link it by
-calling `__consortium_secure_stage!()`. Melt-pot will use the generated stage
-when the CMSE services and claim backend are wired into driver bring-up.
+the `stage!` invocation inside `consortium.gen.rs`, which the generated CM33 module
+links (SUP-C2.6).
 The table has three parts:
 
 1. **reset entries**, in the order of SUP-C2.1: the read-only policy and CCM, TCM, SAU
@@ -264,6 +263,8 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.6: reading CCM, and the backends in `init()`
 
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
+
 - `hal-imx9::clock` gains a `Clocks` reader for i.MX 93: `CLOCK_ROOT` mux and divider
   over the PLL and PFD outputs. User code can read CCM through the read-only grant. The
   formulas and offsets are checked against Linux's `clk-imx93.c` by `just pac-test`, as
@@ -281,7 +282,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
   2. `claim::install(Cmse)` before the first driver, the doorbell and the time driver;
   3. one `assign_pins!` per owned driver, as SUP-C1.5b emits it, through the installed
      backend;
-  4. the snapshot, the check and the time driver;
+  4. install the clock snapshot and start the time driver;
   5. `Cmse` handed to user code as `Peripherals::PLATFORM`, for its `ClockProvider`.
 
   `init()` emits no per-peripheral enables: the doorbell, the time driver and user

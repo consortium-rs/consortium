@@ -153,6 +153,7 @@ pub struct DmaState {
     layout: AtomicU8,
     mode: AtomicU8,
     half_irqs: AtomicUsize,
+    completion_irqs: AtomicU32,
     error_status: AtomicU32,
     waker: AtomicWaker,
 }
@@ -166,6 +167,7 @@ impl DmaState {
             layout: AtomicU8::new(LAYOUT_DMA3),
             mode: AtomicU8::new(MODE_IDLE),
             half_irqs: AtomicUsize::new(0),
+            completion_irqs: AtomicU32::new(0),
             error_status: AtomicU32::new(0),
             waker: AtomicWaker::new(),
         }
@@ -186,6 +188,7 @@ impl DmaState {
         };
         if ch.read32(0x08) & CH_INT_INT != 0 {
             ch.write32(0x08, CH_INT_INT);
+            self.completion_irqs.fetch_add(1, Ordering::Relaxed);
             if mode == MODE_CIRCULAR {
                 self.half_irqs.fetch_add(1, Ordering::AcqRel);
             }
@@ -328,14 +331,11 @@ pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// Management-page base of the controller this channel belongs to.
     fn management() -> *mut ();
     /// This channel's dedicated interrupt state.
     fn state() -> &'static DmaState;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -374,8 +374,9 @@ macro_rules! impl_dma_channel {
     ($instance:ident, $management:expr, $controller:ident, $channel:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, dma, $instance, $lines);
 
+        crate::claim::clocked!($instance);
+
         impl crate::dma::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
 
             #[inline]
             fn management() -> *mut () {
@@ -505,11 +506,13 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     /// use consortium_hal_imx9::{Assigned, peripherals::DMA3_CH0};
     ///
     /// async fn copy(peri: Assigned<'_, DMA3_CH0>, src: &[u8], dst: &mut [u8]) {
-    ///     let mut channel = DmaChannel::new_blocking(peri);
+    ///     let mut channel = DmaChannel::new_blocking(peri).unwrap();
     ///     channel.mem_to_mem(src, dst).await.unwrap();
     /// }
     /// ```
-    pub fn new_blocking(peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>) -> Self
+    pub fn new_blocking(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         D: 'd,
     {
@@ -525,9 +528,12 @@ impl<'d, D: Instance> DmaChannel<'d, D, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, D>, _hw: HwConfig) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, D>,
+        _hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         // SAFETY: The caller supplies the configuration for this DMA channel.
-        Self::from_inner(unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) })
+        unsafe { AnyDmaChannel::new_blocking_raw(peri, _hw) }.map(Self::from_inner)
     }
 }
 
@@ -537,7 +543,7 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
         irqs: impl Binding<<D as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<D>>
         + Binding<E, D::ErrorHandler>,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         E: Interrupt,
         D: InterruptSignal<signal::error, Interrupt = E>,
@@ -561,14 +567,14 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
         _hw: HwConfig,
         irqs: impl Binding<<D as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<D>>
         + Binding<E, D::ErrorHandler>,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         E: Interrupt,
         D: InterruptSignal<signal::error, Interrupt = E>,
         D::ErrorHandler: Handler<E>,
     {
         // SAFETY: The caller supplies the configuration for this DMA channel.
-        Self::from_inner(unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) })
+        unsafe { AnyDmaChannel::new_raw(peri, _hw, irqs) }.map(Self::from_inner)
     }
 
     /// Claim a channel whose completion is interrupt-driven and whose errors
@@ -582,7 +588,7 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
     pub fn new_with_polled_errors(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, D>>,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         D: 'd,
     {
@@ -602,9 +608,9 @@ impl<'d, D: Instance + InterruptSignal<signal::ch>> DmaChannel<'d, D, Async> {
         peri: Peri<'d, D>,
         _hw: HwConfig,
         irqs: impl Binding<D::Interrupt, InterruptHandler<D>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         // SAFETY: The caller supplies the configuration for this DMA channel.
-        Self::from_inner(unsafe { AnyDmaChannel::new_with_polled_errors_raw(peri, _hw, irqs) })
+        unsafe { AnyDmaChannel::new_with_polled_errors_raw(peri, _hw, irqs) }.map(Self::from_inner)
     }
 }
 
@@ -654,6 +660,7 @@ impl<T: Instance + InterruptSignal<signal::ch>> Handler<T::Interrupt> for Interr
 
 /// Exclusive handle to a DMA channel with its singleton type erased.
 pub struct AnyDmaChannel<'d, M> {
+    _claim: crate::claim::Claim,
     channel: ChannelRegisters,
     _lifetime: PhantomData<(&'d mut (), M)>,
 }
@@ -822,7 +829,7 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     /// Claim a channel for polling without installing an interrupt binding.
     pub fn new_blocking<T: Instance + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -835,7 +842,10 @@ impl<'d> AnyDmaChannel<'d, Blocking> {
     ///
     /// The singleton must have its platform access grants, clock, and resources
     /// configured as specified by `hw`.
-    pub unsafe fn new_blocking_raw<T: Instance>(peri: Peri<'d, T>, _hw: HwConfig) -> Self {
+    pub unsafe fn new_blocking_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        _hw: HwConfig,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri)
     }
 }
@@ -846,7 +856,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<<T as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<T>>
         + Binding<E, T::ErrorHandler>,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: Instance + InterruptSignal<signal::ch> + InterruptSignal<signal::error, Interrupt = E>,
         E: Interrupt,
@@ -870,7 +880,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
         _hw: HwConfig,
         _irqs: impl Binding<<T as InterruptSignal<signal::ch>>::Interrupt, InterruptHandler<T>>
         + Binding<E, T::ErrorHandler>,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: Instance + InterruptSignal<signal::ch> + InterruptSignal<signal::error, Interrupt = E>,
         E: Interrupt,
@@ -888,7 +898,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
     pub fn new_with_polled_errors<T: Instance + InterruptSignal<signal::ch> + 'd>(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         let peri = peri.into_assigned();
         let (peri, hw) = peri.into_parts();
         // SAFETY: Assigned proves this singleton's platform configuration.
@@ -905,15 +915,15 @@ impl<'d> AnyDmaChannel<'d, Async> {
         peri: Peri<'d, T>,
         _hw: HwConfig,
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
-    ) -> Self {
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_async(peri, None)
     }
 
     fn new_async<T: Instance + InterruptSignal<signal::ch>>(
         peri: Peri<'d, T>,
         error: Option<Line>,
-    ) -> Self {
-        let mut driver = Self::new_inner(peri);
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let mut driver = Self::new_inner(peri)?;
         driver.channel.interrupts = true;
         driver.channel.error_irq = error.is_some();
         driver.channel.publish();
@@ -925,7 +935,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
                 .state
                 .attach(T::management() as usize, T::LINE, error)
         };
-        driver
+        Ok(driver)
     }
 
     #[cfg(test)]
@@ -940,6 +950,7 @@ impl<'d> AnyDmaChannel<'d, Async> {
         channel.error_irq = true;
         channel.publish();
         Self {
+            _claim: crate::claim::Claim::unclaimed(),
             channel,
             _lifetime: PhantomData,
         }
@@ -947,21 +958,28 @@ impl<'d> AnyDmaChannel<'d, Async> {
 }
 
 impl<'d, M> AnyDmaChannel<'d, M> {
-    fn new_inner<T: Instance>(_peri: Peri<'d, T>) -> Self {
+    /// Completion interrupts acknowledged by this channel's handler.
+    pub fn completion_interrupts(&self) -> u32 {
+        self.channel.state.completion_irqs.load(Ordering::Relaxed)
+    }
+
+    fn new_inner<T: Instance>(_peri: Peri<'d, T>) -> Result<Self, crate::claim::ClaimError> {
         // Linux may have closed the gate of an unclaimed peripheral on i.MX 93.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>()?;
         let channel =
             ChannelRegisters::claim(T::CONTROLLER, T::management(), T::CHANNEL, T::state());
         channel.halt();
         channel.state.detach();
+        channel.state.completion_irqs.store(0, Ordering::Relaxed);
         channel
             .state
             .ch
             .store(core::ptr::null_mut(), Ordering::Release);
-        Self {
+        Ok(Self {
+            _claim: claim,
             channel,
             _lifetime: PhantomData,
-        }
+        })
     }
 }
 

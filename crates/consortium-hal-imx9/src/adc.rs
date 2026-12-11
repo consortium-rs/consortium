@@ -78,13 +78,10 @@ pub(crate) struct State {
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
-pub(crate) trait SealedInstance {
+pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> ADC;
     fn state() -> &'static State;
-    /// The CCM gate the constructor opens before the first register access
-    /// (see [`crate::clock`]); `None` where this core need not open one.
-    const LPCG: Option<u32>;
 }
 
 ::consortium_hal::lines! {
@@ -115,9 +112,9 @@ macro_rules! impl_adc {
     ($instance:ident, $base:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, adc, $instance, $lines);
 
-        impl crate::adc::SealedInstance for crate::peripherals::$instance {
-            const LPCG: ::core::option::Option<u32> = crate::clock::lpcg(stringify!($instance));
+        crate::claim::clocked!($instance);
 
+        impl crate::adc::SealedInstance for crate::peripherals::$instance {
             #[inline]
             fn regs() -> crate::pac::peripherals::adc::ADC {
                 // SAFETY: `$base` is this instance's ADC base as extracted from
@@ -151,6 +148,7 @@ crate::dma::dma_trait!(
 
 /// ADC driver over instance `T`.
 pub struct Adc<'d, T, M> {
+    _claim: crate::claim::Claim,
     adc: ADC,
     active_channel: Option<u8>,
     irq: Option<(&'static State, Line)>,
@@ -190,7 +188,7 @@ impl<'d, T: Instance> Adc<'d, T, Blocking> {
     pub fn new_blocking(
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
@@ -206,7 +204,11 @@ impl<'d, T: Instance> Adc<'d, T, Blocking> {
     ///
     /// The platform must grant access and apply the pins and clocks described by
     /// this instance's configuration.
-    pub unsafe fn new_blocking_raw(peri: Peri<'d, T>, hw: HwConfig, config: Config) -> Self {
+    pub unsafe fn new_blocking_raw(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, crate::claim::ClaimError> {
         Self::new_inner(peri, hw, config)
     }
 }
@@ -217,7 +219,7 @@ impl<'d, T: Instance + InterruptSignal<signal::eoc>> Adc<'d, T, Async> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
-    ) -> Self
+    ) -> Result<Self, crate::claim::ClaimError>
     where
         T: 'd,
     {
@@ -238,22 +240,26 @@ impl<'d, T: Instance + InterruptSignal<signal::eoc>> Adc<'d, T, Async> {
         _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         hw: HwConfig,
         config: Config,
-    ) -> Self {
-        let mut adc = Self::new_inner(peri, hw, config);
+    ) -> Result<Self, crate::claim::ClaimError> {
+        let mut adc = Self::new_inner(peri, hw, config)?;
         adc.irq = Some((T::state(), T::LINE));
         // SAFETY: the binding proves the vector calls this ADC's handler.
         unsafe { crate::interrupt::enable_line(T::LINE) };
-        adc
+        Ok(adc)
     }
 }
 
 impl<'d, T: Instance, M> Adc<'d, T, M> {
-    fn new_inner(_peri: Peri<'d, T>, hw: HwConfig, config: Config) -> Self {
+    fn new_inner(
+        _peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, crate::claim::ClaimError> {
         assert!(config.sample_time <= 3);
         assert!(config.sample_count <= 3);
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
-        crate::clock::ungate(T::LPCG);
+        let claim = crate::claim::enable::<T>()?;
         let adc = T::regs();
         adc.IMR().write_value(Default::default());
         adc.ISR().write(|w| w.set_ECH(true));
@@ -265,12 +271,13 @@ impl<'d, T: Instance, M> Adc<'d, T, M> {
             w.set_AVGEN(config.averaging);
             w.set_MODE(false);
         });
-        Self {
+        Ok(Self {
+            _claim: claim,
             adc,
             active_channel: None,
             irq: None,
             _instance: PhantomData,
-        }
+        })
     }
 }
 
@@ -280,6 +287,7 @@ impl<'d, T, M> Adc<'d, T, M> {
     #[cfg(test)]
     fn over(adc: ADC) -> Self {
         Self {
+            _claim: crate::claim::Claim::unclaimed(),
             adc,
             active_channel: None,
             irq: None,

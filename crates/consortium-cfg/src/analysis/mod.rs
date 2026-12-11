@@ -540,6 +540,10 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 Some("can" | "i2c" | "i3c" | "spi" | "timer" | "uart")
             )
             && clock_hz.is_none()
+            && !(target.family == Family::Imx93
+                && map
+                    .peripheral(name)
+                    .is_some_and(|entry| entry.clock_root.is_some()))
         {
             return Err(CfgError::Manifest(format!(
                 "{site}: supply the board's functional clock rate for this controller driver"

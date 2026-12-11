@@ -220,4 +220,5 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](dev/hal/hal-changelog.md#dec-11-2026))
 - **2026-12-11** **PMI/cfg.** `SUP-C2.3` the secure stage's resolver and `Session`
   checks; `SUP-C2.4` the generated grant table; `SUP-C2.5` the CMSE services and the
-  `Cmse` claim backend ([detail](dev/hal/hal-changelog.md#dec-11-2026)).
+  `Cmse` claim backend; `SUP-C2.6` the i.MX 93 CCM reader and the claim backends in
+  generated `init()` ([detail](dev/hal/hal-changelog.md#dec-11-2026)).

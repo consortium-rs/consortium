@@ -39,6 +39,8 @@ pub struct Pad {
     pub ctl_mask: u32,
     /// Secure RGPIO PCNS operation, or zeroes for a non-GPIO route.
     pub gpio: Op,
+    /// TRDC word and NSE mask of the bank, for temporary secure PCNS access.
+    pub gpio_trdc: [u32; 2],
 }
 
 /// One LPCG gate the clock services may open: its key and its rows in `__s_rows`.
@@ -237,7 +239,7 @@ const fn fnv_ops(mut hash: u32, ops: &[Op]) -> u32 {
 /// `__pmi_cmse_version()`'s answer: [`ABI_VERSION`] in bits 31:24 and the low
 /// 24 bits of a 32-bit FNV-1a hash over the table's little-endian words, in
 /// macro order: breadcrumbs, policy, grants, sau, core, ocram, each clock's
-/// key and grant, then each pad's nine words.
+/// key and grant, then each pad's words.
 #[allow(clippy::too_many_arguments)]
 pub const fn version(
     breadcrumbs: u32,
@@ -276,6 +278,8 @@ pub const fn version(
                 pad.gpio[0],
                 pad.gpio[1],
                 pad.gpio[2],
+                pad.gpio_trdc[0],
+                pad.gpio_trdc[1],
             ],
         );
         index += 1;

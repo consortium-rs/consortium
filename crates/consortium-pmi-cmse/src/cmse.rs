@@ -30,9 +30,9 @@ use crate::__stage::status;
 /// Generated `init()` installs one in `hal-imx9`'s claim slot, so driver
 /// constructors claim their clocks through it, and `assign_pins!` claims pads.
 /// Each request is checked against the grant table on the secure side.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Cmse {
-    _private: (),
+    read_rate: fn(u32) -> Option<u64>,
 }
 
 /// What `__pmi_cmse_version()` answers.
@@ -84,7 +84,17 @@ impl Cmse {
     /// handover. From secure state, an entry point's `bxns lr` would branch to
     /// the caller in non-secure state.
     pub const unsafe fn new() -> Self {
-        Self { _private: () }
+        Self {
+            read_rate: |_| None,
+        }
+    }
+
+    /// Use a platform reader for live rates, keyed by LPCG offset.
+    ///
+    /// The callback must only read registers already granted to non-secure code.
+    pub const fn with_rate_reader(mut self, read_rate: fn(u32) -> Option<u64>) -> Self {
+        self.read_rate = read_rate;
+        self
     }
 
     /// The service ABI version and table hash the secure side was built with.
@@ -160,9 +170,9 @@ impl ClockProvider for Cmse {
         Err(Error::Unsupported)
     }
 
-    /// [`Error::Unsupported`] until the HAL can read CCM (SUP-C2.6).
-    async fn rate(&mut self, _id: ClockId) -> Result<u64, Self::Error> {
-        Err(Error::Unsupported)
+    /// Read the live rate through the platform's CCM reader.
+    async fn rate(&mut self, id: ClockId) -> Result<u64, Self::Error> {
+        (self.read_rate)(id.0).ok_or(Error::Unsupported)
     }
 }
 

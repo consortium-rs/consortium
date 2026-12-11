@@ -117,7 +117,7 @@ pub(crate) fn check(
         .iter()
         .map(|trdc| trdc.base)
         .chain(
-            ["CCM_CTRL", "IOMUXC1"]
+            ["CCM_CTRL", "AUDIOPLL", "IOMUXC1"]
                 .into_iter()
                 .filter_map(|name| map.peripheral(name).map(|peripheral| peripheral.base)),
         )

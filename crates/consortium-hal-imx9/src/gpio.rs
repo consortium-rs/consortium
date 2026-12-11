@@ -78,6 +78,8 @@ macro_rules! impl_gpio {
     ($instance:ident, $base:expr, $key:expr, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, gpio, $instance, $lines);
 
+        crate::claim::clocked!($instance);
+
         impl crate::gpio::SealedInstance for crate::peripherals::$instance {
             fn clock() -> Option<&'static crate::claim::BankClock> {
                 static CLOCK: Option<crate::claim::BankClock> = match $key {
@@ -206,8 +208,6 @@ fn assign_inner<'d, M, P: GpioPin>(
         pin: P::INDEX,
     };
     critical_section::with(|_| {
-        #[cfg(feature = "mimx93")]
-        raw.port.PCNS().modify(|w| w.0 &= !raw.mask());
         raw.port.PDDR().modify(|w| w.0 &= !raw.mask());
         raw.port.PIDR().modify(|w| w.0 &= !raw.mask());
     });
