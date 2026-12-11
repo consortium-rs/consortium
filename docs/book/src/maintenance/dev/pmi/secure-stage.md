@@ -371,8 +371,8 @@ access-control IR  ── i.MX 93 renderer ──► grant table + layout
   │                                            │
   ▼                                            ▼
 consortium.gen.rs                          memory.x
-  consortium_pmi_cmse::stage!{..}            S_CODE region (`.interrupts`, NSC,
-  (grant table, breadcrumbs on/off)          secure stack), user code moved up
+  consortium_pmi_cmse::stage!{..}            S_CODE (`.interrupts`, NSC),
+  (grant table, breadcrumbs on/off)          S_RAM (secure stack), user code moved up
   init(): claim::install(Cmse)               │
   │                                            │
   └──────────────► cargo build (one link) ◄────┘
@@ -432,11 +432,10 @@ under the symbol the routine and services read. It selects the breadcrumb varian
 The generator writes `LPIT1_LPCG` as its number. It is named here only because the
 offset comes from the LPCG table, not from this note.
 
-**Memory layout.** `remoteproc.rs` moves the vector and flash windows up by the stage's
-size. It adds the `S_CODE` region, which holds the `.interrupts` output section, the
-NSC entry-point section and the secure stack. That is the lowering the prototype wrote
-by hand in `[remoteproc.cm33]`. User code's RAM starts after system TCM block 0, which
-the stage keeps.
+**Memory layout.** Secure-stage defaults move the vector and flash origins up by
+two code TCM blocks and preserve the flash end. `S_CODE` holds the `.interrupts`
+output section and the 32-byte aligned `.nsc` entry-point section. `S_RAM` keeps
+system TCM block 0 for the secure stack, below user code's RAM.
 
 **`csti` post-processing.** The rename rule is already in place: when the firmware links
 the boot-vector section itself, `.vector_table` keeps its name

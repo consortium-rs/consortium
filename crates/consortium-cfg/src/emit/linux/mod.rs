@@ -1011,6 +1011,7 @@ mod tests {
         ir.memory.remoteproc.insert(
             core,
             RemoteprocMemoryLayout {
+                secure_stage: false,
                 core,
                 compatible: "fsl,imx95-cm7".into(),
                 vector_section: ".interrupts".into(),

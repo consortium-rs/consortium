@@ -1,0 +1,13 @@
+[profile]
+chip = "mimx9352"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.adc1]
+owner = "cm33"
+
+[peripheral.trgmux]
+owner = "ap"

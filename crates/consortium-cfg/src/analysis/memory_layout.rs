@@ -65,6 +65,7 @@ pub struct RemoteprocNamedRegion {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemoteprocMemoryLayout {
     pub core: VisibleCore,
+    pub secure_stage: bool,
     pub compatible: String,
     pub vector_section: String,
     /// How `FLASH` relates to the vector window in the generated `memory.x`.
@@ -214,7 +215,8 @@ impl RemoteprocMemoryLayout {
             length: self.ram.length,
             sections: Vec::new(),
         });
-        let memory = LinkerMemory::new(regions)?;
+        let mut memory = LinkerMemory::new(regions)?;
+        memory.secure_stage = self.secure_stage;
         Ok(match stext {
             Some(stext) => memory.with_stext(stext),
             None => memory,
@@ -345,6 +347,7 @@ fn valid_section_pattern(value: &str, wildcard: bool) -> bool {
 pub struct LinkerMemory {
     regions: Vec<LinkerMemoryRegion>,
     stext: Option<u64>,
+    pub(crate) secure_stage: bool,
 }
 
 impl LinkerMemory {
@@ -395,6 +398,7 @@ impl LinkerMemory {
         Ok(Self {
             regions,
             stext: None,
+            secure_stage: false,
         })
     }
 

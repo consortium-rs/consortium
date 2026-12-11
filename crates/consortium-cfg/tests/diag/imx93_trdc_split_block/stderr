@@ -1,0 +1,8 @@
+error[CFG0704]: peripheral TRGMUX and peripheral ADC1 have different owners but share TRDC_A AIPS1 block 83
+   ┌─ imx93_trdc_split_block/Consortium.toml:10:9
+   │
+10 │ owner = "cm33"
+   │         ^^^^^^
+   ·
+13 │ owner = "ap"
+   │         ---- also declared here

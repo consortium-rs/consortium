@@ -162,6 +162,20 @@ impl Legalized {
     pub fn freeze(self, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed> {
         let Resolved { manifest, builder } = self.0;
         let ir = collect(dcx, |report| freeze::freeze(builder, report))?;
+        let notices = collect(dcx, |report| {
+            crate::resolve::secure_stage::check(&ir, report)
+        })?;
+        let previous_errors = dcx.error_count();
+        for (error, path) in notices {
+            let mut diagnostic = Diagnostic::from_cfg_error(&error).at(path);
+            diagnostic.level = match manifest.lints.suspend_unsupported {
+                LintLevel::Allow => continue,
+                LintLevel::Warn => crate::diag::Level::Warning,
+                LintLevel::Deny => crate::diag::Level::Error,
+            };
+            dcx.emit(diagnostic);
+        }
+        dcx.result_since(previous_errors)?;
         suspend_lint(&manifest, dcx)?;
         freeze::report_unknowns(&ir, dcx);
         Ok(Frozen {

@@ -29,37 +29,6 @@ kernel_recipe = "linux-imx"
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
 
-# The CM33 runs from TCM, not a DDR carveout — see `[remoteproc.cm33]` defaults
-# in the mimx93 chip database, derived from `imx_rproc_att_imx93`. Override
-# per-field here if your board partitions TCM differently.
-# [remoteproc.cm33]
-# ram = { origin = 0x20003000, length = 0x1B000 }
-
-# SUP-C2 prototype: a secure stage (mcu/src/secure.s) owns code TCM blocks 0-1 at
-# the CM33's boot address and hands over to this firmware in non-secure state.
-# The Embassy firmware moves up 8 KiB: its vector table to 0x0FFE2000 (TRDC
-# block 2), code after it. NXP's imx_rproc boots the CM33 from the ELF section
-# named `.interrupts`, so the secure stage's output section takes that name;
-# `csti` then leaves `cortex-m-rt`'s `.vector_table` unrenamed.
-[remoteproc.cm33]
-vector = { length = 0x1000, origin = 0x0FFE2000 }
-flash  = { length = 0x1D000, origin = 0x0FFE3000 }
-
-# Input order is link order: the stage's vector table must open `.interrupts`. The
-# digits keep that order through taplo's array sorting.
-[remoteproc.cm33.regions.S_CODE]
-origin = 0x0FFE0000
-length = 0x2000
-reserve = false
-execute = true
-sections = [
-  { inputs = [
-    ".s0_vectors",
-    ".s1_text",
-    ".s2_ops",
-  ], insert_after = ".rodata", keep = true, output = ".interrupts" },
-]
-
 [endpoints]
 # Runtime endpoint name -> crate root. `cm33` is the single remote coprocessor.
 linux = "./app"

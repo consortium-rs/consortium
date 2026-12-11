@@ -76,6 +76,55 @@ fn freezes_sorted_resources_and_remaps_function_references() {
 }
 
 #[test]
+fn imx93_secure_stage_checks_implied_gpio_and_accepts_same_owner_blocks() {
+    let manifest = r#"
+[profile]
+chip = "mimx9352"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.adc1]
+owner = "cm33"
+
+[peripheral.trgmux]
+owner = "cm33"
+
+[gpio.GPIO_IO00]
+owner = "cm33"
+mode = "input"
+"#;
+    let manifest_path = Path::new("Consortium.toml");
+    let frozen = compile(manifest, manifest_path, &mut DiagCtxt::default()).unwrap();
+    assert!(frozen.diagnostics().iter().any(|diag| {
+        diag.level == Level::Warning
+            && diag.code.as_str() == "CFG0113"
+            && diag.message.contains("WAKEUPMIX")
+            && diag.message.contains("GPIO2")
+    }));
+
+    let opted_out = format!(
+        "{manifest}\n[remoteproc.cm33]\nsecure_stage = false\n[peripheral.npu]\nowner = \"cm33\""
+    );
+    let frozen = compile(&opted_out, manifest_path, &mut DiagCtxt::default()).unwrap();
+    assert!(
+        frozen
+            .diagnostics()
+            .iter()
+            .all(|diag| diag.code.as_str() != "CFG0113")
+    );
+    assert!(
+        frozen
+            .ir()
+            .functions()
+            .iter()
+            .all(|function| !matches!(function, Function::SecureStage { .. }))
+    );
+}
+
+#[test]
 fn scmi_reserves_mu5_and_nested_smt_buffers_without_ipc() {
     for chip in ["mimx9596xvt", "mimx9529avzxn"] {
         let source = format!(

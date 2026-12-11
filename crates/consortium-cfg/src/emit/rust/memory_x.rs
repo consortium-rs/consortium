@@ -43,10 +43,17 @@ impl LinkerMemory {
         if let Some(stext) = self.stext() {
             writeln!(out, "\n_stext = {stext:#010x};").expect("String write");
         }
+        if self.secure_stage {
+            out.push_str("\n__s_stack_base = ORIGIN(S_RAM);\n__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);\n");
+        }
         for region in self.regions() {
             for section in &region.sections {
                 out.push_str("\nSECTIONS\n{\n");
-                writeln!(out, "  {} :", section.output).expect("String write");
+                let nsc = self.secure_stage
+                    && region.name.as_str() == "S_CODE"
+                    && section.output == ".nsc";
+                let alignment = if nsc { " ALIGN(32)" } else { "" };
+                writeln!(out, "  {} :{alignment}", section.output).expect("String write");
                 out.push_str("  {\n");
                 for input in &section.inputs {
                     if section.keep {
@@ -54,6 +61,9 @@ impl LinkerMemory {
                     } else {
                         writeln!(out, "    *({input})").expect("String write");
                     }
+                }
+                if nsc {
+                    out.push_str("    . = ALIGN(32);\n");
                 }
                 writeln!(out, "  }} > {}", region.name.as_str()).expect("String write");
                 writeln!(out, "}} INSERT AFTER {};", section.insert_after).expect("String write");

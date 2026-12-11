@@ -4,11 +4,15 @@ MEMORY
   m_interrupts (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1000
   FLASH (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1e000
   S_CODE (rx) : ORIGIN = 0x0ffe0000, LENGTH = 0x2000
+  S_RAM (rw) : ORIGIN = 0x20000000, LENGTH = 0x1000
   m_rsc_tbl_in_tcm (rw) : ORIGIN = 0x2001e000, LENGTH = 0x1000
   RAM (rwx) : ORIGIN = 0x20003000, LENGTH = 0x1b000
 }
 
 _stext = 0x0ffe3000;
+
+__s_stack_base = ORIGIN(S_RAM);
+__s_stack_top = ORIGIN(S_RAM) + LENGTH(S_RAM);
 
 SECTIONS
 {
@@ -19,6 +23,16 @@ SECTIONS
     KEEP(*(.s2_ops))
   } > S_CODE
 } INSERT AFTER .rodata;
+
+SECTIONS
+{
+  .nsc : ALIGN(32)
+  {
+    KEEP(*(.nsc))
+    KEEP(*(.nsc.*))
+    . = ALIGN(32);
+  } > S_CODE
+} INSERT AFTER .interrupts;
 
 SECTIONS
 {

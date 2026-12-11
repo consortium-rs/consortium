@@ -819,7 +819,7 @@ fn memory_type(database: &ChipDatabase, base: u32) -> MemoryRegionType {
 /// The alias offset a core in the given security world adds to `base`: the
 /// chip's memory alias for SRAM windows, `0` for DRAM (which every core
 /// addresses physically) or when the chip declares no alias.
-fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
+pub(crate) fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
     if !memory_type(database, base).aliased() {
         return 0;
     }
@@ -833,7 +833,7 @@ fn memory_alias(database: &ChipDatabase, base: u32, secure: bool) -> u32 {
 
 /// The peripheral (doorbell) alias base for the given security world, or `0` if
 /// the chip declares none.
-fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
+pub(crate) fn peripheral_alias(database: &ChipDatabase, secure: bool) -> u32 {
     database
         .peripheral
         .aliases

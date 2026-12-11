@@ -77,6 +77,7 @@ pub enum PlatformUser {
     TimeDriver,
     ScmiAgent,
     ClockTree,
+    SecureStage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -373,6 +374,11 @@ pub enum Function {
         timer: ResourceId,
         clock: Option<ResourceId>,
     },
+    SecureStage {
+        core: VisibleCore,
+        /// The secure boot/code window and the secure system TCM window.
+        regions: [ResourceId; 2],
+    },
     ScmiAgent {
         core: VisibleCore,
         /// Index into the target's platform SCMI records.
@@ -393,6 +399,7 @@ impl Function {
             Self::TimeDriver { core, .. } => (4, core.to_string(), 0),
             Self::Gpio(gpio) => (5, gpio.name.clone(), 0),
             Self::ScmiAgent { core, record, .. } => (6, core.to_string(), *record),
+            Self::SecureStage { core, .. } => (7, core.to_string(), 0),
         }
     }
 
@@ -427,6 +434,11 @@ impl Function {
                 }
             }
             Self::DebugRing { memory, .. } => *memory = map(*memory),
+            Self::SecureStage { regions, .. } => {
+                for id in regions {
+                    *id = map(*id);
+                }
+            }
             Self::Remoteproc { regions, .. } => {
                 for id in regions {
                     *id = map(*id);

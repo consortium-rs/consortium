@@ -469,6 +469,14 @@ impl SystemIr {
                 has(*region, Owner::Core(*core), memory)
                     && has(*region, Owner::Core(VisibleCore::Ap), memory)
             }
+            Function::SecureStage { core, regions } => {
+                self.remoteproc
+                    .get(core)
+                    .is_some_and(|layout| layout.secure_stage)
+                    && regions
+                        .iter()
+                        .all(|id| has(*id, Owner::Platform(PlatformUser::SecureStage), memory))
+            }
             Function::Remoteproc { core, regions } => regions
                 .iter()
                 .all(|region| has(*region, Owner::Core(*core), memory)),

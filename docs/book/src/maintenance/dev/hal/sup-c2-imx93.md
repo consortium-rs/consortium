@@ -120,7 +120,7 @@ Checked against `9d5bdd9`:
 | --------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------ |
 | SUP-C2.1  | **Done (2026-12-09).** Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first | build for `thumbv8m.main-none-eabihf`; table-walker host tests | 2–3 days     |
 | SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
-| SUP-C2.3  | `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift                                    | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
+| SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
 | SUP-C2.4  | `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)                                      | table snapshots; plan diagnostics                              | 2–3 days     |
 | SUP-C2.5  | CMSE services and the CMSE claim backend                                                                          | fake-register host tests; entry/exit encoding tests            | 3 days       |
 | SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs                    | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
@@ -187,11 +187,11 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
 - `CFG0811`: a `clock = <Hz>` or pinned `source` on a CM33 peripheral (decision 2). The
   check itself lands for every family in STM32MP2's SUP-C1.3b; this step adds its i.MX 93
   case to `tests/diag/`.
-- `MemoryLayout` moves the vector and flash windows up by the stage's size and adds
-  `S_CODE`, which holds the `.interrupts` section, the NSC entry-point section (32-byte
-  aligned) and the secure stack. That is the hand-written part of
-  `Consortium.dma.toml` today, and the `[remoteproc.cm33]` block is removed from the
-  melt-pot manifests.
+- `MemoryLayout` moves the default vector and flash origins up by two code TCM
+  blocks and preserves the flash end. `S_CODE` holds `.interrupts` and the 32-byte
+  aligned NSC section. `S_RAM` reserves system TCM block 0 for the secure stack.
+  The melt-pot manifests use these defaults. Their hand-written reset routine
+  remains in use until the grant table is generated.
 
 ### SUP-C2.4: the grant table
 

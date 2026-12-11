@@ -1,0 +1,5 @@
+error[CFG0703]: peripheral NPU does not map to a grantable i.MX 93 TRDC block
+   ┌─ imx93_trdc_unmapped/Consortium.toml:10:9
+   │
+10 │ owner = "cm33"
+   │         ^^^^^^

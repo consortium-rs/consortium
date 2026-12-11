@@ -137,6 +137,7 @@ pub fn render_dot(ir: &SystemIr) -> String {
                 Owner::Core(core) => (core.to_string(), "#dbeafe"),
                 Owner::Platform(PlatformUser::TimeDriver) => ("Time driver".into(), "#ffedd5"),
                 Owner::Platform(PlatformUser::ScmiAgent) => ("SCMI agent".into(), "#ede9fe"),
+                Owner::Platform(PlatformUser::SecureStage) => ("Secure stage".into(), "#ede9fe"),
                 Owner::Platform(PlatformUser::ClockTree) => ("Clock tree".into(), "#ede9fe"),
                 Owner::Bsp => {
                     board = true;

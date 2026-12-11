@@ -212,7 +212,7 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-im
 | ---------- | ----------------------------------------- | ----------------- |
 | `SUP-C2.1` | The reset routine                         | Done (2026-12-09) |
 | `SUP-C2.2` | TRDC geometry                             | Done (2026-12-09) |
-| `SUP-C2.3` | Resolver and `Session` checks             | Open              |
+| `SUP-C2.3` | Resolver and `Session` checks             | Done (2026-12-11) |
 | `SUP-C2.4` | The grant table                           | Open              |
 | `SUP-C2.5` | The services and the CMSE backend         | Open              |
 | `SUP-C2.6` | Reading CCM, and the backends in `init()` | Open              |

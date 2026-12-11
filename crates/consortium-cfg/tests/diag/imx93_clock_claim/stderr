@@ -1,0 +1,5 @@
+error[CFG0811]: a controller-core peripheral cannot request a clock rate or source; use expect to check the board rate
+   ┌─ imx93_clock_claim/Consortium.toml:11:9
+   │
+11 │ clock = 24_000_000
+   │         ^^^^^^^^^^
