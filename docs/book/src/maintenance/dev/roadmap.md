@@ -25,8 +25,8 @@ Every item has an ID of the form `TRACK-<stage><step>.<item>`:
 - **Item:** `.n` after the step (`SUP-C1.3`), with an optional letter for a split item
   (`SUP-C1.3a`).
 
-**State and changelogs.** An item's state is `Open`, `In progress` or `Done (YYYY-MM-DD)`,
-and nothing else: no description of what was done. What a finished item delivered, how
+**State and changelogs.** An item's state is `Open`, `In progress`, `Blocked (reason)` or
+`Done (YYYY-MM-DD)`, and nothing else: no description of what was done. What a finished item delivered, how
 it was verified and what it carried forward go into its track's changelog, under the
 date it was done: the [HAL changelog](hal/hal-changelog.md) for `SUP`, and for the other
 tracks a `changelog.md` in the track's folder, started with its first finished item.
@@ -190,17 +190,19 @@ never sets a rate.
 SCMI, so the shared parts are built where there are fewest unknowns.
 _Plan:_ [Stage C, STM32MP2](hal/sup-c1-stm32mp2.md).
 
-| ID         | Item                                                            | State             |
-| ---------- | --------------------------------------------------------------- | ----------------- |
-| `SUP-C1.0` | Doorbell constructors move to the chip HALs                     | Done (2026-12-08) |
-| `SUP-C1.1` | The RCC clock reader                                            | Done (2026-12-07) |
-| `SUP-C1.2` | RIF registers and the CID check                                 | Done (2026-12-08) |
-| `SUP-C1.3` | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10) |
-| `SUP-C1.4` | The time driver from generated code                             | Done (2026-12-10) |
-| `SUP-C1.5` | `init()` pin lowering                                           | Done (2026-12-11) |
-| `SUP-C1.6` | The RIF snippet and report                                      | Open              |
-| `SUP-C1.7` | Linux exclusion in `consortium.dtsi`                            | Open              |
-| `SUP-C1.8` | The board run                                                   | Open              |
+| ID          | Item                                                            | State                                    |
+| ----------- | --------------------------------------------------------------- | ---------------------------------------- |
+| `SUP-C1.0`  | Doorbell constructors move to the chip HALs                     | Done (2026-12-08)                        |
+| `SUP-C1.1`  | The RCC clock reader                                            | Done (2026-12-07)                        |
+| `SUP-C1.2`  | RIF registers and the CID check                                 | Done (2026-12-08)                        |
+| `SUP-C1.3`  | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10)                        |
+| `SUP-C1.4`  | The time driver from generated code                             | Done (2026-12-10)                        |
+| `SUP-C1.5`  | `init()` pin lowering                                           | Done (2026-12-11)                        |
+| `SUP-C1.6`  | The RIF snippet and report                                      | Open                                     |
+| `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Open                                     |
+| `SUP-C1.8`  | The board run                                                   | Open                                     |
+| `SUP-C1.9`  | STM32MP235 board run, on the STM32MP257F-DK with an MP235 image | Open                                     |
+| `SUP-C1.10` | STM32MP215 board run                                            | Blocked (board has no on-board debugger) |
 
 **`SUP-C2` i.MX 93** (about 3–3.5 weeks): the generated secure stage and its CMSE services;
 clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-imx93.md),
@@ -221,14 +223,15 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-im
 **`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager
 snippet. _Plan:_ [Stage C, i.MX 95/952](hal/sup-c3-imx95.md).
 
-| ID         | Item                                     | State |
-| ---------- | ---------------------------------------- | ----- |
-| `SUP-C3.1` | The agent in `init()`                    | Open  |
-| `SUP-C3.2` | Pins over SCMI                           | Open  |
-| `SUP-C3.3` | Clocks over SCMI                         | Open  |
-| `SUP-C3.4` | `frequency()` and LPIT1                  | Open  |
-| `SUP-C3.5` | The System Manager snippet and report    | Open  |
-| `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Open  |
+| ID         | Item                                     | State                               |
+| ---------- | ---------------------------------------- | ----------------------------------- |
+| `SUP-C3.1` | The agent in `init()`                    | Open                                |
+| `SUP-C3.2` | Pins over SCMI                           | Open                                |
+| `SUP-C3.3` | Clocks over SCMI                         | Open                                |
+| `SUP-C3.4` | `frequency()` and LPIT1                  | Open                                |
+| `SUP-C3.5` | The System Manager snippet and report    | Open                                |
+| `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Open                                |
+| `SUP-C3.7` | i.MX 952 board run                       | Blocked (no FRDM-i.MX952 published) |
 
 ### SUP-R Re-runs without a cold reset
 
@@ -380,10 +383,11 @@ hand-off (see `EXP-E`), RISC-V and RPMI platforms.
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-- **`COM-B2` FFI as C interop.** `consortium-ffi` is a stub whose
+- **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` is a stub whose
   [design note](../arch/ffi.md) describes Python and C++ worker pools, which is not AMP.
-  Proposal: C headers for `IpcSafe` types and a C API over the transports, which is what
-  `COM-B1`'s C peers need. Or drop it until there is a design.
+  It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
+  which is what `COM-B1`'s C peers need; and a Zenoh bridge that publishes channels off the
+  board.
 - **`COM-B3` Wired transports in the manifest.** `[[ipc.channel]]` describes shared memory
   only, so wired links are set up by hand. Add them to the manifest and generated
   `init()`, then the transport-side features (CAN acceptance filters and i.MX 9 receive
@@ -396,13 +400,15 @@ hand-off (see `EXP-E`), RISC-V and RPMI platforms.
   shaped for. Depends on `COM-A1`: reading a peer's memory in place is only sound with
   validation, and the slot must stay the receiver's for the whole borrow.
 - **`COM-C2` Formal models of the IPC protocols.** TLA+ (or P) for the slot handshake,
-  acknowledgement, `park_until`'s lost-wakeup ordering and peer restart; Kani for the
+  acknowledgement, `park_until`'s lost-wakeup ordering and peer restart, starting with the
+  properties a functional-safety case would cite; Kani for the
   framing code (COBS, CRC, FDCAN segmentation never panic and round-trip); `loom` for the
   waker paths.
 - **`COM-C3` New protocols.** SPI is the natural next wired transport (target mode needs
-  DMA). SDIO is rare between these cores. BLE and 802.15.4 are radio links to other
-  devices, so they may belong in a separate link layer; they become concrete with the
-  i.MX 93W (`BRD-A2`).
+  DMA). SDIO is rare between these cores. BLE and 802.15.4 are links to other devices and
+  stay in IPC, which covers chip-to-chip links as well as core-to-core ones (an STM32MP257
+  driving an STSPIN32G4 over UART or FDCAN); they become concrete with the i.MX 93W
+  (`BRD-A2`).
 
 ## Expansion (`EXP`)
 
@@ -433,7 +439,8 @@ simulator coverage is per subsystem, not the whole SoC.
 
 **Gate: ST and NXP are complete** when, on STM32MP25, i.MX 93 and i.MX 95: `SUP-D` is done
 and its generated trees boot; `SUP-R`'s survival matrix is measured; `-memory`, UART and
-FDCAN pass graded HIL stages; `EXP-A2` runs on at least one board.
+FDCAN pass graded HIL stages; TEE (`EXP-A2`) runs on a board; and HMI runs on a display.
+This gate is also the threshold for calling a chip "officially supported".
 
 Check each candidate against its reference manual before planning; these notes are from
 memory.
@@ -462,30 +469,39 @@ Anything else merges.
 
 ## Questions for Discussion
 
-1. **Emitting firmware configuration for other projects.** The generated RIF
-   configuration goes into OP-TEE's device tree and the System Manager configuration into
-   its build, so users rebuild boot firmware from Consortium's output. Is staging those
-   files in `dist/` and leaving the build to the BSP the right boundary, until `EXP-E`?
-2. **Shared and secure pins on STM32MP2.** ST's DK configuration has pins with no CID and
-   A-core pins in the secure world. Neither has a manifest spelling. Reject them until
-   `SUP-D4`?
-3. **Suspend.** On i.MX 93, TF-A takes OCRAM and WAKEUPMIX grants back when Linux resumes,
-   so suspend is unsupported for a non-secure CM33. Is "unsupported, documented"
-   acceptable until `SUP-D3`?
-4. **Hardware coverage.** i.MX 952 and STM32MP21/23 are not validated on hardware;
-   `SUP-C`'s board runs cover STM32MP257, i.MX 93 and i.MX 95 only. Enough to call each
-   slice done?
-5. **New crates during horizon 1.** Is "no new crates until the clean-out" right, or should
-   `COM-B1` start earlier, written to the post-clean-out shape?
-6. **The board gate.** Too strict (TEE on a board, wired transports on hardware) or missing
-   something (HMI on a display)?
-7. **FFI.** Redefine as C interop, or drop until it has a design?
-8. **Radios.** Do BLE and 802.15.4 belong in IPC, or in a separate link layer?
-9. **Formal methods.** Which property first: no lost wakeup, no slot owned by both sides,
-   or the acknowledgement protocol?
+None open. New questions go here until they are decided.
 
-Decided: register versions stay deferred until a driver needs them; drivers claim in
-their constructors and release on `Drop` (2026-12-08).
+## Decisions
+
+- **Boot-firmware inputs are staged, not built** (2026-12-11). Generated configuration for
+  other projects (OP-TEE's RIF trees, the System Manager configuration) goes into `dist/`;
+  rebuilding the boot firmware stays with the BSP until `EXP-E`.
+- **Shared and secure STM32MP2 pins are rejected** (2026-12-11). Pins with no CID and A-core
+  pins in the secure world have no manifest spelling until `SUP-D4`.
+- **Suspend is unsupported and documented** (2026-12-11). On i.MX 93, TF-A takes OCRAM and
+  WAKEUPMIX grants back when Linux resumes, so a non-secure CM33 does not survive A-core
+  suspend until `SUP-D3`.
+- **Hardware coverage is planned per part** (2026-12-11). STM32MP235 runs on the
+  STM32MP257F-DK from a second SD card flashed with an STM32MP235 board image (`SUP-C1.9`).
+  STM32MP215 is postponed: its board has no on-board debugger and only Dupont pins for the
+  virtual COM port (`SUP-C1.10`). i.MX 952 waits for NXP to publish its FRDM board
+  (`SUP-C3.7`). A slice is done with its own board run; these runs close separately.
+- **New crates wait for the clean-out** (2026-12-11). `COM-B1` (RPMsg) starts after `CLN`,
+  in the post-clean-out crate shape.
+- **The board gate is the "officially supported" threshold** (2026-12-11). TEE on a board,
+  wired transports on hardware and HMI on a display are all required before a chip is
+  called officially supported.
+- **FFI covers both a Zenoh bridge and C interop** (2026-12-11). `COM-B2` keeps
+  `consortium-ffi` for C headers and a C API over the transports, and adds a Zenoh bridge
+  that carries channels off the board.
+- **Radios belong in IPC** (2026-12-11). IPC covers every communication pattern Consortium
+  supports, between cores or between chips: an STM32MP257 talking to an STSPIN32G4 over
+  UART or FDCAN is configured as IPC, and BLE and 802.15.4 join the same model (`COM-C3`).
+- **Formal methods start with functional-safety properties** (2026-12-11). `COM-C2`
+  proves the properties a safety case would cite first; which protocol property that is
+  gets chosen when the item starts.
+- **Register versions** stay deferred until a driver needs them.
+- **Drivers claim in their constructors** and release on `Drop` (2026-12-08).
 
 ## Old ID map
 

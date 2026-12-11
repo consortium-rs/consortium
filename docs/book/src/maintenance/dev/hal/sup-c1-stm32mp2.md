@@ -470,10 +470,11 @@ overridden by a later list.
 
 - Installing the snippets or generated tree on the board, and complete `-rif.dtsi`/
   `-rcc.dtsi` files: SUP-D4.
-- Shared (no CID) or A-core-secure pins: rejected, per the roadmap's
-  question 2.
+- Shared (no CID) or A-core-secure pins: rejected until SUP-D4, per the
+  [roadmap's decisions](../roadmap.md#decisions) (2026-12-11).
 - EXTI and `Input<'d, Async>`: SUP-D1.
-- STM32MP21/23 and the CM0+: host-tested per die. No board run.
+- STM32MP21/23 and the CM0+: host-tested per die. Their board runs are SUP-C1.9
+  (STM32MP235 on the DK) and SUP-C1.10 (STM32MP215, blocked).
 - The `consortium-pmi-cmse` secure backend for the M33: reserved, see
   [STM32MP2: Reserved](../pmi/secure-stage.md#stm32mp2-reserved).
 - Changing a flexgen channel or PLL, from the M33 or through a generated snippet. A

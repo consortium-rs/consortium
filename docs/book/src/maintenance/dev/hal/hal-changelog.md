@@ -542,6 +542,12 @@ changed. The work landed in data, platform plumbing and new chips:
 
 ### Dec 11, 2026
 
+- **Decisions.** Boot-firmware inputs are staged in `dist/` and built by the BSP until
+  `EXP-E`. Shared and secure STM32MP2 pins are rejected until `SUP-D4`. i.MX 93 CM33
+  suspend is unsupported and documented until `SUP-D3`. New board runs: `SUP-C1.9`
+  (STM32MP235 on the STM32MP257F-DK with an MP235 image), `SUP-C1.10` (STM32MP215,
+  blocked: no on-board debugger), `SUP-C3.7` (i.MX 952, blocked: no FRDM board). See the
+  [roadmap's decisions](../roadmap.md#decisions).
 - **SUP-C1.5a.** GPIO bank clocks go through the claim seam: an assigned pin holds a
   claim on its bank's clock when the chip supplies a key (`claim::BankClock`), so a
   bank shared by several pins and functions is counted. i.MX 93's bank keys are

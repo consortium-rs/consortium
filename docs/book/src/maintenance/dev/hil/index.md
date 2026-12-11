@@ -12,6 +12,14 @@ doorbell, shared memory, remoteproc load and debug ring work together on a board
 | [FRDM-i.MX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](../../log/oct-1-imx93.md)                                                            |
 | [FRDM-i.MX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](../../log/nov-7-imx95.md)                                                             |
 
+Planned (see the [roadmap's decisions](../roadmap.md#decisions)):
+
+- **STM32MP235** on the STM32MP257F-DK, from a second SD card flashed with an
+  STM32MP235 board image (`SUP-C1.9`).
+- **STM32MP215**, postponed: its board has no on-board debugger and only Dupont pins for
+  the virtual COM port (`SUP-C1.10`).
+- **i.MX 952**, waiting for NXP to publish its FRDM board (`SUP-C3.7`).
+
 Later investigations on the same boards are in the
 [engineering logs](../../log/index.md), such as the
 [Phase 2 hardware checks](../../log/dec-2-hw-checks.md) and the
