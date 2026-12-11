@@ -57,13 +57,10 @@ fn macro_reports_a_refused_pad_against_its_manifest_entry() {
         }
     }
 
-    // SAFETY: The applier performs no MMIO.
-    let (owner, tx) = unsafe {
-        (
-            peripherals::LPUART2::steal(),
-            peripherals::UART2_TXD::steal(),
-        )
-    };
+    // SAFETY: The applier performs no MMIO, and no other handle to LPUART2 exists in this test.
+    let owner = unsafe { peripherals::LPUART2::steal() };
+    // SAFETY: As above; no other handle to the UART2_TXD pad exists in this test.
+    let tx = unsafe { peripherals::UART2_TXD::steal() };
     let error = assign_pins!(with &mut Denied, &owner, { TX: tx }).unwrap_err();
     assert_eq!(error.signal, "TX");
     assert_eq!(error.pad.name, "UART2_TXD");

@@ -45,30 +45,25 @@ fn assigned_pins_share_the_bank_claim_until_the_last_pin_drops() {
 
     let calls = Arc::new(Calls::default());
     assert!(claim::install(Box::leak(Box::new(Backend(calls.clone())))).is_ok());
-    // SAFETY: These stand-ins are exclusively owned and the backend performs no MMIO.
-    let (mut first, second, denied) = unsafe {
-        (
-            gpio::assign::<gpio::OutputMode, _>(
-                peripherals::PA0::steal(),
-                Default::default(),
-                Default::default(),
-                &[],
-            )
-            .unwrap(),
-            gpio::assign::<gpio::OutputMode, _>(
-                peripherals::PA1::steal(),
-                Default::default(),
-                Default::default(),
-                &[],
-            )
-            .unwrap(),
-            gpio::assign::<gpio::OutputMode, _>(
-                peripherals::PA2::steal(),
-                Default::default(),
-                Default::default(),
-                &[],
-            ),
-        )
+    // SAFETY: Each stand-in pad is stolen once here and owned only by this test.
+    let pa0 = unsafe { peripherals::PA0::steal() };
+    // SAFETY: As above.
+    let pa1 = unsafe { peripherals::PA1::steal() };
+    // SAFETY: As above.
+    let pa2 = unsafe { peripherals::PA2::steal() };
+    // SAFETY: The installed backend performs no MMIO, so no board grant is needed.
+    let mut first = unsafe {
+        gpio::assign::<gpio::OutputMode, _>(pa0, Default::default(), Default::default(), &[])
+    }
+    .unwrap();
+    // SAFETY: As above.
+    let second = unsafe {
+        gpio::assign::<gpio::OutputMode, _>(pa1, Default::default(), Default::default(), &[])
+    }
+    .unwrap();
+    // SAFETY: As above; the backend refuses this pad.
+    let denied = unsafe {
+        gpio::assign::<gpio::OutputMode, _>(pa2, Default::default(), Default::default(), &[])
     };
     assert_eq!(denied.err(), Some(PadError::Denied(-3)));
     assert_eq!(calls.opens.load(Relaxed), 1);
