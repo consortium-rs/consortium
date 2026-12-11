@@ -973,7 +973,9 @@ def check_imx93_root_reader(linux):
             reference = (driver / name).read_text()
             for rust_name, linux_name in constants.items():
                 rust = re.search(rf"const {rust_name}: u32 = (\w+);", reader)
-                kernel = re.search(rf"^#define\s+{linux_name}\s+(\w+)", reference, re.M)
+                kernel = re.search(
+                    rf"^#define\s+{linux_name}\s+(\w+)", reference, re.MULTILINE
+                )
                 if not rust or not kernel or int(rust[1], 0) != int(kernel[1], 0):
                     print(f"mimx93: {rust_name} disagrees with Linux {name}")
                     return False
