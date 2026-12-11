@@ -56,8 +56,8 @@ pin.sda = "I2C2_SDA"
 pin.scl = "I2C2_SCL"
 
 [peripheral.lpspi2]
-owner    = "cm33"
-secure   = false
+owner  = "cm33"
+secure = false
 
 [peripheral.lpi2c1]
 owner     = "cm7"

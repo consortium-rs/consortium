@@ -117,4 +117,4 @@ rate = 24_000_000
 # TPM1 uses the AON bus clock in this probe.
 [clock.tpm1]
 expect = 133_333_333
-check = false
+check  = false

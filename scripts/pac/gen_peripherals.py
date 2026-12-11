@@ -722,10 +722,12 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
             clock_arg = f", {clock}" if clock is not None else ""
             out.append(f"    impl_gate!({instance}, {gate}{clock_arg});")
     out.extend(["}", ""])
-    out.extend([
-        "pub(crate) fn gpio_gate(base: usize) -> Option<crate::rcc::Gate> {",
-        "    match base {",
-    ])
+    out.extend(
+        [
+            "pub(crate) fn gpio_gate(base: usize) -> Option<crate::rcc::Gate> {",
+            "    match base {",
+        ]
+    )
     cm0_banks = set()
     if target.chip == "stm32mp25_cm33":
         cm0 = json.loads((CHIP_DIR / "stm32mp25_cm0p.json").read_text())
@@ -899,7 +901,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         offsets = dict(gates)
         out.append("crate::claim::lpcg_keys! {")
         for instance in singleton_names(peripherals, target):
-            source = instance if instance in offsets else re.sub(r"_CH\d+$", "", instance)
+            source = (
+                instance if instance in offsets else re.sub(r"_CH\d+$", "", instance)
+            )
             if source in offsets:
                 out.append(f"    {instance} => {offsets[source]:#06x},")
         out.extend(["}", ""])
