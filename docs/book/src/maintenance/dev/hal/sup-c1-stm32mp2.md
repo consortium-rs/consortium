@@ -2,8 +2,7 @@
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C1 of the
 [roadmap](../roadmap.md#sup-c-one-family-at-a-time). Estimate:
-about 2.5–3 weeks. SUP-C1.0 was implemented on 2026-12-08. Clock and pad claims through
-`consortium-hal` are tracked in SUP-C1.3._
+about 2.5–3 weeks. What each finished step delivered is in the [HAL changelog](hal-changelog.md)._
 
 STM32MP2 goes first because it has no secure stage and no SCMI, so the parts every family
 shares are built where there are fewest unknowns. They are:
@@ -57,7 +56,7 @@ Checked against `9d5bdd9`:
   `clock_hz`.
 - **PAC before SUP-C1.2.** It had `rcc` (and `rcc_stm32mp21`), but no RIFSC, RISAF, RISAB or IAC
   blocks.
-- **Pins.** The HAL side is done: pad singletons, `PinFor`, the register `PadApplier`,
+- **Pins.** The HAL side is done (2026-12-05, SUP-A6): pad singletons, `PinFor`, the register `PadApplier`,
   `assign_pins!`, `Assigned` and bus devices. The IR has `Driver` pins and devices and a
   `Gpio` function. No emitter calls `assign_pins!` yet.
 - **Linux DTS.** `emit/linux` disables a base node only when a UIO doorbell window
@@ -107,11 +106,11 @@ Checked against `9d5bdd9`:
    - `owner` on a declared node is `CFG0811`: no core claims a board clock.
    - Drift between the manifest and the board's `-rcc.dtsi` is caught by the runtime
      check. SUP-D devkit presets can ship each board's declarations.
-2. **`frequency()` from a snapshot or from live reads** _(done in SUP-C1.1)_. Both, as the
+2. **`frequency()` from a snapshot or from live reads** _(done (2026-12-07), SUP-C1.1)_. Both, as the
    pipeline note's table says. A baked constant when the rate is `Fixed`/`Derived`/`Board`/`Stated`,
    and a live read of RCC otherwise. The HAL's `rcc::Clocks` reader serves both the
    runtime check and the `Unknown` case, so there is one formula per node.
-3. **The CID check's failure mode** _(done in SUP-C1.2)_. The safe constructors return
+3. **The CID check's failure mode** _(done (2026-12-08), SUP-C1.2)_. The safe constructors return
    `NotOwned` (each driver's `ConfigError::NotOwned`). In the claim seam the check is
    the register backend's first step, so a refusal is `ClaimError::NotGranted`.
 4. **Rate requests** _(decided 2026-12-08: rejected; extended to every family on
@@ -142,18 +141,18 @@ Checked against `9d5bdd9`:
 
 ## Steps
 
-| Step      | Contents                                                                 | Evidence                                                             | Estimate   |
-| --------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------- |
-| SUP-C1.0  | **Done.** Chip HALs own the bell singleton constructors                  | HAL and core tests, cfg snapshots, firmware and app graph checks     | 1 day      |
-| SUP-C1.1  | RCC clock reader and gate table in the HAL; `frequency()` on drivers     | fake-MMIO tests against RM0457 formulas; `just test hal host`        | 3–4 days   |
-| SUP-C1.2  | **Done.** RIF register blocks and live CID checks                        | `just pac-verify`, HAL trybuild and fake-MMIO tests, Cortex-M checks | 2 days     |
-| SUP-C1.3  | Claim seam (a); clock chains, board declarations, `CFG0811`; check (b)   | IR and `--emit clocks` snapshots; `tests/diag/`; fake backend        | 3–4 days   |
-| SUP-C1.4  | Time driver from generated code; features and knob removed; other TIMs   | generated-module snapshots; host tests of the 16-bit path            | 1 day      |
-| SUP-C1.5  | Bank claims, pad refusals (a); pin lowering, GPIO, `Assigned` (b)        | HAL host tests; generated-module snapshots; melt-pot builds          | 2.5 days   |
-| SUP-C1.6  | `emit::platform::stm32mp2`: RIF plan, RIF snippet, report                | snapshot tests; diff against the DK reference `-rif.dtsi`            | 2–3 days   |
-| SUP-C1.7  | SUP-C0.4: disabled nodes, `pinctrl`, GPIO names and consumers, DMA masks | snapshot tests; `dtc` compile of the wrapper in the container        | 1.5–2 days |
-| SUP-C1.8  | Board run on the STM32MP257F-DK (`HIL P<n>`)                             | dated log entry                                                      | 1–1.5 days |
-| **Total** |                                                                          |                                                                      | **~3 wks** |
+| Step      | Contents                                                                                      | Evidence                                                             | Estimate   |
+| --------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------- |
+| SUP-C1.0  | **Done (2026-12-08).** Chip HALs own the bell singleton constructors                          | HAL and core tests, cfg snapshots, firmware and app graph checks     | 1 day      |
+| SUP-C1.1  | **Done (2026-12-07).** RCC clock reader and gate table in the HAL; `frequency()` on drivers   | fake-MMIO tests against RM0457 formulas; `just test hal host`        | 3–4 days   |
+| SUP-C1.2  | **Done (2026-12-08).** RIF register blocks and live CID checks                                | `just pac-verify`, HAL trybuild and fake-MMIO tests, Cortex-M checks | 2 days     |
+| SUP-C1.3  | **Done (2026-12-10).** Claim seam (a); clock chains, board declarations, `CFG0811`; check (b) | IR and `--emit clocks` snapshots; `tests/diag/`; fake backend        | 3–4 days   |
+| SUP-C1.4  | **Done (2026-12-10).** Time driver from generated code; features and knob removed; other TIMs | generated-module snapshots; host tests of the 16-bit path            | 1 day      |
+| SUP-C1.5  | **Done (2026-12-11).** Bank claims, pad refusals (a); pin lowering, GPIO, `Assigned` (b)      | HAL host tests; generated-module snapshots; melt-pot builds          | 2.5 days   |
+| SUP-C1.6  | `emit::platform::stm32mp2`: RIF plan, RIF snippet, report                                     | snapshot tests; diff against the DK reference `-rif.dtsi`            | 2–3 days   |
+| SUP-C1.7  | SUP-C0.4: disabled nodes, `pinctrl`, GPIO names and consumers, DMA masks                      | snapshot tests; `dtc` compile of the wrapper in the container        | 1.5–2 days |
+| SUP-C1.8  | Board run on the STM32MP257F-DK (`HIL P<n>`)                                                  | dated log entry                                                      | 1–1.5 days |
+| **Total** |                                                                                               |                                                                      | **~3 wks** |
 
 SUP-C1.0 established the dependency graph for the remaining steps.
 SUP-C1.1 and SUP-C1.2 are independent HAL changes. SUP-C1.3 needs SUP-C1.1's gate table
@@ -163,36 +162,11 @@ SUP-B's IR.
 
 ### SUP-C1.0: doorbell constructors move to the chip HALs
 
-**Implemented 2026-12-08.** Each chip HAL depends on `consortium-core` and forwards
-its selected chip feature to core and its PAC. This removes the dependency edge
-that prevented the HAL from using PMI providers. Core's chip features select
-the doorbell register layouts and base tables.
-
-| Entry point                                               | Use                                                                                                                                 |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `consortium_hal_imx9::bell::mu::<S, N, _>(p.MU7_MUB)`     | The singleton's `MuWindow` type binds the MU window. The constructor checks the instance number and opens its LPCG gate on i.MX 93. |
-| `consortium_hal_stm32mp2::bell::ipcc::<S, N, _>(p.IPCC1)` | The singleton's `IpccWindow` type identifies the IPCC instance. IPCC2 is available on STM32MP25.                                    |
-| `consortium_hal_stm32mp2::bell::hsem::<S, 1>(p.HSEM)`     | The singleton identifies HSEM. The type selects the interrupt bank. Available on STM32MP23 and STM32MP25.                           |
-| `BellA::new_mapped(base)`                                 | Linux passes the UIO-mapped virtual address. The HAL constructors use the register model's `BellHw::PHYS_BASE` on firmware.         |
-
-The register models, `BellA`, `LineWait`, and both interrupt service entry points
-remain in `consortium-core::bell`. Generated MCU code calls the HAL constructor
-and uses the same core doorbell type in `impl_channel!` and the generated
-`service_interrupt::<H>()` call. App manifests select the chip on
-`consortium-core` or through the `consortium-runtime-app` chip feature.
-
-The six-chip HAL host matrix, core bell tests, cfg snapshots and generated-code
-compile checks passed. The i.MX93, i.MX95, i.MX95 SCMI and STM32MP25 melt-pot
-firmware targets passed `cargo check --locked` in `just linux-full`. Cargo
-dependency trees for the three Linux applications omitted the chip HALs and PACs.
-The register sequences were preserved. Board verification is tracked in SUP-C1.8,
-SUP-C2.9 and SUP-C3.6.
-
-A possible follow-up is to derive the `BASE` tables from the HAL's generated map.
-That would require a window marker type to preserve the firmware ISR's
-`BellHw::PHYS_BASE`.
+**Done (2026-12-08);** see the [changelog](hal-changelog.md#dec-8-2026).
 
 ### SUP-C1.1: the RCC clock reader
+
+**Done (2026-12-07);** see the [changelog](hal-changelog.md#dec-7-2026).
 
 - `hal-stm32mp2::rcc` (new module): `Clocks`, a read-only view of the tree computed from
   the live registers. It covers the PLL outputs (`PLLxCFGR*`), the flexgen crossbar
@@ -215,65 +189,16 @@ That would require a window marker type to preserve the firmware ISR's
 
 ### SUP-C1.2: RIF registers and the CID check
 
-`scripts/pac` generates RIFSC, RISAF, RISAB and IAC accessors from ST's CM33 headers,
-including the nested register arrays and typed DMA channel `CCIDCFGR`. The HAL's
-RIFSC peripheral indices come from ST's ResourcesManager tables for each die.
-
-Safe constructors for RIFSC-backed peripherals and DMA channels read the live CID
-filter once before setup. With filtering enabled they require the local static CID
-(CID2 on M33 and CID3 on CM0+). A different static CID or semaphore filtering returns
-`NotOwned`. Disabled CID filtering is accepted with a warning when `defmt` is
-enabled. The check covers CID filtering. Secure and privileged access and resources
-with their own protection, such as GPIO pins and IPCC channels, follow their
-platform-specific configuration.
-
-`rif::cid_of(index)` and `dma::cid_of(&channel)` expose these reads to the SUP-C1.8
-board probe. The generated STM32 time-driver setup checks TIM2's grant before the
-first RCC write.
-
-The STM32MP21/23/25 HAL host tests and Cortex-M33 compile checks passed. The
-STM32MP25 firmware cross-check and the Cortex-M0+ HAL check with its
-critical-section atomic fallback also passed. Board verification is tracked in SUP-C1.8.
+**Done (2026-12-08);** see the [changelog](hal-changelog.md#dec-8-2026).
 
 ### SUP-C1.3: clock resolution and generated claims
 
 SUP-C1.3 lands in two parts: the HAL seam and driver claims first (SUP-C1.3a), then the
 `consortium-cfg` half (SUP-C1.3b).
 
-**SUP-C1.3a was implemented on 2026-12-10.** What landed, and where it differs from the
-bullets below:
+**SUP-C1.3a: done (2026-12-10);** see the [changelog](hal-changelog.md#dec-10-2026).
 
-- `consortium-hal::claim::Claims<N>` is the slot and counter, shared code. Each chip
-  HAL keeps one static (32 keys) behind `claim::install`/`take`. Installing or taking
-  is refused while a claim is held, since its release would reach the wrong backend.
-  A backend runs outside the critical section, and a claim made meanwhile is `Busy`.
-- On STM32MP2 the key is the RCC gate's index, and `claim::enable::<T>()` returns a
-  `Claim` guard that drivers keep as a field, so it is released after their `Drop`
-  has stopped the block. Split halves (UART, CAN) each hold a reference. The time
-  driver and the doorbells claim for the program's lifetime.
-- The CID check is `claim::check::<T>()`, called by safe constructors before the
-  gate claim. Raw constructors claim the gate without it. DMA channels keep their
-  `CCIDCFGR` check.
-- The built-in backend sets `LPEN` with `EN`, and restores both bits it found: a
-  gate closed in sleep would stop an async driver or the time driver in WFI.
-  `bringup`'s hard-coded RCC write is gone.
-- Raw constructors that were infallible now return `Result<_, ClaimError>`. The
-  doorbell constructors stay infallible and panic on a refusal, which the built-in
-  backend never gives.
-- GPIO bank gates are claimed in SUP-C1.5a with the pins, which also generates i.MX 93's
-  `Claimable` keys. i.MX 95/952 keys come with SUP-C3.3; SUP-C1.3a only moves `hal-imx9`'s
-  pad slot.
-- Host tests: the seam's fake backend (counts, a refusal, fallback, install/take
-  while held, re-entry), `EN`/`LPEN` restore, and every chip feature's suite, plus
-  Cortex-M33/M7/M0+ checks and the MP25 melt-pot firmware under both manifests.
-
-**SUP-C1.3b was implemented on 2026-12-10.** The chip database resolves STM32MP2
-kernel and bus clocks through flexgen outputs, dividers and muxes. Board declarations
-feed the generated RCC snapshot and grant no ownership. `CFG0811` rejects a
-controller-core rate request or source on every family, and `CFG0812` catches derived
-rates outside the documented STM32MP2 limits. Generated STM32MP2 `init()` checks live
-rates and declared PLL settings after installing the snapshot. The Linux fragment
-emits the HSE frequency and mode when the manifest declares it.
+**SUP-C1.3b: done (2026-12-10);** see the [changelog](hal-changelog.md#dec-10-2026).
 
 Implementation scope follows the [pipeline note's SUP-C list](../cfg/pipeline.md#stages):
 
@@ -336,18 +261,7 @@ ClockKey`).
 
 ### SUP-C1.4: the time driver from generated code
 
-**SUP-C1.4 was implemented on 2026-12-10.** The generated firmware module invokes
-`time_driver!` once to register its Embassy driver. After installing the clock
-snapshot, generated `init()` checks TIM2's RIF grant, claims the clock gate, and
-starts the driver with `TIM2::frequency()`. It sets the priority and enables the
-same NVIC vector it generates for the timer. The melt-pot manifests declare the
-DK's 40 MHz HSE so the live reader can resolve TIM2 even with a Linux tree that
-exposes HSE through SCMI. Linux trees with a `clk_hse` node receive the oscillator
-override in the generated fragment.
-
-The HAL always compiles the driver. Firmware registers it with the macro, and the
-manifest controls generated registration. The `time-driver-gp-tim` feature and the
-STM32MP2 `Config::time_driver` field have been removed.
+**Done (2026-12-10);** see the [changelog](hal-changelog.md#dec-10-2026).
 
 `CFG0901` keeps TIM3/4/5/12/15 gated on hardware validation. SUP-C1.8 runs TIM2 and one
 16-bit timer the running RIF gives the M33. TIM6 lacks capture/compare channels and
@@ -360,6 +274,8 @@ lists. It lands in two parts, split as SUP-C1.3 was (planned 2026-12-10): a HAL 
 family needs (SUP-C1.5a), then the shared codegen (SUP-C1.5b).
 
 #### SUP-C1.5a: bank claims and pad refusals, in every chip HAL
+
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
 
 - **GPIO bank clocks go through the claim seam.** An assigned pin holds a `Claim` on
   its bank and releases it on drop; the seam's counts cover a bank shared by several
@@ -383,6 +299,8 @@ family needs (SUP-C1.5a), then the shared codegen (SUP-C1.5b).
   backend refusing a pad; the i.MX 93 key table against the `LPCG` table.
 
 #### SUP-C1.5b: generated pin lowering
+
+**Done (2026-12-11);** see the [changelog](hal-changelog.md#dec-11-2026).
 
 Shared codegen, landing here once:
 

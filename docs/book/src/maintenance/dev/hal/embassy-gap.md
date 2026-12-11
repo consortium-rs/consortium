@@ -171,10 +171,8 @@ instance.
       `init()` (constructors do not take signal pins; see the
       [pin-assignment design](pin-assignment.md)). Reference: Embassy's
       `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
-      _Status (2026-12-05):_ HAL side done in SUP-A6 (PR #97): pad singletons,
-      `PinFor`, `PadApplier` and `assign_pins!`, `Assigned` singletons carrying each
-      instance's `HwConfig`, and per-device bus settings. Manifest schema (SUP-B1.4) and
-      per-family lowering (SUP-C0.3) remain.
+      _HAL side done (2026-12-05, SUP-A6); schema done (2026-12-06, SUP-B1.4); lowering
+      done on STM32MP2 (2026-12-11, SUP-C1.5), open on i.MX (SUP-C2.5, SUP-C3.2)._
 
 - [x] **SUP-A1 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
@@ -203,22 +201,16 @@ instance.
       `Peri<'static, T>`, so a driver could not be rebuilt with a different configuration.
       Take `Peri<'d, T>` (allowing `reborrow()`), and implement
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
-      _Status:_ done with SUP-A4 (2026-12-05); the reborrow round trip passed on MP25 and
-      i.MX 93. Since SUP-C0.3's HAL side, safe constructors take `Assigned<'d, T>` (which
-      reborrows with its `HwConfig`), and a bare `Peri<'d, T>` goes through the `unsafe`
-      `*_raw` constructors.
+      _Done (2026-12-05, SUP-A4)._ Safe constructors take `Assigned<'d, T>`, which reborrows with
+      its `HwConfig`; a bare `Peri<'d, T>` goes through the `unsafe` `*_raw` constructors.
 - [ ] **SUP-D1 EXTI / GPIO edge interrupts.** Both `gpio.rs` have an unwired `State`. MP2
       needs an EXTI driver (no PAC block yet) and `ExtiInput`; i.MX 9 needs the RGPIO
       `ICR`/`ISFR` path on `GPIOn_0/1`. Implement `embedded_hal_async::digital::Wait`.
       Reference: `embassy-stm32/src/exti`, `embassy-nxp/src/gpio/rt1xxx.rs`.
 - [x] **SUP-A6 GPIO modes.** MP2 lacked pull, speed, open-drain, alternate-function and
       analog; i.MX 9 lacked IOMUXC pad control (mux, pull, drive, `SION`, input select).
-      _Status:_ done with SUP-C0.3's HAL side (2026-12-05, PR #97). `Output`, `Flex`,
-      `Input<'d, Blocking>` and STM32MP2 analog are built from `gpio::Assigned<'d, M>`,
-      which carries mode, polarity, `initial` and pad config (`PinConfig`: bias, drive,
-      speed). Open-drain is pad config (`drive = "open-drain"`), so there is no separate
-      `OutputOpenDrain`, and alternate functions are applied by `assign_pins!` rather
-      than an `AfType`. `Input<'d, Async>` waits for SUP-D1.
+      _Done (2026-12-05, SUP-A6)._ Open-drain is pad config, alternate functions are applied by
+      `assign_pins!`, and `Input<'d, Async>` waits for SUP-D1.
 - [ ] **SUP-C0.2 Clock model.** A read-only view of the clock tree (MP2 flexgen
       `XBAR`/`FINDIV`/`PREDIV`; i.MX 9 `CLOCK_ROOT`) with a `clocks()` accessor, following
       `embassy-mcxa/src/clocks`.
@@ -267,14 +259,7 @@ instance.
 
 - [x] **SUP-B2 i.MX 95 SCMI client.** Clocks, power domains, pinctrl and resets belong to the
       System Manager and are requested over an MU with SCMI.
-      _Status (2026-12-07):_ done (PR #100). `consortium-pmi-scmi` is the agent (BASE,
-      CLOCK, PINCTRL, POWER, RESET over SMT with the System Manager's CRC32), the chip
-      database's `platform.scmi` record names the M7's channel (MU5 window A, lines 0–2,
-      SMT buffers in that MU's SRAM), and `consortium-cfg` reserves it (`CFG0702`). BASE
-      passed on the FRDM-i.MX95 ([Dec 7 log](../../log/dec-7-imx95-scmi.md)); see the
-      [binding plan](../pmi/sup-b2-imx95-binding.md). Nothing calls it from generated code
-      yet, so `clock.rs` stays inert on i.MX 95 and depends on the SM configuration
-      pre-opening everything until SUP-C lowers SUP-C0.1–SUP-C0.3 into SCMI calls.
+      _Done (2026-12-07, SUP-B2)._ Generated code calls it from SUP-C3.
 
 - [ ] **SUP-C1.6 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
       CID before initialization ([SUP-C1.2](sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).

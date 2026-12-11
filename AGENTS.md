@@ -1273,6 +1273,15 @@ the detailed plans, named after the item they implement (`hal/sup-c1-stm32mp2.md
 never order work themselves. The roadmap's old ID map translates IDs in commit messages
 and dated logs (`P2.6`, `C9.3`, `M5`, `B8.4`, `Track R`).
 
+When an item finishes, mark it `Done (YYYY-MM-DD)` in the roadmap and in its plan, and
+write nothing else there about what was done. The description (what landed, how it was
+verified, what moved to a later item) goes into the track's changelog under that date:
+`docs/book/src/maintenance/dev/hal/hal-changelog.md` for `SUP`, and for other tracks a
+`changelog.md` in the track's folder, created with its first finished item. Every `Done`
+carries a date. Each finished item also gets one dated line in
+`docs/book/src/maintenance/changelog.md`, the project-wide timeline (which also covers
+work from before the roadmap), linking to the track changelog for detail.
+
 ## Dependency Policy
 
 Use credible crates for common functionality, especially in tests. Before adding a

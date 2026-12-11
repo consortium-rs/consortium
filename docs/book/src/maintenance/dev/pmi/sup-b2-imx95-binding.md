@@ -1,7 +1,7 @@
 # SUP-B2 i.MX 95 System Manager Binding (Plan)
 
 **Date:** 2026-12-05
-**Status:** Done 2026-12-07 ([board run](../../log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
+**Status:** Done (2026-12-07); see the [changelog](../hal/hal-changelog.md#dec-7-2026) and the [board run](../../log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
 [roadmap](../roadmap.md#sup-b-shared-seams)
 (the first SUP-B step is the [Configuration Pipeline](../cfg/pipeline.md), SUP-B1).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; SUP-B supports
@@ -239,8 +239,8 @@ agent in generated `init()`.
 | SUP-B2.4  | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
 | **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
 
-The rows are in landing order. All four landed on 2026-12-07; SUP-B2.4 passed on the board
-that day ([Dec 7 log](../../log/dec-7-imx95-scmi.md)). The
+The rows are in landing order. All four: done (2026-12-07); see the
+[changelog](../hal/hal-changelog.md#dec-7-2026). The
 System Manager's CRC is implemented in the agent with its own 16-entry table rather
 than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. SUP-B2.2 depends on neither SUP-B2.1 nor SUP-B2.3. SUP-B2.4 needs both
 SUP-B2.1's values and SUP-B2.2's CRC and ECC-safe access, since the System Manager answers an

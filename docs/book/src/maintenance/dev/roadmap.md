@@ -25,6 +25,16 @@ Every item has an ID of the form `TRACK-<stage><step>.<item>`:
 - **Item:** `.n` after the step (`SUP-C1.3`), with an optional letter for a split item
   (`SUP-C1.3a`).
 
+**State and changelogs.** An item's state is `Open`, `In progress` or `Done (YYYY-MM-DD)`,
+and nothing else: no description of what was done. What a finished item delivered, how
+it was verified and what it carried forward go into its track's changelog, under the
+date it was done: the [HAL changelog](hal/hal-changelog.md) for `SUP`, and for the other
+tracks a `changelog.md` in the track's folder, started with its first finished item.
+Every finished item also gets one line in the [project changelog](../changelog.md), the
+single timeline of what was completed when.
+Plans follow the same rule: a finished step keeps its design text and gains a
+`Done (YYYY-MM-DD)` marker linking to the changelog entry.
+
 IDs are permanent: a finished item keeps its ID, and a dropped one is struck through,
 not reused. Code comments, diagnostics and docs use these IDs. Commit messages and the
 dated [engineering logs](../log/index.md) keep the IDs they were written with; the
@@ -34,7 +44,7 @@ dated [engineering logs](../log/index.md) keep the IDs they were written with; t
 
 | Track                     | Contents                                                                                   | State                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` under way (C1.0–C1.4, C2.1–C2.2 done) |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` under way (C1.0–C1.5, C2.1–C2.2 done) |
 | **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                       | `-memory` validated on hardware; wired transports host-tested only      |
 | **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI are stubs                     |
 | **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                                     | Not started; gated on ST and NXP being complete                         |
@@ -112,8 +122,7 @@ closes it.
 
 ### SUP-0 Groundwork
 
-Done in October 2026.
-Defects found while comparing against Embassy, and small independent fixes. Details and
+Done (2026-10-05). Defects found while comparing against Embassy, and small independent fixes. Details and
 residue are in the [gap analysis](hal/embassy-gap.md#sup-0-groundwork).
 
 | ID        | Item                                  |
@@ -129,35 +138,34 @@ residue are in the [gap analysis](hal/embassy-gap.md#sup-0-groundwork).
 
 ### SUP-A Typed HAL
 
-Done on 2026-12-05. Each step ended with the melt-pot bring-up passing on all three boards.
+Done (2026-12-05). Each step ended with the melt-pot bring-up passing on all three boards.
 
-| ID       | Item                                                                | State                                                                                                               | Plan                                                        |
-| -------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `SUP-A1` | Typed DMA requests; STM32MP2 `init()` refuses cut 1                 | Done; DMA verified on all three boards ([Dec 3 log](../log/dec-3-dma-irq.md))                                       |                                                             |
-| `SUP-A2` | Generator data: clock gates and every interrupt line per peripheral | Done; register versions deferred until a driver needs them                                                          |                                                             |
-| `SUP-A3` | Every interrupt line, with the i.MX 95/952 IRQSTEER driver          | Done; steered source _n_ is input `n - 234` ([Dec 3 log](../log/dec-3-dma-irq.md#mu7_a-and-the-rule))               |                                                             |
-| `SUP-A4` | Typed interrupts with `Peri<'d, T>` and `SetConfig`                 | Done on MP25 and i.MX 93 ([Dec 5 log](../log/dec-5-typed-interrupts.md)); the i.MX 95 I2C check moved to `SUP-C3.6` | [Typed Interrupts](hal/sup-a4-typed-interrupts.md)          |
-| `SUP-A5` | Generated vectors for the async drivers                             | Done; the generated IRQSTEER dispatch is checked on hardware in `SUP-C3.6`                                          |                                                             |
-| `SUP-A6` | Typed pins (HAL side) with GPIO modes                               | Done (PR #97); the physical run of pins and GPIO modes moved to the stage C board runs                              | [Pin Assignment](hal/pin-assignment.md#implementation-plan) |
+| ID       | Item                                                                | State             | Plan                                                        |
+| -------- | ------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------- |
+| `SUP-A1` | Typed DMA requests; STM32MP2 `init()` refuses cut 1                 | Done (2026-12-03) |                                                             |
+| `SUP-A2` | Generator data: clock gates and every interrupt line per peripheral | Done (2026-12-03) |                                                             |
+| `SUP-A3` | Every interrupt line, with the i.MX 95/952 IRQSTEER driver          | Done (2026-12-03) |                                                             |
+| `SUP-A4` | Typed interrupts with `Peri<'d, T>` and `SetConfig`                 | Done (2026-12-05) | [Typed Interrupts](hal/sup-a4-typed-interrupts.md)          |
+| `SUP-A5` | Generated vectors for the async drivers                             | Done (2026-12-05) |                                                             |
+| `SUP-A6` | Typed pins (HAL side) with GPIO modes                               | Done (2026-12-05) | [Pin Assignment](hal/pin-assignment.md#implementation-plan) |
 
 ### SUP-B Shared seams
 
-Done on 2026-12-07.
+Done (2026-12-07).
 
-| ID         | Item                                                                                | State                                          | Plan                                           |
-| ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------- |
-| `SUP-B1`   | `consortium-cfg` restructure, the access-control IR and its manifest schema         | Done (2026-12-06)                              | [Configuration Pipeline](cfg/pipeline.md)      |
-| `SUP-B1.0` | Diagnostics: `diag`, `source`, `DiagCtxt`, diagnostic UI tests                      | Done                                           |                                                |
-| `SUP-B1.1` | `Target`, the IR, resolvers and `freeze` for the old schema                         | Done                                           |                                                |
-| `SUP-B1.2` | `analysis` and `emit` replace `bridge` and `components`                             | Done                                           |                                                |
-| `SUP-B1.3` | Structured emission; `consortium.dtsi` and its wrapper; overlay mode removed        | Done                                           |                                                |
-| `SUP-B1.4` | Ownership schema into the IR: pad config, `[gpio]`, devices, properties, `legalize` | Done                                           |                                                |
-| `SUP-B1.5` | Clock schema and IR; `[profile] time_driver`                                        | Done                                           | [Clocks](cfg/pipeline.md#clocks)               |
-| `SUP-B2`   | i.MX 95 System Manager binding: `platform.scmi` record, MU reservation, SMT CRC32   | Done (PR #100); BASE passed on the FRDM-i.MX95 | [i.MX 95 Binding](pmi/sup-b2-imx95-binding.md) |
-| `SUP-B3`   | CI runs the HAL and PMI host tests once per chip feature                            | Done                                           |                                                |
+| ID         | Item                                                                                | State             | Plan                                           |
+| ---------- | ----------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------- |
+| `SUP-B1`   | `consortium-cfg` restructure, the access-control IR and its manifest schema         | Done (2026-12-06) | [Configuration Pipeline](cfg/pipeline.md)      |
+| `SUP-B1.0` | Diagnostics: `diag`, `source`, `DiagCtxt`, diagnostic UI tests                      | Done (2026-12-06) |                                                |
+| `SUP-B1.1` | `Target`, the IR, resolvers and `freeze` for the old schema                         | Done (2026-12-06) |                                                |
+| `SUP-B1.2` | `analysis` and `emit` replace `bridge` and `components`                             | Done (2026-12-06) |                                                |
+| `SUP-B1.3` | Structured emission; `consortium.dtsi` and its wrapper; overlay mode removed        | Done (2026-12-06) |                                                |
+| `SUP-B1.4` | Ownership schema into the IR: pad config, `[gpio]`, devices, properties, `legalize` | Done (2026-12-06) |                                                |
+| `SUP-B1.5` | Clock schema and IR; `[profile] time_driver`                                        | Done (2026-12-06) | [Clocks](cfg/pipeline.md#clocks)               |
+| `SUP-B2`   | i.MX 95 System Manager binding: `platform.scmi` record, MU reservation, SMT CRC32   | Done (2026-12-07) | [i.MX 95 Binding](pmi/sup-b2-imx95-binding.md) |
+| `SUP-B3`   | CI runs the HAL and PMI host tests once per chip feature                            | Done (2026-12-07) |                                                |
 
-`SUP-B2`'s items `SUP-B2.1`–`B2.4` are in its plan; `SUP-B2.4` is the board check
-(`HIL S1`, `HIL S2`).
+`SUP-B2`'s items `SUP-B2.1`–`B2.4` are in its plan, all done (2026-12-07).
 
 ### SUP-C One family at a time
 
@@ -185,11 +193,11 @@ _Plan:_ [Stage C, STM32MP2](hal/sup-c1-stm32mp2.md).
 | ID         | Item                                                            | State             |
 | ---------- | --------------------------------------------------------------- | ----------------- |
 | `SUP-C1.0` | Doorbell constructors move to the chip HALs                     | Done (2026-12-08) |
-| `SUP-C1.1` | The RCC clock reader                                            | Done              |
-| `SUP-C1.2` | RIF registers and the CID check                                 | Done              |
+| `SUP-C1.1` | The RCC clock reader                                            | Done (2026-12-07) |
+| `SUP-C1.2` | RIF registers and the CID check                                 | Done (2026-12-08) |
 | `SUP-C1.3` | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10) |
-| `SUP-C1.4` | The time driver from generated code                             | Done              |
-| `SUP-C1.5` | `init()` pin lowering                                           | Open              |
+| `SUP-C1.4` | The time driver from generated code                             | Done (2026-12-10) |
+| `SUP-C1.5` | `init()` pin lowering                                           | Done (2026-12-11) |
 | `SUP-C1.6` | The RIF snippet and report                                      | Open              |
 | `SUP-C1.7` | Linux exclusion in `consortium.dtsi`                            | Open              |
 | `SUP-C1.8` | The board run                                                   | Open              |
@@ -198,17 +206,17 @@ _Plan:_ [Stage C, STM32MP2](hal/sup-c1-stm32mp2.md).
 clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-imx93.md),
 [Secure Stage and CMSE](pmi/secure-stage.md).
 
-| ID         | Item                                      | State |
-| ---------- | ----------------------------------------- | ----- |
-| `SUP-C2.1` | The reset routine                         | Done  |
-| `SUP-C2.2` | TRDC geometry                             | Done  |
-| `SUP-C2.3` | Resolver and `Session` checks             | Open  |
-| `SUP-C2.4` | The grant table                           | Open  |
-| `SUP-C2.5` | The services and the CMSE backend         | Open  |
-| `SUP-C2.6` | Reading CCM, and the backends in `init()` | Open  |
-| `SUP-C2.7` | Checks and the device tree                | Open  |
-| `SUP-C2.8` | ELF checks and breadcrumbs                | Open  |
-| `SUP-C2.9` | The board run                             | Open  |
+| ID         | Item                                      | State             |
+| ---------- | ----------------------------------------- | ----------------- |
+| `SUP-C2.1` | The reset routine                         | Done (2026-12-09) |
+| `SUP-C2.2` | TRDC geometry                             | Done (2026-12-09) |
+| `SUP-C2.3` | Resolver and `Session` checks             | Open              |
+| `SUP-C2.4` | The grant table                           | Open              |
+| `SUP-C2.5` | The services and the CMSE backend         | Open              |
+| `SUP-C2.6` | Reading CCM, and the backends in `init()` | Open              |
+| `SUP-C2.7` | Checks and the device tree                | Open              |
+| `SUP-C2.8` | ELF checks and breadcrumbs                | Open              |
+| `SUP-C2.9` | The board run                             | Open              |
 
 **`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager
 snippet. _Plan:_ [Stage C, i.MX 95/952](hal/sup-c3-imx95.md).

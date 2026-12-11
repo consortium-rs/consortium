@@ -223,6 +223,18 @@ changed. The work landed in data, platform plumbing and new chips:
   and 13. The generator and `consortium-data` use the measured rule; i.MX 952 is
   assumed to number alike.
 
+### Dec 4, 2026
+
+- **SUP-A4.** _Steps 1 and 2._ The `consortium-hal` interrupt machinery (`bind_interrupts!`,
+  `mode`, host tests for the expansion; both HALs mount `pub mod interrupt` with
+  `enable_line`/`disable_line`) and the generator (`typelevel_interrupts!` and the line
+  types in `impl_*!`, all six maps regenerated, the `pac-test` cross-check).
+- **SUP-A4.** _I2C._ Done in both HALs and in one commit with its step 4 share, since removing
+  `i2c::on_interrupt` breaks the generated vectors. Its spurious-call audit passed: both
+  handlers act only on flags that are enabled and asserted. `SetConfig` comes from
+  `embassy-embedded-hal` 0.6.0, whose crates.io release still depends on
+  `embassy-hal-internal` 0.4, so the lockfile carries both 0.4 and 0.5.
+
 ### Dec 5, 2026
 
 - **SUP-A1.** _Progress._ Request numbers are generated into
@@ -334,6 +346,40 @@ changed. The work landed in data, platform plumbing and new chips:
   pins stay open for their schema (SUP-B1.4) and lowering (SUP-C0.3). Carried to the
   `SUP-C` board runs: a physical run of the pins and GPIO modes, and the generated
   i.MX 95 IRQSTEER dispatch check. `SUP-B` is next.
+- **SUP-A4.** _Driver pass._ SPI done 2026-12-05, in both HALs, as `Spi<'d, M>` (both erased; no DMA methods yet).
+  Its spurious-call audit passed: both handlers act only on flags that are enabled and
+  asserted. A frequency below the slowest divider is now
+  `ConfigError::FrequencyOutOfRange`; it used to clamp and run faster than asked. A
+  frequency above the fastest still runs at the fastest, which stays within the request.
+  The i.MX 952 LPSPI9, steered through `IRQSTEER_11`, links with its binding. I3C and
+  CAN done 2026-12-05, in both HALs, as `I3c<'d, M>` and `Can<'d, M>` (erased), with the
+  FDCAN glue. Neither has a steered instance on any chip. Their spurious-call audits
+  passed: the I3C handlers act only on enabled, asserted sources, and the CAN handlers
+  do that and, like UART's, also return unless an async driver is live, since a disabled
+  FlexCAN or an M_CAN left in `INIT` is not a register file worth reading. CAN keeps its
+  line and half count in `State` because its halves split; the last half dropped
+  disables the controller and the line. I3C's `clock_hz` moved out of `Config` into the
+  constructor, and `set_timeout` became `Config::timeout`, as for SPI. A CAN bit rate
+  the prescaler cannot reach is now `ConfigError::BitrateOutOfRange`; it used to clamp.
+  The i.MX error and wakeup lines and the MP2 `it1` line stay unbound, because no
+  handler services them. DMA, LPTIM/LPTMR and ADC done 2026-12-05; i.MX eDMA errors go
+  to a controller-level handler, and a shared error source stays enabled until its last
+  channel drops. The mode parameter then lost its default on every driver: `new` lives
+  only on `Async` and `new_blocking` only on `Blocking`. GPIO, watchdog and timers (the
+  `'d` only tier) done 2026-12-05; a dropped timer stops its counter, and MP2
+  `Timer::free` needs an owned singleton. Step 3 is complete.
+- **SUP-A4.** _Examples and docs._ melt-pot's `dma_check.rs` on all three boards binds through `bind_interrupts!`, and
+  the i.MX 95 `irq_check.rs` binds its ten IRQSTEER output vectors the same way.
+  AGENTS.md, both HAL `lib.rs` docs, the HAL index, the roadmap and the gap analysis
+  describe the finished state.
+- **SUP-A4.** _Hardware run_ ([log](../../log/dec-5-typed-interrupts.md)). MP25 and i.MX 93 passed: the DMA vectors
+  bound through `bind_interrupts!` ran once each, and an async I2C driver built from the
+  generated `Irqs` resolved a NACK probe through its interrupt. Its line was masked
+  before construction and after each drop, and it did the same after a reborrow and
+  `set_config` to 400 kHz. On i.MX 95 the DMA check passed, but the M7's first LPI2C1
+  access was a BusFault: the RPMsg System Manager configuration does not grant it. That
+  check moves to SUP-C3.6. A re-run without it passed the IRQSTEER check: all ten output
+  vectors, bound through `bind_interrupts!`, ran once for their forced inputs.
 
 ### Dec 7, 2026
 
@@ -349,6 +395,10 @@ changed. The work landed in data, platform plumbing and new chips:
   table test skips `impl_gpio_pin!`, which names a pad, not a block.
 - **SUP-B.** _Complete_ (PR #100): SUP-B1's pipeline (SUP-B1.0–B1.5), SUP-B2 and the CI
   item (SUP-B3) of the [roadmap](../roadmap.md#sup-b-shared-seams). `SUP-C` is next.
+- **SUP-C1.1.** The RCC clock reader: `hal-stm32mp2::rcc::Clocks` computes the PLL,
+  flexgen crossbar and oscillator rates from the live registers, with formulas cited
+  from RM0457 and RM0506, and `gen_peripherals.py` emits each instance's RCC `Gate`
+  from the chip dump's `clock.rcc` record (PR #101).
 
 ### Dec 8, 2026
 
@@ -356,7 +406,68 @@ changed. The work landed in data, platform plumbing and new chips:
   The HALs forward their chip feature to `consortium-core`, which provides the
   register models and Linux UIO constructor. Generated MCU code and the i.MX95
   SCMI example use the new constructors.
-  [Implementation and verification](sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals).
+
+  Details:
+
+  Each chip HAL depends on `consortium-core` and forwards
+  its selected chip feature to core and its PAC. This removes the dependency edge
+  that prevented the HAL from using PMI providers. Core's chip features select
+  the doorbell register layouts and base tables.
+
+  | Entry point                                               | Use                                                                                                                                 |
+  | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+  | `consortium_hal_imx9::bell::mu::<S, N, _>(p.MU7_MUB)`     | The singleton's `MuWindow` type binds the MU window. The constructor checks the instance number and opens its LPCG gate on i.MX 93. |
+  | `consortium_hal_stm32mp2::bell::ipcc::<S, N, _>(p.IPCC1)` | The singleton's `IpccWindow` type identifies the IPCC instance. IPCC2 is available on STM32MP25.                                    |
+  | `consortium_hal_stm32mp2::bell::hsem::<S, 1>(p.HSEM)`     | The singleton identifies HSEM. The type selects the interrupt bank. Available on STM32MP23 and STM32MP25.                           |
+  | `BellA::new_mapped(base)`                                 | Linux passes the UIO-mapped virtual address. The HAL constructors use the register model's `BellHw::PHYS_BASE` on firmware.         |
+
+  The register models, `BellA`, `LineWait`, and both interrupt service entry points
+  remain in `consortium-core::bell`. Generated MCU code calls the HAL constructor
+  and uses the same core doorbell type in `impl_channel!` and the generated
+  `service_interrupt::<H>()` call. App manifests select the chip on
+  `consortium-core` or through the `consortium-runtime-app` chip feature.
+
+  The six-chip HAL host matrix, core bell tests, cfg snapshots and generated-code
+  compile checks passed. The i.MX93, i.MX95, i.MX95 SCMI and STM32MP25 melt-pot
+  firmware targets passed `cargo check --locked` in `just linux-full`. Cargo
+  dependency trees for the three Linux applications omitted the chip HALs and PACs.
+  The register sequences were preserved. Board verification is tracked in SUP-C1.8,
+  SUP-C2.9 and SUP-C3.6.
+
+  A possible follow-up is to derive the `BASE` tables from the HAL's generated map.
+  That would require a window marker type to preserve the firmware ISR's
+  `BellHw::PHYS_BASE`.
+
+- **SUP-C1.2.** RIF registers and the CID check.
+
+  `scripts/pac` generates RIFSC, RISAF, RISAB and IAC accessors from ST's CM33 headers,
+  including the nested register arrays and typed DMA channel `CCIDCFGR`. The HAL's
+  RIFSC peripheral indices come from ST's ResourcesManager tables for each die.
+
+  Safe constructors for RIFSC-backed peripherals and DMA channels read the live CID
+  filter once before setup. With filtering enabled they require the local static CID
+  (CID2 on M33 and CID3 on CM0+). A different static CID or semaphore filtering returns
+  `NotOwned`. Disabled CID filtering is accepted with a warning when `defmt` is
+  enabled. The check covers CID filtering. Secure and privileged access and resources
+  with their own protection, such as GPIO pins and IPCC channels, follow their
+  platform-specific configuration.
+
+  `rif::cid_of(index)` and `dma::cid_of(&channel)` expose these reads to the SUP-C1.8
+  board probe. The generated STM32 time-driver setup checks TIM2's grant before the
+  first RCC write.
+
+  The STM32MP21/23/25 HAL host tests and Cortex-M33 compile checks passed. The
+  STM32MP25 firmware cross-check and the Cortex-M0+ HAL check with its
+  critical-section atomic fallback also passed. Board verification is tracked in SUP-C1.8.
+
+### Dec 9, 2026
+
+- **SUP-C2.1.** The reset routine: the `consortium-pmi-cmse` crate with the secure
+  stage's reset path (`reset.rs`, `__stage.rs`), including revoke-first (PR #103).
+- **SUP-C2.2.** TRDC geometry: the i.MX 93 TRDC PAC block and its `consortium-data`
+  record (`trdc_mimx93.yaml`, the memory map), the database schema for it, and a
+  `pac-test` check of the recorded policies against NXP TF-A's `trdc_config.h`
+  (`scripts/pac/trdc.py`) (PR #103).
 
 ### Dec 10, 2026
 
@@ -371,6 +482,53 @@ changed. The work landed in data, platform plumbing and new chips:
   `pinctrl::install_applier`/`take_applier` with `claim::install`/`take`.
   Host-tested on every chip feature, with Cortex-M33/M7/M0+ checks; not run on a board.
   [The plan](sup-c1-stm32mp2.md#sup-c13-clock-resolution-and-generated-claims).
+
+  Details:
+
+  - `consortium-hal::claim::Claims<N>` is the slot and counter, shared code. Each chip
+    HAL keeps one static (32 keys) behind `claim::install`/`take`. Installing or taking
+    is refused while a claim is held, since its release would reach the wrong backend.
+    A backend runs outside the critical section, and a claim made meanwhile is `Busy`.
+  - On STM32MP2 the key is the RCC gate's index, and `claim::enable::<T>()` returns a
+    `Claim` guard that drivers keep as a field, so it is released after their `Drop`
+    has stopped the block. Split halves (UART, CAN) each hold a reference. The time
+    driver and the doorbells claim for the program's lifetime.
+  - The CID check is `claim::check::<T>()`, called by safe constructors before the
+    gate claim. Raw constructors claim the gate without it. DMA channels keep their
+    `CCIDCFGR` check.
+  - The built-in backend sets `LPEN` with `EN`, and restores both bits it found: a
+    gate closed in sleep would stop an async driver or the time driver in WFI.
+    `bringup`'s hard-coded RCC write is gone.
+  - Raw constructors that were infallible now return `Result<_, ClaimError>`. The
+    doorbell constructors stay infallible and panic on a refusal, which the built-in
+    backend never gives.
+  - GPIO bank gates are claimed in SUP-C1.5a with the pins, which also generates i.MX 93's
+    `Claimable` keys. i.MX 95/952 keys come with SUP-C3.3; SUP-C1.3a only moves `hal-imx9`'s
+    pad slot.
+  - Host tests: the seam's fake backend (counts, a refusal, fallback, install/take
+    while held, re-entry), `EN`/`LPEN` restore, and every chip feature's suite, plus
+    Cortex-M33/M7/M0+ checks and the MP25 melt-pot firmware under both manifests.
+
+- **SUP-C1.3b.** The chip database resolves STM32MP2
+  kernel and bus clocks through flexgen outputs, dividers and muxes. Board declarations
+  feed the generated RCC snapshot and grant no ownership. `CFG0811` rejects a
+  controller-core rate request or source on every family, and `CFG0812` catches derived
+  rates outside the documented STM32MP2 limits. Generated STM32MP2 `init()` checks live
+  rates and declared PLL settings after installing the snapshot. The Linux fragment
+  emits the HSE frequency and mode when the manifest declares it.
+- **SUP-C1.4.** The generated firmware module invokes
+  `time_driver!` once to register its Embassy driver. After installing the clock
+  snapshot, generated `init()` checks TIM2's RIF grant, claims the clock gate, and
+  starts the driver with `TIM2::frequency()`. It sets the priority and enables the
+  same NVIC vector it generates for the timer. The melt-pot manifests declare the
+  DK's 40 MHz HSE so the live reader can resolve TIM2 even with a Linux tree that
+  exposes HSE through SCMI. Linux trees with a `clk_hse` node receive the oscillator
+  override in the generated fragment.
+
+  The HAL always compiles the driver. Firmware registers it with the macro, and the
+  manifest controls generated registration. The `time-driver-gp-tim` feature and the
+  STM32MP2 `Config::time_driver` field have been removed.
+
 - **`consortium-pmi` merged into `consortium-hal`** as `consortium_hal::pmi`, beside
   `claim`: drivers claim gates through one, user code calls providers through the
   other. `consortium-pmi-scmi` and the `mcu-scmi` firmware use the new path, and
@@ -381,3 +539,18 @@ changed. The work landed in data, platform plumbing and new chips:
   A-core over its own IPC channel or, on i.MX 95/952, calls `set_rate` through
   `consortium-pmi-scmi`; the i.MX 95 snippet keeps the M7's `exclusive` clock right
   for that. A standard path comes only on demand.
+
+### Dec 11, 2026
+
+- **SUP-C1.5a.** GPIO bank clocks go through the claim seam: an assigned pin holds a
+  claim on its bank's clock when the chip supplies a key (`claim::BankClock`), so a
+  bank shared by several pins and functions is counted. i.MX 93's bank keys are
+  generated; i.MX 95/952 banks and the STM32MP25 CM0+'s GPIOZ have none, so their pins
+  claim only the pad. A refused pad panics with its manifest entry
+  (`peripheral.usart2.pin.tx: not granted`).
+- **SUP-C1.5b.** Generated pin lowering (`emit/rust/assignment.rs`): one `assign_pins!`
+  per owned driver, named GPIO fields, and `Assigned` peripheral and bus-device fields
+  carrying each instance's `HwConfig`, replacing `*_CLOCK_HZ`/`*_FREQUENCY`. STM32MP2
+  FDCAN instances get fixed, word-aligned slices of the shared CAN SRAM. The melt-pot
+  checks use the generated fields. Host-tested (UI tests, trybuild); the board run is
+  SUP-C1.8.

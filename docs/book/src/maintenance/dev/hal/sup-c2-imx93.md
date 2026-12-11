@@ -116,24 +116,26 @@ Checked against `9d5bdd9`:
 
 ## Steps
 
-| Step      | Contents                                                                                       | Evidence                                                       | Estimate     |
-| --------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------ |
-| SUP-C2.1  | Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first     | build for `thumbv8m.main-none-eabihf`; table-walker host tests | 2–3 days     |
-| SUP-C2.2  | TRDC geometry in `consortium-data`; the TRDC PAC model                                         | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
-| SUP-C2.3  | `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift                 | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
-| SUP-C2.4  | `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)                   | table snapshots; plan diagnostics                              | 2–3 days     |
-| SUP-C2.5  | CMSE services and the CMSE claim backend                                                       | fake-register host tests; entry/exit encoding tests            | 3 days       |
-| SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
-| SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                      | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
-| SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                     | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
-| SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                   | dated log entry                                                | 2 days       |
-| **Total** |                                                                                                |                                                                | **~3.5 wks** |
+| Step      | Contents                                                                                                          | Evidence                                                       | Estimate     |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------ |
+| SUP-C2.1  | **Done (2026-12-09).** Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first | build for `thumbv8m.main-none-eabihf`; table-walker host tests | 2–3 days     |
+| SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
+| SUP-C2.3  | `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift                                    | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
+| SUP-C2.4  | `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)                                      | table snapshots; plan diagnostics                              | 2–3 days     |
+| SUP-C2.5  | CMSE services and the CMSE claim backend                                                                          | fake-register host tests; entry/exit encoding tests            | 3 days       |
+| SUP-C2.6  | CCM reader, `frequency()`, LPIT1 from CCM; register backend for the opt-out; `init()` installs                    | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
+| SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                                         | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
+| SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                                        | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
+| SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                                      | dated log entry                                                | 2 days       |
+| **Total** |                                                                                                                   |                                                                | **~3.5 wks** |
 
 SUP-C2.1 and SUP-C2.2 are independent. SUP-C2.4 needs both, plus SUP-C2.3. SUP-C2.5 needs SUP-C2.1's table
 format and SUP-C1.3's claim seam. SUP-C2.6 depends only on the HAL and SUP-C2.5's applier, and its
 reader can land first.
 
 ### SUP-C2.1: the reset routine
+
+**Done (2026-12-09);** see the [changelog](hal-changelog.md#dec-9-2026).
 
 - Move `secure.s` into `consortium-pmi-cmse` as `global_asm!`, unchanged except for the
   parts the generator now supplies. The table moves into `.s2_ops` under the symbol the
@@ -160,6 +162,8 @@ reader can land first.
   secure side is `no_std` with no dependencies beyond `core`.
 
 ### SUP-C2.2: TRDC geometry
+
+**Done (2026-12-09);** see the [changelog](hal-changelog.md#dec-9-2026).
 
 The secure-stage note's `consortium-data` record, per TRDC instance: base, power domain,
 whether TF-A re-initializes it, and for each MBC memory its block count, size and which
