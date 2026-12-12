@@ -87,9 +87,14 @@ static SNAPSHOT: Mutex<RefCell<Option<Clocks>>> = Mutex::new(RefCell::new(None))
 impl Clocks {
     /// Read the board-configured roots through the read-only platform grant.
     pub fn snapshot() -> Self {
-        Self {
-            rates: core::array::from_fn(|index| root_rate(&CLOCK_ROOTS[index], read)),
+        let mut rates = [None; CLOCK_ROOTS.len()];
+        for (index, root) in CLOCK_ROOTS.iter().enumerate() {
+            rates[index] = CLOCK_ROOTS[..index]
+                .iter()
+                .position(|entry| entry.index == root.index)
+                .map_or_else(|| root_rate(root, read), |first| rates[first]);
         }
+        Self { rates }
     }
 
     /// Install this snapshot for peripheral constructors and the time driver.
@@ -103,6 +108,18 @@ pub fn frequency(instance: &str) -> Option<Frequency> {
     let index = CLOCK_ROOTS
         .iter()
         .position(|root| root.instance == instance)?;
+    cached_or_live(index)
+}
+
+/// Read a CCM clock root by its hardware index, preferring the installed snapshot.
+pub fn root_frequency(root: u16) -> Option<Frequency> {
+    let index = CLOCK_ROOTS
+        .iter()
+        .position(|entry| entry.index == u32::from(root))?;
+    cached_or_live(index)
+}
+
+fn cached_or_live(index: usize) -> Option<Frequency> {
     let cached = critical_section::with(|cs| {
         SNAPSHOT
             .borrow_ref(cs)
@@ -155,22 +172,31 @@ fn root_rate(root: &Root, read: impl Fn(u32) -> Option<u32>) -> Option<Frequency
         }
         let mux = ((control >> CCM_MUX_SHIFT) & CCM_MUX_MASK) as usize;
         let divisor = (control & ((1 << CCM_DIV_WIDTH) - 1)) + 1;
-        let parent = match root.parents[mux] {
-            "osc_24m" => Frequency::hz(OSC),
-            "sys_pll_pfd0" => pfd_rate(0, false, &read)?,
-            "sys_pll_pfd0_div2" => pfd_rate(0, true, &read)?,
-            "sys_pll_pfd1" => pfd_rate(1, false, &read)?,
-            "sys_pll_pfd1_div2" => pfd_rate(1, true, &read)?,
-            "sys_pll_pfd2" => pfd_rate(2, false, &read)?,
-            "sys_pll_pfd2_div2" => pfd_rate(2, true, &read)?,
-            "audio_pll" => pll_rate(AUDIO_PLL, &read)?,
-            "video_pll" => pll_rate(VIDEO_PLL, &read)?,
-            // The frequency of an external signal cannot be read from CCM.
-            _ => return None,
-        };
+        let parent = source_rate(root.parents[mux], &read)?;
         return Some(parent.divide(divisor));
     }
     None
+}
+
+/// Read a clock source feeding the CCM roots without using the root snapshot.
+pub fn source_frequency(source: &str) -> Option<Frequency> {
+    source_rate(source, &read)
+}
+
+fn source_rate(source: &str, read: &impl Fn(u32) -> Option<u32>) -> Option<Frequency> {
+    match source {
+        "osc_24m" => Some(Frequency::hz(OSC)),
+        "sys_pll" => pll_rate(SYS_PLL, read),
+        "sys_pll_pfd0" => pfd_rate(0, false, read),
+        "sys_pll_pfd0_div2" => pfd_rate(0, true, read),
+        "sys_pll_pfd1" => pfd_rate(1, false, read),
+        "sys_pll_pfd1_div2" => pfd_rate(1, true, read),
+        "sys_pll_pfd2" => pfd_rate(2, false, read),
+        "sys_pll_pfd2_div2" => pfd_rate(2, true, read),
+        "audio_pll" => pll_rate(AUDIO_PLL, read),
+        "video_pll" => pll_rate(VIDEO_PLL, read),
+        _ => None,
+    }
 }
 
 fn pll_rate(base: u32, read: &impl Fn(u32) -> Option<u32>) -> Option<Frequency> {

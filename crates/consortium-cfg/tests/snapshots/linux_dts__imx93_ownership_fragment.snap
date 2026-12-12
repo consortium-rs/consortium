@@ -1,0 +1,47 @@
+---
+source: crates/consortium-cfg/tests/linux_dts.rs
+expression: dts.fragment
+---
+&lpi2c2 {
+    status = "disabled";
+};
+
+&edma1 {
+    dma-channel-mask = <8388610>;
+};
+
+&iomuxc {
+    consortium_lpi2c3_iomuxc: consortium-lpi2c3-0 {
+        fsl,pins = <132 564 992 1 1 1073744574>, <128 560 996 1 1 3221225472>;
+    };
+};
+
+&lpi2c3 {
+    pinctrl-names = "default";
+    pinctrl-0 = <&consortium_lpi2c3_iomuxc>;
+    status = "okay";
+};
+
+&iomuxc {
+    consortium_gpio_gpio2_0: consortium-gpio-gpio2_0-0 {
+        fsl,pins = <16 448 0 0 0 3221225472>;
+    };
+};
+
+&gpio2 {
+    gpio-line-names = "status", "board";
+};
+
+/ {
+    gpio-leds-consortium {
+        compatible = "gpio-leds";
+        pinctrl-names = "default";
+        pinctrl-0 = <&consortium_gpio_gpio2_0>;
+
+        led-gpio2_0 {
+            gpios = <&gpio2 0 0>;
+            label = "status";
+            default-state = "on";
+        };
+    };
+};

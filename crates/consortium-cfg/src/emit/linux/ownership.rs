@@ -42,24 +42,26 @@ pub(crate) struct Ownership {
     signals: BTreeMap<String, SignalGroup>,
     reserved: BTreeMap<String, BTreeSet<u64>>,
     stm32: bool,
+    imx93: bool,
 }
 
 #[derive(Debug, Clone)]
 struct SignalGroup {
     address: u64,
-    pins: Vec<(String, u8, PadConfig)>,
+    pins: Vec<(String, Mux, PadConfig)>,
 }
 
 #[derive(Debug, Clone)]
 struct GpioBank {
     address: Option<u64>,
-    pins: BTreeMap<u8, (Gpio, PadConfig)>,
+    pins: BTreeMap<u8, (Gpio, Mux, PadConfig)>,
 }
 
 impl Ownership {
     pub(crate) fn from_ir(ir: &SystemIr) -> Result<Self, CfgError> {
         let target = ir.target();
         let stm32 = target.family == Family::Stm32mp2;
+        let imx93 = target.family == Family::Imx93;
         let address = |core, name: &str| {
             let entry = target.chipmap(core).ok().flatten()?.peripheral(name)?;
             Some(u64::from(entry.base))
@@ -76,6 +78,7 @@ impl Ownership {
         };
         let mut out = Self {
             stm32,
+            imx93,
             ..Self::default()
         };
         for resource in ir.resources() {
@@ -126,7 +129,7 @@ impl Ownership {
                     }
                 }
                 Function::Driver(driver)
-                    if stm32
+                    if (stm32 || imx93)
                         && !driver.pins.is_empty()
                         && ir[driver.instance]
                             .grants
@@ -142,13 +145,7 @@ impl Ownership {
                         if let (ResourceKey::Pad(pad), ResourceInfo::Pad { mux, electrical }) =
                             (&ir[*id].key, &ir[*id].info)
                         {
-                            let mode = match mux {
-                                Mux::Af(index) => index + 1,
-                                Mux::Analog => 17,
-                                Mux::Additional => 0,
-                                Mux::Iomuxc { .. } => unreachable!("STM32 pin"),
-                            };
-                            pins.push((pad.clone(), mode, *electrical));
+                            pins.push((pad.clone(), *mux, *electrical));
                         }
                     }
                     if !pins.is_empty() {
@@ -164,14 +161,14 @@ impl Ownership {
                     let ResourceInfo::GpioPin { pad, port, line } = &ir[gpio.pin].info else {
                         continue;
                     };
-                    let ResourceInfo::Pad { electrical, .. } = ir[*pad].info else {
+                    let ResourceInfo::Pad { mux, electrical } = ir[*pad].info else {
                         continue;
                     };
                     let bank = out.gpio.entry(port.clone()).or_insert_with(|| GpioBank {
                         address: ap_address(port),
                         pins: BTreeMap::new(),
                     });
-                    bank.pins.insert(*line, (gpio.clone(), electrical));
+                    bank.pins.insert(*line, (gpio.clone(), mux, electrical));
                 }
                 _ => {}
             }
@@ -191,7 +188,7 @@ impl Ownership {
         self.gpio.values().any(|bank| {
             bank.pins
                 .values()
-                .any(|(gpio, _)| matches!(gpio.use_, Some(GpioUse::Key(_))))
+                .any(|(gpio, _, _)| matches!(gpio.use_, Some(GpioUse::Key(_))))
         })
     }
 
@@ -203,11 +200,15 @@ impl Ownership {
         let mut banks = BTreeMap::new();
         let mut consumers = BTreeMap::new();
         let mut masks = Vec::new();
+        let mut iomuxc = None;
         super::for_each_node_path(base, &mut |path, node| {
             let target = node
                 .labels
                 .first()
                 .map_or_else(|| Reference::path(path), Reference::label);
+            if self.imx93 && node.compatible().contains(&"fsl,imx93-iomuxc") {
+                iomuxc = Some(target.clone());
+            }
             let addresses = register_addresses(tree, path, node);
             for (name, group) in &self.signals {
                 if addresses.contains(&group.address) {
@@ -295,7 +296,7 @@ impl Ownership {
                         CfgError::Manifest(format!("ambiguous Linux pinctrl consumer for {name}"))
                     })?,
             };
-            group.emit(name, target, node, tree, &mut file)?;
+            group.emit(name, target, node, tree, iomuxc.as_ref(), &mut file)?;
         }
         let mut keys = Consumer::new("gpio-keys");
         let mut leds = Consumer::new("gpio-leds");
@@ -310,35 +311,43 @@ impl Ownership {
                 Some(PropValue::Strings(names)) => names.clone(),
                 _ => Vec::new(),
             };
-            for (&line, (gpio, electrical)) in &bank.pins {
+            for (&line, (gpio, mux, electrical)) in &bank.pins {
                 names.resize(names.len().max(usize::from(line) + 1), String::new());
                 names[usize::from(line)] = gpio.name.clone();
                 let Some(use_) = &gpio.use_ else {
                     continue;
                 };
-                if !self.stm32 {
+                let id = if self.stm32 {
+                    format!(
+                        "{}{line}",
+                        char::from(name.as_bytes()[4]).to_ascii_lowercase()
+                    )
+                } else {
+                    format!("{}_{line}", name.to_ascii_lowercase())
+                };
+                let label = format!("consortium_gpio_{id}");
+                let group = Node::new(format!("consortium-gpio-{id}-0")).label(&label);
+                let (controller, group) = if self.stm32 {
+                    let port = name.as_bytes()[4];
+                    let pin = (u64::from(port - b'A') * 16 + u64::from(line)) << 8;
+                    let pins = pinconf(
+                        Node::new("pins").property(numbers("pinmux", [pin])),
+                        *electrical,
+                    );
+                    let (controller, _) = path.rsplit_once('/').expect("GPIO bank path");
+                    (Reference::path(controller), group.child(pins))
+                } else if self.imx93 {
+                    let controller = imx93_iomuxc(iomuxc.as_ref(), &gpio.name)?;
+                    let row = imx93_pin(*mux, *electrical, true)?;
+                    (controller.clone(), group.property(numbers("fsl,pins", row)))
+                } else {
                     return Err(CfgError::Manifest(format!(
                         "Linux pinctrl encoding for GPIO consumer '{}' is unavailable on this chip",
                         gpio.name
                     )));
-                }
-                let port = name.as_bytes()[4];
-                let pin = (u64::from(port - b'A') * 16 + u64::from(line)) << 8;
-                let id = format!("{}{}", char::from(port).to_ascii_lowercase(), line);
-                let label = format!("consortium_gpio_{id}");
-                let pins = pinconf(
-                    Node::new("pins").property(numbers("pinmux", [pin])),
-                    *electrical,
-                );
-                let group = Node::new(format!("consortium-gpio-{id}-0"))
-                    .label(&label)
-                    .child(pins);
-                let (controller, _) = path.rsplit_once('/').expect("GPIO bank path");
-                file.items.push(
-                    NodeOverlay::new(Reference::path(controller))
-                        .child(group)
-                        .into(),
-                );
+                };
+                file.items
+                    .push(NodeOverlay::new(controller).child(group).into());
                 let gpios = Property::cells(
                     "gpios",
                     [
@@ -405,36 +414,32 @@ impl SignalGroup {
         target: &Reference,
         node: &Node,
         tree: &ResolvedTree,
+        iomuxc: Option<&Reference>,
         file: &mut File,
     ) -> Result<(), CfgError> {
-        let mut groups = BTreeMap::new();
-        for (pad, mode, electrical) in &self.pins {
-            let (port, line) = stm32_pin(pad)
-                .ok_or_else(|| CfgError::Manifest(format!("invalid STM32 pad {pad}")))?;
-            let mux = (u64::from(port as u8 - b'A') * 16 + line) << 8 | u64::from(*mode);
-            let controller = if port == 'Z' { "pinctrl_z" } else { "pinctrl" };
-            let pins = Node::new(format!("pins-{}", pad.to_ascii_lowercase()))
-                .property(numbers("pinmux", [mux]));
-            groups
-                .entry(controller)
-                .or_insert_with(Vec::new)
-                .push(pinconf(pins, *electrical));
-        }
-        let mut refs = Vec::new();
-        for (controller, pins) in groups {
-            let reference = Reference::label(controller);
-            if tree.node(&reference).is_none() {
-                return Err(CfgError::Manifest(format!(
-                    "Linux device tree lacks &{controller} for {name}"
-                )));
-            }
-            let label = format!("consortium_{name}_{controller}");
-            let mut group = Node::new(format!("consortium-{name}-0")).label(&label);
-            group.children = pins;
+        let refs = if matches!(self.pins[0].1, Mux::Iomuxc { .. }) {
+            let controller = imx93_iomuxc(iomuxc, name)?;
+            let force_input = name.starts_with("lpi2c") || name.starts_with("i3c");
+            let label = format!("consortium_{name}_iomuxc");
+            let pins = self
+                .pins
+                .iter()
+                .map(|(_, mux, electrical)| {
+                    imx93_pin(*mux, *electrical, force_input).map(|row| row.map(Cell::number))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let group = Node::new(format!("consortium-{name}-0"))
+                .label(&label)
+                .property(Property::compound(
+                    "fsl,pins",
+                    pins.into_iter().map(|row| PropValue::Cells(row.into())),
+                ));
             file.items
-                .push(NodeOverlay::new(reference).child(group).into());
-            refs.push(Cell::reference(Reference::label(label)));
-        }
+                .push(NodeOverlay::new(controller.clone()).child(group).into());
+            vec![Cell::reference(Reference::label(label))]
+        } else {
+            self.emit_stm32(name, tree, file)?
+        };
         let mut names = match node
             .get_property("pinctrl-names")
             .and_then(|p| p.value.as_ref())
@@ -458,6 +463,89 @@ impl SignalGroup {
         );
         Ok(())
     }
+
+    fn emit_stm32(
+        &self,
+        name: &str,
+        tree: &ResolvedTree,
+        file: &mut File,
+    ) -> Result<Vec<Cell>, CfgError> {
+        let mut groups = BTreeMap::new();
+        for (pad, mux, electrical) in &self.pins {
+            let mode = match mux {
+                Mux::Af(index) => index + 1,
+                Mux::Analog => 17,
+                Mux::Additional => 0,
+                Mux::Iomuxc { .. } => unreachable!("STM32 pin"),
+            };
+            let (port, line) = stm32_pin(pad)
+                .ok_or_else(|| CfgError::Manifest(format!("invalid STM32 pad {pad}")))?;
+            let mux = (u64::from(port as u8 - b'A') * 16 + line) << 8 | u64::from(mode);
+            let controller = if port == 'Z' { "pinctrl_z" } else { "pinctrl" };
+            let pins = Node::new(format!("pins-{}", pad.to_ascii_lowercase()))
+                .property(numbers("pinmux", [mux]));
+            groups
+                .entry(controller)
+                .or_insert_with(Vec::new)
+                .push(pinconf(pins, *electrical));
+        }
+        let mut refs = Vec::new();
+        for (controller, pins) in groups {
+            let reference = Reference::label(controller);
+            if tree.node(&reference).is_none() {
+                return Err(CfgError::Manifest(format!(
+                    "Linux device tree lacks &{controller} for {name}"
+                )));
+            }
+            let label = format!("consortium_{name}_{controller}");
+            let mut group = Node::new(format!("consortium-{name}-0")).label(&label);
+            group.children = pins;
+            file.items
+                .push(NodeOverlay::new(reference).child(group).into());
+            refs.push(Cell::reference(Reference::label(label)));
+        }
+        Ok(refs)
+    }
+}
+
+fn imx93_iomuxc<'a>(
+    controller: Option<&'a Reference>,
+    consumer: &str,
+) -> Result<&'a Reference, CfgError> {
+    controller.ok_or_else(|| {
+        CfgError::Manifest(format!(
+            "Linux device tree lacks an i.MX 93 IOMUXC for {consumer}"
+        ))
+    })
+}
+
+fn imx93_pin(mux: Mux, config: PadConfig, force_input: bool) -> Result<[u64; 6], CfgError> {
+    let Mux::Iomuxc {
+        mux_register,
+        config_register,
+        input,
+        mux_mode,
+    } = mux
+    else {
+        return Err(CfgError::Manifest("missing i.MX 93 IOMUXC route".into()));
+    };
+    let offset = |address| address & 0xfffu32;
+    let (input_register, daisy) =
+        input.map_or((0, 0), |(register, daisy)| (offset(register), daisy));
+    let (mask, control) = crate::emit::platform::imx93::pad_control(config);
+    // Linux writes the whole pad-control word. With no electrical settings,
+    // use IMX_NO_PAD_CTL to preserve the board's pad-control register.
+    let control = if mask == 0 { 1 << 31 } else { control };
+    let control = control | (u32::from(force_input) << 30);
+    Ok([
+        offset(mux_register),
+        offset(config_register),
+        input_register,
+        u32::from(mux_mode),
+        u32::from(daisy),
+        control,
+    ]
+    .map(u64::from))
 }
 
 struct Consumer {

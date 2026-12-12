@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::{
-    analysis::clocks::{ClockSetup, RccNode},
+    analysis::clocks::{CcmChecks, CcmNode, ClockSetup, RccNode},
     ir::ClockSetting,
 };
 
@@ -92,6 +92,36 @@ pub(super) fn initialize(setup: &ClockSetup, hal: &syn::Path) -> TokenStream {
         };
         #hal::rcc::install_snapshot(&__CLOCK_SNAPSHOT);
         #clock_check
+    }
+}
+
+pub(super) fn check_ccm(checks: &CcmChecks, hal: &syn::Path) -> TokenStream {
+    if checks.is_empty() {
+        return TokenStream::new();
+    }
+    let rows = checks.iter().map(|(name, node, min, max)| {
+        let read = match node {
+            CcmNode::Root(index) => quote!(#hal::clock::root_frequency(#index)),
+            CcmNode::Source(name) => quote!(#hal::clock::source_frequency(#name)),
+        };
+        let (min, max) = (u64::from(*min), u64::from(*max));
+        quote! { (#name, #min, #max, #read) }
+    });
+    quote! {
+        if !matches!(config.clock_check, ClockCheck::Off) {
+            for (name, min, max, rate) in [#(#rows),*] {
+                let measured = rate.map_or(0, |rate| rate.whole_hz());
+                if measured == 0 || measured < min || measured > max {
+                    ::consortium_runtime_mcu::log::error!(
+                        "clock {}: expected {}..={} Hz, measured {} Hz (0 = unavailable)",
+                        name, min, max, measured
+                    );
+                    if matches!(config.clock_check, ClockCheck::Panic) {
+                        panic!("clock {}: expected {}..={} Hz, measured {} Hz (0 = unavailable)", name, min, max, measured);
+                    }
+                }
+            }
+        }
     }
 }
 

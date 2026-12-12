@@ -61,6 +61,7 @@ pub struct Analyses {
     pub cores: CoreSetup,
     pub vectors: VectorTable,
     pub(crate) imx93_stage: Option<(VisibleCore, crate::emit::platform::imx93::Plan)>,
+    pub(crate) imx93_clocks: clocks::CcmChecks,
     pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
 }
 
@@ -375,6 +376,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     let imx93_stage = crate::emit::platform::imx93::plan(ir, &vectors)?;
     Ok(Analyses {
         imx93_stage,
+        imx93_clocks: clocks::imx93(ir),
         clocks: clocks::stm32(ir),
         linux: LinuxLayout {
             ownership: crate::emit::linux::ownership::Ownership::from_ir(ir)?,

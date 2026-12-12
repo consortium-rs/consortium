@@ -531,7 +531,7 @@ impl Pad {
     }
 }
 
-fn pad_control(config: PadConfig) -> (u32, u32) {
+pub(crate) fn pad_control(config: PadConfig) -> (u32, u32) {
     // Match hal-imx9 pinctrl::speed and pad_bits. Vendor DSE overrides speed.
     let mut mask = 0;
     let mut value = 0;

@@ -209,6 +209,14 @@ pub(crate) fn resolve(
     if target.family == Family::Stm32mp2 {
         board::connect_dividers(ir);
         board::check_readable(ir, report)?;
+    } else if target.family == Family::Imx93
+        && let Some(core) = config
+            .endpoints
+            .keys()
+            .map(|party| party.core())
+            .find(|core| matches!(core, VisibleCore::Mcore(_)))
+    {
+        board::check_ccm_expectations(ir, core, report)?;
     }
     accuracy::evaluate(ir, config.lints.imprecise_clock, report, &mut notices)?;
     if target.family == Family::Stm32mp2 {
@@ -494,7 +502,13 @@ fn apply_options(
         let nominal_only = options.check == Some(false)
             && matches!(owner, Owner::Core(VisibleCore::Mcore(_)))
             && catalog.target.family != Family::Stm32mp2;
-        if device.gate.is_none() && !nominal_only {
+        let ccm_readable = catalog.target.family != Family::Imx93
+            || !matches!(owner, Owner::Core(VisibleCore::Mcore(_)))
+            || device
+                .root
+                .as_ref()
+                .is_some_and(crate::analysis::clocks::ccm_readable);
+        if !nominal_only && (device.gate.is_none() || !ccm_readable) {
             report(
                 CfgError::UnreadableClock(format!("the owner cannot read clock '{}'", device.name)),
                 at.key("expect"),

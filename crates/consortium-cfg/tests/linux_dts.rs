@@ -460,6 +460,112 @@ fn stm32_ownership_wrapper_compiles_on_openstlinux() {
     }
 }
 
+const IMX93_OWNERSHIP_MANIFEST: &str = r#"
+[profile]
+chip = "mimx9352avmxb"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.lpi2c2]
+owner = "cm33"
+
+[peripheral.dma3_ch23]
+owner = "cm33"
+"#;
+
+const IMX93_I2C: &str = r#"
+
+[peripheral.lpi2c3]
+owner = "ap"
+pin.scl = { pad = "GPIO_IO29", drive = "open-drain", bias = "pull-up", speed = "medium", vendor.dse = 5 }
+pin.sda = "GPIO_IO28"
+"#;
+
+const IMX93_GPIO: &str = r#"
+
+[gpio]
+GPIO_IO00 = { owner = "ap", name = "status", mode = "output", initial = "active", use.led = {} }
+"#;
+
+#[test]
+fn imx93_ownership_fragment_matches_snapshot() {
+    let kernel =
+        std::env::temp_dir().join(format!("consortium-ownership-imx93-{}", std::process::id()));
+    let vendor = kernel.join("arch/arm64/boot/dts/freescale");
+    fs::create_dir_all(&vendor).unwrap();
+    fs::write(
+        vendor.join("ownership-board.dts"),
+        r#"/dts-v1/;
+
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    iomuxc: pinctrl@443c0000 {
+        compatible = "fsl,imx93-iomuxc";
+        reg = <0x443c0000 0x10000>;
+    };
+
+    gpio2: gpio@43810000 {
+        reg = <0x43810000 0x1000>;
+        gpio-controller;
+        #gpio-cells = <2>;
+        gpio-line-names = "", "board";
+    };
+
+    lpi2c2: i2c@44350000 {
+        compatible = "fsl,imx93-lpi2c";
+        reg = <0x44350000 0x1000>;
+    };
+
+    lpi2c3: i2c@42530000 {
+        compatible = "fsl,imx93-lpi2c";
+        reg = <0x42530000 0x1000>;
+        status = "disabled";
+    };
+
+    edma1: dma-controller@44000000 {
+        compatible = "fsl,imx93-edma3";
+        reg = <0x44000000 0x200000>;
+        #dma-cells = <3>;
+        dma-channel-mask = <0x2>;
+    };
+};
+"#,
+    )
+    .unwrap();
+    let source = format!("{IMX93_OWNERSHIP_MANIFEST}{IMX93_I2C}{IMX93_GPIO}");
+    let dts = render_ownership(&source, &kernel);
+    insta::assert_snapshot!("imx93_ownership_fragment", dts.fragment);
+    if Command::new("dtc").arg("--version").output().is_ok() {
+        compile_wrapper(&kernel, &dts).unwrap();
+    }
+    fs::remove_dir_all(kernel).unwrap();
+}
+
+#[test]
+fn imx93_ownership_wrapper_compiles_on_frdm() {
+    let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_KERNEL") else {
+        return;
+    };
+    let kernel = PathBuf::from(kernel);
+    // The FRDM already routes LPI2C3 to GPIO_IO28/29. GPIO_IO00 is unclaimed.
+    let source = IMX93_OWNERSHIP_MANIFEST.replace("ownership-board", "imx93-11x11-frdm");
+    let source = format!("{source}{IMX93_GPIO}");
+    let dts = render_ownership(&source, &kernel);
+    assert!(dts.fragment.contains("&iomuxc {"), "{}", dts.fragment);
+    assert!(dts.fragment.contains("&lpi2c2 {"), "{}", dts.fragment);
+    assert!(
+        dts.fragment.contains("dma-channel-mask = <8388608>;"),
+        "{}",
+        dts.fragment
+    );
+    compile_wrapper(&kernel, &dts).unwrap();
+}
+
 fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
     let frozen = compile_for_linux(input, Path::new("Consortium.toml"), Some(kernel)).unwrap();
     linux::render(&frozen, kernel, &[], true).unwrap().unwrap()

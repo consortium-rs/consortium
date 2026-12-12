@@ -279,6 +279,45 @@ pub(super) fn report_unknown(ir: &IrBuilder, notices: &mut Vec<Notice>) {
     }
 }
 
+pub(super) fn check_ccm_expectations(
+    ir: &IrBuilder,
+    core: VisibleCore,
+    report: &mut Report<'_>,
+) -> Result<(), CfgError> {
+    use crate::analysis::clocks::{ccm_node, ccm_roots};
+
+    let roots = ccm_roots(&ir.0, core);
+    for (index, resource) in ir.0.resources.iter().enumerate() {
+        let ResourceInfo::Clock(clock) = &resource.info else {
+            continue;
+        };
+        if clock
+            .expectations
+            .iter()
+            .all(|expectation| !expectation.check)
+            || resource
+                .grants
+                .iter()
+                .any(|grant| grant.owner == Owner::Core(VisibleCore::Ap))
+            || ccm_node(&ir.0, &roots, ResourceId(index)).is_some()
+        {
+            continue;
+        }
+        for expectation in clock
+            .expectations
+            .iter()
+            .filter(|expectation| expectation.check)
+        {
+            report(
+                CfgError::UnreadableClock(format!("the controller cannot read {}", resource.key)),
+                expectation.origin.clone(),
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check_readable(ir: &IrBuilder, report: &mut Report<'_>) -> Result<(), CfgError> {
     for (index, resource) in ir.0.resources.iter().enumerate() {
         let ResourceInfo::Clock(clock) = &resource.info else {

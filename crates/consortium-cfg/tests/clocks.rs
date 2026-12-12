@@ -649,6 +649,82 @@ fn clock_check_and_snapshot_are_lowered_separately() {
 }
 
 #[test]
+fn imx93_check_reads_the_ccm_snapshot_with_manifest_bounds() {
+    let profile = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let frozen = compile(&format!(
+        r#"{profile}
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.lpi2c1]
+owner = "cm33"
+clock = {{ expect = 24_000_000, tolerance = 500_000 }}
+
+[clock.bus_aon_root]
+expect = 133_333_333
+
+[clock.audio_pll]
+expect = 393_216_000
+
+[peripheral.lpi2c2]
+owner = "cm33"
+clock = {{ expect = 12_000_000, check = false }}
+
+[peripheral.lpi2c3]
+owner = "ap"
+
+[clock.lpi2c3]
+rate = 32_000_000
+
+[clock.lpi2c1]
+source = "osc_24m"
+div = 1
+"#
+    ));
+    let rust = consortium_cfg::emit::rust::initialize(
+        frozen.analyses().unwrap(),
+        "cm33".parse().unwrap(),
+        &syn::parse_quote!(::shared),
+    )
+    .to_string();
+    assert!(rust.contains("pub clock_check : ClockCheck"));
+    assert!(rust.contains("ClockCheck :: Off"));
+    assert!(rust.contains("ClockCheck :: Panic"));
+    assert!(rust.contains(r#""lpi2c1_gate" , 23500000u64 , 24500000u64 , :: consortium_hal_imx9 :: clock :: root_frequency (33u16)"#));
+    assert!(rust.contains(r#""lpi2c1_root" , 24000000u64 , 24000000u64 , :: consortium_hal_imx9 :: clock :: root_frequency (33u16)"#));
+    assert!(rust.contains(r#""bus_aon_root" , 133333333u64 , 133333333u64 , :: consortium_hal_imx9 :: clock :: root_frequency (6u16)"#));
+    assert!(rust.contains(r#""audio_pll" , 393216000u64 , 393216000u64 , :: consortium_hal_imx9 :: clock :: source_frequency ("audio_pll")"#));
+    assert!(!rust.contains("12000000u64"));
+    assert!(!rust.contains("32000000u64"));
+    let snapshot = rust.find("Clocks :: snapshot").unwrap();
+    let check = rust.find("clock :: root_frequency").unwrap();
+    let timer = rust.find("if config . time_driver").unwrap();
+    assert!(snapshot < check && check < timer);
+}
+
+#[test]
+fn imx93_checked_expectation_requires_a_readable_clock() {
+    let profile = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let source = format!(
+        r#"{profile}
+[endpoints]
+cm33 = "./mcu"
+
+[clock.clk_ext1]
+expect = 24_000_000
+"#
+    );
+    let error = compile_with_diagnostics(&source, Path::new("Consortium.toml"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("CFG0805") && error.contains("clk_ext1"),
+        "{error}"
+    );
+    compile(&format!("{source}check = false"));
+}
+
+#[test]
 fn controller_requests_are_rejected_on_every_family() {
     for (chip, core, peripheral) in [
         ("stm32mp257fak3", "cm33", "i2c1"),

@@ -700,3 +700,13 @@ changed. The work landed in data, platform plumbing and new chips:
     both blocks that the reference enables.
   - Checked the snapshots and compiled the wrappers with `dtc` against
     OpenSTLinux in `just linux-full`. The board run belongs to SUP-C1.8.
+
+- **SUP-C2.7.** Generated i.MX 93 `init()` checks clock expectations and board
+  rates using CCM and its PLL sources. It shares the STM32MP2 `ClockCheck` policy
+  and diagnoses checked expectations for unreadable clocks.
+  - The Linux fragment emits `fsl,pins` for AP peripherals and GPIO consumers,
+    including input daisy selection, SION and pad control. The ownership snapshot
+    covers controller exclusion and merging an existing eDMA mask.
+  - Compiled the generated wrappers with `dtc` against the fixture and the
+    FRDM-i.MX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
+    the Linux clock guard.

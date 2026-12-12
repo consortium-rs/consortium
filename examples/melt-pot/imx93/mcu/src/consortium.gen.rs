@@ -101,6 +101,8 @@ mod __consortium_vectors {
         >();
     }
 }
+#[cfg(target_arch = "arm")]
+pub use ::consortium_hal_imx9::clock::ClockCheck;
 /// Runtime bring-up policy. Enabled manifest steps default on.
 #[cfg(target_arch = "arm")]
 #[non_exhaustive]
@@ -109,6 +111,7 @@ pub struct Config {
     pub mpu: bool,
     pub nvic: bool,
     pub time_driver: bool,
+    pub clock_check: ClockCheck,
 }
 #[cfg(target_arch = "arm")]
 impl ::core::default::Default for Config {
@@ -118,6 +121,7 @@ impl ::core::default::Default for Config {
             mpu: true,
             nvic: true,
             time_driver: true,
+            clock_check: ClockCheck::default(),
         }
     }
 }
