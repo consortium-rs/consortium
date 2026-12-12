@@ -343,6 +343,8 @@ family's backend.
 
 ### SUP-C1.7: Linux exclusion (SUP-C0.4)
 
+**Done (2026-12-12).** See the [changelog](hal-changelog.md#dec-12-2026).
+
 In `consortium.dtsi`, from the IR:
 
 - `status = "disabled"` on the node of every peripheral a controller core owns, found by

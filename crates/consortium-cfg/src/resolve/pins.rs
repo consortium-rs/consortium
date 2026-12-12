@@ -118,6 +118,19 @@ impl Resolver<'_> {
                     )?;
                 }
             }
+            if matches!(gpio.use_, Some(GpioUse::Led(_))) {
+                if matches!(gpio.mode, Some(mode) if mode != GpioMode::Output) {
+                    gpio_error("mode", "a GPIO LED requires output mode", &at, report)?;
+                }
+                if gpio.interrupt.is_some() {
+                    gpio_error(
+                        "interrupt",
+                        "a GPIO LED cannot request interrupts",
+                        &at,
+                        report,
+                    )?;
+                }
+            }
             let owner = Owner::Core(gpio.owner);
             let Some(pin) = claim_gpio(ir, pad, owner, gpio.electrical, at.clone(), report)? else {
                 continue;
@@ -126,7 +139,7 @@ impl Resolver<'_> {
                 unreachable!()
             };
             let exti = (self.target.family == Family::Stm32mp2
-                && (gpio.interrupt.is_some() || gpio.use_.is_some()))
+                && (gpio.interrupt.is_some() || matches!(gpio.use_, Some(GpioUse::Key(_)))))
             .then(|| {
                 ir.claim(
                     ResourceKey::ExtiLine(line),

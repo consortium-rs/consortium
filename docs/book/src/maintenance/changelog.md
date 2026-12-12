@@ -224,3 +224,5 @@ Skeletons for each subsystem, most later rewritten.
   generated `init()` ([detail](dev/hal/hal-changelog.md#dec-11-2026)).
 - **2026-12-12** **cfg.** `SUP-C1.6` the STM32MP2 RIF snippet and report in
   `dist/platform/` ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
+- **2026-12-12** **cfg.** `SUP-C1.7` Linux peripheral and DMA exclusion, pinctrl
+  groups and GPIO consumers ([detail](dev/hal/hal-changelog.md#dec-12-2026)).

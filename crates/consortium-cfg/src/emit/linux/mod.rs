@@ -30,6 +30,7 @@ use crate::{
     analysis::{LinuxLayout, UioBacking, memory_layout::RemoteprocMemoryLayout},
 };
 
+pub(crate) mod ownership;
 pub mod uio;
 use uio::{RegLayout, reserved_memory_container};
 
@@ -166,6 +167,7 @@ pub fn render(
     if layout.uio.devices.is_empty()
         && layout.memory.remoteproc.is_empty()
         && layout.hse_override.is_none()
+        && layout.ownership.is_empty()
     {
         return Ok(None);
     }
@@ -195,7 +197,11 @@ pub fn render_linux_dts(
     linux: &Path,
     strict_remoteproc: bool,
 ) -> Result<Option<RenderedDts>, CfgError> {
-    if ir.uio.devices.is_empty() && ir.memory.remoteproc.is_empty() && ir.hse_override.is_none() {
+    if ir.uio.devices.is_empty()
+        && ir.memory.remoteproc.is_empty()
+        && ir.hse_override.is_none()
+        && ir.ownership.is_empty()
+    {
         return Ok(None);
     }
     let base = BaseTree::load(linux, chip, devkit, base_override)?;
@@ -215,14 +221,23 @@ fn render_base(
     if !base.has_version {
         wrapper.push_str("/dts-v1/;\n");
     }
+    if ir.ownership.has_keys() {
+        wrapper.push_str("#include <dt-bindings/input/input.h>\n");
+    }
     wrapper.push_str(&format!(
         "#include \"{}\"\n#include \"{FRAGMENT_NAME}\"\n",
         base.board.entry
     ));
+    let mut fragment = render_fragment(&analysis, ir);
+    let ownership = ir.ownership.render(base.resolved(), &effective[0])?;
+    if !fragment.is_empty() && !ownership.is_empty() {
+        fragment.push('\n');
+    }
+    fragment.push_str(&ownership);
     Ok(RenderedDts {
         wrapper_name: wrapper_file_name(&base.board),
         wrapper,
-        fragment: render_fragment(&analysis, ir),
+        fragment,
         vendor: base.board.vendor,
         warnings: analysis.warnings,
     })

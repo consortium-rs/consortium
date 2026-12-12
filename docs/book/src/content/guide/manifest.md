@@ -211,12 +211,15 @@ EXTI line can serve one interrupt-enabled pad.
 [gpio]
 PA1 = { owner = "cm33", name = "status", mode = "output", initial = "inactive" }
 PC2 = { owner = "ap", name = "stop", active = "low", use.key = { code = "KEY_ESC", debounce = 20 } }
+PH5 = { owner = "ap", name = "ready", mode = "output", initial = "inactive", use.led = {} }
 ```
 
 A controller pin can use `input`, `output`, `flex`, or `analog` mode. An AP pin
-with no consumer can name the line. A key consumer implies its own interrupt.
-The resolver records these settings and claims in the IR. Generated pin
-initialization and Linux consumer nodes land with the SUP-C backends.
+with no consumer contributes its name to Linux’s `gpio-line-names`. On STM32MP2,
+`use.key` creates a Linux GPIO key with an implicit interrupt and an optional
+debounce interval in milliseconds. `use.led = {}` creates a GPIO LED using the
+pin’s name and polarity. Set `mode = "output"` and `initial = "active"` to
+turn it on at probe. The default is off.
 
 ### `[lints]`
 

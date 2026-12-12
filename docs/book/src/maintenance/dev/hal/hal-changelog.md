@@ -687,3 +687,16 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: snapshot and diagnostic tests, the reference comparison, `pac-test`, the
     HAL suites on every chip feature, and a `csti build` of the MP25 bring-up manifest.
     No entry has been merged into an OP-TEE build or run on a board (SUP-C1.8).
+
+- **SUP-C1.7.** The Linux emitter matches controller-owned peripherals and the
+  time driver by translated register address. It disables each matching node,
+  removes its pinctrl states and reserves the controller’s STM32 GPIO lines.
+  AP signal assignments generate a default pinctrl state. AP GPIOs contribute
+  line names and optional key or LED consumers. HPDMA masks clear owned bits,
+  while i.MX eDMA masks set them. Both preserve existing board masks.
+  - The melt-pot DK snapshot agrees with `references/dts/stm32mp257f-dk.dts`
+    on TIM2, SPI1 and its I2S1 alias being disabled, and I2C1 being enabled.
+    The DMA manifest gives TIM3 and I2C1 to the CM33, so its fragment disables
+    both blocks that the reference enables.
+  - Checked the snapshots and compiled the wrappers with `dtc` against
+    OpenSTLinux in `just linux-full`. The board run belongs to SUP-C1.8.

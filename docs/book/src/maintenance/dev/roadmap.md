@@ -199,7 +199,7 @@ _Plan:_ [Stage C, STM32MP2](hal/sup-c1-stm32mp2.md).
 | `SUP-C1.4`  | The time driver from generated code                             | Done (2026-12-10)                        |
 | `SUP-C1.5`  | `init()` pin lowering                                           | Done (2026-12-11)                        |
 | `SUP-C1.6`  | The RIF snippet and report                                      | Done (2026-12-12)                        |
-| `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Open                                     |
+| `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Done (2026-12-12)                        |
 | `SUP-C1.8`  | The board run                                                   | Open                                     |
 | `SUP-C1.9`  | STM32MP235 board run, on the STM32MP257F-DK with an MP235 image | Open                                     |
 | `SUP-C1.10` | STM32MP215 board run                                            | Blocked (board has no on-board debugger) |

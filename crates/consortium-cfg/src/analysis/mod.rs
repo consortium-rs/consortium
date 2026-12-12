@@ -69,6 +69,7 @@ pub struct Analyses {
 pub struct LinuxLayout {
     pub uio: UioLayout,
     pub memory: MemoryLayout,
+    pub(crate) ownership: crate::emit::linux::ownership::Ownership,
     pub(crate) hse_override: Option<(u32, consortium_cfg_common::config::OscillatorMode)>,
 }
 
@@ -376,6 +377,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         imx93_stage,
         clocks: clocks::stm32(ir),
         linux: LinuxLayout {
+            ownership: crate::emit::linux::ownership::Ownership::from_ir(ir)?,
             hse_override,
             uio: UioLayout { devices: uio },
             memory: MemoryLayout {

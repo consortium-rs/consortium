@@ -342,3 +342,125 @@ PA2 = { owner = "cm33", mode = "input" }
     assert!(error.contains("BSP pinctrl group"), "{error}");
     fs::remove_dir_all(kernel).unwrap();
 }
+
+const OWNERSHIP_MANIFEST: &str = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.i2c1]
+owner = "cm33"
+
+[peripheral.hpdma1_channel0]
+owner = "cm33"
+
+[gpio]
+PA0 = { owner = "ap", name = "alarm", active = "low", bias = "pull-up", use.key = { code = "BTN_0", debounce = 20 } }
+PA1 = { owner = "ap", name = "status", mode = "output", initial = "active", speed = "medium", use.led = {} }
+PA3 = { owner = "ap", name = "spare" }
+PA4 = { owner = "cm33", mode = "input" }
+"#;
+
+#[test]
+fn stm32_ownership_fragment_matches_snapshot() {
+    let kernel = std::env::temp_dir().join(format!("consortium-ownership-{}", std::process::id()));
+    let vendor = kernel.join("arch/arm64/boot/dts/st");
+    let headers = kernel.join("include/dt-bindings/input");
+    fs::create_dir_all(&vendor).unwrap();
+    fs::create_dir_all(&headers).unwrap();
+    fs::write(headers.join("input.h"), "#define BTN_0 0x100\n").unwrap();
+    fs::write(
+        vendor.join("ownership-board.dts"),
+        r#"/dts-v1/;
+
+/ {
+    #address-cells = <2>;
+    #size-cells = <1>;
+
+    soc {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges = <0 0 0x40000000 0x10000000>;
+
+        i2c@120000 {
+            compatible = "st,stm32mp25-i2c";
+            reg = <0x120000 0x400>;
+        };
+
+        dma: dma-controller@400000 {
+            compatible = "st,stm32mp25-dma3";
+            reg = <0x400000 0x1000>;
+            #dma-cells = <3>;
+            dma-channels = <16>;
+            dma-channel-mask = <0xff>;
+        };
+
+        pinctrl@4240000 {
+            compatible = "st,stm32mp257-pinctrl";
+            reg = <0x4240000 0x400>;
+            #address-cells = <1>;
+            #size-cells = <1>;
+            ranges = <0 0x4240000 0x400>;
+
+            gpioa: gpio@0 {
+                reg = <0 0x400>;
+                gpio-controller;
+                #gpio-cells = <2>;
+                st,bank-name = "GPIOA";
+                gpio-line-names = "", "", "board", "", "other";
+                gpio-reserved-ranges = <5 2>;
+            };
+        };
+    };
+};
+"#,
+    )
+    .unwrap();
+    let dts = render_ownership(OWNERSHIP_MANIFEST, &kernel);
+    insta::assert_snapshot!("stm32_ownership_fragment", dts.fragment);
+    if Command::new("dtc").arg("--version").output().is_ok() {
+        compile_wrapper(&kernel, &dts).unwrap();
+    }
+    fs::remove_dir_all(kernel).unwrap();
+}
+
+#[test]
+fn stm32_ownership_wrapper_compiles_on_openstlinux() {
+    let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_STM32_KERNEL") else {
+        return;
+    };
+    let kernel = PathBuf::from(kernel);
+    // The DK routes PA4 to USART2. PG9 is available to the M33.
+    let manifest = OWNERSHIP_MANIFEST
+        .replace("ownership-board", "stm32mp257f-dk")
+        .replace("PA4", "PG9");
+    let dts = render_ownership(&manifest, &kernel);
+    assert!(
+        dts.fragment
+            .contains("&hpdma {\n    dma-channel-mask = <65534>;"),
+        "{}",
+        dts.fragment
+    );
+    assert!(dts.fragment.contains("&i2c1 {"), "{}", dts.fragment);
+    compile_wrapper(&kernel, &dts).unwrap();
+
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/melt-pot/stm32mp25/Consortium.dma.toml");
+    let dts = verify(&manifest, &kernel).unwrap();
+    for label in ["timers3", "i2c1"] {
+        assert!(
+            dts.fragment.contains(&format!("&{label} {{")),
+            "{}",
+            dts.fragment
+        );
+    }
+}
+
+fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
+    let frozen = compile_for_linux(input, Path::new("Consortium.toml"), Some(kernel)).unwrap();
+    linux::render(&frozen, kernel, &[], true).unwrap().unwrap()
+}

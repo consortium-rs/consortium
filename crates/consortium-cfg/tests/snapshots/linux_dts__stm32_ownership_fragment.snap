@@ -1,0 +1,66 @@
+---
+source: crates/consortium-cfg/tests/linux_dts.rs
+expression: dts.fragment
+---
+&{/soc/i2c@120000} {
+    status = "disabled";
+};
+
+&gpioa {
+    gpio-reserved-ranges = <5 2>, <4 1>;
+};
+
+&dma {
+    dma-channel-mask = <254>;
+};
+
+&{/soc/pinctrl@4240000} {
+    consortium_gpio_a0: consortium-gpio-a0-0 {
+        pins {
+            pinmux = <0>;
+            bias-pull-up;
+        };
+    };
+};
+
+&{/soc/pinctrl@4240000} {
+    consortium_gpio_a1: consortium-gpio-a1-0 {
+        pins {
+            pinmux = <256>;
+            slew-rate = <1>;
+        };
+    };
+};
+
+&gpioa {
+    gpio-line-names = "alarm", "status", "board", "spare", "other";
+};
+
+/ {
+    gpio-keys-consortium {
+        compatible = "gpio-keys";
+        pinctrl-names = "default";
+        pinctrl-0 = <&consortium_gpio_a0>;
+
+        button-a0 {
+            gpios = <&gpioa 0 1>;
+            label = "alarm";
+            linux,code = <BTN_0>;
+            debounce-interval = <20>;
+        };
+    };
+};
+
+/ {
+    gpio-leds-consortium {
+        compatible = "gpio-leds";
+        pinctrl-names = "default";
+        pinctrl-0 = <&consortium_gpio_a1>;
+
+        led-a1 {
+            gpios = <&gpioa 1 0>;
+            label = "status";
+            default-state = "on";
+        };
+    };
+};
