@@ -198,8 +198,8 @@ _Plan:_ [Stage C, STM32MP2](hal/sup-c1-stm32mp2.md).
 | `SUP-C1.3`  | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10)                        |
 | `SUP-C1.4`  | The time driver from generated code                             | Done (2026-12-10)                        |
 | `SUP-C1.5`  | `init()` pin lowering                                           | Done (2026-12-11)                        |
-| `SUP-C1.6`  | The RIF snippet and report                                      | Open                                     |
-| `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Open                                     |
+| `SUP-C1.6`  | The RIF snippet and report                                      | Done (2026-12-12)                        |
+| `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Done (2026-12-12)                        |
 | `SUP-C1.8`  | The board run                                                   | Open                                     |
 | `SUP-C1.9`  | STM32MP235 board run, on the STM32MP257F-DK with an MP235 image | Open                                     |
 | `SUP-C1.10` | STM32MP215 board run                                            | Blocked (board has no on-board debugger) |
@@ -216,8 +216,8 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-im
 | `SUP-C2.4` | The grant table                           | Done (2026-12-11) |
 | `SUP-C2.5` | The services and the CMSE backend         | Done (2026-12-11) |
 | `SUP-C2.6` | Reading CCM, and the backends in `init()` | Done (2026-12-11) |
-| `SUP-C2.7` | Checks and the device tree                | Open              |
-| `SUP-C2.8` | ELF checks and breadcrumbs                | Open              |
+| `SUP-C2.7` | Checks and the device tree                | Done (2026-12-12) |
+| `SUP-C2.8` | ELF checks and breadcrumbs                | Done (2026-12-12) |
 | `SUP-C2.9` | The board run                             | Open              |
 
 **`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager

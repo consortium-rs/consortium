@@ -227,6 +227,24 @@ pub trait Peripheral {
     const NAME: &'static str;
 }
 
+/// How generated initialization handles a live clock outside the expected range.
+#[derive(Clone, Copy, Debug)]
+pub enum ClockCheck {
+    Panic,
+    Log,
+    Off,
+}
+
+impl Default for ClockCheck {
+    fn default() -> Self {
+        if cfg!(debug_assertions) {
+            Self::Panic
+        } else {
+            Self::Log
+        }
+    }
+}
+
 /// Minimal clock/reset hooks for chip-specific peripheral drivers.
 pub trait ClockControl {
     /// Enable the peripheral clock.

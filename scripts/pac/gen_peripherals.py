@@ -53,7 +53,6 @@ from gen_interrupts import usable_irqs
 ROOT = Path(__file__).resolve().parents[2]
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
 SIGNAL_DIR = ROOT / "crates" / "consortium-data" / "database" / "signal"
-ST_RESOURCES = ROOT / "submodules/STM32CubeMP2/Utilities/ResourcesManager"
 
 
 @dataclass(frozen=True)
@@ -748,19 +747,8 @@ def rcc_lines(peripherals: list[dict], target: Target) -> list[str]:
     return out
 
 
-def rif_lines(peripherals: list[dict], family: str) -> list[str]:
+def rif_lines(peripherals: list[dict]) -> list[str]:
     """Bind the singleton names to the vendor's RIFSC peripheral indices."""
-    die = "stm32mp21" if family == "stm32mp21" else "stm32mp25"
-    header = (ST_RESOURCES / f"res_mgr_{die}xxxx.h").read_text()
-    indices = dict(
-        re.findall(
-            rf"^#define\s+{die.upper()}_RIFSC_(\w+)_ID\s+(\d+)\b", header, re.MULTILINE
-        )
-    )
-    aliases = {f"FDCAN{i}": "FDCAN" for i in range(1, 4)}
-    if die == "stm32mp25":
-        aliases.update({"ADC1": "ADC12", "ADC2": "ADC12"})
-
     rifsc = next(p for p in peripherals if p["name"] == "RISC")
     out = [
         '#[cfg(all(target_arch = "arm", target_os = "none"))]',
@@ -772,9 +760,8 @@ def rif_lines(peripherals: list[dict], family: str) -> list[str]:
     ]
     for p in peripherals:
         name = p["name"]
-        index = indices.get(aliases.get(name, name))
-        if index is not None:
-            out.append(f"    crate::rif::impl_peripheral!({name}, {index});")
+        if entry := p.get("rifsc"):
+            out.append(f"    crate::rif::impl_peripheral!({name}, {entry['index']});")
     return out + ["}", ""]
 
 
@@ -879,7 +866,7 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
 
     if family.startswith("stm32"):
         out.extend(rcc_lines(peripherals, target))
-        out.extend(rif_lines(peripherals, family))
+        out.extend(rif_lines(peripherals))
 
     # i.MX 93 LPCG offsets, read by `clock::lpcg` for every driver and doorbell
     # that opens its own gate. Synthesized eDMA channels resolve through their

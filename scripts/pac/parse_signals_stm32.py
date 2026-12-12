@@ -45,14 +45,17 @@ PAD = re.compile(r"P[A-Z]\d+")
 ANALOG = re.compile(r"ADC\d*_IN[PN]\d+")
 
 MCU_ROOT = re.compile(r"<Mcu\b[^>]*>")
-PIN = re.compile(r'<Pin\b[^>]*\bName="([^"]+)"[^>]*>(.*?)</Pin>', re.DOTALL)
+# `(?<!/)`: a ball with no signals is self-closing (`<Pin Name="DDR_A12" .../>`), and
+# matching it as an opening tag would swallow the pad after it.
+PIN = re.compile(r'<Pin\b[^>]*\bName="([^"]+)"[^>]*(?<!/)>(.*?)</Pin>', re.DOTALL)
+PIN_NAME = re.compile(r'<Pin\b[^>]*\bName="([^"]+)"')
 SIGNAL = re.compile(r'<Signal\b[^>]*\bName="([^"]+)"')
 GPIO_IP = re.compile(r'<IP\b[^>]*\bName="GPIO"[^>]*>')
 MODES_PIN = re.compile(
-    r'<GPIO_Pin\b[^>]*\bName="([^"]+)"[^>]*>(.*?)</GPIO_Pin>', re.DOTALL
+    r'<GPIO_Pin\b[^>]*\bName="([^"]+)"[^>]*(?<!/)>(.*?)</GPIO_Pin>', re.DOTALL
 )
 MODES_SIGNAL = re.compile(
-    r'<PinSignal\b[^>]*\bName="([^"]+)"[^>]*>(.*?)</PinSignal>', re.DOTALL
+    r'<PinSignal\b[^>]*\bName="([^"]+)"[^>]*(?<!/)>(.*?)</PinSignal>', re.DOTALL
 )
 AF_VALUE = re.compile(r"GPIO_AF(\d+)_")
 DMA_REQUEST = re.compile(r"#define\s+(HPDMA|LPDMA)_REQUEST_(\w+)\s+\((\d+)U\)")
@@ -167,7 +170,11 @@ def collect_pins(
         if gpio is None:
             raise SystemExit(f"{part.name}: no GPIO IP")
         gpio_versions.add(attr(gpio.group(0), "Version"))
-        for raw_pad, body in PIN.findall(text):
+        pins = PIN.findall(text)
+        listed = {pad_name(name) for name in PIN_NAME.findall(text)}
+        if lost := listed - {pad_name(name) for name, _ in pins}:
+            raise SystemExit(f"{part.name}: pads listed but not parsed: {lost}")
+        for raw_pad, body in pins:
             pad = pad_name(raw_pad)
             if pad is None:
                 continue

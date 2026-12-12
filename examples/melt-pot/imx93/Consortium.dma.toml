@@ -73,7 +73,7 @@ owner = "cm33"
 
 # The SUP-A4 check (`mcu/src/i2c_check.rs`) builds LPI2C2 from the generated
 # `Irqs`. Linux's FRDM device tree uses only LPI2C1; LPI2C2's pads are not muxed,
-# so the probe expects an error, not data. The check sets the root to 24 MHz.
+# so the probe expects an error, not data. The board configures the 24 MHz root.
 [peripheral.lpi2c2]
 owner     = "cm33"
 secure    = false

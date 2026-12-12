@@ -235,6 +235,27 @@ pub struct MemoryRegion {
     /// owned by a System Manager (i.MX 95), this is what the vendor's reference
     /// configurations grant, not what the bus fabric could reach.
     pub visible: Vec<VisibleCore>,
+    /// The firewall that checks accesses to the window on STM32MP2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rif: Option<RifMemory>,
+}
+
+/// The STM32MP2 resource isolation unit in front of a memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RifMemory {
+    pub unit: RifMemoryUnit,
+    /// Instance number: `4` is `RISAB4`, or the LPSRAM's `RISAL` region.
+    pub index: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RifMemoryUnit {
+    /// Checks each 4 KiB page against a list of cores.
+    Risab,
+    /// Gives a whole memory to at most two cores, one per subregion.
+    Risal,
 }
 
 impl MemoryRegion {

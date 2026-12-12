@@ -360,23 +360,7 @@ impl Clocks {
     }
 }
 
-/// How generated initialization handles a live clock outside the expected range.
-#[derive(Clone, Copy, Debug)]
-pub enum ClockCheck {
-    Panic,
-    Log,
-    Off,
-}
-
-impl Default for ClockCheck {
-    fn default() -> Self {
-        if cfg!(debug_assertions) {
-            Self::Panic
-        } else {
-            Self::Log
-        }
-    }
-}
+pub use consortium_hal::ClockCheck;
 
 /// Immutable rates and board inputs for generated platform initialization.
 /// Nodes absent from `rates` are read from the live tree on demand.

@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use consortium_cfg_common::config::VisibleCore;
+use consortium_data::chipmap::ClockRoot;
 
 use crate::{
     ir::{
@@ -44,33 +45,7 @@ pub(crate) fn stm32(ir: &SystemIr) -> HashMap<VisibleCore, ClockSetup> {
                 inputs,
                 ..ClockSetup::default()
             };
-            let mut used = BTreeSet::new();
-            let mut other_core = BTreeSet::new();
-            for function in ir.functions() {
-                let (owned, clock) = match function {
-                    Function::Driver(driver) => (
-                        ir[driver.instance]
-                            .grants
-                            .iter()
-                            .any(|grant| grant.owner == Owner::Core(core)),
-                        driver.clock,
-                    ),
-                    Function::TimeDriver {
-                        core: owner, clock, ..
-                    } => (*owner == core, *clock),
-                    _ => continue,
-                };
-                if owned {
-                    let mut next = clock;
-                    while let Some(id) = next
-                        && used.insert(id)
-                    {
-                        next = ir.clock(id).and_then(|clock| clock.parent);
-                    }
-                } else if let Some(clock) = clock {
-                    other_core.insert(clock);
-                }
-            }
+            let (used, other_core) = clock_usage(ir, core, false);
             for (index, resource) in ir.resources().iter().enumerate() {
                 let ResourceKey::Clock(name) = &resource.key else {
                     continue;
@@ -115,6 +90,148 @@ pub(crate) fn stm32(ir: &SystemIr) -> HashMap<VisibleCore, ClockSetup> {
             Some((core, setup))
         })
         .collect()
+}
+
+pub(crate) type CcmChecks = BTreeSet<(String, CcmNode, u32, u32)>;
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum CcmNode {
+    Root(u16),
+    Source(&'static str),
+}
+
+fn ccm_source(name: &str) -> Option<CcmNode> {
+    // Sources supported by consortium_hal_imx9::clock::source_frequency.
+    [
+        "osc_24m",
+        "sys_pll",
+        "sys_pll_pfd0",
+        "sys_pll_pfd0_div2",
+        "sys_pll_pfd1",
+        "sys_pll_pfd1_div2",
+        "sys_pll_pfd2",
+        "sys_pll_pfd2_div2",
+        "audio_pll",
+        "video_pll",
+    ]
+    .into_iter()
+    .find(|source| *source == name)
+    .map(CcmNode::Source)
+}
+
+// The HAL's generated CCM table contains the indexed four-input roots.
+pub(crate) fn ccm_readable(root: &ClockRoot) -> bool {
+    root.index.is_some() && root.sources.len() == 4
+}
+
+pub(crate) fn ccm_roots(ir: &SystemIr, core: VisibleCore) -> BTreeMap<&str, u16> {
+    let Some(map) = ir.target().chipmap(core).ok().flatten() else {
+        return BTreeMap::new();
+    };
+    map.peripheral_entries()
+        .filter_map(|entry| {
+            let root = entry.clock_root.as_ref()?;
+            ccm_readable(root).then_some((root.name.as_str(), root.index?))
+        })
+        .collect()
+}
+
+pub(crate) fn ccm_node(
+    ir: &SystemIr,
+    roots: &BTreeMap<&str, u16>,
+    id: ResourceId,
+) -> Option<CcmNode> {
+    let read = |id: ResourceId| {
+        let ResourceKey::Clock(name) = &ir[id].key else {
+            return None;
+        };
+        roots
+            .get(name.as_str())
+            .copied()
+            .map(CcmNode::Root)
+            .or_else(|| ccm_source(name))
+    };
+    read(id).or_else(|| {
+        let clock = ir.clock(id)?;
+        if matches!(clock.setting, ClockSetting::Gate) {
+            clock.parent.and_then(read)
+        } else {
+            None
+        }
+    })
+}
+
+pub(crate) fn imx93(ir: &SystemIr) -> CcmChecks {
+    let mut checks = CcmChecks::new();
+    if ir.target().family != Family::Imx93 {
+        return checks;
+    }
+    let core = "cm33".parse().expect("CM33 core");
+    let roots = ccm_roots(ir, core);
+    let (used, other_core) = clock_usage(ir, core, true);
+    for (index, resource) in ir.resources().iter().enumerate() {
+        let ResourceKey::Clock(name) = &resource.key else {
+            continue;
+        };
+        let id = ResourceId(index);
+        let Some(clock) = ir.clock(id) else { continue };
+        let selected = used.contains(&id);
+        if !selected
+            && (other_core.contains(&id)
+                || clock.declaration.is_none() && clock.expectations.is_empty())
+        {
+            continue;
+        }
+        let Some(node) = ccm_node(ir, &roots, id) else {
+            continue;
+        };
+        if automatic_check(clock, selected)
+            && let Some(hz) = clock.rate.hertz()
+        {
+            checks.insert((name.clone(), node, hz, hz));
+        }
+        for expectation in clock
+            .expectations
+            .iter()
+            .filter(|expectation| expectation.check)
+        {
+            checks.insert((name.clone(), node, expectation.min, expectation.max));
+        }
+    }
+    checks
+}
+
+fn clock_usage(
+    ir: &SystemIr,
+    core: VisibleCore,
+    include_other_core_parents: bool,
+) -> (BTreeSet<ResourceId>, BTreeSet<ResourceId>) {
+    let mut used = BTreeSet::new();
+    let mut other_core = BTreeSet::new();
+    for function in ir.functions() {
+        let (owned, clock) = match function {
+            Function::Driver(driver) => (
+                ir[driver.instance]
+                    .grants
+                    .iter()
+                    .any(|grant| grant.owner == Owner::Core(core)),
+                driver.clock,
+            ),
+            Function::TimeDriver {
+                core: owner, clock, ..
+            } => (*owner == core, *clock),
+            _ => continue,
+        };
+        let clocks = if owned { &mut used } else { &mut other_core };
+        let mut next = clock;
+        while let Some(id) = next
+            && clocks.insert(id)
+            && (owned || include_other_core_parents)
+        {
+            next = ir.clock(id).and_then(|clock| clock.parent);
+        }
+    }
+    (used, other_core)
 }
 
 fn automatic_check(clock: &ClockInfo, selected: bool) -> bool {

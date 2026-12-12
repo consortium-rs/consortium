@@ -124,8 +124,8 @@ Checked against `9d5bdd9`:
 | SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                              | 2–3 days     |
 | SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests            | 3 days       |
 | SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
-| SUP-C2.7  | Clock check over CCM; the Linux guard (decision 3); `MX93_PAD_*` encoding                                         | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
-| SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                                        | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
+| SUP-C2.7  | **Done (2026-12-12).** Clock check over CCM and `MX93_PAD_*` encoding                                             | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
+| SUP-C2.8  | **Done (2026-12-12).** `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                 | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
 | SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                                      | dated log entry                                                | 2 days       |
 | **Total** |                                                                                                                   |                                                                | **~3.5 wks** |
 
@@ -293,12 +293,21 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.7: checks and the device tree
 
-- The runtime clock check from SUP-C1.3, reading through SUP-C2.6.
-- The `ap` backend encodes pad config into `MX93_PAD_*` words for `pinctrl` groups.
-  Disabled nodes, GPIO names and `dma-channel-mask` on eDMA come from SUP-C1.7 unchanged.
-- The Linux guard, as decision 3 settles.
+**Done (2026-12-12).** See the [changelog](hal-changelog.md#dec-12-2026).
+
+- Generated CM33 `init()` checks manifest expectations and board rates before starting
+  the time driver. It uses the sampled CCM roots and reads supported PLL sources
+  through the read-only grant. `Config::clock_check` uses the STM32MP2 panic, log
+  and off policy. Set `check = false` for a nominal rate on an unreadable clock.
+- The AP device tree emits six-cell `fsl,pins` rows for peripheral and GPIO consumers.
+  The rows use the same offsets and mux values as `MX93_PAD_*` plus the manifest's
+  electrical settings. Disabled nodes, GPIO names and eDMA masks come from SUP-C1.7.
+- Measure whether Linux gates CM33 clocks during early boot in SUP-C2.9 before
+  deciding whether to add the Linux guard in decision 3.
 
 ### SUP-C2.8: ELF checks and breadcrumbs
+
+**Done (2026-12-12).** See the [changelog](hal-changelog.md#dec-12-2026).
 
 - `consortium-builder` checks the boot layout:
   - `.interrupts` starts at the boot address and fits in the stage's blocks;

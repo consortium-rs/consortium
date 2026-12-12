@@ -1,0 +1,17 @@
+note[CFG0807]: clock ck_ker_rtc needs a live rate; declare [clock.ck_ker_rtc] or add expect
+   ┌─ cfg0706/Consortium.toml:10:1
+   │
+10 │ [peripheral.rtc]
+   │ ^^^^^^^^^^^^^^^^
+
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ cfg0706/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
+error[CFG0706]: no STM32MP2 RIF entry can give peripheral RTC to cm33: RIFSC does not cover it. Blocks with their own filters (RTC, HPDMA, GPIO banks, ...) are granted by channel, pin or resource, and system blocks are not granted at all
+   ┌─ cfg0706/Consortium.toml:11:9
+   │
+11 │ owner = "cm33"
+   │         ^^^^^^

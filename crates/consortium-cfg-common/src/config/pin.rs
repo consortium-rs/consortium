@@ -142,6 +142,7 @@ pub enum Edge {
 #[serde(rename_all = "kebab-case")]
 pub enum GpioUse {
     Key(KeyUse),
+    Led(LedUse),
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -150,3 +151,8 @@ pub struct KeyUse {
     pub code: String,
     pub debounce: Option<u32>,
 }
+
+/// A GPIO LED uses the pin name, polarity, and initial level.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LedUse {}

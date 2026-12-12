@@ -91,6 +91,8 @@ impl CfgError {
             Self::SecureStageUnmapped { .. } => "CFG0703",
             Self::SecureStageConflict { .. } => "CFG0704",
             Self::SecureStagePlan { .. } => "CFG0705",
+            Self::RifUnmapped { .. } => "CFG0706",
+            Self::RifConflict { .. } => "CFG0707",
             Self::ClockOption(_) => "CFG0801",
             Self::UnknownClock(_) => "CFG0802",
             Self::ClockConflict(_) => "CFG0803",

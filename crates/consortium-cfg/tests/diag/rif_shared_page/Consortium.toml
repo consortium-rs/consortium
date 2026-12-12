@@ -1,0 +1,25 @@
+# The debug ring (A-core and Cortex-M33) and the channel (A-core and Cortex-M0+)
+# sit in one LPSRAM, which RISAL can only grant whole.
+[profile]
+chip        = "stm32mp257fak3"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm33  = "./firmware"
+
+[dbg.cm33]
+memory = { base = 0x000C4000, length = 0x1000 }
+mtu    = 64
+
+[[ipc.channel]]
+name          = "lp"
+doorbell      = "ipcc2"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm0p"
+party.linux   = { chan = 0, type = "PowerStatus" }
+party.cm0p    = { chan = 1, type = "PowerMode" }
+config.memory = { base = 0x000C6000, length = 0x2000 }
+mtu           = 128

@@ -77,6 +77,11 @@ impl DistLayout {
         self.root.join("kernel")
     }
 
+    /// The boot-firmware entries subdirectory (`<root>/platform`).
+    pub fn platform_dir(&self) -> PathBuf {
+        self.root.join("platform")
+    }
+
     /// The systemd unit subdirectory (`<root>/systemd`).
     pub fn systemd_dir(&self) -> PathBuf {
         self.root.join("systemd")
@@ -112,8 +117,8 @@ fn io(path: impl AsRef<Path>, source: std::io::Error) -> DistAssemblyError {
 /// - the signed TA (when present) → `ta/<file_name>`;
 /// - the HMI assets (when present): a Cog dist tree → `www/` (copied
 ///   recursively), or a PocketJS `<app>.js`/`<app>.pak` pair → `hmi/`;
-/// - DTS fragment and wrapper, kernel integration files, and the systemd service
-///   retain their staged directories, with one integration README at the root.
+/// - DTS fragment and wrapper, kernel integration files, boot-firmware entries
+///   (`platform/`), and the systemd service retain their staged directories, with one integration README at the root.
 pub struct DistAssemblyInputs<'a> {
     pub firmware: &'a HashMap<VisibleCore, PathBuf>,
     /// The unstripped `<core>_original.elf` per core (keeps the `.defmt` section),
@@ -124,6 +129,8 @@ pub struct DistAssemblyInputs<'a> {
     pub hmi: Option<HmiStaging<'a>>,
     pub device_tree: Option<&'a RenderedDts>,
     pub kconfig_fragments: &'a [(String, String)],
+    /// Entries to merge into the board's boot firmware, with their report.
+    pub platform: &'a [(String, String)],
     pub readme: Option<&'a str>,
     pub systemd_units: &'a [(String, String)],
 }
@@ -151,6 +158,7 @@ pub async fn assemble(
         hmi,
         device_tree,
         kconfig_fragments,
+        platform,
         readme,
         systemd_units,
     } = inputs;
@@ -226,28 +234,21 @@ pub async fn assemble(
         }
     }
 
-    // Kernel config fragments (plain text; no verification tooling).
-    if !kconfig_fragments.is_empty() {
-        let kernel_dir = layout.kernel_dir();
-        tokio::fs::create_dir_all(&kernel_dir)
-            .await
-            .map_err(|e| io(&kernel_dir, e))?;
-        for (name, contents) in kconfig_fragments {
-            let dest = kernel_dir.join(name);
-            tokio::fs::write(&dest, contents)
-                .await
-                .map_err(|e| io(&dest, e))?;
-        }
-    }
-
+    // Plain-text groups: kernel config fragments, boot-firmware entries and
     // systemd units.
-    if !systemd_units.is_empty() {
-        let systemd_dir = layout.systemd_dir();
-        tokio::fs::create_dir_all(&systemd_dir)
+    for (directory, files) in [
+        (layout.kernel_dir(), kconfig_fragments),
+        (layout.platform_dir(), platform),
+        (layout.systemd_dir(), systemd_units),
+    ] {
+        if files.is_empty() {
+            continue;
+        }
+        tokio::fs::create_dir_all(&directory)
             .await
-            .map_err(|e| io(&systemd_dir, e))?;
-        for (name, contents) in systemd_units {
-            let dest = systemd_dir.join(name);
+            .map_err(|e| io(&directory, e))?;
+        for (name, contents) in files {
+            let dest = directory.join(name);
             tokio::fs::write(&dest, contents)
                 .await
                 .map_err(|e| io(&dest, e))?;
@@ -356,6 +357,7 @@ mod tests {
             cm33_original.clone(),
         )]);
         let units = vec![("consortium-app.service".to_string(), "[Unit]\n".to_string())];
+        let platform = vec![("README.md".to_string(), "# RIF\n".to_string())];
         let kconfig = vec![("consortium.cfg".to_string(), "CONFIG_UIO=y\n".to_string())];
 
         let dts = RenderedDts {
@@ -380,6 +382,7 @@ mod tests {
                 }),
                 device_tree: Some(&dts),
                 kconfig_fragments: &kconfig,
+                platform: &platform,
                 readme: Some("# Distribution\n"),
                 systemd_units: &units,
             },
@@ -404,6 +407,10 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(layout.kernel_dir().join("consortium.cfg")).unwrap(),
             "CONFIG_UIO=y\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(layout.platform_dir().join("README.md")).unwrap(),
+            "# RIF\n"
         );
         assert_eq!(
             std::fs::read_to_string(layout.root.join("README.md")).unwrap(),
@@ -435,6 +442,7 @@ mod tests {
                 hmi: None,
                 device_tree: None,
                 kconfig_fragments: &[],
+                platform: &[],
                 readme: None,
                 systemd_units: &[],
             },
@@ -447,6 +455,7 @@ mod tests {
         assert!(!layout.www_dir().exists());
         assert!(!layout.dts_linux_dir().exists());
         assert!(!layout.kernel_dir().exists());
+        assert!(!layout.platform_dir().exists());
 
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -481,6 +490,7 @@ mod tests {
                 }),
                 device_tree: None,
                 kconfig_fragments: &[],
+                platform: &[],
                 readme: None,
                 systemd_units: &[],
             },

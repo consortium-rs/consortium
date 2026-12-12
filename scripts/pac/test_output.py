@@ -380,6 +380,8 @@ IMX93_LPCG_LINUX = {
 }
 
 #: Clock record kind per chip-dump family prefix.
+#: STM32MP2 blocks that filter by CID themselves, per pin or per channel.
+RIF_AWARE = {"gpio", "dma_channel"}
 CLOCK_KINDS = {"stm32mp2": "rcc", "mimx93": "lpcg", "mimx95": "scmi"}
 
 
@@ -392,7 +394,7 @@ def driven_kinds(stem: str) -> set[str]:
 
 
 def check_annotations(stem: str, data: dict) -> list[str]:
-    """Check the `irqs` and `clock` keys `annotate_chips.py` adds."""
+    """Check the `irqs`, `clock` and `rifsc` keys `annotate_chips.py` adds."""
     issues = []
     table = IRQ_TABLES[family_of(stem)]
     lines = {irq["name"] for irq in data["irqs"]}
@@ -433,6 +435,23 @@ def check_annotations(stem: str, data: dict) -> list[str]:
             issues.append(f"  {periph['name']}: malformed RCC gate {clock}")
         if kind == "lpcg" and clock["offset"] != 0x8000 + 0x40 * clock["index"]:
             issues.append(f"  {periph['name']}: LPCG offset disagrees with its index")
+
+    rifsc = {
+        (p["rifsc"]["id"], p["rifsc"]["index"])
+        for p in data["peripherals"]
+        if "rifsc" in p
+    }
+    if len({i for i, _ in rifsc}) != len(rifsc) or len({n for _, n in rifsc}) != len(
+        rifsc
+    ):
+        issues.append("  RIFSC ids and indices are not one to one")
+    if stem.startswith("stm32mp2"):
+        for periph in data["peripherals"]:
+            block = periph["block"].split("/")[0]
+            if block in driven - RIF_AWARE and "rifsc" not in periph:
+                issues.append(f"  {periph['name']}: driven but has no RIFSC entry")
+    elif rifsc:
+        issues.append("  RIFSC entries on a chip without a RIFSC")
 
     if stem == "mimx93_cm33":
         gates = {

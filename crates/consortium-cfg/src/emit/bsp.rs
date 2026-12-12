@@ -250,6 +250,7 @@ impl RecipeSpec {
 pub fn dist_readme(
     wrapper: Option<&str>,
     kernel: &[String],
+    platform: bool,
     uio: bool,
     recipe: Option<&str>,
 ) -> String {
@@ -269,6 +270,9 @@ pub fn dist_readme(
     }
     if uio {
         out.push_str("\nThe kernel configuration enables `uio_pdrv_genirq` as a module. Install `kernel-module-uio-pdrv-genirq` with the application. The kernel recipe should autoload the module with `of_id=generic-uio`. For a kernel built without module support, build the driver into the kernel and add `uio_pdrv_genirq.of_id=generic-uio` to the kernel command line.\n");
+    }
+    if platform {
+        out.push_str("\n## Boot firmware\n\nThe firmware only reaches its peripherals, pins and shared memory if the board's boot firmware gives them to its core. `platform/README.md` lists the entries to merge and where each one goes.\n");
     }
     if let Some(recipe) = recipe {
         writeln!(out, "\n## Yocto application recipe\n\nCopy `{recipe}.bb` and its sibling artifact directories into the application layer. Use the kernel recipe for the device tree and kernel fragment.").unwrap();

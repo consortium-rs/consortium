@@ -1353,6 +1353,10 @@
         "index": null,
         "name": "ck_ker_adc12",
         "sources": ["ck_flexgen_46", "icn_ls_mcu"]
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ADC12_ID",
+        "index": 58
       }
     },
     {
@@ -1397,6 +1401,10 @@
         "index": null,
         "name": "ck_ker_adc12",
         "sources": ["ck_flexgen_46", "icn_ls_mcu"]
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ADC12_ID",
+        "index": 58
       }
     },
     {
@@ -1422,6 +1430,10 @@
         "index": null,
         "name": "ck_ker_adc3",
         "sources": ["ck_flexgen_47", "icn_ls_mcu", "ck_flexgen_46"]
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ADC3_ID",
+        "index": 59
       }
     },
     {
@@ -1465,6 +1477,10 @@
       "clock_root": {
         "index": 42,
         "name": "ck_flexgen_42"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ADF1_ID",
+        "index": 55
       }
     },
     {
@@ -1524,6 +1540,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_CRC_ID",
+        "index": 109
       }
     },
     {
@@ -1548,6 +1568,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_CRYP1_ID",
+        "index": 96
       }
     },
     {
@@ -1572,6 +1596,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_CRYP2_ID",
+        "index": 97
       }
     },
     {
@@ -1596,6 +1624,10 @@
       "clock_root": {
         "index": 29,
         "name": "ck_flexgen_29"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_CSI_ID",
+        "index": 86
       }
     },
     {
@@ -1647,6 +1679,10 @@
       "clock_root": {
         "name": "ck_flexgen_29",
         "index": 29
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_DCMIPP_ID",
+        "index": 87
       }
     },
     {
@@ -1717,6 +1753,10 @@
         "index": null,
         "name": "ck_ker_dts",
         "sources": ["hsi", "hse", "msi"]
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_DTS_ID",
+        "index": 107
       }
     },
     {
@@ -1749,6 +1789,10 @@
       "clock_root": {
         "index": 54,
         "name": "ck_flexgen_54"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ETH1_ID",
+        "index": 60
       }
     },
     {
@@ -1781,6 +1825,10 @@
       "clock_root": {
         "index": 55,
         "name": "ck_flexgen_55"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ETH2_ID",
+        "index": 61
       }
     },
     {
@@ -1851,6 +1899,10 @@
       "clock_root": {
         "index": 54,
         "name": "ck_flexgen_54"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ETHSW_DEIP_ID",
+        "index": 70
       }
     },
     {
@@ -2046,6 +2098,10 @@
       "clock_root": {
         "index": 26,
         "name": "ck_flexgen_26"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_FDCAN_ID",
+        "index": 56
       }
     },
     {
@@ -2074,6 +2130,10 @@
       "clock_root": {
         "index": 26,
         "name": "ck_flexgen_26"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_FDCAN_ID",
+        "index": 56
       }
     },
     {
@@ -2102,6 +2162,10 @@
       "clock_root": {
         "index": 26,
         "name": "ck_flexgen_26"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_FDCAN_ID",
+        "index": 56
       }
     },
     {
@@ -2222,6 +2286,10 @@
       "clock_root": {
         "name": "icn_apb4",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_GICV2M_ID",
+        "index": 112
       }
     },
     {
@@ -2462,6 +2530,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_HASH_ID",
+        "index": 95
       }
     },
     {
@@ -2498,6 +2570,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_apb3"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_HDP_ID",
+        "index": 57
       }
     },
     {
@@ -3774,6 +3850,10 @@
       "clock_root": {
         "index": 12,
         "name": "ck_flexgen_12"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C1_ID",
+        "index": 41
       }
     },
     {
@@ -3798,6 +3878,10 @@
       "clock_root": {
         "index": 12,
         "name": "ck_flexgen_12"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C2_ID",
+        "index": 42
       }
     },
     {
@@ -3822,6 +3906,10 @@
       "clock_root": {
         "index": 13,
         "name": "ck_flexgen_13"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C3_ID",
+        "index": 43
       }
     },
     {
@@ -3846,6 +3934,10 @@
       "clock_root": {
         "index": 14,
         "name": "ck_flexgen_14"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C4_ID",
+        "index": 44
       }
     },
     {
@@ -3870,6 +3962,10 @@
       "clock_root": {
         "index": 13,
         "name": "ck_flexgen_13"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C5_ID",
+        "index": 45
       }
     },
     {
@@ -3894,6 +3990,10 @@
       "clock_root": {
         "index": 14,
         "name": "ck_flexgen_14"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C6_ID",
+        "index": 46
       }
     },
     {
@@ -3918,6 +4018,10 @@
       "clock_root": {
         "index": 15,
         "name": "ck_flexgen_15"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C7_ID",
+        "index": 47
       }
     },
     {
@@ -3942,6 +4046,10 @@
       "clock_root": {
         "index": 38,
         "name": "ck_flexgen_38"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C8_ID",
+        "index": 48
       }
     },
     {
@@ -3966,6 +4074,10 @@
       "clock_root": {
         "index": 12,
         "name": "ck_flexgen_12"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I3C1_ID",
+        "index": 114
       }
     },
     {
@@ -3990,6 +4102,10 @@
       "clock_root": {
         "index": 12,
         "name": "ck_flexgen_12"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I3C2_ID",
+        "index": 115
       }
     },
     {
@@ -4014,6 +4130,10 @@
       "clock_root": {
         "index": 13,
         "name": "ck_flexgen_13"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I3C3_ID",
+        "index": 116
       }
     },
     {
@@ -4038,6 +4158,10 @@
       "clock_root": {
         "index": 36,
         "name": "ck_flexgen_36"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I3C4_ID",
+        "index": 117
       }
     },
     {
@@ -4049,7 +4173,11 @@
           "signal": null,
           "name": "IAC"
         }
-      ]
+      ],
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IAC_ID",
+        "index": 127
+      }
     },
     {
       "name": "ICACHE",
@@ -4156,6 +4284,10 @@
       "clock_root": {
         "name": "lsi",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG1_ID",
+        "index": 98
       }
     },
     {
@@ -4180,6 +4312,10 @@
       "clock_root": {
         "name": "lsi",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG2_ID",
+        "index": 99
       }
     },
     {
@@ -4204,6 +4340,10 @@
       "clock_root": {
         "name": "lsi",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG3_ID",
+        "index": 100
       }
     },
     {
@@ -4232,6 +4372,10 @@
       "clock_root": {
         "name": "lsi",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG4_ID",
+        "index": 101
       }
     },
     {
@@ -4256,6 +4400,10 @@
       "clock_root": {
         "name": "lsi",
         "index": null
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG5_ID",
+        "index": 102
       }
     },
     {
@@ -4320,6 +4468,10 @@
       "clock_root": {
         "index": 7,
         "name": "ck_flexgen_07"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM1_ID",
+        "index": 17
       }
     },
     {
@@ -4344,6 +4496,10 @@
       "clock_root": {
         "index": 7,
         "name": "ck_flexgen_07"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM2_ID",
+        "index": 18
       }
     },
     {
@@ -4368,6 +4524,10 @@
       "clock_root": {
         "index": 40,
         "name": "ck_flexgen_40"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM3_ID",
+        "index": 19
       }
     },
     {
@@ -4392,6 +4552,10 @@
       "clock_root": {
         "index": 41,
         "name": "ck_flexgen_41"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM4_ID",
+        "index": 20
       }
     },
     {
@@ -4416,6 +4580,10 @@
       "clock_root": {
         "index": 41,
         "name": "ck_flexgen_41"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM5_ID",
+        "index": 21
       }
     },
     {
@@ -4440,6 +4608,10 @@
       "clock_root": {
         "index": 39,
         "name": "ck_flexgen_39"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPUART1_ID",
+        "index": 40
       }
     },
     {
@@ -4494,6 +4666,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_apb4"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LVDS_ID",
+        "index": 84
       }
     },
     {
@@ -4546,6 +4722,10 @@
       "clock_root": {
         "index": 23,
         "name": "ck_flexgen_23"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_MDF1_ID",
+        "index": 54
       }
     },
     {
@@ -4714,6 +4894,10 @@
       "clock_root": {
         "name": "ck_flexgen_48",
         "index": 48
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_OCTOSPI1_ID",
+        "index": 74
       }
     },
     {
@@ -4738,6 +4922,10 @@
       "clock_root": {
         "name": "ck_flexgen_49",
         "index": 49
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_OCTOSPI2_ID",
+        "index": 75
       }
     },
     {
@@ -4756,6 +4944,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_OCTOSPIM_ID",
+        "index": 111
       }
     },
     {
@@ -4767,7 +4959,11 @@
           "signal": null,
           "name": "OTFDEC1"
         }
-      ]
+      ],
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_OTFDEC1_ID",
+        "index": 125
+      }
     },
     {
       "name": "OTFDEC1_REGION1",
@@ -4798,7 +4994,11 @@
           "signal": null,
           "name": "OTFDEC2"
         }
-      ]
+      ],
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_OTFDEC2_ID",
+        "index": 126
+      }
     },
     {
       "name": "OTFDEC2_REGION1",
@@ -4842,6 +5042,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_PKA_ID",
+        "index": 93
       }
     },
     {
@@ -5065,6 +5269,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_RNG_ID",
+        "index": 92
       }
     },
     {
@@ -5118,6 +5326,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SAES_ID",
+        "index": 94
       }
     },
     {
@@ -5142,6 +5354,10 @@
       "clock_root": {
         "index": 23,
         "name": "ck_flexgen_23"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SAI1_ID",
+        "index": 49
       }
     },
     {
@@ -5202,6 +5418,10 @@
       "clock_root": {
         "index": 24,
         "name": "ck_flexgen_24"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SAI2_ID",
+        "index": 50
       }
     },
     {
@@ -5262,6 +5482,10 @@
       "clock_root": {
         "index": 25,
         "name": "ck_flexgen_25"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SAI3_ID",
+        "index": 51
       }
     },
     {
@@ -5322,6 +5546,10 @@
       "clock_root": {
         "index": 25,
         "name": "ck_flexgen_25"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SAI4_ID",
+        "index": 52
       }
     },
     {
@@ -5382,6 +5610,10 @@
       "clock_root": {
         "index": 51,
         "name": "ck_flexgen_51"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SDMMC1_ID",
+        "index": 76
       }
     },
     {
@@ -5406,6 +5638,10 @@
       "clock_root": {
         "index": 52,
         "name": "ck_flexgen_52"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SDMMC2_ID",
+        "index": 77
       }
     },
     {
@@ -5430,6 +5666,10 @@
       "clock_root": {
         "index": 53,
         "name": "ck_flexgen_53"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SDMMC3_ID",
+        "index": 78
       }
     },
     {
@@ -5454,6 +5694,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_apb3"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SERC_ID",
+        "index": 110
       }
     },
     {
@@ -5478,6 +5722,10 @@
       "clock_root": {
         "index": 11,
         "name": "ck_flexgen_11"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPDIFRX_ID",
+        "index": 30
       }
     },
     {
@@ -5502,6 +5750,10 @@
       "clock_root": {
         "index": 16,
         "name": "ck_flexgen_16"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI1_ID",
+        "index": 22
       }
     },
     {
@@ -5526,6 +5778,10 @@
       "clock_root": {
         "index": 10,
         "name": "ck_flexgen_10"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI2_ID",
+        "index": 23
       }
     },
     {
@@ -5550,6 +5806,10 @@
       "clock_root": {
         "index": 10,
         "name": "ck_flexgen_10"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI3_ID",
+        "index": 24
       }
     },
     {
@@ -5574,6 +5834,10 @@
       "clock_root": {
         "index": 17,
         "name": "ck_flexgen_17"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI4_ID",
+        "index": 25
       }
     },
     {
@@ -5598,6 +5862,10 @@
       "clock_root": {
         "index": 17,
         "name": "ck_flexgen_17"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI5_ID",
+        "index": 26
       }
     },
     {
@@ -5622,6 +5890,10 @@
       "clock_root": {
         "index": 18,
         "name": "ck_flexgen_18"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI6_ID",
+        "index": 27
       }
     },
     {
@@ -5646,6 +5918,10 @@
       "clock_root": {
         "index": 18,
         "name": "ck_flexgen_18"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI7_ID",
+        "index": 28
       }
     },
     {
@@ -5670,6 +5946,10 @@
       "clock_root": {
         "index": 37,
         "name": "ck_flexgen_37"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI8_ID",
+        "index": 29
       }
     },
     {
@@ -5762,6 +6042,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM1_ID",
+        "index": 0
       }
     },
     {
@@ -5786,6 +6070,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM10_ID",
+        "index": 8
       }
     },
     {
@@ -5810,6 +6098,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM11_ID",
+        "index": 9
       }
     },
     {
@@ -5834,6 +6126,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM12_ID",
+        "index": 10
       }
     },
     {
@@ -5858,6 +6154,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM13_ID",
+        "index": 11
       }
     },
     {
@@ -5882,6 +6182,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM14_ID",
+        "index": 12
       }
     },
     {
@@ -5906,6 +6210,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM15_ID",
+        "index": 13
       }
     },
     {
@@ -5930,6 +6238,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM16_ID",
+        "index": 14
       }
     },
     {
@@ -5954,6 +6266,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM17_ID",
+        "index": 15
       }
     },
     {
@@ -5978,6 +6294,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM2_ID",
+        "index": 1
       }
     },
     {
@@ -6014,6 +6334,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM20_ID",
+        "index": 16
       }
     },
     {
@@ -6038,6 +6362,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM3_ID",
+        "index": 2
       }
     },
     {
@@ -6062,6 +6390,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM4_ID",
+        "index": 3
       }
     },
     {
@@ -6086,6 +6418,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM5_ID",
+        "index": 4
       }
     },
     {
@@ -6110,6 +6446,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM6_ID",
+        "index": 5
       }
     },
     {
@@ -6134,6 +6474,10 @@
       "clock_root": {
         "index": null,
         "name": "timg1"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM7_ID",
+        "index": 6
       }
     },
     {
@@ -6170,6 +6514,10 @@
       "clock_root": {
         "index": null,
         "name": "timg2"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_TIM8_ID",
+        "index": 7
       }
     },
     {
@@ -6194,6 +6542,10 @@
       "clock_root": {
         "index": 8,
         "name": "ck_flexgen_08"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UART4_ID",
+        "index": 34
       }
     },
     {
@@ -6218,6 +6570,10 @@
       "clock_root": {
         "index": 9,
         "name": "ck_flexgen_09"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UART5_ID",
+        "index": 35
       }
     },
     {
@@ -6242,6 +6598,10 @@
       "clock_root": {
         "index": 21,
         "name": "ck_flexgen_21"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UART7_ID",
+        "index": 37
       }
     },
     {
@@ -6266,6 +6626,10 @@
       "clock_root": {
         "index": 21,
         "name": "ck_flexgen_21"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UART8_ID",
+        "index": 38
       }
     },
     {
@@ -6290,6 +6654,10 @@
       "clock_root": {
         "index": 22,
         "name": "ck_flexgen_22"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UART9_ID",
+        "index": 39
       }
     },
     {
@@ -6322,6 +6690,10 @@
       "clock_root": {
         "name": "ck_flexgen_35",
         "index": 35
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_UCPD1_ID",
+        "index": 69
       }
     },
     {
@@ -6346,6 +6718,10 @@
       "clock_root": {
         "index": 19,
         "name": "ck_flexgen_19"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_USART1_ID",
+        "index": 31
       }
     },
     {
@@ -6370,6 +6746,10 @@
       "clock_root": {
         "index": 8,
         "name": "ck_flexgen_08"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_USART2_ID",
+        "index": 32
       }
     },
     {
@@ -6394,6 +6774,10 @@
       "clock_root": {
         "index": 9,
         "name": "ck_flexgen_09"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_USART3_ID",
+        "index": 33
       }
     },
     {
@@ -6418,6 +6802,10 @@
       "clock_root": {
         "index": 20,
         "name": "ck_flexgen_20"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_USART6_ID",
+        "index": 36
       }
     },
     {
@@ -6524,6 +6912,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_apb3"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_VREFBUF_ID",
+        "index": 106
       }
     },
     {
@@ -6548,6 +6940,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_apb3"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_WWDG1_ID",
+        "index": 103
       }
     },
     {
@@ -6572,6 +6968,10 @@
       "clock_root": {
         "index": null,
         "name": "icn_ls_mcu"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_WWDG2_ID",
+        "index": 104
       }
     }
   ],

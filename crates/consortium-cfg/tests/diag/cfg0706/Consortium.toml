@@ -1,0 +1,11 @@
+[profile]
+chip        = "stm32mp257fak3"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm33  = "./firmware"
+
+[peripheral.rtc]
+owner = "cm33"

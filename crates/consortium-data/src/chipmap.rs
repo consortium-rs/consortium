@@ -23,9 +23,10 @@
 //! *is* the set that core can reach — this is the filter used when a
 //! `[peripheral.<name>]` is assigned to a coprocessor.
 //!
-//! `scripts/pac/annotate_chips.py` adds two facts per peripheral: every
-//! interrupt line it raises ([`PeripheralEntry::irqs`]) and the clock gate this
-//! core opens for it ([`PeripheralEntry::clock`]).
+//! `scripts/pac/annotate_chips.py` adds three facts per peripheral: every
+//! interrupt line it raises ([`PeripheralEntry::irqs`]), the clock gate this
+//! core opens for it ([`PeripheralEntry::clock`]), and on STM32MP2 the RIFSC
+//! entry that assigns it to a core ([`PeripheralEntry::rifsc`]).
 
 use std::collections::HashMap;
 
@@ -149,6 +150,8 @@ struct RawPeripheral {
     clock: Option<ClockGate>,
     #[serde(default)]
     clock_root: Option<ClockRoot>,
+    #[serde(default)]
+    rifsc: Option<RifscEntry>,
 }
 
 #[derive(serde::Deserialize)]
@@ -176,6 +179,20 @@ pub struct PeripheralEntry {
     pub clock: Option<ClockGate>,
     /// Verified parent of the peripheral gate, where the topology is known.
     pub clock_root: Option<ClockRoot>,
+    /// The RIFSC entry that assigns the peripheral to a core on STM32MP2.
+    /// `None` for a block that filters its own resources (GPIO banks, HPDMA,
+    /// IPCC, HSEM, EXTI, RTC, ...) and on every other family.
+    pub rifsc: Option<RifscEntry>,
+}
+
+/// One STM32MP2 RIFSC peripheral entry. Instances with the same entry, such as
+/// every FDCAN, can only belong to one core.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct RifscEntry {
+    /// The name ST's device-tree bindings give it, e.g. `STM32MP25_RIFSC_UART5_ID`.
+    pub id: String,
+    /// Its index in the RIFSC peripheral table.
+    pub index: u8,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -522,6 +539,7 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
                 irqs: lines,
                 clock: p.clock,
                 clock_root: p.clock_root,
+                rifsc: p.rifsc,
             },
         );
     }

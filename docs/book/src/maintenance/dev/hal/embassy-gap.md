@@ -261,9 +261,10 @@ instance.
       System Manager and are requested over an MU with SCMI.
       _Done (2026-12-07, SUP-B2)._ Generated code calls it from SUP-C3.
 
-- [ ] **SUP-C1.6 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
+- [x] **SUP-C1.6 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
       CID before initialization ([SUP-C1.2](sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).
-      The board RIF plan and hardware checks remain in SUP-C.
+      `csti build` stages the entries the board's OP-TEE needs.
+      _Done (2026-12-12, SUP-C1.6)._ The hardware check is SUP-C1.8.
 - [ ] **SUP-C2 i.MX 93 secure stage, then non-secure user code.**
       The CM33 runs only a short generated secure stage at reset, then branches to user
       code in non-secure state (`BXNS`), so user code matches the other families' controller

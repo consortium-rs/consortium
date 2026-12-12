@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::process::Command;
 
-use super::Compiler;
+use super::{Compiler, secure_stage};
 use crate::compile::env::CstiWorkspace;
 use crate::compile::utils::{
     elf_path, inject_csti, resolve_cargo, resolve_rustc, run_command, verify_elf,
@@ -117,8 +117,9 @@ fn objcopy_or_default(configured: Option<String>) -> String {
 /// vectors, such as an i.MX 93 secure stage that runs before `cortex-m-rt`'s table
 /// (roadmap SUP-C2). Its `.vector_table` is then left as is, and the supplied
 /// section is only checked to exist; the pre-rename check still holds
-/// `.vector_table` to the vector window.
-async fn objcopy_firmware(
+/// `.vector_table` to the vector window. A layout with the generated stage also
+/// gets the [`secure_stage`] checks, which `--skip-remoteproc-check` does not relax.
+pub(super) async fn objcopy_firmware(
     src: &Path,
     dest: &Path,
     layout: Option<&RemoteprocMemoryLayout>,
@@ -149,6 +150,14 @@ async fn objcopy_firmware(
     }
     if let Some(layout) = layout.filter(|_| !supplies_boot_vectors) {
         validate_firmware_elf(dest, vector_section, layout, strict).await?;
+    }
+    if let Some(layout) = layout.filter(|layout| layout.secure_stage) {
+        let bytes = tokio::fs::read(dest).await.map_err(|error| {
+            FirmwareCompileError::ElfLayout(format!("{}: {error}", dest.display()))
+        })?;
+        secure_stage::check(&bytes, layout).map_err(|error| {
+            FirmwareCompileError::ElfLayout(format!("{}: {error}", dest.display()))
+        })?;
     }
     Ok(())
 }

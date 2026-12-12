@@ -656,3 +656,87 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: HAL host tests on every chip feature, `pac-test`, the PMI and cfg
     suites, and `csti check` of both melt-pot i.MX 93 manifests. Not run on a board
     (SUP-C2.9).
+
+### Dec 12, 2026
+
+- **SUP-C1.6.** The RIF snippet and report. [The
+  plan](sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
+
+  - `consortium-cfg::emit::platform::stm32mp2` maps every grant to its RIF unit: RIFSC
+    for peripherals, GPIO pins, EXTI lines, HPDMA channels, IPCC channels (one entry per
+    processor), HSEM semaphores, RISAB pages for SRAM windows (adjacent ones merged)
+    and RISAL for LPSRAM. DDR windows are only reported, because the RISAF region
+    numbers are the board's. `csti build` stages `stm32mp2-rif.dtsi.snippet` and
+    `README.md` in `dist/platform/`, and the top-level README points to them.
+  - `CFG0706` is a grant no unit can express, and `CFG0707` is two owners for one entry
+    or page (FDCAN1 and FDCAN2, or two windows in one LPSRAM). Both point at the manifest.
+  - Data: `annotate_chips.py` adds `rifsc` (`id`, `index`) to each STM32MP2 peripheral,
+    read by `PeripheralEntry::rifsc` and by the HAL generator; the memory database
+    names each SRAM's `rif` unit. `just pac-test` checks that every driven block has an
+    entry unless it filters by itself.
+  - The melt-pot manifests against the DK reference: it gives everything
+    `Consortium.bringup.toml` claims to the right core, except that the shared window
+    must be carved out of `cm33_sram2`. For `Consortium.toml`, PD1 is the
+    A-core's, and SPI1, PD9 and PD11 sit behind a semaphore; for `Consortium.dma.toml`,
+    TIM3 is the A-core's.
+  - _Fixed:_ `parse_signals_stm32.py` dropped the pad listed after each signal-less
+    ball, so every STM32MP2 package missed pads (24 on VFBGA424, PG9 among them), and
+    13 pads were missing altogether. The signal databases and HAL pin maps are
+    regenerated, and the parser now fails on a lost pad. MP21's SRAM1 base and length
+    were also wrong in the memory database.
+  - Evidence: snapshot and diagnostic tests, the reference comparison, `pac-test`, the
+    HAL suites on every chip feature, and a `csti build` of the MP25 bring-up manifest.
+    No entry has been merged into an OP-TEE build or run on a board (SUP-C1.8).
+
+- **SUP-C1.7.** The Linux emitter matches controller-owned peripherals and the
+  time driver by translated register address. It disables each matching node,
+  removes its pinctrl states and reserves the controller’s STM32 GPIO lines.
+  AP signal assignments generate a default pinctrl state. AP GPIOs contribute
+  line names and optional key or LED consumers. HPDMA masks clear owned bits,
+  while i.MX eDMA masks set them. Both preserve existing board masks.
+  - The melt-pot DK snapshot agrees with `references/dts/stm32mp257f-dk.dts`
+    on TIM2, SPI1 and its I2S1 alias being disabled, and I2C1 being enabled.
+    The DMA manifest gives TIM3 and I2C1 to the CM33, so its fragment disables
+    both blocks that the reference enables.
+  - Checked the snapshots and compiled the wrappers with `dtc` against
+    OpenSTLinux in `just linux-full`. The board run belongs to SUP-C1.8.
+
+- **SUP-C2.7.** Generated i.MX 93 `init()` checks clock expectations and board
+  rates using CCM and its PLL sources. It shares the STM32MP2 `ClockCheck` policy
+  and diagnoses checked expectations for unreadable clocks.
+  - The Linux fragment emits `fsl,pins` for AP peripherals and GPIO consumers,
+    including input daisy selection, SION and pad control. The ownership snapshot
+    covers controller exclusion and merging an existing eDMA mask.
+  - Compiled the generated wrappers with `dtc` against the fixture and the
+    FRDM-i.MX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
+    the Linux clock guard.
+
+  - _Fixed the same day, with SUP-C1.7's pin groups:_ the generated pinctrl state
+    replaces the board's, so a pad now keeps the settings the board gave it there,
+    except those the manifest names. Before, a partly configured i.MX 93 pad got drive
+    strength 0 (no drive), because Linux writes the whole pad-control word; a pad the
+    board does not route now starts from `0x11e`. STM32 I2C pads the board does not
+    route default to open-drain.
+
+- **SUP-C2.8.** Secure-stage checks on the firmware ELF, and breadcrumb decoding.
+  - `consortium-builder`'s `compile/secure_stage.rs` runs on the deployed image of every
+    layout with a secure stage, and `--skip-remoteproc-check` does not relax it. It
+    checks where `.interrupts`, `.nsc` and `.vector_table` sit, and that no other section
+    runs in, or loads into, `S_CODE` or `S_RAM`. remoteproc copies to the physical
+    address, so `.data`'s load address counts.
+  - The CMSE checks read what the stage programs. The non-secure-callable regions come
+    from the `__s_sau` table and must be exactly `.nsc`, which must hold only `SG`
+    veneers that an `__pmi_cmse_*` symbol names. The `MSPLIM` value is the literal
+    `__s_reset` loads, and must be the end of `.s_state`.
+  - `consortium_dbg::breadcrumb` decodes the stage's markers and saved fault registers.
+    `HostRing` returns `HostError::SecureStage` in place of `MagicMismatch`, and also
+    when a fault in a CMSE service overwrites the header of an open ring. The generated
+    console logs a marker that outlives one poll, and melt-pot's i.MX 93 application
+    prints it in `HIL A4` and its trace, which `run.sh` already shows.
+  - Step 3 with no fault reads as "secure stage complete". The stage writes it just
+    before granting OCRAM, so a hang in that last grant looks the same.
+  - Melt-pot's CM33 no longer writes its two prototype markers after the handover. They
+    overwrote the stage's last step.
+  - Evidence: a fixture ELF per failure, the rename rule run through the Arm objcopy,
+    `just test dbg host`, and `csti build` of the bring-up and DMA manifests in debug
+    and release. Not run on a board (SUP-C2.9).

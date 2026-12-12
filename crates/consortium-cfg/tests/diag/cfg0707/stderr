@@ -1,0 +1,20 @@
+note[CFG0807]: clock ck_ker_fdcan needs a live rate; declare [clock.ck_flexgen_26] or add expect
+   ┌─ cfg0707/Consortium.toml:13:1
+   │
+13 │ [peripheral.fdcan2]
+   │ ^^^^^^^^^^^^^^^^^^^
+
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ cfg0707/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
+error[CFG0707]: peripheral FDCAN1 and peripheral FDCAN2 have different owners but share the RIFSC entry STM32MP25_RIFSC_FDCAN_ID
+   ┌─ cfg0707/Consortium.toml:14:9
+   │
+11 │ owner = "ap"
+   │         ---- also declared here
+   ·
+14 │ owner = "cm33"
+   │         ^^^^^^

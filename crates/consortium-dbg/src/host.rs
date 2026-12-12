@@ -12,6 +12,7 @@
 use consortium_core::{TryError, TryRecvTransport, UncachedRegion};
 
 use crate::{
+    breadcrumb::Breadcrumb,
     descriptor::{Descriptor, MAX_FRAME_LEN},
     ring::{RingError, RingReader},
 };
@@ -22,6 +23,10 @@ pub enum HostError {
     /// CDBG magic bytes did not match the expected `b"CDBG"` value.
     #[error("CDBG magic mismatch")]
     MagicMismatch,
+    /// The i.MX 93 secure stage's progress marker stands where the `CDBG` header
+    /// belongs. It is an error only if it stays: the stage writes one on every start.
+    #[error("{0}")]
+    SecureStage(Breadcrumb),
     /// CDBG version field did not match the expected version.
     #[error("CDBG version mismatch")]
     VersionMismatch,
@@ -100,7 +105,9 @@ impl HostRing {
         let region = unsafe { UncachedRegion::new(base, len) };
         // SAFETY: the caller guarantees no other code writes `read_ptr`, so this is
         // the ring's only reader.
-        let reader = unsafe { RingReader::new(region) }?;
+        let reader = unsafe { RingReader::new(region) }
+            // SAFETY: the caller guarantees `base` is valid for reads of `len` bytes.
+            .map_err(|error| unsafe { explain(error, base, len) })?;
         let desc = reader.snapshot();
         consortium_log::trace!(
             "HostRing::from_raw_parts: descriptor capacity = {:#x}, read_ptr = {:#x}, write_ptr = {:#x}",
@@ -128,7 +135,7 @@ impl HostRing {
         match self.reader.try_recv(&mut buf) {
             Ok(len) => Ok(Some(buf[..len].to_vec())),
             Err(TryError::WouldBlock) => Ok(None),
-            Err(TryError::Fail(error)) => Err(error.into()),
+            Err(TryError::Fail(error)) => Err(self.explain(error)),
         }
     }
 
@@ -140,8 +147,31 @@ impl HostRing {
     /// writer that keeps up with the reader cannot hold the caller here.
     pub fn drain_packets(&mut self) -> Result<Vec<Vec<u8>>, HostError> {
         let mut packets = Vec::new();
-        self.reader.drain(|packet| packets.push(packet.to_vec()))?;
+        self.reader
+            .drain(|packet| packets.push(packet.to_vec()))
+            .map_err(|error| self.explain(error))?;
         Ok(packets)
+    }
+
+    /// A fault in a secure service overwrites the header of a ring already open.
+    fn explain(&self, error: RingError) -> HostError {
+        use consortium_core::Region;
+        let region = self.reader.region();
+        // SAFETY: the region is valid for its length while the ring lives.
+        unsafe { explain(error, crate::ring::base(region), region.len()) }
+    }
+}
+
+/// Reports the secure stage's breadcrumb, if one is there, instead of what it did to
+/// the ring's header.
+///
+/// # Safety
+/// `base` must be valid for reads of `len` bytes.
+unsafe fn explain(error: RingError, base: *const u8, len: usize) -> HostError {
+    // SAFETY: forwarded to the caller.
+    match unsafe { Breadcrumb::read(base, len) } {
+        Some(breadcrumb) => HostError::SecureStage(breadcrumb),
+        None => error.into(),
     }
 }
 

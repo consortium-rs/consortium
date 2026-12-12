@@ -542,6 +542,8 @@ fn _generated() {
         ::consortium_hal_imx9::i2c::InterruptHandler <
         ::consortium_hal_imx9::peripherals::LPI2C1 >; }
     );
+    #[cfg(target_arch = "arm")]
+    pub use ::consortium_hal_imx9::clock::ClockCheck;
     /// Runtime bring-up policy. Enabled manifest steps default on.
     #[cfg(target_arch = "arm")]
     #[non_exhaustive]
@@ -550,6 +552,7 @@ fn _generated() {
         pub mpu: bool,
         pub nvic: bool,
         pub time_driver: bool,
+        pub clock_check: ClockCheck,
     }
     #[cfg(target_arch = "arm")]
     impl ::core::default::Default for Config {
@@ -559,6 +562,7 @@ fn _generated() {
                 mpu: true,
                 nvic: true,
                 time_driver: true,
+                clock_check: ClockCheck::default(),
             }
         }
     }
@@ -706,6 +710,36 @@ fn _generated() {
         )
             .unwrap_or_else(|error| error.panic_for("peripheral.lpi2c1"));
         ::consortium_hal_imx9::clock::Clocks::snapshot().install();
+        if !matches!(config.clock_check, ClockCheck::Off) {
+            for (name, min, max, rate) in [
+                (
+                    "i3c2_root",
+                    24000000u64,
+                    24000000u64,
+                    ::consortium_hal_imx9::clock::root_frequency(50u16),
+                ),
+                (
+                    "lpi2c1_root",
+                    24000000u64,
+                    24000000u64,
+                    ::consortium_hal_imx9::clock::root_frequency(33u16),
+                ),
+            ] {
+                let measured = rate.map_or(0, |rate| rate.whole_hz());
+                if measured == 0 || measured < min || measured > max {
+                    ::consortium_runtime_mcu::log::error!(
+                        "clock {}: expected {}..={} Hz, measured {} Hz (0 = unavailable)",
+                        name, min, max, measured
+                    );
+                    if matches!(config.clock_check, ClockCheck::Panic) {
+                        panic!(
+                            "clock {}: expected {}..={} Hz, measured {} Hz (0 = unavailable)",
+                            name, min, max, measured
+                        );
+                    }
+                }
+            }
+        }
         if config.time_driver {
             ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
             ::consortium_runtime_mcu::log::trace!(

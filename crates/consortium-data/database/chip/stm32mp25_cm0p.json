@@ -148,6 +148,10 @@
       "clock_root": {
         "index": 42,
         "name": "ck_flexgen_42"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_ADF1_ID",
+        "index": 55
       }
     },
     {
@@ -214,6 +218,10 @@
       "clock_root": {
         "index": 38,
         "name": "ck_flexgen_38"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I2C8_ID",
+        "index": 48
       }
     },
     {
@@ -229,6 +237,10 @@
       "clock_root": {
         "index": 36,
         "name": "ck_flexgen_36"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_I3C4_ID",
+        "index": 117
       }
     },
     {
@@ -255,7 +267,11 @@
           "signal": null,
           "name": "IWDG5"
         }
-      ]
+      ],
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_IWDG5_ID",
+        "index": 102
+      }
     },
     {
       "name": "LPDMA",
@@ -293,6 +309,10 @@
       "clock_root": {
         "index": 40,
         "name": "ck_flexgen_40"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM3_ID",
+        "index": 19
       }
     },
     {
@@ -308,6 +328,10 @@
       "clock_root": {
         "index": 41,
         "name": "ck_flexgen_41"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM4_ID",
+        "index": 20
       }
     },
     {
@@ -323,6 +347,10 @@
       "clock_root": {
         "index": 41,
         "name": "ck_flexgen_41"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPTIM5_ID",
+        "index": 21
       }
     },
     {
@@ -338,6 +366,10 @@
       "clock_root": {
         "index": 39,
         "name": "ck_flexgen_39"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_LPUART1_ID",
+        "index": 40
       }
     },
     {
@@ -368,6 +400,10 @@
       "clock_root": {
         "index": 37,
         "name": "ck_flexgen_37"
+      },
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_SPI8_ID",
+        "index": 29
       }
     },
     {
@@ -390,7 +426,11 @@
           "signal": null,
           "name": "WWDG2"
         }
-      ]
+      ],
+      "rifsc": {
+        "id": "STM32MP25_RIFSC_WWDG2_ID",
+        "index": 104
+      }
     }
   ],
   "clock_nodes": [

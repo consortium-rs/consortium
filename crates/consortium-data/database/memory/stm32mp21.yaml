@@ -15,9 +15,10 @@ memory:
   regions:
     - name: SRAM1
       type: sram
-      base: 0x000600000
-      length: 0x00020000
+      base: 0x00060000
+      length: 0x00010000
       visible: [ap, cm33]
+      rif: { unit: risab, index: 3 }
 peripheral:
   aliases:
     - address: 0x50000000

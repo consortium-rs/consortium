@@ -165,6 +165,9 @@ impl Legalized {
         let notices = collect(dcx, |report| {
             crate::resolve::secure_stage::check(&ir, report)
         })?;
+        collect(dcx, |report| {
+            crate::emit::platform::stm32mp2::plan(&ir, report)
+        })?;
         let previous_errors = dcx.error_count();
         for (error, path) in notices {
             let mut diagnostic = Diagnostic::from_cfg_error(&error).at(path);

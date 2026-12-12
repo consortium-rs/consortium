@@ -43,7 +43,11 @@ pub const fn lpcg(name: &str) -> Option<u32> {
 #[cfg(feature = "mimx93")]
 pub(crate) mod imx93;
 #[cfg(feature = "mimx93")]
-pub use imx93::{Clocked, Clocks, Frequency, frequency, live_lpcg_rate};
+pub use consortium_hal::ClockCheck;
+#[cfg(feature = "mimx93")]
+pub use imx93::{
+    Clocked, Clocks, Frequency, frequency, live_lpcg_rate, root_frequency, source_frequency,
+};
 
 #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
 pub(crate) use gate::{GateState, open_gate};
