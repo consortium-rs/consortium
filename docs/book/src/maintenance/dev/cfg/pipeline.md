@@ -1197,6 +1197,8 @@ pub struct Diagnostic {
 | `CFG0605` | Retired with device-tree overlay mode in SUP-B1.3.                                           |
 | `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                          |
 | `CFG0701` | Multiple claims require the same exclusive hardware resource.                                |
+| `CFG0706` | No STM32MP2 RIF unit can express a grant to the named core.                                  |
+| `CFG0707` | Grants with different owners need the same RIF entry or memory page.                         |
 | `CFG0801` | A clock declaration combines incompatible fields.                                            |
 | `CFG0802` | A clock node or source is unavailable for the target.                                        |
 | `CFG0803` | Clock claims, shared-root requests, or source relationships conflict.                        |

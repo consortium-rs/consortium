@@ -323,6 +323,8 @@ family's backend.
 
 ### SUP-C1.6: the RIF snippet
 
+**Done (2026-12-12);** see the [changelog](hal-changelog.md#dec-12-2026).
+
 `emit::platform::stm32mp2`, the first platform backend, in two steps:
 
 - **Plan:** map each M33 grant to its RIF unit: the RIFSC index for peripherals,
@@ -335,9 +337,9 @@ family's backend.
   belongs in, and which entries the board file must _not_ give elsewhere. No RCC RIF
   resource is emitted: gating is filtered by the peripheral's RIFSC entry, and the M33
   configures no kernel clock (decision 4).
-- **Check against the reference:** a test that renders the melt-pot manifest and asserts
-  every entry is present, with the same CID, in the DK reference `-rif.dtsi`. That is what
-  makes "the board already grants this" a host-side fact.
+- **Check against the reference:** a test that renders each melt-pot manifest and compares
+  every entry with the DK reference `-rif.dtsi`. The reference knows every resource but
+  gives some to another core, so the test pins the exact list of differences.
 
 ### SUP-C1.7: Linux exclusion (SUP-C0.4)
 
@@ -367,7 +369,9 @@ resources are chosen from what the running RIF gives CID2, read by `HIL P1`.
   or that it is not readable from non-secure state. This confirms (or not) that a boot
   firmware image owns the M33's secure side, which the reserved secure backend assumes. Then build one driver on an instance the reference
   configuration gives to CID1 (TIM4) through `*_raw`, and expect `NotOwned` (or
-  `NotGranted` from its claim), not a fault.
+  `NotGranted` from its claim), not a fault. The HAL accepts an entry whose CID filter is
+  off, and ST's stock OP-TEE leaves it off on TIM2 and TIM3, so log TIM4's entry
+  first and pick another CID1 instance if its filter is off.
 - **`HIL P2` clocks.** The runtime check passes, and each owned node's snapshot and live
   rate are logged. TIM2's measured rate is logged too, which settles the 3× question with
   a number.

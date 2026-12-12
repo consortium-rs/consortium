@@ -352,6 +352,20 @@ pub enum CfgError {
     #[error("cannot plan the i.MX 93 secure stage for {resource}: {detail}")]
     SecureStagePlan { resource: String, detail: String },
 
+    #[error("no STM32MP2 RIF entry can give {resource} to {core}: {detail}")]
+    RifUnmapped {
+        resource: String,
+        core: String,
+        detail: String,
+    },
+
+    #[error("{first} and {second} have different owners but share {unit}")]
+    RifConflict {
+        first: String,
+        second: String,
+        unit: String,
+    },
+
     #[error("{resource} is reserved for SCMI")]
     ScmiConflict {
         resource: String,

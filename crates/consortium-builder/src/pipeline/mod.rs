@@ -283,6 +283,8 @@ pub struct PipelinePlan {
     pub device_tree: Option<consortium_cfg::emit::linux::RenderedDts>,
     /// Kernel configuration and optional Yocto integration.
     pub kernel_files: Vec<(String, String)>,
+    /// Entries the board's boot firmware must contain, with their report.
+    pub platform_files: Vec<(String, String)>,
     /// The systemd unit to render.
     pub systemd: SystemdUnitConfig,
 }
@@ -478,6 +480,7 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         }
     }
     let kernel_files = bsp::kernel_files(frozen)?;
+    let platform_files = consortium_cfg::emit::platform::files(frozen)?;
 
     // Stage 7: systemd unit.
     let systemd = systemd_config(frozen, &application.config.path).await?;
@@ -494,6 +497,7 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         application,
         device_tree,
         kernel_files,
+        platform_files,
         systemd,
     })
 }
@@ -636,6 +640,7 @@ pub async fn execute(
             .as_ref()
             .map(|dts| dts.wrapper_name.as_str()),
         &output_names(&plan.kernel_files),
+        !plan.platform_files.is_empty(),
         uio,
         recipe_name,
     );
@@ -660,6 +665,7 @@ pub async fn execute(
                     }),
                 device_tree: plan.device_tree.as_ref(),
                 kconfig_fragments: &plan.kernel_files,
+                platform: &plan.platform_files,
                 readme: Some(&readme),
                 systemd_units: &systemd_units,
             };

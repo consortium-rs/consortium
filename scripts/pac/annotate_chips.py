@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Annotate the chip dumps with each peripheral's interrupt lines and clock gate.
+"""Annotate the chip dumps with each peripheral's interrupts, clock gate and RIF unit.
 
 Runs after the IR corrections (`patches/ir/`) and before anything else reads
 `crates/consortium-data/database/chip/<chip>_<core>.json`, and rewrites each dump
-in place, adding two optional keys per peripheral:
+in place, adding three optional keys per peripheral:
 
   * `irqs`: every NVIC line of this core that the peripheral raises, as
     `{"signal": <str | null>, "name": <interrupt name>}`. `signal` is the part of
@@ -24,6 +24,9 @@ in place, adding two optional keys per peripheral:
 
     `shared` is true when another peripheral of the same map uses the same gate,
     so whoever enables it must count users before disabling it.
+  * `rifsc` (STM32MP2): the RIFSC entry that decides which core may use the
+    peripheral, as the `id` ST's device-tree bindings name it and its `index` in
+    the RISUP table. Read from ST's ResourcesManager header.
 
 Interrupt attribution is rule-based, with a per-family table of exceptions.
 A line that no rule attributes and no table skips stops the run, so new vendor
@@ -48,6 +51,7 @@ from parse_stm32 import FAMILY_REPRESENTATIVES
 ROOT = Path(__file__).resolve().parents[2]
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
 DATA_DIR = ROOT / "data"
+ST_RESOURCES = ROOT / "submodules/STM32CubeMP2/Utilities/ResourcesManager"
 
 # ---------------------------------------------------------------------------
 # Interrupt attribution
@@ -487,6 +491,37 @@ def annotate_clocks(chip: dict, stem: str) -> None:
                 clock["shared"] = True
 
 
+def annotate_rifsc(chip: dict, stem: str) -> None:
+    """Add `rifsc` to each STM32MP2 peripheral that a RIFSC RISUP entry protects.
+
+    `id` is the name ST's RIF device-tree bindings use, and OP-TEE's copy of them
+    spells alike (`STM32MP25_RIFSC_<X>_ID`). MP23 shares MP25's. Two instances
+    with one `id` have one entry, so one core owns both.
+    """
+    for p in chip["peripherals"]:
+        p.pop("rifsc", None)
+    if not stem.startswith("stm32mp2"):
+        return
+    die = "stm32mp21" if stem.startswith("stm32mp21") else "stm32mp25"
+    header = (ST_RESOURCES / f"res_mgr_{die}xxxx.h").read_text()
+    indices = {
+        name: int(index)
+        for name, index in re.findall(
+            rf"^#define\s+{die.upper()}_RIFSC_(\w+)_ID\s+(\d+)\b", header, re.MULTILINE
+        )
+    }
+    aliases = {f"FDCAN{i}": "FDCAN" for i in range(1, 4)}
+    if die == "stm32mp25":
+        aliases.update({"ADC1": "ADC12", "ADC2": "ADC12"})
+    for p in chip["peripherals"]:
+        name = aliases.get(p["name"], p["name"])
+        if name in indices:
+            p["rifsc"] = {
+                "id": f"{die.upper()}_RIFSC_{name}_ID",
+                "index": indices[name],
+            }
+
+
 def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
     soc = stem.split("_")[0]
     # Linux binds MP23 RCC to the MP25 driver and uses the MP25 clock IDs.
@@ -574,6 +609,7 @@ def main() -> None:
         failures.extend(f"{path.stem}: unattributed interrupt {n}" for n in unknown)
         annotate_clocks(chip, path.stem)
         clock_topology(chip, path.stem, catalog)
+        annotate_rifsc(chip, path.stem)
         path.write_text(json.dumps(chip, indent=2) + "\n")
     if failures:
         raise SystemExit(

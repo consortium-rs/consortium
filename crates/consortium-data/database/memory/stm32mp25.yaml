@@ -53,26 +53,31 @@ memory:
       base: 0x00040000
       length: 0x00020000
       visible: [ap, cm33]
+      rif: { unit: risab, index: 3 }
     - name: SRAM2
       type: sram
       base: 0x00060000
       length: 0x00020000
       visible: [ap, cm33]
+      rif: { unit: risab, index: 4 }
     - name: LPSRAM1
       type: sram
       base: 0x000C0000
       length: 0x00002000
       visible: [ap, cm33, cm0p]
+      rif: { unit: risal, index: 1 }
     - name: LPSRAM2
       type: sram
       base: 0x000C2000
       length: 0x00002000
       visible: [ap, cm33, cm0p]
+      rif: { unit: risal, index: 2 }
     - name: LPSRAM3
       type: sram
       base: 0x000C4000
       length: 0x00004000
       visible: [ap, cm33, cm0p]
+      rif: { unit: risal, index: 3 }
 peripheral:
   aliases:
     - address: 0x50000000

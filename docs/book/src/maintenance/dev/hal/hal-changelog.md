@@ -656,3 +656,34 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: HAL host tests on every chip feature, `pac-test`, the PMI and cfg
     suites, and `csti check` of both melt-pot i.MX 93 manifests. Not run on a board
     (SUP-C2.9).
+
+### Dec 12, 2026
+
+- **SUP-C1.6.** The RIF snippet and report. [The
+  plan](sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
+
+  - `consortium-cfg::emit::platform::stm32mp2` maps every grant to its RIF unit: RIFSC
+    for peripherals, GPIO pins, EXTI lines, HPDMA channels, IPCC channels (one entry per
+    processor), HSEM semaphores, RISAB pages for SRAM windows (adjacent ones merged)
+    and RISAL for LPSRAM. DDR windows are only reported, because the RISAF region
+    numbers are the board's. `csti build` stages `stm32mp2-rif.dtsi.snippet` and
+    `README.md` in `dist/platform/`, and the top-level README points to them.
+  - `CFG0706` is a grant no unit can express, and `CFG0707` is two owners for one entry
+    or page (FDCAN1 and FDCAN2, or two windows in one LPSRAM). Both point at the manifest.
+  - Data: `annotate_chips.py` adds `rifsc` (`id`, `index`) to each STM32MP2 peripheral,
+    read by `PeripheralEntry::rifsc` and by the HAL generator; the memory database
+    names each SRAM's `rif` unit. `just pac-test` checks that every driven block has an
+    entry unless it filters by itself.
+  - The melt-pot manifests against the DK reference: it gives everything
+    `Consortium.bringup.toml` claims to the right core, except that the shared window
+    must be carved out of `cm33_sram2`. For `Consortium.toml`, PD1 is the
+    A-core's, and SPI1, PD9 and PD11 sit behind a semaphore; for `Consortium.dma.toml`,
+    TIM3 is the A-core's.
+  - _Fixed:_ `parse_signals_stm32.py` dropped the pad listed after each signal-less
+    ball, so every STM32MP2 package missed pads (24 on VFBGA424, PG9 among them), and
+    13 pads were missing altogether. The signal databases and HAL pin maps are
+    regenerated, and the parser now fails on a lost pad. MP21's SRAM1 base and length
+    were also wrong in the memory database.
+  - Evidence: snapshot and diagnostic tests, the reference comparison, `pac-test`, the
+    HAL suites on every chip feature, and a `csti build` of the MP25 bring-up manifest.
+    No entry has been merged into an OP-TEE build or run on a board (SUP-C1.8).

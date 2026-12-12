@@ -9,7 +9,7 @@ pub use hardware_doorbell_peripheral::{
 pub use schema::{
     ChipDatabase, Coprocessor, CoprocessorVariant, MemoryAlias, MemoryDatabase, MemoryRegion,
     MemoryRegionType, PeripheralAlias, PeripheralDatabase, PlatformDatabase, RemoteprocDatabase,
-    RemoteprocRegion, RemoteprocVector, RemoteprocWindow, ScmiAgentRecord, ScmiChannel,
-    ScmiChannelKind, ScmiCompletion, SmtCheck, TrdcController, TrdcMbc, TrdcMemory,
-    VectorPlacement,
+    RemoteprocRegion, RemoteprocVector, RemoteprocWindow, RifMemory, RifMemoryUnit,
+    ScmiAgentRecord, ScmiChannel, ScmiChannelKind, ScmiCompletion, SmtCheck, TrdcController,
+    TrdcMbc, TrdcMemory, VectorPlacement,
 };

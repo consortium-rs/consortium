@@ -586,9 +586,10 @@ vendor headers, `scripts/pac/patches/ir/` for the IR and chip dumps (applied bef
 interrupt/singleton generators), and `scripts/pac/patches/generated/` for the Rust.
 Never hand-edit the outputs; add or update a patch and re-run.
 
-After the IR patches, `scripts/pac/annotate_chips.py` adds two keys to each chip-dump
-peripheral, read by `consortium_data::chipmap` as `PeripheralEntry::irqs` and
-`::clock`: every NVIC line the peripheral raises (with its `signal`, e.g. `FDCAN1_IT1`
+After the IR patches, `scripts/pac/annotate_chips.py` adds up to three keys to each
+chip-dump peripheral, read by `consortium_data::chipmap` as `PeripheralEntry::irqs`,
+`::clock` and `::rifsc` (STM32MP2's RIFSC entry, from ST's ResourcesManager header): every
+NVIC line the peripheral raises (with its `signal`, e.g. `FDCAN1_IT1`
 → `IT1`), and the clock gate this core opens for it (`rcc` per die from the CMSIS
 header on STM32MP2, `lpcg` from MCUX on i.MX 93, `scmi` SM root ids on i.MX 95/952,
 each with `shared`). An interrupt line that no rule or table entry accounts for fails
@@ -833,7 +834,11 @@ Current top-level schema:
   the remoteproc fixup) and a wrapper `<board>-consortium.dts` that includes the board
   source and then that file, which `dtc` compiles. Boot-firmware inputs (STM32MP2 RIF
   and flexgen, the i.MX 95 SM configuration) are stage-C snippets the user pastes,
-  because their list properties and files cannot take an include. One resolved tree,
+  because their list properties and files cannot take an include. On STM32MP2,
+  `consortium-cfg::emit::platform::stm32mp2` stages the RIF entries every grant needs as
+  `dist/platform/stm32mp2-rif.dtsi.snippet` with a `README.md` saying where each goes; a
+  grant no RIF unit can express is `CFG0706`, and two owners for one unit `CFG0707`.
+  One resolved tree,
   `[board]`/devkit presets and complete boot-firmware files are deferred to SUP-D
   (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
@@ -938,8 +943,8 @@ sysroot, kernel sources for `dtc`, BitBake's downloads — stays outside `fetch`
 Firmware post-processing renames `.vector_table` to the remoteproc-expected
 `.isr_vectors` section. Outputs include the deployable ELF and debug/original artifacts.
 The staged tree can contain `app/`, `firmware/`, `ta/`, `www/`, `dts/linux/`, `kernel/`,
-`boot/`, and `systemd/`, plus a generated BitBake recipe. CLI flags support staging the
-tree into a recipe `files/` directory and invoking or dry-running BitBake. Keep the
+`platform/`, `boot/`, and `systemd/`, plus a generated BitBake recipe. CLI
+flags support staging the tree into a recipe `files/` directory and invoking or dry-running BitBake. Keep the
 builder's planning, compilation, staging, and external BitBake hand-off boundaries clear.
 
 ### Build-Time Configuration

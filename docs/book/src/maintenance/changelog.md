@@ -222,3 +222,5 @@ Skeletons for each subsystem, most later rewritten.
   checks; `SUP-C2.4` the generated grant table; `SUP-C2.5` the CMSE services and the
   `Cmse` claim backend; `SUP-C2.6` the i.MX 93 CCM reader and the claim backends in
   generated `init()` ([detail](dev/hal/hal-changelog.md#dec-11-2026)).
+- **2026-12-12** **cfg.** `SUP-C1.6` the STM32MP2 RIF snippet and report in
+  `dist/platform/` ([detail](dev/hal/hal-changelog.md#dec-12-2026)).

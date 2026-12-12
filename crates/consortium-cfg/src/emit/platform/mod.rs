@@ -8,5 +8,21 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Chip-specific secure-stage lowering.
+//! What each family's access control must contain for the manifest to work.
+//!
+//! i.MX 93's grants are code: a secure stage inside the generated controller
+//! module. STM32MP2's belong to boot firmware Consortium does not build, so they
+//! are files the user merges into the board's OP-TEE device tree.
+
 pub(crate) mod imx93;
+pub(crate) mod stm32mp2;
+
+use crate::{CfgError, Frozen};
+
+/// The files staged under `dist/platform/`, as name and contents. Empty when the
+/// family needs none or no controller core owns anything.
+pub fn files(frozen: &Frozen) -> Result<Vec<(String, String)>, CfgError> {
+    // `freeze` already reported every way the plan can fail.
+    let plan = stm32mp2::plan(frozen.ir(), &mut |error, _, _| Err(error))?;
+    Ok(plan.map_or_else(Vec::new, |plan| plan.files()))
+}

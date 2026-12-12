@@ -1,0 +1,20 @@
+note[CFG0901]: cm0p has no supported time-driver timer. SysTick support is planned for SUP-D5
+  ┌─ rif_shared_page/Consortium.toml:3:1
+  │
+3 │ [profile]
+  │ ^^^^^^^^^
+
+note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
+  ┌─ rif_shared_page/Consortium.toml:3:1
+  │
+3 │ [profile]
+  │ ^^^^^^^^^
+
+error[CFG0707]: dbg.cm33.memory and ipc.channel[0].config.memory have different owners but share LPSRAM3, which RISAL grants as a whole
+   ┌─ rif_shared_page/Consortium.toml:24:17
+   │
+13 │ memory = { base = 0x000C4000, length = 0x1000 }
+   │          -------------------------------------- also declared here
+   ·
+24 │ config.memory = { base = 0x000C6000, length = 0x2000 }
+   │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -256,6 +256,7 @@
     PB4,
     PB5,
     PB6,
+    PB7,
     PB8,
     PB9,
     PB10,
@@ -327,6 +328,7 @@
     PF14,
     PF15,
     PG0,
+    PG1,
     PG2,
     PG3,
     PG4,
@@ -459,6 +461,7 @@ pub mod signal {
     pub enum IN1 {}
     pub enum IN2 {}
     pub enum IN3 {}
+    pub enum IN4 {}
     pub enum IN5 {}
     pub enum IN6 {}
     pub enum IN7 {}
@@ -539,6 +542,7 @@ pub mod signal {
     pub enum P2_IO4 {}
     pub enum P2_IO5 {}
     pub enum P2_IO6 {}
+    pub enum P2_IO7 {}
     pub enum P2_NCLK {}
     pub enum P2_NCS1 {}
     pub enum P2_NCS2 {}
@@ -597,6 +601,7 @@ pub mod signal {
     pub enum VSYNC {}
     pub enum WKUP1 {}
     pub enum WKUP2 {}
+    pub enum WKUP3 {}
     pub enum WKUP4 {}
     pub enum WKUP5 {}
     pub enum WKUP6 {}
@@ -627,6 +632,7 @@ mod pad_bindings {
     ::consortium_hal::__pad!(crate; PB4, Some((0x4425_0000, 4)));
     ::consortium_hal::__pad!(crate; PB5, Some((0x4425_0000, 5)));
     ::consortium_hal::__pad!(crate; PB6, Some((0x4425_0000, 6)));
+    ::consortium_hal::__pad!(crate; PB7, Some((0x4425_0000, 7)));
     ::consortium_hal::__pad!(crate; PB8, Some((0x4425_0000, 8)));
     ::consortium_hal::__pad!(crate; PB9, Some((0x4425_0000, 9)));
     ::consortium_hal::__pad!(crate; PB10, Some((0x4425_0000, 10)));
@@ -698,6 +704,7 @@ mod pad_bindings {
     ::consortium_hal::__pad!(crate; PF14, Some((0x4429_0000, 14)));
     ::consortium_hal::__pad!(crate; PF15, Some((0x4429_0000, 15)));
     ::consortium_hal::__pad!(crate; PG0, Some((0x442a_0000, 0)));
+    ::consortium_hal::__pad!(crate; PG1, Some((0x442a_0000, 1)));
     ::consortium_hal::__pad!(crate; PG2, Some((0x442a_0000, 2)));
     ::consortium_hal::__pad!(crate; PG3, Some((0x442a_0000, 3)));
     ::consortium_hal::__pad!(crate; PG4, Some((0x442a_0000, 4)));
@@ -918,6 +925,12 @@ mod pad_bindings {
     ::consortium_hal::__pin_for!(crate; PB6, SDMMC3, D0DIR, Af(14));
     ::consortium_hal::__pin_for!(crate; PB6, SPI2, MISO, Af(2));
     ::consortium_hal::__pin_for!(crate; PB6, UART4, RX, Af(3));
+    ::consortium_hal::__pin_for!(crate; PB7, OCTOSPIM, P2_IO7, Af(10));
+    ::consortium_hal::__pin_for!(crate; PB7, SAI4, MCLK_B, Af(4));
+    ::consortium_hal::__pin_for!(crate; PB7, SDMMC3, CDIR, Af(14));
+    ::consortium_hal::__pin_for!(crate; PB7, SPI3, SCK, Af(1));
+    ::consortium_hal::__pin_for!(crate; PB7, TIM12, CH1, Af(9));
+    ::consortium_hal::__pin_for!(crate; PB7, UART4, TX, Af(3));
     ::consortium_hal::__pin_for!(crate; PB8, OCTOSPIM, P2_NCS1, Af(10));
     ::consortium_hal::__pin_for!(crate; PB8, SPI3, MOSI, Af(1));
     ::consortium_hal::__pin_for!(crate; PB8, TIM17, CH1, Af(7));
@@ -1548,6 +1561,24 @@ mod pad_bindings {
     ::consortium_hal::__pin_for!(crate; PG0, MDF1, SDI2, Af(5));
     ::consortium_hal::__pin_for!(crate; PG0, PSSI, D4, Af(14));
     ::consortium_hal::__pin_for!(crate; PG0, TIM8, CH3N, Af(8));
+    ::consortium_hal::__pin_for!(crate; PG1, ADC1, INN2, Analog);
+    ::consortium_hal::__pin_for!(crate; PG1, ADC1, INP6, Analog);
+    ::consortium_hal::__pin_for!(crate; PG1, ADC2, INN2, Analog);
+    ::consortium_hal::__pin_for!(crate; PG1, ADC2, INP6, Analog);
+    ::consortium_hal::__pin_for!(crate; PG1, DCMIPP, D11, Af(14));
+    ::consortium_hal::__pin_for!(crate; PG1, DCMI, D11, Af(14));
+    ::consortium_hal::__pin_for!(crate; PG1, ETH2, MII_RXD3, Af(11));
+    ::consortium_hal::__pin_for!(crate; PG1, ETH2, MII_RX_ER, Af(10));
+    ::consortium_hal::__pin_for!(crate; PG1, LPTIM1, IN1, Af(1));
+    ::consortium_hal::__pin_for!(crate; PG1, LTDC, VSYNC, Af(13));
+    ::consortium_hal::__pin_for!(crate; PG1, PSSI, D11, Af(14));
+    ::consortium_hal::__pin_for!(crate; PG1, PWR, WKUP3, Additional);
+    ::consortium_hal::__pin_for!(crate; PG1, SAI2, SD_A, Af(4));
+    ::consortium_hal::__pin_for!(crate; PG1, TAMP, IN4, Additional);
+    ::consortium_hal::__pin_for!(crate; PG1, TIM5, CH4, Af(8));
+    ::consortium_hal::__pin_for!(crate; PG1, UART5, CTS, Af(5));
+    ::consortium_hal::__pin_for!(crate; PG1, USART3, CTS, Af(6));
+    ::consortium_hal::__pin_for!(crate; PG1, USART3, NSS, Af(6));
     ::consortium_hal::__pin_for!(crate; PG2, ADC1, INP2, Analog);
     ::consortium_hal::__pin_for!(crate; PG2, ADC2, INP2, Analog);
     ::consortium_hal::__pin_for!(crate; PG2, ADC3, EXTI2, Additional);
@@ -1921,6 +1952,7 @@ mod pad_bindings {
     crate::gpio::impl_gpio_pin!(PB4, GPIOB, 4);
     crate::gpio::impl_gpio_pin!(PB5, GPIOB, 5);
     crate::gpio::impl_gpio_pin!(PB6, GPIOB, 6);
+    crate::gpio::impl_gpio_pin!(PB7, GPIOB, 7);
     crate::gpio::impl_gpio_pin!(PB8, GPIOB, 8);
     crate::gpio::impl_gpio_pin!(PB9, GPIOB, 9);
     crate::gpio::impl_gpio_pin!(PB10, GPIOB, 10);
@@ -1992,6 +2024,7 @@ mod pad_bindings {
     crate::gpio::impl_gpio_pin!(PF14, GPIOF, 14);
     crate::gpio::impl_gpio_pin!(PF15, GPIOF, 15);
     crate::gpio::impl_gpio_pin!(PG0, GPIOG, 0);
+    crate::gpio::impl_gpio_pin!(PG1, GPIOG, 1);
     crate::gpio::impl_gpio_pin!(PG2, GPIOG, 2);
     crate::gpio::impl_gpio_pin!(PG3, GPIOG, 3);
     crate::gpio::impl_gpio_pin!(PG4, GPIOG, 4);
