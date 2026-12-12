@@ -326,7 +326,9 @@ pub async fn load_manifest_for_linux(
 }
 
 #[cfg(test)]
-fn compile_manifest(source: &str) -> Result<Frozen, consortium_cfg::diag::RenderedDiagnostics> {
+pub(crate) fn compile_manifest(
+    source: &str,
+) -> Result<Frozen, consortium_cfg::diag::RenderedDiagnostics> {
     consortium_cfg::compile_with_diagnostics(source, Path::new("Consortium.toml"))
 }
 

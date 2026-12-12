@@ -942,6 +942,10 @@ sysroot, kernel sources for `dtc`, BitBake's downloads — stays outside `fetch`
 
 Firmware post-processing renames `.vector_table` to the remoteproc-expected
 `.isr_vectors` section. Outputs include the deployable ELF and debug/original artifacts.
+An i.MX 93 image with the secure stage is also checked by `compile/secure_stage.rs`:
+only the stage may run in or load into its TCM blocks, the SAU table's
+non-secure-callable region is exactly the veneers, and `MSPLIM` is the secure stack's
+base. `--skip-remoteproc-check` does not relax these.
 The staged tree can contain `app/`, `firmware/`, `ta/`, `www/`, `dts/linux/`, `kernel/`,
 `platform/`, `boot/`, and `systemd/`, plus a generated BitBake recipe. CLI
 flags support staging the tree into a recipe `files/` directory and invoking or dry-running BitBake. Keep the
@@ -1136,6 +1140,11 @@ not log — it runs inside the `defmt` logger.
 Preserve descriptor discipline when changing debug transport behavior. Host-side tests
 cover descriptor initialization, ring read/write behavior, decoding fixtures, and
 overflow/error flags; `tests/ring.rs` covers the transport view.
+
+Before the logger starts, the i.MX 93 secure stage reports through the ring's header.
+`consortium_dbg::breadcrumb` decodes that marker and any saved fault, and `HostRing`
+returns it as `HostError::SecureStage`. Its layout is written by `consortium-pmi-cmse`'s
+`reset.rs`; keep the two in step, and write nothing else there before the logger.
 
 The optional panic handler emits an error packet, latches panic status in the debug
 descriptor, then waits with the target architecture's WFI instruction.

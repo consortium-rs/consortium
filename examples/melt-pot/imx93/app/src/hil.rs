@@ -47,6 +47,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use consortium_core::bell::mu::registers::offsets;
+use consortium_runtime_app::dbg::breadcrumb::Breadcrumb;
 use consortium_runtime_app::log::{error, info, warn};
 use consortium_runtime_app::uio::UioDevice;
 
@@ -110,16 +111,25 @@ impl Windows {
         let mut bases = [0usize; 3];
         for (slot, (name, base)) in order.into_iter().enumerate() {
             let Some(dev) = uio.get(slot) else {
-                error!("HIL A3 FAIL init() opened {} UIO devices, expected 3", uio.len());
+                error!(
+                    "HIL A3 FAIL init() opened {} UIO devices, expected 3",
+                    uio.len()
+                );
                 return None;
             };
             match dev.mmap(0) {
                 Ok(addr) => {
-                    let at = [IPC.0, DBG.0, BELL.0].iter().position(|n| *n == name).unwrap();
+                    let at = [IPC.0, DBG.0, BELL.0]
+                        .iter()
+                        .position(|n| *n == name)
+                        .unwrap();
                     bases[at] = addr;
                 }
                 Err(e) => {
-                    error!("HIL A3 FAIL cannot map UIO '{}' at {:#x}: {:?}", name, base, e);
+                    error!(
+                        "HIL A3 FAIL cannot map UIO '{}' at {:#x}: {:?}",
+                        name, base, e
+                    );
                     return None;
                 }
             }
@@ -230,11 +240,20 @@ impl Windows {
             cap,
             flags
         );
+        if let Some(breadcrumb) = self.breadcrumb() {
+            error!("HIL trace   {}", breadcrumb);
+        }
         error!(
             "HIL trace   /proc/interrupts: {}",
             irq_line().unwrap_or_else(|| format!("no '{}' row", BELL.0))
         );
         error!("HIL trace   {}", rproc_status());
+    }
+
+    /// Where the secure stage stopped, if the CM33 never wrote its CDBG header.
+    fn breadcrumb(&self) -> Option<Breadcrumb> {
+        // SAFETY: `dbg` is the mapped debug window, longer than its 16-byte header.
+        unsafe { Breadcrumb::read(self.dbg as *const u8, 16) }
     }
 
     fn ring(&self) -> (u32, u32, u32, u32) {
@@ -313,7 +332,10 @@ fn rproc_status() -> String {
 
 /// A1 and A2.
 pub fn started() {
-    info!("HIL A1 PASS application started (pid {})", std::process::id());
+    info!(
+        "HIL A1 PASS application started (pid {})",
+        std::process::id()
+    );
     let status = rproc_status();
     if status.contains("state=running") {
         info!("HIL A2 PASS firmware loaded: {}", status);
@@ -338,6 +360,9 @@ pub fn ring_check(w: &Windows) {
             "HIL A4 PASS the CM33 initialized its defmt ring: cap={} write={} read={} flags={:#x}",
             cap, wr, rd, flags
         );
+    } else if let Some(breadcrumb) = w.breadcrumb() {
+        error!("HIL A4 FAIL no CDBG header: {}", breadcrumb);
+        w.dump("A4");
     } else {
         error!(
             "HIL A4 FAIL no CDBG header at {:#x} (magic {:#010x}): the CM33 never reached init(), or it logs to another address",
@@ -428,7 +453,11 @@ fn monitor(w: &Windows) {
         tick = tick.wrapping_add(1);
         let now = Instant::now();
         // /proc/interrupts is comparatively expensive; read it every 10 ms.
-        let irqs = if tick % 10 == 0 { Some(irq_count()) } else { None };
+        let irqs = if tick % 10 == 0 {
+            Some(irq_count())
+        } else {
+            None
+        };
 
         if REQUESTED.load(Ordering::Acquire) && !CONNECTED.load(Ordering::Acquire) {
             let started = *requested_at.get_or_insert(now);
@@ -499,10 +528,7 @@ fn monitor(w: &Windows) {
                 quiet_dumped = false;
             } else if !quiet_dumped && now - last_rx.1 > Duration::from_secs(3) {
                 quiet_dumped = true;
-                error!(
-                    "HIL A13 FAIL no message for 3 s (received {} so far)",
-                    rx
-                );
+                error!("HIL A13 FAIL no message for 3 s (received {} so far)", rx);
                 w.dump("A13");
             }
         }

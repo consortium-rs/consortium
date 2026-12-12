@@ -43,6 +43,7 @@
 //! | [`ring`]        | [`RingWriter`](ring::RingWriter) / [`RingReader`](ring::RingReader): the ring as a non-waiting transport. |
 //! | `logger`        | Firmware `#[global_logger]`; encodes and appends.                 |
 //! | `host`          | Host-side validation, draining, and `defmt` decoding.             |
+//! | [`breadcrumb`]  | The i.MX 93 secure stage's progress marker, left in the ring's header. |
 //! | `panic`         | Optional `#[panic_handler]` that records a crash in the ring.      |
 //!
 //! # The ring as a transport
@@ -103,6 +104,8 @@
 //! Host-side tests cover descriptor initialization, ring read/write behaviour,
 //! decoding fixtures, and the overflow/error flags — no target hardware needed.
 
+#[cfg(feature = "host")]
+pub mod breadcrumb;
 #[cfg(feature = "logger")]
 mod config;
 pub mod descriptor;

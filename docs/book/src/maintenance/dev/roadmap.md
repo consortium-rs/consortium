@@ -217,7 +217,7 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](hal/sup-c2-im
 | `SUP-C2.5` | The services and the CMSE backend         | Done (2026-12-11) |
 | `SUP-C2.6` | Reading CCM, and the backends in `init()` | Done (2026-12-11) |
 | `SUP-C2.7` | Checks and the device tree                | Done (2026-12-12) |
-| `SUP-C2.8` | ELF checks and breadcrumbs                | Open              |
+| `SUP-C2.8` | ELF checks and breadcrumbs                | Done (2026-12-12) |
 | `SUP-C2.9` | The board run                             | Open              |
 
 **`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager

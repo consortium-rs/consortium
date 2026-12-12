@@ -226,3 +226,7 @@ Skeletons for each subsystem, most later rewritten.
   `dist/platform/` ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
 - **2026-12-12** **cfg.** `SUP-C1.7` Linux peripheral and DMA exclusion, pinctrl
   groups and GPIO consumers ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
+- **2026-12-12** **cfg/HAL.** `SUP-C2.7` the i.MX 93 clock check over CCM and
+  `fsl,pins` rows for Linux ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
+- **2026-12-12** **CLI/dbg.** `SUP-C2.8` secure-stage checks on the firmware ELF, and
+  decoding of the stage's breadcrumbs ([detail](dev/hal/hal-changelog.md#dec-12-2026)).

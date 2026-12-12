@@ -710,3 +710,26 @@ changed. The work landed in data, platform plumbing and new chips:
   - Compiled the generated wrappers with `dtc` against the fixture and the
     FRDM-i.MX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
     the Linux clock guard.
+
+- **SUP-C2.8.** Secure-stage checks on the firmware ELF, and breadcrumb decoding.
+  - `consortium-builder`'s `compile/secure_stage.rs` runs on the deployed image of every
+    layout with a secure stage, and `--skip-remoteproc-check` does not relax it. It
+    checks where `.interrupts`, `.nsc` and `.vector_table` sit, and that no other section
+    runs in, or loads into, `S_CODE` or `S_RAM`. remoteproc copies to the physical
+    address, so `.data`'s load address counts.
+  - The CMSE checks read what the stage programs. The non-secure-callable regions come
+    from the `__s_sau` table and must be exactly `.nsc`, which must hold only `SG`
+    veneers that an `__pmi_cmse_*` symbol names. The `MSPLIM` value is the literal
+    `__s_reset` loads, and must be the end of `.s_state`.
+  - `consortium_dbg::breadcrumb` decodes the stage's markers and saved fault registers.
+    `HostRing` returns `HostError::SecureStage` in place of `MagicMismatch`, and also
+    when a fault in a CMSE service overwrites the header of an open ring. The generated
+    console logs a marker that outlives one poll, and melt-pot's i.MX 93 application
+    prints it in `HIL A4` and its trace, which `run.sh` already shows.
+  - Step 3 with no fault reads as "secure stage complete". The stage writes it just
+    before granting OCRAM, so a hang in that last grant looks the same.
+  - Melt-pot's CM33 no longer writes its two prototype markers after the handover. They
+    overwrote the stage's last step.
+  - Evidence: a fixture ELF per failure, the rename rule run through the Arm objcopy,
+    `just test dbg host`, and `csti build` of the bring-up and DMA manifests in debug
+    and release. Not run on a board (SUP-C2.9).

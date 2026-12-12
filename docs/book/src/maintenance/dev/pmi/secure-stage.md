@@ -502,15 +502,5 @@ Each is a new entry point under the same rules, so none changes the ABI:
 
 ## Not Built
 
-1. `consortium-pmi-cmse`: the routine moved out of
-   `examples/melt-pot/imx93/mcu/src/secure.s`, the services, `stage!`, and `Cmse`.
-2. TRDC geometry in `consortium-data`, the i.MX 93 renderer, `Session` checks
-   (including `CFG0811`), and the automatic layout shift.
-3. The claim seam in `consortium-hal` (SUP-C1.3), and `hal-imx9`'s constructors
-   claiming through it; `ungate` and the CM33 register pad applier become the opt-out
-   backend.
-4. The three layout checks, the CMSE checks, and fixture tests for the existing rename
-   rule.
-5. Breadcrumb decoding in `consortium-dbg`'s host.
-6. Suspend support (decision 3), and the later services.
-7. The STM32MP2 secure backend (reserved).
+1. Suspend support (decision 3), and the later services.
+2. The STM32MP2 secure backend (reserved).

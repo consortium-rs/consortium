@@ -26,6 +26,7 @@ macro_rules! __stage_reset {
 @ i.MX 93 CM33 secure reset stage, based on the melt-pot SUP-C2 prototype.
 @ Reset and the fault handler use registers only. In particular, the reset
 @ handler saves the non-secure vectors before granting their TCM blocks.
+@ consortium-dbg's `breadcrumb` module decodes the markers: keep the two in step.
 
     .syntax unified
     .cpu cortex-m33                  @ i.MX 93 has DSP, including APSR.GE

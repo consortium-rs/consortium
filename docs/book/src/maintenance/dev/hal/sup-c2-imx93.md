@@ -125,7 +125,7 @@ Checked against `9d5bdd9`:
 | SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests            | 3 days       |
 | SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
 | SUP-C2.7  | **Done (2026-12-12).** Clock check over CCM and `MX93_PAD_*` encoding                                             | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
-| SUP-C2.8  | `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                                        | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
+| SUP-C2.8  | **Done (2026-12-12).** `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                 | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
 | SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                                      | dated log entry                                                | 2 days       |
 | **Total** |                                                                                                                   |                                                                | **~3.5 wks** |
 
@@ -306,6 +306,8 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
   deciding whether to add the Linux guard in decision 3.
 
 ### SUP-C2.8: ELF checks and breadcrumbs
+
+**Done (2026-12-12).** See the [changelog](hal-changelog.md#dec-12-2026).
 
 - `consortium-builder` checks the boot layout:
   - `.interrupts` starts at the boot address and fits in the stage's blocks;

@@ -192,7 +192,7 @@ pub(crate) fn validate<R: Region>(region: &R) -> Result<Descriptor, RingError> {
     Ok(desc)
 }
 
-fn base<R: Region>(region: &R) -> *mut u8 {
+pub(crate) fn base<R: Region>(region: &R) -> *mut u8 {
     // SAFETY: `Region::as_ptr` only obliges the caller to stay within `len` bytes;
     // every access below is bounded by a descriptor `capacity` checked against it.
     unsafe { region.as_ptr() }

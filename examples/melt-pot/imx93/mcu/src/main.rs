@@ -132,14 +132,6 @@ unsafe fn HardFault(ef: &ExceptionFrame) -> ! {
 #[inline(never)]
 extern "C" fn __ns_probe() {}
 
-/// SUP-C2 prototype breadcrumb: the first thing user code runs after the secure
-/// stage's `BXNS`, before `.data`/`.bss` exist.
-#[cortex_m_rt::pre_init]
-unsafe fn pre_init() {
-    // SAFETY: aligned write to the debug ring's header, which nothing uses yet.
-    unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0006) };
-}
-
 fn park() -> ! {
     loop {
         cortex_m::asm::wfi();
@@ -159,10 +151,6 @@ mod i2c_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
-    // SUP-C2 prototype breadcrumb: user code reached `main` (the logger's init below
-    // overwrites it on success).
-    // SAFETY: aligned write to the debug ring's header before the logger exists.
-    unsafe { core::ptr::write_volatile(0x2048_4000 as *mut u32, 0x5EC0_0004) };
     let (_p, c) = init(Config::default());
     hil::launched();
     // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).

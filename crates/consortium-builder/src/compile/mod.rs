@@ -38,6 +38,7 @@ pub mod deploy;
 pub mod env;
 pub mod firmware;
 pub mod optee;
+mod secure_stage;
 pub(crate) mod utils;
 pub mod web;
 

@@ -157,7 +157,11 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
     );
 
     // The writer initializes the descriptor on its own boot; retry until the
-    // magic/pointers validate rather than aborting the thread.
+    // magic/pointers validate rather than aborting the thread. The i.MX 93 secure
+    // stage leaves a breadcrumb there on every start, so only one that is still the
+    // same a poll later is worth a message.
+    let mut stage = None;
+    let mut reported = None;
     let mut ring = loop {
         if stop.load(Ordering::Relaxed) {
             return;
@@ -166,16 +170,31 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
         // thread reads `read_ptr`, satisfying `HostRing`'s exclusivity invariant.
         match unsafe { HostRing::from_raw_parts(base as *mut u8, spec.len) } {
             Ok(ring) => break ring,
-            Err(_) => std::thread::sleep(POLL_INTERVAL),
+            Err(HostError::SecureStage(breadcrumb)) => {
+                if stage == Some(breadcrumb) && reported != stage {
+                    consortium_log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
+                    reported = stage;
+                }
+                stage = Some(breadcrumb);
+            }
+            Err(_) => {}
         }
+        std::thread::sleep(POLL_INTERVAL);
     };
 
     let mut session = DefmtSession::new(&ctx);
     while !stop.load(Ordering::Relaxed) {
-        if let Ok(packets) = ring.drain_packets() {
-            for packet in packets {
-                let _ = session.push_packet(&packet, |frame| emit(spec.label, frame));
+        match ring.drain_packets() {
+            Ok(packets) => {
+                for packet in packets {
+                    let _ = session.push_packet(&packet, |frame| emit(spec.label, frame));
+                }
             }
+            Err(HostError::SecureStage(breadcrumb)) if reported != Some(breadcrumb) => {
+                consortium_log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
+                reported = Some(breadcrumb);
+            }
+            Err(_) => {}
         }
         std::thread::sleep(POLL_INTERVAL);
     }
