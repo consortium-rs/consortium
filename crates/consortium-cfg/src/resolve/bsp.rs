@@ -57,18 +57,7 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
         }
     }
     let tree = base.resolved();
-    let mut phandles = BTreeMap::new();
-    walk(tree.root(), "/", &mut |node, _| {
-        for name in ["phandle", "linux,phandle"] {
-            if let Some(PropValue::Cells(cells)) = node
-                .get_property(name)
-                .and_then(|property| property.value.as_ref())
-                && let [Cell::Number(id)] = cells.as_slice()
-            {
-                phandles.insert(*id, node);
-            }
-        }
-    });
+    let phandles = phandles(tree);
     let mut claims = BTreeMap::new();
     walk_enabled(tree.root(), "/", &mut |consumer, consumer_path| {
         for property in &consumer.properties {
@@ -142,7 +131,23 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
     Ok(())
 }
 
-fn cells(value: &PropValue) -> Vec<&Cell> {
+pub(crate) fn phandles(tree: &ResolvedTree) -> BTreeMap<u64, &Node> {
+    let mut phandles = BTreeMap::new();
+    walk(tree.root(), "/", &mut |node, _| {
+        for name in ["phandle", "linux,phandle"] {
+            if let Some(PropValue::Cells(cells)) = node
+                .get_property(name)
+                .and_then(|property| property.value.as_ref())
+                && let [Cell::Number(id)] = cells.as_slice()
+            {
+                phandles.insert(*id, node);
+            }
+        }
+    });
+    phandles
+}
+
+pub(crate) fn cells(value: &PropValue) -> Vec<&Cell> {
     match value {
         PropValue::Cells(cells) => cells.iter().collect(),
         PropValue::Compound(values) => values.iter().flat_map(cells).collect(),
@@ -150,7 +155,8 @@ fn cells(value: &PropValue) -> Vec<&Cell> {
     }
 }
 
-fn groups<'a>(
+/// The pin groups a `pinctrl-<n>` property refers to.
+pub(crate) fn groups<'a>(
     value: &PropValue,
     tree: &'a ResolvedTree,
     phandles: &BTreeMap<u64, &'a Node>,
@@ -168,7 +174,7 @@ fn groups<'a>(
         .collect()
 }
 
-fn st_pad(cell: &Cell) -> Option<String> {
+pub(crate) fn st_pad(cell: &Cell) -> Option<String> {
     match cell {
         Cell::Number(value) => {
             let pin = u16::try_from(*value).ok()? >> 8;
@@ -211,7 +217,7 @@ fn st_pad(cell: &Cell) -> Option<String> {
     }
 }
 
-fn walk<'a>(node: &'a Node, path: &str, visit: &mut impl FnMut(&'a Node, &str)) {
+pub(crate) fn walk<'a>(node: &'a Node, path: &str, visit: &mut impl FnMut(&'a Node, &str)) {
     visit(node, path);
     for child in &node.children {
         walk(child, &child_path(path, child), visit);

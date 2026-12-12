@@ -711,6 +711,13 @@ changed. The work landed in data, platform plumbing and new chips:
     FRDM-i.MX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
     the Linux clock guard.
 
+  - _Fixed the same day, with SUP-C1.7's pin groups:_ the generated pinctrl state
+    replaces the board's, so a pad now keeps the settings the board gave it there,
+    except those the manifest names. Before, a partly configured i.MX 93 pad got drive
+    strength 0 (no drive), because Linux writes the whole pad-control word; a pad the
+    board does not route now starts from `0x11e`. STM32 I2C pads the board does not
+    route default to open-drain.
+
 - **SUP-C2.8.** Secure-stage checks on the firmware ELF, and breadcrumb decoding.
   - `consortium-builder`'s `compile/secure_stage.rs` runs on the deployed image of every
     layout with a secure stage, and `--skip-remoteproc-check` does not relax it. It

@@ -31,6 +31,7 @@ use consortium_dts::{
 use crate::{
     CfgError,
     ir::{Function, Gpio, Owner, ResourceInfo, ResourceKey, SystemIr},
+    resolve::bsp,
     target::Family,
 };
 
@@ -338,7 +339,7 @@ impl Ownership {
                     (Reference::path(controller), group.child(pins))
                 } else if self.imx93 {
                     let controller = imx93_iomuxc(iomuxc.as_ref(), &gpio.name)?;
-                    let row = imx93_pin(*mux, *electrical, true)?;
+                    let row = imx93_pin(*mux, *electrical, true, None)?;
                     (controller.clone(), group.property(numbers("fsl,pins", row)))
                 } else {
                     return Err(CfgError::Manifest(format!(
@@ -417,29 +418,6 @@ impl SignalGroup {
         iomuxc: Option<&Reference>,
         file: &mut File,
     ) -> Result<(), CfgError> {
-        let refs = if matches!(self.pins[0].1, Mux::Iomuxc { .. }) {
-            let controller = imx93_iomuxc(iomuxc, name)?;
-            let force_input = name.starts_with("lpi2c") || name.starts_with("i3c");
-            let label = format!("consortium_{name}_iomuxc");
-            let pins = self
-                .pins
-                .iter()
-                .map(|(_, mux, electrical)| {
-                    imx93_pin(*mux, *electrical, force_input).map(|row| row.map(Cell::number))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let group = Node::new(format!("consortium-{name}-0"))
-                .label(&label)
-                .property(Property::compound(
-                    "fsl,pins",
-                    pins.into_iter().map(|row| PropValue::Cells(row.into())),
-                ));
-            file.items
-                .push(NodeOverlay::new(controller.clone()).child(group).into());
-            vec![Cell::reference(Reference::label(label))]
-        } else {
-            self.emit_stm32(name, tree, file)?
-        };
         let mut names = match node
             .get_property("pinctrl-names")
             .and_then(|p| p.value.as_ref())
@@ -454,10 +432,47 @@ impl SignalGroup {
                 names.push("default".into());
                 names.len() - 1
             });
+        // This state replaces the board's, so each pad keeps the settings the board
+        // gave it there, except those the manifest names.
+        let state = format!("pinctrl-{index}");
+        let board = node
+            .get_property(&state)
+            .and_then(|property| property.value.as_ref())
+            .map(|value| bsp::groups(value, tree, &bsp::phandles(tree)))
+            .unwrap_or_default();
+        let refs = if matches!(self.pins[0].1, Mux::Iomuxc { .. }) {
+            let controller = imx93_iomuxc(iomuxc, name)?;
+            let force_input = name.starts_with("lpi2c") || name.starts_with("i3c");
+            let label = format!("consortium_{name}_iomuxc");
+            let pins = self
+                .pins
+                .iter()
+                .map(|(_, mux, electrical)| {
+                    imx93_pin(
+                        *mux,
+                        *electrical,
+                        force_input,
+                        imx93_board_pad(&board, *mux),
+                    )
+                    .map(|row| row.map(Cell::number))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let group = Node::new(format!("consortium-{name}-0"))
+                .label(&label)
+                .property(Property::compound(
+                    "fsl,pins",
+                    pins.into_iter().map(|row| PropValue::Cells(row.into())),
+                ));
+            file.items
+                .push(NodeOverlay::new(controller.clone()).child(group).into());
+            vec![Cell::reference(Reference::label(label))]
+        } else {
+            self.emit_stm32(name, tree, &board, file)?
+        };
         file.items.push(
             NodeOverlay::new(target.clone())
                 .property(Property::strings("pinctrl-names", names))
-                .property(Property::cells(format!("pinctrl-{index}"), refs))
+                .property(Property::cells(state, refs))
                 .status_okay()
                 .into(),
         );
@@ -468,6 +483,7 @@ impl SignalGroup {
         &self,
         name: &str,
         tree: &ResolvedTree,
+        board: &[&Node],
         file: &mut File,
     ) -> Result<Vec<Cell>, CfgError> {
         let mut groups = BTreeMap::new();
@@ -482,12 +498,23 @@ impl SignalGroup {
                 .ok_or_else(|| CfgError::Manifest(format!("invalid STM32 pad {pad}")))?;
             let mux = (u64::from(port as u8 - b'A') * 16 + line) << 8 | u64::from(mode);
             let controller = if port == 'Z' { "pinctrl_z" } else { "pinctrl" };
-            let pins = Node::new(format!("pins-{}", pad.to_ascii_lowercase()))
+            let mut pins = Node::new(format!("pins-{}", pad.to_ascii_lowercase()))
                 .property(numbers("pinmux", [mux]));
+            let mut electrical = *electrical;
+            if let Some(settings) = stm32_board_pad(board, pad) {
+                for property in &settings.properties {
+                    if !is_overridden(&property.name, &electrical) {
+                        pins = pins.property(property.clone());
+                    }
+                }
+            } else if name.starts_with("i2c") {
+                // The I2C block does not make its pads open-drain itself.
+                electrical.drive.get_or_insert(Drive::OpenDrain);
+            }
             groups
                 .entry(controller)
                 .or_insert_with(Vec::new)
-                .push(pinconf(pins, *electrical));
+                .push(pinconf(pins, electrical));
         }
         let mut refs = Vec::new();
         for (controller, pins) in groups {
@@ -508,6 +535,60 @@ impl SignalGroup {
     }
 }
 
+/// The board's node that configures `pad` in one of `groups`.
+fn stm32_board_pad<'a>(groups: &[&'a Node], pad: &str) -> Option<&'a Node> {
+    let mut found = None;
+    for group in groups {
+        bsp::walk(group, "/", &mut |node, _| {
+            if let Some(value) = node.get_property("pinmux").and_then(|p| p.value.as_ref())
+                && bsp::cells(value)
+                    .into_iter()
+                    .any(|cell| bsp::st_pad(cell).as_deref() == Some(pad))
+            {
+                found = Some(node);
+            }
+        });
+    }
+    found
+}
+
+/// Whether a board pin property is not a setting, or is one the manifest makes.
+fn is_overridden(name: &str, config: &PadConfig) -> bool {
+    matches!(name, "pinmux" | "phandle" | "linux,phandle")
+        || config.bias.is_some() && name.starts_with("bias-")
+        || config.drive.is_some() && matches!(name, "drive-push-pull" | "drive-open-drain")
+        || config.speed.is_some() && name == "slew-rate"
+        || config.schmitt.is_some() && name.starts_with("input-schmitt")
+}
+
+/// The pad-control cell the board gives this pad in one of `groups`.
+fn imx93_board_pad(groups: &[&Node], mux: Mux) -> Option<u32> {
+    let Mux::Iomuxc {
+        mux_register,
+        config_register,
+        ..
+    } = mux
+    else {
+        return None;
+    };
+    let pad = [mux_register, config_register].map(|address| u64::from(address & 0xfff));
+    groups
+        .iter()
+        .filter_map(|group| group.get_property("fsl,pins")?.value.as_ref())
+        .find_map(|value| {
+            bsp::cells(value)
+                .chunks_exact(6)
+                .find_map(|row| match (row[0], row[1], row[5]) {
+                    (Cell::Number(mux), Cell::Number(config), Cell::Number(control))
+                        if [*mux, *config] == pad =>
+                    {
+                        u32::try_from(*control).ok()
+                    }
+                    _ => None,
+                })
+        })
+}
+
 fn imx93_iomuxc<'a>(
     controller: Option<&'a Reference>,
     consumer: &str,
@@ -519,7 +600,19 @@ fn imx93_iomuxc<'a>(
     })
 }
 
-fn imx93_pin(mux: Mux, config: PadConfig, force_input: bool) -> Result<[u64; 6], CfgError> {
+/// `IMX_NO_PAD_CTL`: Linux leaves the pad-control register alone.
+const NO_PAD_CTL: u32 = 1 << 31;
+/// `Speed::High`: mainline's common `0x31e` without its pull-up. A zero drive
+/// strength would leave the pad undriven.
+const DEFAULT_PAD_CTL: u32 = 0x11e;
+
+/// One `fsl,pins` row. `board` is the pad-control cell this pad has today.
+fn imx93_pin(
+    mux: Mux,
+    config: PadConfig,
+    force_input: bool,
+    board: Option<u32>,
+) -> Result<[u64; 6], CfgError> {
     let Mux::Iomuxc {
         mux_register,
         config_register,
@@ -533,9 +626,13 @@ fn imx93_pin(mux: Mux, config: PadConfig, force_input: bool) -> Result<[u64; 6],
     let (input_register, daisy) =
         input.map_or((0, 0), |(register, daisy)| (offset(register), daisy));
     let (mask, control) = crate::emit::platform::imx93::pad_control(config);
-    // Linux writes the whole pad-control word. With no electrical settings,
-    // use IMX_NO_PAD_CTL to preserve the board's pad-control register.
-    let control = if mask == 0 { 1 << 31 } else { control };
+    // Linux writes the whole pad-control word, so the fields the manifest does not
+    // set need a value too.
+    let control = match board {
+        Some(board) if mask == 0 || board & NO_PAD_CTL == 0 => board & !mask | control,
+        _ if mask == 0 => NO_PAD_CTL,
+        _ => DEFAULT_PAD_CTL & !mask | control,
+    };
     let control = control | (u32::from(force_input) << 30);
     Ok([
         offset(mux_register),

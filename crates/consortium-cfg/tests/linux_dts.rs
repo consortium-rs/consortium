@@ -566,6 +566,158 @@ fn imx93_ownership_wrapper_compiles_on_frdm() {
     compile_wrapper(&kernel, &dts).unwrap();
 }
 
+/// Renders `manifest` against a one-file board in `vendor`.
+fn render_board(test: &str, vendor: &str, board: &str, manifest: &str) -> String {
+    let kernel = std::env::temp_dir().join(format!("consortium-{test}-{}", std::process::id()));
+    let dir = kernel.join("arch/arm64/boot/dts").join(vendor);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("ownership-board.dts"), board).unwrap();
+    let dts = render_ownership(manifest, &kernel);
+    if Command::new("dtc").arg("--version").output().is_ok() {
+        compile_wrapper(&kernel, &dts).unwrap();
+    }
+    fs::remove_dir_all(kernel).unwrap();
+    dts.fragment
+}
+
+/// A board may describe a node it leaves disabled. The generated state replaces that
+/// node's, so it must carry over what the manifest leaves out.
+#[test]
+fn stm32_pins_keep_the_board_settings() {
+    const BOARD: &str = r#"/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    pinctrl: pinctrl@44240000 {
+        compatible = "st,stm32mp257-pinctrl";
+        reg = <0x44240000 0x400>;
+
+        i2c2_pins: i2c2-0 {
+            pins {
+                pinmux = <0x150a>, <0x140a>;
+                bias-disable;
+                drive-open-drain;
+                slew-rate = <0>;
+            };
+        };
+        i2c2_sleep: i2c2-sleep-0 {
+            pins {
+                pinmux = <0x1511>, <0x1411>;
+            };
+        };
+    };
+
+    i2c2: i2c@40130000 {
+        compatible = "st,stm32mp25-i2c";
+        reg = <0x40130000 0x400>;
+        pinctrl-names = "sleep", "default";
+        pinctrl-0 = <&i2c2_sleep>;
+        pinctrl-1 = <&i2c2_pins>;
+        status = "disabled";
+    };
+};
+"#;
+    let pins = |fragment: &str, pad: &str| {
+        let pins = fragment.split(&format!("pins-{pad} {{")).nth(1).unwrap();
+        let body = pins.split('}').next().unwrap();
+        body.lines().map(str::trim).collect::<Vec<_>>().concat()
+    };
+    let manifest = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.i2c2]
+owner = "ap"
+pin.scl = { pad = "PB5", bias = "pull-up" }
+pin.sda = "PB4"
+"#;
+    let fragment = render_board("stm32-pins", "st", BOARD, manifest);
+    assert!(fragment.contains("pinctrl-1 = <&consortium_i2c2_pinctrl>;"));
+    assert_eq!(
+        pins(&fragment, "pb5"),
+        "pinmux = <5386>;drive-open-drain;slew-rate = <0>;bias-pull-up;"
+    );
+    assert_eq!(
+        pins(&fragment, "pb4"),
+        "pinmux = <5130>;bias-disable;drive-open-drain;slew-rate = <0>;"
+    );
+
+    // A board that does not route the pads: I2C still needs open-drain.
+    let unrouted = BOARD.replace("pinctrl-1 = <&i2c2_pins>;", "pinctrl-1 = <&i2c2_sleep>;");
+    let unrouted = unrouted.replace("<0x1511>, <0x1411>", "<0x111>");
+    let fragment = render_board("stm32-unrouted", "st", &unrouted, manifest);
+    assert_eq!(
+        pins(&fragment, "pb5"),
+        "pinmux = <5386>;bias-pull-up;drive-open-drain;"
+    );
+    assert_eq!(pins(&fragment, "pb4"), "pinmux = <5130>;drive-open-drain;");
+}
+
+#[test]
+fn imx93_pads_keep_the_board_settings() {
+    const BOARD: &str = r#"/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    iomuxc: pinctrl@443c0000 {
+        compatible = "fsl,imx93-iomuxc";
+        reg = <0x443c0000 0x10000>;
+
+        lpi2c3_pins: lpi2c3grp {
+            fsl,pins = <0x80 0x230 0x3e0 1 1 0x40000b9e
+                        0x84 0x234 0x3e0 1 1 0x40000b9e>;
+        };
+    };
+
+    lpi2c3: i2c@42530000 {
+        compatible = "fsl,imx93-lpi2c";
+        reg = <0x42530000 0x1000>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&lpi2c3_pins>;
+        status = "disabled";
+    };
+};
+"#;
+    // The pad-control cells, as the manifest orders the pins.
+    let controls = |fragment: &str| -> Vec<u32> {
+        let rows = fragment.split("fsl,pins = ").nth(1).unwrap();
+        let rows = rows.split(';').next().unwrap();
+        rows.split('>')
+            .filter_map(|row| row.split_whitespace().last()?.parse().ok())
+            .collect()
+    };
+    let manifest = r#"
+[profile]
+chip = "mimx9352avmxb"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.lpi2c3]
+owner = "ap"
+pin.scl = { pad = "GPIO_IO29", bias = "disable" }
+pin.sda = "GPIO_IO28"
+"#;
+    let fragment = render_board("imx93-pins", "freescale", BOARD, manifest);
+    // `bias = "disable"` clears the pull-up (0x200) and nothing else.
+    assert_eq!(controls(&fragment), [0x4000_099e, 0x4000_0b9e]);
+
+    // Without a board value, a partly configured pad still has a drive strength,
+    // and an unconfigured one keeps its register.
+    let unrouted = BOARD.replace("pinctrl-0 = <&lpi2c3_pins>;", "");
+    let fragment = render_board("imx93-unrouted", "freescale", &unrouted, manifest);
+    assert_eq!(controls(&fragment), [0x4000_011e, 0xc000_0000]);
+}
+
 fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
     let frozen = compile_for_linux(input, Path::new("Consortium.toml"), Some(kernel)).unwrap();
     linux::render(&frozen, kernel, &[], true).unwrap().unwrap()
