@@ -40,11 +40,8 @@
 
 use core::sync::atomic::{Ordering, fence};
 
-use consortium_core::{
-    Chan, Doorbell, Primary, UncachedRegion,
-    bell::mu::{Mu, MuDoorbell},
-};
-use consortium_hal_imx9::{Interrupt, bell, hal::nvic, peripherals};
+use consortium_core::{Chan, Doorbell, Primary, UncachedRegion, bell::mu::MuDoorbell};
+use consortium_hal_imx9::{bell, peripherals};
 use consortium_pmi_scmi::{
     Client, Completion, MessageHeader, MessageType, ProtocolId, Smt, SmtCheck, Status,
     smt::{IMP_CRC, STATUS_ERROR, STATUS_FREE},
@@ -91,11 +88,12 @@ struct Answers {
 /// Run the check and log its verdict. Never panics: a failure is logged and the
 /// firmware continues to the IPC bring-up.
 pub async fn run() {
-    // SAFETY: generated `init()` takes the HAL bundle once and hands out only the
-    // manifest's singletons; MU5 is reserved for the SCMI agent (CFG0702), so no
-    // other code in this image holds `MU5_MUA`.
-    let bell: Bell = bell::mu(unsafe { peripherals::MU5_MUA::steal() }).expect("MU5 clock claim refused");
-    enable_completion_line();
+    // SAFETY: generated `init()` consumed `MU5_MUA` for its own agent (SUP-C3.1),
+    // which sits idle after `init()`: this check is the only code that touches
+    // the channel, and it shares the doorbell lines with that agent. MU5 is
+    // reserved for the SCMI agent (CFG0702), so nothing else holds `MU5_MUA`.
+    let bell: Bell =
+        bell::mu(unsafe { peripherals::MU5_MUA::steal() }).expect("MU5 clock claim refused");
     // SAFETY: `SMT_BASE..SMT_BASE + SMT_LEN` is channel 0's buffer in MU5's
     // internal SRAM, which the System Manager's configuration grants the M7 and
     // which nothing else in this image maps. It is Device memory (see the module
@@ -149,32 +147,6 @@ pub async fn run() {
             crate::rights::run(&mut agent).await;
         }
         Err(e) => defmt::error!("HIL S2 FAIL SCMI rights: SMT window: {}", e),
-    }
-}
-
-/// Bind MU5_A to the bell protocol's ISR core, for [`Completion::Doorbell`].
-///
-/// Generated code emits vectors only for the manifest's doorbells, so this
-/// image installs MU5_A itself; see the vector below.
-fn enable_completion_line() {
-    const _: () = assert!(Interrupt::MU5_A as u16 == 205, "MU5_A is the M7's IRQ 205");
-    nvic::unpend(Interrupt::MU5_A);
-    // SAFETY: the vector below services exactly this line through the bell
-    // protocol, which masks before waking; enabling it cannot run foreign code.
-    unsafe {
-        nvic::set_priority(Interrupt::MU5_A, 0x80);
-        nvic::enable(Interrupt::MU5_A);
-    }
-}
-
-mod vectors {
-    use consortium_hal_imx9::interrupt;
-
-    use super::{Mu, Primary};
-
-    #[consortium_hal_imx9::interrupt]
-    fn MU5_A() {
-        consortium_core::bell::service_interrupt::<Mu<Primary, 5>>();
     }
 }
 

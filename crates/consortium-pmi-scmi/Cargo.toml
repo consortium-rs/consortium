@@ -29,11 +29,14 @@ rust-version.workspace = true
 
 [dependencies]
 consortium-core = { path = "../consortium-core", version = "0.7.0" }
-consortium-hal  = { path = "../consortium-hal", version = "0.7.0" }
-defmt           = { optional = true, version = "1" }
+consortium-hal   = { path = "../consortium-hal", version = "0.7.0" }
+critical-section = { version = "1.2.0" }
+defmt            = { optional = true, version = "1" }
 
 [dev-dependencies]
 consortium-core = { features = ["std"], path = "../consortium-core" }
+# The host's critical section, for `SharedClient` in tests.
+critical-section = { features = ["std"], version = "1.2.0" }
 # An independent CRC32 for the fake System Manager in tests/fake_server.rs.
 crc32fast = "1.5.6"
 

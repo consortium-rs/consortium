@@ -1010,6 +1010,7 @@ dependencies = [
  "consortium-core",
  "consortium-hal",
  "crc32fast",
+ "critical-section",
  "defmt",
 ]
 

@@ -52,6 +52,18 @@
 //! | [`smt`]     | The SMT channel layout and its volatile accessors           |
 //! | [`transport`] | [`SmtTransport`]: the channel and doorbell as a try transport |
 //! | [`client`]  | [`Client`] and the BASE/CLOCK/PINCTRL/POWER/RESET commands   |
+//! | [`shared`]  | [`SharedClient`]: one client for the claim seam and user code |
+//!
+//! # Sharing the channel
+//!
+//! A controller core has one agent channel, and two users of it: the chip HAL's
+//! claim seam, which driver constructors call synchronously, and user code, which
+//! calls the async providers. [`SharedClient`] holds the client and hands each a
+//! handle — [`ScmiClaims`], a `consortium_hal::claim::ClaimBackend`, and
+//! [`ScmiPlatform`], the providers — that lease it for one exchange at a time.
+//! On i.MX 95/952, generated `init()` builds the agent from the chip database's
+//! `platform.scmi` record, installs [`ScmiClaims`], and hands [`ScmiPlatform`] to
+//! user code as `Peripherals::PLATFORM`.
 //!
 //! Only the agent role exists so far. The platform (server) role — a Consortium
 //! core acting as the system manager for others — is planned and fits the same
@@ -72,6 +84,7 @@
 pub mod client;
 pub mod error;
 pub mod header;
+pub mod shared;
 pub mod smt;
 pub mod status;
 pub mod transport;
@@ -80,6 +93,7 @@ pub use {
     client::{Client, Completion},
     error::{Error, ProtocolError},
     header::{MessageHeader, MessageType, ProtocolId},
+    shared::{Lease, ScmiClaims, ScmiPlatform, SharedClient},
     smt::{Smt, SmtCheck, SmtError},
     status::Status,
     transport::SmtTransport,

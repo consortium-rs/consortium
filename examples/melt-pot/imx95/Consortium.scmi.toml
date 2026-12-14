@@ -10,9 +10,10 @@
 # 0x44611000 from the M7 through the non-secure peripheral alias) come from
 # the chip database's `platform.scmi` record, not from this file: the System
 # Manager owns them under every supported configuration, `consortium-cfg`
-# reserves them (an `[[ipc.channel]]` on MU5 is CFG0702), and no generated code
-# constructs the agent until SUP-C. The firmware builds it by hand from the
-# record's values and logs `HWCHK-SCMI` lines into the defmt ring. The board must
+# reserves them (an `[[ipc.channel]]` on MU5 is CFG0702), and generated `init()`
+# builds an agent from them (SUP-C3.1), with the MU5_A vector. The check still
+# builds its own clients from the record's values, because its CRC pass writes
+# the window raw, and logs `HWCHK-SCMI` lines into the defmt ring. The board must
 # run `mx95frdmrpmsg`, as for the bring-up build; its SCMI_AGENT0 is the record's.
 
 # melt-pot on i.MX95: CA55 Linux application + CM7 real-time firmware.

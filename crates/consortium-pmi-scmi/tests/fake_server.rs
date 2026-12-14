@@ -31,13 +31,18 @@ use std::{
 use consortium_core::{
     Chan, Doorbell, MaybeSend, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
 };
-use consortium_hal::pmi::{
-    ClockId, ClockProvider, FunctionId, PinConfig, PinId, PinctrlProvider, PowerDomainId,
-    PowerProvider, PowerState, ResetId, ResetProvider,
+use consortium_hal::{
+    claim::{ClaimBackend, ClaimError, Claims, ClockKey},
+    pinctrl::{Mux, PadApplier, PadError, PadId},
+    pmi::{
+        ClockId, ClockProvider, FunctionId, PinConfig, PinId, PinctrlProvider, PowerDomainId,
+        PowerProvider, PowerState, ResetId, ResetProvider,
+    },
+    timeout::Timeout,
 };
 use consortium_pmi_scmi::{
-    Client, Completion, Error, MessageHeader, MessageType, ProtocolError, ProtocolId, Smt,
-    SmtCheck, SmtError, SmtTransport, Status,
+    Client, Completion, Error, MessageHeader, MessageType, ProtocolError, ProtocolId, SharedClient,
+    Smt, SmtCheck, SmtError, SmtTransport, Status,
     smt::{
         CHANNEL_STATUS, FLAG_COMPLETION_IRQ, FLAGS, IMP_CRC, IMP_STATUS, LENGTH, MSG_HEADER,
         MSG_PAYLOAD, STATUS_ERROR, STATUS_FREE,
@@ -911,4 +916,183 @@ fn reset_flags_select_assert_release_and_pulse() {
     assert_eq!(seen[0].words(), [1, 1 << 1, 0]);
     assert_eq!(seen[1].words(), [1, 0, 0]);
     assert_eq!(seen[2].words(), [1, 1 << 0, 0]);
+}
+
+// ── the shared client (SUP-C3.1) ────────────────────────────────────────────
+
+/// A rig whose client is shared, leaked for `'static` as generated `init()`'s
+/// `StaticCell` holds it.
+struct SharedRig {
+    window: Window,
+    platform: Arc<Mutex<Platform>>,
+    shared: &'static SharedClient<UncachedRegion, FakeBell>,
+}
+
+fn shared_rig(replies: Vec<Reply>) -> SharedRig {
+    // The record's completion: the platform rings the request line back.
+    let r = rig_with_check(
+        128,
+        Completion::Doorbell(chan(A2P)),
+        SmtCheck::Crc32,
+        replies,
+    );
+    SharedRig {
+        window: r.window,
+        platform: r.platform,
+        shared: Box::leak(Box::new(SharedClient::new(r.client))),
+    }
+}
+
+impl SharedRig {
+    fn seen(&self) -> Vec<Seen> {
+        self.platform.lock().unwrap().seen.clone()
+    }
+}
+
+#[test]
+fn blocking_protocol_version_is_the_bring_up_probe() {
+    let mut r = rig_with_check(
+        128,
+        Completion::Poll,
+        SmtCheck::Crc32,
+        vec![ok(&[0x0002_0001])],
+    );
+    let version = r
+        .client
+        .blocking_protocol_version(ProtocolId::BASE, || false)
+        .unwrap();
+    assert_eq!((version.major(), version.minor()), (2, 1));
+    let seen = &r.seen()[0];
+    assert_eq!(
+        (seen.header.protocol(), seen.header.message()),
+        (ProtocolId::BASE, 0)
+    );
+    assert!(!seen.completion_irq);
+
+    // A platform that never answers is a timeout, which `init()` turns into a panic.
+    let mut r = rig(vec![Reply::Silent]);
+    let mut deadline = Timeout::polls(10).start();
+    let err = r
+        .client
+        .blocking_protocol_version(ProtocolId::BASE, || deadline.tick().is_err())
+        .unwrap_err();
+    assert!(matches!(err, Error::TimedOut), "{err:?}");
+}
+
+#[test]
+fn claims_enable_and_disable_clocks_polled_then_restore_the_completion() {
+    let r = shared_rig(vec![ok(&[0x0003_0000]), ok(&[]), ok(&[]), ok(&[7, 0])]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT);
+    claims.clock_enable(ClockKey(43)).unwrap();
+    claims.clock_disable(ClockKey(43)).unwrap();
+    // The provider still completes by the doorbell afterwards.
+    let mut platform = r.shared.platform();
+    assert_eq!(block_on(platform.rate(ClockId(43))).unwrap(), 7);
+
+    let seen = r.seen();
+    assert_eq!(seen.len(), 4, "the clock version is asked once");
+    assert_eq!(
+        (seen[0].header.protocol(), seen[0].header.message()),
+        (ProtocolId::CLOCK, 0)
+    );
+    assert_eq!(
+        (seen[1].header.message(), seen[1].words()),
+        (0x7, vec![43, 1, 0])
+    );
+    assert_eq!(
+        (seen[2].header.message(), seen[2].words()),
+        (0x7, vec![43, 0, 0])
+    );
+    assert!(
+        seen[..3].iter().all(|seen| !seen.completion_irq),
+        "blocking claims poll"
+    );
+    assert_eq!(seen[3].header.message(), 0x6);
+    assert!(seen[3].completion_irq, "the provider keeps the doorbell");
+}
+
+#[test]
+fn claims_report_refusals_timeouts_and_busy_channels() {
+    let r = shared_rig(vec![ok(&[0x0003_0000]), Reply::Ok(-3, Vec::new())]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT);
+    assert_eq!(
+        claims.clock_enable(ClockKey(9)),
+        Err(ClaimError::Denied(-3))
+    );
+
+    let r = shared_rig(vec![ok(&[0x0003_0000]), Reply::Silent]);
+    let mut claims = r.shared.claims(Timeout::polls(100));
+    assert_eq!(claims.clock_enable(ClockKey(9)), Err(ClaimError::TimedOut));
+    // The platform still holds the timed-out request.
+    assert_eq!(claims.clock_enable(ClockKey(9)), Err(ClaimError::Busy));
+
+    let r = shared_rig(vec![]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT);
+    let lease = r.shared.lease().unwrap();
+    assert_eq!(claims.clock_enable(ClockKey(9)), Err(ClaimError::Busy));
+    let mut platform = r.shared.platform();
+    assert!(matches!(
+        block_on(platform.rate(ClockId(9))),
+        Err(Error::ChannelBusy)
+    ));
+    drop(lease);
+    assert!(r.shared.lease().is_some(), "the lease went back on drop");
+    assert!(r.seen().is_empty(), "a refused request writes nothing");
+}
+
+#[test]
+fn claims_leave_pads_to_sup_c3_2() {
+    let r = shared_rig(vec![]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT);
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe {
+        claims.apply(
+            PadId {
+                name: "GPIO_IO14",
+                bank: None,
+            },
+            Mux::Gpio,
+            &[],
+        )
+    };
+    assert_eq!(result, Err(PadError::NoApplier));
+}
+
+#[test]
+fn a_cancelled_provider_call_returns_the_client() {
+    let r = shared_rig(vec![ok(&[1, 0]), ok(&[2, 0])]);
+    r.platform.lock().unwrap().defer = true;
+    let mut platform = r.shared.platform();
+    {
+        let mut call = std::pin::pin!(platform.rate(ClockId(1)));
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        assert!(call.as_mut().poll(&mut cx).is_pending());
+        assert!(r.shared.lease().is_none(), "the call holds the lease");
+    }
+    // Dropped mid-call: the client is home, and the platform still owns the
+    // channel until it answers.
+    let mut claims = r.shared.claims(Timeout::polls(10));
+    assert_eq!(claims.clock_enable(ClockKey(1)), Err(ClaimError::Busy));
+    answer_pending(r.window.raw(), &r.platform);
+    r.platform.lock().unwrap().defer = false;
+    assert_eq!(block_on(platform.rate(ClockId(1))).unwrap(), 2);
+}
+
+#[test]
+fn the_installed_backend_counts_shared_gates_through_the_seam() {
+    static CLAIMS: Claims<4> = Claims::new();
+    let r = shared_rig(vec![ok(&[0x0003_0000]), ok(&[]), ok(&[])]);
+    let backend = Box::leak(Box::new(r.shared.claims(Timeout::DEFAULT)));
+    assert!(CLAIMS.install(backend).is_ok());
+    let fallback = || -> Result<(), ClaimError> { panic!("a backend is installed") };
+    CLAIMS.enable(ClockKey(43), fallback).unwrap();
+    CLAIMS.enable(ClockKey(43), fallback).unwrap();
+    CLAIMS.disable(ClockKey(43), fallback).unwrap();
+    CLAIMS.disable(ClockKey(43), fallback).unwrap();
+    let states: Vec<_> = r.seen()[1..].iter().map(|seen| seen.words()[1]).collect();
+    assert_eq!(
+        states,
+        [1, 0],
+        "one enable on the first claim, one disable on the last"
+    );
 }

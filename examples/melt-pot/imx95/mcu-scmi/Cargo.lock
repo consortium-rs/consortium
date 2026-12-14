@@ -364,6 +364,7 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
+ "critical-section",
  "defmt",
 ]
 

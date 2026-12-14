@@ -740,3 +740,50 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: a fixture ELF per failure, the rename rule run through the Arm objcopy,
     `just test dbg host`, and `csti build` of the bring-up and DMA manifests in debug
     and release. Not run on a board (SUP-C2.9).
+
+### Dec 14, 2026
+
+- **SUP-C3.1.** The SCMI agent in generated `init()`. [The
+  plan](sup-c3-imx95.md#sup-c31-the-agent-in-init).
+
+  - `consortium-cfg`'s `analysis::scmi` reads each controller core's agent from its
+    `Function::ScmiAgent`: the record's MU window singleton (`MU5_MUA`), the `a2p`
+    line, its completion, its check, and the SMT buffer at the core's peripheral
+    alias (`0x44611000` on the i.MX 95/952 M7). A core whose chip map cannot name the
+    singleton gets no agent. A doorbell-completed agent's line joins the doorbell
+    vector table, so `init()` emits the `MU5_A` vector and its NVIC enable as for an
+    IPC doorbell.
+  - `emit::rust::scmi` builds the agent right after `<hal>::init()`, before the time
+    driver, the IPC doorbells and any driver: `bell::mu(__p.MU5_MUA)`, an
+    `UncachedRegion` over the buffer, `Smt::with_check`, and a `Client`. One
+    blocking, polled BASE `PROTOCOL_VERSION` bounded by `Timeout::DEFAULT` follows,
+    and a board that does not answer panics with
+    `SCMI agent M7: System Manager did not answer on MU5_MUA`. The client is then
+    switched to the record's completion, put in a `SharedClient`, and its
+    `ScmiClaims` handle installed with `claim::install`. `Peripherals::PLATFORM` is the
+    `ScmiPlatform` handle, typed as the generated `PlatformProvider` alias.
+  - `consortium-pmi-scmi::shared` (decision 4): `SharedClient` holds the client in a
+    critical-section mutex, and each request leases it for one exchange. A request
+    while the other user holds it is `ClaimError::Busy` through the seam and
+    `Error::ChannelBusy` from a provider, and a cancelled provider call returns the
+    lease on drop. `ScmiClaims` forces `Completion::Poll` for its blocking calls and
+    restores the client's completion after.
+  - Decision 2's blocking helpers: `Client::blocking_protocol_version`,
+    `blocking_clock_enable` and `blocking_clock_disable`, plus
+    `Client::set_completion` and `Status::raw`. `consortium-hal`'s `ClaimError` gains
+    `Failed` for a transport or protocol fault, which is not a refusal; a non-success
+    status is `Denied(status)`.
+  - `ScmiClaims::clock_enable`/`clock_disable` already send `CLOCK_CONFIG_SET`. They
+    stay inert on i.MX 95/952 until SUP-C3.3 generates each instance's System Manager
+    clock key, along with the rate snapshot and check. Its `PadApplier` answers
+    `PadError::NoApplier`, as an empty slot does, until SUP-C3.2.
+  - Melt-pot's i.MX 95 `mcu` depends on `consortium-pmi-scmi`, and `mcu-scmi` drops its
+    hand-written `MU5_A` vector and NVIC enable for the generated ones. Its BASE and
+    rights checks still build their own clients, because the CRC pass writes the
+    window raw.
+  - Evidence: `fake_server.rs` cases for the bring-up probe and its timeout, polled
+    claims that restore the doorbell completion, refusals, timeouts and busy leases,
+    cancellation, and reference counting through an installed `Claims` slot;
+    generated-module snapshots for i.MX 95 and i.MX 952; both melt-pot M7 firmwares
+    checked and linked for `thumbv7em-none-eabihf` with the regenerated module. Not run
+    on a board (SUP-C3.6).

@@ -225,7 +225,7 @@ snippet. _Plan:_ [Stage C, i.MX 95/952](hal/sup-c3-imx95.md).
 
 | ID         | Item                                     | State                               |
 | ---------- | ---------------------------------------- | ----------------------------------- |
-| `SUP-C3.1` | The agent in `init()`                    | Open                                |
+| `SUP-C3.1` | The agent in `init()`                    | Done (2026-12-14)                   |
 | `SUP-C3.2` | Pins over SCMI                           | Open                                |
 | `SUP-C3.3` | Clocks over SCMI                         | Open                                |
 | `SUP-C3.4` | `frequency()` and LPIT1                  | Open                                |
