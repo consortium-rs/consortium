@@ -739,7 +739,7 @@ dependencies = [
  "critical-section",
  "defmt",
  "embassy-hal-internal 0.5.0",
- "embassy-sync",
+ "embassy-sync 0.9.0",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
  "trybuild",
@@ -756,7 +756,7 @@ dependencies = [
  "critical-section",
  "embassy-embedded-hal",
  "embassy-hal-internal 0.5.0",
- "embassy-sync",
+ "embassy-sync 0.9.0",
  "embassy-time-driver",
  "embassy-time-queue-utils",
  "embedded-can",
@@ -782,7 +782,7 @@ dependencies = [
  "defmt",
  "embassy-embedded-hal",
  "embassy-hal-internal 0.5.0",
- "embassy-sync",
+ "embassy-sync 0.9.0",
  "embassy-time-driver",
  "embassy-time-queue-utils",
  "embedded-can",
@@ -911,7 +911,7 @@ dependencies = [
  "embassy-executor",
  "embassy-futures",
  "embassy-hal-internal 0.5.0",
- "embassy-sync",
+ "embassy-sync 0.9.0",
  "embassy-time",
  "futures",
  "num_enum",
@@ -1526,7 +1526,7 @@ checksum = "b0641612053b2f34fc250bb63f6630ae75de46e02ade7f457268447081d709ce"
 dependencies = [
  "embassy-futures",
  "embassy-hal-internal 0.4.0",
- "embassy-sync",
+ "embassy-sync 0.8.0",
  "embedded-hal 0.2.7",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -1602,6 +1602,20 @@ dependencies = [
  "futures-core",
  "futures-sink",
  "heapless 0.9.4",
+]
+
+[[package]]
+name = "embassy-sync"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "23c06913a13bb2873162c05f7177f2f59c4835808a829c7c7315588463ae1c53"
+dependencies = [
+ "critical-section",
+ "embedded-io-async",
+ "futures-core",
+ "futures-sink",
+ "heapless 0.9.4",
+ "mutex-traits",
 ]
 
 [[package]]
@@ -2518,6 +2532,12 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "mutex-traits"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3929f2b5633d29cf7b6624992e5f3c1e9334f1193423e12d17be4faf678cde3f"
 
 [[package]]
 name = "nb"
