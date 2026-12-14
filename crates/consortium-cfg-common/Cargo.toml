@@ -28,7 +28,7 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-serde = { features = ["derive"], version = "1.0.229" }
+serde = { features = ["derive"], version = "1.0.230" }
 uuid  = { features = ["serde"], version = "1.26.1" }
 
 [dev-dependencies]

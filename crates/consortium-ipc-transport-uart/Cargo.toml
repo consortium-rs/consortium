@@ -75,7 +75,7 @@ tokio-serial            = { optional = true, version = "5.5" }
 consortium-codec  = { features = ["alloc", "postcard"], path = "../consortium-codec" }
 embedded-io-async = { version = "0.7" }
 futures           = "0.3"
-serde             = { default-features = false, features = ["derive"], version = "1.0.229" }
+serde             = { default-features = false, features = ["derive"], version = "1.0.230" }
 tokio             = { features = ["io-util", "macros", "rt", "sync", "time"], version = "1" }
 
 [[test]]
