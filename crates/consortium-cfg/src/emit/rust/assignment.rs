@@ -87,6 +87,10 @@ pub(crate) enum Platform {
     /// HAL (STM32MP2, and the i.MX 93 all-secure opt-out). There is no
     /// `PLATFORM` field yet: a register-backed provider is not built.
     Mmio,
+    /// No platform backend at all: nothing answers the core's claims or pads.
+    /// No core is lowered this way yet, so emitting it is unimplemented.
+    #[expect(dead_code, reason = "reserved for a core with no platform backend")]
+    None,
     /// The i.MX 93 secure stage's CMSE services.
     Cmse,
     /// The System Manager over SCMI (i.MX 95/952), from the generated agent.
@@ -182,6 +186,7 @@ impl Peripherals {
         let takes_singletons = !fields.definitions.is_empty();
         match platform {
             Platform::Mmio => {}
+            Platform::None => unimplemented!("{core}: a core with no platform backend"),
             Platform::Cmse => fields.push(
                 ident("PLATFORM"),
                 quote! { ::consortium_pmi_cmse::Cmse },
