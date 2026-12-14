@@ -389,7 +389,7 @@ fn controller_init(
     } else if scmi_agent.is_some() {
         assignment::Platform::Scmi
     } else {
-        assignment::Platform::None
+        assignment::Platform::Mmio
     };
     // Peripheral singleton allowlist and interrupt bindings.
     let assignment = analyses.cores.peripherals.assignment(core, platform);

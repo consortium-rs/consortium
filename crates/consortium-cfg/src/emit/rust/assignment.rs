@@ -83,8 +83,10 @@ pub(super) struct Codegen {
 /// `Peripherals::PLATFORM` holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Platform {
-    /// Nothing: the chip HAL's own registers, or no backend.
-    None,
+    /// The core writes the clock and pad registers itself through the chip
+    /// HAL (STM32MP2, and the i.MX 93 all-secure opt-out). There is no
+    /// `PLATFORM` field yet: a register-backed provider is not built.
+    Mmio,
     /// The i.MX 93 secure stage's CMSE services.
     Cmse,
     /// The System Manager over SCMI (i.MX 95/952), from the generated agent.
@@ -179,7 +181,7 @@ impl Peripherals {
         }
         let takes_singletons = !fields.definitions.is_empty();
         match platform {
-            Platform::None => {}
+            Platform::Mmio => {}
             Platform::Cmse => fields.push(
                 ident("PLATFORM"),
                 quote! { ::consortium_pmi_cmse::Cmse },
