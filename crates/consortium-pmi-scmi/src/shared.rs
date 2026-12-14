@@ -51,7 +51,7 @@ use core::{
 use consortium_core::{Doorbell, MaybeSend, Region};
 use consortium_hal::{
     claim::{ClaimBackend, ClaimError, ClockKey},
-    pinctrl::{Mux, PadApplier, PadError, PadId, PinConfig},
+    pinctrl::{IomuxcLayout, Mux, PadApplier, PadError, PadId, PinConfig},
     pmi::{
         ClockId, ClockProvider, FunctionId, PinId, PinctrlProvider, PowerDomainId, PowerProvider,
         PowerState, ResetId, ResetProvider,
@@ -60,7 +60,7 @@ use consortium_hal::{
 };
 use critical_section::Mutex;
 
-use crate::{Client, Completion, Error};
+use crate::{Client, Completion, Error, iomuxc};
 
 /// An SCMI [`Client`] shared between the claim seam and user code.
 ///
@@ -92,10 +92,14 @@ impl<R, D> SharedClient<R, D> {
 
     /// The claim backend over this client, whose blocking calls each wait at
     /// most `timeout` for the platform.
+    ///
+    /// It routes no pads until given the chip's IOMUXC layout with
+    /// [`ScmiClaims::with_iomuxc`].
     pub const fn claims(&self, timeout: Timeout) -> ScmiClaims<'_, R, D> {
         ScmiClaims {
             shared: self,
             timeout,
+            iomuxc: None,
         }
     }
 
@@ -144,21 +148,36 @@ impl<R, D> Drop for Lease<'_, R, D> {
 /// any driver is built, and it stays installed. Clock keys are System Manager
 /// clock ids: [`clock_enable`](ClaimBackend::clock_enable) sends
 /// `CLOCK_CONFIG_SET` with state `ENABLE`, and never a rate or parent.
+///
+/// Given the chip's [`IomuxcLayout`], it is also the pad applier `assign_pins!`
+/// goes through: each [`Mux::Iomuxc`] route becomes NXP's OEM
+/// `PINCTRL_SETTINGS_CONFIGURE` pairs ([`iomuxc`]), split to the window.
 pub struct ScmiClaims<'a, R, D> {
     shared: &'a SharedClient<R, D>,
     timeout: Timeout,
+    iomuxc: Option<IomuxcLayout>,
+}
+
+impl<'a, R, D> ScmiClaims<'a, R, D> {
+    /// Route pads for a chip with this IOMUXC (the chip HAL's
+    /// `pinctrl::IOMUXC`). Without it, [`apply`](PadApplier::apply) answers
+    /// [`PadError::NoApplier`].
+    pub const fn with_iomuxc(self, layout: IomuxcLayout) -> Self {
+        Self {
+            iomuxc: Some(layout),
+            ..self
+        }
+    }
 }
 
 impl<R: Region, D: Doorbell> ScmiClaims<'_, R, D> {
     /// Run `exchange` on the leased client, polled, against a fresh deadline.
-    fn with_client(
+    /// `None` while the other user holds the client.
+    fn with_client<T>(
         &self,
-        exchange: impl FnOnce(
-            &mut Client<R, D>,
-            &mut dyn FnMut() -> bool,
-        ) -> Result<(), Error<D::Error>>,
-    ) -> Result<(), ClaimError> {
-        let mut client = self.shared.lease().ok_or(ClaimError::Busy)?;
+        exchange: impl FnOnce(&mut Client<R, D>, &mut dyn FnMut() -> bool) -> Result<T, Error<D::Error>>,
+    ) -> Option<Result<T, Error<D::Error>>> {
+        let mut client = self.shared.lease()?;
         // A blocking call polls the free bit; asking the platform to ring a line
         // nobody waits on would only leave the edge latched for a later waiter.
         let completion = client.completion();
@@ -166,7 +185,19 @@ impl<R: Region, D: Doorbell> ScmiClaims<'_, R, D> {
         let mut deadline = self.timeout.start();
         let result = exchange(&mut client, &mut || deadline.tick().is_err());
         client.set_completion(completion);
-        result.map_err(claim_error)
+        Some(result)
+    }
+
+    fn claim(
+        &self,
+        exchange: impl FnOnce(
+            &mut Client<R, D>,
+            &mut dyn FnMut() -> bool,
+        ) -> Result<(), Error<D::Error>>,
+    ) -> Result<(), ClaimError> {
+        self.with_client(exchange)
+            .ok_or(ClaimError::Busy)?
+            .map_err(claim_error)
     }
 }
 
@@ -180,26 +211,51 @@ fn claim_error<E>(error: Error<E>) -> ClaimError {
     }
 }
 
+/// How a failed exchange reads through the pad applier.
+fn pad_error<E>(error: Error<E>) -> PadError {
+    match error {
+        Error::Status(status) => PadError::Denied(status.raw()),
+        Error::TimedOut => PadError::TimedOut,
+        Error::ChannelBusy => PadError::ApplierBusy,
+        Error::Doorbell(_) | Error::ChannelError | Error::Protocol(_) => PadError::Failed,
+    }
+}
+
 impl<R: Region, D: Doorbell> ClaimBackend for ScmiClaims<'_, R, D> {
     fn clock_enable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
-        self.with_client(|client, expired| client.blocking_clock_enable(ClockId(key.0), expired))
+        self.claim(|client, expired| client.blocking_clock_enable(ClockId(key.0), expired))
     }
 
     fn clock_disable(&mut self, key: ClockKey) -> Result<(), ClaimError> {
-        self.with_client(|client, expired| client.blocking_clock_disable(ClockId(key.0), expired))
+        self.claim(|client, expired| client.blocking_clock_disable(ClockId(key.0), expired))
     }
 }
 
 impl<R: Region, D: Doorbell> PadApplier for ScmiClaims<'_, R, D> {
-    /// Pads over `PINCTRL_SETTINGS_CONFIGURE` are SUP-C3.2. Until then this
-    /// answers as an empty slot would.
+    /// Route the pad with `PINCTRL_SETTINGS_CONFIGURE`: pad control (read
+    /// first with `PINCTRL_SETTINGS_GET` when the settings touch only some of
+    /// its bits), input select, then the mux, under one deadline.
+    ///
+    /// A refusal is [`PadError::Denied`] with the SCMI status; the pairs before
+    /// the refused message stay applied.
     unsafe fn apply(
         &mut self,
         _pad: PadId,
-        _mux: Mux,
-        _config: &[PinConfig],
+        mux: Mux,
+        configs: &[PinConfig],
     ) -> Result<(), PadError> {
-        Err(PadError::NoApplier)
+        let layout = self.iomuxc.ok_or(PadError::NoApplier)?;
+        let route = iomuxc::Route::new(&layout, mux, configs)?;
+        self.with_client(|client, expired| {
+            let current = match route.control {
+                Some(_) => client.blocking_pin_setting(route.pin, iomuxc::CONFIG, &mut *expired)?,
+                None => 0,
+            };
+            let (pairs, len) = route.pairs(current);
+            client.blocking_pin_configure(route.pin, &pairs[..len], expired)
+        })
+        .ok_or(PadError::ApplierBusy)?
+        .map_err(pad_error)
     }
 }
 

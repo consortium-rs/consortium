@@ -28,8 +28,10 @@
 //! 3. one blocking, polled BASE `PROTOCOL_VERSION` proves the platform answers.
 //!    A board whose System Manager does not is misconfigured, and `init()`
 //!    panics naming the doorbell;
-//! 4. the client goes into a `SharedClient`, and its `ScmiClaims` handle is
-//!    installed as the chip HAL's claim backend;
+//! 4. the client goes into a `SharedClient`, and its `ScmiClaims` handle, given
+//!    the chip HAL's `pinctrl::IOMUXC` layout, is installed as the chip HAL's
+//!    claim backend. `assign_pins!` in the same `init()` then routes each pad
+//!    through the System Manager (SUP-C3.2);
 //! 5. `Peripherals::PLATFORM` is the `ScmiPlatform` handle: the async
 //!    `consortium_hal::pmi` providers over the same client, completing by the
 //!    doorbell when the record says the platform rings it.
@@ -144,7 +146,9 @@ pub(crate) fn initialize(agent: &ScmiAgent, hal: &Path) -> TokenStream {
             );
             __client.set_completion(#completion);
             let __shared = __SCMI.init(::consortium_pmi_scmi::SharedClient::new(__client));
-            let __backend = __CLAIMS.init(__shared.claims(#timeout));
+            let __backend = __CLAIMS.init(
+                __shared.claims(#timeout).with_iomuxc(#hal::pinctrl::IOMUXC),
+            );
             assert!(#hal::claim::install(__backend).is_ok(), "claim backend already installed");
             __shared
         };

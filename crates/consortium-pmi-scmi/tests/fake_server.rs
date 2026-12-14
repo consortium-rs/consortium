@@ -33,7 +33,7 @@ use consortium_core::{
 };
 use consortium_hal::{
     claim::{ClaimBackend, ClaimError, Claims, ClockKey},
-    pinctrl::{Mux, PadApplier, PadError, PadId},
+    pinctrl::{IomuxcLayout, Mux, PadApplier, PadError, PadId},
     pmi::{
         ClockId, ClockProvider, FunctionId, PinConfig, PinId, PinctrlProvider, PowerDomainId,
         PowerProvider, PowerState, ResetId, ResetProvider,
@@ -43,6 +43,8 @@ use consortium_hal::{
 use consortium_pmi_scmi::{
     Client, Completion, Error, MessageHeader, MessageType, ProtocolError, ProtocolId, SharedClient,
     Smt, SmtCheck, SmtError, SmtTransport, Status,
+    client::pinctrl::{configs_per_message, settings_messages},
+    iomuxc,
     smt::{
         CHANNEL_STATUS, FLAG_COMPLETION_IRQ, FLAGS, IMP_CRC, IMP_STATUS, LENGTH, MSG_HEADER,
         MSG_PAYLOAD, STATUS_ERROR, STATUS_FREE,
@@ -1040,22 +1042,241 @@ fn claims_report_refusals_timeouts_and_busy_channels() {
     assert!(r.seen().is_empty(), "a refused request writes nothing");
 }
 
+// ── pads over SCMI (SUP-C3.2) ───────────────────────────────────────────────
+
+/// i.MX 95's daisy base, with the HAL's pad-control bits for the settings the
+/// tests use.
+const IMX95: IomuxcLayout = IomuxcLayout {
+    daisy_base: 0x408,
+    pad_control: |configs| {
+        let mut mask = 0;
+        let mut value = 0;
+        for config in configs {
+            let (field, bits) = match config {
+                PinConfig::PullUp => (0x600, 0x200),
+                PinConfig::OpenDrain => (0x800, 0x800),
+                other => return Err(PadError::UnsupportedConfig(*other)),
+            };
+            mask |= field;
+            value = (value & !field) | bits;
+        }
+        Ok((mask, value))
+    },
+};
+
+const GPIO_IO15: PadId = PadId {
+    name: "GPIO_IO15",
+    bank: None,
+};
+
+/// LPUART3 RX on GPIO_IO15, as i.MX 95's generated map routes it.
+const LPUART3_RX: Mux = Mux::Iomuxc {
+    mux: 0x4c,
+    mode: 1,
+    input: Some((0x558, 1)),
+    config: 0x250,
+    sion: false,
+};
+
+const SETTINGS_GET: u8 = 0x5;
+const SETTINGS_CONFIGURE: u8 = 0x6;
+
 #[test]
-fn claims_leave_pads_to_sup_c3_2() {
+fn claims_route_iomuxc_pads_with_the_oem_types() {
+    // The pad-control word comes back with DSE and APC bits set, and the pull
+    // down on: the pull-up replaces the pull, and the rest is kept.
+    let r = shared_rig(vec![ok(&[0xffff_ffff, 1, 193, 0xff00_051e]), ok(&[])]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT).with_iomuxc(IMX95);
+    // SAFETY: the fake applier touches no hardware.
+    unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[PinConfig::PullUp]) }.unwrap();
+
+    let seen = r.seen();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(
+        (seen[0].header.protocol(), seen[0].header.message()),
+        (ProtocolId::PINCTRL, SETTINGS_GET)
+    );
+    // Pin 0x4c / 4; one type (flag 0), selector PIN, type CONFIG.
+    assert_eq!(seen[0].words(), [19, 193]);
+    assert_eq!(seen[1].header.message(), SETTINGS_CONFIGURE);
+    assert_eq!(
+        seen[1].words(),
+        [
+            19,
+            0xffff_ffff,
+            4 << 2,
+            iomuxc::CONFIG,
+            0xff00_031e,
+            iomuxc::DAISY_ID,
+            (0x558 - 0x408) / 4,
+            iomuxc::DAISY_CFG,
+            1,
+            iomuxc::MUX,
+            1,
+        ]
+    );
+    assert!(
+        seen.iter().all(|seen| !seen.completion_irq),
+        "pads are claimed polled"
+    );
+}
+
+#[test]
+fn claims_leave_the_pad_control_alone_without_settings() {
+    let r = shared_rig(vec![ok(&[])]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT).with_iomuxc(IMX95);
+    let gpio = Mux::Iomuxc {
+        mux: 0x4c,
+        mode: 5,
+        input: None,
+        config: 0x250,
+        sion: true,
+    };
+    // SAFETY: the fake applier touches no hardware.
+    unsafe { claims.apply(GPIO_IO15, gpio, &[]) }.unwrap();
+    let seen = r.seen();
+    assert_eq!(seen.len(), 1, "nothing to read back");
+    assert_eq!(
+        seen[0].words(),
+        [19, 0xffff_ffff, 1 << 2, iomuxc::MUX, 0x15]
+    );
+}
+
+#[test]
+fn claims_report_pad_refusals_timeouts_and_busy_channels() {
+    // Without the chip's layout the backend routes nothing.
     let r = shared_rig(vec![]);
     let mut claims = r.shared.claims(Timeout::DEFAULT);
     // SAFETY: the fake applier touches no hardware.
-    let result = unsafe {
-        claims.apply(
-            PadId {
-                name: "GPIO_IO14",
-                bank: None,
-            },
-            Mux::Gpio,
-            &[],
-        )
-    };
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[]) };
     assert_eq!(result, Err(PadError::NoApplier));
+
+    // A route that is not IOMUXC, or a setting the layout cannot encode, is
+    // refused before anything is written.
+    let mut claims = claims.with_iomuxc(IMX95);
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, Mux::Af(3), &[]) };
+    assert_eq!(result, Err(PadError::UnsupportedMux));
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[PinConfig::PullDown]) };
+    assert_eq!(
+        result,
+        Err(PadError::UnsupportedConfig(PinConfig::PullDown))
+    );
+    assert!(r.seen().is_empty());
+
+    // The System Manager's DENIED (-3) for a pad the agent has no rights to.
+    let r = shared_rig(vec![Reply::Ok(-3, Vec::new())]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT).with_iomuxc(IMX95);
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[]) };
+    assert_eq!(result, Err(PadError::Denied(-3)));
+
+    let r = shared_rig(vec![Reply::Silent]);
+    let mut claims = r.shared.claims(Timeout::polls(100)).with_iomuxc(IMX95);
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[]) };
+    assert_eq!(result, Err(PadError::TimedOut));
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[]) };
+    assert_eq!(
+        result,
+        Err(PadError::ApplierBusy),
+        "the platform still holds it"
+    );
+
+    let r = shared_rig(vec![]);
+    let mut claims = r.shared.claims(Timeout::DEFAULT).with_iomuxc(IMX95);
+    let lease = r.shared.lease().unwrap();
+    // SAFETY: the fake applier touches no hardware.
+    let result = unsafe { claims.apply(GPIO_IO15, LPUART3_RX, &[]) };
+    assert_eq!(result, Err(PadError::ApplierBusy));
+    drop(lease);
+    assert!(r.seen().is_empty());
+}
+
+/// `n` distinct pairs that are not daisy ids.
+fn pairs(n: u32) -> Vec<(u32, u32)> {
+    (0..n).map(|i| (iomuxc::CONFIG, i)).collect()
+}
+
+#[test]
+fn pin_settings_fill_a_104_byte_message_and_split_at_108() {
+    // The System Manager's buffer: 100 payload bytes, so 11 pairs.
+    assert_eq!(configs_per_message(100), 11);
+
+    // 11 pairs: 12 + 88 = 100 payload bytes, a 104-byte message. One message.
+    let r = shared_rig(vec![ok(&[])]);
+    let mut client = r.shared.lease().unwrap();
+    client.set_completion(Completion::Poll);
+    client
+        .blocking_pin_configure(PinId(3), &pairs(11), || false)
+        .unwrap();
+    drop(client);
+    let seen = r.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].payload.len(), 100);
+    assert_eq!(seen[0].words()[2], 11 << 2);
+
+    // 12 pairs would be a 108-byte message: 11, then 1.
+    let r = shared_rig(vec![ok(&[]), ok(&[])]);
+    let mut client = r.shared.lease().unwrap();
+    client.set_completion(Completion::Poll);
+    client
+        .blocking_pin_configure(PinId(3), &pairs(12), || false)
+        .unwrap();
+    drop(client);
+    let seen = r.seen();
+    let counts: Vec<_> = seen.iter().map(|seen| seen.words()[2] >> 2).collect();
+    assert_eq!(counts, [11, 1]);
+    assert_eq!(
+        seen[1].words(),
+        [3, 0xffff_ffff, 1 << 2, iomuxc::CONFIG, 11]
+    );
+}
+
+#[test]
+fn a_daisy_id_stays_with_its_daisy_cfg() {
+    // A DAISY_ID that would end the first message moves to the second.
+    let mut list = pairs(10);
+    list.extend([(iomuxc::DAISY_ID, 84), (iomuxc::DAISY_CFG, 1)]);
+    let split: Vec<_> = settings_messages(&list, 11).map(<[_]>::len).collect();
+    assert_eq!(split, [10, 2]);
+    // Anywhere else the split is plain.
+    let split: Vec<_> = settings_messages(&pairs(23), 11).map(<[_]>::len).collect();
+    assert_eq!(split, [11, 11, 1]);
+    assert_eq!(settings_messages(&[], 11).count(), 0);
+
+    // A window too small for the pair is refused before anything is sent.
+    let mut r = rig_with(0x2c, Completion::Poll, vec![]);
+    let err = r
+        .client
+        .blocking_pin_configure(PinId(3), &list[10..], || false)
+        .unwrap_err();
+    assert!(
+        matches!(err, Error::Protocol(ProtocolError::RequestTooLarge { .. })),
+        "{err:?}"
+    );
+    assert!(r.seen().is_empty());
+}
+
+#[test]
+fn a_pin_setting_answer_must_be_the_type_asked_for() {
+    let mut r = rig(vec![ok(&[0xffff_ffff, 1, 192, 5])]);
+    let err = r
+        .client
+        .blocking_pin_setting(PinId(19), iomuxc::CONFIG, || false)
+        .unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Error::Protocol(ProtocolError::UnexpectedSetting {
+                requested: 193,
+                received: 192
+            })
+        ),
+        "{err:?}"
+    );
 }
 
 #[test]
@@ -1095,4 +1316,22 @@ fn the_installed_backend_counts_shared_gates_through_the_seam() {
         [1, 0],
         "one enable on the first claim, one disable on the last"
     );
+}
+
+#[test]
+fn the_installed_backend_routes_pads_through_the_seam() {
+    static CLAIMS: Claims<4> = Claims::new();
+    let r = shared_rig(vec![ok(&[])]);
+    let backend = Box::leak(Box::new(
+        r.shared.claims(Timeout::DEFAULT).with_iomuxc(IMX95),
+    ));
+    assert!(CLAIMS.install(backend).is_ok());
+    // SAFETY: the fake applier touches no hardware.
+    unsafe {
+        CLAIMS.apply_pad(GPIO_IO15, LPUART3_RX, &[], || {
+            panic!("a backend is installed")
+        })
+    }
+    .unwrap();
+    assert_eq!(r.seen()[0].header.message(), SETTINGS_CONFIGURE);
 }

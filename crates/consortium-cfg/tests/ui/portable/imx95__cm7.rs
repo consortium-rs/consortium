@@ -382,7 +382,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
         let __shared = __SCMI.init(::consortium_pmi_scmi::SharedClient::new(__client));
         let __backend = __CLAIMS
             .init(
-                __shared.claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT),
+                __shared
+                    .claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT)
+                    .with_iomuxc(::consortium_hal_imx9::pinctrl::IOMUXC),
             );
         assert!(
             ::consortium_hal_imx9::claim::install(__backend).is_ok(),
@@ -398,6 +400,14 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
     let channels = Channels::take();
+    ::consortium_hal_imx9::assign_pins!(
+        & __p.LPI2C1, { SCL : __p.I2C1_SCL =>
+        [::consortium_hal_imx9::pinctrl::PinConfig::PullUp,
+        ::consortium_hal_imx9::pinctrl::PinConfig::OpenDrain], SDA : __p.I2C1_SDA =>
+        [::consortium_hal_imx9::pinctrl::PinConfig::PullUp,
+        ::consortium_hal_imx9::pinctrl::PinConfig::OpenDrain], }
+    )
+        .unwrap_or_else(|error| error.panic_for("peripheral.lpi2c1"));
     let peripherals = Peripherals {
         LPI2C1: {
             // SAFETY: This instance has its validated settings and declared pad routes.

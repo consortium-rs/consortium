@@ -172,7 +172,8 @@ instance.
       [pin-assignment design](pin-assignment.md)). Reference: Embassy's
       `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
       _HAL side done (2026-12-05, SUP-A6); schema done (2026-12-06, SUP-B1.4); lowering
-      done on STM32MP2 (2026-12-11, SUP-C1.5), open on i.MX (SUP-C2.5, SUP-C3.2)._
+      done on STM32MP2 and i.MX 93 (2026-12-11, SUP-C1.5, SUP-C2.5) and on i.MX 95/952
+      (2026-12-14, SUP-C3.2)._
 
 - [x] **SUP-A1 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;

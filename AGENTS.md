@@ -568,9 +568,18 @@ the other holds it is `ClaimError::Busy` / `Error::ChannelBusy`. `ScmiClaims` po
 its blocking calls and restores the client's completion. The MU5 completion line joins
 the doorbell vector table, so `MU5_A` is a generated vector. The blocking helpers are
 typed methods on `Client` (`blocking_protocol_version`, `blocking_clock_enable`/
-`_disable`); the provider traits stay async.
-Not built yet: SCMI pads (`ScmiClaims` answers `PadError::NoApplier`, SUP-C3.2), System
-Manager clock keys on i.MX 95/952 instances and the rate snapshot (SUP-C3.3), the
+`_disable`, `blocking_pin_setting`, `blocking_pin_configure`); the provider traits stay
+async.
+
+`ScmiClaims` is also the pad applier (SUP-C3.2), once given the chip HAL's
+`pinctrl::IOMUXC` (`IomuxcLayout`: daisy base `0x408` on i.MX 95, `0x460` on i.MX 952,
+plus the pad-control encoder), so `assign_pins!` is emitted for the M7 as on STM32MP2.
+The System Manager accepts only NXP's OEM pinctrl types — `MUX` 192, `CONFIG` 193,
+`DAISY_ID` 194, `DAISY_CFG` 195 (`sm/rpc/scmi/rpc_scmi_pinctrl.c`) — never the spec's
+standard ones, and forgets a `DAISY_ID` at the end of its message, so the splitter keeps
+it with its `DAISY_CFG`. Pin id is the mux offset / 4. `CONFIG` replaces the whole pad
+word, so partial settings read it first with `PINCTRL_SETTINGS_GET`.
+Not built yet: System Manager clock keys on i.MX 95/952 instances and the rate snapshot (SUP-C3.3), the
 platform/server role, notifications and delayed responses, NXP vendor protocols, a
 register backend, and RPMI.
 

@@ -87,6 +87,14 @@ pub enum ProtocolError {
         /// Payload bytes the channel holds.
         capacity: usize,
     },
+    /// A `PINCTRL_SETTINGS_GET` for one configuration type answered with a
+    /// count other than one, or with another type.
+    UnexpectedSetting {
+        /// The configuration type asked for.
+        requested: u32,
+        /// The type in the reply.
+        received: u32,
+    },
 }
 
 impl<E> From<ProtocolError> for Error<E> {

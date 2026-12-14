@@ -264,7 +264,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
         let __shared = __SCMI.init(::consortium_pmi_scmi::SharedClient::new(__client));
         let __backend = __CLAIMS
             .init(
-                __shared.claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT),
+                __shared
+                    .claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT)
+                    .with_iomuxc(::consortium_hal_imx9::pinctrl::IOMUXC),
             );
         assert!(
             ::consortium_hal_imx9::claim::install(__backend).is_ok(),

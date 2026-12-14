@@ -787,3 +787,47 @@ changed. The work landed in data, platform plumbing and new chips:
     generated-module snapshots for i.MX 95 and i.MX 952; both melt-pot M7 firmwares
     checked and linked for `thumbv7em-none-eabihf` with the regenerated module. Not run
     on a board (SUP-C3.6).
+
+- **SUP-C3.2.** Pins over SCMI. [The plan](sup-c3-imx95.md#sup-c32-pins-over-scmi).
+
+  - `ScmiClaims` is now the pad applier `assign_pins!` goes through on the i.MX 95/952
+    M7. Generated `init()` installs it with `.with_iomuxc(<hal>::pinctrl::IOMUXC)`, and
+    `consortium-cfg` no longer refuses controller pins, GPIOs and SPI GPIO chip-selects
+    on that family, so `assign_pins!` is emitted as on STM32MP2, after the agent.
+  - NXP's OEM types, checked against the System Manager's own source rather than a
+    `scmi_pinctrl.h` (the numbers live in `sm/rpc/scmi/rpc_scmi_pinctrl.c` at the
+    `imx-sm` submodule's `eec2328`) and Linux's `pinctrl-imx-scmi.c`: `MUX` 192,
+    `CONFIG` 193, `DAISY_ID` 194, `DAISY_CFG` 195 (and `EXT` 196, which i.MX 95/952
+    routes do not use). The System Manager accepts none of the spec's standard types.
+    `consortium-pmi-scmi::iomuxc::Route` turns a `Mux::Iomuxc` row into pin id = mux
+    offset / 4, `MUX` = mode with `SION` at bit 4, daisy id = (input offset − daisy
+    base) / 4, and sends pad control, daisy, then the mux last, as the i.MX 93 register
+    backend writes them.
+  - The daisy base differs by die (`0x408` on i.MX 95, `0x460` on i.MX 952, matching
+    Linux and the lowest input offset in each generated map), so it comes from the chip
+    HAL: `consortium-hal::pinctrl::IomuxcLayout` holds it and the pad-control encoder,
+    and `hal-imx9::pinctrl::IOMUXC` supplies both. The encoder is the i.MX 93 one, made
+    public as `pinctrl::pad_control`; the System Manager's `MIMX95` `fsl_iomuxc.h` has
+    the same bit layout.
+  - `CONFIG` replaces the whole pad-control word, so settings that touch some bits read
+    it first with `PINCTRL_SETTINGS_GET` (`Client::blocking_pin_setting`); a route with
+    no settings sends no `CONFIG`, as Linux does for `NO_PAD_CTL`.
+  - The splitter (`client::pinctrl::settings_messages`) is a pure function: at most 11
+    pairs a message on the System Manager's 104-byte requests, which is also its own
+    `PINCTRL_MAX_CONFIGS_T`, and never a `DAISY_ID` split from the `DAISY_CFG` after it,
+    because the System Manager forgets the id at the end of the message. A window too
+    small to keep them together is refused before anything is sent. The async
+    `PinctrlProvider::set_config` uses the same encoding.
+  - Errors: a status is `PadError::Denied(status)`, a timeout `TimedOut`, a held lease
+    or a busy channel `ApplierBusy`, and a transport or protocol fault the new
+    `PadError::Failed`. Without a layout the backend still answers `NoApplier`.
+    `ProtocolError::UnexpectedSetting` reports a `SETTINGS_GET` reply of another type.
+  - Evidence: `fake_server.rs` cases for LPUART3 RX on `GPIO_IO15` (read, then
+    `CONFIG`/`DAISY_ID`/`DAISY_CFG`/`MUX` in one message), a route with no settings,
+    refusals, timeouts and busy leases, messages of 104 bytes (one) and 108 (split
+    11 + 1), the daisy pair kept together, and a route through an installed `Claims`
+    slot; `iomuxc` unit tests; i.MX 95/952 snapshots with pins; the i.MX 95 `mcu`
+    firmware checked and linked for `thumbv7em-none-eabihf` from a copy of
+    `Consortium.dma.toml` that assigns LPUART3's pads. The melt-pot manifests assign no
+    M7 pins, so their regenerated modules change only by the layout. Not run on a board
+    (SUP-C3.6).

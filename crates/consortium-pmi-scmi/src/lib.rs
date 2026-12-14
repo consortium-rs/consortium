@@ -53,6 +53,7 @@
 //! | [`transport`] | [`SmtTransport`]: the channel and doorbell as a try transport |
 //! | [`client`]  | [`Client`] and the BASE/CLOCK/PINCTRL/POWER/RESET commands   |
 //! | [`shared`]  | [`SharedClient`]: one client for the claim seam and user code |
+//! | [`iomuxc`]  | i.MX IOMUXC routes as the System Manager's OEM pin types     |
 //!
 //! # Sharing the channel
 //!
@@ -62,8 +63,9 @@
 //! handle — [`ScmiClaims`], a `consortium_hal::claim::ClaimBackend`, and
 //! [`ScmiPlatform`], the providers — that lease it for one exchange at a time.
 //! On i.MX 95/952, generated `init()` builds the agent from the chip database's
-//! `platform.scmi` record, installs [`ScmiClaims`], and hands [`ScmiPlatform`] to
-//! user code as `Peripherals::PLATFORM`.
+//! `platform.scmi` record, installs [`ScmiClaims`] with the chip's IOMUXC
+//! layout, so `assign_pins!` routes pads through the System Manager, and hands
+//! [`ScmiPlatform`] to user code as `Peripherals::PLATFORM`.
 //!
 //! Only the agent role exists so far. The platform (server) role — a Consortium
 //! core acting as the system manager for others — is planned and fits the same
@@ -84,6 +86,7 @@
 pub mod client;
 pub mod error;
 pub mod header;
+pub mod iomuxc;
 pub mod shared;
 pub mod smt;
 pub mod status;

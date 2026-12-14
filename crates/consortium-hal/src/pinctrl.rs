@@ -93,6 +93,24 @@ pub enum Mux {
     },
 }
 
+/// How a chip lays out its i.MX IOMUXC, for a backend that applies
+/// [`Mux::Iomuxc`] routes without writing the registers itself (the i.MX 95/952
+/// System Manager over SCMI).
+///
+/// The chip HAL supplies it; the backend reads nothing else chip-specific.
+#[derive(Clone, Copy, Debug)]
+pub struct IomuxcLayout {
+    /// Offset of the first input-select (daisy) register. The route's input
+    /// offset minus this, over four, is the daisy id.
+    pub daisy_base: u16,
+    /// The pad-control `(mask, value)` the settings write: bits outside `mask`
+    /// keep their current value.
+    pub pad_control: PadControl,
+}
+
+/// Encode settings as the pad-control `(mask, value)` they write.
+pub type PadControl = fn(&[PinConfig]) -> Result<(u32, u32), PadError>;
+
 /// A legal route between a pad and a peripheral signal.
 ///
 /// # Safety
@@ -112,6 +130,9 @@ pub enum PadError {
     ApplierBusy,
     Denied(i32),
     TimedOut,
+    /// The backend could not complete the exchange with whoever applies the
+    /// route (a transport or protocol fault). Not a refusal.
+    Failed,
     /// The GPIO bank clock could not be claimed before accessing the pad.
     BankClock(crate::claim::ClaimError),
 }
