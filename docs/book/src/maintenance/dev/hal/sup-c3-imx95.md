@@ -98,15 +98,15 @@ Checked against `9d5bdd9`:
 
 ## Steps
 
-| Step      | Contents                                                                         | Evidence                                                              | Estimate     |
-| --------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
+| Step      | Contents                                                                                                | Evidence                                                              | Estimate     |
+| --------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
 | SUP-C3.1  | **Done (2026-12-14).** Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
 | SUP-C3.2  | **Done (2026-12-14).** SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
-| SUP-C3.3  | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
-| SUP-C3.4  | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
-| SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report               | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
-| SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
-| **Total** |                                                                                  |                                                                       | **~1.5 wks** |
+| SUP-C3.3  | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check                                   | IR snapshots; fake-server clock script                                | 1–1.5 days   |
+| SUP-C3.4  | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up                        | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
+| SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report                                      | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
+| SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                                               | dated log entry                                                       | 1 day        |
+| **Total** |                                                                                                         |                                                                       | **~1.5 wks** |
 
 SUP-C3.1 comes first. SUP-C3.2 and SUP-C3.3 are independent of each other. SUP-C3.5 depends only on
 the IR and can land in parallel.
@@ -134,8 +134,6 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   completion.
 
 ### SUP-C3.2: pins over SCMI
-
-Done (2026-12-14).
 
 - `ScmiClaims`' `PadApplier` impl (the supertrait of `ClaimBackend`), in
   `consortium-pmi-scmi`. `assign_pins!` uses the installed backend, so generated
