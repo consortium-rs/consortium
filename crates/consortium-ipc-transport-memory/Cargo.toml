@@ -65,7 +65,7 @@ embassy-executor = { default-features = false, features = [
   "platform-std",
 ], version = "0.10.0" }
 embassy-futures = "0.1.2"
-embassy-sync = { features = ["std"], version = "0.8.0" }
+embassy-sync = "0.9.0"
 embassy-time = { features = ["std"], version = "0.5.2" }
 futures = "0.3"
 # The test doorbells project their wait futures; the library never pins by projection.

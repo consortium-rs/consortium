@@ -13,10 +13,8 @@
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicPtr, AtomicU32, Ordering, compiler_fence};
 
-use critical_section::CriticalSection;
+use critical_section::{CriticalSection, Mutex};
 use embassy_hal_internal::{Peri, PeripheralType};
-use embassy_sync::blocking_mutex::Mutex;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_time_driver::{Driver, TICK_HZ};
 use embassy_time_queue_utils::Queue;
 use pac::peripherals::lpit::LPIT;
@@ -115,7 +113,7 @@ struct AlarmState {
 }
 
 // SAFETY: the `Cell` is only accessed through the driver's
-// `Mutex<CriticalSectionRawMutex, _>`, which serializes access across threads
+// `critical_section::Mutex`, which serializes access across threads
 // and interrupts, so moving an `AlarmState` between contexts is sound.
 unsafe impl Send for AlarmState {}
 
@@ -134,8 +132,8 @@ pub struct LpitTimeDriver {
     // has no 64-bit atomics, and the reduced parts fit 32 bits; `init` checks).
     scale_tick: AtomicU32,
     scale_count: AtomicU32,
-    alarm: Mutex<CriticalSectionRawMutex, AlarmState>,
-    queue: Mutex<CriticalSectionRawMutex, RefCell<Queue>>,
+    alarm: Mutex<AlarmState>,
+    queue: Mutex<RefCell<Queue>>,
 }
 
 embassy_time_driver::time_driver_impl!(static DRIVER: LpitTimeDriver = LpitTimeDriver {
@@ -143,7 +141,7 @@ embassy_time_driver::time_driver_impl!(static DRIVER: LpitTimeDriver = LpitTimeD
     period: AtomicU32::new(0),
     scale_tick: AtomicU32::new(1),
     scale_count: AtomicU32::new(1),
-    alarm: Mutex::const_new(CriticalSectionRawMutex::new(), AlarmState::new()),
+    alarm: Mutex::new(AlarmState::new()),
     queue: Mutex::new(RefCell::new(Queue::new())),
 });
 

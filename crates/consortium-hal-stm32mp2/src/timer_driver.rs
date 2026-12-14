@@ -22,10 +22,8 @@
 use core::cell::{Cell, RefCell};
 use core::sync::atomic::{AtomicPtr, AtomicU8, AtomicU32, Ordering, compiler_fence};
 
-use critical_section::CriticalSection;
+use critical_section::{CriticalSection, Mutex};
 use embassy_hal_internal::{Peri, PeripheralType};
-use embassy_sync::blocking_mutex::Mutex;
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_time_driver::{Driver, TICK_HZ};
 use embassy_time_queue_utils::Queue;
 use pac::peripherals::timer::{TIM_GP, TIM_SR};
@@ -50,7 +48,7 @@ struct AlarmState {
 }
 
 // SAFETY: the `Cell` is only accessed through the driver's
-// `Mutex<CriticalSectionRawMutex, _>`, which serializes access across threads
+// `critical_section::Mutex`, which serializes access across threads
 // and interrupts, so moving an `AlarmState` between contexts is sound.
 unsafe impl Send for AlarmState {}
 
@@ -67,8 +65,8 @@ pub struct GpTimerTimeDriver {
     /// Counter width in bits (16 or 32) of the installed timer.
     bits: AtomicU8,
     period: AtomicU32,
-    alarm: Mutex<CriticalSectionRawMutex, AlarmState>,
-    queue: Mutex<CriticalSectionRawMutex, RefCell<Queue>>,
+    alarm: Mutex<AlarmState>,
+    queue: Mutex<RefCell<Queue>>,
 }
 
 /// Install one Embassy time driver in the firmware crate.
@@ -130,7 +128,7 @@ impl GpTimerTimeDriver {
             base: AtomicPtr::new(core::ptr::null_mut()),
             bits: AtomicU8::new(32),
             period: AtomicU32::new(0),
-            alarm: Mutex::const_new(CriticalSectionRawMutex::new(), AlarmState::new()),
+            alarm: Mutex::new(AlarmState::new()),
             queue: Mutex::new(RefCell::new(Queue::new())),
         }
     }
