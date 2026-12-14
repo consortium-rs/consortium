@@ -49,7 +49,7 @@ thiserror      = { default-features = false, version = "2.0" }
 [dev-dependencies]
 consortium-codec = { features = ["alloc", "postcard"], path = "../consortium-codec" }
 futures          = "0.3"
-serde            = { default-features = false, features = ["derive"], version = "1.0.229" }
+serde            = { default-features = false, features = ["derive"], version = "1.0.230" }
 
 [lints]
 workspace = true

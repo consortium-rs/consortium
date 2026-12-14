@@ -42,7 +42,7 @@ critical-section         = { version = "1.2.0" }
 embassy-embedded-hal     = { default-features = false, version = "0.6.0" }
 embassy-hal-internal     = { version = "0.5.0" }
 embassy-sync             = { version = "0.8.0" }
-embassy-time-driver      = { optional = true, version = "0.2.2" }
+embassy-time-driver      = { optional = true, version = "0.2.3" }
 embassy-time-queue-utils = { optional = true, version = "0.3.2" }
 embedded-can             = { version = "0.4.1" }
 embedded-hal             = { version = "1.0.0" }
