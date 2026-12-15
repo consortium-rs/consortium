@@ -23,6 +23,15 @@
 # that reports `HIL S2` also grades the M7 agent's clock, pin and peripheral
 # rights against the board's System Manager configuration.
 #
+# A firmware that reports `HIL P1` (`dist-platform/`, from each board's
+# `Consortium.platform.toml`, SUP-C1.8/C2.9/C3.6) is a stage-C board run: its
+# `HIL P<n>` stages are graded, and so is the application's `HIL R1` line, the
+# firmware's one-second send period on Linux's clock, which must be within 2%.
+# An i.MX 95 firmware that also reports `HIL P5` (`dist-refusal/`, from
+# `Consortium.refusal.toml`) grades that refusal. On i.MX 93, `RESTART=1` then
+# stops and restarts the firmware once without a reset (`HIL P7`).
+# docs/book/src/maintenance/dev/hil/platform-runs.md is the runbook.
+#
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
 # mx95evkrpmsg.cfg on the EVK): the stock one gives Linux no right
@@ -42,8 +51,15 @@ SCMI=0
 grep -q "HIL S1 " "$DIST/firmware/"*.elf 2>/dev/null && SCMI=1
 RIGHTS=0
 grep -q "HIL S2 " "$DIST/firmware/"*.elf 2>/dev/null && RIGHTS=1
+PLATFORM=0
+grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
+REFUSAL=0
+grep -q "HIL P5 LPI2C1" "$DIST/firmware/"*.elf 2>/dev/null && REFUSAL=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
-if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"; else DURATION="${DURATION:-15}"; fi
+# R1 needs ten send periods after the handshake.
+if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"
+elif [ "$PLATFORM" = 1 ]; then DURATION="${DURATION:-25}"
+else DURATION="${DURATION:-15}"; fi
 # `[profile] deploy_root` in every melt-pot manifest; the HMI paths are baked
 # into the application beneath it.
 DEPLOY_ROOT="${DEPLOY_ROOT:-/opt/consortium}"
@@ -174,6 +190,34 @@ if [ "$RIGHTS" = 1 ]; then
   STAGES="$STAGES
 S2 yes SCMI rights match mx95frdmrpmsg (clocks, pins, peripherals)"
 fi
+if [ "$PLATFORM" = 1 ]; then
+  case "$BOARD" in
+    stm32mp25) STAGES="$STAGES
+P1 yes ownership: RIF CID check, secure vector probe, a CID1 timer refused
+P2 yes clocks: runtime check, snapshot and live rates, TIM2 measured
+P3 yes time base: a 200 ms Embassy timer in core cycles
+P4 yes pins: UART5 on PG9/PG10, mux read back, 64 bytes sent
+P5 yes GPIO: named output and input" ;;
+    imx93) STAGES="$STAGES
+P1 yes handover: non-secure CPUID, stage complete, CMSE table version
+P2 yes ownership: claimed blocks read back, LPI2C1 refused and faulting
+P3 yes CMSE: registers scrubbed, claim release gates the block
+P4 yes clocks: runtime check, LPIT1 at 400/3 MHz
+P5 yes pins: LPUART pads claimed, loopback round trip
+P6 yes GPIO: named output and input through the claimed port" ;;
+    imx95) STAGES="$STAGES
+P1 yes SCMI agent handed over, async rate matches the snapshot
+P2 yes clocks: LPUART3 expect, LPIT1 at 400/3 MHz, CAN1
+P3 yes pins over SCMI: LPUART3 loopback on GPIO_IO14/15
+P4 yes async LPUART3 from generated Irqs, SetConfig round trip" ;;
+  esac
+  if [ "$REFUSAL" = 1 ]; then
+    STAGES="$STAGES
+P5 yes LPI2C1 (not granted) refused as NotGranted(Denied)"
+  fi
+  STAGES="$STAGES
+R1 yes firmware's 1 s send period on Linux's clock, within 2%"
+fi
 if [ "$TEE" = 1 ]; then
   STAGES="$STAGES
 T1 yes /dev/tee0 present, tee-supplicant running
@@ -182,6 +226,50 @@ T3 yes TEEC session opened
 T4 yes known-answer verdicts
 T5 yes TA judged 10 live readings"
 fi
+# P7 (i.MX 93, RESTART=1): stop and start the firmware once more without a
+# reset, then run the application again. The secure stage must hand over a
+# second time (revoke-first, or its secure read of TCM is refused) and every
+# claim must succeed again, so P1-P6 must all pass again. IPC is not graded on
+# the restart.
+if [ "$PLATFORM" = 1 ] && [ "$BOARD" = imx93 ] && [ "${RESTART:-0}" = 1 ]; then
+  STAGES="$STAGES
+P7 yes restart without a reset: P1-P6 pass again"
+  LOG2="${LOG%.log}-restart.log"
+  echo
+  echo "== Restart the firmware without a reset (log: $LOG2)"
+  echo stop > "$RPROC/state"
+  sleep 1
+  mark="$(dmesg | wc -l)"
+  echo start > "$RPROC/state"
+  sleep 1
+  dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
+  if [ "$(cat "$RPROC/state")" = running ]; then
+    RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" > "$LOG2" 2>&1
+    again=0
+    for n in 1 2 3 4 5 6; do
+      grep -q "HIL P$n PASS" "$LOG2" && again=$((again + 1))
+    done
+    if [ "$again" = 6 ]; then
+      echo "HIL P7 PASS P1-P6 passed again after a restart without a reset" >> "$LOG"
+    else
+      echo "HIL P7 FAIL only $again of P1-P6 passed after the restart (see $LOG2)" >> "$LOG"
+      grep -E "HIL P[1-6] |HIL trace" "$LOG2" | head -n 20
+    fi
+  else
+    echo "HIL P7 FAIL remoteproc state is '$(cat "$RPROC/state")' after the restart" >> "$LOG"
+  fi
+fi
+
+# R1 carries a measurement, not a verdict: grade it here.
+if [ "$PLATFORM" = 1 ]; then
+  mean="$(sed -n 's/.*HIL R1 interval mean_us=\([0-9]*\).*/\1/p' "$LOG" | head -n 1)"
+  if [ -n "$mean" ] && [ "$mean" -ge 980000 ] && [ "$mean" -le 1020000 ]; then
+    echo "HIL R1 PASS mean period ${mean} us" >> "$LOG"
+  elif [ -n "$mean" ]; then
+    echo "HIL R1 FAIL mean period ${mean} us, not 1 s +- 2%" >> "$LOG"
+  fi
+fi
+
 while read -r id need what; do
   line="$(grep -E "HIL $id (PASS|FAIL)" "$LOG" | head -n 1)"
   case "$line" in

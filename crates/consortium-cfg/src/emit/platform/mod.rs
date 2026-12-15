@@ -12,9 +12,12 @@
 //!
 //! i.MX 93's grants are code: a secure stage inside the generated controller
 //! module. STM32MP2's belong to boot firmware Consortium does not build, so they
-//! are files the user merges into the board's OP-TEE device tree.
+//! are files the user merges into the board's OP-TEE device tree, and i.MX
+//! 95/952's belong to the System Manager's configuration, so they are lines the
+//! user merges into its `.cfg`.
 
 pub(crate) mod imx93;
+pub(crate) mod imx95;
 pub(crate) mod stm32mp2;
 
 use crate::{CfgError, Frozen};
@@ -23,6 +26,10 @@ use crate::{CfgError, Frozen};
 /// family needs none or no controller core owns anything.
 pub fn files(frozen: &Frozen) -> Result<Vec<(String, String)>, CfgError> {
     // `freeze` already reported every way the plan can fail.
-    let plan = stm32mp2::plan(frozen.ir(), &mut |error, _, _| Err(error))?;
+    let ir = frozen.ir();
+    if let Some(plan) = stm32mp2::plan(ir, &mut |error, _, _| Err(error))? {
+        return Ok(plan.files());
+    }
+    let plan = imx95::plan(ir, &mut |error, _, _| Err(error))?;
     Ok(plan.map_or_else(Vec::new, |plan| plan.files()))
 }

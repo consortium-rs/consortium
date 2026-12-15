@@ -1,0 +1,5 @@
+error[CFG0708]: no i.MX 95/952 System Manager line can give peripheral USBC to LM "M7": the System Manager names no resource at its address
+   ┌─ cfg0708/Consortium.toml:11:9
+   │
+11 │ owner = "cm7"
+   │         ^^^^^

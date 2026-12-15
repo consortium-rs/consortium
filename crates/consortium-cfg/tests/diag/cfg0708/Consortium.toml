@@ -1,0 +1,11 @@
+[profile]
+chip        = "mimx9596xvt"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm7   = "./firmware"
+
+[peripheral.usbc]
+owner = "cm7"

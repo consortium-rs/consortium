@@ -831,7 +831,7 @@ pac-unpatch:
     done
 
 # Every file the PAC pipeline owns; `pac-regen` rewrites exactly these.
-pac_outputs := "crates/consortium-data/database/chip crates/consortium-data/database/peri crates/consortium-data/database/signal crates/consortium-pac-stm32mp2/src/interrupts crates/consortium-pac-stm32mp2/src/peripherals crates/consortium-pac-imx9/src/interrupts crates/consortium-pac-imx9/src/peripherals crates/consortium-hal-stm32mp2/src/peripherals crates/consortium-hal-imx9/src/peripherals"
+pac_outputs := "crates/consortium-data/database/chip crates/consortium-data/database/peri crates/consortium-data/database/signal crates/consortium-data/database/platform crates/consortium-pac-stm32mp2/src/interrupts crates/consortium-pac-stm32mp2/src/peripherals crates/consortium-pac-imx9/src/interrupts crates/consortium-pac-imx9/src/peripherals crates/consortium-hal-stm32mp2/src/peripherals crates/consortium-hal-imx9/src/peripherals"
 
 # Stages, in order: vendor-header patches (scripts/pac/patches/<submodule>/),
 # header staging, IR parsing, IR corrections (scripts/pac/patches/ir/),
@@ -851,7 +851,7 @@ pac-regen:
     # The IR is rewritten from scratch so a peripheral dropped upstream does not
     # linger as a stale file.
     rm -rf crates/consortium-data/database/peri crates/consortium-data/database/chip \
-        crates/consortium-data/database/signal
+        crates/consortium-data/database/signal crates/consortium-data/database/platform
     py="uv run --with pyyaml python"
     $py scripts/pac/parse_stm32.py > /dev/null
     $py scripts/pac/parse_nxp.py --all > /dev/null
@@ -864,6 +864,8 @@ pac-regen:
     $py scripts/pac/parse_signals_nxp.py --all > /dev/null
     $py scripts/pac/gen_interrupts.py
     $py scripts/pac/gen_peripherals.py
+    # i.MX 95/952 System Manager resource names, joined to the corrected dumps.
+    $py scripts/pac/parse_sm_nxp.py > /dev/null
     $py scripts/pac/gen_blocks.py > /dev/null
     rustfmt --edition 2024 crates/consortium-pac-*/src/interrupts/*.rs \
         crates/consortium-hal-*/src/peripherals/*.rs

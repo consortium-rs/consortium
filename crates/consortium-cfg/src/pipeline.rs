@@ -168,6 +168,9 @@ impl Legalized {
         collect(dcx, |report| {
             crate::emit::platform::stm32mp2::plan(&ir, report)
         })?;
+        collect(dcx, |report| {
+            crate::emit::platform::imx95::plan(&ir, report)
+        })?;
         let previous_errors = dcx.error_count();
         for (error, path) in notices {
             let mut diagnostic = Diagnostic::from_cfg_error(&error).at(path);

@@ -7,10 +7,21 @@ fn main() {
     // `csti build` generates from it hands out `TIM3`; only that build runs the
     // SUP-A1 DMA check (`src/dma_check.rs`). Every other manifest leaves it out.
     println!("cargo:rustc-check-cfg=cfg(dma_check)");
+    // `Consortium.platform.toml` declares `[peripheral.uart5]`; only that build
+    // runs the SUP-C1.8 board run (`src/platform_check.rs`). Both builds give
+    // the CM33 I2C1, so both run the SUP-A4 I2C check (`i2c_check`).
+    println!("cargo:rustc-check-cfg=cfg(platform_check)");
+    println!("cargo:rustc-check-cfg=cfg(i2c_check)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
     if generated.contains("pub TIM3:") {
         println!("cargo:rustc-cfg=dma_check");
+    }
+    if generated.contains("pub UART5:") {
+        println!("cargo:rustc-cfg=platform_check");
+    }
+    if generated.contains("pub I2C1:") {
+        println!("cargo:rustc-cfg=i2c_check");
     }
 
     println!("cargo:rustc-link-arg-bins=--nmagic");

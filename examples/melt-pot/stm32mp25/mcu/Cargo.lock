@@ -925,6 +925,7 @@ dependencies = [
  "embassy-executor",
  "embassy-time",
  "embedded-hal-async",
+ "embedded-io",
  "melt-pot-shared",
 ]
 

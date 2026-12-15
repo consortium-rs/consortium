@@ -104,7 +104,7 @@ Checked against `9d5bdd9`:
 | SUP-C3.2  | **Done (2026-12-14).** SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
 | SUP-C3.3  | **Done (2026-12-15).** Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
 | SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
-| SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report                                      | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
+| SUP-C3.5  | **Done (2026-12-15).** `emit::platform::imx95`: the `.cfg` snippet and report                           | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                                               | dated log entry                                                       | 1 day        |
 | **Total** |                                                                                                         |                                                                       | **~1.5 wks** |
 
@@ -187,6 +187,8 @@ Done (2026-12-15).
   the other families.
 
 ### SUP-C3.5: the System Manager snippet (SUP-C3.5)
+
+Done (2026-12-15).
 
 - `SmConfig` in `emit/format/`: logical machines with their `OWNER`/`ACCESS` resources,
   `PIN_<pad>` entries, clock and peripheral-LPI entries, and memory windows. Its printer

@@ -17,9 +17,9 @@
 //! SUP-A4 hardware check (STM32MP257F-DK), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
-//! Built only from `../Consortium.dma.toml`, which gives the CM33
-//! `[peripheral.i2c1]`; Linux's DK device tree uses only I2C2 and I2C8. Its
-//! pads are not muxed and no device is wired, so each probe write to
+//! Built from `../Consortium.dma.toml` and `../Consortium.platform.toml`, which
+//! give the CM33 `[peripheral.i2c1]`; Linux's DK device tree uses only I2C2 and
+//! I2C8. No device answers the probe address, so each probe write to
 //! [`PROBE_ADDRESS`] is expected to end in an error (a NACK, most likely)
 //! that the driver can only observe through its interrupt. The check passes
 //! if:
@@ -33,17 +33,15 @@
 //!    line.
 //!
 //! A timeout logs `ISR`, which separates a stalled bus (`BUSY`) from a missing
-//! interrupt. The check enables I2C1's RCC kernel clock first, as the DMA
-//! check does for TIM3. The manifest's 64 MHz kernel clock is an unverified
-//! guess at flexgen channel 12 and only sets the bus rate, which a NACK probe
-//! does not depend on. A BusFault between `probe` and its `ok` line, or no
-//! progress at all, means RIF does not give the CM33 I2C1: the board
-//! configuration, not the bindings, and the check moves to SUP-C.
+//! interrupt. `I2c::new` checks I2C1's RIF grant and opens its RCC gate
+//! through the claim seam (SUP-C1.3a), so the check writes no RCC register;
+//! the kernel rate is the one the HAL reads from flexgen. The platform build
+//! (`../Consortium.platform.toml`, SUP-C1.8) re-runs it with the pads muxed on
+//! PG13/PI1; a NACK is still the expected result there.
 
 use consortium_hal_stm32mp2::Assigned;
 use consortium_hal_stm32mp2::i2c::{self, I2c};
 use consortium_hal_stm32mp2::interrupt::typelevel::{I2C1 as Line, Interrupt};
-use consortium_hal_stm32mp2::pac::peripherals::rcc::RCC;
 use consortium_hal_stm32mp2::peripherals::I2C1;
 use embassy_embedded_hal::SetConfig;
 use embassy_time::{Duration, Instant, with_timeout};
@@ -55,22 +53,12 @@ const PROBE_ADDRESS: u8 = 0x3F;
 const DEADLINE: Duration = Duration::from_millis(50);
 /// I2C1's `ISR`, read raw when a probe times out.
 const ISR: usize = 0x4012_0018;
-/// The non-secure RCC block, as the DMA check and `timer_driver` use it.
-const RCC_BASE_NS: usize = 0x4420_0000;
 
 /// Run after the DMA check, before the IPC bring-up.
 pub async fn run(mut peri: Assigned<'static, I2C1>) {
-    // SAFETY: the non-secure RCC block; only I2C1's own configuration
-    // register is written.
-    let rcc = unsafe { RCC::from_ptr(RCC_BASE_NS as *mut ()) };
-    rcc.I2C1CFGR().modify(|w| {
-        w.set_I2C1RST(false);
-        w.set_I2C1EN(true);
-        w.set_I2C1LPEN(true);
-    });
     defmt::info!(
-        "HWCHK-I2C probe I2C1 RCC_I2C1CFGR={=u32:#x}",
-        rcc.I2C1CFGR().read().0
+        "HWCHK-I2C probe I2C1 kernel_hz={=u32}",
+        <I2C1 as consortium_hal_stm32mp2::rcc::Clocked>::frequency()
     );
     let before = Line::is_enabled();
 

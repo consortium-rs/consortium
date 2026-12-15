@@ -70,6 +70,11 @@ static REQUESTED: AtomicBool = AtomicBool::new(false);
 static CONNECTED: AtomicBool = AtomicBool::new(false);
 static CONSUMED_SEEN: AtomicBool = AtomicBool::new(false);
 static RECEIVED: AtomicU32 = AtomicU32::new(0);
+/// First message's arrival and sequence number, for R1.
+static FIRST_RX: std::sync::OnceLock<(Instant, u32)> = std::sync::OnceLock::new();
+/// R1 is reported once the sequence has advanced this far past the first
+/// message: ten of the firmware's one-second periods.
+const R1_SPAN: u32 = 10;
 static LAST_SEQ: AtomicU32 = AtomicU32::new(0);
 static GAPS: AtomicU32 = AtomicU32::new(0);
 static IRQ_AT_CONNECT: AtomicU32 = AtomicU32::new(0);
@@ -394,6 +399,7 @@ pub fn connect_failed(e: &dyn Debug) {
 pub fn received(seq: u32, temperature_mdc: i32) {
     let n = RECEIVED.fetch_add(1, Ordering::AcqRel);
     let last = LAST_SEQ.swap(seq, Ordering::AcqRel);
+    interval(seq);
     if n == 0 {
         info!(
             "HIL A12 PASS message read: seq={} temp_mdc={}",
@@ -402,6 +408,26 @@ pub fn received(seq: u32, temperature_mdc: i32) {
     } else if seq != last.wrapping_add(1) {
         GAPS.fetch_add(1, Ordering::AcqRel);
         warn!("HIL A13 sequence gap: {} -> {}", last, seq);
+    }
+}
+
+/// R1: the CM33's send period measured on Linux's monotonic clock, over
+/// the sequence numbers (so a skipped sample does not skew it). The CM33
+/// sleeps one second on its own time driver between sends, so the mean is
+/// that driver's second in Linux's. `run.sh` grades it in a platform build;
+/// this line carries no verdict, because the bring-up builds do not claim a
+/// calibrated time base.
+fn interval(seq: u32) {
+    let (first, first_seq) = *FIRST_RX.get_or_init(|| (Instant::now(), seq));
+    if seq.wrapping_sub(first_seq) == R1_SPAN {
+        let mean = first.elapsed() / R1_SPAN;
+        info!(
+            "HIL R1 interval mean_us={} over {} periods (seq {}..{})",
+            mean.as_micros(),
+            R1_SPAN,
+            first_seq,
+            seq
+        );
     }
 }
 

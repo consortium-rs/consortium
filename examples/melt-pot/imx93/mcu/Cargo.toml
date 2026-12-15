@@ -75,6 +75,7 @@ embassy-executor = { default-features = false, features = [
   "platform-cortex-m",
 ], version = "0.10.0" }
 embedded-hal-async = "1.0.0"
+embedded-io = "0.7"
 embassy-time = { default-features = false, features = ["tick-hz-24_000_000"], version = "0.5.2" }
 
 [profile.dev]
