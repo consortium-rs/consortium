@@ -105,7 +105,7 @@
 //! | `dbg`     | Debug-ring decoding and `dbg_console`.                          |
 //! | `macros`  | The `#[main]` entry macro.                                         |
 //! | `tee`     | Re-export `consortium-tee`.                                       |
-//! | `hmi`, `ort`, `ffi` | Re-export the HMI bridge, ONNX Runtime, and C ABI crates. |
+//! | `hmi`     | Re-export the HMI bridge.                                         |
 //! | chip features | `mimx93`/`mimx95`, `stm32mp21x`/`23x`/`25x` — forwarded to the shared-memory transport so it can report doorbell window addresses. |
 //!
 //! `stm32mp2xx` is a compatibility alias for `stm32mp25x`; new code should name a
