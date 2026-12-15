@@ -1,6 +1,6 @@
 {
   "family": "mimx952",
-  "source": "nxp-imx/imx-sm android-17.0.0_1.0.0, devices/MIMX952",
+  "source": "nxp-imx/imx-sm eec232878ab7, devices/MIMX952",
   "resources": [
     "A55C0",
     "A55C1",

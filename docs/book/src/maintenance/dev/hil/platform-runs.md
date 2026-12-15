@@ -93,16 +93,16 @@ output and GPIO_IO06 as a pulled-up input (no pinctrl group uses either pad; bot
 the expansion header). The secure stage's generated grant table gives each to the
 CM33.
 
-| Stage | Passes when                                                                                                                                                                                    |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1    | `CPUID` reads non-zero and its `SCB_NS` alias zero (the core is non-secure), and `__pmi_cmse_version()` answers ABI 1; the table hash is logged                                                |
-| P2    | LPUART2 and LPI2C2 read back `VERID` under a claim; LPI2C1 bus-faults; `I2c::new_blocking_raw` on LPI2C1 is `NotGranted`; a write to LPUART2's CCM root is ignored; an IOMUXC write is refused |
-| P3    | `r1`–`r3` and `r12` are zero after a CMSE entry returns; with no claim held LPUART2's `VERID` bus-faults, and reads again under a new claim; `set_rate` is `Unsupported`                       |
-| P4    | LPIT1 reads 400/3 MHz, and LPUART2's snapshot rate equals what the CMSE provider reads live                                                                                                    |
-| P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                           |
-| P6    | GPIO_IO05 driven high and low follows in `PDOR`; GPIO_IO06 reads high with nothing attached                                                                                                    |
-| P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                        |
-| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                 |
+| Stage | Passes when                                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1    | `CPUID` reads non-zero and its `SCB_NS` alias zero (the core is non-secure), and `__pmi_cmse_version()` answers ABI 1; the table hash is logged                                                        |
+| P2    | LPUART2 and LPI2C2 read back `VERID` under a claim; LPI2C1 bus-faults; `I2c::new_blocking_raw` on LPI2C1 is `NotGranted`; a change to LPUART2's CCM root divider does not take; an IOMUXC write faults |
+| P3    | `r1`–`r3` and `r12` are zero after a CMSE entry returns; with no claim held LPUART2's `VERID` bus-faults, and reads again under a new claim; `set_rate` is `Unsupported`                               |
+| P4    | LPIT1 reads 400/3 MHz, and LPUART2's snapshot rate equals what the CMSE provider reads live                                                                                                            |
+| P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                                   |
+| P6    | GPIO_IO05 driven high and low follows in `PDOR`; GPIO_IO06 reads high with nothing attached                                                                                                            |
+| P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                                |
+| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                         |
 
 Run P7 as `RESTART=1 sh run.sh imx93 dist-platform`. After the first run `run.sh` stops
 and restarts the firmware, runs the application again into
@@ -117,8 +117,11 @@ What to look for:
   `HIL S2` does. That needs the secure stage's `AIRCR.BFHFNMINS`, set at handover. A
   `hardfault:` line in place of a P2 or P3 result means a fault reached the core anyway:
   its `bfar` names the block.
-- **P2's CCM write** writes back the value it read, so it changes nothing even if TRDC
-  accepts it; P2 then fails, which means the grant is read-write.
+- **P2's CCM write** flips the low bit of LPUART2's own root divider and reads it back.
+  If the value changed, the grant is read-write: the check puts the old value back, logs
+  `TOOK (restored)`, and fails. A bus fault or an unchanged value both pass. The IOMUXC
+  write writes back the value it read, so it changes nothing even when accepted; it
+  passes only if it faults.
 - **P5's mux readback** is weak evidence on its own (mode 0 is also the reset value);
   the loopback is the stage's real check.
 - Not automated, from the plan: decision 3's measurement (start the CM33 from U-Boot

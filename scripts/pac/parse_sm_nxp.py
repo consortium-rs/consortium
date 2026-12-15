@@ -254,12 +254,14 @@ def build(family: str, device: str) -> dict:
     if not pins:
         sys.exit(f"no DEV_SM_PIN_* in {device}'s dev_sm_pin.h")
 
+    # The commit, not `git describe --tags`: CI checks submodules out with
+    # `--depth 1`, which fetches no tags, and the table must not depend on that.
     describe = subprocess.run(
-        ["git", "-C", str(SM), "describe", "--tags", "--always"],
+        ["git", "-C", str(SM), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
         check=True,
-    ).stdout.strip()
+    ).stdout.strip()[:12]
     return {
         "family": family,
         "source": f"nxp-imx/imx-sm {describe}, devices/{device}",

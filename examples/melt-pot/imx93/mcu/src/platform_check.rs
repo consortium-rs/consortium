@@ -27,8 +27,9 @@
 //!   when it stops short, so reaching this line is the "stage complete".
 //! - `HIL P2` ownership: LPUART2 and LPI2C2 read back `VERID` under a claim;
 //!   LPI2C1 (Linux's, not in the table) bus-faults on a read; a `*_raw`
-//!   constructor on LPI2C1 is refused as `NotGranted`, not a fault; a write to
-//!   LPUART2's CCM root is ignored and a write to an IOMUXC mux faults.
+//!   constructor on LPI2C1 is refused as `NotGranted`, not a fault; a change
+//!   to LPUART2's CCM root divider does not take, and a write to an IOMUXC mux
+//!   faults.
 //! - `HIL P3` CMSE: an entry point returns with `r1`–`r3` and `r12` cleared;
 //!   dropping the last LPUART2 claim makes `VERID` fault, and a new claim reads
 //!   it again; `set_rate` is `Unsupported`.
@@ -67,6 +68,8 @@ const LPI2C1_VERID: usize = 0x4434_0000;
 const LPI2C2_VERID: usize = 0x4435_0000;
 /// CCM root 26 (LPUART2) control: `CCM + 26 * 0x80`.
 const CCM_LPUART2_ROOT: usize = 0x4445_0000 + 26 * 0x80;
+/// The low bit of the root's `DIV` field (bits 7:0).
+const CCM_DIV_LSB: u32 = 1;
 /// IOMUXC1 mux registers for UART2_RXD and UART2_TXD (mode 0 is LPUART2).
 const IOMUXC_UART2_RXD: usize = 0x443c_0188;
 const IOMUXC_UART2_TXD: usize = 0x443c_018c;
@@ -154,8 +157,9 @@ fn probe_read(addr: usize) -> Result<u32, (u32, u32)> {
 
 /// Write `value` to a word that may bus-fault.
 fn probe_write(addr: usize, value: u32) -> Result<(), (u32, u32)> {
-    // SAFETY: callers write back the value just read, so an accepted write
-    // changes nothing.
+    // SAFETY: callers write either the value just read, which changes
+    // nothing, or a reversible change to a register this endpoint owns, which
+    // they restore if it took.
     ignoring_bus_faults(|| unsafe { (addr as *mut u32).write_volatile(value) })
 }
 
@@ -239,18 +243,39 @@ fn p2_ownership(lpuart2: &mut Assigned<'static, LPUART2>, lpi2c2: &mut Assigned<
     }
     drop(raw);
 
-    // CCM is granted read-only: a write is ignored, not faulted. IOMUXC is
-    // the secure side's: a write faults. Both write back what is there.
+    // CCM is granted read-only: a write must not take. Flip the low bit of
+    // LPUART2's own root divider (no LPUART2 driver is live here, and Linux
+    // leaves the instance disabled), read it back, and put it back if it took.
+    // Writing back the value just read could not tell the two apart.
     let root = read(CCM_LPUART2_ROOT);
-    let ccm = probe_write(CCM_LPUART2_ROOT, root);
-    let ccm_ok = ccm.is_ok() && read(CCM_LPUART2_ROOT) == root;
+    let ccm = probe_write(CCM_LPUART2_ROOT, root ^ CCM_DIV_LSB);
+    let after = read(CCM_LPUART2_ROOT);
+    if after != root {
+        let _ = probe_write(CCM_LPUART2_ROOT, root);
+    }
+    let ccm_ok = after == root;
+    match ccm {
+        Ok(()) => defmt::info!(
+            "HIL P2 CCM root {=u32:#x} after a write of {=u32:#x}: {=str}",
+            after,
+            root ^ CCM_DIV_LSB,
+            if ccm_ok { "ignored" } else { "TOOK (restored)" }
+        ),
+        Err((cfsr, bfar)) => defmt::info!(
+            "HIL P2 CCM root write bus-faulted CFSR={=u32:#x} BFAR={=u32:#x}",
+            cfsr,
+            bfar
+        ),
+    }
+    // IOMUXC is the secure side's: a write must fault. It writes back what
+    // is there, so an accepted write changes nothing, and is graded as one.
     let iomuxc = probe_read(IOMUXC_UART2_TXD)
         .map_err(|_| ())
         .map(|mux| probe_write(IOMUXC_UART2_TXD, mux));
     // A read refusal also proves no write gets through.
     let iomuxc_ok = !matches!(iomuxc, Ok(Ok(())));
     defmt::info!(
-        "HIL P2 CCM root write ignored={=bool} IOMUXC write refused={=bool}",
+        "HIL P2 CCM root write did not take={=bool} IOMUXC write refused={=bool}",
         ccm_ok,
         iomuxc_ok
     );
