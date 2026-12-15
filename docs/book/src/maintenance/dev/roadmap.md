@@ -232,6 +232,7 @@ snippet. _Plan:_ [Stage C, i.MX 95/952](hal/sup-c3-imx95.md).
 | `SUP-C3.5` | The System Manager snippet and report    | Done (2026-12-15)                   |
 | `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Open                                |
 | `SUP-C3.7` | i.MX 952 board run                       | Blocked (no FRDM-i.MX952 published) |
+| `SUP-C3.8` | IRQSTEER grant for steered M7 lines      | Open (before `SUP-C3.7`)            |
 
 ### SUP-R Re-runs without a cold reset
 
