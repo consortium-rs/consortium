@@ -400,7 +400,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         let __rates = __scmi
             .claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT);
         let mut __clocks = ::consortium_hal_imx9::clock::Clocks::new();
-        for (name, id) in [("busaon", 43u32), ("lpi2c1", 47u32)] {
+        for (name, id) in [("busaon", 43u32), ("lpi2c1", 47u32), ("lpspi2", 50u32)] {
             let hz = __rates
                 .clock_rate(::consortium_hal_imx9::hal::pmi::ClockId(id))
                 .unwrap_or_else(|error| {
@@ -412,7 +412,10 @@ fn init(config: Config) -> (Peripherals, Channels) {
             __clocks.set(id, hz);
         }
         if !matches!(config.clock_check, ClockCheck::Off) {
-            for (name, id, min, max) in [("lpi2c1", 47u32, 24000000u64, 24000000u64)] {
+            for (name, id, min, max) in [
+                ("lpi2c1", 47u32, 24000000u64, 24000000u64),
+                ("lpspi2", 50u32, 24000000u64, 24000000u64),
+            ] {
                 let measured = __clocks.get(id).unwrap_or(0);
                 if measured == 0 || measured < min || measured > max {
                     ::consortium_runtime_mcu::log::error!(

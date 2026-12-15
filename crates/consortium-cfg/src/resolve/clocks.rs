@@ -171,7 +171,7 @@ pub(crate) fn resolve(
             )?;
             continue;
         }
-        let node = intern(ir, &name, None);
+        let node = intern(ir, &name, catalog.scmi.get(&name).cloned());
         if info(ir, node).parent.is_none()
             && let Some(parent) = catalog.gate_parents.get(&name)
         {
@@ -246,6 +246,9 @@ struct Catalog<'a> {
     names: BTreeMap<String, String>,
     roots: BTreeMap<String, ClockRoot>,
     gate_parents: BTreeMap<String, String>,
+    /// i.MX 95/952 System Manager gates by node name, so a declared node keeps
+    /// its clock id even when no peripheral claims it (SUP-C3.3).
+    scmi: BTreeMap<String, ClockGate>,
 }
 
 impl<'a> Catalog<'a> {
@@ -255,6 +258,7 @@ impl<'a> Catalog<'a> {
             names: BTreeMap::new(),
             roots: BTreeMap::new(),
             gate_parents: BTreeMap::new(),
+            scmi: BTreeMap::new(),
         };
         for core in target
             .database
@@ -276,6 +280,10 @@ impl<'a> Catalog<'a> {
                         catalog
                             .names
                             .insert(normalize(&format!("scmi_{id}")), name.clone());
+                        catalog
+                            .scmi
+                            .entry(name.clone())
+                            .or_insert_with(|| gate.clone());
                     }
                     catalog
                         .names

@@ -802,6 +802,19 @@ expect = 24_000_000
         "{error}"
     );
     compile(&format!("{source}check = false"));
+
+    // A System Manager clock no peripheral claims is still read and checked.
+    let frozen = compile(&format!(
+        "{profile}\n[endpoints]\ncm7 = \"./mcu\"\n\n[clock.lpuart3]\nexpect = 24_000_000\n"
+    ));
+    let rust = consortium_cfg::emit::rust::initialize(
+        frozen.analyses().unwrap(),
+        "cm7".parse().unwrap(),
+        &syn::parse_quote!(::shared),
+    )
+    .to_string();
+    assert!(rust.contains(r#"("lpuart3" , 142u32)"#), "{rust}");
+    assert!(rust.contains(r#"("lpuart3" , 142u32 , 24000000u64 , 24000000u64)"#));
 }
 
 #[test]
