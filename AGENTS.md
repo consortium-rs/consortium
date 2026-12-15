@@ -466,8 +466,10 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
   through the seam (MU and LPIT1 for good), with no built-in fallback
   (`ClaimError::NoBackend`): generated `init()` installs `consortium-pmi-cmse`'s
   `Cmse`, or `hal-imx9::claim::Registers` for the all-secure opt-out (SUP-C2.6).
-  i.MX 95/952 GPIO banks have no System Manager clock, so their pins claim nothing;
-  their keys come with SUP-C3.3.
+  On i.MX 95/952 the key is the instance's System Manager clock id (`SCMI_CLOCKS`
+  in the generated map, SUP-C3.3), claimed with `CLOCK_CONFIG_SET`, except a
+  shared root: LPIT1's BUSAON is read but never gated, since the M7 holds no `SET`
+  right on it. GPIO banks have no System Manager clock, so their pins claim nothing.
 - **The backends** depend on `consortium-hal`, never the reverse:
   - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
   - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
@@ -579,8 +581,15 @@ The System Manager accepts only NXP's OEM pinctrl types — `MUX` 192, `CONFIG` 
 standard ones, and forgets a `DAISY_ID` at the end of its message, so the splitter keeps
 it with its `DAISY_CFG`. Pin id is the mux offset / 4. `CONFIG` replaces the whole pad
 word, so partial settings read it first with `PINCTRL_SETTINGS_GET`.
-Not built yet: System Manager clock keys on i.MX 95/952 instances and the rate snapshot (SUP-C3.3), the
-platform/server role, notifications and delayed responses, NXP vendor protocols, a
+
+Rates (SUP-C3.3/C3.4): `CLOCK_RATE_GET` needs no right in imx-sm, so generated `init()`
+reads every clock the M7 uses or `expect`s with a polled `ScmiClaims::clock_rate`, right
+after the agent, checks them under `Config::clock_check`, and installs
+`hal-imx9::clock::Clocks`. `T::frequency()`, the generated `HwConfig` rates and the
+LPIT1 time driver read that snapshot, never live; there is no `LPIT1_RATE`. With a
+controller endpoint, a checked `expect` on a node with no System Manager clock id is
+`CFG0805`.
+Not built yet: the platform/server role, notifications and delayed responses, NXP vendor protocols, a
 register backend, and RPMI.
 
 `tests/fake_server.rs` drives the agent against a scripted platform over a heap-backed
@@ -657,8 +666,8 @@ generated singleton map without the instances its datasheet rules out, such as I
 FDCAN3, LPDMA and IPCC2). i.MX 952 (`mimx952`) is a separate die, not an i.MX 95
 variant: its WAKEUP-domain instances (LPUART3–8, CAN2/3, LPI2C3–8, TPM3–6, LPIT2, MU7/8)
 sit at other addresses and it has no CAN4/5, so it has its own interrupt table and
-singleton map; it shares i.MX 95's System Manager clock model, eDMA request numbers and
-LPIT1 rate, so drivers take the i.MX 95 paths. Its MU block is i.MX 95's register map
+singleton map; it shares i.MX 95's System Manager clock model and eDMA request numbers,
+so drivers take the i.MX 95 paths (LPIT1's rate is read at boot, as on i.MX 95). Its MU block is i.MX 95's register map
 with a new `VER` (`0x0406_000F`), the same party windows and interrupt lines, and the
 same System Manager grants (DDR `0x88000000..0x8A000000` for the M7 and Linux, no
 OCRAM for the M7); only MU7/MU8 moved, to `0x42050000`/`0x42350000` (IMX952RM Rev 2).

@@ -4,7 +4,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 
 use crate::{
-    analysis::clocks::{CcmChecks, CcmNode, ClockSetup, RccNode},
+    analysis::clocks::{CcmChecks, CcmNode, ClockSetup, RccNode, ScmiClocks},
     ir::ClockSetting,
 };
 
@@ -121,6 +121,69 @@ pub(super) fn check_ccm(checks: &CcmChecks, hal: &syn::Path) -> TokenStream {
                     }
                 }
             }
+        }
+    }
+}
+
+/// The i.MX 95/952 rate snapshot (SUP-C3.3): read every clock the core uses
+/// with a polled `CLOCK_RATE_GET` through the SCMI agent `__scmi` built just
+/// before, check the manifest's rates, and install it in the chip HAL before
+/// the time driver and any driver read it.
+///
+/// A refused or unanswered read panics naming the node: the System Manager
+/// answers `CLOCK_RATE_GET` for every clock id, so a failure is a broken
+/// platform, not a missing right. `clock_check = Off` skips only the
+/// comparison, since `frequency()` needs the values.
+pub(super) fn scmi_snapshot(clocks: &ScmiClocks, hal: &syn::Path) -> TokenStream {
+    if clocks.reads.is_empty() {
+        return TokenStream::new();
+    }
+    let reads = clocks
+        .reads
+        .iter()
+        .map(|(id, name)| quote! { (#name, #id) });
+    let checks = if clocks.checks.is_empty() {
+        quote! {}
+    } else {
+        let rows = clocks.checks.iter().map(|(name, id, min, max)| {
+            let (min, max) = (u64::from(*min), u64::from(*max));
+            quote! { (#name, #id, #min, #max) }
+        });
+        quote! {
+            if !matches!(config.clock_check, ClockCheck::Off) {
+                for (name, id, min, max) in [#(#rows),*] {
+                    let measured = __clocks.get(id).unwrap_or(0);
+                    if measured == 0 || measured < min || measured > max {
+                        ::consortium_runtime_mcu::log::error!(
+                            "clock {}: expected {}..={} Hz, measured {} Hz",
+                            name, min, max, measured
+                        );
+                        if matches!(config.clock_check, ClockCheck::Panic) {
+                            panic!("clock {}: expected {}..={} Hz, measured {} Hz", name, min, max, measured);
+                        }
+                    }
+                }
+            }
+        }
+    };
+    let timeout = quote! { #hal::hal::timeout::Timeout::DEFAULT };
+    quote! {
+        {
+            let __rates = __scmi.claims(#timeout);
+            let mut __clocks = #hal::clock::Clocks::new();
+            for (name, id) in [#(#reads),*] {
+                let hz = __rates
+                    .clock_rate(#hal::hal::pmi::ClockId(id))
+                    .unwrap_or_else(|error| {
+                        panic!("clock {}: CLOCK_RATE_GET {} failed: {:?}", name, id, error)
+                    });
+                ::consortium_runtime_mcu::log::trace!(
+                    "consortium controller init: clock {} (SCMI {}) = {} Hz", name, id, hz
+                );
+                __clocks.set(id, hz);
+            }
+            #checks
+            __clocks.install();
         }
     }
 }

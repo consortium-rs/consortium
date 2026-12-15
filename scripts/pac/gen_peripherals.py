@@ -19,6 +19,8 @@ emits `<crate>/src/peripherals/<chip>.rs` containing:
     generated file carries data only -- never driver logic.
   * on i.MX 93, the `LPCG` table `clock::lpcg` reads: each peripheral's
     CCM clock-gate offset, from the dump's `clock` records.
+  * on i.MX 95/952, the `SCMI_CLOCKS` table `clock::scmi` reads: each
+    peripheral's System Manager clock id and whether its root is shared.
   * on STM32MP2, one RCC gate descriptor per gated singleton and a kernel
     clock binding for each known root.
   * pad singletons, signal markers and typed pin routes from the signal database.
@@ -915,6 +917,27 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                 ]
             )
         out.extend(["];", ""])
+
+    # i.MX 95/952 System Manager clock ids (SUP-C3.3), read by `clock::scmi`
+    # for the rate snapshot and, for the roots an instance has to itself, by
+    # the claim seam. A shared root (BUSAON behind LPIT1) is read, never gated.
+    clocks = [
+        (p["name"], p["clock"]["id"], bool(p["clock"].get("shared")))
+        for p in peripherals
+        if p.get("clock", {}).get("kind") == "scmi"
+    ]
+    if clocks:
+        out.append(
+            "/// System Manager clock id by singleton name, and whether the root"
+        )
+        out.append("/// is shared, from the chip dump's `clock` records.")
+        out.append("pub(crate) const SCMI_CLOCKS: &[(&str, u32, bool)] = &[")
+        out.extend(f'    ("{n}", {i}, {str(sh).lower()}),' for n, i, sh in clocks)
+        out.append("];")
+        out.append("")
+        out.append("crate::claim::scmi_keys! {")
+        out.extend(f"    {n} => {i}," for n, i, sh in clocks if not sh)
+        out.extend(["}", ""])
 
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}

@@ -227,8 +227,8 @@ snippet. _Plan:_ [Stage C, i.MX 95/952](hal/sup-c3-imx95.md).
 | ---------- | ---------------------------------------- | ----------------------------------- |
 | `SUP-C3.1` | The agent in `init()`                    | Done (2026-12-14)                   |
 | `SUP-C3.2` | Pins over SCMI                           | Done (2026-12-14)                   |
-| `SUP-C3.3` | Clocks over SCMI                         | Open                                |
-| `SUP-C3.4` | `frequency()` and LPIT1                  | Open                                |
+| `SUP-C3.3` | Clocks over SCMI                         | Done (2026-12-15)                   |
+| `SUP-C3.4` | `frequency()` and LPIT1                  | Done (2026-12-15)                   |
 | `SUP-C3.5` | The System Manager snippet and report    | Open                                |
 | `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Open                                |
 | `SUP-C3.7` | i.MX 952 board run                       | Blocked (no FRDM-i.MX952 published) |

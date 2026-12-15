@@ -1042,6 +1042,41 @@ fn claims_report_refusals_timeouts_and_busy_channels() {
     assert!(r.seen().is_empty(), "a refused request writes nothing");
 }
 
+#[test]
+fn claims_read_rates_polled_for_the_snapshot() {
+    // BUSAON (43) is shared: the snapshot reads it, and nothing gates it.
+    let hz: u64 = 133_333_333;
+    let r = shared_rig(vec![
+        ok(&[hz as u32, (hz >> 32) as u32]),
+        Reply::Ok(-2, Vec::new()),
+        ok(&[0x1_0000_0000u64 as u32, 1]),
+    ]);
+    let claims = r.shared.claims(Timeout::DEFAULT);
+    assert_eq!(claims.clock_rate(ClockId(43)), Ok(hz));
+    assert_eq!(claims.clock_rate(ClockId(999)), Err(ClaimError::Denied(-2)));
+    assert_eq!(claims.clock_rate(ClockId(142)), Ok(1 << 32));
+
+    let seen = r.seen();
+    assert_eq!(seen.len(), 3, "a rate read needs no clock version");
+    for (seen, id) in seen.iter().zip([43, 999, 142]) {
+        assert_eq!(
+            (seen.header.protocol(), seen.header.message(), seen.words()),
+            (ProtocolId::CLOCK, 0x6, vec![id])
+        );
+        assert!(!seen.completion_irq, "the snapshot is polled");
+    }
+
+    // A short answer is a broken exchange, not a rate.
+    let r = shared_rig(vec![ok(&[7])]);
+    let claims = r.shared.claims(Timeout::DEFAULT);
+    assert_eq!(claims.clock_rate(ClockId(43)), Err(ClaimError::Failed));
+
+    // A silent platform times out.
+    let r = shared_rig(vec![Reply::Silent]);
+    let claims = r.shared.claims(Timeout::polls(100));
+    assert_eq!(claims.clock_rate(ClockId(43)), Err(ClaimError::TimedOut));
+}
+
 // ── pads over SCMI (SUP-C3.2) ───────────────────────────────────────────────
 
 /// i.MX 95's daisy base, with the HAL's pad-control bits for the settings the

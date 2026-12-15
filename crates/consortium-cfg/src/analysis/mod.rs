@@ -66,6 +66,8 @@ pub struct Analyses {
     pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
     /// The SCMI agent each controller core's `init()` builds (SUP-C3.1).
     pub(crate) scmi: HashMap<VisibleCore, scmi::ScmiAgent>,
+    /// The clocks each SCMI agent reads into the rate snapshot (SUP-C3.3).
+    pub(crate) scmi_clocks: HashMap<VisibleCore, clocks::ScmiClocks>,
 }
 
 /// Physical layout shared by the Linux emitter and the build pipeline.
@@ -392,6 +394,10 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         imx93_stage,
         imx93_clocks: clocks::imx93(ir),
         clocks: clocks::stm32(ir),
+        scmi_clocks: scmi
+            .keys()
+            .map(|&core| (core, clocks::imx95(ir, core)))
+            .collect(),
         scmi,
         linux: LinuxLayout {
             ownership: crate::emit::linux::ownership::Ownership::from_ir(ir)?,
@@ -561,6 +567,14 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 && map
                     .peripheral(name)
                     .is_some_and(|entry| entry.clock_root.is_some()))
+            // i.MX 95/952: the SCMI snapshot reads the instance's root at boot.
+            && !(target.family == Family::Imx95
+                && map.peripheral(name).is_some_and(|entry| {
+                    matches!(
+                        entry.clock,
+                        Some(consortium_data::chipmap::ClockGate::Scmi { .. })
+                    )
+                }))
         {
             return Err(CfgError::Manifest(format!(
                 "{site}: supply the board's functional clock rate for this controller driver"

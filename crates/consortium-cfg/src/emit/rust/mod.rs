@@ -449,6 +449,18 @@ fn controller_init(
                 quote! { clock_check: ClockCheck::default(), },
                 clocks::check_ccm(&analyses.imx93_clocks, &hal),
             )
+        } else if scmi_agent.is_some() {
+            let snapshot = analyses
+                .scmi_clocks
+                .get(&core)
+                .map(|clocks| clocks::scmi_snapshot(clocks, &hal))
+                .unwrap_or_default();
+            (
+                quote! { #[cfg(target_arch = "arm")] pub use #hal::clock::ClockCheck; },
+                quote! { pub clock_check: ClockCheck, },
+                quote! { clock_check: ClockCheck::default(), },
+                snapshot,
+            )
         } else {
             Default::default()
         };

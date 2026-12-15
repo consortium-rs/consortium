@@ -226,7 +226,9 @@ fn hardware(hal: &Path, family: Family, instance: &PeripheralInstance) -> Option
     let stm = family == Family::Stm32mp2;
     let rate = assignment.clock_hz;
     let rate_tokens = || {
-        if family == Family::Imx93 {
+        // i.MX 93 reads CCM (the snapshot, or live); i.MX 95/952 the SCMI
+        // snapshot generated `init()` installed before building these.
+        if matches!(family, Family::Imx93 | Family::Imx95) {
             let instance = &instance.singleton;
             let live = quote! {
                 #hal::clock::frequency(#instance)

@@ -725,6 +725,99 @@ expect = 24_000_000
 }
 
 #[test]
+fn imx95_snapshot_reads_over_scmi_and_checks_manifest_rates() {
+    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        let profile = STM.replace("stm32mp257fak3", chip);
+        // No stated rate on either driver: the snapshot supplies it at boot.
+        let frozen = compile(&format!(
+            r#"{profile}
+[endpoints]
+cm7 = "./mcu"
+
+[peripheral.lpuart3]
+owner = "cm7"
+clock = {{ expect = 24_000_000, tolerance = 240_000 }}
+
+[peripheral.can1]
+owner = "cm7"
+
+[clock.busaon]
+expect = 133_333_333
+tolerance = 1_000_000
+"#
+        ));
+        let rust = consortium_cfg::emit::rust::initialize(
+            frozen.analyses().unwrap(),
+            "cm7".parse().unwrap(),
+            &syn::parse_quote!(::shared),
+        )
+        .to_string();
+        assert!(rust.contains("pub clock_check : ClockCheck"), "{chip}");
+        assert!(rust.contains("clock :: ClockCheck"), "{chip}");
+        // Every used clock is read, LPIT1's shared BUSAON root included.
+        assert!(rust.contains(r#"("busaon" , 43u32)"#), "{chip}");
+        assert!(rust.contains(r#"("can1" , 44u32)"#), "{chip}");
+        assert!(rust.contains(r#"("lpuart3" , 142u32)"#), "{chip}");
+        assert!(rust.contains("clock_rate (:: consortium_hal_imx9 :: hal :: pmi :: ClockId (id))"));
+        // Only stated or expected rates are checked.
+        assert!(
+            rust.contains(r#"("lpuart3" , 142u32 , 23760000u64 , 24240000u64)"#),
+            "{chip}"
+        );
+        assert!(
+            rust.contains(r#"("busaon" , 43u32 , 132333333u64 , 134333333u64)"#),
+            "{chip}"
+        );
+        assert!(!rust.contains(r#"("can1" , 44u32 ,"#), "{chip}");
+        // Drivers take their rate from the snapshot.
+        assert!(rust.contains(r#"clock :: frequency ("LPUART3")"#), "{chip}");
+        assert!(rust.contains(r#"clock :: frequency ("CAN1")"#), "{chip}");
+
+        let agent = rust.find("let __scmi").unwrap();
+        let read = rust.find("Clocks :: new").unwrap();
+        let install = rust.find("__clocks . install").unwrap();
+        let timer = rust.find("if config . time_driver").unwrap();
+        let drivers = rust.find(r#"clock :: frequency ("LPUART3")"#).unwrap();
+        assert!(agent < read && read < install && install < timer && timer < drivers);
+    }
+}
+
+#[test]
+fn imx95_checked_expectation_requires_a_system_manager_clock() {
+    let profile = STM.replace("stm32mp257fak3", "mimx9596xvt");
+    let source = format!(
+        r#"{profile}
+[endpoints]
+cm7 = "./mcu"
+
+[clock.ext1]
+expect = 24_000_000
+"#
+    );
+    let error = compile_with_diagnostics(&source, Path::new("Consortium.toml"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("CFG0805") && error.contains("ext1") && error.contains("SCMI"),
+        "{error}"
+    );
+    compile(&format!("{source}check = false"));
+
+    // A System Manager clock no peripheral claims is still read and checked.
+    let frozen = compile(&format!(
+        "{profile}\n[endpoints]\ncm7 = \"./mcu\"\n\n[clock.lpuart3]\nexpect = 24_000_000\n"
+    ));
+    let rust = consortium_cfg::emit::rust::initialize(
+        frozen.analyses().unwrap(),
+        "cm7".parse().unwrap(),
+        &syn::parse_quote!(::shared),
+    )
+    .to_string();
+    assert!(rust.contains(r#"("lpuart3" , 142u32)"#), "{rust}");
+    assert!(rust.contains(r#"("lpuart3" , 142u32 , 24000000u64 , 24000000u64)"#));
+}
+
+#[test]
 fn controller_requests_are_rejected_on_every_family() {
     for (chip, core, peripheral) in [
         ("stm32mp257fak3", "cm33", "i2c1"),

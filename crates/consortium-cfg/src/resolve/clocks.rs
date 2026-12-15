@@ -171,7 +171,7 @@ pub(crate) fn resolve(
             )?;
             continue;
         }
-        let node = intern(ir, &name, None);
+        let node = intern(ir, &name, catalog.scmi.get(&name).cloned());
         if info(ir, node).parent.is_none()
             && let Some(parent) = catalog.gate_parents.get(&name)
         {
@@ -217,6 +217,15 @@ pub(crate) fn resolve(
             .find(|core| matches!(core, VisibleCore::Mcore(_)))
     {
         board::check_ccm_expectations(ir, core, report)?;
+    } else if target.family == Family::Imx95
+        && config
+            .endpoints
+            .keys()
+            .any(|party| matches!(party.core(), VisibleCore::Mcore(_)))
+    {
+        // Only a controller core reads rates; without one an `expect` states
+        // accuracy and nothing checks it.
+        board::check_scmi_expectations(ir, report)?;
     }
     accuracy::evaluate(ir, config.lints.imprecise_clock, report, &mut notices)?;
     if target.family == Family::Stm32mp2 {
@@ -237,6 +246,9 @@ struct Catalog<'a> {
     names: BTreeMap<String, String>,
     roots: BTreeMap<String, ClockRoot>,
     gate_parents: BTreeMap<String, String>,
+    /// i.MX 95/952 System Manager gates by node name, so a declared node keeps
+    /// its clock id even when no peripheral claims it (SUP-C3.3).
+    scmi: BTreeMap<String, ClockGate>,
 }
 
 impl<'a> Catalog<'a> {
@@ -246,6 +258,7 @@ impl<'a> Catalog<'a> {
             names: BTreeMap::new(),
             roots: BTreeMap::new(),
             gate_parents: BTreeMap::new(),
+            scmi: BTreeMap::new(),
         };
         for core in target
             .database
@@ -267,6 +280,10 @@ impl<'a> Catalog<'a> {
                         catalog
                             .names
                             .insert(normalize(&format!("scmi_{id}")), name.clone());
+                        catalog
+                            .scmi
+                            .entry(name.clone())
+                            .or_insert_with(|| gate.clone());
                     }
                     catalog
                         .names

@@ -831,3 +831,58 @@ changed. The work landed in data, platform plumbing and new chips:
     `Consortium.dma.toml` that assigns LPUART3's pads. The melt-pot manifests assign no
     M7 pins, so their regenerated modules change only by the layout. Not run on a board
     (SUP-C3.6).
+
+### Dec 15, 2026
+
+- **SUP-C3.3.** Clocks over SCMI. [The plan](sup-c3-imx95.md#sup-c33-clocks-over-scmi).
+
+  - `gen_peripherals.py` writes `SCMI_CLOCKS` into the i.MX 95 and i.MX 952 singleton
+    maps, `(singleton, System Manager clock id, shared)` from the chip dump's `clock`
+    records, and a `scmi_keys!` block that makes each id an instance's
+    `Claimable::CLOCK_KEY`. Driver constructors claim through `clock::key`, so
+    `claim::enable::<T>()` now sends `CLOCK_CONFIG_SET` on these chips: LPUART3
+    (142) and CAN1 (44) on the FRDM's grants.
+  - **A shared root is read, never gated.** LPIT1's root is BUSAON (43), which the
+    whole AON domain shares. imx-sm's `rpc_scmi_clock.c` requires the `SET` right to
+    change a clock's state, which the M7 does not hold on BUSAON, so claiming it would
+    have refused the time driver. It gets no claim key; the System Manager must keep it
+    on, as before.
+  - **The snapshot.** `CLOCK_RATE_GET` needs no right in imx-sm (it checks only the
+    id), so generated `init()` reads every clock the core uses (each owned driver's,
+    and BUSAON for the time driver) plus every clock the manifest `expect`s, with a
+    polled `ScmiClaims::clock_rate` (`Client::blocking_clock_rate`), right after the
+    agent and before the time driver and any driver. A failed read panics naming the
+    node. `hal-imx9::clock::Clocks` holds the rates by clock id and is installed for
+    the chip HAL.
+  - **The check.** `consortium-cfg`'s `analysis::clocks::imx95` selects the reads and
+    the checks, as `imx93` does for CCM: a stated rate, or an `expect` with its
+    tolerance. `Config::clock_check` now exists on the i.MX 95/952 M7. `Off` skips the
+    comparison, not the reads. In a manifest with a controller endpoint, a checked
+    `expect` on a node with no System Manager clock id (an oscillator such as `ext1`)
+    is `CFG0805` at resolve time; without one, an `expect` only states accuracy, as on
+    i.MX 93.
+  - Evidence: a `fake_server.rs` case for polled rate reads (64-bit rates, a refused
+    id, a short reply, a timeout); `clock::scmi` and `scmi_keys!` unit tests; cfg
+    tests for the reads, the checks and their order in `init()` on both dies, and the
+    unreadable `expect`. Not run on a board (SUP-C3.6).
+
+- **SUP-C3.4.** `frequency()` and LPIT1. [The plan](sup-c3-imx95.md#sup-c34-frequency-and-lpit1).
+
+  - `hal-imx9::clock` is no longer inert on i.MX 95/952. `Frequency` and `Clocked` are
+    shared by every i.MX 9 chip, and `T::frequency()` answers from the installed SCMI
+    snapshot on i.MX 95/952 (never live: an SCMI call per query would block).
+  - The LPIT1 time driver takes `LPIT1::frequency()` on every chip, and
+    `timer_driver::LPIT1_RATE` is gone. On i.MX 952 the rate is now whatever the System
+    Manager reports at boot, not i.MX 95's assumed 400/3 MHz. SCMI reports whole
+    hertz, so the FRDM's 400/3 MHz reads as 133 333 333 Hz (about 2.5 ppb slow).
+  - **Drivers.** The manifest no longer has to state an i.MX 95/952 driver's
+    functional rate: the generated `HwConfig` reads `clock::frequency(<instance>)` from
+    the snapshot, as on i.MX 93. A stated rate remains the fallback for an instance
+    with no System Manager clock. `HwConfig` keeps its `clock_hz` field on i.MX 9, as
+    it did after SUP-C2.6; only STM32MP2's drivers read `T::frequency()` themselves.
+  - Evidence: `hal-imx9`'s unit tests for `mimx93`, `mimx95` and `mimx952` (the
+    snapshot, the claim keys against the table), its `thumbv7em`/`thumbv8m.main`
+    checks with `rt`, and `csti check` of melt-pot's i.MX 95 `mcu` (from
+    `Consortium.toml` and `Consortium.dma.toml`, which owns LPUART3 with no stated
+    rate) and `mcu-scmi`, whose regenerated modules read BUSAON before the time driver.
+    Not run on a board (SUP-C3.6).
