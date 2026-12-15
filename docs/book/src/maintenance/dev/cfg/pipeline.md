@@ -1152,65 +1152,65 @@ pub struct Diagnostic {
 
 ### Diagnostic codes
 
-| Code      | Meaning                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------- |
-| `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.             |
-| `CFG0002` | The chip database, chip map, or signal map could not be loaded.                              |
-| `CFG0003` | The vendor device-tree source could not be parsed.                                           |
-| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked.         |
-| `CFG0101` | The peripheral owner names a core the chip does not expose.                                  |
-| `CFG0102` | The owning core cannot access the peripheral.                                                |
-| `CFG0103` | The chip signal map has no route for the named peripheral signal.                            |
-| `CFG0104` | The selected pad cannot carry the signal.                                                    |
-| `CFG0105` | The selected pad is absent from the chip package.                                            |
-| `CFG0106` | Two signals claim the same pad.                                                              |
-| `CFG0107` | The target cannot apply the requested pad configuration.                                     |
-| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                               |
-| `CFG0109` | A peripheral property is invalid for the resolved block.                                     |
-| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.              |
-| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                                      |
-| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.                   |
-| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                                 |
-| `CFG0201` | The named doorbell is unavailable on the chip.                                               |
-| `CFG0202` | An IPC party names a core the chip does not expose.                                          |
-| `CFG0203` | The selected doorbell does not serve the named party.                                        |
-| `CFG0204` | The selected line is outside the doorbell's channel range.                                   |
-| `CFG0205` | Two IPC declarations claim the same doorbell line.                                           |
-| `CFG0206` | The controller does not support the requested cache mode.                                    |
-| `CFG0207` | The IPC window cannot hold the descriptor and slot pair for the requested MTU.               |
-| `CFG0208` | An acknowledged channel is missing a party's acknowledgement line.                           |
-| `CFG0209` | A party provides an acknowledgement line on a channel with acknowledgement disabled.         |
-| `CFG0301` | The application processor is configured as a debug logger.                                   |
-| `CFG0302` | A debug logger names a core the chip does not expose.                                        |
-| `CFG0401` | A required memory region is missing.                                                         |
-| `CFG0402` | A core using the shared window cannot access it.                                             |
-| `CFG0403` | The shared window does not fit in the chip's memory map.                                     |
-| `CFG0404` | Two shared windows overlap.                                                                  |
-| `CFG0405` | The shared window has zero length.                                                           |
-| `CFG0406` | The shared window violates MPU size or base alignment requirements.                          |
-| `CFG0407` | The cached shared window violates cache-line alignment requirements.                         |
-| `CFG0501` | A UIO device exceeds Linux's mapping limit.                                                  |
-| `CFG0601` | The chip has no remoteproc loader contract for the named core.                               |
-| `CFG0602` | A remoteproc database entry does not name a visible core.                                    |
-| `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                              |
-| `CFG0604` | The remoteproc linker layout is invalid.                                                     |
-| `CFG0605` | Retired with device-tree overlay mode in SUP-B1.3.                                           |
-| `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                          |
-| `CFG0701` | Multiple claims require the same exclusive hardware resource.                                |
-| `CFG0706` | No STM32MP2 RIF unit can express a grant to the named core.                                  |
-| `CFG0707` | Grants with different owners need the same RIF entry or memory page.                         |
-| `CFG0708` | No i.MX 95/952 System Manager resource carries a grant to the named logical machine.         |
-| `CFG0801` | A clock declaration combines incompatible fields.                                            |
-| `CFG0802` | A clock node or source is unavailable for the target.                                        |
-| `CFG0803` | Clock claims, shared-root requests, or source relationships conflict.                        |
-| `CFG0804` | Explicit PLL parameters or their owner are invalid for the target.                           |
-| `CFG0805` | The owner cannot read a clock with a peripheral expectation.                                 |
-| `CFG0806` | The owner cannot check a requested clock (`unchecked_clock`).                                |
-| `CFG0807` | A clock expectation disagrees with a known rate or needs a live rate.                        |
-| `CFG0808` | An oscillator rate or mode is invalid for the target.                                        |
-| `CFG0809` | An oscillator declaration and its BSP source disagree.                                       |
-| `CFG0810` | The clock range extends beyond its expectation or has no verified bound (`imprecise_clock`). |
-| `CFG0901` | The time-driver timer is unavailable, unsupported, or narrow (`narrow_time_driver`).         |
+| Code      | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| `CFG0001` | The TOML or manifest schema is invalid, or lowering rejected a manifest setting.              |
+| `CFG0002` | The chip database, chip map, or signal map could not be loaded.                               |
+| `CFG0003` | The vendor device-tree source could not be parsed.                                            |
+| `CFG0004` | A bundled signal or core map is unavailable, so some resources could not be checked.          |
+| `CFG0101` | The peripheral owner names a core the chip does not expose.                                   |
+| `CFG0102` | The owning core cannot access the peripheral.                                                 |
+| `CFG0103` | The chip signal map has no route for the named peripheral signal.                             |
+| `CFG0104` | The selected pad cannot carry the signal.                                                     |
+| `CFG0105` | The selected pad is absent from the chip package.                                             |
+| `CFG0106` | Two signals claim the same pad.                                                               |
+| `CFG0107` | The target cannot apply the requested pad configuration.                                      |
+| `CFG0108` | A GPIO declaration violates its pin, owner, or consumer rules.                                |
+| `CFG0109` | A peripheral property is invalid for the resolved block.                                      |
+| `CFG0110` | A bus device has an invalid setting or conflicts with a device on the same bus.               |
+| `CFG0111` | An enabled BSP pinctrl consumer already claims the pad.                                       |
+| `CFG0112` | A GPIO, bus device, or channel name is invalid or duplicated in its scope.                    |
+| `CFG0113` | Suspend support is unavailable for manifest-managed AP pins.                                  |
+| `CFG0201` | The named doorbell is unavailable on the chip.                                                |
+| `CFG0202` | An IPC party names a core the chip does not expose.                                           |
+| `CFG0203` | The selected doorbell does not serve the named party.                                         |
+| `CFG0204` | The selected line is outside the doorbell's channel range.                                    |
+| `CFG0205` | Two IPC declarations claim the same doorbell line.                                            |
+| `CFG0206` | The controller does not support the requested cache mode.                                     |
+| `CFG0207` | The IPC window cannot hold the descriptor and slot pair for the requested MTU.                |
+| `CFG0208` | An acknowledged channel is missing a party's acknowledgement line.                            |
+| `CFG0209` | A party provides an acknowledgement line on a channel with acknowledgement disabled.          |
+| `CFG0301` | The application processor is configured as a debug logger.                                    |
+| `CFG0302` | A debug logger names a core the chip does not expose.                                         |
+| `CFG0401` | A required memory region is missing.                                                          |
+| `CFG0402` | A core using the shared window cannot access it.                                              |
+| `CFG0403` | The shared window does not fit in the chip's memory map.                                      |
+| `CFG0404` | Two shared windows overlap.                                                                   |
+| `CFG0405` | The shared window has zero length.                                                            |
+| `CFG0406` | The shared window violates MPU size or base alignment requirements.                           |
+| `CFG0407` | The cached shared window violates cache-line alignment requirements.                          |
+| `CFG0501` | A UIO device exceeds Linux's mapping limit.                                                   |
+| `CFG0601` | The chip has no remoteproc loader contract for the named core.                                |
+| `CFG0602` | A remoteproc database entry does not name a visible core.                                     |
+| `CFG0603` | The remoteproc override has no corresponding firmware endpoint.                               |
+| `CFG0604` | The remoteproc linker layout is invalid.                                                      |
+| `CFG0605` | Retired with device-tree overlay mode in SUP-B1.3.                                            |
+| `CFG0606` | A reserved remoteproc window overlaps a shared IPC or debug window.                           |
+| `CFG0701` | Multiple claims require the same exclusive hardware resource.                                 |
+| `CFG0706` | No STM32MP2 RIF unit can express a grant to the named core.                                   |
+| `CFG0707` | Grants with different owners need the same RIF entry, memory page or System Manager resource. |
+| `CFG0708` | No i.MX 95/952 System Manager resource carries a grant to the named logical machine.          |
+| `CFG0801` | A clock declaration combines incompatible fields.                                             |
+| `CFG0802` | A clock node or source is unavailable for the target.                                         |
+| `CFG0803` | Clock claims, shared-root requests, or source relationships conflict.                         |
+| `CFG0804` | Explicit PLL parameters or their owner are invalid for the target.                            |
+| `CFG0805` | The owner cannot read a clock with a peripheral expectation.                                  |
+| `CFG0806` | The owner cannot check a requested clock (`unchecked_clock`).                                 |
+| `CFG0807` | A clock expectation disagrees with a known rate or needs a live rate.                         |
+| `CFG0808` | An oscillator rate or mode is invalid for the target.                                         |
+| `CFG0809` | An oscillator declaration and its BSP source disagree.                                        |
+| `CFG0810` | The clock range extends beyond its expectation or has no verified bound (`imprecise_clock`).  |
+| `CFG0901` | The time-driver timer is unavailable, unsupported, or narrow (`narrow_time_driver`).          |
 
 ## Dumps
 

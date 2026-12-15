@@ -270,6 +270,35 @@ fn lpi2c1_is_not_granted_on_the_frdm() {
     );
 }
 
+/// `FLEXSPI` and `OTFAD` are one System Manager resource, `FLEXSPI1`: giving them
+/// to different machines is a conflict, not two `OWNER` lines.
+#[test]
+fn one_resource_takes_one_owner() {
+    let source = r#"
+[profile]
+chip        = "mimx9596xvt"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm7   = "./mcu"
+
+[peripheral.flexspi]
+owner = "cm7"
+
+[peripheral.otfad]
+owner = "ap"
+"#;
+    let error = compile_with_diagnostics(source, Path::new("Consortium.toml"))
+        .expect_err("FLEXSPI1 cannot have two owners")
+        .to_string();
+    assert!(
+        error.contains("share the System Manager resource FLEXSPI1"),
+        "{error}"
+    );
+}
+
 #[test]
 fn no_snippet_without_an_m7() {
     let source = r#"

@@ -197,6 +197,7 @@ pub(crate) fn plan(ir: &SystemIr, report: &mut Report<'_>) -> Result<Option<Plan
     };
     plan.resources(ir, &names, report)?;
     plan.functions(ir, &names, report)?;
+    plan.conflicts(report)?;
     Ok(Some(plan))
 }
 
@@ -231,6 +232,38 @@ impl Plan {
                 }
             })
             .or_insert(line);
+    }
+
+    /// Several manifest keys can name one System Manager resource (`FLEXSPI`
+    /// and `OTFAD` are both `FLEXSPI1`), and a resource takes one owner. Give
+    /// it to two machines and neither configuration can be right.
+    fn conflicts(&self, report: &mut Report<'_>) -> Result<(), CfgError> {
+        let mut owners: BTreeMap<&str, (Machine, &Line)> = BTreeMap::new();
+        for (machine, lines) in &self.machines {
+            for section in [Section::Resources, Section::Pins] {
+                for ((name, _), line) in lines.get(&section).into_iter().flatten() {
+                    if line.grant != Grant::Owner {
+                        continue;
+                    }
+                    match owners.get(name.as_str()) {
+                        Some((other, first)) if other != machine => report(
+                            CfgError::RifConflict {
+                                first: first.what.clone(),
+                                second: line.what.clone(),
+                                unit: format!("the System Manager resource {name}"),
+                            },
+                            line.origins[0].clone(),
+                            first.origins.first().cloned(),
+                        )?,
+                        Some(_) => {}
+                        None => {
+                            owners.insert(name, (*machine, line));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn resources(
