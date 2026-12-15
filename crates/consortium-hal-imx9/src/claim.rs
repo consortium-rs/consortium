@@ -10,7 +10,7 @@ use crate::pinctrl::{Mux, PadError, PadId, PinConfig};
 #[cfg(feature = "mimx93")]
 const SLOTS: usize = crate::chip::LPCG.len();
 #[cfg(not(feature = "mimx93"))]
-const SLOTS: usize = 32;
+const SLOTS: usize = crate::chip::SCMI_CLOCKS.len();
 
 static CLAIMS: Claims<SLOTS> = Claims::new();
 
@@ -52,18 +52,42 @@ macro_rules! lpcg_keys {
 #[cfg(feature = "mimx93")]
 pub(crate) use lpcg_keys;
 
-/// A controller driver whose singleton may own an LPCG.
+/// i.MX 95/952: each instance's own System Manager clock id. Generated from the
+/// chip dump for every root that is not shared, which is exactly what
+/// [`crate::clock`] lets the seam gate.
+#[cfg(not(feature = "mimx93"))]
+macro_rules! scmi_keys {
+    ($($instance:ident => $id:literal,)*) => {
+        $(impl crate::claim::Claimable for crate::peripherals::$instance {
+            const CLOCK_KEY: crate::claim::ClockKey = crate::claim::ClockKey($id);
+        })*
+
+        #[cfg(test)]
+        #[test]
+        fn claim_keys_match_scmi_table() {
+            $(assert_eq!(
+                Some(<crate::peripherals::$instance as crate::claim::Claimable>::CLOCK_KEY.0),
+                crate::clock::key(stringify!($instance)),
+                stringify!($instance),
+            );)*
+        }
+    };
+}
+#[cfg(not(feature = "mimx93"))]
+pub(crate) use scmi_keys;
+
+/// A controller driver whose singleton may own a clock gate: an LPCG on
+/// i.MX 93, a System Manager clock on i.MX 95/952.
 pub(crate) trait Clocked {
-    const LPCG: Option<u32>;
+    const KEY: Option<u32>;
 }
 
 macro_rules! clocked {
     ($instance:ident) => {
         impl crate::claim::Clocked for crate::peripherals::$instance {
-            const LPCG: Option<u32> = crate::clock::lpcg(stringify!($instance));
+            const KEY: Option<u32> = crate::clock::key(stringify!($instance));
         }
 
-        #[cfg(feature = "mimx93")]
         impl crate::clock::Clocked for crate::peripherals::$instance {
             const NAME: &'static str = stringify!($instance);
         }
@@ -72,7 +96,7 @@ macro_rules! clocked {
 pub(crate) use clocked;
 
 pub(crate) fn enable<T: Clocked>() -> Result<Claim, ClaimError> {
-    Claim::acquire(T::LPCG.map(ClockKey))
+    Claim::acquire(T::KEY.map(ClockKey))
 }
 
 pub(crate) struct BankClock(ClockKey);

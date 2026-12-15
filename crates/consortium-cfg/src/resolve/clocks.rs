@@ -217,6 +217,15 @@ pub(crate) fn resolve(
             .find(|core| matches!(core, VisibleCore::Mcore(_)))
     {
         board::check_ccm_expectations(ir, core, report)?;
+    } else if target.family == Family::Imx95
+        && config
+            .endpoints
+            .keys()
+            .any(|party| matches!(party.core(), VisibleCore::Mcore(_)))
+    {
+        // Only a controller core reads rates; without one an `expect` states
+        // accuracy and nothing checks it.
+        board::check_scmi_expectations(ir, report)?;
     }
     accuracy::evaluate(ir, config.lints.imprecise_clock, report, &mut notices)?;
     if target.family == Family::Stm32mp2 {

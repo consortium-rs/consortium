@@ -102,8 +102,8 @@ Checked against `9d5bdd9`:
 | --------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------ |
 | SUP-C3.1  | **Done (2026-12-14).** Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
 | SUP-C3.2  | **Done (2026-12-14).** SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
-| SUP-C3.3  | Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check                                   | IR snapshots; fake-server clock script                                | 1–1.5 days   |
-| SUP-C3.4  | `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up                        | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
+| SUP-C3.3  | **Done (2026-12-15).** Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
+| SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
 | SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report                                      | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                                               | dated log entry                                                       | 1 day        |
 | **Total** |                                                                                                         |                                                                       | **~1.5 wks** |
@@ -149,6 +149,8 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
 
 ### SUP-C3.3: clocks over SCMI
 
+Done (2026-12-15).
+
 - `ScmiClaims::clock_enable(key)`/`clock_disable(key)` send `CLOCK_CONFIG_SET` with
   `key` = the instance's System Manager clock id. `gen_peripherals.py` generates that id
   as each i.MX 95/952 instance's `Claimable::CLOCK`, from the chip dump's `clock.scmi`.
@@ -173,6 +175,8 @@ SmtCheck::Crc32)`, and a `Client`. No address is written by hand: the window com
   claim nothing, as on the other families.
 
 ### SUP-C3.4: `frequency()` and LPIT1
+
+Done (2026-12-15).
 
 - On i.MX 95/952, `T::frequency()` returns the snapshot. There is no live register to
   read, and a runtime SCMI call per query would block.

@@ -435,25 +435,18 @@ pub fn on_timer_interrupt() {
     DRIVER.on_interrupt();
 }
 
-/// LPIT1's reference-board fallback on i.MX 95/952.
-///
-/// - i.MX 95: the System Manager clocks LPIT1 from the 133 MHz bus/AON root, not
-///   the 24 MHz oscillator. Measured on the FRDM-i.MX95 (`mx95frdmrpmsg` SM
-///   config, November 2026): with a 24 MHz rate assumed, a 1 s `Timer` elapsed
-///   in 0.180 s of wall time, i.e. 24 MHz / 0.18 = 400/3 MHz.
-/// - i.MX 952: taken to match i.MX 95 (same System Manager, LPIT1 at the same AON
-///   address); not yet confirmed on hardware or against a reference manual.
-#[cfg(not(feature = "mimx93"))]
-pub const LPIT1_RATE: Rate = Rate::ratio(400_000_000, 3);
-
 /// Bring up the conventional i.MX9 Embassy time driver (LPIT1) and route its
 /// interrupt line.
 ///
-/// i.MX 93 reads LPIT1's functional rate through CCM. The i.MX 95/952
-/// fallback is 400/3 MHz. The driver uses NVIC priority `0x80`. Any `embassy-time` `tick-hz-*` rate works; the driver
-/// converts. On i.MX 95 the System Manager must leave LPIT1 clocked and
-/// accessible to the CM7; on i.MX 93 [`init_timer`] opens the LPIT1 gate itself
-/// (see [`crate::clock`]). The caller (the generated `init`) still owns the
+/// LPIT1's functional rate is [`Clocked::frequency`](crate::clock::Clocked):
+/// read through CCM on i.MX 93, and taken from the installed
+/// [`Clocks`](crate::clock::Clocks) snapshot on i.MX 95/952, where generated
+/// `init()` reads BUSAON with `CLOCK_RATE_GET` before calling this (400/3 MHz on
+/// the FRDM-i.MX95's System Manager configuration). The driver uses NVIC
+/// priority `0x80`. Any `embassy-time` `tick-hz-*` rate works; the driver
+/// converts. On i.MX 95/952 the System Manager must leave LPIT1 clocked and
+/// accessible to the CM7, since its root is shared and the M7 never gates it;
+/// on i.MX 93 [`init_timer`] opens the LPIT1 gate itself (see [`crate::clock`]). The caller (the generated `init`) still owns the
 /// `#[interrupt] fn LPIT1()` vector that forwards to [`on_timer_interrupt`]. Firmware
 /// whose board clocks LPIT1 differently, or that manages its own time base,
 /// should disable the generated time driver (`time_driver = false`) and call
@@ -464,15 +457,16 @@ pub const LPIT1_RATE: Rate = Rate::ratio(400_000_000, 3);
 ///
 /// # Panics
 ///
-/// Panics if the instance has no NVIC line on this core, or if the tick rate
-/// and the LPIT1 rate do not reduce to a 32-bit ratio.
+/// Panics if the instance has no NVIC line on this core, if LPIT1's rate is
+/// unknown (on i.MX 95/952: no snapshot is installed, or it did not read
+/// BUSAON), or if the tick rate and the LPIT1 rate do not reduce to a 32-bit
+/// ratio.
 pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
     let irq = <crate::peripherals::LPIT1 as Instance>::LINES
         .irq
         .and_then(|line| line.nvic())
         .expect("LPIT1 has no direct NVIC line on this core");
 
-    #[cfg(feature = "mimx93")]
     let rate = {
         use crate::clock::Clocked;
         let rate =
@@ -487,8 +481,6 @@ pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
             _ => Rate::hz(u32::try_from(rate.whole_hz()).expect("LPIT1 clock exceeds u32")),
         }
     };
-    #[cfg(not(feature = "mimx93"))]
-    let rate = LPIT1_RATE;
     init_timer(lpit1, rate).expect("LPIT1 clock claim refused");
 
     // SAFETY: `irq` is LPIT1's vector from the chip database; the handler

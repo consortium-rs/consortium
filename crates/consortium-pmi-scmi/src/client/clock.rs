@@ -109,6 +109,29 @@ impl<R: Region, D: Doorbell> Client<R, D> {
     ) -> Result<(), Error<D::Error>> {
         self.blocking_clock_config_set(id, STATE_DISABLE, expired)
     }
+
+    /// [`ClockProvider::rate`] without an executor, for the rate snapshot
+    /// generated `init()` takes; see
+    /// [`blocking_clock_enable`](Self::blocking_clock_enable).
+    ///
+    /// The System Manager answers `CLOCK_RATE_GET` for every clock, whatever
+    /// the agent's rights on it (`rpc_scmi_clock.c` checks only the id), so a
+    /// shared root this core may not gate can still be read.
+    pub fn blocking_clock_rate(
+        &mut self,
+        id: ClockId,
+        expired: impl FnMut() -> bool,
+    ) -> Result<u64, Error<D::Error>> {
+        let mut out = [0u8; 8];
+        self.blocking_call_exact(
+            ProtocolId::CLOCK,
+            RATE_GET,
+            &words::<4>(&[id.0]),
+            &mut out,
+            expired,
+        )?;
+        Ok(u64::from(word(&out, 0)) | (u64::from(word(&out, 1)) << 32))
+    }
 }
 
 impl<R, D> ClockProvider for Client<R, D>

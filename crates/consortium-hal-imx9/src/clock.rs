@@ -1,13 +1,83 @@
-//! Peripheral clock gates (CCM LPCG) the controller core opens for itself.
+//! Peripheral clocks: the gate a driver claims, and the rate it runs at.
 //!
-//! On i.MX 95 and i.MX 952 the System Manager owns every clock, so this module is inert there
-//! ([`lpcg`] is `None` for every peripheral). On i.MX 93 there is no System
-//! Manager: Linux's CCM driver owns the gates, and its `clk_disable_unused`
-//! closes every one without a kernel consumer at boot. A peripheral the CM33
-//! drives is such a gate, and touching it raises a precise BusFault on its first
-//! register access — LPIT1's `MCR` write at `0x442F_0008` was the first one seen.
+//! **i.MX 93.** There is no System Manager: Linux's CCM driver owns the gates,
+//! and its `clk_disable_unused` closes every one without a kernel consumer at
+//! boot. A peripheral the CM33 drives is such a gate, and touching it raises a
+//! precise BusFault on its first register access — LPIT1's `MCR` write at
+//! `0x442F_0008` was the first one seen. The claim key is the LPCG offset
+//! ([`lpcg`]), and rates are read from CCM ([`Clocks::snapshot`]).
+//!
+//! **i.MX 95/952.** The System Manager owns every clock, and the M7 asks over
+//! SCMI. The claim key is the instance's System Manager clock id, for a root the
+//! instance has to itself; a shared root (BUSAON, behind LPIT1) is read but never
+//! gated, since the M7 has no right to and other users depend on it. There is no
+//! register to read a rate from, so generated `init()` reads every clock it uses
+//! with `CLOCK_RATE_GET` into a [`Clocks`] snapshot (SUP-C3.3), and [`frequency`]
+//! answers from it alone (SUP-C3.4).
 //!
 //! Drivers claim their gate through the installed backend before the first MMIO access.
+
+/// A functional rate in hertz, retaining fractional root dividers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Frequency {
+    pub numerator: u64,
+    pub denominator: u64,
+}
+
+impl Frequency {
+    /// A whole number of hertz.
+    pub const fn from_hz(hz: u64) -> Self {
+        Self {
+            numerator: hz,
+            denominator: 1,
+        }
+    }
+
+    /// Whole hertz, rounded down.
+    pub fn whole_hz(self) -> u64 {
+        self.numerator / self.denominator
+    }
+}
+
+/// A peripheral singleton with a functional clock in the chip map.
+pub trait Clocked {
+    #[doc(hidden)]
+    const NAME: &'static str;
+
+    /// The functional rate: on i.MX 93 the installed snapshot, or the root
+    /// sampled live; on i.MX 95/952 the installed snapshot only.
+    fn frequency() -> Option<Frequency> {
+        frequency(Self::NAME)
+    }
+}
+
+/// A driver's named functional clock (see [`Clocked::frequency`]).
+pub fn frequency(instance: &str) -> Option<Frequency> {
+    #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
+    {
+        imx93::frequency(instance)
+    }
+    #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
+    {
+        scmi::frequency(instance)
+    }
+}
+
+pub use consortium_hal::ClockCheck;
+
+/// The claim key of singleton `name`: its LPCG offset on i.MX 93, its own
+/// System Manager clock id on i.MX 95/952, or `None` when this core gates nothing
+/// for it.
+pub(crate) const fn key(name: &str) -> Option<u32> {
+    #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
+    {
+        lpcg(name)
+    }
+    #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
+    {
+        scmi::gate(name)
+    }
+}
 
 /// The CCM-relative offset of the LPCG gating peripheral singleton `name`, or
 /// `None` when this core need not (or cannot) open one.
@@ -40,14 +110,15 @@ pub const fn lpcg(name: &str) -> Option<u32> {
     }
 }
 
-#[cfg(feature = "mimx93")]
+#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
 pub(crate) mod imx93;
-#[cfg(feature = "mimx93")]
-pub use consortium_hal::ClockCheck;
-#[cfg(feature = "mimx93")]
-pub use imx93::{
-    Clocked, Clocks, Frequency, frequency, live_lpcg_rate, root_frequency, source_frequency,
-};
+#[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
+pub use imx93::{Clocks, live_lpcg_rate, root_frequency, source_frequency};
+
+#[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
+mod scmi;
+#[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
+pub use scmi::{Clocks, clock_id, rate};
 
 #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
 pub(crate) use gate::{GateState, open_gate};

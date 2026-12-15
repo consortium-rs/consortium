@@ -77,6 +77,8 @@ mod __consortium_vectors {
         >();
     }
 }
+#[cfg(target_arch = "arm")]
+pub use ::consortium_hal_imx9::clock::ClockCheck;
 /// The System Manager's platform-management providers
 /// (`consortium_hal::pmi`), as handed out in `Peripherals::PLATFORM`.
 #[cfg(target_arch = "arm")]
@@ -93,6 +95,7 @@ pub struct Config {
     pub mpu: bool,
     pub nvic: bool,
     pub time_driver: bool,
+    pub clock_check: ClockCheck,
 }
 #[cfg(target_arch = "arm")]
 impl ::core::default::Default for Config {
@@ -102,6 +105,7 @@ impl ::core::default::Default for Config {
             mpu: true,
             nvic: true,
             time_driver: true,
+            clock_check: ClockCheck::default(),
         }
     }
 }
@@ -274,6 +278,23 @@ fn init(config: Config) -> (Peripherals, Channels) {
         );
         __shared
     };
+    {
+        let __rates = __scmi
+            .claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT);
+        let mut __clocks = ::consortium_hal_imx9::clock::Clocks::new();
+        for (name, id) in [("busaon", 43u32)] {
+            let hz = __rates
+                .clock_rate(::consortium_hal_imx9::hal::pmi::ClockId(id))
+                .unwrap_or_else(|error| {
+                    panic!("clock {}: CLOCK_RATE_GET {} failed: {:?}", name, id, error)
+                });
+            ::consortium_runtime_mcu::log::trace!(
+                "consortium controller init: clock {} (SCMI {}) = {} Hz", name, id, hz
+            );
+            __clocks.set(id, hz);
+        }
+        __clocks.install();
+    }
     if config.time_driver {
         ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
         ::consortium_runtime_mcu::log::trace!(

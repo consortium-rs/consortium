@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use consortium_cfg_common::config::VisibleCore;
-use consortium_data::chipmap::ClockRoot;
+use consortium_data::chipmap::{ClockGate, ClockRoot};
 
 use crate::{
     ir::{
@@ -199,6 +199,79 @@ pub(crate) fn imx93(ir: &SystemIr) -> CcmChecks {
         }
     }
     checks
+}
+
+/// The clocks an i.MX 95/952 controller core reads over SCMI in `init()`
+/// (SUP-C3.3): each by System Manager clock id, with the manifest's checks.
+#[derive(Debug, Default)]
+pub(crate) struct ScmiClocks {
+    /// Clock id to IR node name, for every clock the snapshot reads.
+    pub(crate) reads: BTreeMap<u32, String>,
+    /// `(node, clock id, min, max)` for every checked rate.
+    pub(crate) checks: BTreeSet<(String, u32, u32, u32)>,
+}
+
+/// The System Manager clock id behind clock node `id`: its own, or a gate's
+/// parent's.
+pub(crate) fn scmi_id(ir: &SystemIr, id: ResourceId) -> Option<u32> {
+    let own = |id: ResourceId| match &ir.clock(id)?.gate {
+        Some(ClockGate::Scmi { id, .. }) => Some(*id),
+        _ => None,
+    };
+    own(id).or_else(|| {
+        let clock = ir.clock(id)?;
+        if matches!(clock.setting, ClockSetting::Gate) {
+            clock.parent.and_then(own)
+        } else {
+            None
+        }
+    })
+}
+
+/// Every System Manager clock `core` uses or the manifest expects a rate of.
+///
+/// A used clock is read even with nothing to check against, because
+/// `frequency()` and the time driver take their rate from the snapshot. A rate
+/// is checked when it is stated or expected, as on i.MX 93.
+pub(crate) fn imx95(ir: &SystemIr, core: VisibleCore) -> ScmiClocks {
+    let mut clocks = ScmiClocks::default();
+    if ir.target().family != Family::Imx95 {
+        return clocks;
+    }
+    let (used, other_core) = clock_usage(ir, core, false);
+    for (index, resource) in ir.resources().iter().enumerate() {
+        let ResourceKey::Clock(name) = &resource.key else {
+            continue;
+        };
+        let id = ResourceId(index);
+        let Some(clock) = ir.clock(id) else { continue };
+        let selected = used.contains(&id);
+        if !selected
+            && (other_core.contains(&id)
+                || clock.declaration.is_none() && clock.expectations.is_empty())
+        {
+            continue;
+        }
+        let Some(scmi) = scmi_id(ir, id) else {
+            continue;
+        };
+        clocks.reads.entry(scmi).or_insert_with(|| name.clone());
+        if automatic_check(clock, selected)
+            && let Some(hz) = clock.rate.hertz()
+        {
+            clocks.checks.insert((name.clone(), scmi, hz, hz));
+        }
+        for expectation in clock
+            .expectations
+            .iter()
+            .filter(|expectation| expectation.check)
+        {
+            clocks
+                .checks
+                .insert((name.clone(), scmi, expectation.min, expectation.max));
+        }
+    }
+    clocks
 }
 
 fn clock_usage(

@@ -318,6 +318,42 @@ pub(super) fn check_ccm_expectations(
     Ok(())
 }
 
+/// i.MX 95/952: a checked `expect` needs a System Manager clock id to read,
+/// since the controller reads rates only with `CLOCK_RATE_GET` (SUP-C3.3).
+pub(super) fn check_scmi_expectations(
+    ir: &IrBuilder,
+    report: &mut Report<'_>,
+) -> Result<(), CfgError> {
+    for (index, resource) in ir.0.resources.iter().enumerate() {
+        let ResourceInfo::Clock(clock) = &resource.info else {
+            continue;
+        };
+        if resource
+            .grants
+            .iter()
+            .any(|grant| grant.owner == Owner::Core(VisibleCore::Ap))
+            || crate::analysis::clocks::scmi_id(&ir.0, ResourceId(index)).is_some()
+        {
+            continue;
+        }
+        for expectation in clock
+            .expectations
+            .iter()
+            .filter(|expectation| expectation.check)
+        {
+            report(
+                CfgError::UnreadableClock(format!(
+                    "the controller cannot read {} over SCMI: it has no System Manager clock id",
+                    resource.key
+                )),
+                expectation.origin.clone(),
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check_readable(ir: &IrBuilder, report: &mut Report<'_>) -> Result<(), CfgError> {
     for (index, resource) in ir.0.resources.iter().enumerate() {
         let ResourceInfo::Clock(clock) = &resource.info else {

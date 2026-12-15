@@ -6,6 +6,7 @@ use core::cell::RefCell;
 
 use critical_section::Mutex;
 
+use super::Frequency;
 use crate::chip::CLOCK_ROOTS;
 
 const CCM: u32 = 0x4445_0000;
@@ -33,19 +34,9 @@ pub(crate) struct Root {
     pub(crate) parents: [&'static str; 4],
 }
 
-/// A functional rate in hertz, retaining fractional root dividers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Frequency {
-    pub numerator: u64,
-    pub denominator: u64,
-}
-
 impl Frequency {
     const fn hz(hz: u32) -> Self {
-        Self {
-            numerator: hz as u64,
-            denominator: 1,
-        }
+        Self::from_hz(hz as u64)
     }
 
     fn divide(self, div: u32) -> Self {
@@ -58,22 +49,6 @@ impl Frequency {
             numerator: self.numerator / x,
             denominator: denominator / x,
         }
-    }
-
-    /// Whole hertz, rounded down.
-    pub fn whole_hz(self) -> u64 {
-        self.numerator / self.denominator
-    }
-}
-
-/// A peripheral singleton with a functional clock in the chip map.
-pub trait Clocked {
-    #[doc(hidden)]
-    const NAME: &'static str;
-
-    /// Use the installed snapshot, or sample the root live.
-    fn frequency() -> Option<Frequency> {
-        frequency(Self::NAME)
     }
 }
 

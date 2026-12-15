@@ -235,3 +235,9 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](dev/hal/hal-changelog.md#dec-14-2026)).
 - **2026-12-14** **PMI/cfg.** `SUP-C3.2` i.MX 95/952 M7 pins routed through the System
   Manager with NXP's OEM pinctrl types ([detail](dev/hal/hal-changelog.md#dec-14-2026)).
+- **2026-12-15** **PMI/HAL/cfg.** `SUP-C3.3` i.MX 95/952 clock claims over SCMI, and the
+  `CLOCK_RATE_GET` snapshot and check in generated `init()`
+  ([detail](dev/hal/hal-changelog.md#dec-15-2026)).
+- **2026-12-15** **HAL/cfg.** `SUP-C3.4` i.MX 95/952 `frequency()` and the LPIT1 time
+  driver from the snapshot; `LPIT1_RATE` removed
+  ([detail](dev/hal/hal-changelog.md#dec-15-2026)).

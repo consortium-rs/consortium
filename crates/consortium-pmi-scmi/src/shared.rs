@@ -201,6 +201,21 @@ impl<R: Region, D: Doorbell> ScmiClaims<'_, R, D> {
     }
 }
 
+impl<R: Region, D: Doorbell> ScmiClaims<'_, R, D> {
+    /// Read clock `id`'s rate in hertz with a blocking, polled
+    /// `CLOCK_RATE_GET`, for the snapshot generated `init()` installs in the
+    /// chip HAL (SUP-C3.3).
+    ///
+    /// This is not part of the claim seam: it gates nothing, and the System
+    /// Manager answers it for any clock, including a shared root this core
+    /// has no right to gate. Errors read as they do through the seam.
+    pub fn clock_rate(&self, id: ClockId) -> Result<u64, ClaimError> {
+        self.with_client(|client, expired| client.blocking_clock_rate(id, expired))
+            .ok_or(ClaimError::Busy)?
+            .map_err(claim_error)
+    }
+}
+
 /// How a failed exchange reads through the claim seam.
 fn claim_error<E>(error: Error<E>) -> ClaimError {
     match error {
