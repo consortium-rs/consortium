@@ -109,6 +109,26 @@ impl SmNames {
         Some((channels.get(channel)?.as_deref()?, mp.as_deref()?))
     }
 
+    /// Every channel of `controller` the System Manager grants under the same
+    /// resource as `channel`, `channel` included. eDMA4/5 channels come in
+    /// pairs (`EDMA2_CH2_3`), so owning one moves its partner too. A channel
+    /// with no resource is alone.
+    pub fn dma_channels_with(&self, controller: &str, channel: usize) -> Vec<usize> {
+        let resource = self
+            .dma
+            .get(controller)
+            .and_then(|(_, channels)| channels.get(channel)?.as_deref());
+        match (resource, self.dma.get(controller)) {
+            (Some(resource), Some((_, channels))) => channels
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| name.as_deref() == Some(resource))
+                .map(|(index, _)| index)
+                .collect(),
+            _ => vec![channel],
+        }
+    }
+
     /// The resource of an IOMUXC pad (`PIN_GPIO_IO14`).
     pub fn pin(&self, pad: &str) -> Option<String> {
         let name = format!("PIN_{pad}");
@@ -192,5 +212,14 @@ mod tests {
         );
         assert!(load("mimx9352").unwrap().is_none());
         assert!(load("stm32mp257fak3").unwrap().is_none());
+    }
+
+    #[test]
+    fn pairs_edma_channels_under_one_resource() {
+        let names = load("mimx9596xvt").unwrap().unwrap();
+        assert_eq!(names.dma_channels_with("EDMA5_2", 2), [2, 3]);
+        assert_eq!(names.dma_channels_with("EDMA5_2", 3), [2, 3]);
+        assert_eq!(names.dma_channels_with("DMA3", 6), [6]);
+        assert_eq!(names.dma_channels_with("NOT_A_CONTROLLER", 4), [4]);
     }
 }

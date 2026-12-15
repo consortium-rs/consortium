@@ -77,6 +77,14 @@ impl Ownership {
                     .find_map(|cp| address(cp.name.parse().ok()?, name))
             })
         };
+        // On i.MX 95/952 the System Manager grants eDMA4/5 channels in pairs,
+        // so a channel the manifest gives a controller core takes its partner
+        // out of Linux's logical machine too; reserve both.
+        let sm = if target.family == Family::Imx95 {
+            consortium_data::sm::load(&target.chip)?
+        } else {
+            None
+        };
         let mut out = Self {
             stm32,
             imx93,
@@ -114,9 +122,19 @@ impl Ownership {
                     };
                     if let Some((controller, line)) = channel
                         && let Some(base) = address(core, controller)
-                        && let Some(bit) = 1u64.checked_shl(u32::from(line))
                     {
-                        *out.dma.entry(base).or_default() |= bit;
+                        let lines = sm.as_ref().map_or_else(
+                            || vec![usize::from(line)],
+                            |sm| sm.dma_channels_with(controller, usize::from(line)),
+                        );
+                        for line in lines {
+                            if let Some(bit) = u32::try_from(line)
+                                .ok()
+                                .and_then(|line| 1u64.checked_shl(line))
+                            {
+                                *out.dma.entry(base).or_default() |= bit;
+                            }
+                        }
                     }
                 }
                 _ => {}
