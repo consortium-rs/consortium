@@ -53,6 +53,19 @@ impl<R: Region, D: Doorbell> Client<R, D> {
         Ok(Version(word(&out, 0)))
     }
 
+    /// [`protocol_version`](Self::protocol_version) without an executor,
+    /// spinning until the platform answers or `expired` reports the deadline
+    /// passed ([`Error::TimedOut`]).
+    pub fn blocking_protocol_version(
+        &mut self,
+        protocol: ProtocolId,
+        expired: impl FnMut() -> bool,
+    ) -> Result<Version, Error<D::Error>> {
+        let mut out = [0u8; 4];
+        self.blocking_call_exact(protocol, PROTOCOL_VERSION, &[], &mut out, expired)?;
+        Ok(Version(word(&out, 0)))
+    }
+
     /// The platform vendor's name, NUL-padded to 16 bytes.
     pub async fn discover_vendor(&mut self) -> Result<[u8; 16], Error<D::Error>> {
         let mut out = [0u8; 16];

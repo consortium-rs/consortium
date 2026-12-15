@@ -80,6 +80,7 @@ debug   = "http://127.0.0.1:5173/"
 source  = "website"
 build   = "website/dist"
 
-# MCU pin assignments require the SCMI pin-control backend. The stock
-# System Manager also reserves the PMIC bus and does not grant these pads
-# to the M7, so the example leaves those peripherals to platform firmware.
+# M7 pin assignments are routed through the System Manager by generated
+# init() (SUP-C3.2), but the stock System Manager reserves the PMIC bus and
+# does not grant the M7 these peripherals or their pads, so the example
+# leaves them to platform firmware.

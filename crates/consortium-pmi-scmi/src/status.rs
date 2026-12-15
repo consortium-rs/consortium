@@ -77,6 +77,27 @@ impl Status {
             other => Self::Unknown(other),
         }
     }
+
+    /// The raw status word, the inverse of [`from_raw`](Self::from_raw).
+    pub const fn raw(self) -> i32 {
+        match self {
+            Self::Success => 0,
+            Self::NotSupported => -1,
+            Self::InvalidParameters => -2,
+            Self::Denied => -3,
+            Self::NotFound => -4,
+            Self::OutOfRange => -5,
+            Self::Busy => -6,
+            Self::CommsError => -7,
+            Self::GenericError => -8,
+            Self::HardwareError => -9,
+            Self::ProtocolError => -10,
+            Self::InUse => -11,
+            Self::PartialError => -12,
+            Self::CrcError => -129,
+            Self::Vendor(raw) | Self::Unknown(raw) => raw,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -117,5 +138,12 @@ mod tests {
         assert_eq!(Status::from_raw(-128), Status::Vendor(-128));
         assert_eq!(Status::from_raw(-129), Status::CrcError);
         assert_eq!(Status::from_raw(-130), Status::Vendor(-130));
+    }
+
+    #[test]
+    fn raw_inverts_from_raw() {
+        for raw in [0, -1, -3, -12, -13, -127, -128, -129, -130, 7] {
+            assert_eq!(Status::from_raw(raw).raw(), raw);
+        }
     }
 }

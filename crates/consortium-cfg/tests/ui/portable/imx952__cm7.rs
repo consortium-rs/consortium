@@ -122,6 +122,16 @@ mod __consortium_vectors {
         ::consortium_hal_imx9::timer_driver::on_timer_interrupt();
     }
     const _: () = ::core::assert!(
+        ::consortium_hal_imx9::Interrupt::MU5_A as u16 == 205u16,
+        "MU5_A is interrupt 205 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+    );
+    #[::consortium_hal_imx9::interrupt]
+    fn MU5_A() {
+        ::consortium_core::bell::service_interrupt::<
+            ::consortium_core::bell::mu::Mu<::consortium_ipc::Primary, 5usize>,
+        >();
+    }
+    const _: () = ::core::assert!(
         ::consortium_hal_imx9::Interrupt::MU7_B as u16 == 207u16,
         "MU7_B is interrupt 207 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
@@ -170,6 +180,14 @@ const _: () = ::core::assert!(
     ::consortium_hal_imx9::uart::BufferedInterruptHandler <
     ::consortium_hal_imx9::peripherals::LPUART3 >; }
 );
+/// The System Manager's platform-management providers
+/// (`consortium_hal::pmi`), as handed out in `Peripherals::PLATFORM`.
+#[cfg(target_arch = "arm")]
+pub type PlatformProvider = ::consortium_pmi_scmi::ScmiPlatform<
+    'static,
+    ::consortium_core::UncachedRegion,
+    ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+>;
 /// Runtime bring-up policy. Enabled manifest steps default on.
 #[cfg(target_arch = "arm")]
 #[non_exhaustive]
@@ -233,6 +251,25 @@ fn init(config: Config) -> (Peripherals, Channels) {
         "consortium controller init: Cortex-M7 data cache enabled"
     );
     if config.nvic {
+        ::consortium_hal_imx9::hal::nvic::unpend(
+            ::consortium_hal_imx9::Interrupt::MU5_A,
+        );
+        // SAFETY: the interrupt comes from the validated Consortium
+        // hardware database for this visible core, and the application
+        // owns the matching vector.
+        unsafe {
+            ::consortium_hal_imx9::hal::nvic::set_priority(
+                ::consortium_hal_imx9::Interrupt::MU5_A,
+                0x80u8,
+            );
+            ::consortium_hal_imx9::hal::nvic::enable(
+                ::consortium_hal_imx9::Interrupt::MU5_A,
+            );
+        }
+        ::consortium_runtime_mcu::log::trace!(
+            "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
+            "MU5_A", 205u32
+        );
         ::consortium_hal_imx9::hal::nvic::unpend(
             ::consortium_hal_imx9::Interrupt::MU7_B,
         );
@@ -299,6 +336,94 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_imx9::init();
     ::consortium_runtime_mcu::log::trace!("after chip init");
+    let __scmi: &'static ::consortium_pmi_scmi::SharedClient<
+        ::consortium_core::UncachedRegion,
+        ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+    > = {
+        static __SCMI: ::consortium_runtime_mcu::static_cell::StaticCell<
+            ::consortium_pmi_scmi::SharedClient<
+                ::consortium_core::UncachedRegion,
+                ::consortium_core::bell::mu::MuDoorbell<
+                    ::consortium_ipc::Primary,
+                    5usize,
+                >,
+            >,
+        > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
+        static __CLAIMS: ::consortium_runtime_mcu::static_cell::StaticCell<
+            ::consortium_pmi_scmi::ScmiClaims<
+                'static,
+                ::consortium_core::UncachedRegion,
+                ::consortium_core::bell::mu::MuDoorbell<
+                    ::consortium_ipc::Primary,
+                    5usize,
+                >,
+            >,
+        > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
+        let __bell: ::consortium_core::bell::mu::MuDoorbell<
+            ::consortium_ipc::Primary,
+            5usize,
+        > = ::consortium_hal_imx9::bell::mu(__p.MU5_MUA)
+            .unwrap_or_else(|error| {
+                panic!(
+                    "MU5_MUA: the SCMI doorbell's clock claim was refused: {:?}", error
+                )
+            });
+        // SAFETY: `base..base + length` is the `platform.scmi` record's
+        // request channel at this core's peripheral alias. The System
+        // Manager grants it to this agent, `consortium-cfg` keeps every
+        // other user off it (CFG0702), and it is Device memory, which is
+        // never cached.
+        let __region = unsafe {
+            ::consortium_core::UncachedRegion::new(1147211776usize as *mut u8, 128usize)
+        };
+        let __smt = ::consortium_pmi_scmi::Smt::with_check(
+                __region,
+                ::consortium_pmi_scmi::SmtCheck::Crc32,
+            )
+            .unwrap_or_else(|error| {
+                panic!("SCMI agent M7: the SMT buffer is unusable: {:?}", error)
+            });
+        let __a2p = ::consortium_core::Chan::new::<
+            ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+        >(0u8)
+            .unwrap_or_else(|_| panic!("SCMI agent M7: line 0 is not a doorbell line"));
+        let mut __client = ::consortium_pmi_scmi::Client::new(
+            __smt,
+            __bell,
+            __a2p,
+            ::consortium_pmi_scmi::Completion::Poll,
+        );
+        let mut __deadline = ::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT
+            .start();
+        let __version = __client
+            .blocking_protocol_version(
+                ::consortium_pmi_scmi::ProtocolId::BASE,
+                || { __deadline.tick().is_err() },
+            )
+            .unwrap_or_else(|error| {
+                panic!(
+                    "SCMI agent M7: System Manager did not answer on MU5_MUA (BASE PROTOCOL_VERSION: {:?})",
+                    error
+                )
+            });
+        ::consortium_runtime_mcu::log::trace!(
+            "consortium controller init: SCMI agent {} on {}, BASE v{}.{}", "M7",
+            "MU5_MUA", __version.major(), __version.minor()
+        );
+        __client.set_completion(::consortium_pmi_scmi::Completion::Doorbell(__a2p));
+        let __shared = __SCMI.init(::consortium_pmi_scmi::SharedClient::new(__client));
+        let __backend = __CLAIMS
+            .init(
+                __shared
+                    .claims(::consortium_hal_imx9::hal::timeout::Timeout::DEFAULT)
+                    .with_iomuxc(::consortium_hal_imx9::pinctrl::IOMUXC),
+            );
+        assert!(
+            ::consortium_hal_imx9::claim::install(__backend).is_ok(),
+            "claim backend already installed"
+        );
+        __shared
+    };
     if config.time_driver {
         ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
         ::consortium_runtime_mcu::log::trace!(
@@ -307,6 +432,10 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
     let channels = Channels::take();
+    ::consortium_hal_imx9::assign_pins!(
+        & __p.LPUART3, { RX : __p.GPIO_IO15 => [], TX : __p.GPIO_IO14 => [], }
+    )
+        .unwrap_or_else(|error| error.panic_for("peripheral.lpuart3"));
     let peripherals = Peripherals {
         CAN2: {
             // SAFETY: This instance has its validated settings and declared pad routes.
@@ -346,6 +475,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
             };
             assigned
         },
+        PLATFORM: __scmi.platform(),
     };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
     (peripherals, channels)
@@ -381,6 +511,7 @@ pub struct Peripherals {
         'static,
         ::consortium_hal_imx9::peripherals::LPUART3,
     >,
+    pub PLATFORM: PlatformProvider,
 }
 
 fn main() {}

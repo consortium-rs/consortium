@@ -740,3 +740,94 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: a fixture ELF per failure, the rename rule run through the Arm objcopy,
     `just test dbg host`, and `csti build` of the bring-up and DMA manifests in debug
     and release. Not run on a board (SUP-C2.9).
+
+### Dec 14, 2026
+
+- **SUP-C3.1.** The SCMI agent in generated `init()`. [The
+  plan](sup-c3-imx95.md#sup-c31-the-agent-in-init).
+
+  - `consortium-cfg`'s `analysis::scmi` reads each controller core's agent from its
+    `Function::ScmiAgent`: the record's MU window singleton (`MU5_MUA`), the `a2p`
+    line, its completion, its check, and the SMT buffer at the core's peripheral
+    alias (`0x44611000` on the i.MX 95/952 M7). A core whose chip map cannot name the
+    singleton gets no agent. A doorbell-completed agent's line joins the doorbell
+    vector table, so `init()` emits the `MU5_A` vector and its NVIC enable as for an
+    IPC doorbell.
+  - `emit::rust::scmi` builds the agent right after `<hal>::init()`, before the time
+    driver, the IPC doorbells and any driver: `bell::mu(__p.MU5_MUA)`, an
+    `UncachedRegion` over the buffer, `Smt::with_check`, and a `Client`. One
+    blocking, polled BASE `PROTOCOL_VERSION` bounded by `Timeout::DEFAULT` follows,
+    and a board that does not answer panics with
+    `SCMI agent M7: System Manager did not answer on MU5_MUA`. The client is then
+    switched to the record's completion, put in a `SharedClient`, and its
+    `ScmiClaims` handle installed with `claim::install`. `Peripherals::PLATFORM` is the
+    `ScmiPlatform` handle, typed as the generated `PlatformProvider` alias.
+  - `consortium-pmi-scmi::shared` (decision 4): `SharedClient` holds the client in a
+    critical-section mutex, and each request leases it for one exchange. A request
+    while the other user holds it is `ClaimError::Busy` through the seam and
+    `Error::ChannelBusy` from a provider, and a cancelled provider call returns the
+    lease on drop. `ScmiClaims` forces `Completion::Poll` for its blocking calls and
+    restores the client's completion after.
+  - Decision 2's blocking helpers: `Client::blocking_protocol_version`,
+    `blocking_clock_enable` and `blocking_clock_disable`, plus
+    `Client::set_completion` and `Status::raw`. `consortium-hal`'s `ClaimError` gains
+    `Failed` for a transport or protocol fault, which is not a refusal; a non-success
+    status is `Denied(status)`.
+  - `ScmiClaims::clock_enable`/`clock_disable` already send `CLOCK_CONFIG_SET`. They
+    stay inert on i.MX 95/952 until SUP-C3.3 generates each instance's System Manager
+    clock key, along with the rate snapshot and check. Its `PadApplier` answers
+    `PadError::NoApplier`, as an empty slot does, until SUP-C3.2.
+  - Melt-pot's i.MX 95 `mcu` depends on `consortium-pmi-scmi`, and `mcu-scmi` drops its
+    hand-written `MU5_A` vector and NVIC enable for the generated ones. Its BASE and
+    rights checks still build their own clients, because the CRC pass writes the
+    window raw.
+  - Evidence: `fake_server.rs` cases for the bring-up probe and its timeout, polled
+    claims that restore the doorbell completion, refusals, timeouts and busy leases,
+    cancellation, and reference counting through an installed `Claims` slot;
+    generated-module snapshots for i.MX 95 and i.MX 952; both melt-pot M7 firmwares
+    checked and linked for `thumbv7em-none-eabihf` with the regenerated module. Not run
+    on a board (SUP-C3.6).
+
+- **SUP-C3.2.** Pins over SCMI. [The plan](sup-c3-imx95.md#sup-c32-pins-over-scmi).
+
+  - `ScmiClaims` is now the pad applier `assign_pins!` goes through on the i.MX 95/952
+    M7. Generated `init()` installs it with `.with_iomuxc(<hal>::pinctrl::IOMUXC)`, and
+    `consortium-cfg` no longer refuses controller pins, GPIOs and SPI GPIO chip-selects
+    on that family, so `assign_pins!` is emitted as on STM32MP2, after the agent.
+  - NXP's OEM types, checked against the System Manager's own source rather than a
+    `scmi_pinctrl.h` (the numbers live in `sm/rpc/scmi/rpc_scmi_pinctrl.c` at the
+    `imx-sm` submodule's `eec2328`) and Linux's `pinctrl-imx-scmi.c`: `MUX` 192,
+    `CONFIG` 193, `DAISY_ID` 194, `DAISY_CFG` 195 (and `EXT` 196, which i.MX 95/952
+    routes do not use). The System Manager accepts none of the spec's standard types.
+    `consortium-pmi-scmi::iomuxc::Route` turns a `Mux::Iomuxc` row into pin id = mux
+    offset / 4, `MUX` = mode with `SION` at bit 4, daisy id = (input offset − daisy
+    base) / 4, and sends pad control, daisy, then the mux last, as the i.MX 93 register
+    backend writes them.
+  - The daisy base differs by die (`0x408` on i.MX 95, `0x460` on i.MX 952, matching
+    Linux and the lowest input offset in each generated map), so it comes from the chip
+    HAL: `consortium-hal::pinctrl::IomuxcLayout` holds it and the pad-control encoder,
+    and `hal-imx9::pinctrl::IOMUXC` supplies both. The encoder is the i.MX 93 one, made
+    public as `pinctrl::pad_control`; the System Manager's `MIMX95` `fsl_iomuxc.h` has
+    the same bit layout.
+  - `CONFIG` replaces the whole pad-control word, so settings that touch some bits read
+    it first with `PINCTRL_SETTINGS_GET` (`Client::blocking_pin_setting`); a route with
+    no settings sends no `CONFIG`, as Linux does for `NO_PAD_CTL`.
+  - The splitter (`client::pinctrl::settings_messages`) is a pure function: at most 11
+    pairs a message on the System Manager's 104-byte requests, which is also its own
+    `PINCTRL_MAX_CONFIGS_T`, and never a `DAISY_ID` split from the `DAISY_CFG` after it,
+    because the System Manager forgets the id at the end of the message. A window too
+    small to keep them together is refused before anything is sent. The async
+    `PinctrlProvider::set_config` uses the same encoding.
+  - Errors: a status is `PadError::Denied(status)`, a timeout `TimedOut`, a held lease
+    or a busy channel `ApplierBusy`, and a transport or protocol fault the new
+    `PadError::Failed`. Without a layout the backend still answers `NoApplier`.
+    `ProtocolError::UnexpectedSetting` reports a `SETTINGS_GET` reply of another type.
+  - Evidence: `fake_server.rs` cases for LPUART3 RX on `GPIO_IO15` (read, then
+    `CONFIG`/`DAISY_ID`/`DAISY_CFG`/`MUX` in one message), a route with no settings,
+    refusals, timeouts and busy leases, messages of 104 bytes (one) and 108 (split
+    11 + 1), the daisy pair kept together, and a route through an installed `Claims`
+    slot; `iomuxc` unit tests; i.MX 95/952 snapshots with pins; the i.MX 95 `mcu`
+    firmware checked and linked for `thumbv7em-none-eabihf` from a copy of
+    `Consortium.dma.toml` that assigns LPUART3's pads. The melt-pot manifests assign no
+    M7 pins, so their regenerated modules change only by the layout. Not run on a board
+    (SUP-C3.6).

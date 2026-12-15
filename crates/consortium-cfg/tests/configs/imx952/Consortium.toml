@@ -44,6 +44,8 @@ mtu           = 128
 [peripheral.lpuart3]
 owner  = "cm7"
 secure = false
+pin.rx = "GPIO_IO15"
+pin.tx = "GPIO_IO14"
 
 [peripheral.lpi2c3]
 owner     = "cm7"

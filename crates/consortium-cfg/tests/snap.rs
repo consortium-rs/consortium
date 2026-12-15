@@ -272,39 +272,24 @@ fn shm_node_controller_side_emits_single_endpoint_struct() {
 }
 
 #[test]
-fn controller_pins_require_the_imx95_family_scmi_backend() {
+fn controller_pins_lower_through_the_imx95_family_scmi_backend() {
     use std::path::Path;
 
-    for (fixture, driver, pins, gpio) in [
-        (
-            include_str!("configs/imx95/Consortium.toml"),
-            "[peripheral.lpi2c1]",
-            "pin.scl = \"I2C1_SCL\"",
-            "GPIO_IO00",
-        ),
-        (
-            include_str!("configs/imx952/Consortium.toml"),
-            "[peripheral.lpuart3]",
-            "pin.tx = \"GPIO_IO14\"",
-            "GPIO_IO00",
-        ),
+    // The fixtures assign the M7 a driver's pins; a GPIO goes through the same
+    // pad applier (SUP-C3.2).
+    for fixture in [
+        include_str!("configs/imx95/Consortium.toml"),
+        include_str!("configs/imx952/Consortium.toml"),
     ] {
-        let driver_pin = fixture.replacen(driver, &format!("{driver}\n{pins}"), 1);
         let gpio_pin =
-            format!("{fixture}\n[gpio]\n{gpio} = {{ owner = \"cm7\", mode = \"output\" }}");
-        for (source, site) in [(driver_pin, ".pin."), (gpio_pin, "gpio.GPIO_IO00")] {
+            format!("{fixture}\n[gpio]\nGPIO_IO00 = {{ owner = \"cm7\", mode = \"output\" }}");
+        for source in [fixture.to_owned(), gpio_pin] {
             let frozen =
                 consortium_cfg::compile_with_diagnostics(&source, Path::new("Consortium.toml"))
                     .unwrap_or_else(|error| panic!("{error}"));
-            let error = frozen
+            frozen
                 .analyses()
-                .expect_err("the controller cannot apply these routes");
-            let message = error.to_string();
-            assert!(message.contains(site), "{message}");
-            assert!(
-                message.contains("requires the SCMI pin-control backend"),
-                "{message}"
-            );
+                .unwrap_or_else(|error| panic!("the System Manager applies these routes: {error}"));
         }
     }
 }

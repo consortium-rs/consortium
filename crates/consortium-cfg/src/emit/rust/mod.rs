@@ -33,6 +33,7 @@ pub mod ipc;
 pub mod memory_x;
 pub mod peripheral;
 pub mod region;
+pub(crate) mod scmi;
 pub mod time;
 
 use debug::{DebugLogs, ElfLocation};
@@ -382,8 +383,16 @@ fn controller_init(
         .remoteproc
         .get(&core)
         .is_some_and(|layout| layout.compatible == "fsl,imx93-cm33");
+    let scmi_agent = analyses.scmi.get(&core);
+    let platform = if stage.is_some() {
+        assignment::Platform::Cmse
+    } else if scmi_agent.is_some() {
+        assignment::Platform::Scmi
+    } else {
+        assignment::Platform::Mmio
+    };
     // Peripheral singleton allowlist and interrupt bindings.
-    let assignment = analyses.cores.peripherals.assignment(core, stage.is_some());
+    let assignment = analyses.cores.peripherals.assignment(core, platform);
     let peripheral_def = assignment.definition;
     let (early_pins, peripheral_init) = if imx93 {
         (assignment.init, TokenStream::new())
@@ -453,16 +462,19 @@ fn controller_init(
                 quote! { if config.time_driver { #time_bringup } },
             )
         };
-    let hal_peripherals =
-        if has_peripherals || !doorbell_arguments.is_empty() || !time_bringup.is_empty() {
-            quote! {
-                ::consortium_runtime_mcu::log::trace!("before chip init");
-                let __p = #hal::init();
-                ::consortium_runtime_mcu::log::trace!("after chip init");
-            }
-        } else {
-            quote! {}
-        };
+    let hal_peripherals = if has_peripherals
+        || !doorbell_arguments.is_empty()
+        || !time_bringup.is_empty()
+        || scmi_agent.is_some()
+    {
+        quote! {
+            ::consortium_runtime_mcu::log::trace!("before chip init");
+            let __p = #hal::init();
+            ::consortium_runtime_mcu::log::trace!("after chip init");
+        }
+    } else {
+        quote! {}
+    };
 
     // Every vector this core owns goes in one module. cortex-m-rt's
     // `#[interrupt]` expands to a `interrupt::<NAME>;` existence check, so
@@ -527,6 +539,11 @@ fn controller_init(
     } else {
         (TokenStream::new(), TokenStream::new())
     };
+    // The SCMI agent takes its MU window from the HAL bundle, so it is built
+    // right after `#hal::init()` and before anything that claims a clock.
+    let (scmi_alias, scmi_init) = scmi_agent.map_or_else(Default::default, |agent| {
+        (scmi::provider_alias(agent), scmi::initialize(agent, &hal))
+    });
     let ccm_snapshot = imx93.then(|| quote! { #hal::clock::Clocks::snapshot().install(); });
     quote! {
         #endpoints
@@ -537,6 +554,7 @@ fn controller_init(
         #vectors
         #peripheral_bindings
         #clock_policy
+        #scmi_alias
 
         /// Runtime bring-up policy. Enabled manifest steps default on.
         #[cfg(target_arch = "arm")]
@@ -571,6 +589,7 @@ fn controller_init(
                 #peripheral_nvic
             }
             #hal_peripherals
+            #scmi_init
             #early_pins
             #ccm_snapshot
             #clock_init

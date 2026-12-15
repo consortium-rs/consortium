@@ -230,3 +230,8 @@ Skeletons for each subsystem, most later rewritten.
   `fsl,pins` rows for Linux ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
 - **2026-12-12** **CLI/dbg.** `SUP-C2.8` secure-stage checks on the firmware ELF, and
   decoding of the stage's breadcrumbs ([detail](dev/hal/hal-changelog.md#dec-12-2026)).
+- **2026-12-14** **PMI/cfg.** `SUP-C3.1` the i.MX 95/952 SCMI agent in generated
+  `init()`, shared between the claim seam and `Peripherals::PLATFORM`
+  ([detail](dev/hal/hal-changelog.md#dec-14-2026)).
+- **2026-12-14** **PMI/cfg.** `SUP-C3.2` i.MX 95/952 M7 pins routed through the System
+  Manager with NXP's OEM pinctrl types ([detail](dev/hal/hal-changelog.md#dec-14-2026)).

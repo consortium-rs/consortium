@@ -63,6 +63,8 @@ secure = false
 owner     = "cm7"
 secure    = false
 frequency = 100000
+pin.scl   = { bias = "pull-up", drive = "open-drain", pad = "I2C1_SCL" }
+pin.sda   = { bias = "pull-up", drive = "open-drain", pad = "I2C1_SDA" }
 
 [clock.lpi2c1]
 rate = 24_000_000

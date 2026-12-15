@@ -46,6 +46,7 @@ use crate::{
 pub(crate) mod clocks;
 pub mod core_setup;
 pub mod memory_layout;
+pub mod scmi;
 mod uio_layout;
 pub mod vector_table;
 
@@ -63,6 +64,8 @@ pub struct Analyses {
     pub(crate) imx93_stage: Option<(VisibleCore, crate::emit::platform::imx93::Plan)>,
     pub(crate) imx93_clocks: clocks::CcmChecks,
     pub(crate) clocks: HashMap<VisibleCore, clocks::ClockSetup>,
+    /// The SCMI agent each controller core's `init()` builds (SUP-C3.1).
+    pub(crate) scmi: HashMap<VisibleCore, scmi::ScmiAgent>,
 }
 
 /// Physical layout shared by the Linux emitter and the build pipeline.
@@ -338,6 +341,17 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     // variant generated bring-up should spell. A core the PAC's shipped
     // table does not describe (`has_pac_interrupts`) keeps the raw number,
     // because there the variant of that name carries another core's line.
+    // An SCMI agent completed by its doorbell needs that line's vector and
+    // NVIC enable exactly as an IPC doorbell does. Its window is reserved for
+    // the agent (CFG0702), so it never merges with an IPC bell.
+    let scmi = scmi::agents(ir);
+    let mut agents: Vec<_> = scmi.iter().collect();
+    agents.sort_by_key(|(core, _)| core.to_string());
+    bells.extend(
+        agents
+            .into_iter()
+            .filter_map(|(core, agent)| agent.bell(*core)),
+    );
     let mut bella = BellA { bells };
     bella.resolve_variants(|core, number| {
         let map = target.chipmap(core).ok().flatten()?;
@@ -378,6 +392,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         imx93_stage,
         imx93_clocks: clocks::imx93(ir),
         clocks: clocks::stm32(ir),
+        scmi,
         linux: LinuxLayout {
             ownership: crate::emit::linux::ownership::Ownership::from_ir(ir)?,
             hse_override,
@@ -460,7 +475,6 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 };
                 let pad = gpio_pad(ir, gpio.pin)?;
                 let site = format!("gpio.{}", pad.name);
-                require_pin_backend(target.family, &site)?;
                 let mode = gpio.mode.unwrap_or(GpioMode::Flex);
                 if mode == GpioMode::Analog && target.family != Family::Stm32mp2 {
                     return Err(CfgError::GpioRule(format!(
@@ -517,7 +531,6 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
         claim_field(&mut names, owner, singleton.clone(), &site)?;
         let mut pins = Vec::new();
         for (signal, pad) in &peripheral.pins {
-            require_pin_backend(target.family, &format!("{site}.pin.{signal}"))?;
             pins.push((signal.clone(), peripheral_pad(ir, *pad)?));
         }
         let mut devices = Vec::new();
@@ -529,7 +542,7 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 format!("{singleton}_{}", device.name.to_ascii_uppercase()),
                 &site,
             )?;
-            devices.push(lower_device(ir, device, &site)?);
+            devices.push(lower_device(ir, device)?);
         }
         let clock = peripheral.clock.and_then(|id| ir.clock(id));
         let clock_hz = clock.and_then(|clock| {
@@ -610,15 +623,6 @@ fn driver_module(kind: &str) -> Option<&'static str> {
     })
 }
 
-fn require_pin_backend(family: Family, site: &str) -> Result<(), CfgError> {
-    if family == Family::Imx95 {
-        return Err(CfgError::Manifest(format!(
-            "{site}: controller pin lowering on i.MX 95/952 requires the SCMI pin-control backend"
-        )));
-    }
-    Ok(())
-}
-
 fn claim_field(
     names: &mut HashMap<(VisibleCore, String), String>,
     core: VisibleCore,
@@ -656,11 +660,7 @@ fn gpio_pad(ir: &SystemIr, id: ResourceId) -> Result<Pad, CfgError> {
     unreachable!("validated GPIO pin")
 }
 
-fn lower_device(
-    ir: &SystemIr,
-    device: &ir::AttachedDevice,
-    site: &str,
-) -> Result<Device, CfgError> {
+fn lower_device(ir: &SystemIr, device: &ir::AttachedDevice) -> Result<Device, CfgError> {
     let kind = match device.kind {
         ir::DeviceKind::Spi {
             ref cs,
@@ -671,10 +671,7 @@ fn lower_device(
         } => {
             let cs = match *cs {
                 ir::Select::Hardware(index) => Select::Hardware(index),
-                ir::Select::Gpio(id) => {
-                    require_pin_backend(ir.target().family, &format!("{site}.cs.pin"))?;
-                    Select::Gpio(gpio_pad(ir, id)?)
-                }
+                ir::Select::Gpio(id) => Select::Gpio(gpio_pad(ir, id)?),
             };
             DeviceKind::Spi {
                 cs,

@@ -63,6 +63,9 @@ pub enum ClaimError {
     TimedOut,
     /// The backend refused with its own status code (an SCMI status, for example).
     Denied(i32),
+    /// The backend could not complete the exchange: its channel to the platform
+    /// failed or the answer broke the protocol. Not a refusal.
+    Failed,
 }
 
 impl core::fmt::Display for ClaimError {
@@ -73,6 +76,7 @@ impl core::fmt::Display for ClaimError {
             Self::Busy => f.write_str("claim backend is busy"),
             Self::TimedOut => f.write_str("claim backend timed out"),
             Self::Denied(status) => write!(f, "claim denied with status {status}"),
+            Self::Failed => f.write_str("claim backend exchange failed"),
         }
     }
 }

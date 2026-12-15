@@ -79,6 +79,24 @@ pub(super) struct Codegen {
     pub takes_singletons: bool,
 }
 
+/// Who answers the core's platform-management requests, and so what
+/// `Peripherals::PLATFORM` holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Platform {
+    /// The core writes the clock and pad registers itself through the chip
+    /// HAL (STM32MP2, and the i.MX 93 all-secure opt-out). There is no
+    /// `PLATFORM` field yet: a register-backed provider is not built.
+    Mmio,
+    /// No platform backend at all: nothing answers the core's claims or pads.
+    /// No core is lowered this way yet, so emitting it is unimplemented.
+    #[expect(dead_code, reason = "reserved for a core with no platform backend")]
+    None,
+    /// The i.MX 93 secure stage's CMSE services.
+    Cmse,
+    /// The System Manager over SCMI (i.MX 95/952), from the generated agent.
+    Scmi,
+}
+
 #[derive(Default)]
 struct Fields {
     definitions: Vec<TokenStream>,
@@ -93,7 +111,7 @@ impl Fields {
 }
 
 impl Peripherals {
-    pub(super) fn assignment(&self, core: VisibleCore, cmse: bool) -> Codegen {
+    pub(super) fn assignment(&self, core: VisibleCore, platform: Platform) -> Codegen {
         let hal: Path = syn::parse_str(&self.hal_crate).expect("valid HAL path");
         let mut fields = Fields::default();
         let mut init = TokenStream::new();
@@ -166,12 +184,19 @@ impl Peripherals {
             );
         }
         let takes_singletons = !fields.definitions.is_empty();
-        if cmse {
-            fields.push(
+        match platform {
+            Platform::Mmio => {}
+            Platform::None => unimplemented!("{core}: a core with no platform backend"),
+            Platform::Cmse => fields.push(
                 ident("PLATFORM"),
                 quote! { ::consortium_pmi_cmse::Cmse },
                 quote! { __platform },
-            );
+            ),
+            Platform::Scmi => fields.push(
+                ident("PLATFORM"),
+                quote! { PlatformProvider },
+                quote! { __scmi.platform() },
+            ),
         }
         let Fields {
             definitions,

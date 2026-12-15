@@ -38,6 +38,19 @@ const STATE_ENABLE: u32 = 1;
 /// `CLOCK_CONFIG_SET` attributes: state `DISABLE`.
 const STATE_DISABLE: u32 = 0;
 
+/// The `CLOCK_CONFIG_SET` parameters for clock protocol major version `major`:
+/// the request bytes and how many of them to send.
+fn config_set_request(major: u16, id: ClockId, state: u32) -> ([u8; 12], usize) {
+    if major >= 3 {
+        // id, attributes, oem_config_val (no OEM type)
+        (words::<12>(&[id.0, state, 0]), 12)
+    } else {
+        let mut req = [0u8; 12];
+        req[..8].copy_from_slice(&words::<8>(&[id.0, state]));
+        (req, 8)
+    }
+}
+
 impl<R: Region, D: Doorbell> Client<R, D> {
     async fn clock_config_set(&mut self, id: ClockId, state: u32) -> Result<(), Error<D::Error>> {
         let major = match self.clock_major {
@@ -48,17 +61,53 @@ impl<R: Region, D: Doorbell> Client<R, D> {
                 major
             }
         };
-        if major >= 3 {
-            // id, attributes, oem_config_val (no OEM type)
-            let req = words::<12>(&[id.0, state, 0]);
-            self.call(ProtocolId::CLOCK, CONFIG_SET, &req, &mut [])
-                .await?;
-        } else {
-            let req = words::<8>(&[id.0, state]);
-            self.call(ProtocolId::CLOCK, CONFIG_SET, &req, &mut [])
-                .await?;
-        }
+        let (req, len) = config_set_request(major, id, state);
+        self.call(ProtocolId::CLOCK, CONFIG_SET, &req[..len], &mut [])
+            .await?;
         Ok(())
+    }
+
+    fn blocking_clock_config_set(
+        &mut self,
+        id: ClockId,
+        state: u32,
+        mut expired: impl FnMut() -> bool,
+    ) -> Result<(), Error<D::Error>> {
+        let major = match self.clock_major {
+            Some(major) => major,
+            None => {
+                let major = self
+                    .blocking_protocol_version(ProtocolId::CLOCK, &mut expired)?
+                    .major();
+                self.clock_major = Some(major);
+                major
+            }
+        };
+        let (req, len) = config_set_request(major, id, state);
+        self.blocking_call(ProtocolId::CLOCK, CONFIG_SET, &req[..len], &mut [], expired)?;
+        Ok(())
+    }
+
+    /// [`ClockProvider::enable`] without an executor, for a synchronous claim:
+    /// spin until the platform answers or `expired` reports the deadline passed
+    /// ([`Error::TimedOut`]). `expired` spans the whole operation, including the
+    /// one-time clock protocol version query.
+    pub fn blocking_clock_enable(
+        &mut self,
+        id: ClockId,
+        expired: impl FnMut() -> bool,
+    ) -> Result<(), Error<D::Error>> {
+        self.blocking_clock_config_set(id, STATE_ENABLE, expired)
+    }
+
+    /// [`ClockProvider::disable`] without an executor; see
+    /// [`blocking_clock_enable`](Self::blocking_clock_enable).
+    pub fn blocking_clock_disable(
+        &mut self,
+        id: ClockId,
+        expired: impl FnMut() -> bool,
+    ) -> Result<(), Error<D::Error>> {
+        self.blocking_clock_config_set(id, STATE_DISABLE, expired)
     }
 }
 

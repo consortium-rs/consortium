@@ -100,6 +100,17 @@ impl<R: Region, D: Doorbell> Client<R, D> {
         self.transport.into_parts()
     }
 
+    /// How this agent learns of completion.
+    pub fn completion(&self) -> Completion {
+        self.transport.completion()
+    }
+
+    /// Change how this agent learns of completion, from the next request on
+    /// ([`SmtTransport::set_completion`]).
+    pub fn set_completion(&mut self, completion: Completion) {
+        self.transport.set_completion(completion);
+    }
+
     /// Send command `message` of `protocol` with parameters `request`, and copy
     /// its return values into `response`.
     ///
@@ -165,6 +176,23 @@ impl<R: Region, D: Doorbell> Client<R, D> {
         response: &mut [u8],
     ) -> Result<(), Error<D::Error>> {
         let len = self.call(protocol, message, request, response).await?;
+        if len < response.len() {
+            return Err(ProtocolError::ShortResponse { len }.into());
+        }
+        Ok(())
+    }
+
+    /// [`blocking_call`](Self::blocking_call), requiring at least
+    /// `response.len()` bytes back.
+    pub(crate) fn blocking_call_exact(
+        &mut self,
+        protocol: ProtocolId,
+        message: u8,
+        request: &[u8],
+        response: &mut [u8],
+        expired: impl FnMut() -> bool,
+    ) -> Result<(), Error<D::Error>> {
+        let len = self.blocking_call(protocol, message, request, response, expired)?;
         if len < response.len() {
             return Err(ProtocolError::ShortResponse { len }.into());
         }

@@ -555,12 +555,33 @@ against the tables imx-sm generates from `mx95frdmrpmsg.cfg`, and passed the sam
 clock permissions, an enable/rate/disable on LPUART3, `Denied` on LPI2C1's clock and
 `UART1_RXD`, and bus errors on LPUART1 and LPI2C1 caught with `CCR.BFHFNMIGN` under
 `FAULTMASK` instead of faulting the core.
-Not built yet:
-`consortium-cfg` lowering of clock/pin settings into calls from the synchronous
-generated MCU `init()` (`blocking_call` is the primitive it would use; the provider
-traits are async and have no blocking form yet), the platform/server role,
-notifications and delayed responses, NXP vendor protocols, a register backend, and
-RPMI.
+
+Generated M7 `init()` builds the agent from that record (SUP-C3.1, `analysis::scmi` and
+`emit::rust::scmi` in `consortium-cfg`) right after `<hal>::init()`: `bell::mu` on the
+`MU5_MUA` singleton, the buffer at the core's alias, one blocking, polled BASE
+`PROTOCOL_VERSION` (a silent System Manager panics `init()`), then a `SharedClient`
+(`consortium-pmi-scmi::shared`). Its `ScmiClaims` handle is installed with
+`claim::install` before any driver; `Peripherals::PLATFORM` is the `ScmiPlatform`
+handle (the async providers, doorbell-completed, typed `PlatformProvider`). Each request
+leases the client for one exchange, so the two users never interleave: a request while
+the other holds it is `ClaimError::Busy` / `Error::ChannelBusy`. `ScmiClaims` polls for
+its blocking calls and restores the client's completion. The MU5 completion line joins
+the doorbell vector table, so `MU5_A` is a generated vector. The blocking helpers are
+typed methods on `Client` (`blocking_protocol_version`, `blocking_clock_enable`/
+`_disable`, `blocking_pin_setting`, `blocking_pin_configure`); the provider traits stay
+async.
+
+`ScmiClaims` is also the pad applier (SUP-C3.2), once given the chip HAL's
+`pinctrl::IOMUXC` (`IomuxcLayout`: daisy base `0x408` on i.MX 95, `0x460` on i.MX 952,
+plus the pad-control encoder), so `assign_pins!` is emitted for the M7 as on STM32MP2.
+The System Manager accepts only NXP's OEM pinctrl types — `MUX` 192, `CONFIG` 193,
+`DAISY_ID` 194, `DAISY_CFG` 195 (`sm/rpc/scmi/rpc_scmi_pinctrl.c`) — never the spec's
+standard ones, and forgets a `DAISY_ID` at the end of its message, so the splitter keeps
+it with its `DAISY_CFG`. Pin id is the mux offset / 4. `CONFIG` replaces the whole pad
+word, so partial settings read it first with `PINCTRL_SETTINGS_GET`.
+Not built yet: System Manager clock keys on i.MX 95/952 instances and the rate snapshot (SUP-C3.3), the
+platform/server role, notifications and delayed responses, NXP vendor protocols, a
+register backend, and RPMI.
 
 `tests/fake_server.rs` drives the agent against a scripted platform over a heap-backed
 `UncachedRegion`; extend it before reaching for hardware. Under `defmt`,
@@ -1037,7 +1058,9 @@ required cache policy.
 `Peripherals` is generated locally rather than re-exporting the HAL's full bundle. On
 firmware it contains exactly the uppercase singleton fields declared in
 `[peripheral.*]`; doorbells and the time-driver timer are consumed internally and never
-exposed. A peripheral whose clock has a stated rate in the IR gets
+exposed. A core with a platform backend also gets `PLATFORM`: `consortium_pmi_cmse::Cmse`
+on an i.MX 93 with the secure stage, the SCMI `PlatformProvider` on the i.MX 95/952 M7.
+A peripheral whose clock has a stated rate in the IR gets
 `<NAME>_CLOCK_HZ`, and I2C gets `<NAME>_FREQUENCY` (for example
 `LPI2C1_CLOCK_HZ`/`LPI2C1_FREQUENCY`), and users construct drivers themselves. On AP it
 contains platform owners (`uio` and the optional debug console), with the debug field

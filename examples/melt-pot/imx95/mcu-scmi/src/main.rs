@@ -27,9 +27,11 @@
 //! bring-up run, plus `HIL S1` (BASE) and `HIL S2` (the agent's clock, pin and
 //! peripheral rights, [`rights`]), this check's verdicts.
 //!
-//! The agent is hand-built: SUP-C's generated `init()` will construct it from
-//! the chip database's `platform.scmi` record, but until then nothing does, so
-//! [`scmi`] repeats the record's values.
+//! Generated `init()` now builds an agent from the chip database's
+//! `platform.scmi` record (SUP-C3.1), probes BASE once, and emits the `MU5_A`
+//! vector and NVIC enable this check's doorbell completion relies on. The check
+//! still builds its own clients from the record's values, because the CRC pass
+//! must write the window raw; the generated agent is idle meanwhile.
 
 #![no_std]
 #![no_main]

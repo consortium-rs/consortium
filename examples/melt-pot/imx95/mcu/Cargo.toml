@@ -58,6 +58,12 @@ consortium-hal-imx9 = { default-features = false, features = [
   "time-driver-lpit",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
 
+# The SCMI agent generated `init()` builds from the chip database's
+# `platform.scmi` record (SUP-C3.1).
+consortium-pmi-scmi = { features = [
+  "defmt",
+], path = "../../../../crates/consortium-pmi-scmi", version = "0.7.0" }
+
 # Firmware runtime.
 consortium-dbg = { default-features = false, features = [
   "logger",

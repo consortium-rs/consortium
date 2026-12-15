@@ -316,9 +316,8 @@ Shared codegen, landing here once:
 `assign_pins!` goes through the installed backend, so the output is the same on every
 family; what differs is when it can run. STM32MP2 runs it on the register fallback,
 and i.MX 93 on the secure IOMUXC fallback until SUP-C2.5's CMSE backend, with no codegen
-change. i.MX 95/952 has no fallback (the System Manager owns IOMUXC), so a pin there
-would panic with `NoApplier` at boot until SUP-C3.2's SCMI backend: its pin lowering is
-refused at build time until then. Snapshots cover every family; board runs follow each
+change. i.MX 95/952 has no fallback (the System Manager owns IOMUXC), so its pin lowering was
+refused at build time until SUP-C3.2's SCMI backend (2026-12-14). Snapshots cover every family; board runs follow each
 family's backend.
 
 ### SUP-C1.6: the RIF snippet

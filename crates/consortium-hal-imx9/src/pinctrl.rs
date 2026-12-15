@@ -1,7 +1,8 @@
 //! Apply generated pin routes without taking ownership of the peripheral.
 
 pub use consortium_hal::pinctrl::{
-    AssignError, Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed, assign_with,
+    AssignError, IomuxcLayout, Mux, Pad, PadApplier, PadError, PadId, PinConfig, PinFor, Speed,
+    assign_with,
 };
 
 use crate::{Peri, PeripheralType};
@@ -86,7 +87,7 @@ impl PadApplier for Registers {
         else {
             return Err(PadError::UnsupportedMux);
         };
-        let (mask, value) = pad_bits(configs)?;
+        let (mask, value) = pad_control(configs)?;
         let register = |offset| self.0.wrapping_byte_add(usize::from(offset));
         if mask != 0 {
             let pad_ctl = register(config);
@@ -105,8 +106,13 @@ impl PadApplier for Registers {
     }
 }
 
-#[cfg(any(feature = "mimx93", test))]
-fn pad_bits(config: &[PinConfig]) -> Result<(u32, u32), PadError> {
+/// The pad-control register bits `config` sets, as `(mask, value)`: write
+/// `(current & !mask) | value`.
+///
+/// One layout on i.MX 93, 95 and 952 (`DSE` 6:1, `FSEL1` 8:7, `PU` 9, `PD` 10,
+/// `OD` 11, `HYS` 12; the System Manager's `devices/MIMX95/drivers/fsl_iomuxc.h`
+/// agrees). Drive strength is 1–6 enabled `DSE` legs; slew rate is `FSEL1`.
+pub fn pad_control(config: &[PinConfig]) -> Result<(u32, u32), PadError> {
     let mut mask = 0;
     let mut value = 0;
     for &setting in config {
@@ -126,6 +132,20 @@ fn pad_bits(config: &[PinConfig]) -> Result<(u32, u32), PadError> {
     }
     Ok((mask, value))
 }
+
+/// This chip's IOMUXC, for a backend that applies routes for the M7 (the System
+/// Manager over SCMI). Daisy registers start at `0x408` on i.MX 95 and `0x460`
+/// on i.MX 952, as in Linux's `pinctrl-imx-scmi.c` (`IMX95_DAISY_OFF`,
+/// `IMX952_DAISY_OFF`) and the lowest input offset in each generated map.
+#[cfg(any(feature = "mimx95", feature = "mimx952"))]
+pub const IOMUXC: IomuxcLayout = IomuxcLayout {
+    daisy_base: if cfg!(feature = "mimx952") {
+        0x460
+    } else {
+        0x408
+    },
+    pad_control,
+};
 
 #[cfg(test)]
 mod tests {

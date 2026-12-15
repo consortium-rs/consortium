@@ -110,6 +110,16 @@ impl<R: Region, D: Doorbell> SmtTransport<R, D> {
         self.completion
     }
 
+    /// Change how this transport learns of completion.
+    ///
+    /// Takes effect from the next request, since the completion-interrupt flag
+    /// is written with the request. A shared client switches to
+    /// [`Completion::Poll`] for its blocking calls, so the platform does not ring
+    /// a line nobody waits on, and back for async callers.
+    pub fn set_completion(&mut self, completion: Completion) {
+        self.completion = completion;
+    }
+
     /// Hand a request to the platform if the channel is free now, and ring.
     ///
     /// [`TryError::WouldBlock`] means the platform still owns the channel — an
