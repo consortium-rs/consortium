@@ -195,7 +195,7 @@ if [ "$PLATFORM" = 1 ]; then
     stm32mp25) STAGES="$STAGES
 P1 yes ownership: RIF CID check, secure vector probe, a CID1 timer refused
 P2 yes clocks: runtime check, snapshot and live rates, TIM2 measured
-P3 yes time base: a 200 ms Embassy timer in core cycles
+P3 yes time base: 200 ms of Embassy time in core cycles
 P4 yes pins: UART5 on PG9/PG10, mux read back, 64 bytes sent
 P5 yes GPIO: named output and input" ;;
     imx93) STAGES="$STAGES

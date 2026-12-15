@@ -57,7 +57,7 @@ the USER2 button (PC11, pulled up on the board).
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1    | TIM2, UART5 and I2C1 have a static CID2 (or disabled) RIFSC filter, and TIM4 (CID1 in the reference configuration) is refused by `claim::check` as `NotGranted` |
 | P2    | HSE reads 40 MHz live, and the UART5, I2C1 and TIM2 snapshot rates equal the live tree; TIM2's measured rate is logged                                          |
-| P3    | a 200 ms Embassy timer takes 200 ms ± 2% in core cycles                                                                                                         |
+| P3    | 200 ms of Embassy time, spun on so the core stays awake, takes 200 ms ± 2% in core cycles                                                                       |
 | P4    | PG9/PG10 read back alternate function 5, 64 bytes leave UART5 and `TC` sets; with a jumper from PG9 to PG10 all 64 also come back                               |
 | P5    | LED3 driven active reads `ODR` bit 6 low (and the LED stays lit), inactive reads it high; USER2 reads high while not pressed                                    |
 | R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                  |

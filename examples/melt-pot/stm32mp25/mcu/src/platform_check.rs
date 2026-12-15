@@ -26,8 +26,9 @@
 //! - `HIL P2` clocks: HSE at the manifest's 40 MHz, and each owned node's
 //!   snapshot rate equal to the live one. TIM2's counter is also measured
 //!   against the core's cycle counter and logged.
-//! - `HIL P3` time base: a 200 ms Embassy timer measured in core cycles. The
-//!   application's `HIL R1` grades the same thing on Linux's clock.
+//! - `HIL P3` time base: 200 ms of Embassy time, spun on with the core awake,
+//!   measured in core cycles. The application's `HIL R1` grades the same
+//!   thing on Linux's clock.
 //! - `HIL P4` pins: UART5's PG9/PG10 mux read back from `MODER`/`AFRH`, then 64
 //!   bytes sent and `TC` seen. With a jumper from PG9 to PG10 the bytes are also
 //!   compared; without one that sub-check is skipped and says so.
@@ -50,7 +51,7 @@ use consortium_hal_stm32mp2::peripherals::{I2C1, TIM2, TIM4, UART5};
 use consortium_hal_stm32mp2::rcc::{Clock, Clocked, Clocks};
 use consortium_hal_stm32mp2::rif::{self, CidFilter, Peripheral};
 use consortium_hal_stm32mp2::uart::{self, Uart};
-use embassy_time::{Duration, Instant, Timer};
+use embassy_time::{Duration, Instant};
 use embedded_io::{Read, ReadReady, Write, WriteReady};
 
 /// The HSE crystal the manifest declares (`[clock.hse] rate`).
@@ -79,7 +80,7 @@ pub async fn run(
 ) {
     p1_ownership();
     p2_clocks().await;
-    p3_time_base().await;
+    p3_time_base();
     p4_pins(uart5).await;
     p5_gpio(led, user2);
     svtor_probe();
@@ -234,21 +235,24 @@ async fn p2_clocks() {
     );
 }
 
-async fn p3_time_base() {
+fn p3_time_base() {
     if !enable_cycle_counter() || core_hz() == 0 {
         defmt::error!("HIL P3 FAIL no cycle counter to measure against");
         return;
     }
+    // Spin on the time driver rather than awaiting a `Timer`: an await lets the
+    // executor `wfi`, and the cycle counter stops while the core sleeps.
     let cyc0 = cortex_m::peripheral::DWT::cycle_count();
     let start = Instant::now();
-    Timer::after_millis(200).await;
+    let deadline = start + Duration::from_millis(200);
+    while Instant::now() < deadline {}
     let embassy_us = start.elapsed().as_micros();
     let cycles = cortex_m::peripheral::DWT::cycle_count().wrapping_sub(cyc0);
     let core_us = u64::from(cycles) * 1_000_000 / u64::from(core_hz());
     // 2%, as `run.sh` grades `HIL R1`.
     let pass = core_us * 100 >= embassy_us * 98 && core_us * 100 <= embassy_us * 102;
     defmt::info!(
-        "HIL P3 {=str} 200 ms Embassy timer took embassy_us={=u64} core_us={=u64}",
+        "HIL P3 {=str} 200 ms of Embassy time took embassy_us={=u64} core_us={=u64}",
         verdict(pass),
         embassy_us,
         core_us
