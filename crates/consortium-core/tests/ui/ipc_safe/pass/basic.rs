@@ -1,4 +1,4 @@
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 
 #[derive(IpcSafe)]
 struct Header {
@@ -18,7 +18,7 @@ enum Message<T> {
     },
 }
 
-fn assert_ipc_safe<T: consortium_ipc::IpcSafe>() {}
+fn assert_ipc_safe<T: consortium_core::ipc::IpcSafe>() {}
 
 fn main() {
     assert_ipc_safe::<Header>();

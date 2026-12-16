@@ -613,7 +613,6 @@ dependencies = [
  "consortium-dts",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
- "consortium-ipc",
  "consortium-ipc-transport-memory",
  "consortium-pmi-cmse",
  "consortium-runtime-app",
@@ -650,6 +649,7 @@ dependencies = [
  "critical-section",
  "defmt",
  "embedded-hal 1.0.0",
+ "futures",
  "postcard",
  "prost",
  "rkyv",
@@ -773,7 +773,7 @@ dependencies = [
 name = "consortium-hmi-input"
 version = "0.7.0"
 dependencies = [
- "consortium-ipc",
+ "consortium-core",
  "postcard",
  "serde",
 ]
@@ -807,22 +807,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc"
-version = "0.7.0"
-dependencies = [
- "consortium-core",
- "consortium-macros",
- "defmt",
- "futures",
- "trybuild",
-]
-
-[[package]]
 name = "consortium-ipc-transport-fdcan"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
- "consortium-ipc",
  "defmt",
  "embedded-can",
  "futures",
@@ -845,7 +833,6 @@ version = "0.7.0"
 dependencies = [
  "atomic-waker",
  "consortium-core",
- "consortium-ipc",
  "crc32fast",
  "critical-section",
  "defmt",
@@ -873,7 +860,6 @@ dependencies = [
  "consortium-core",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
- "consortium-ipc",
  "crc32fast",
  "defmt",
  "embedded-io-async",
@@ -948,7 +934,6 @@ dependencies = [
  "consortium-core",
  "consortium-dbg",
  "consortium-hmi",
- "consortium-ipc",
  "consortium-ipc-transport-memory",
  "consortium-macros",
  "consortium-tee",
@@ -966,7 +951,6 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
- "consortium-ipc",
  "consortium-ipc-transport-fdcan",
  "consortium-ipc-transport-memory",
  "consortium-ipc-transport-uart",
@@ -2317,7 +2301,7 @@ dependencies = [
 name = "melt-pot-shared"
 version = "0.7.0"
 dependencies = [
- "consortium-ipc",
+ "consortium-core",
  "serde",
 ]
 

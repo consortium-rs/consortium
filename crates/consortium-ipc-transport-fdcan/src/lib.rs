@@ -20,7 +20,7 @@
 //! This is the second *wired*, Type-B transport in the workspace, after
 //! [`consortium-ipc-transport-uart`]. Type-B means the link itself is the
 //! notification: a frame arriving is the wakeup, so there is no
-//! [`Doorbell`](consortium_ipc::Doorbell) and no `Side` — unlike shared memory,
+//! [`Doorbell`](consortium_core::ipc::Doorbell) and no `Side` — unlike shared memory,
 //! where both are needed to coordinate two cores over one window.
 //!
 //! # Wire format
@@ -66,7 +66,7 @@
 //!
 //! # Identifiers
 //!
-//! [`Chan`](consortium_ipc::Chan) does not go on the wire. CAN frames already
+//! [`Chan`](consortium_core::ipc::Chan) does not go on the wire. CAN frames already
 //! carry an identifier, so each half is bound to one: the transmit half stamps
 //! it into every frame, and the receive half drops anything else. The two
 //! directions **must** use different identifiers, since both halves see every
@@ -120,7 +120,7 @@
 //!   frames from a burst, and the segmentation layer will report the resulting
 //!   sequence gap and drop that message. The i.MX9 driver's single receive
 //!   mailbox makes this tighter than the STM32MP2's eight-element FIFO.
-//! - One [`Chan`](consortium_ipc::Chan) per transport; no multiplexing.
+//! - One [`Chan`](consortium_core::ipc::Chan) per transport; no multiplexing.
 //! - Losing exactly a multiple of 64 consecutive frames is invisible to the
 //!   sequence counter. The codec's decode is the backstop.
 //!
@@ -129,7 +129,7 @@
 //! | Feature | Effect |
 //! | ------- | ------ |
 //! | `std`   | Default. Widens `MaybeSend` to `Send` and routes logging to `tracing`. |
-//! | `alloc` | Implied by `std`; enables `consortium-ipc`'s allocating paths. |
+//! | `alloc` | Implied by `std`; a capability marker for allocating callers. |
 //! | `defmt` | Routes logging to `defmt` and derives `Format` on [`Error`]. |
 //!
 //! `std` does not select a second set of impls: the

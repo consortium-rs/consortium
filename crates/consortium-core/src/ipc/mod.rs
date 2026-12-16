@@ -1,4 +1,3 @@
-#![cfg_attr(not(feature = "std"), no_std)]
 // Copyright 2026 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,20 +14,20 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Core inter-processor communication primitives for Consortium.
+//! Typed inter-processor communication: channels, transceivers and `IpcSafe`.
 //!
-//! This crate is the abstraction layer that every Consortium link is built from.
+//! This module is the abstraction layer that every Consortium link is built from.
 //! It defines the typed endpoints application and firmware code call and the
 //! marker types that keep a message meaningful on both sides of a core boundary,
 //! and re-exports the transport and doorbell traits beneath them. It performs no
 //! hardware access, no allocation, and hosts no executor; concrete links live in
-//! `consortium-ipc-transport-*`, serialization in `consortium_core::codec`, and the
-//! transport and doorbell traits themselves in `consortium-core` — below IPC, so
-//! that SCMI and the debug ring share them.
+//! `consortium-ipc-transport-*`, serialization in [`crate::codec`], and the
+//! transport and doorbell traits themselves at the crate root, where SCMI and the
+//! debug ring share them.
 //!
 //! # Architecture
 //!
-//! Five traits (the first three defined in `consortium-core` and re-exported here)
+//! Five traits (the first three defined at the crate root and re-exported here)
 //! compose into two user-facing types:
 //!
 //! ```text
@@ -46,7 +45,7 @@
 //! - [`SendTransport`] and [`RecvTransport`] move bytes and report their MTU. Both
 //!   return `impl Future<..> + MaybeSend`, so implementations may be plain
 //!   `async fn`s awaiting unnameable futures.
-//! - [`Channel`] adds a message type and a [`consortium_core::codec::CodecFor`] to one
+//! - [`Channel`] adds a message type and a [`crate::codec::CodecFor`] to one
 //!   transport half.
 //!   It never allocates: the caller supplies a `&'static mut [u8]` scratch buffer
 //!   sized for the transport MTU.
@@ -62,7 +61,7 @@
 //!
 //! ```rust,ignore
 //! use consortium_core::codec::PostcardCodec;
-//! use consortium_ipc::{Chan, Channel, Connect, Rx, Transceiver, Tx};
+//! use consortium_core::ipc::{Chan, Channel, Connect, Rx, Transceiver, Tx};
 //!
 //! // Rendezvous once, before any traffic and before splitting.
 //! transport.connect(params).await?;
@@ -86,7 +85,7 @@
 //! and/or [`RecvTransport`]. A transport that hands a frame over in one
 //! non-waiting step (a shared-memory slot) should also implement
 //! [`TrySendTransport`] / [`TryRecvTransport`], and can then build its async
-//! halves on `consortium_core::wait::park_until`.
+//! halves on [`crate::wait::park_until`].
 //! Implement [`Connect`] when a peer must agree before traffic flows, using
 //! `Params = ()` if nothing is negotiated. Report honest `max_send_size` /
 //! `max_recv_size`: callers size their scratch buffers from them. If the link owns
@@ -95,27 +94,20 @@
 //!
 //! # Features
 //!
-//! The crate is `no_std` unless `std` is enabled.
-//!
-//! - `alloc` — link `alloc`.
-//! - `futures` — futures-oriented helpers.
-//! - `tracing` — route internal logging to `consortium_core::log`'s `tracing` backend.
-//! - `defmt` — route internal logging to `defmt` and derive `defmt::Format`.
-//! - `std` — `alloc + futures + tracing`, and makes [`MaybeSend`] require `Send`
-//!   (which Tokio's multi-threaded executor needs). Leave it off for Embassy.
-
-#[cfg(feature = "alloc")]
-extern crate alloc;
+//! The module is always compiled. `consortium-core`'s `std` makes [`MaybeSend`]
+//! require `Send` (which Tokio's multi-threaded executor needs; leave it off for
+//! Embassy), and its `log-defmt` / `log-tracing` select where the channel's
+//! internal logging goes.
 
 pub(crate) mod channel;
 pub(crate) mod sealed;
 pub(crate) mod transceiver;
 pub(crate) mod wire;
 
-// The signaling and transport vocabulary lives in `consortium-core`, below every
+// The signaling and transport vocabulary lives at the crate root, below every
 // subsystem that talks to another core (IPC, SCMI, the debug ring); IPC re-exports it
 // so its trait stack reads as one API.
-pub use consortium_core::{
+pub use crate::{
     AckSendTransport, Chan, ChanValidate, Connect, Doorbell, MaybeSend, Primary, RecvTransport,
     Secondary, SendTransport, Side, Tertiary, TransportError, TryError, TryRecvTransport,
     TrySendTransport,

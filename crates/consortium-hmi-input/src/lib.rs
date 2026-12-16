@@ -26,7 +26,7 @@
 //! type expressed in **logical UI coordinates**, plus a pull-based
 //! [`InputSource`] contract that every source implements.
 //!
-//! [`InputEvent`] derives [`consortium_ipc::IpcSafe`] and `serde`, so a
+//! [`InputEvent`] derives [`consortium_core::ipc::IpcSafe`] and `serde`, so a
 //! real-time core can serialize events with a Consortium codec and forward
 //! them across IPC to a Linux HMI host exactly like any other cross-core
 //! message. The type is `no_std` and allocation-free, so the same definition

@@ -37,9 +37,6 @@ melt-pot-shared = { path = "../../shared", version = "0.7.0" }
 # melt-pot-imx95-ta = { default-features = false, features = ["ca"], path = "../ta" }
 
 # Named directly by the generated `consortium.gen.rs`.
-consortium-ipc = { features = [
-  "std",
-], path = "../../../../crates/consortium-ipc", version = "0.7.0" }
 consortium-ipc-transport-memory = { default-features = false, features = [
   "std",
 ], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.7.0" }

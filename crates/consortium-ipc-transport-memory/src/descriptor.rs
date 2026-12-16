@@ -53,8 +53,8 @@ use crate::transport::RegionSharedMemoryTransportable;
 use crate::utils::{rv_u8, rv_u32, wv_u8, wv_u32};
 use crate::{Error, SharedMemoryTransport};
 use consortium_core::descriptor::{DescriptorHeader, DescriptorMagic};
-use consortium_ipc::{Chan, Doorbell, Secondary};
-use consortium_ipc::{Primary, Side};
+use consortium_core::ipc::{Chan, Doorbell, Secondary};
+use consortium_core::ipc::{Primary, Side};
 use core::sync::atomic::Ordering;
 
 pub const CHANNEL_NUM_MAX: usize = 16;
@@ -62,7 +62,7 @@ pub const CHANNEL_NUM_MAX: usize = 16;
 /// Channel-entry flag: acknowledgement doorbell lines are wired for this channel.
 ///
 /// This is a capability, not a mode. It says `send_acked` is usable on the channel; it
-/// does not make ordinary [`send`](consortium_ipc::SendTransport::send) acknowledge
+/// does not make ordinary [`send`](consortium_core::ipc::SendTransport::send) acknowledge
 /// anything. Whether an individual message wants an acknowledgement is recorded in that
 /// message's slot header instead.
 pub const FLAG_CHAN_ACK_CAPABLE: u8 = 1 << 0;
@@ -83,9 +83,9 @@ pub const FLAG_CHAN_ACK_CAPABLE: u8 = 1 << 0;
 /// which a secondary asking for more than the primary published does not
 /// enlarge.
 ///
-/// [`Connect::Params`]: consortium_ipc::Connect::Params
-/// [`max_send_size`]: consortium_ipc::SendTransport::max_send_size
-/// [`max_recv_size`]: consortium_ipc::RecvTransport::max_recv_size
+/// [`Connect::Params`]: consortium_core::ipc::Connect::Params
+/// [`max_send_size`]: consortium_core::ipc::SendTransport::max_send_size
+/// [`max_recv_size`]: consortium_core::ipc::RecvTransport::max_recv_size
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DescriptorLayout {
@@ -630,7 +630,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
     /// - All values in `channels` do not cause out-of-bounds offsets
     /// - Should set a timeout for the doorbell wait to avoid deadlock if the secondary core fails to respond.
     ///
-    /// [`Connect::connect`]: consortium_ipc::Connect::connect
+    /// [`Connect::connect`]: consortium_core::ipc::Connect::connect
     pub async unsafe fn descriptor_init(
         base: *mut u8,
         layout: DescriptorLayout,
@@ -666,7 +666,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
     /// `base` must be valid for at least `CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE` bytes.
     /// All accesses use `read_volatile`; the region must be DMA-coherent.
     ///
-    /// [`Connect::connect`]: consortium_ipc::Connect::connect
+    /// [`Connect::connect`]: consortium_core::ipc::Connect::connect
     pub async unsafe fn descriptor_ack(
         base: *mut u8,
         layout: DescriptorLayout,

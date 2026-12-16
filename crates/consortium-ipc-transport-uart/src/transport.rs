@@ -18,7 +18,7 @@
 //!
 //! UART is a *wired* transport with an implicit, transport-coupled (Type-B)
 //! doorbell: the arrival of bytes is itself the notification, so unlike the
-//! shared-memory transport there is no [`Doorbell`](consortium_ipc::Doorbell)
+//! shared-memory transport there is no [`Doorbell`](consortium_core::ipc::Doorbell)
 //! type parameter. There is no `Side` parameter either — direction is
 //! physical (the TX and RX wires).
 //!
@@ -27,7 +27,7 @@
 //! traits (`embedded-io-async` or Tokio) that seam is blanket-implemented for.
 //! See [`crate::io`].
 
-use consortium_ipc::{
+use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
 };
 

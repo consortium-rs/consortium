@@ -33,7 +33,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use consortium_core::codec::PostcardCodec;
-use consortium_ipc::{Chan, Channel, Connect, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::ipc::{Chan, Channel, Connect, RecvTransport, Rx, SendTransport, Tx};
 use consortium_ipc_transport_fdcan::embedded_can::{Frame as _, Id, StandardId};
 use consortium_ipc_transport_fdcan::{
     CanErrorType, CanFrame, CanRx, CanTx, Error, FdcanTransport, FdcanTransportRx,

@@ -16,10 +16,10 @@
 
 //! Typed, multidirectional transceiver built on top of two [`Channel`]s.
 
-use consortium_core::codec::CodecFor;
+use crate::codec::CodecFor;
 
 use crate::AckSendTransport;
-use crate::{Channel, ChannelError, ReceivedMessage, Rx, Tx};
+use crate::ipc::{Channel, ChannelError, ReceivedMessage, Rx, Tx};
 use crate::{RecvTransport, SendTransport};
 
 /// A typed, multidirectional endpoint pairing a send half and a receive half.

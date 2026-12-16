@@ -98,8 +98,8 @@ pub fn initialize_instances(
                 .side(core)
                 .expect("core must participate in generated transceiver");
             let side_ty = match side {
-                DoorbellRingerSide::Primary => quote::quote! { ::consortium_ipc::Primary },
-                DoorbellRingerSide::Secondary => quote::quote! { ::consortium_ipc::Secondary },
+                DoorbellRingerSide::Primary => quote::quote! { ::consortium_core::ipc::Primary },
+                DoorbellRingerSide::Secondary => quote::quote! { ::consortium_core::ipc::Secondary },
             };
             // `impl_channel!` takes `$side` and `$doorbell` as independent type
             // parameters: the first is the descriptor role, the second carries
@@ -340,9 +340,9 @@ impl Transceiver {
                 format_ident!("new_acked"),
                 quote::quote! {
                     /// SAFETY: doorbell channel is verified to be valid in the config.
-                    let chan_ack_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(#ack_tx) };
+                    let chan_ack_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#ack_tx) };
                     /// SAFETY: doorbell channel is verified to be valid in the config.
-                    let chan_ack_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(#ack_rx) };
+                    let chan_ack_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#ack_rx) };
                 },
             ),
             _ => (format_ident!("new"), quote::quote! {}),
@@ -353,16 +353,16 @@ impl Transceiver {
         };
 
         let transport_side_ty = match side {
-            DoorbellRingerSide::Primary => quote::quote! { ::consortium_ipc::Primary },
-            DoorbellRingerSide::Secondary => quote::quote! { ::consortium_ipc::Secondary },
+            DoorbellRingerSide::Primary => quote::quote! { ::consortium_core::ipc::Primary },
+            DoorbellRingerSide::Secondary => quote::quote! { ::consortium_core::ipc::Secondary },
         };
         quote::quote! {{
             #region_stmt
             #doorbell_code
             /// SAFETY: doorbell channel is verified to be valid in the config.
-            let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(#chan_id_tx) };
+            let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#chan_id_tx) };
             /// SAFETY: doorbell channel is verified to be valid in the config.
-            let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(#chan_id_rx) };
+            let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#chan_id_rx) };
             #ack_channels
             /// SAFETY: the region is this channel's validated shared-memory
             /// window, whose offset 0x00 holds the descriptor, and the
@@ -487,7 +487,7 @@ impl DoorbellMeta {
         let id = self.id.unwrap_or(1) as usize;
         let (module, type_ident, side_ident) = self.idents(side);
         quote::quote! {
-            #module::#type_ident::<::consortium_ipc::#side_ident, #id>
+            #module::#type_ident::<::consortium_core::ipc::#side_ident, #id>
         }
     }
 
@@ -503,7 +503,7 @@ impl DoorbellMeta {
         let model = format_ident!("{}", self.r#type.to_string());
         quote::quote! {
             ::consortium_core::bell::service_interrupt::<
-                #module::#model<::consortium_ipc::#side_ident, #id>
+                #module::#model<::consortium_core::ipc::#side_ident, #id>
             >();
         }
     }
@@ -514,7 +514,7 @@ impl DoorbellMeta {
         let id = self.id.unwrap_or(1) as usize;
         let (module, type_ident, side_ident) = self.idents(side);
         quote::quote! {
-            #module::#type_ident<::consortium_ipc::#side_ident, #id>
+            #module::#type_ident<::consortium_core::ipc::#side_ident, #id>
         }
     }
 
@@ -786,13 +786,13 @@ mod tests {
             assert!(code.contains("new_acked"), "{core}: {code}");
             assert!(
                 code.contains(&format!(
-                    "chan_ack_tx = unsafe {{ :: consortium_ipc :: Chan :: new_unchecked ({own}u8)"
+                    "chan_ack_tx = unsafe {{ :: consortium_core :: ipc :: Chan :: new_unchecked ({own}u8)"
                 )),
                 "{core} must ring its own line: {code}"
             );
             assert!(
                 code.contains(&format!(
-                    "chan_ack_rx = unsafe {{ :: consortium_ipc :: Chan :: new_unchecked ({peer}u8)"
+                    "chan_ack_rx = unsafe {{ :: consortium_core :: ipc :: Chan :: new_unchecked ({peer}u8)"
                 )),
                 "{core} must wait on the peer's line: {code}"
             );
@@ -945,7 +945,7 @@ mod tests {
 
         let tokens = doorbell.as_path(DoorbellRingerSide::Primary).to_string();
         assert!(tokens.contains(":: consortium_core :: bell :: mu :: MuDoorbell"));
-        assert!(tokens.contains(":: consortium_ipc :: Primary"));
+        assert!(tokens.contains(":: consortium_core :: ipc :: Primary"));
         assert!(tokens.contains("7usize"));
     }
 
@@ -958,7 +958,7 @@ mod tests {
 
         let tokens = doorbell.as_path(DoorbellRingerSide::Secondary).to_string();
         assert!(tokens.contains(":: consortium_core :: bell :: hsem :: HsemDoorbell"));
-        assert!(tokens.contains(":: consortium_ipc :: Secondary"));
+        assert!(tokens.contains(":: consortium_core :: ipc :: Secondary"));
         assert!(tokens.contains("1usize"));
     }
 

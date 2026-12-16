@@ -73,7 +73,6 @@ consortium-core = { features = [
   "std",
   "stm32mp25x",
 ], path = "../consortium-core" }
-consortium-ipc = { path = "../consortium-ipc" }
 consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory" }
 insta = "1"
 rkyv = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }

@@ -252,12 +252,12 @@ mod tests {
         // in generated code: the register model derives the window.
         assert!(tokens[0].contains(
             ":: consortium_core :: bell :: service_interrupt :: < :: \
-             consortium_core :: bell :: ipcc :: Ipcc < :: consortium_ipc :: \
+             consortium_core :: bell :: ipcc :: Ipcc < :: consortium_core :: ipc :: \
              Secondary , 1usize > > ()"
         ));
         assert!(tokens[1].contains("fn IPCC2_RX ()"));
         assert!(tokens[1].contains(
-            ":: consortium_core :: bell :: ipcc :: Ipcc < :: consortium_ipc :: \
+            ":: consortium_core :: bell :: ipcc :: Ipcc < :: consortium_core :: ipc :: \
              Secondary , 2usize >"
         ));
     }
@@ -283,7 +283,7 @@ mod tests {
         assert!(tokens.contains("fn HSEM ()"));
         assert!(tokens.contains(
             ":: consortium_core :: bell :: service_interrupt :: < :: \
-             consortium_core :: bell :: hsem :: Hsem < :: consortium_ipc :: \
+             consortium_core :: bell :: hsem :: Hsem < :: consortium_core :: ipc :: \
              Secondary , 1usize > > ()"
         ));
     }
@@ -307,7 +307,7 @@ mod tests {
         assert!(tokens.contains("fn MU7_B ()"));
         assert!(tokens.contains(
             ":: consortium_core :: bell :: service_interrupt :: < :: \
-             consortium_core :: bell :: mu :: Mu < :: consortium_ipc :: \
+             consortium_core :: bell :: mu :: Mu < :: consortium_core :: ipc :: \
              Secondary , 7usize > > ()"
         ));
     }

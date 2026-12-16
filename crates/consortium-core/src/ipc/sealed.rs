@@ -16,14 +16,14 @@
 
 //! Sealing primitive for marker traits.
 //!
-//! [`Sealed`] is only implemented for the types defined inside this crate.
-//! Because [`crate::channel::Direction`] requires `Sealed` as a supertrait,
+//! [`Sealed`] is only implemented for the types defined inside this module.
+//! Because [`crate::ipc::channel::Direction`] requires `Sealed` as a supertrait,
 //! downstream crates can use it as a bound but cannot implement it for their
 //! own types. ([`crate::Side`] is sealed the same way in `consortium-core`.)
 
-/// Private supertrait used to seal [`crate::channel::Direction`] against
+/// Private supertrait used to seal [`crate::ipc::channel::Direction`] against
 /// external implementations.
 pub trait Sealed {}
 
-impl Sealed for crate::channel::Tx {}
-impl Sealed for crate::channel::Rx {}
+impl Sealed for crate::ipc::channel::Tx {}
+impl Sealed for crate::ipc::channel::Rx {}

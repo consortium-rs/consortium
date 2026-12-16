@@ -21,16 +21,16 @@ mod shared {
 
 ::consortium_ipc_transport_memory::channels!(LP, SENSOR);
 ::consortium_ipc_transport_memory::impl_channel!(
-    LP, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_ipc::Secondary, 8usize >, ::consortium_core::regions::UncachedRegion,
-    crate ::shared::PowerControl, crate ::shared::LowPowerData,
-    ::consortium_core::codec::PostcardCodec, 128usize, ack,
+    LP, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
+    ::consortium_core::ipc::Secondary, 8usize >,
+    ::consortium_core::regions::UncachedRegion, crate ::shared::PowerControl, crate
+    ::shared::LowPowerData, ::consortium_core::codec::PostcardCodec, 128usize, ack,
 );
 ::consortium_ipc_transport_memory::impl_channel!(
-    SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_ipc::Secondary, 7usize >, ::consortium_core::regions::CachedRegion,
-    crate ::shared::MotionControl, crate ::shared::SensorData,
-    ::consortium_core::codec::PostcardCodec, 128usize,
+    SENSOR, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
+    ::consortium_core::ipc::Secondary, 7usize >,
+    ::consortium_core::regions::CachedRegion, crate ::shared::MotionControl, crate
+    ::shared::SensorData, ::consortium_core::codec::PostcardCodec, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(
@@ -54,24 +54,24 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             8usize,
         > = ::consortium_hal_imx9::bell::mu(__db_mu8_mub)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(5u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(5u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(4u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(4u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_ack_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
+        let chan_ack_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_ack_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(0u8) };
+        let chan_ack_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(0u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new_acked(chan_tx, chan_rx, chan_ack_tx, chan_ack_rx, doorbell, region)
@@ -88,20 +88,20 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             7usize,
         > = ::consortium_hal_imx9::bell::mu(__db_mu7_mub)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(7u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(6u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(6u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)
@@ -128,7 +128,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU5_A() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Primary, 5usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Primary, 5usize>,
         >();
     }
     const _: () = ::core::assert!(
@@ -138,7 +138,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU7_B() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 7usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 7usize>,
         >();
     }
     const _: () = ::core::assert!(
@@ -148,7 +148,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU8_B() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 8usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 8usize>,
         >();
     }
 }
@@ -188,7 +188,7 @@ pub use ::consortium_hal_imx9::clock::ClockCheck;
 pub type PlatformProvider = ::consortium_pmi_scmi::ScmiPlatform<
     'static,
     ::consortium_core::UncachedRegion,
-    ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+    ::consortium_core::bell::mu::MuDoorbell<::consortium_core::ipc::Primary, 5usize>,
 >;
 /// Runtime bring-up policy. Enabled manifest steps default on.
 #[cfg(target_arch = "arm")]
@@ -342,13 +342,13 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_runtime_mcu::log::trace!("after chip init");
     let __scmi: &'static ::consortium_pmi_scmi::SharedClient<
         ::consortium_core::UncachedRegion,
-        ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+        ::consortium_core::bell::mu::MuDoorbell<::consortium_core::ipc::Primary, 5usize>,
     > = {
         static __SCMI: ::consortium_runtime_mcu::static_cell::StaticCell<
             ::consortium_pmi_scmi::SharedClient<
                 ::consortium_core::UncachedRegion,
                 ::consortium_core::bell::mu::MuDoorbell<
-                    ::consortium_ipc::Primary,
+                    ::consortium_core::ipc::Primary,
                     5usize,
                 >,
             >,
@@ -358,13 +358,13 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 'static,
                 ::consortium_core::UncachedRegion,
                 ::consortium_core::bell::mu::MuDoorbell<
-                    ::consortium_ipc::Primary,
+                    ::consortium_core::ipc::Primary,
                     5usize,
                 >,
             >,
         > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
         let __bell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Primary,
+            ::consortium_core::ipc::Primary,
             5usize,
         > = ::consortium_hal_imx9::bell::mu(__p.MU5_MUA)
             .unwrap_or_else(|error| {
@@ -388,7 +388,10 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 panic!("SCMI agent M7: the SMT buffer is unusable: {:?}", error)
             });
         let __a2p = ::consortium_core::Chan::new::<
-            ::consortium_core::bell::mu::MuDoorbell<::consortium_ipc::Primary, 5usize>,
+            ::consortium_core::bell::mu::MuDoorbell<
+                ::consortium_core::ipc::Primary,
+                5usize,
+            >,
         >(0u8)
             .unwrap_or_else(|_| panic!("SCMI agent M7: line 0 is not a doorbell line"));
         let mut __client = ::consortium_pmi_scmi::Client::new(

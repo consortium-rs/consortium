@@ -31,7 +31,7 @@
 //! families), which is why the choice is a feature rather than both at once.
 //! Implement the traits directly for a driver that fits neither.
 
-use consortium_ipc::MaybeSend;
+use consortium_core::ipc::MaybeSend;
 
 /// Receive wire of a UART: a byte stream with no message boundaries.
 pub trait UartRead: MaybeSend {

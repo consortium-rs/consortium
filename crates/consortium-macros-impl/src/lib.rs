@@ -34,7 +34,7 @@
 //! the facade's features decide which macros a dependent can name. Reusable `syn`
 //! predicates live in the private `helpers` module; domain policy stays in each
 //! family's module. Expansions name their runtime crates by absolute path
-//! (`::consortium_ipc::…`), except the log macro, which threads `$crate` through
+//! (`::consortium_core::ipc::…`), except the log macro, which threads `$crate` through
 //! from its caller.
 
 mod entry;

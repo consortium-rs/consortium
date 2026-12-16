@@ -18,7 +18,7 @@
 //!
 //! CAN is a *wired* transport with an implicit, transport-coupled (Type-B)
 //! doorbell: the arrival of a frame is itself the notification, so unlike the
-//! shared-memory transport there is no [`Doorbell`](consortium_ipc::Doorbell)
+//! shared-memory transport there is no [`Doorbell`](consortium_core::ipc::Doorbell)
 //! type parameter. There is no `Side` parameter either — direction is carried
 //! by the identifier each half is bound to.
 //!
@@ -28,7 +28,7 @@
 
 use core::future::Future;
 
-use consortium_ipc::{
+use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
 };
 use embedded_can::Id;

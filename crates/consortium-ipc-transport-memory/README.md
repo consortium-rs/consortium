@@ -103,7 +103,7 @@ than handing up corrupt bytes.
 ## Usage
 
 ```rust,ignore
-use consortium_ipc::{Connect, Secondary};
+use consortium_core::ipc::{Connect, Secondary};
 use consortium_ipc_transport_memory::{DescriptorLayout, SharedMemoryTransport};
 
 // SAFETY: `base` covers the descriptor, channel table, and slots, and nothing

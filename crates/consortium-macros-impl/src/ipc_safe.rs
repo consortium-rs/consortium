@@ -33,7 +33,7 @@ use syn::{DeriveInput, GenericParam, Type, parse_quote};
 /// # Example
 ///
 /// ```rust,ignore
-/// use consortium_ipc::IpcSafe;
+/// use consortium_core::ipc::IpcSafe;
 ///
 /// #[derive(IpcSafe)]
 /// struct SensorReading {
@@ -78,7 +78,7 @@ fn derive_ipc_safe_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
     let mut generics = input.generics.clone();
     for param in &mut generics.params {
         if let GenericParam::Type(tp) = param {
-            tp.bounds.push(parse_quote!(::consortium_ipc::IpcSafe));
+            tp.bounds.push(parse_quote!(::consortium_core::ipc::IpcSafe));
         }
     }
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
@@ -87,7 +87,7 @@ fn derive_ipc_safe_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
         // SAFETY: the derive macro has verified at compile time that every field type
         // is free of raw pointers, references, function pointers, and platform-dependent
         // integer widths (`usize`/`isize`).
-        unsafe impl #impl_generics ::consortium_ipc::IpcSafe
+        unsafe impl #impl_generics ::consortium_core::ipc::IpcSafe
             for #name #ty_generics
             #where_clause
         {}

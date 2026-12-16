@@ -4,7 +4,7 @@ The `proc-macro = true` facade for every Consortium procedural macro.
 
 Do not depend on this crate directly: each runtime crate enables the feature it
 needs and re-exports the macros next to the traits they implement
-(`consortium_ipc::IpcSafe`, `consortium_tee::TeeParam`, …).
+(`consortium_core::ipc::IpcSafe`, `consortium_tee::TeeParam`, …).
 
 | Feature   | Macros                                                  |
 | --------- | ------------------------------------------------------- |

@@ -21,10 +21,10 @@ mod shared {
 
 ::consortium_ipc_transport_memory::channels!(LP);
 ::consortium_ipc_transport_memory::impl_channel!(
-    LP, ::consortium_ipc::Secondary, ::consortium_core::bell::ipcc::IpccDoorbell <
-    ::consortium_ipc::Secondary, 2usize >, ::consortium_core::regions::UncachedRegion,
-    crate ::shared::PowerMode, crate ::shared::PowerStatus,
-    ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
+    LP, ::consortium_core::ipc::Secondary, ::consortium_core::bell::ipcc::IpccDoorbell <
+    ::consortium_core::ipc::Secondary, 2usize >,
+    ::consortium_core::regions::UncachedRegion, crate ::shared::PowerMode, crate
+    ::shared::PowerStatus, ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(
@@ -44,19 +44,19 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::ipcc::IpccDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             2usize,
         > = ::consortium_hal_stm32mp2::bell::ipcc(__db_ipcc2);
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(0u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(0u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)

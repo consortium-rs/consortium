@@ -28,17 +28,16 @@ rust-version.workspace = true
 description            = "Shared-memory descriptor/slot transport for Consortium IPC"
 
 [features]
-alloc   = ["consortium-ipc/alloc"]
+alloc   = []
 default = ["std"]
 # Route this crate's protocol tracing to `defmt` for firmware-side builds; the
 # `std` path routes the same call sites to `tracing` instead. `defmt`'s macros
 # expand to literal `defmt::` paths, so the crate must depend on `defmt`
 # directly as well as through the facade.
-defmt = ["consortium-core/defmt", "consortium-core/log-defmt", "consortium-ipc/defmt", "dep:defmt"]
+defmt = ["consortium-core/defmt", "consortium-core/log-defmt", "dep:defmt"]
 std   = ["alloc", "consortium-core/log-tracing", "consortium-core/std", "dep:uio"]
 
 [dependencies]
-consortium-ipc       = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
 consortium-core      = { path = "../consortium-core", version = "0.7.0" }
 critical-section     = "1.2.0"
 crc32fast            = { default-features = false, version = "1.5.6" }

@@ -3,10 +3,10 @@ source: crates/consortium-macros-impl/tests/ipc.rs
 expression: "snapshot(quote! { struct Buffer { data: [u32; 16], } })"
 ---
 // Input:
-#[derive(consortium_ipc::IpcSafe)]
+#[derive(consortium_core::ipc::IpcSafe)]
 struct Buffer {
     data: [u32; 16],
 }
 
 // Expands to:
-unsafe impl ::consortium_ipc::IpcSafe for Buffer {}
+unsafe impl ::consortium_core::ipc::IpcSafe for Buffer {}

@@ -283,7 +283,7 @@ pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
                 "{{ipc_dep}}",
                 &project
                     .source
-                    .dep("consortium-ipc", "default-features = false"),
+                    .dep("consortium-core", "default-features = false"),
             ),
         ),
         file("shared/src/lib.rs", vars.fill(SHARED_LIB)),
@@ -516,7 +516,6 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
-        src.dep("consortium-ipc", "features = [\"std\"]"),
         src.dep(
             "consortium-ipc-transport-memory",
             "default-features = false, features = [\"std\"]",
@@ -606,7 +605,6 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
-        src.dep("consortium-ipc", "default-features = false"),
         src.dep(
             "consortium-ipc-transport-memory",
             "default-features = false, features = [\"defmt\"]",
@@ -738,7 +736,7 @@ const SHARED_LIB: &str = "//! Message types that cross the core boundary.
 
 #![no_std]
 
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 use serde::{Deserialize, Serialize};
 
 /// Sent once by the Linux application after the link comes up.

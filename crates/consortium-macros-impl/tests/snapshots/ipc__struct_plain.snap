@@ -3,7 +3,7 @@ source: crates/consortium-macros-impl/tests/ipc.rs
 expression: "snapshot(quote!\n{ struct SensorReading { sensor_id: u32, value: f32, flags: u8, } })"
 ---
 // Input:
-#[derive(consortium_ipc::IpcSafe)]
+#[derive(consortium_core::ipc::IpcSafe)]
 struct SensorReading {
     sensor_id: u32,
     value: f32,
@@ -11,4 +11,4 @@ struct SensorReading {
 }
 
 // Expands to:
-unsafe impl ::consortium_ipc::IpcSafe for SensorReading {}
+unsafe impl ::consortium_core::ipc::IpcSafe for SensorReading {}

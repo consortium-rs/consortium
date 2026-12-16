@@ -69,7 +69,7 @@ The `std` feature only picks which IO traits that seam is blanket-implemented fo
 | `std`    | Tokio `AsyncRead` / `AsyncWrite`          | `unix` feature → `unix::open` / `unix::pty_pair`  |
 
 The seam is not cosmetic. Under `std`, transport futures must be `Send` (see
-`consortium_ipc::MaybeSend`, which Tokio's multi-threaded executor requires), and
+`consortium_core::ipc::MaybeSend`, which Tokio's multi-threaded executor requires), and
 `embedded_io_async`'s unnameable `async fn` futures cannot guarantee that
 generically. Carrying the `MaybeSend` bounds on `UartRead`/`UartWrite` — as the FDCAN
 transport does with `CanTx`/`CanRx` — keeps **one impl family**; only two small

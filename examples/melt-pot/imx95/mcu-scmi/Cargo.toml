@@ -42,7 +42,6 @@ consortium-hal-imx9 = { default-features = false, features = [
   "rt",
   "time-driver-lpit",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
-consortium-ipc = { default-features = false, path = "../../../../crates/consortium-ipc", version = "0.7.0" }
 consortium-ipc-transport-memory = { default-features = false, features = [
   "defmt",
 ], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.7.0" }

@@ -327,7 +327,7 @@ fn imx93_doorbell_vector_names_the_window_it_forwards() {
     assert!(
         tokens.contains(
             ":: consortium_core :: bell :: service_interrupt :: < :: \
-             consortium_core :: bell :: mu :: Mu < :: consortium_ipc :: \
+             consortium_core :: bell :: mu :: Mu < :: consortium_core :: ipc :: \
              Secondary , 1usize > > ()"
         ),
         "{tokens}"

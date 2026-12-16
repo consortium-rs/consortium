@@ -2,7 +2,7 @@ use crate::common::doorbell::HostDoorbell;
 use crate::transport_support::REGION_LEN;
 use consortium_core::codec::PostcardCodec;
 use consortium_core::UncachedRegion;
-use consortium_ipc::Chan;
+use consortium_core::ipc::Chan;
 use consortium_ipc_transport_memory::{
     Endpoint, Primary, Secondary, SharedMemoryTransport, Transceiver, channels, impl_channel,
     install,

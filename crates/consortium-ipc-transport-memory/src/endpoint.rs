@@ -21,7 +21,7 @@ use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 
 use consortium_core::codec::CodecFor;
-use consortium_ipc::{Channel, Connect, Doorbell, Rx, Side, Transceiver as CoreTransceiver, Tx};
+use consortium_core::ipc::{Channel, Connect, Doorbell, Rx, Side, Transceiver as CoreTransceiver, Tx};
 use embassy_hal_internal::{Peri, PeripheralType};
 
 use crate::{

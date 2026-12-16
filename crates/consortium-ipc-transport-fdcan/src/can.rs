@@ -23,7 +23,7 @@
 //!
 //! Owning the seam is what keeps one impl family. Its futures are declared
 //! `impl Future<..> + MaybeSend` — the same RPITIT shape the upstream
-//! [`SendTransport`](consortium_ipc::SendTransport) uses — so one set of
+//! [`SendTransport`](consortium_core::ipc::SendTransport) uses — so one set of
 //! transport impls satisfies both firmware and `std`. The UART crate does the
 //! same with its `UartRead`/`UartWrite` seam, for the same reason:
 //! `embedded_io_async`'s unnameable futures cannot be proven `Send` generically.
@@ -34,7 +34,7 @@
 
 use core::future::Future;
 
-use consortium_ipc::MaybeSend;
+use consortium_core::ipc::MaybeSend;
 use embedded_can::Id;
 
 /// A CAN data frame this transport can carry a payload in.
@@ -96,7 +96,7 @@ pub trait CanErrorType {
 /// Transmit half of a CAN controller.
 ///
 /// The `MaybeSend` bounds are what let the transport satisfy
-/// [`SendTransport`](consortium_ipc::SendTransport)'s `MaybeSend` future: under
+/// [`SendTransport`](consortium_core::ipc::SendTransport)'s `MaybeSend` future: under
 /// `std` they require `Send`, and under `no_std` they are vacuous. Carrying them
 /// here keeps every impl site in the transport free of repetition.
 pub trait CanTx: CanErrorType + MaybeSend {

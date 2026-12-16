@@ -9,7 +9,7 @@ use std::{
 use atomic_waker::AtomicWaker;
 use consortium_core::UncachedRegion;
 use consortium_core::descriptor::DescriptorHeader;
-use consortium_ipc::{Chan, Doorbell, MaybeSend, RecvTransport};
+use consortium_core::ipc::{Chan, Doorbell, MaybeSend, RecvTransport};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, DescState, MAGIC, RX_UPDATED_ID_OFFSET, SharedMemoryTransport,
     VERSION, channel_table_entry_offset, slot, slot_offset, slot_stride,
@@ -26,9 +26,9 @@ const RX_CHANNEL: usize = 1;
 #[cfg(not(feature = "std"))]
 const RX_CHANNEL: usize = 0;
 #[cfg(feature = "std")]
-type Side = consortium_ipc::Primary;
+type Side = consortium_core::ipc::Primary;
 #[cfg(not(feature = "std"))]
-type Side = consortium_ipc::Secondary;
+type Side = consortium_core::ipc::Secondary;
 
 static APP_RX: AtomicDoorbellState = AtomicDoorbellState::new();
 static REMOTE_RX: AtomicDoorbellState = AtomicDoorbellState::new();
@@ -234,11 +234,11 @@ const TX_CHANNEL: usize = 1 - RX_CHANNEL;
 /// [`Secondary`], so this covers the send-side park on the executor shape firmware
 /// actually uses: hand-rolled polling with a `noop` waker, no Tokio anywhere.
 ///
-/// [`Primary`]: consortium_ipc::Primary
-/// [`Secondary`]: consortium_ipc::Secondary
+/// [`Primary`]: consortium_core::ipc::Primary
+/// [`Secondary`]: consortium_core::ipc::Secondary
 #[test]
 fn send_acked_future_wakes_from_atomic_waker_doorbell() {
-    use consortium_ipc::{AckSendTransport, Connect};
+    use consortium_core::ipc::{AckSendTransport, Connect};
     use consortium_ipc_transport_memory::DescriptorLayout;
 
     let mut backing = vec![0; REGION_LEN].into_boxed_slice();

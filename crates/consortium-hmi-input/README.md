@@ -38,7 +38,7 @@ an A-core, which is exactly the class of bug `IpcSafe` exists to reject.
 
 ### Events can cross a core boundary
 
-`InputEvent` derives `consortium_ipc::IpcSafe` _and_ `serde`, so a real-time core can
+`InputEvent` derives `consortium_core::ipc::IpcSafe` _and_ `serde`, so a real-time core can
 serialize events with a Consortium codec and forward them to a Linux HMI host **exactly
 like any other cross-core message** — no separate input transport, no special-casing.
 

@@ -41,16 +41,20 @@
 //! `consortium-ipc-transport-memory` owns the `CIPC` descriptor and slot protocol
 //! (region + doorbell), `consortium-pmi-scmi` the SCMI shared-memory channel
 //! (region + doorbell), and `consortium-dbg` `CDBG` and its log rings (region
-//! only). `consortium-ipc` re-exports the doorbell and transport vocabulary as part
-//! of its trait stack.
+//! only). [`ipc`] re-exports the doorbell and transport vocabulary as part of
+//! its trait stack.
 //!
 //! Two pieces of vocabulary sit beside those, because every layer above needs them
 //! and neither may depend on anything above core:
 //!
 //! - [`codec`] — [`codec::Codec`]/[`codec::CodecFor`] and the feature-gated
-//!   postcard, prost and rkyv families that `consortium-ipc` channels and
+//!   postcard, prost and rkyv families that [`ipc`] channels and
 //!   `consortium-tee` parameters are generic over.
 //! - [`log`] — `trace!` … `error!`, forwarding to `defmt`, `tracing`, both or neither.
+//!
+//! On top of the transport traits and codecs, [`ipc`] adds the typed layer every
+//! link exposes to application and firmware code: `Channel`, `Transceiver` and
+//! `IpcSafe`.
 //!
 //! # Regions and coherency
 //!
@@ -116,7 +120,7 @@
 //! (park on a doorbell line between attempts, with the lost-wakeup ordering every
 //! doorbell needs) and [`wait::spin_until`] a blocking one (spin against a
 //! caller-supplied deadline). The async [`SendTransport`] / [`RecvTransport`],
-//! [`Connect`], and [`AckSendTransport`] are the traits `consortium-ipc`'s channels
+//! [`Connect`], and [`AckSendTransport`] are the traits [`ipc`]'s channels
 //! are generic over; wired transports implement only those.
 //!
 //! # Features
@@ -146,6 +150,7 @@ pub mod codec;
 pub mod descriptor;
 #[cfg(feature = "gpio")]
 pub mod gpio;
+pub mod ipc;
 pub mod log;
 pub mod region;
 pub mod regions;

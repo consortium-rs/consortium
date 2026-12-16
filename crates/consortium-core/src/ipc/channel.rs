@@ -17,7 +17,7 @@
 //! Typed, directed communication channels over one transport half.
 //!
 //! `Channel` is the main API for application code. It provides typed `send()` and `recv()` methods that encode and decode messages via a [`Codec`] and hand bytes to the underlying transport.
-use consortium_core::codec::{Codec, CodecFor};
+use crate::codec::{Codec, CodecFor};
 use core::marker::PhantomData;
 use core::ops::Deref;
 
@@ -29,7 +29,7 @@ use crate::{RecvTransport, SendTransport, TransportError};
 ///
 /// Sealed against external implementations by a private supertrait: downstream
 /// crates can use `Direction` as a bound but cannot add directions of their own.
-pub trait Direction: crate::sealed::Sealed {}
+pub trait Direction: crate::ipc::sealed::Sealed {}
 
 /// Marker: this channel can only send.
 pub struct Tx;
@@ -47,7 +47,7 @@ impl Direction for Rx {}
 /// - `D`  - direction: [`Tx`] or [`Rx`]
 /// - `T`  - message type
 /// - `Tr` - send half ([`SendTransport`]) for `Tx`, receive half ([`RecvTransport`]) for `Rx`
-/// - `C`  - codec; any [`CodecFor<T>`] family, e.g. `consortium_core::codec::PostcardCodec`
+/// - `C`  - codec; any [`CodecFor<T>`] family, e.g. `crate::codec::PostcardCodec`
 ///
 /// # Buffer ownership
 ///
@@ -57,8 +57,8 @@ impl Direction for Rx {}
 /// helper that takes the raw `static mut` out of application code:
 ///
 /// ```rust,ignore
-/// use consortium_core::codec::PostcardCodec;
-/// use consortium_ipc::{Channel, Tx};
+/// use crate::codec::PostcardCodec;
+/// use consortium_core::ipc::{Channel, Tx};
 ///
 /// static mut BUF: [u8; 256] = [0u8; 256];
 ///
@@ -113,7 +113,7 @@ where
     pub async fn send(&mut self, msg: &T) -> Result<(), ChannelError<C, Tr>> {
         let n = C::encode(msg, self.buf).map_err(ChannelError::Codec)?;
 
-        consortium_core::log::info!("Channel::send: encoded {} bytes on {:?}", n, self.chan);
+        crate::log::info!("Channel::send: encoded {} bytes on {:?}", n, self.chan);
 
         self.transport
             .send(self.buf[..n].as_ref())
@@ -139,7 +139,7 @@ where
     /// acknowledgement with nothing draining the other direction will deadlock.
     pub async fn send_acked(&mut self, msg: &T) -> Result<(), ChannelError<C, Tr>> {
         let n = C::encode(msg, self.buf).map_err(ChannelError::Codec)?;
-        consortium_core::log::info!(
+        crate::log::info!(
             "Channel::send_acked: encoded {} bytes on {:?}",
             n,
             self.chan
@@ -173,7 +173,7 @@ where
             .await
             .map_err(ChannelError::Transport)?;
 
-        consortium_core::log::info!("Channel::recv: received {} bytes on {:?}", n, self.chan);
+        crate::log::info!("Channel::recv: received {} bytes on {:?}", n, self.chan);
 
         let decoded = C::decode(&self.buf[..n]).map_err(ChannelError::Codec)?;
 
@@ -186,7 +186,7 @@ where
 
 /// A handle to a decoded received message.
 ///
-/// For an owning codec such as `consortium_core::codec::PostcardCodec`
+/// For an owning codec such as `crate::codec::PostcardCodec`
 /// (`Decoded<'buf> = T`) this owns the decoded `T` - the `'a`
 /// lifetime is unused and the value can be moved out freely via
 /// [`into_inner`](ReceivedMessage::into_inner).

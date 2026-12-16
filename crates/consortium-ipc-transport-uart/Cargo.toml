@@ -28,22 +28,22 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
-alloc   = ["consortium-ipc/alloc"]
+alloc   = []
 default = ["std"]
 # Route this crate's protocol tracing to `defmt` for firmware-side builds; the
 # `std` path routes the same call sites to `tracing` instead.
 defmt = [
+  "consortium-core/defmt",
   "consortium-core/log-defmt",
   "consortium-hal-imx9?/defmt",
   "consortium-hal-stm32mp2?/defmt",
-  "consortium-ipc/defmt",
   "dep:defmt",
 ]
 # `std` switches the transport impls from `embedded-io-async` to Tokio
 # `AsyncRead`/`AsyncWrite`: under `std` the transport futures must be `Send`
 # (`MaybeSend`), which `embedded_io_async`'s unnameable `async fn` futures
 # cannot guarantee generically.
-std = ["alloc", "consortium-core/log-tracing", "consortium-ipc/std", "dep:tokio"]
+std = ["alloc", "consortium-core/log-tracing", "consortium-core/std", "dep:tokio"]
 # `/dev/tty*` backend for the Tokio family: `unix::open` and `unix::pty_pair`
 # over `tokio-serial`.
 unix = ["dep:tokio-serial", "std"]
@@ -62,7 +62,6 @@ stm32mp25x = ["consortium-hal-stm32mp2/stm32mp25x", "dep:consortium-hal-stm32mp2
 cobs                    = { default-features = false, version = "0.5" }
 consortium-hal-imx9     = { default-features = false, optional = true, path = "../consortium-hal-imx9", version = "0.7.0" }
 consortium-hal-stm32mp2 = { default-features = false, optional = true, path = "../consortium-hal-stm32mp2", version = "0.7.0" }
-consortium-ipc          = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
 crc32fast               = { default-features = false, version = "1.5.6" }
 defmt                   = { optional = true, version = "1.2.0" }
 embedded-io-async       = { version = "0.7" }

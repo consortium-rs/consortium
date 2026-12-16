@@ -1,6 +1,6 @@
 use crate::common::doorbell::HostDoorbell;
 use consortium_core::UncachedRegion;
-use consortium_ipc::{Chan, Connect, RecvTransport, SendTransport};
+use consortium_core::ipc::{Chan, Connect, RecvTransport, SendTransport};
 use consortium_ipc_transport_memory::{
     DescriptorLayout, Primary, Secondary, SharedMemoryTransport, get_state,
 };

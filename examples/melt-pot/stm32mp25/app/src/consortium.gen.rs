@@ -1,7 +1,7 @@
 ::consortium_ipc_transport_memory::channels!(SENSOR);
 ::consortium_ipc_transport_memory::impl_channel!(
-    SENSOR, ::consortium_ipc::Primary, ::consortium_core::bell::ipcc::IpccDoorbell <
-    ::consortium_ipc::Primary, 1usize >, ::consortium_runtime_app::uio::UioRegion,
+    SENSOR, ::consortium_core::ipc::Primary, ::consortium_core::bell::ipcc::IpccDoorbell <
+    ::consortium_core::ipc::Primary, 1usize >, ::consortium_runtime_app::uio::UioRegion,
     ::melt_pot_shared::Command, ::melt_pot_shared::SensorReading,
     ::consortium_core::codec::PostcardCodec, 128usize,
 );
@@ -20,7 +20,7 @@ fn __consortium_install_channels(
         // resolved from the validated Consortium hardware database.
         let doorbell = unsafe {
             ::consortium_core::bell::ipcc::IpccDoorbell::<
-                ::consortium_ipc::Primary,
+                ::consortium_core::ipc::Primary,
                 1usize,
             >::new_mapped(uio[2usize].mmap(0usize)?)
         };
@@ -30,15 +30,15 @@ fn __consortium_install_channels(
                 ::std::sync::Arc::new(move || __service_db.service_interrupt()),
             );
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(0u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(0u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(1u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Primary,
+                ::consortium_core::ipc::Primary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)

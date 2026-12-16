@@ -22,7 +22,7 @@
 //! | Feature   | Macros                                          | Re-exported by            |
 //! | --------- | ----------------------------------------------- | ------------------------- |
 //! | `codec`   | `#[derive(TrustedArchive)]`                     | `consortium-core` (`rkyv`) |
-//! | `ipc`     | `#[derive(IpcSafe)]`                            | `consortium-ipc`          |
+//! | `ipc`     | `#[derive(IpcSafe)]`                            | `consortium-core`         |
 //! | `log`     | `expand_captures!` (internal)                   | `consortium-core`         |
 //! | `runtime` | `#[mcu_main]`, `#[app_main]`                    | the runtime crates        |
 //! | `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` | `consortium-tee`  |

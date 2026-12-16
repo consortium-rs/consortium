@@ -1,4 +1,4 @@
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 
 #[derive(IpcSafe)]
 struct Bad<'a> {

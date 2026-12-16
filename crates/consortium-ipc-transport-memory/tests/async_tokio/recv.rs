@@ -6,7 +6,7 @@ use crate::transport_support::{
     init_two_channel_descriptor,
 };
 use consortium_core::UncachedRegion;
-use consortium_ipc::{Chan, Doorbell, Primary, RecvTransport};
+use consortium_core::ipc::{Chan, Doorbell, Primary, RecvTransport};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, RX_UPDATED_ID_OFFSET, SharedMemoryTransport,
     channel_table_entry_offset, slot,

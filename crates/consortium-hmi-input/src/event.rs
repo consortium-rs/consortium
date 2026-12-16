@@ -16,7 +16,7 @@
 
 //! The portable [`InputEvent`] type and its component enums.
 
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 use serde::{Deserialize, Serialize};
 
 /// A semantic input event, independent of its hardware or OS source.

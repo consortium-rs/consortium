@@ -32,6 +32,7 @@ atomic-waker = { optional = true, version = "1.1.2" }
 bitfield = { optional = true, version = "0.21" }
 consortium-macros = { features = [
   "codec",
+  "ipc",
   "log",
 ], path = "../consortium-macros", version = "0.7.0" }
 critical-section = { optional = true, version = "1.2.0" }
@@ -55,6 +56,7 @@ atomic-waker = { features = ["portable-atomic"], optional = true, version = "1.1
 
 [dev-dependencies]
 critical-section = { features = ["std"], version = "1.2.0" }
+futures          = "0.3"
 serde            = { default-features = false, features = ["derive"], version = "1.0.230" }
 trybuild         = "1"
 
@@ -64,7 +66,7 @@ trybuild         = "1"
 # so the crate depends on `defmt` directly as well as through the log facade.
 defmt = ["dep:defmt", "log-defmt", "postcard?/use-defmt"]
 # The generic Type-A bell protocol (`bell`). Implied by every chip feature; off by
-# default so a plain `consortium-ipc` build needs no atomic CAS (riscv32imc has none).
+# default so a plain IPC build needs no atomic CAS (riscv32imc has none).
 bell = ["dep:atomic-waker", "dep:bitfield", "dep:critical-section"]
 # Single-channel GPIO doorbell (`gpio`), generic over any `embedded-hal` output pin.
 gpio = ["dep:atomic-waker", "dep:embedded-hal"]

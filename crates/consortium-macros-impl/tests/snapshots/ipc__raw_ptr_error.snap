@@ -3,7 +3,7 @@ source: crates/consortium-macros-impl/tests/ipc.rs
 expression: "snapshot(quote! { struct HasPtr { ptr: *const u8, } })"
 ---
 // Input:
-#[derive(consortium_ipc::IpcSafe)]
+#[derive(consortium_core::ipc::IpcSafe)]
 struct HasPtr {
     ptr: *const u8,
 }

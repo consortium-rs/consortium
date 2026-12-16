@@ -18,7 +18,7 @@
 //! A Consortium link carries typed messages, but the wire carries bytes. This
 //! module is the seam: [`Codec`] names a serialization *family*, [`CodecFor<T>`]
 //! says that family can handle a particular message type, and everything above —
-//! `consortium_ipc::Channel`, `consortium_tee::TeeParam` — is generic over it.
+//! `consortium_core::ipc::Channel`, `consortium_tee::TeeParam` — is generic over it.
 //!
 //! # Architecture
 //!
@@ -39,7 +39,7 @@
 //! | `RkyvCodec`     | `&'buf T::Archived` | validates and borrows the buffer   |
 //!
 //! Callers must therefore not assume `decode` produces an owned `T`.
-//! `consortium_ipc::ReceivedMessage` wraps `Decoded<'buf>` and `Deref`s to `T`
+//! `consortium_core::ipc::ReceivedMessage` wraps `Decoded<'buf>` and `Deref`s to `T`
 //! where the codec allows it, so call sites written against it survive a codec
 //! swap unchanged.
 //!
@@ -129,7 +129,7 @@ pub trait CodecFor<T>: Codec {
     /// both owning and zero-copy codecs: `PostcardCodec` sets it to `T`, while a
     /// zero-copy codec sets it to a borrow such as `&'buf T::Archived`. Callers
     /// must not assume decoding produces an owned value —
-    /// `consortium_ipc::ReceivedMessage` exists to abstract over exactly this.
+    /// `consortium_core::ipc::ReceivedMessage` exists to abstract over exactly this.
     type Decoded<'buf>: 'buf
     where
         T: 'buf;

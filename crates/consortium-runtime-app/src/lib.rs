@@ -100,7 +100,7 @@
 //!
 //! | Feature   | Effect                                                          |
 //! | --------- | --------------------------------------------------------------- |
-//! | `ipc`     | Re-export `consortium-ipc`.                                      |
+//! | `ipc`     | Re-export `consortium_core::ipc`.                                |
 //! | `ipc-shm` | UIO-backed shared-memory IPC; implies `ipc`.                      |
 //! | `dbg`     | Debug-ring decoding and `dbg_console`.                          |
 //! | `macros`  | The `#[main]` entry macro.                                         |
@@ -140,7 +140,7 @@ pub mod dbg_console;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
 pub use consortium_core;
 #[cfg(all(target_os = "linux", feature = "ipc"))]
-pub use consortium_ipc as ipc;
+pub use consortium_core::ipc;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
 pub use consortium_ipc_transport_memory as ipc_transport;
 

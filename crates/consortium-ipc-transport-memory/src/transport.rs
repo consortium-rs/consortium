@@ -4,7 +4,7 @@ use consortium_core::{
     CachedRegion, Region, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
     wait::{self, Readiness},
 };
-use consortium_ipc::{
+use consortium_core::ipc::{
     AckSendTransport, Chan, Connect, Doorbell, MaybeSend, Primary, RecvTransport, Secondary,
     SendTransport, Side, TransportError,
 };
@@ -540,7 +540,7 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
     ///
     /// Same invariants as [`new`](SharedMemoryTransport::new).
     ///
-    /// [`send_acked`]: consortium_ipc::AckSendTransport::send_acked
+    /// [`send_acked`]: consortium_core::ipc::AckSendTransport::send_acked
     pub unsafe fn new_acked(
         ch_tx: Chan,
         ch_rx: Chan,
@@ -636,9 +636,9 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
     /// as [`new`](Self::new) apply.  The doorbell and region are cloned for the Rx
     /// half; the originals move into the Tx half.
     ///
-    /// [`Channel`]: consortium_ipc::Channel
-    /// [`SendTransport`]: consortium_ipc::SendTransport
-    /// [`RecvTransport`]: consortium_ipc::RecvTransport
+    /// [`Channel`]: consortium_core::ipc::Channel
+    /// [`SendTransport`]: consortium_core::ipc::SendTransport
+    /// [`RecvTransport`]: consortium_core::ipc::RecvTransport
     pub fn split(
         self,
     ) -> (

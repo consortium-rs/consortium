@@ -8,7 +8,7 @@ use consortium_core::{
     TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
     wait::{BlockingError, Readiness, spin_until},
 };
-use consortium_ipc::{Chan, Primary, Secondary};
+use consortium_core::ipc::{Chan, Primary, Secondary};
 use consortium_ipc_transport_memory::{Error, SharedMemoryTransport};
 
 type Pair = (
