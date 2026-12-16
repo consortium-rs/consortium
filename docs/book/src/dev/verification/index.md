@@ -54,6 +54,21 @@ Later investigations on the same boards are in the
 over the ring, never from a debugger. A debugger accesses memory as the debug domain,
 which RIF and TRDC let through, so it says nothing about what the core itself can do.
 
+## Inspect resource ownership
+
+The STM32MP25, i.MX 93 and i.MX 95 melt-pot directories each include a
+`Consortium.rich.toml`. From a board directory, inspect the ownership report
+and then type-check the firmware and Linux application:
+
+```bash
+csti check --manifest Consortium.rich.toml --emit resources
+csti check --manifest Consortium.rich.toml
+```
+
+These examples omit the peripherals that enable the melt-pot HIL checks.
+Use them for host verification only. The i.MX 95 example also needs grants
+that the FRDM board's stock System Manager configuration does not provide.
+
 ## DMA Check (SUP-A1)
 
 Each board also has a `Consortium.dma.toml`: the bring-up manifest plus one device in

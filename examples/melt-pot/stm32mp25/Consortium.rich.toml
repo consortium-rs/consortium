@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Rich peripherals on STM32MP257: a balanced split of the SoC between the CA35
+# (Linux) and the CM33, written to be read through the pipeline's views rather
+# than to pass a board run. Every kind of assignment the manifest can express
+# appears at least once:
+#
+# - peripherals on both sides, with and without pins;
+# - DMA channels (the CM33's HPDMA3 channels; Linux keeps the rest, through
+#   `dma-channel-mask` in the generated `consortium.dtsi`);
+# - memory: two IPC windows in two SRAMs, one with acknowledged sends, the
+#   debug ring, and the remoteproc carve-outs;
+# - clocks: what the DK's TF-A programs (PLL4 and two flexgen outputs) and the
+#   rates the CM33's drivers expect at boot.
+#
+# Observe it with:
+#
+#   csti check --manifest Consortium.rich.toml --emit resources   # who owns what
+#   csti check --manifest Consortium.rich.toml --emit clocks      # the clock tree
+#   csti check --manifest Consortium.rich.toml --emit clocks --format dot | dot -Tsvg
+#   csti build --manifest Consortium.rich.toml --dist dist-rich    # RIF snippet, dtsi, init()
+#
+# The CM33 side starts from what ST's CubeMX project for the DK gives CID2
+# (`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): USART6,
+# ADC3, TIM6, HPDMA3, IWDG3 and the LED and button GPIOs. SPI3, FDCAN1, LPTIM3
+# and I3C2 go beyond it, so the RIF snippet differs from the DK's reference
+# there. It avoids TIM3, UART5 and I2C1, whose singletons switch the melt-pot
+# firmware's HIL checks on (`mcu/build.rs`): built, this is the bring-up
+# firmware with the extra peripherals handed out and unused.
+
+[profile]
+chip          = "stm32mp257fak3"
+devkit        = "stm32mp257f-dk"
+shared        = "../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-stm32mp"
+workspace     = "nested"
+# The time driver keeps the family default, TIM2 (the platform's, not the
+# CM33's to construct).
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+# ── Memory ───────────────────────────────────────────────────────────────────
+
+# The defmt ring, in SRAM2 below the sensor window.
+[dbg.cm33]
+memory = { base = 0x00062000, length = 0x2000 }
+mtu    = 64
+
+# Telemetry from the CM33, fire-and-forget, in SRAM2.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 0, type = "Command" }
+party.cm33    = { chan = 1, type = "SensorReading" }
+config.memory = { base = 0x00064000, length = 0x4000 }
+mtu           = 128
+
+# Commands to the CM33 that Linux waits on: `send_acked` resolves once the CM33
+# has taken the message. The acknowledgement lines are IPCC1 channels 4 and 5.
+# The window is in SRAM1, so the two links sit in two RISAB units.
+[[ipc.channel]]
+name          = "control"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 2, ack_chan = 4, type = "Command" }
+party.cm33    = { chan = 3, ack_chan = 5, type = "SensorReading" }
+config.memory = { base = 0x00040000, length = 0x2000 }
+config.ack    = true
+mtu           = 256
+
+# ── Clocks ───────────────────────────────────────────────────────────────────
+
+# What the DK's TF-A programs (`stm32mp257f-stm32mp257f-dk-mx-rcc.dtsi`): HSE
+# at 40 MHz, PLL4 at 1.2 GHz from it, and flexgen 0 (the CM33's bus, ICN_LS_MCU)
+# at PLL4 / 3 = 400 MHz. These describe the board and claim nothing.
+[clock.hse]
+rate = 40_000_000
+
+[clock.pll4]
+source   = "hse"
+frefdiv  = 1
+fbdiv    = 30
+postdiv1 = 1
+postdiv2 = 1
+
+[clock.ck_flexgen_00]
+source = "pll4"
+prediv = 1
+findiv = 3
+
+# Flexgen 8 (USART2, the Linux console) runs from HSI_KER at 64 MHz on the DK.
+[clock.ck_flexgen_08]
+rate = 64_000_000
+
+# ── CM33 peripherals ─────────────────────────────────────────────────────────
+
+# USART6 with hardware flow control, on the pads the DK gives the CM33. Its
+# kernel clock is checked at boot against 64 MHz.
+[peripheral.usart6]
+owner   = "cm33"
+pin.tx  = "PF13"
+pin.rx  = "PF14"
+pin.cts = "PF15"
+pin.rts = "PG5"
+clock   = { expect = 64_000_000, tolerance = 640_000 }
+
+# ADC3 sampling input 2 on PF10, as in the DK's project.
+[peripheral.adc3]
+owner    = "cm33"
+pin.inp2 = "PF10"
+
+# A basic timer for periodic work, and a low-power timer that runs in Stop.
+[peripheral.tim6]
+owner = "cm33"
+
+[peripheral.lptim3]
+owner = "cm33"
+
+# Beyond the DK's project: a SPI controller, CAN FD and an I3C controller.
+[peripheral.spi3]
+owner = "cm33"
+
+[peripheral.fdcan1]
+owner = "cm33"
+
+[peripheral.i3c2]
+owner = "cm33"
+
+# The CM33's own independent watchdog.
+[peripheral.iwdg3]
+owner = "cm33"
+
+# Four HPDMA3 channels for the CM33's drivers (the DK's project gives it 0–13).
+[peripheral.hpdma3_channel0]
+owner = "cm33"
+
+[peripheral.hpdma3_channel1]
+owner = "cm33"
+
+[peripheral.hpdma3_channel2]
+owner = "cm33"
+
+[peripheral.hpdma3_channel3]
+owner = "cm33"
+
+# The DK's LED3 and USER2 button.
+[gpio]
+PH6  = { active = "low", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
+PC11 = { bias = "pull-up", mode = "input", name = "user2", owner = "cm33" }
+
+# ── Linux peripherals ────────────────────────────────────────────────────────
+
+# The console, the board's I2C bus, a SPI controller, an advanced timer, the
+# first Ethernet MAC and the SD card. Their pins and clocks stay the board
+# device tree's; declaring them makes the RIF snippet give them to CID1 and
+# shows them in the views.
+[peripheral.usart2]
+owner = "ap"
+
+[peripheral.i2c2]
+owner = "ap"
+
+[peripheral.spi8]
+owner = "ap"
+
+[peripheral.tim1]
+owner = "ap"
+
+[peripheral.eth1]
+owner = "ap"
+
+[peripheral.sdmmc1]
+owner = "ap"

@@ -116,6 +116,14 @@ fn melt_pot(name: &str) -> String {
     fs::read_to_string(path).unwrap()
 }
 
+#[test]
+fn melt_pot_rich_matches_snapshot() {
+    let source = melt_pot("Consortium.rich");
+    insta::with_settings!({snapshot_path => "snapshots/rif", prepend_module_to_snapshot => false}, {
+        insta::assert_snapshot!("melt_pot_rich", rendered(&source));
+    });
+}
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

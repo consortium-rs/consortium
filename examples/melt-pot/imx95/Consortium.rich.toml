@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Rich peripherals on i.MX 95: a balanced split of the SoC between the CA55
+# (Linux) and the CM7, written to be read through the pipeline's views rather
+# than to pass a board run. Every kind of assignment the manifest can express
+# appears at least once:
+#
+# - peripherals on both sides, with and without pins;
+# - DMA channels (four EDMA5_2 channels for the CM7);
+# - memory: three IPC windows in the shared DDR window over two message units,
+#   one with acknowledged sends and one cached by the CM7, the debug ring, and
+#   the CM7's TCM image;
+# - clocks: the System Manager roots the CM7's drivers expect, read over SCMI
+#   and checked by generated `init()`.
+#
+# Observe it with:
+#
+#   csti check --manifest Consortium.rich.toml --emit resources   # who owns what
+#   csti check --manifest Consortium.rich.toml --emit clocks      # the clock tree
+#   csti build --manifest Consortium.rich.toml --dist dist-rich    # SM snippet, dtsi, init()
+#
+# The FRDM's `mx95frdmrpmsg.cfg` does not grant the CM7 most of this, so a
+# board needs the staged System Manager snippet merged and imx-sm rebuilt
+# before the firmware could use it. The CM7's pads are `GPIO_IO` pads that the
+# FRDM's device tree (`imx95-15x15-frdm.dts`) leaves alone; Linux keeps what
+# that tree enables. It avoids CAN1 and LPUART3, whose singletons switch the
+# melt-pot firmware's HIL checks on (`mcu/build.rs`): built, this is the
+# bring-up firmware with the extra peripherals handed out and unused.
+
+[profile]
+chip          = "mimx9596xvt"
+devkit        = "imx95-15x15-frdm"
+shared        = "../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-imx"
+workspace     = "nested"
+# The time driver keeps the family default, LPIT1.
+
+# Merge, not overlay: the generated tree deletes `remoteproc-cm7`'s mailbox.
+[dts]
+
+# The CM7 runs from TCM, as in `Consortium.bringup.toml`.
+[remoteproc.cm7]
+vector = { length = 0x00001000, origin = 0x00000000, reserve = false }
+flash  = { length = 0x0003F000, origin = 0x00001000, reserve = false }
+ram    = { length = 0x00040000, origin = 0x20000000, reserve = false }
+
+[endpoints]
+linux = "./app"
+cm7   = "./mcu"
+
+[dbg]
+mode = "auto"
+
+# ── Memory ───────────────────────────────────────────────────────────────────
+
+# Everything shared lives in the DDR window the System Manager grants both the
+# CM7 and Linux (0x88000000..0x8A000000), above NXP's vring and resource-table
+# reservations.
+[dbg.cm7]
+memory = { base = 0x88304000, length = 0x2000 }
+mtu    = 64
+
+# Telemetry from the CM7 over MU7, fire-and-forget.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu7"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm7"
+party.linux   = { chan = 6, type = "Command" }
+party.cm7     = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x88300000, length = 0x4000 }
+mtu           = 128
+
+# Commands to the CM7 over MU8 that Linux waits on: `send_acked` resolves once
+# the CM7 has taken the message, signalled on MU8 lines 4 and 5.
+[[ipc.channel]]
+name          = "control"
+doorbell      = "mu8"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm7"
+party.linux   = { chan = 6, ack_chan = 4, type = "Command" }
+party.cm7     = { chan = 7, ack_chan = 5, type = "SensorReading" }
+config.memory = { base = 0x88306000, length = 0x2000 }
+config.ack    = true
+mtu           = 256
+
+# Large frames the CM7 keeps in its data cache: generated `init()` enables the
+# D-cache and the transport cleans and invalidates each 64-byte-aligned slot.
+[[ipc.channel]]
+name          = "bulk"
+doorbell      = "mu7"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm7"
+party.linux   = { chan = 4, type = "Command" }
+party.cm7     = { chan = 5, type = "SensorReading" }
+config.memory = { base = 0x88310000, length = 0x10000 }
+config.cache  = true
+mtu           = 4096
+
+# ── CM7 peripherals ──────────────────────────────────────────────────────────
+
+# A UART on the expansion header, its root checked at boot against 24 MHz.
+[peripheral.lpuart7]
+owner  = "cm7"
+pin.tx = "GPIO_IO36"
+pin.rx = "GPIO_IO37"
+clock  = { expect = 24_000_000 }
+
+# A SPI controller with one chip select.
+[peripheral.lpspi3]
+owner    = "cm7"
+pin.sck  = "GPIO_IO11"
+pin.sin  = "GPIO_IO09"
+pin.sout = "GPIO_IO10"
+pin.pcs0 = "GPIO_IO08"
+
+# An I2C controller.
+[peripheral.lpi2c6]
+owner     = "cm7"
+frequency = 400_000
+pin.scl   = "GPIO_IO03"
+pin.sda   = "GPIO_IO02"
+
+# CAN FD (Linux keeps CAN2 and CAN5).
+[peripheral.can4]
+owner  = "cm7"
+pin.tx = "GPIO_IO04"
+pin.rx = "GPIO_IO05"
+
+# A PWM output on TPM5 channel 0.
+[peripheral.tpm5]
+owner   = "cm7"
+pin.ch0 = "GPIO_IO06"
+
+# The CM7's watchdog.
+[peripheral.wdog5]
+owner = "cm7"
+
+# Four EDMA5_2 channels; eDMA5 routes any request to any channel.
+[peripheral.edma5_2_ch0]
+owner = "cm7"
+
+[peripheral.edma5_2_ch1]
+owner = "cm7"
+
+[peripheral.edma5_2_ch2]
+owner = "cm7"
+
+[peripheral.edma5_2_ch3]
+owner = "cm7"
+
+# A named output and a pulled-up input on the expansion header.
+[gpio]
+GPIO_IO12 = { initial = "inactive", mode = "output", name = "probe_out", owner = "cm7" }
+GPIO_IO13 = { bias = "pull-up", mode = "input", name = "probe_in", owner = "cm7" }
+
+# ── Linux peripherals ────────────────────────────────────────────────────────
+
+# What the FRDM's device tree enables. Their pins and clocks stay the board
+# tree's; declaring them makes the System Manager snippet give them to the AP
+# and shows them in the views.
+[peripheral.lpuart1]
+owner = "ap"
+
+[peripheral.lpi2c2]
+owner = "ap"
+
+[peripheral.lpi2c3]
+owner = "ap"
+
+[peripheral.lpi2c4]
+owner = "ap"
+
+[peripheral.can2]
+owner = "ap"
+
+[peripheral.can5]
+owner = "ap"
+
+[peripheral.usdhc1]
+owner = "ap"
+
+[peripheral.wdog3]
+owner = "ap"

@@ -19,6 +19,10 @@ Areas: **Core** (regions, doorbells, transport traits), **IPC** (transports, cha
 codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs, data),
 **PMI**, **dbg**, **TEE**, **HMI**, **CLI** (`csti`, builder, release), **HIL**.
 
+## Unreleased
+
+- **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership).
+
 ## Releases
 
 | Version | Date       | Highlights                                                                  |

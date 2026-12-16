@@ -54,6 +54,7 @@ use std::path::{Path, PathBuf};
 use consortium_cfg::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
 use consortium_cfg::database::Coprocessor;
 pub use consortium_cfg::emit::clocks::{render as render_clocks, render_dot as render_clocks_dot};
+pub use consortium_cfg::emit::resources::render as render_resources;
 use consortium_cfg::{Frozen, emit::bsp};
 use thiserror::Error;
 

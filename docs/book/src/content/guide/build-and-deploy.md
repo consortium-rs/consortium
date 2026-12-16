@@ -64,6 +64,19 @@ The trusted application is skipped rather than failing when `TA_DEV_KIT_DIR` is 
 An application that embeds a not-yet-built debug firmware ELF gets an empty stand-in
 until the next `csti build`.
 
+### Inspect resource ownership
+
+Run `csti check --manifest Consortium.toml --emit resources` to inspect the
+resolved manifest without generating code or type-checking endpoints. The report
+groups resources by owner and shows pins, clocks, purpose and manifest entries
+where available. Shared resources and the memory map follow.
+
+Only the controller can name DMA channels in the manifest. Linux gets the
+remaining channels implicitly. A clock rate can be unknown until the firmware
+reads it at boot or the manifest describes the board clock. Use
+`csti check --emit clocks` to trace the clock tree. Only the clock view supports
+`--format dot`.
+
 ## Offline builds
 
 A build spans several independent Cargo projects plus a frontend package manager, so no

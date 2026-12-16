@@ -34,7 +34,11 @@ use crate::{CliError, reporter::StickyReporter};
 
 #[derive(Clone, Copy, ValueEnum)]
 enum Emit {
+    /// The clock tree: rates, gates, settings and who claims each node.
     Clocks,
+    /// Ownership: every peripheral, DMA channel, pad, GPIO, doorbell line and
+    /// memory window grouped by owner, plus the memory map.
+    Resources,
 }
 
 #[derive(Clone, Copy, Default, ValueEnum)]
@@ -59,7 +63,7 @@ pub struct CheckArgs {
     #[arg(long, value_enum)]
     emit: Option<Emit>,
 
-    /// Output format for the clock dump. Render DOT with Graphviz.
+    /// Output format. Only `--emit clocks` supports Graphviz DOT.
     #[arg(long, value_enum, requires = "emit")]
     format: Option<EmitFormat>,
 
@@ -82,12 +86,18 @@ pub struct CheckArgs {
 pub async fn run(args: CheckArgs) -> Result<(), CliError> {
     let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
 
-    if let Some(Emit::Clocks) = args.emit {
-        let clocks = match args.format.unwrap_or_default() {
-            EmitFormat::Text => pipeline::render_clocks(frozen.ir()),
-            EmitFormat::Dot => pipeline::render_clocks_dot(frozen.ir()),
+    if let Some(emit) = args.emit {
+        let text = match (emit, args.format.unwrap_or_default()) {
+            (Emit::Clocks, EmitFormat::Text) => pipeline::render_clocks(frozen.ir()),
+            (Emit::Clocks, EmitFormat::Dot) => pipeline::render_clocks_dot(frozen.ir()),
+            (Emit::Resources, EmitFormat::Text) => pipeline::render_resources(frozen.ir()),
+            (Emit::Resources, EmitFormat::Dot) => {
+                return Err(CliError::Message(
+                    "`--format dot` applies to `--emit clocks` only".into(),
+                ));
+            }
         };
-        print!("{clocks}");
+        print!("{text}");
         return Ok(());
     }
 

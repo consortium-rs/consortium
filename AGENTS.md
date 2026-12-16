@@ -924,6 +924,9 @@ Current top-level schema:
   nothing. `csti check --emit clocks` prints the resolved tree, and
   `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
   and its SUP-B gaps are in `docs/book/src/dev/support/cfg/pipeline.md#clocks`.
+- `csti check --emit resources` lists resources by owner, then shared resources and
+  the memory map. It supports text output only. Use the melt-pot boards'
+  `Consortium.rich.toml` manifests to inspect the Linux and controller split.
 
 `compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
