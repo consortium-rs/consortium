@@ -1,0 +1,232 @@
+# Board Verification
+
+This section holds how Consortium is checked on hardware: the hardware-in-the-loop
+procedure below and its plans ([Stage-C Platform Runs](platform-runs.md),
+[Re-runs Without a Cold Reset](rerun-state.md) and its [SUP-R plan](sup-r-rerun-plan.md)),
+the dated [engineering logs](log/index.md), and the [vendor errata](vendor-errata.md)
+found along the way. New boards are ordered in the [Boards roadmap](../roadmap/boards.md).
+
+For Consortium, the ground truth is the code running on real hardware. Host tests, fake
+MMIO and mock doorbells cover the protocol logic; the HIL run is what proves a chip's
+doorbell, shared memory, remoteproc load and debug ring work together on a board.
+
+## Boards
+
+| Board                                                                                             | Controller core | First full HIL pass | Bring-up log                                                                           |
+| ------------------------------------------------------------------------------------------------- | --------------- | ------------------- | -------------------------------------------------------------------------------------- |
+| [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)                      | Cortex-M33      | 2026-07-23          | [UIO](log/jul-6-uio.md), [remoteproc](log/jul-10-rproc.md), [NVIC](log/jul-11-nvic.md) |
+| [FRDM-i.MX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](log/oct-1-imx93.md)                                                |
+| [FRDM-i.MX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](log/nov-7-imx95.md)                                                 |
+
+Planned (see the [roadmap's decisions](../roadmap/index.md#decisions)):
+
+- **STM32MP235** on the STM32MP257F-DK, from a second SD card flashed with an
+  STM32MP235 board image (`SUP-C1.9`).
+- **STM32MP215**, postponed: its board has no on-board debugger and only Dupont pins for
+  the virtual COM port (`SUP-C1.10`).
+- **i.MX 952**, waiting for NXP to publish its FRDM board (`SUP-C3.7`).
+
+Later investigations on the same boards are in the
+[engineering logs](log/index.md), such as the
+[Phase 2 hardware checks](log/dec-2-hw-checks.md) and the
+[i.MX 93 secure stage](log/dec-2-imx93-trustzone.md).
+
+## Procedure
+
+1. **Build the bring-up tree.** Each melt-pot board has a `Consortium.bringup.toml`
+   (`examples/melt-pot/<board>/`) with only IPC, the debug ring and the time driver, so a
+   run exercises exactly those. Build it in the Linux container with
+   `csti build --linux <kernel> --manifest Consortium.bringup.toml --dist dist-bringup`
+   (add `--skip-remoteproc-check` against a mainline checkout).
+2. **Copy it to the board and check it landed.** Run `sync` before power-cycling, and
+   compare the board's `md5sum` of `firmware/<core>.elf` with the build's: an unsynced
+   copy reverts on reboot and silently reruns the old firmware.
+3. **Run it** on the board as root: `sh scripts/hil/run.sh <imx93|imx95|stm32mp25> <dist>`.
+   It stops the previous run, loads the firmware through remoteproc, runs the application
+   for `DURATION` seconds (default 15), and writes `/tmp/hil-<board>-<timestamp>.log`.
+4. **Read the stage table.** The application and the firmware print `HIL A<n>` and
+   `HIL M<n>` stages, from the application starting and the firmware's ring coming up
+   through the handshake to steady message flow. A stage that stalls prints a trace of
+   the doorbell, descriptor, slot and ring state. Lines tagged `core="…"` are stamped when
+   the AP drains the ring, not when the core wrote them.
+
+**Facts about what a core can reach** are read from that core's own firmware and logged
+over the ring, never from a debugger. A debugger accesses memory as the debug domain,
+which RIF and TRDC let through, so it says nothing about what the core itself can do.
+
+## DMA Check (SUP-A1)
+
+Each board also has a `Consortium.dma.toml`: the bring-up manifest plus one device in
+`[peripheral.*]` (TPM1 on i.MX 93, LPUART3 on i.MX 95, TIM3 on STM32MP25). Build it with
+`--manifest Consortium.dma.toml --dist dist-dma`, and run it with `run.sh <board> dist-dma`.
+The generated module hands out that device, `mcu/build.rs` sets `cfg(dma_check)`, and
+the firmware runs `mcu/src/dma_check.rs` once after `init()`, before the IPC stages.
+On i.MX 93 and STM32MP25 the timer checks print:
+
+- **typed:** eight PWM duty values streamed into the timer's compare register through
+  the generated request impl (eDMA3 request 23 on i.MX 93; HPDMA3 request
+  96 on the STM32MP25). Passes if it completes in roughly eight 1 kHz periods and the
+  register holds the last value.
+- **control:** the same transfer on a second channel with the neighbouring request, which
+  nothing raises. Passes if it times out.
+
+On i.MX 95, LPUART3 TX request 17 is routed to `EDMA5_2_CH2`. The firmware polls DMA
+completion and compares every byte received through internal UART loopback. The control
+leaves `TDMAE` clear and checks that no bytes arrive. Look for `HWCHK-DMA control PASS`
+and `HWCHK-DMA loopback PASS` in the decoded ring.
+
+The timer checks also report `HWCHK-DMA` lines. Common failures and what they mean:
+
+- **i.MX: the transfer only works with `chie=true`.** The TPM driver doesn't set `CHIE`.
+- **`timeout`.** The request is wrong, or the transfer was never armed.
+- **A DMA error.** The engine can't reach the source or the register.
+- **A `HardFault`.** The core was denied the timer or the channel.
+
+The source values live at the tail of the `sensor` window, since the DMA engines can't
+read the cores' TCM. Each board also needs some setup:
+
+- **i.MX 93:** the secure stage adds TRDC grants for eDMA3 and TPM1.
+- **i.MX 95:** NXP's FRDM RPMsg System Manager configuration grants LPUART3 and eDMA2
+  channel 2 to the M7, and (shown on 2026-12-03) IRQSTEER and MSGINTR1. The check logs
+  LPUART3's `VERID` before configuring the UART.
+- **STM32MP25:** RIF must assign TIM3 and HPDMA3 channels 0/1 to the M33. A cut 1 chip
+  stops in `init()` before the check runs.
+
+## IRQ Check (SUP-A3)
+
+The same `dist-dma` build checks the generated interrupt lines (`Instance::LINES`) and
+logs `HWCHK-IRQ` lines:
+
+- **dma (all three boards):** the typed transfer's channel vector counts its entries. The
+  line is the generated `LINES.ch`: eDMA3 CH23 on i.MX 93, `EDMA5_2_CH2` (line 129) on
+  i.MX 95, HPDMA3 channel 0 on STM32MP25. The transfer must pass and the vector must
+  run at least once on i.MX or exactly once on STM32MP25.
+- **probe (i.MX 95):** a line before the first access to IRQSTEER and to MSGINTR1. A
+  hardfault right after one means the System Manager does not grant the M7 that block.
+- **steer (i.MX 95):** `mcu/src/irq_check.rs` forces inputs 3 and 60 of each output's
+  group through `CHn_SET`. Passes per step if only that output's vector (lines 224–233)
+  ran, once, and `irqsteer::pending` named only the forced input. Expect
+  `steer done 20/20`.
+- **msgintr (i.MX 95):** writes MSGINTR1's `MSIIR` and expects it on input 12 of output 0
+  (source 246 under the measured `source - 234` numbering). `left` is `MSIR0` after the
+  step: non-zero means the message landed but no handler read it.
+- **scan (i.MX 95):** with every input unmasked and the output lines off, writes each MSI
+  channel of MSGINTR1 and MSGINTR2 and logs `rose input=… source=…` for every input whose
+  status rose. If nothing rises and offset 0 (Linux's `CHANCTRL`) reads 0, it sets bit 0
+  and scans MSGINTR1 once more. `source=` is `input + 234`.
+- **ring (i.MX 95):** the masks stay open, and after each of the first five sensor sends
+  the check logs every asserted input. The send rings MU7 side A (source 244), so expect
+  `asserted input=10`; a send may also see nothing if Linux masked MU7_A first.
+
+Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
+app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before
+committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
+<deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
+`sync` keeps the old firmware.
+
+## I2C Check (SUP-A4)
+
+On MP25 and i.MX 93 the same `dist-dma` build also runs `mcu/src/i2c_check.rs`. It
+builds an async I2C driver from the `Irqs` struct the generated module binds and logs
+`HWCHK-I2C` lines. The instance is one Linux's device tree leaves alone, declared in the
+DMA manifest: I2C1 on STM32MP25 and LPI2C2 on i.MX 93. Its pads are not muxed and no
+device is wired, so a write to `0x3F` ends in an error the driver sees only through its
+interrupt, normally `Err(Nack)`.
+
+- **first:** the line is masked before construction, `I2c::new(p.X, Irqs, …)` enables
+  it, the probe resolves within 50 ms, and the drop masks it again.
+- **reborrow:** the same singleton builds a second driver, `set_config` moves it to
+  400 kHz, its probe resolves, and the drop masks the line. Expect `done pass=true`.
+
+Each board needs some setup:
+
+- **i.MX 93:** the secure stage adds a TRDC grant for LPI2C2, and the check sets its CCM
+  root to the 24 MHz oscillator, because Linux turns off unclaimed roots (`root=` shows
+  the before and after values).
+- **STM32MP25:** the driver's claim checks I2C1's RIF grant and opens its RCC gate
+  (SUP-C1.3a); the check writes no RCC register.
+- **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
+  LPI2C1 (a BusFault on its first register access, 2026-12-05), so the check waits for
+  SUP-C.
+
+A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
+STM32MP25), which tells a stalled bus apart from a missing interrupt.
+
+## SCMI Check (SUP-B2, SUP-B2.4)
+
+i.MX 95 only. Build `--manifest Consortium.scmi.toml --dist dist-scmi` in
+`examples/melt-pot/imx95` and run it with `run.sh imx95 dist-scmi`. The manifest is the
+bring-up one with the CM7 firmware swapped for `mcu-scmi`, so the usual `HIL M<n>`
+stages are graded too. `run.sh` adds `HIL S1` when the firmware carries it. Before the
+IPC bring-up, the firmware calls BASE `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and
+`DISCOVER_AGENT` over MU5 window A, GI0, with the SMT buffer at `0x44611000`
+(CRC32-checked). It does this once polled and once completed by the doorbell, then
+sends one request with a corrupted CRC. Expect:
+
+```text
+HWCHK-SCMI poll BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI doorbell BASE v2.1 vendor "NXP" agent 1 "M7"
+HWCHK-SCMI crc: corrupted request rejected with CrcError
+HIL S1 PASS SCMI BASE over MU5: …
+```
+
+A bus fault with `bfar` in `0x4461_0000..0x4462_0000` means the board's System Manager
+configuration does not grant the M7 MU5. Passed on 2026-12-07
+([log](log/dec-7-imx95-scmi.md)).
+
+The same firmware then grades `HIL S2`: what the System Manager lets agent `M7` do,
+compared with the permission tables imx-sm's `configtool.pl` generates from
+`configs/other/mx95frdmrpmsg.cfg`. Every probe leaves the platform as it found it.
+
+- **Clocks.** `CLOCK_GET_PERMISSIONS` should report all rights on LPUART3 and CAN1, and
+  none on LPI2C1 or LPUART1. The check then enables LPUART3's root, reads its rate,
+  and disables it again. Enabling LPI2C1's root must come back `Denied`.
+- **Pins.** `PINCTRL_REQUEST`, which the System Manager answers from its permission
+  table alone. `GPIO_IO14` should be granted (and is released again); `UART1_RXD` should
+  be `Denied`.
+- **Peripherals.** One read of each block's `VERID`, with precise data bus faults
+  ignored (`CCR.BFHFNMIGN` under `FAULTMASK`), so a denied block is logged as a bus
+  error instead of faulting the core. LPUART3 should read back while its root is on.
+  LPUART1 and LPI2C1 should bus-fault. The firmware logs `probing <block>` before each
+  read, so a hang points at the block.
+
+Each result is a `HWCHK-SCMI rights` line. A mismatch fails the stage and names the
+expected value. A different System Manager configuration changes the expectations,
+not the probes. Passed on 2026-12-07, all 13 graded results as configured
+([log](log/dec-7-imx95-scmi.md#run-4-the-agents-rights-hil-s2)).
+
+## Platform Runs (SUP-C)
+
+Each board's `Consortium.platform.toml` closes SUP-C for its family: graded `HIL P<n>`
+stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
+measurement. Build it to `dist-platform` and follow
+[Stage-C Platform Runs](platform-runs.md).
+
+## Board Setup Notes
+
+- **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image
+  (`IMXBOOT_VARIANT = "rpmsg"`; `configs/other/mx95frdmrpmsg.cfg` on the FRDM). The
+  stock one gives Linux no right to boot the M7.
+- **No `devmem` on the board images.** `run.sh` cannot clear the shared windows between
+  runs, and `/dev/mem` is refused for remoteproc's TCM on the i.MX 93. A probe has to
+  report through the debug ring's header, which the HIL trace prints.
+- **Giving a controller core another resource** means RIF (OP-TEE's device tree) on
+  STM32MP2, the System Manager configuration in `imx-boot` on i.MX 95/952, and TRDC
+  ops in the firmware's secure stage on i.MX 93. Each SUP-C plan's "Granting
+  resources on the board" section has the steps: [STM32MP2](../support/hal/sup-c1-stm32mp2.md#granting-resources-on-the-board),
+  [i.MX 93](../support/hal/sup-c2-imx93.md#granting-resources-on-the-board),
+  [i.MX 95/952](../support/hal/sup-c3-imx95.md#granting-resources-on-the-board).
+- **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
+  fixups); see each board's bring-up log.
+
+## Known Limits
+
+HIL results are only valid from a power-on reset. Later runs (application restarts,
+controller-core restarts, warm reboots, A-core suspend) hit the failures recorded in
+[Re-runs Without a Cold Reset](rerun-state.md).
+
+On the STM32MP257F-DK, firmware time runs about 3× fast: the TIM2 time driver assumes a
+64 MHz kernel clock that the board does not have
+([Dec 5 log](log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
+MP25 durations in `HWCHK` lines are in that time base, and the 1 s sensor period is
+about 0.33 s. The fix is SUP-C's clock work.

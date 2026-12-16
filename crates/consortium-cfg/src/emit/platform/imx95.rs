@@ -688,7 +688,7 @@ impl Plan {
              `imx-system-manager` bbappend), rebuild and flash it.\n\
              4. Disable in Linux's device tree every node whose device moved to the M7: \
              `consortium.dtsi` does this for the devices this manifest gives it.\n\n\
-             `docs/book/src/maintenance/dev/hal/sup-c3-imx95.md` (\"Granting resources on the \
+             `docs/book/src/dev/support/hal/sup-c3-imx95.md` (\"Granting resources on the \
              board\") walks through these steps.\n",
         );
         writeln!(out, "\nOf the shipped configurations, {}.", self.board).unwrap();

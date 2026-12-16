@@ -400,7 +400,7 @@ which consume the peripheral singleton and check the instance at compile time. M
 also checks the window type. The Linux runtime selects the chip on core and uses
 `BellA::new_mapped` with UIO.
 
-Plan: `docs/book/src/maintenance/dev/hal/sup-c1-stm32mp2.md`.
+Plan: `docs/book/src/dev/support/hal/sup-c1-stm32mp2.md`.
 
 **A bell's `Side` is its register window or bank, not the transport's descriptor role.**
 For an i.MX MU, `Primary` means MUA and `Secondary` means MUB — which half of the block
@@ -447,7 +447,7 @@ PMI is how a core obtains clocks, pins, power domains, and resets it does not ow
 HMI: PMI is the platform's control plane.) On STM32MP2 and i.MX 93 a controller core
 writes those registers itself; on i.MX 95/952 the System Manager owns them and the M7
 must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
-`docs/book/src/maintenance/dev/pmi/index.md`.
+`docs/book/src/dev/support/pmi/index.md`.
 
 **The claim seam** (decided 2026-12-08; HAL side implemented 2026-12-10, SUP-C1.3a) in
 `consortium-hal::claim`:
@@ -490,7 +490,7 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
   and `Drop` releases. Generated `init()` only installs the backend, and a refusal is
   `ConfigError::NotGranted`.
 
-Plans: `docs/book/src/maintenance/dev/pmi/secure-stage.md` and the
+Plans: `docs/book/src/dev/support/pmi/secure-stage.md` and the
 `hal/stage-c-*.md` pages.
 
 `consortium-hal::pmi` holds the user-facing seam: `ClockProvider`,
@@ -548,7 +548,7 @@ The i.MX 95/952 record is the chip database's `platform.scmi` (MU5 window `a`, l
 0–2, SMT buffers at canonical `0x04611000` + 0x80 × n, which the M7 reaches through the
 non-secure peripheral alias at `0x44611000`, `check: crc32`); `consortium-cfg` reserves
 those for `Owner::Platform(ScmiAgent)` and rejects an `[[ipc.channel]]` that claims them
-(`CFG0702`). The plan is `docs/book/src/maintenance/dev/pmi/sup-b2-imx95-binding.md`.
+(`CFG0702`). The plan is `docs/book/src/dev/support/pmi/sup-b2-imx95-binding.md`.
 
 The BASE check of that binding passed on an FRDM-i.MX95 on 2026-12-07 (SUP-B2.4; firmware
 `examples/melt-pot/imx95/mcu-scmi`, manifest `Consortium.scmi.toml`, graded as `HIL S1`
@@ -741,7 +741,7 @@ Generated Type-A doorbells require a direct NVIC line.
 
 Typed bindings (SUP-A4) cover every driver with an async path, and passed on MP25 and
 i.MX 93 hardware on 2026-12-05; the i.MX 95 I2C check waits for SUP-C, because its
-System Manager does not grant the M7 LPI2C1. The plan is `docs/book/src/maintenance/dev/hal/sup-a4-typed-interrupts.md`. I2C, in both HALs, is the
+System Manager does not grant the M7 LPI2C1. The plan is `docs/book/src/dev/support/hal/sup-a4-typed-interrupts.md`. I2C, in both HALs, is the
 reference driver for the rest: `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) with `M` one of
 `mode::{Blocking, Async}`, built by `new_blocking(peri, clock_hz, Config)` or
 `new(peri, Irqs, clock_hz, Config)` (both return `Result<_, ConfigError>`). The async
@@ -881,7 +881,7 @@ Current top-level schema:
   MBC slot address); a grant with no name is `CFG0708`. `tests/sm.rs` checks every
   melt-pot i.MX 95 manifest's lines against `mx95frdmrpmsg.cfg`. One resolved tree,
   `[board]`/devkit presets and complete boot-firmware files are deferred to SUP-D
-  (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
+  (`docs/book/src/dev/support/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.
 - `[dbg.<core>]` declares a defmt logger on coprocessor `<core>` (e.g. `[dbg.cm33]`)
   and contains `memory = { base, length }` and `mtu`. The AP is always the host that
@@ -923,7 +923,7 @@ Current top-level schema:
   (PLL parameters, a root's `source`/`div`) describe what the board programs and claim
   nothing. `csti check --emit clocks` prints the resolved tree, and
   `--format dot` emits it as a Graphviz graph (`dot -Tsvg` renders it). The design
-  and its SUP-B gaps are in `docs/book/src/maintenance/dev/cfg/pipeline.md#clocks`.
+  and its SUP-B gaps are in `docs/book/src/dev/support/cfg/pipeline.md#clocks`.
 
 `compile_with_diagnostics` parses the manifest, resolves `[profile] chip` through embedded
 hardware databases, and validates doorbell availability, visible parties, channel
@@ -1322,26 +1322,43 @@ Things that are easy to get wrong here:
 - `.ls-lint.yml` defines crate, test, doc, script, board, and simulator naming rules.
 
 When updating docs, use crate names, features, APIs, and schema fields present in the
-current workspace. The mdBook lives under `docs/book/`. Treat `docs/book/src/dev/**` and
-the dated `docs/book/src/log/**` entries as design/debugging history; introductions are
-useful conceptual context, but verify all of them against current source before making
-them normative.
+current workspace. The mdBook lives under `docs/book/`. Its user-facing pages are under
+`docs/book/src/content/`; everything for maintainers is the Development Notes part under
+`docs/book/src/dev/`, laid out by roadmap track:
 
-Work is ordered in one place: `docs/book/src/maintenance/dev/roadmap.md`. Its IDs are
-`TRACK-<stage><step>.<item>` (`SUP-C1.3`, `COM-A2`), with tracks `SUP`, `COM`, `EXP`,
-`BRD` and `CLN`; use them in code comments, diagnostics and docs. Subsystem folders hold
-the detailed plans, named after the item they implement (`hal/sup-c1-stm32mp2.md`), and
-never order work themselves. The roadmap's old ID map translates IDs in commit messages
-and dated logs (`P2.6`, `C9.3`, `M5`, `B8.4`, `Track R`).
+- `roadmap/` — `index.md` (IDs, rules, horizons, decisions, old ID map) and one
+  sub-roadmap per track: `support.md`, `communication.md`, `expansion.md`, `boards.md`,
+  `simplify.md`.
+- `changelog/` — `index.md` (the project-wide timeline) and one changelog per layer:
+  `support.md` (`SUP`), `communication.md` (`COM`), `expansion.md` (`EXP`), `boards.md`
+  (`BRD`), `maintenance.md` (`CLN`).
+- `support/`, `communication/`, `expansion/` — the three project layers' designs, plans
+  and decisions (`support/hal/`, `support/pmi/`, `support/cfg/`, `expansion/tee/`, …).
+- `verification/` — the HIL procedure and plans, vendor errata, and the dated
+  engineering logs (`verification/log/`).
+- `maintenance/` — the clean-out track and how these notes are kept.
+- `stale/` — superseded notes, listed in the order they were written, each with a banner
+  naming what replaced it. Move a note there when the code stops following it; do not
+  edit it further.
 
-When an item finishes, mark it `Done (YYYY-MM-DD)` in the roadmap and in its plan, and
-write nothing else there about what was done. The description (what landed, how it was
-verified, what moved to a later item) goes into the track's changelog under that date:
-`docs/book/src/maintenance/dev/hal/hal-changelog.md` for `SUP`, and for other tracks a
-`changelog.md` in the track's folder, created with its first finished item. Every `Done`
-carries a date. Each finished item also gets one dated line in
-`docs/book/src/maintenance/changelog.md`, the project-wide timeline (which also covers
-work from before the roadmap), linking to the track changelog for detail.
+Engineering logs and stale notes are history; the other notes are useful context, but
+verify them against current source before making them normative.
+
+Work is ordered in one place: `docs/book/src/dev/roadmap/` (the index and its
+sub-roadmaps). Its IDs are `TRACK-<stage><step>.<item>` (`SUP-C1.3`, `COM-A2`), with
+tracks `SUP`, `COM`, `EXP`, `BRD` and `CLN`; use them in code comments, diagnostics and
+docs. Layer folders hold the detailed plans, named after the item they implement
+(`support/hal/sup-c1-stm32mp2.md`), and never order work themselves. The roadmap's old ID
+map translates IDs in commit messages and dated logs (`P2.6`, `C9.3`, `M5`, `B8.4`,
+`Track R`).
+
+When an item finishes, mark it `Done (YYYY-MM-DD)` in its sub-roadmap and in its plan,
+and write nothing else there about what was done. The description (what landed, how it
+was verified, what moved to a later item) goes into the layer's changelog under
+`docs/book/src/dev/changelog/` under that date. Every `Done` carries a date. Each
+finished item also gets one dated line in `docs/book/src/dev/changelog/index.md`, the
+project-wide timeline (which also covers work from before the roadmap), linking to the
+layer changelog for detail.
 
 ## Dependency Policy
 

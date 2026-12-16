@@ -28,7 +28,7 @@ export const site: Site = {
     { label: 'Transports', href: '#transports' },
     { label: 'Crates', href: '#crates' },
     { label: 'Targets', href: '#targets' },
-    { label: 'Roadmap', href: `${docs}/maintenance/dev/roadmap.html` },
+    { label: 'Roadmap', href: `${docs}/dev/roadmap/index.html` },
     { label: 'Docs', href: docs },
   ],
 
@@ -367,8 +367,8 @@ export const site: Site = {
     copyright: '© 2026 Consortium project · Apache-2.0',
     links: [
       { label: 'Docs', href: docs },
-      { label: 'Roadmap', href: `${docs}/maintenance/dev/roadmap.html` },
-      { label: 'Changelog', href: `${docs}/maintenance/changelog.html` },
+      { label: 'Roadmap', href: `${docs}/dev/roadmap/index.html` },
+      { label: 'Changelog', href: `${docs}/dev/changelog/index.html` },
       { label: 'GitHub', href: github },
       { label: 'Crates.io', href: 'https://crates.io/crates/consortium-core' },
     ],

@@ -30,7 +30,7 @@
 # An i.MX 95 firmware that also reports `HIL P5` (`dist-refusal/`, from
 # `Consortium.refusal.toml`) grades that refusal. On i.MX 93, `RESTART=1` then
 # stops and restarts the firmware once without a reset (`HIL P7`).
-# docs/book/src/maintenance/dev/hil/platform-runs.md is the runbook.
+# docs/book/src/dev/verification/platform-runs.md is the runbook.
 #
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
