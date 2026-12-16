@@ -11,4 +11,5 @@ Linux integration, and source provenance. Published releases will support web,
 CLI, build-system, and Model Context Protocol consumers.
 
 See the [Product Requirements Document](prd.md) for the proposed scope,
-architecture, requirements, delivery phases, and acceptance criteria.
+architecture, requirements, delivery phases, and acceptance criteria, and the
+[Data Roadmap](data-roadmap.md) for what the current data still lacks.
