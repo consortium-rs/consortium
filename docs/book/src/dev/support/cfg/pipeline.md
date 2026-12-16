@@ -1261,6 +1261,26 @@ no parent recorded there.
 
 ![Clock tree for melt-pot on FRDM-i.MX95](clock-trees/imx95.svg)
 
+### Rich peripherals
+
+Each melt-pot board also has a `Consortium.rich.toml`, which splits the chip between
+Linux and the controller core and declares the board's clocks, so most kernel clocks
+carry a rate. The STM32MP257F-DK's come from OP-TEE's RCC tree for the DK; the i.MX
+roots are their reset setting, 24 MHz from the oscillator. `csti check --emit
+resources` shows the same manifests by owner.
+
+**STM32MP257F-DK**
+
+![Rich clock tree on STM32MP257F-DK](clock-trees/stm32mp25-rich.svg)
+
+**FRDM-i.MX93**
+
+![Rich clock tree on FRDM-i.MX93](clock-trees/imx93-rich.svg)
+
+**FRDM-i.MX95**
+
+![Rich clock tree on FRDM-i.MX95](clock-trees/imx95-rich.svg)
+
 ## Tests
 
 - **Diagnostic UI tests.** `tests/diag/<case>/Consortium.toml` with an expected
