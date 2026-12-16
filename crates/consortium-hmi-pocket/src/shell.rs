@@ -31,7 +31,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use consortium_hmi_input::{ButtonCode, InputEvent, PointerButton, TouchPhase};
+use consortium_hmi::input::{ButtonCode, InputEvent, PointerButton, TouchPhase};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::event::{

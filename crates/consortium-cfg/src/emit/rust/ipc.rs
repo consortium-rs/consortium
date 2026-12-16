@@ -25,7 +25,7 @@
 use core::fmt;
 use std::str::FromStr;
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{Codec, VisibleCore},
     database::HardwareDoorbellPeripheralType,
 };
@@ -58,16 +58,16 @@ pub struct Channel {
 /// The codec type path for `codec`, used by both endpoint construction and the
 /// transceiver type signature.
 ///
-/// `scratch` is the channel MTU; only [`RkyvCodec`](consortium_codec::RkyvCodec)
+/// `scratch` is the channel MTU; only [`RkyvCodec`](consortium_core::codec::RkyvCodec)
 /// is generic over it, sizing the on-stack serialization scratch in the
 /// `no_std` (no-`alloc`) encode path. The other codecs ignore it.
 fn codec_path(codec: Codec, scratch: u32) -> TokenStream {
     match codec {
-        Codec::Postcard => quote::quote! { ::consortium_codec::PostcardCodec },
-        Codec::Prost => quote::quote! { ::consortium_codec::ProstCodec },
+        Codec::Postcard => quote::quote! { ::consortium_core::codec::PostcardCodec },
+        Codec::Prost => quote::quote! { ::consortium_core::codec::ProstCodec },
         Codec::Rkyv => {
             let scratch = Literal::usize_suffixed(scratch as usize);
-            quote::quote! { ::consortium_codec::RkyvCodec<#scratch> }
+            quote::quote! { ::consortium_core::codec::RkyvCodec<#scratch> }
         }
     }
 }
@@ -98,8 +98,10 @@ pub fn initialize_instances(
                 .side(core)
                 .expect("core must participate in generated transceiver");
             let side_ty = match side {
-                DoorbellRingerSide::Primary => quote::quote! { ::consortium_ipc::Primary },
-                DoorbellRingerSide::Secondary => quote::quote! { ::consortium_ipc::Secondary },
+                DoorbellRingerSide::Primary => quote::quote! { ::consortium_core::ipc::Primary },
+                DoorbellRingerSide::Secondary => {
+                    quote::quote! { ::consortium_core::ipc::Secondary }
+                }
             };
             // `impl_channel!` takes `$side` and `$doorbell` as independent type
             // parameters: the first is the descriptor role, the second carries
@@ -340,9 +342,9 @@ impl Transceiver {
                 format_ident!("new_acked"),
                 quote::quote! {
                     /// SAFETY: doorbell channel is verified to be valid in the config.
-                    let chan_ack_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(#ack_tx) };
+                    let chan_ack_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#ack_tx) };
                     /// SAFETY: doorbell channel is verified to be valid in the config.
-                    let chan_ack_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(#ack_rx) };
+                    let chan_ack_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#ack_rx) };
                 },
             ),
             _ => (format_ident!("new"), quote::quote! {}),
@@ -353,16 +355,16 @@ impl Transceiver {
         };
 
         let transport_side_ty = match side {
-            DoorbellRingerSide::Primary => quote::quote! { ::consortium_ipc::Primary },
-            DoorbellRingerSide::Secondary => quote::quote! { ::consortium_ipc::Secondary },
+            DoorbellRingerSide::Primary => quote::quote! { ::consortium_core::ipc::Primary },
+            DoorbellRingerSide::Secondary => quote::quote! { ::consortium_core::ipc::Secondary },
         };
         quote::quote! {{
             #region_stmt
             #doorbell_code
             /// SAFETY: doorbell channel is verified to be valid in the config.
-            let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(#chan_id_tx) };
+            let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#chan_id_tx) };
             /// SAFETY: doorbell channel is verified to be valid in the config.
-            let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(#chan_id_rx) };
+            let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(#chan_id_rx) };
             #ack_channels
             /// SAFETY: the region is this channel's validated shared-memory
             /// window, whose offset 0x00 holds the descriptor, and the
@@ -487,7 +489,7 @@ impl DoorbellMeta {
         let id = self.id.unwrap_or(1) as usize;
         let (module, type_ident, side_ident) = self.idents(side);
         quote::quote! {
-            #module::#type_ident::<::consortium_ipc::#side_ident, #id>
+            #module::#type_ident::<::consortium_core::ipc::#side_ident, #id>
         }
     }
 
@@ -503,7 +505,7 @@ impl DoorbellMeta {
         let model = format_ident!("{}", self.r#type.to_string());
         quote::quote! {
             ::consortium_core::bell::service_interrupt::<
-                #module::#model<::consortium_ipc::#side_ident, #id>
+                #module::#model<::consortium_core::ipc::#side_ident, #id>
             >();
         }
     }
@@ -514,7 +516,7 @@ impl DoorbellMeta {
         let id = self.id.unwrap_or(1) as usize;
         let (module, type_ident, side_ident) = self.idents(side);
         quote::quote! {
-            #module::#type_ident<::consortium_ipc::#side_ident, #id>
+            #module::#type_ident<::consortium_core::ipc::#side_ident, #id>
         }
     }
 
@@ -714,7 +716,7 @@ mod tests {
 
     use super::*;
     use crate::emit::rust::address::ApAddress;
-    use consortium_cfg_common::database::MemoryRegionType;
+    use consortium_data::database::MemoryRegionType;
     use quote::format_ident;
 
     fn channel(doorbell_chan: u8) -> Channel {
@@ -734,7 +736,7 @@ mod tests {
     }
 
     fn transceiver(length: u32, mtu: u32) -> Transceiver {
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
         let address = Address {
             ap: ApAddress {
                 uio_id: 0,
@@ -768,7 +770,7 @@ mod tests {
     /// Getting that mapping backwards produces code that compiles and then never wakes.
     #[test]
     fn acked_channels_emit_the_acknowledging_constructor() {
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
         let mut transceiver = transceiver(0x4000, 128);
         transceiver.channel_primary.1 = acked_channel(0, 2);
         transceiver.channel_secondary.1 = acked_channel(1, 3);
@@ -786,13 +788,13 @@ mod tests {
             assert!(code.contains("new_acked"), "{core}: {code}");
             assert!(
                 code.contains(&format!(
-                    "chan_ack_tx = unsafe {{ :: consortium_ipc :: Chan :: new_unchecked ({own}u8)"
+                    "chan_ack_tx = unsafe {{ :: consortium_core :: ipc :: Chan :: new_unchecked ({own}u8)"
                 )),
                 "{core} must ring its own line: {code}"
             );
             assert!(
                 code.contains(&format!(
-                    "chan_ack_rx = unsafe {{ :: consortium_ipc :: Chan :: new_unchecked ({peer}u8)"
+                    "chan_ack_rx = unsafe {{ :: consortium_core :: ipc :: Chan :: new_unchecked ({peer}u8)"
                 )),
                 "{core} must wait on the peer's line: {code}"
             );
@@ -850,7 +852,7 @@ mod tests {
     fn cached_region_type_is_controller_only() {
         let mut transceiver = transceiver(SLOT_BASE + 4096, 128);
         transceiver.region.cache = true;
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
 
         assert!(
             transceiver
@@ -945,7 +947,7 @@ mod tests {
 
         let tokens = doorbell.as_path(DoorbellRingerSide::Primary).to_string();
         assert!(tokens.contains(":: consortium_core :: bell :: mu :: MuDoorbell"));
-        assert!(tokens.contains(":: consortium_ipc :: Primary"));
+        assert!(tokens.contains(":: consortium_core :: ipc :: Primary"));
         assert!(tokens.contains("7usize"));
     }
 
@@ -958,7 +960,7 @@ mod tests {
 
         let tokens = doorbell.as_path(DoorbellRingerSide::Secondary).to_string();
         assert!(tokens.contains(":: consortium_core :: bell :: hsem :: HsemDoorbell"));
-        assert!(tokens.contains(":: consortium_ipc :: Secondary"));
+        assert!(tokens.contains(":: consortium_core :: ipc :: Secondary"));
         assert!(tokens.contains("1usize"));
     }
 

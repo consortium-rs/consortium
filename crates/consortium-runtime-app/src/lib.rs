@@ -100,12 +100,12 @@
 //!
 //! | Feature   | Effect                                                          |
 //! | --------- | --------------------------------------------------------------- |
-//! | `ipc`     | Re-export `consortium-ipc`.                                      |
+//! | `ipc`     | Re-export `consortium_core::ipc`.                                |
 //! | `ipc-shm` | UIO-backed shared-memory IPC; implies `ipc`.                      |
 //! | `dbg`     | Debug-ring decoding and `dbg_console`.                          |
 //! | `macros`  | The `#[main]` entry macro.                                         |
 //! | `tee`     | Re-export `consortium-tee`.                                       |
-//! | `hmi`, `ort`, `ffi` | Re-export the HMI bridge, ONNX Runtime, and C ABI crates. |
+//! | `hmi`     | Re-export the HMI bridge.                                         |
 //! | chip features | `mimx93`/`mimx95`, `stm32mp21x`/`23x`/`25x` — forwarded to the shared-memory transport so it can report doorbell window addresses. |
 //!
 //! `stm32mp2xx` is a compatibility alias for `stm32mp25x`; new code should name a
@@ -131,7 +131,7 @@ pub mod uio;
 /// here to `tracing`, so endpoint crates need no direct logging dependency.
 #[cfg(target_os = "linux")]
 pub mod log {
-    pub use consortium_log::{debug, error, info, trace, warn};
+    pub use consortium_core::log::{debug, error, info, trace, warn};
 }
 
 #[cfg(all(target_os = "linux", feature = "dbg", feature = "ipc-shm"))]
@@ -140,7 +140,7 @@ pub mod dbg_console;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
 pub use consortium_core;
 #[cfg(all(target_os = "linux", feature = "ipc"))]
-pub use consortium_ipc as ipc;
+pub use consortium_core::ipc;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
 pub use consortium_ipc_transport_memory as ipc_transport;
 
@@ -153,7 +153,7 @@ pub use consortium_tee as tee;
 /// Entry-point macros. Applications write `#[consortium_runtime_app::main]` on
 /// their `async fn main()` returning `()` or `Result<(), E: Debug>`.
 #[cfg(all(target_os = "linux", feature = "macros"))]
-pub use consortium_runtime_macros::app_main as main;
+pub use consortium_macros::app_main as main;
 
 /// Install the application's tracing subscriber.
 ///

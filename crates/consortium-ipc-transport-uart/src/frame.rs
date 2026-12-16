@@ -23,7 +23,7 @@
 //! COBS( chan: u8 | payload[0..=MTU] | crc32: u32 LE )  0x00
 //! ```
 //!
-//! - `chan` is the logical channel byte (the [`Chan`](consortium_ipc::Chan)
+//! - `chan` is the logical channel byte (the [`Chan`](consortium_core::ipc::Chan)
 //!   contract for serial transports).
 //! - `crc32` (crc32fast, IEEE) covers `chan | payload`.
 //! - COBS encoding removes every `0x00` from the frame body, so the trailing

@@ -28,8 +28,8 @@
 
 use std::time::Duration;
 
-use consortium_codec::PostcardCodec;
-use consortium_ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::codec::PostcardCodec;
+use consortium_core::ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
 use consortium_ipc_transport_uart::{
     UartTransport, UartTransportRx, UartTransportTx, rx_buf_len, tx_buf_len, unix::pty_pair,
 };

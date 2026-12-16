@@ -32,11 +32,11 @@
 
 use std::{collections::BTreeMap, fmt::Write as _};
 
-use consortium_cfg_common::{
+use consortium_data::sm::SmNames;
+use consortium_data::{
     config::{McoreName, VisibleCore},
     database::{MemoryRegionType, ScmiChannelKind, SmtCheck},
 };
-use consortium_data::sm::SmNames;
 
 use crate::{
     CfgError,

@@ -1,0 +1,14 @@
+---
+source: crates/consortium-macros-impl/tests/ipc.rs
+expression: "snapshot(quote! { struct Wrapper<T> { value: T, tag: u32, } })"
+---
+// Input:
+#[derive(consortium_core::ipc::IpcSafe)]
+struct Wrapper<T> {
+    value: T,
+    tag: u32,
+}
+
+// Expands to:
+unsafe impl<T: ::consortium_core::ipc::IpcSafe> ::consortium_core::ipc::IpcSafe
+for Wrapper<T> {}

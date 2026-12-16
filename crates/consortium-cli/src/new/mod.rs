@@ -210,9 +210,9 @@ fn source(checkout: Option<&Path>) -> Result<Source, String> {
     let root = checkout
         .canonicalize()
         .map_err(|e| format!("cannot open {}: {e}", checkout.display()))?;
-    if !root.join("crates/consortium-ipc/Cargo.toml").is_file() {
+    if !root.join("crates/consortium-core/Cargo.toml").is_file() {
         return Err(format!(
-            "{} is not a Consortium checkout (no crates/consortium-ipc)",
+            "{} is not a Consortium checkout (no crates/consortium-core)",
             root.display()
         ));
     }

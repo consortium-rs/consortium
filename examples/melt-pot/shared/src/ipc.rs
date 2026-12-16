@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 use serde::{Deserialize, Serialize};
 
 // These message types are referenced by name from the generated `consortium.gen.rs`

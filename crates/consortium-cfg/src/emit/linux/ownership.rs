@@ -18,15 +18,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use consortium_cfg_common::config::{
+use crate::dts::{
+    Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, ToDts,
+    resolve::ResolvedTree,
+};
+use consortium_data::config::{
     GpioUse, Initial, PadConfig, Polarity, VisibleCore,
     pin::{Bias, Drive, Speed},
 };
 use consortium_data::signal::Mux;
-use consortium_dts::{
-    Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, ToDts,
-    resolve::ResolvedTree,
-};
 
 use crate::{
     CfgError,

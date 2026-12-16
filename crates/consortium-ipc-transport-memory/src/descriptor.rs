@@ -53,8 +53,8 @@ use crate::transport::RegionSharedMemoryTransportable;
 use crate::utils::{rv_u8, rv_u32, wv_u8, wv_u32};
 use crate::{Error, SharedMemoryTransport};
 use consortium_core::descriptor::{DescriptorHeader, DescriptorMagic};
-use consortium_ipc::{Chan, Doorbell, Secondary};
-use consortium_ipc::{Primary, Side};
+use consortium_core::ipc::{Chan, Doorbell, Secondary};
+use consortium_core::ipc::{Primary, Side};
 use core::sync::atomic::Ordering;
 
 pub const CHANNEL_NUM_MAX: usize = 16;
@@ -62,7 +62,7 @@ pub const CHANNEL_NUM_MAX: usize = 16;
 /// Channel-entry flag: acknowledgement doorbell lines are wired for this channel.
 ///
 /// This is a capability, not a mode. It says `send_acked` is usable on the channel; it
-/// does not make ordinary [`send`](consortium_ipc::SendTransport::send) acknowledge
+/// does not make ordinary [`send`](consortium_core::ipc::SendTransport::send) acknowledge
 /// anything. Whether an individual message wants an acknowledgement is recorded in that
 /// message's slot header instead.
 pub const FLAG_CHAN_ACK_CAPABLE: u8 = 1 << 0;
@@ -83,9 +83,9 @@ pub const FLAG_CHAN_ACK_CAPABLE: u8 = 1 << 0;
 /// which a secondary asking for more than the primary published does not
 /// enlarge.
 ///
-/// [`Connect::Params`]: consortium_ipc::Connect::Params
-/// [`max_send_size`]: consortium_ipc::SendTransport::max_send_size
-/// [`max_recv_size`]: consortium_ipc::RecvTransport::max_recv_size
+/// [`Connect::Params`]: consortium_core::ipc::Connect::Params
+/// [`max_send_size`]: consortium_core::ipc::SendTransport::max_send_size
+/// [`max_recv_size`]: consortium_core::ipc::RecvTransport::max_recv_size
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DescriptorLayout {
@@ -511,7 +511,7 @@ pub(crate) unsafe fn accept_descriptor(
     // SAFETY: caller guarantees the descriptor header is present at `base`.
     let header = unsafe { DescriptorHeader::from_raw_ptr(base) };
     header.check(MAGIC, VERSION).map_err(|e| {
-        consortium_log::trace!("accept_descriptor: header magic/version check failed");
+        consortium_core::log::trace!("accept_descriptor: header magic/version check failed");
         DescriptorError::Header(e)
     })?;
 
@@ -521,7 +521,7 @@ pub(crate) unsafe fn accept_descriptor(
     // SAFETY: caller guarantees the fixed descriptor fields are valid and coherent.
     let num_ch = unsafe { rv_u8(base, NUM_CHANNELS_OFFSET) };
     if num_ch as usize != num_channels || num_ch as usize > CHANNEL_NUM_MAX {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "accept_descriptor: channel count mismatch (expected {}, got {})",
             num_channels,
             num_ch
@@ -572,7 +572,7 @@ pub(crate) unsafe fn accept_descriptor(
         // other never listens on. Rejecting here turns that into a bring-up error instead of
         // a hang on the first acknowledged send.
         if channel.ack_capable() != ack {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "accept_descriptor: channel {} ack capability mismatch (expected {}, got {})",
                 i,
                 ack,
@@ -630,7 +630,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
     /// - All values in `channels` do not cause out-of-bounds offsets
     /// - Should set a timeout for the doorbell wait to avoid deadlock if the secondary core fails to respond.
     ///
-    /// [`Connect::connect`]: consortium_ipc::Connect::connect
+    /// [`Connect::connect`]: consortium_core::ipc::Connect::connect
     pub async unsafe fn descriptor_init(
         base: *mut u8,
         layout: DescriptorLayout,
@@ -638,7 +638,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
         doorbell_tx: Chan,
         doorbell_rx: Chan,
     ) -> Result<(), Error<D>> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_init: {} channels, transfer_size {}, ack {}",
             layout.num_channels,
             layout.mtu,
@@ -647,10 +647,10 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
         // SAFETY: caller guarantees `base` covers the descriptor and channel table.
         unsafe { publish_descriptor(base, layout) };
 
-        consortium_log::trace!("descriptor_init: ready, ringing and awaiting secondary ack");
+        consortium_core::log::trace!("descriptor_init: ready, ringing and awaiting secondary ack");
         doorbell.ring(doorbell_tx).map_err(Error::Doorbell)?;
         doorbell.wait(doorbell_rx).await.map_err(Error::Doorbell)?;
-        consortium_log::trace!("descriptor_init: handshake complete");
+        consortium_core::log::trace!("descriptor_init: handshake complete");
         Ok(())
     }
 }
@@ -666,7 +666,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
     /// `base` must be valid for at least `CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE` bytes.
     /// All accesses use `read_volatile`; the region must be DMA-coherent.
     ///
-    /// [`Connect::connect`]: consortium_ipc::Connect::connect
+    /// [`Connect::connect`]: consortium_core::ipc::Connect::connect
     pub async unsafe fn descriptor_ack(
         base: *mut u8,
         layout: DescriptorLayout,
@@ -674,7 +674,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         doorbell_rx: Chan,
         doorbell_tx: Chan,
     ) -> Result<Descriptor, super::Error<D>> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_ack: expecting {} channels, transfer_size {}, ack {}",
             layout.num_channels,
             layout.mtu,
@@ -687,7 +687,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         // matches, read and validate the descriptor directly.
         // SAFETY: caller guarantees the descriptor header is present at `base`.
         if !unsafe { descriptor_published(base) } {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "descriptor_ack: descriptor not published, awaiting primary doorbell"
             );
             doorbell
@@ -699,7 +699,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         // SAFETY: caller guarantees `base` covers the descriptor and channel table.
         let descriptor = unsafe { accept_descriptor(base, layout) }?;
 
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_ack: {} channels validated, acking primary",
             descriptor.num_channels
         );
@@ -717,7 +717,7 @@ fn validate_channel_layout(
 ) -> Result<(), DescriptorError> {
     let table_end = CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE;
     if channel.offset as usize <= table_end {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot offset {} overlaps descriptor header/table",
             index,
             channel.offset
@@ -729,7 +729,7 @@ fn validate_channel_layout(
     }
 
     if channel.size < SLOT_HEADER as u32 {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot size {} smaller than slot header",
             index,
             channel.size
@@ -741,7 +741,7 @@ fn validate_channel_layout(
     }
 
     if channel.offset as usize != slot_offset(index, transfer_size) {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot offset {} does not match aligned layout",
             index,
             channel.offset
@@ -753,7 +753,7 @@ fn validate_channel_layout(
     }
 
     if channel.size as usize != SLOT_HEADER + transfer_size {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot size {} does not match transfer size {}",
             index,
             channel.size,
@@ -766,7 +766,7 @@ fn validate_channel_layout(
     }
 
     if matches!(channel.direction, ChannelDirection::Unrecognized) {
-        consortium_log::trace!("channel {}: unrecognized direction", index);
+        consortium_core::log::trace!("channel {}: unrecognized direction", index);
         return Err(DescriptorError::InvalidChannel {
             index,
             reason: "direction is unrecognized",

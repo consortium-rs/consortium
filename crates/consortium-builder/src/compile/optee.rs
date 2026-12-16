@@ -28,7 +28,7 @@
 //!
 //! [`OpteeEnvironment`] carries the dev-kit paths the build needs.
 
-use consortium_cfg_common::config::TEE_UUID_ENV;
+use consortium_tee::TEE_UUID_ENV;
 use std::path::PathBuf;
 use thiserror::Error;
 use tokio::process::Command;

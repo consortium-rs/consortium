@@ -20,12 +20,12 @@
 //! environment variables that firmware/application/HMI crates read with
 //! `option_env!` at compile time. These types describe *what* the builder
 //! injects, not the parsed `Consortium.toml` schema (that lives in
-//! `consortium-cfg-common`); the mapping from the current schema onto these
+//! `consortium_data::config`); the mapping from the current schema onto these
 //! carriers is still being reconciled, so they stay local to the builder.
 
 use std::path::{Path, PathBuf};
 
-use consortium_cfg_common::config::{
+use consortium_cfg::config::{
     CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, Hmi, HmiEngine, Workspace,
 };
 use serde::{Deserialize, Serialize};
@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn from_hmi_places_cog_dist_under_deploy_root() {
-        use consortium_cfg_common::config::{Hmi, HmiBackend, HmiEngine};
+        use consortium_cfg::config::{Hmi, HmiBackend, HmiEngine};
 
         let hmi = Hmi {
             engine: HmiEngine::Cog,
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn from_hmi_places_pocket_bundle_and_pak_under_deploy_root() {
-        use consortium_cfg_common::config::{Hmi, HmiBackend, HmiEngine};
+        use consortium_cfg::config::{Hmi, HmiBackend, HmiEngine};
 
         let hmi = Hmi {
             engine: HmiEngine::Pocket,
@@ -348,7 +348,7 @@ mod tests {
             source: "examples/pocket-hmi".to_string(),
             build: "dist".to_string(),
             app: Some("hero-main".to_string()),
-            logical: consortium_cfg_common::config::HmiLogical {
+            logical: consortium_cfg::config::HmiLogical {
                 width: 800,
                 height: 480,
             },

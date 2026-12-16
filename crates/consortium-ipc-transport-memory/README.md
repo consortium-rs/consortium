@@ -4,7 +4,7 @@ Shared-memory transport for Consortium IPC: the `CIPC` descriptor, its channel
 table, the slot protocol, and `SharedMemoryTransport`.
 
 This is the primary Consortium link — the one an A-core and an M-core on the same
-SoC use. It implements [`consortium-ipc`](../consortium-ipc)'s `SendTransport`,
+SoC use. It implements [`consortium-core`](../consortium-core)'s `SendTransport`,
 `RecvTransport`, and `Connect` over a window of memory both cores can address,
 using a `Doorbell` for wakeups because shared memory on its own cannot notify
 anybody.
@@ -13,7 +13,7 @@ The pieces it does **not** own:
 
 | Concern                                        | Crate             |
 | ---------------------------------------------- | ----------------- |
-| Trait stack, typed channels                    | `consortium-ipc`  |
+| Trait stack, typed channels (`ipc`)            | `consortium-core` |
 | `Region`, cache semantics, header magic        | `consortium-core` |
 | Doorbells: Type-A bells (IPCC, MU, HSEM), GPIO | `consortium-core` |
 | Window addresses, validation, bring-up code    | `consortium-cfg`  |
@@ -103,7 +103,7 @@ than handing up corrupt bytes.
 ## Usage
 
 ```rust,ignore
-use consortium_ipc::{Connect, Secondary};
+use consortium_core::ipc::{Connect, Secondary};
 use consortium_ipc_transport_memory::{DescriptorLayout, SharedMemoryTransport};
 
 // SAFETY: `base` covers the descriptor, channel table, and slots, and nothing
@@ -154,7 +154,7 @@ Defaults to `std`. Firmware builds want `default-features = false`.
 | Feature                         | Effect                                                                       |
 | ------------------------------- | ---------------------------------------------------------------------------- |
 | `std`                           | `alloc`, Tokio support, UIO errors, `tracing` logs                           |
-| `alloc`                         | link `alloc` through `consortium-ipc`                                        |
+| `alloc`                         | capability marker for allocating callers                                     |
 | `defmt`                         | route protocol tracing to `defmt`; derive `Format`                           |
 | `stm32mp21x` / `23x` / `25x`    | select the STM32MP2 chip; enables `bell::ipcc` (and `bell::hsem` on 23x/25x) |
 | `mimx93` / `mimx95` / `mimx952` | select the i.MX 9 chip; enables `bell::mu`                                   |

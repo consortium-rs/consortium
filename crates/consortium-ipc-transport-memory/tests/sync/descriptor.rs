@@ -5,11 +5,11 @@ use std::{
     task::{Context, Poll},
 };
 
+use consortium_core::ipc::{Chan, Doorbell, MaybeSend, Primary, Secondary};
 use consortium_core::{
     UncachedRegion,
     descriptor::{DescriptorHeader, DescriptorHeaderError, DescriptorMagic},
 };
-use consortium_ipc::{Chan, Doorbell, MaybeSend, Primary, Secondary};
 use consortium_ipc_transport_memory::{
     CHANNEL_NUM_MAX, ChannelDirection, ChannelLayout, DESCRIPTOR_LENGTH, DescState, Descriptor,
     DescriptorError, DescriptorLayout, Error, FLAG_CHAN_ACK_CAPABLE, SLOT_ALIGNMENT,

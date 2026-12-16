@@ -24,7 +24,7 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::VisibleCore,
     database::{DoorbellWindow, ScmiChannelKind, ScmiCompletion, SmtCheck},
 };

@@ -95,7 +95,7 @@ impl HostRing {
     /// - No other code may write to `read_ptr` (descriptor offset `0x08`) for the
     ///   lifetime of the returned `HostRing`.
     pub unsafe fn from_raw_parts(base: *mut u8, len: usize) -> Result<Self, HostError> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "HostRing::from_raw_parts(base = {:#x}, len = {:#x})",
             base as usize,
             len
@@ -109,7 +109,7 @@ impl HostRing {
             // SAFETY: the caller guarantees `base` is valid for reads of `len` bytes.
             .map_err(|error| unsafe { explain(error, base, len) })?;
         let desc = reader.snapshot();
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "HostRing::from_raw_parts: descriptor capacity = {:#x}, read_ptr = {:#x}, write_ptr = {:#x}",
             desc.capacity,
             desc.read_ptr,
@@ -190,17 +190,17 @@ impl DefmtContext {
     /// Returns `Err(HostError::ElfParse)` when the bytes are not a valid ELF file or
     /// when the ELF contains no `.defmt` section.
     pub fn from_elf_bytes(bytes: &[u8]) -> Result<Self, HostError> {
-        consortium_log::trace!("parsing defmt table from ELF bytes ({} bytes)", bytes.len());
+        consortium_core::log::trace!("parsing defmt table from ELF bytes ({} bytes)", bytes.len());
         let table = defmt_decoder::Table::parse(bytes)
             .map_err(|e| {
-                consortium_log::error!("defmt table parse failed: {:?}", e);
+                consortium_core::log::error!("defmt table parse failed: {:?}", e);
                 HostError::ElfParse
             })?
             .ok_or_else(|| {
-                consortium_log::error!("defmt table missing from ELF");
+                consortium_core::log::error!("defmt table missing from ELF");
                 HostError::ElfParse
             })?;
-        consortium_log::info!(
+        consortium_core::log::info!(
             "defmt table parsed: encoding = {:?}, has_timestamp = {}",
             table.encoding(),
             table.has_timestamp()

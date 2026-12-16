@@ -8,7 +8,7 @@ One timeline of what Consortium completed and when, from the first commit on
 - **IDs** are [roadmap](dev/roadmap.md) IDs. Work from before the roadmap existed
   (before 2026-10-04) has none, except where a roadmap item later took it over.
 - **Detail** lives in each track's changelog: the [HAL changelog](dev/hal/hal-changelog.md)
-  for `SUP`. This page has one line per milestone and links there.
+  for `SUP`, the [simplify changelog](dev/cln/changelog.md) for `CLN`. This page has one line per milestone and links there.
 - **PR numbers** link to `consortium-rs/consortium`. Early work went straight to `main`
   and has none. The PAC generator was developed in a separate `hampu-pac` repository
   from 2026-04-19 and merged with its history on 2026-07-02.
@@ -244,3 +244,6 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-15** **cfg/HAL.** `SUP-C3.5` the i.MX 95/952 System Manager configuration
   snippet and report in `dist/platform/`, with the board's subset check
   ([detail](dev/hal/hal-changelog.md#dec-15-2026)).
+- **2026-12-16** **Core/cfg/HMI.** `CLN-B` crate consolidation: 45 crates to 26, with
+  codecs, logging and typed IPC in `consortium-core` and one `consortium-macros`
+  ([detail](dev/cln/changelog.md#dec-16-2026)).

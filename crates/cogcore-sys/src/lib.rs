@@ -1,7 +1,7 @@
 //! Raw FFI bindings to Cog, WPE, WebKit, and GLib/GObject.
 //!
 //! **Generated, Linux-only, and not meant for direct use.** Depend on
-//! [`cogcore`](https://docs.rs/cogcore) instead: it wraps a focused subset of this surface
+//! `consortium-hmi-webkit`, whose `cog` module wraps a focused subset of this surface
 //! with owned handles, GObject refcounting, and `GError` conversion.
 //!
 //! `build.rs` probes the system Cog/WPE/WebKit/GLib/libsoup headers with `pkg-config`, runs

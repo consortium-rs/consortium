@@ -45,7 +45,7 @@
 //! # Async
 //!
 //! Every operation returns `impl Future<Output = Result<_, Self::Error>> +
-//! MaybeSend` (RPITIT), like `consortium-ipc`'s transports. A message-based
+//! MaybeSend` (RPITIT), like `consortium-core`'s transports. A message-based
 //! backend waits for the platform's reply; a register backend completes on the
 //! first poll. Methods take `&mut self`: one provider handle carries one
 //! request at a time.

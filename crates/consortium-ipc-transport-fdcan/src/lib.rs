@@ -20,7 +20,7 @@
 //! This is the second *wired*, Type-B transport in the workspace, after
 //! [`consortium-ipc-transport-uart`]. Type-B means the link itself is the
 //! notification: a frame arriving is the wakeup, so there is no
-//! [`Doorbell`](consortium_ipc::Doorbell) and no `Side` — unlike shared memory,
+//! [`Doorbell`](consortium_core::ipc::Doorbell) and no `Side` — unlike shared memory,
 //! where both are needed to coordinate two cores over one window.
 //!
 //! # Wire format
@@ -66,7 +66,7 @@
 //!
 //! # Identifiers
 //!
-//! [`Chan`](consortium_ipc::Chan) does not go on the wire. CAN frames already
+//! [`Chan`](consortium_core::ipc::Chan) does not go on the wire. CAN frames already
 //! carry an identifier, so each half is bound to one: the transmit half stamps
 //! it into every frame, and the receive half drops anything else. The two
 //! directions **must** use different identifiers, since both halves see every
@@ -106,10 +106,11 @@
 //!
 //! # Backends
 //!
-//! | Crate | Controller |
-//! | ----- | ---------- |
-//! | `consortium-ipc-transport-fdcan-embedded` | Chip HAL drivers for i.MX9 FlexCAN and STM32MP2 FDCAN |
-//! | this crate, no backend | Any type implementing [`CanTx`]/[`CanRx`] |
+//! | Feature | Controller |
+//! | ------- | ---------- |
+//! | `mimx93`/`mimx95`/`mimx952` | i.MX 9 FlexCAN through `consortium-hal-imx9` (`imx9`) |
+//! | `stm32mp21x`/`stm32mp23x`/`stm32mp25x` | STM32MP2 FDCAN through `consortium-hal-stm32mp2` (`stm32mp2`) |
+//! | none | Any type implementing [`CanTx`]/[`CanRx`] |
 //!
 //! # Limitations
 //!
@@ -120,7 +121,7 @@
 //!   frames from a burst, and the segmentation layer will report the resulting
 //!   sequence gap and drop that message. The i.MX9 driver's single receive
 //!   mailbox makes this tighter than the STM32MP2's eight-element FIFO.
-//! - One [`Chan`](consortium_ipc::Chan) per transport; no multiplexing.
+//! - One [`Chan`](consortium_core::ipc::Chan) per transport; no multiplexing.
 //! - Losing exactly a multiple of 64 consecutive frames is invisible to the
 //!   sequence counter. The codec's decode is the backstop.
 //!
@@ -129,12 +130,42 @@
 //! | Feature | Effect |
 //! | ------- | ------ |
 //! | `std`   | Default. Widens `MaybeSend` to `Send` and routes logging to `tracing`. |
-//! | `alloc` | Implied by `std`; enables `consortium-ipc`'s allocating paths. |
+//! | `alloc` | Implied by `std`; a capability marker for allocating callers. |
 //! | `defmt` | Routes logging to `defmt` and derives `Format` on [`Error`]. |
+//! | `mimx93` / `mimx95` / `mimx952` | The `imx9` chip glue over `consortium-hal-imx9`'s CAN driver. |
+//! | `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | The `stm32mp2` chip glue over `consortium-hal-stm32mp2`'s FDCAN driver. |
 //!
 //! `std` does not select a second set of impls: the
 //! [`CanTx`]/[`CanRx`] seam belongs to this crate, so its futures are declared
 //! `MaybeSend` once and one impl family serves both firmware and host.
+//!
+//! # Chip glue
+//!
+//! With a chip feature selected (and `default-features = false`, as firmware
+//! builds it), the `imx9` or `stm32mp2` module adapts that chip HAL's CAN driver:
+//! its `split` takes the HAL's `Can<'d, Async>` and returns local `CanBusTx`/
+//! `CanBusRx` newtypes (the orphan rule forbids implementing this crate's traits
+//! on the HAL's halves directly). With no chip feature the transport works with
+//! any driver implementing [`CanTx`]/[`CanRx`].
+//!
+//! No `#[interrupt]` handler is installed. The application binds the line
+//! (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler` with
+//! that HAL's `bind_interrupts!` and passes the binding to `Can::new`. Clocks, pin
+//! muxing and the bit rate are `consortium-cfg`'s job via `[peripheral.*]`.
+//!
+//! ```ignore
+//! use consortium_ipc_transport_fdcan::{FdcanTransport, embedded_can::{Id, StandardId}, stm32mp2};
+//!
+//! let (tx, rx) = stm32mp2::split(can);
+//! let mut transport = FdcanTransport::new(
+//!     chan,
+//!     Id::Standard(StandardId::new(0x101).unwrap()), // we transmit here
+//!     Id::Standard(StandardId::new(0x102).unwrap()), // the peer transmits here
+//!     tx,
+//!     rx,
+//!     rx_buf,
+//! )?;
+//! ```
 //!
 //! # Testing
 //!
@@ -152,6 +183,11 @@ pub(crate) mod can;
 pub(crate) mod error;
 pub(crate) mod frame;
 pub(crate) mod transport;
+
+#[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
+pub mod imx9;
+#[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
+pub mod stm32mp2;
 
 /// Re-exported so callers can name [`Id`](embedded_can::Id) — which every
 /// constructor here takes — without adding their own dependency and risking a

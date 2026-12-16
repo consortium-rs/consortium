@@ -189,10 +189,10 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
         .unwrap();
     let dtb = compile_wrapper(&kernel, &rendered).unwrap();
     let decoded = run_dtc(["-I", "dtb", "-O", "dts", "-o", "-", "-"], &dtb).unwrap();
-    let dt = consortium_dts::parse_dts(std::str::from_utf8(&decoded).unwrap()).unwrap();
-    let tree = consortium_dts::resolve::ResolvedTree::new(&dt);
+    let dt = consortium_cfg::dts::parse_dts(std::str::from_utf8(&decoded).unwrap()).unwrap();
+    let tree = consortium_cfg::dts::resolve::ResolvedTree::new(&dt);
     let m33 = tree
-        .node(&consortium_dts::Reference::path("/remoteproc-m33"))
+        .node(&consortium_cfg::dts::Reference::path("/remoteproc-m33"))
         .unwrap();
     assert!(m33.properties.iter().any(|p| p.name == "memory-region"));
     assert!(
@@ -201,7 +201,7 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
             .any(|p| matches!(p.name.as_str(), "mboxes" | "mbox-names"))
     );
     let ipcc = tree
-        .node(&consortium_dts::Reference::path("/mailbox@40490000"))
+        .node(&consortium_cfg::dts::Reference::path("/mailbox@40490000"))
         .unwrap();
     assert!(ipcc.compatible().contains(&"generic-uio"));
     assert!(ipcc.get_property("#mbox-cells").is_none());

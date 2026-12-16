@@ -43,7 +43,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::VisibleCore;
+use consortium_cfg::config::VisibleCore;
 
 use super::application::{ApplicationBuildPlan, plan_application_build};
 use super::firmware::{FirmwareBuildPlan, firmware_elf_path, plan_firmware_builds};
@@ -232,7 +232,7 @@ async fn run_inner(
     config: CheckConfig,
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<CheckPlan, PipelineError> {
-    consortium_log::trace!("check run: manifest {}", config.manifest_path.display());
+    consortium_core::log::trace!("check run: manifest {}", config.manifest_path.display());
     let frozen = load_manifest_for_linux(&config.manifest_path, config.linux.as_deref()).await?;
     let plan = plan_check(&frozen, &config).await?;
 

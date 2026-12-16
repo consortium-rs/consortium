@@ -14,8 +14,11 @@ Rendering backends are adapter crates:
 | [`consortium-hmi-webkit`](../consortium-hmi-webkit) | Cog / WPE WebKit (Linux)     |
 | [`consortium-hmi-pocket`](../consortium-hmi-pocket) | PocketJS in QuickJS (native) |
 
-Input events travel the other direction and live in
-[`consortium-hmi-input`](../consortium-hmi-input).
+Input events travel the other direction and live in the `input` module: a
+`no_std`, allocation-free `InputEvent` in logical UI coordinates plus the pull-based
+`InputSource` contract. Events derive `IpcSafe`, so a real-time core can forward them
+over IPC. Firmware builds this crate with `default-features = false`, which leaves out
+the `std`-only bridge.
 
 ## Usage
 

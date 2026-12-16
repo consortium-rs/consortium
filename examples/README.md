@@ -77,4 +77,4 @@ run either inside the Linux container (`just linux-full '...'`, kernel tree at
 `/root/linux`).
 
 Building the HMI requires the Cog/WPE/WebKit development packages to be present
-and version-matched with the vendored `cogcore` bindings.
+and version-matched with the vendored `cogcore-sys` bindings.

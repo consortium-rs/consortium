@@ -21,8 +21,8 @@ use std::{
     sync::Arc,
 };
 
+use crate::dts::{Cell, Node, PropValue, resolve::ResolvedTree};
 use consortium_data::signal::Mux;
-use consortium_dts::{Cell, Node, PropValue, resolve::ResolvedTree};
 
 use crate::{
     CfgError,

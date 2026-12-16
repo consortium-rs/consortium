@@ -39,7 +39,7 @@
 //!   mistrust, no escape-state machine to get stuck in.
 //! - **CRC32** over `chan | payload` catches the corruption that framing cannot:
 //!   flipped bits, a dropped byte, a peer transmitting at the wrong rate.
-//! - **`chan`** carries the [`Chan`](consortium_ipc::Chan) contract for serial
+//! - **`chan`** carries the [`Chan`](consortium_core::ipc::Chan) contract for serial
 //!   links. One transport instance owns one logical channel and drops frames
 //!   stamped with anybody else's byte.
 //!
@@ -56,9 +56,9 @@
 //! which keeps generated bring-up code uniform across transports: it emits the same
 //! `connect(..)` call whether the link underneath is shared memory or a wire.
 //!
-//! [`Doorbell`]: consortium_ipc::Doorbell
-//! [`Side`]: consortium_ipc::Side
-//! [`Connect`]: consortium_ipc::Connect
+//! [`Doorbell`]: consortium_core::ipc::Doorbell
+//! [`Side`]: consortium_core::ipc::Side
+//! [`Connect`]: consortium_core::ipc::Connect
 //!
 //! # Buffers
 //!
@@ -91,7 +91,7 @@
 //!   `Unpin + Send`.
 //!
 //! The seam exists because under `std` transport futures must be `Send` (see
-//! `consortium_ipc::MaybeSend`), and `embedded_io_async`'s unnameable `async fn`
+//! `consortium_core::ipc::MaybeSend`), and `embedded_io_async`'s unnameable `async fn`
 //! futures cannot guarantee that generically. Carrying the `MaybeSend` bounds on
 //! the seam, as the FDCAN transport does with `CanTx`/`CanRx`, keeps one transport
 //! impl for both; only the two small adapters in [`io`] differ.
@@ -112,7 +112,7 @@
 //! ```ignore
 //! // `stm32mp25x` feature, plus `consortium-hal-stm32mp2/rt`.
 //! use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
-//! use consortium_ipc::Chan;
+//! use consortium_core::ipc::Chan;
 //! use consortium_ipc_transport_uart::{
 //!     UartTransport, rx_buf_len, tx_buf_len,
 //!     stm32mp2::{BufferedInterruptHandler, BufferedUart, Config, HwConfig},
@@ -170,7 +170,7 @@
 //! Defaults to `std`. Firmware builds want `default-features = false`.
 //!
 //! - `std` — `alloc`, Tokio IO bounds, `Send` futures, `tracing` diagnostics.
-//! - `alloc` — link `alloc` through `consortium-ipc`.
+//! - `alloc` — capability marker for allocating callers.
 //! - `defmt` — route diagnostics to `defmt` and derive `defmt::Format` on [`Error`]
 //!   (and forward `defmt` to a selected chip HAL).
 //! - `unix` — implies `std`; adds the `unix` module (`open`, `pty_pair`) over

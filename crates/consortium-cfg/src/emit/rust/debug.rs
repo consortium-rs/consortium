@@ -25,7 +25,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use consortium_cfg_common::config::{DbgMode, VisibleCore};
+use consortium_data::config::{DbgMode, VisibleCore};
 use proc_macro2::{Literal, TokenStream};
 use quote::{format_ident, quote};
 use syn::Ident;
@@ -292,7 +292,7 @@ pub struct HostCodegen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use consortium_cfg_common::config::McoreName;
+    use consortium_data::config::McoreName;
 
     fn cm33() -> VisibleCore {
         VisibleCore::Mcore(McoreName::Cm33)

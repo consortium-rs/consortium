@@ -100,7 +100,7 @@ impl Legalized { pub fn freeze(self, dcx: &mut DiagCtxt) -> Result<Frozen, Error
 pub fn compile(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed>;
 ```
 
-- **`Parsed`** holds the `Manifest` (the existing `consortium-cfg-common` config types,
+- **`Parsed`** holds the `Manifest` (the existing `consortium-data` config types,
   unchanged in shape) and a `SourceMap` from manifest paths to byte spans.
 - **`Resolved`** and **`Legalized`** wrap the same `IrBuilder`. They are distinct
   types so that only `Resolved` exposes `legalize` and only `Legalized` exposes
@@ -375,8 +375,8 @@ Every file Consortium writes, after this change:
 | ---------------------------------- | -------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
 | `src/consortium.gen.rs`            | each endpoint crate        | Rust                       | `TokenStream` (as today)                                                     |
 | `memory.x`                         | each firmware crate        | GNU ld `MEMORY`/`SECTIONS` | `LinkerScript` (today's typed `MEMORY` model, completed)                     |
-| `dts/linux/consortium.dtsi`        | `dist/`                    | DTS include                | `consortium_dts::File`                                                       |
-| `dts/linux/<board>-consortium.dts` | `dist/`                    | DTS (two `#include`s)      | `consortium_dts::File`                                                       |
+| `dts/linux/consortium.dtsi`        | `dist/`                    | DTS include                | `consortium_cfg::dts::File`                                                  |
+| `dts/linux/<board>-consortium.dts` | `dist/`                    | DTS (two `#include`s)      | `consortium_cfg::dts::File`                                                  |
 | `kernel/consortium.cfg`            | `dist/`                    | Kconfig fragment           | `KconfigFragment`                                                            |
 | `kernel/<recipe>_%.bbappend`       | `dist/`                    | BitBake                    | `BbFile`                                                                     |
 | `systemd/consortium-app.service`   | `dist/`                    | systemd unit               | `SystemdUnit` (today's `SystemdUnitConfig`)                                  |
@@ -444,11 +444,11 @@ The board tree is read, never reprinted. Consortium emits one include and a wrap
    `$CC -E -nostdinc -I <linux>/scripts/dtc/include-prefixes -undef -D__DTS__
 -x assembler-with-cpp` on the board `.dts` (the flags of the kernel's
    `scripts/Makefile.dtbs`). That resolves `#include`, the `dt-bindings` macros and the
-   pad macros, so `consortium-dts` needs no bundler and the `DT_BINDING_DEFINES` list in
+   pad macros, so `consortium_cfg::dts` needs no bundler and the `DT_BINDING_DEFINES` list in
    the builder goes away. Line markers (`# <line> "<file>"`) are kept, so a `Bsp`
    origin can name the vendor file and line it came from. `CONSORTIUM_DTS_CPP`
    overrides the preprocessor.
-2. **Parse and resolve once, during `resolve`, for lookups only.** `consortium-dts`
+2. **Parse and resolve once, during `resolve`, for lookups only.** `consortium_cfg::dts`
    parses the preprocessed file, and a read-only resolver builds its effective tree:
    labels to nodes, `&label { … }` blocks and `/delete-*/` applied, phandles followed.
    The `bsp` resolver reads it (which pads the enabled nodes' `pinctrl-*` groups use,
@@ -493,13 +493,13 @@ those properties from a BSP override and checks that the compiled DTB has neithe
 closes when `mboxes` and `mbox-names` are also gone from the booted DK's
 `/sys/firmware/devicetree/base`.
 
-What `consortium-dts` gains: line-marker support in the lexer and the read-only
+What `consortium_cfg::dts` gains: line-marker support in the lexer and the read-only
 resolver. Both are language tooling, which is the crate's job; deciding what to change
 stays in `consortium-cfg`.
 
 ### UIO binding without the bootloader
 
-The UIO device-tree nodes were already structured (`consortium_dts::Node`). The part
+The UIO device-tree nodes were already structured (`consortium_cfg::dts::Node`). The part
 that was a string is how Linux is told to bind them: `uio_pdrv_genirq` has an empty
 match table, filled at load time by its `of_id` parameter
 (`module_param_string(of_id, …, 0)` in `drivers/uio/uio_pdrv_genirq.c`). Today that is
@@ -1296,7 +1296,7 @@ consortium-cfg/src/
   render.rs          unchanged
 ```
 
-`consortium-cfg-common` keeps the manifest schema and the database schema.
+`consortium-data` keeps the manifest schema and the database schema.
 `consortium-builder` keeps compilation, `objcopy`, `dtc`, staging and the BitBake
 hand-off; it no longer renders any configuration text itself.
 `Session`, `bridge` and `components` go away. Since the project is pre-release, no
@@ -1344,14 +1344,14 @@ All six items are `SUP-B1`. SUP-B1.1 and SUP-B1.2 are pure refactors: their evid
 snapshot, and the generated `consortium.gen.rs` and DTS of every melt-pot manifest,
 stays byte for byte the same. SUP-B1.3 changes output on purpose and is reviewed as a diff.
 
-| Item     | Contents                                                                                                                                                                                                                                                                                         | Evidence                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SUP-B1.0 | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                       | UI tests; existing tests pass                                                                                                                                                                               |
-| SUP-B1.1 | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                   | snapshots and generated output unchanged                                                                                                                                                                    |
-| SUP-B1.2 | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                           | snapshots and generated output unchanged                                                                                                                                                                    |
-| SUP-B1.3 | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium-dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
-| SUP-B1.4 | SUP-B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                            | one UI test per new rule; IR snapshots                                                                                                                                                                      |
-| SUP-B1.5 | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                             | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
+| Item     | Contents                                                                                                                                                                                                                                                                                              | Evidence                                                                                                                                                                                                    |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUP-B1.0 | `diag`, `source`, `DiagCtxt`; `Session`'s checks report `Diagnostic`s; diagnostic UI tests                                                                                                                                                                                                            | UI tests; existing tests pass                                                                                                                                                                               |
+| SUP-B1.1 | `Target`, `ir`, the resolvers and `freeze` for today's schema; `LoweredIr` built from `Frozen`                                                                                                                                                                                                        | snapshots and generated output unchanged                                                                                                                                                                    |
+| SUP-B1.2 | `analysis` and `emit` replace `bridge`/`components`; `LoweredIr` and `Session` deleted                                                                                                                                                                                                                | snapshots and generated output unchanged                                                                                                                                                                    |
+| SUP-B1.3 | Emission: `format/` models; overlay mode removed; cpp preprocessing, line markers and the read-only resolver in `consortium_cfg::dts`; `consortium.dtsi` and its wrapper; the `=m` UIO binding; BitBake, `.bbappend`, systemd and `README.md` rendering moved out of the builder; the `UNPACKDIR` fix | reviewed snapshot diffs; fragment snapshots; a `dtc` build of each melt-pot wrapper against the vendor kernel; one board boot per family with the new UIO binding; `mboxes` gone from the booted MP257 tree |
+| SUP-B1.4 | SUP-B's schema straight into the IR: pad config, `[gpio]`, devices, properties, `function`, `[lints]`, the `bsp` resolver; `legalize`                                                                                                                                                                 | one UI test per new rule; IR snapshots                                                                                                                                                                      |
+| SUP-B1.5 | Clock schema and IR ([Clocks](#clocks)): `rate`/`source`/`expect`/`tolerance`/`check`, `[clock.*]`, the `clock` resolver, `Rate`, conflict checks, chain data in `annotate_chips.py`                                                                                                                  | one UI test per new rule; IR and `--emit clocks` snapshots; `pac-test` against Linux                                                                                                                        |
 
 SUP-B1.4 and SUP-B1.5 are the schema work; SUP-B1.0–B1.3 added an estimated two to two
 and a half weeks to `SUP-B`.

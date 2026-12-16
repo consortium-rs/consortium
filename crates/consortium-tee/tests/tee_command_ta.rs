@@ -1,7 +1,7 @@
 //! Runs the TA-side code `#[tee_command]` generates against a host mock of the
 //! `optee_utee` 0.10 typed parameter API (`tests/support/optee_utee_mock.rs`).
 //!
-//! The snapshots in `consortium-tee-macros-impl` pin what the expansion *says*; this
+//! The snapshots in `consortium-macros-impl` pin what the expansion *says*; this
 //! checks what it *does* at the slot level — the parts a CA observes: the size it reads
 //! back, the slot layout it must send, and what happens when it sends something else.
 //!
@@ -16,7 +16,7 @@ include!("support/optee_utee_mock.rs");
 use std::cell::Cell;
 
 use alloc::vec::Vec;
-use consortium_codec::{Codec, CodecFor};
+use consortium_core::codec::{Codec, CodecFor};
 use consortium_tee::{TeeParam, inout, tee_command, tee_service};
 
 /// Encodes into exactly three bytes and, like protobuf, refuses any trailing byte, so a

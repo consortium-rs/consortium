@@ -283,7 +283,7 @@ pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
                 "{{ipc_dep}}",
                 &project
                     .source
-                    .dep("consortium-ipc", "default-features = false"),
+                    .dep("consortium-core", "default-features = false"),
             ),
         ),
         file("shared/src/lib.rs", vars.fill(SHARED_LIB)),
@@ -516,8 +516,6 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
-        src.dep("consortium-codec", "features = [\"postcard\"]"),
-        src.dep("consortium-ipc", "features = [\"std\"]"),
         src.dep(
             "consortium-ipc-transport-memory",
             "default-features = false, features = [\"std\"]",
@@ -528,7 +526,7 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         ),
         src.dep(
             "consortium-core",
-            &format!("features = [\"std\", \"{feature}\"]"),
+            &format!("features = [\"postcard\", \"std\", \"{feature}\"]"),
         ),
     ];
     if project.tee {
@@ -608,11 +606,6 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
         src.dep(
-            "consortium-codec",
-            "default-features = false, features = [\"postcard\"]",
-        ),
-        src.dep("consortium-ipc", "default-features = false"),
-        src.dep(
             "consortium-ipc-transport-memory",
             "default-features = false, features = [\"defmt\"]",
         ),
@@ -622,7 +615,7 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         ),
         src.dep(
             "consortium-core",
-            &format!("features = [\"defmt\", \"{feature}\"]"),
+            &format!("features = [\"defmt\", \"postcard\", \"{feature}\"]"),
         ),
         "# The chip is named here rather than left to arrive transitively, so no".to_string(),
         "# dependency's default chip can sneak in beside it.".to_string(),
@@ -716,7 +709,7 @@ optee-utee-sys = { default-features = false, optional = true, version = \"0.10.0
 [target.'cfg(target_os = \"linux\")'.build-dependencies]
 ",
     );
-    out.push_str(&src.dep("consortium-cfg-common", ""));
+    out.push_str(&src.dep("consortium-tee", "default-features = false"));
     out.push_str("\noptee-utee-build = \"0.10.0\"\n");
     out
 }
@@ -743,7 +736,7 @@ const SHARED_LIB: &str = "//! Message types that cross the core boundary.
 
 #![no_std]
 
-use consortium_ipc::IpcSafe;
+use consortium_core::ipc::IpcSafe;
 use serde::{Deserialize, Serialize};
 
 /// Sent once by the Linux application after the link comes up.
@@ -972,7 +965,7 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
 
 const TA_BUILD: &str = "#[cfg(all(target_os = \"linux\", feature = \"ta\"))]
 fn main() -> Result<(), optee_utee_build::Error> {
-    use consortium_cfg_common::config::TEE_UUID_ENV;
+    use consortium_tee::TEE_UUID_ENV;
     use optee_utee_build::TaConfig;
 
     println!(\"cargo:rerun-if-env-changed={TEE_UUID_ENV}\");

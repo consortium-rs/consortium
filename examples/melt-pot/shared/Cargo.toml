@@ -31,8 +31,8 @@ rust-version.workspace = true
 
 [dependencies]
 # IpcSafe derive + trait; no_std, no alloc.
-consortium-ipc = { default-features = false, path = "../../../crates/consortium-ipc", version = "0.7.0" }
-serde          = { default-features = false, features = ["derive"], version = "1" }
+serde           = { default-features = false, features = ["derive"], version = "1" }
+consortium-core = { path = "../../../crates/consortium-core", version = "0.7.0" }
 
 [lints]
 workspace = true

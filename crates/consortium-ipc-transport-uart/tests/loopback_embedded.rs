@@ -22,8 +22,8 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use consortium_codec::PostcardCodec;
-use consortium_ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::codec::PostcardCodec;
+use consortium_core::ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
 use consortium_ipc_transport_uart::{Error, UartTransport, rx_buf_len, tx_buf_len};
 use futures::executor::block_on;
 use serde::{Deserialize, Serialize};

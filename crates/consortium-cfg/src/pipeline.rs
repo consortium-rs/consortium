@@ -22,7 +22,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use consortium_cfg_common::config::{Config, LintLevel, VisibleCore};
+use consortium_data::config::{Config, LintLevel, VisibleCore};
 
 use crate::{
     CfgError,

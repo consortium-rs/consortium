@@ -37,12 +37,12 @@
 /// parseable Rust file.
 pub fn render(tokens: proc_macro2::TokenStream) -> Result<String, syn::Error> {
     let source = tokens.to_string();
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "rendering {} bytes of generated tokens to source",
         source.len()
     );
     let file = syn::parse_file(&source).map_err(|err| {
-        consortium_log::trace!("generated tokens failed to parse as a Rust file: {}", err);
+        consortium_core::log::trace!("generated tokens failed to parse as a Rust file: {}", err);
         err
     })?;
     Ok(restore_safety_comments(&prettyplease::unparse(&file)))

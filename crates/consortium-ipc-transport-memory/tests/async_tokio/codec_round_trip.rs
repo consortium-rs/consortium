@@ -1,5 +1,5 @@
 use crate::codec_support::{Message, round_trip_between_threads};
-use consortium_codec::{PostcardCodec, ProstCodec, RkyvCodec};
+use consortium_core::codec::{PostcardCodec, ProstCodec, RkyvCodec};
 
 #[test]
 fn postcard_channels_exchange_messages_between_threads() {

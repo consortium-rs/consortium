@@ -33,8 +33,8 @@
 //!   page allocator.
 
 #[cfg(test)]
-use consortium_dts::utils::irq_method::IrqMethod;
-use consortium_dts::{Cell, Node, Property, Reference};
+use crate::dts::utils::irq_method::IrqMethod;
+use crate::dts::{Cell, Node, Property, Reference};
 
 #[cfg(test)]
 use crate::analysis::UioClock;
@@ -277,7 +277,7 @@ fn hex(value: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use consortium_dts::ToDts;
+    use crate::dts::ToDts;
 
     /// A register-backed device (the doorbell case).
     fn registers(mmap: Vec<(u32, u32)>, irq: Option<(u32, IrqMethod)>) -> UioDevice {

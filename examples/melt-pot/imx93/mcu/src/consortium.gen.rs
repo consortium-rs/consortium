@@ -1,9 +1,9 @@
 ::consortium_ipc_transport_memory::channels!(SENSOR);
 ::consortium_ipc_transport_memory::impl_channel!(
-    SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
+    SENSOR, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
+    ::consortium_core::ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
     ::melt_pot_shared::SensorReading, ::melt_pot_shared::Command,
-    ::consortium_codec::PostcardCodec, 128usize,
+    ::consortium_core::codec::PostcardCodec, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(
@@ -23,20 +23,20 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             1usize,
         > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(7u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(7u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(6u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(6u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)
@@ -97,7 +97,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU1_B() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 1usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 1usize>,
         >();
     }
 }

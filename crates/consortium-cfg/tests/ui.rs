@@ -23,7 +23,7 @@
 //! and compiled with `trybuild`:
 //!
 //! - `tests/ui/portable/<config>__<core>.rs`: controller cores (M/R). These name
-//!   only `no_std`-friendly crates (`consortium-ipc`, `-transport-memory`,
+//!   only `no_std`-friendly crates (`consortium-core`, `consortium-ipc-transport-memory`,
 //!   `-doorbell-*`, `-shared-memory`, `-codec`) and compile on any host.
 //! - `tests/ui/linux/<config>__ap.rs`: the AP/Linux side, which additionally
 //!   names `consortium-runtime-app` (`#![cfg(target_os = "linux")]`). These are
@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use consortium_cfg::analysis::Analyses;
 use consortium_cfg::emit::rust::debug::ElfLocation;
 use consortium_cfg::{compile_with_diagnostics, emit::rust};
-use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
+use consortium_data::config::{Codec, McoreName, VisibleCore};
 use proc_macro2::TokenStream;
 
 /// The codegen `ty_crate`: generated message types resolve to the file-local

@@ -1,12 +1,12 @@
 use core::{future::Future, marker::PhantomData};
 
+use consortium_core::ipc::{
+    AckSendTransport, Chan, Connect, Doorbell, MaybeSend, Primary, RecvTransport, Secondary,
+    SendTransport, Side, TransportError,
+};
 use consortium_core::{
     CachedRegion, Region, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
     wait::{self, Readiness},
-};
-use consortium_ipc::{
-    AckSendTransport, Chan, Connect, Doorbell, MaybeSend, Primary, RecvTransport, Secondary,
-    SendTransport, Side, TransportError,
 };
 
 use crate::{
@@ -132,7 +132,7 @@ fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
     }
 
     let Some((channel_id, channel, slot_addr)) = free else {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "send: no consumed tx channel available among {} channels (all acked: {})",
             num_channels,
             all_acked
@@ -143,7 +143,7 @@ fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
     let capacity = (channel.size as usize)
         .checked_sub(slot::SLOT_HEADER)
         .ok_or_else(|| {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "send: channel {} slot size {} smaller than slot header",
                 channel_id,
                 channel.size
@@ -155,7 +155,7 @@ fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
         })?;
 
     if data.len() > capacity {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "send: payload {} exceeds channel {} capacity {}",
             data.len(),
             channel_id,
@@ -184,7 +184,7 @@ fn try_send_bytes<S: Side, D: Doorbell, R: Region>(
 ) -> Result<(), TryError<Error<D>>> {
     let slot_base = match acquire_tx_slot::<S, D, R>(link, data)? {
         Acquire::Ready { slot, channel_id } => {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "send: writing {} bytes to channel {}, slot_base = {:#x}",
                 data.len(),
                 channel_id,
@@ -292,7 +292,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
         channel = Some(layout);
     }
 
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "recv: channel_id = {}, channel_num = {}, channel = {:?}",
         channel_id,
         channel_num,
@@ -306,7 +306,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
     // SAFETY: slot pointer is within the region.
     let slot_base = unsafe { channel.slot_addr(base) };
 
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "recv: delivering channel_id = {}, slot_base = {:#x}",
         channel_id,
         slot_base as usize
@@ -328,7 +328,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
     } = outcome
         && let Some(ch_ack) = rx.ch_ack_tx
     {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "recv: acknowledging channel_id = {} on {:?}",
             channel_id,
             ch_ack
@@ -339,7 +339,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
     }
 
     if let slot::ReadOutcome::Delivered { len, .. } = outcome {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "recv: read {} bytes from channel_id = {}, slot_base = {:#x}",
             len,
             channel_id,
@@ -348,7 +348,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
         return Scan::Delivered(len);
     }
 
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "recv: slot_base = {:#x} was readable but read failed; invalidating region and retrying",
         slot_base as usize
     );
@@ -381,7 +381,7 @@ async fn recv_bytes<S: Side, D: Doorbell, R: Region>(
     rx: &RxState,
     buf: &mut [u8],
 ) -> Result<usize, Error<D>> {
-    consortium_log::trace!("recv: waiting for doorbell on channel {:?}", rx.ch);
+    consortium_core::log::trace!("recv: waiting for doorbell on channel {:?}", rx.ch);
     park_until(link, rx.ch, |link| {
         Ok(match scan_once::<S, D, R>(link, rx, &mut *buf) {
             Scan::Delivered(n) => Readiness::Ready(n),
@@ -417,7 +417,7 @@ async fn send_acked_bytes<S: Side, D: Doorbell, R: Region>(
     // this side may have no ack lines wired at all, and the handshake may have agreed that
     // the peer does not acknowledge on these channels.
     let (Some(ch_ack_rx), true) = (tx.ch_ack_rx, tx.ack_capable) else {
-        consortium_log::trace!("send_acked: acknowledgement not wired for this channel");
+        consortium_core::log::trace!("send_acked: acknowledgement not wired for this channel");
         return Err(Error::AckNotEnabled);
     };
 
@@ -442,7 +442,7 @@ async fn send_acked_bytes<S: Side, D: Doorbell, R: Region>(
     link.region.flush();
     link.doorbell.ring(tx.ch).map_err(Error::Doorbell)?;
 
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "send_acked: published {} bytes on channel {}, awaiting acknowledgement on {:?}",
         data.len(),
         channel_id,
@@ -540,7 +540,7 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
     ///
     /// Same invariants as [`new`](SharedMemoryTransport::new).
     ///
-    /// [`send_acked`]: consortium_ipc::AckSendTransport::send_acked
+    /// [`send_acked`]: consortium_core::ipc::AckSendTransport::send_acked
     pub unsafe fn new_acked(
         ch_tx: Chan,
         ch_rx: Chan,
@@ -613,7 +613,7 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
         self.tx.mtu = tx.unwrap_or(0);
         self.rx.mtu = rx.unwrap_or(0);
         self.tx.ack_capable = tx_ack.unwrap_or(false) && self.tx.ch_ack_rx.is_some();
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "connect: slot capacities tx {} rx {}, tx ack {}",
             self.tx.mtu,
             self.rx.mtu,
@@ -636,9 +636,9 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
     /// as [`new`](Self::new) apply.  The doorbell and region are cloned for the Rx
     /// half; the originals move into the Tx half.
     ///
-    /// [`Channel`]: consortium_ipc::Channel
-    /// [`SendTransport`]: consortium_ipc::SendTransport
-    /// [`RecvTransport`]: consortium_ipc::RecvTransport
+    /// [`Channel`]: consortium_core::ipc::Channel
+    /// [`SendTransport`]: consortium_core::ipc::SendTransport
+    /// [`RecvTransport`]: consortium_core::ipc::RecvTransport
     pub fn split(
         self,
     ) -> (
@@ -837,7 +837,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
     type Params = DescriptorLayout;
 
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "connect(primary): publishing {} channels, transfer_size {}",
             params.num_channels,
             params.mtu
@@ -860,7 +860,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
             .map_err(Error::Doorbell)?;
 
         self.record_slot_capacities();
-        consortium_log::trace!("connect(primary): handshake complete");
+        consortium_core::log::trace!("connect(primary): handshake complete");
         Ok(())
     }
 }
@@ -877,7 +877,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
     type Params = DescriptorLayout;
 
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "connect(secondary): expecting {} channels, transfer_size {}",
             params.num_channels,
             params.mtu
@@ -888,7 +888,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
         self.link.region.invalidate();
         // SAFETY: the `Link` invariant covers the descriptor header.
         if !unsafe { descriptor_published(self.link.base) } {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "connect(secondary): descriptor not published, awaiting primary doorbell"
             );
             self.link
@@ -905,7 +905,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
         // Push the validated state and agreed transfer size out before acking.
         self.link.region.flush();
 
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "connect(secondary): {} channels validated, acking primary",
             descriptor.num_channels
         );

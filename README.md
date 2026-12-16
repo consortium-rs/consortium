@@ -45,24 +45,24 @@ and then generated**:
 
 ## Components
 
-- **Core** — `consortium-runtime-app` (Linux, UIO/remoteproc), `consortium-runtime-mcu`
-  (`no_std`), the entry-point macros and generated `init()`, `consortium-codec`
-  (postcard/prost/rkyv), the `consortium-log` facade, `consortium-dbg`
-  defmt-over-shared-memory, and the `csti` CLI plus `consortium-builder` pipeline that
-  compiles, generates, and stages a whole system from `Consortium.toml`.
-- **IPC** — `consortium-ipc` typed channels, transceivers, transport traits, and the
-  `Connect` rendezvous, carried over a shared-memory transport
-  (`consortium-ipc-transport-memory`), a COBS/CRC-framed UART transport, or a
-  segmenting FDCAN transport.
-- **Core** — `consortium-core` shared-memory regions with explicit cache semantics,
-  the descriptor header, and doorbells: STM32 IPCC and HSEM, i.MX MU, and GPIO.
+- **Runtime** — `consortium-runtime-app` (Linux, UIO/remoteproc), `consortium-runtime-mcu`
+  (`no_std`), the `consortium-macros` entry points and generated `init()`,
+  `consortium-dbg` defmt-over-shared-memory, and the `csti` CLI plus `consortium-builder`
+  pipeline that compiles, generates, and stages a whole system from `Consortium.toml`.
+- **Core** — `consortium-core` shared-memory regions with explicit cache semantics, the
+  descriptor header, doorbells (STM32 IPCC and HSEM, i.MX MU, and GPIO), the transport
+  traits and `Connect` rendezvous, codec families (postcard/prost/rkyv), the logging
+  facade, and the `ipc` typed channels and transceivers.
+- **IPC transports** — shared memory (`consortium-ipc-transport-memory`), a
+  COBS/CRC-framed UART transport, and a segmenting FDCAN transport, each with its chip
+  glue behind chip features.
 - **TEE** — `consortium-tee` OP-TEE contracts: `TeeParam` conversion between Rust values
   and TEE value/memref slots, codec-backed serialized parameters, and derive macros
   shared by the client-application and trusted-application sides.
 - **HMI** — `consortium-hmi`, a backend-neutral command bridge between the UI and the
-  application, adapted to Cog/WPE WebKit by `consortium-hmi-webkit` (over the `cogcore`
-  bindings) or to the native PocketJS runtime by `consortium-hmi-pocket`, with
-  `consortium-hmi-input` as the shared `no_std` input-event model.
+  application, with a shared `no_std` input-event model, adapted to Cog/WPE WebKit by
+  `consortium-hmi-webkit` (over the `cogcore-sys` bindings) or to the native PocketJS
+  runtime by `consortium-hmi-pocket`.
 - **PAC** — `consortium-pac-imx9` and `consortium-pac-stm32mp2`, generated `no_std`
   peripheral access crates produced from vendor material by the `just pac-*` recipes and
   validated in CI.
@@ -71,14 +71,9 @@ and then generated**:
   and ADC, CAN, DMA, GPIO, I2C, I3C, PWM, SPI, timer, watchdog, and interrupt-buffered
   UART drivers that take
   ownership of a peripheral rather than an MMIO address.
-- **Cfg** — `consortium-cfg-common` and `consortium-cfg` own the `Consortium.toml`
-  schema, the chip/memory databases in `consortium-data`, validation, lowering, and the
-  DTS/UIO/Kconfig/remoteproc transpilers that turn a manifest into buildable output.
-- **ORT** _(stub)_ — `consortium-ort`, reserved for ONNX Runtime inference on the A-core
-  alongside real-time IPC work. The dependency is pinned and proven to build; the crate
-  exports nothing yet.
-- **FFI** _(stub)_ — `consortium-ffi`, reserved for an `extern "C"` surface so a non-Rust
-  host can drive a Consortium runtime. Exports nothing yet.
+- **Cfg** — `consortium-data` owns the `Consortium.toml` schema and the chip/memory
+  databases; `consortium-cfg` owns validation, lowering, and the DTS/UIO/Kconfig/remoteproc
+  transpilers that turn a manifest into buildable output.
 
 ## Getting started
 
@@ -102,7 +97,7 @@ assembles a `dist/` staging tree; see
 
 On macOS, route Rust builds and tests through the Linux container recipes (for example
 `just linux 'just check-ipc-a64'`); Linux-only crates such as `consortium-runtime-app`
-and `cogcore` cannot compile natively there.
+and `consortium-hmi-webkit` cannot compile natively there.
 
 ## Contributing
 
@@ -125,10 +120,10 @@ Consortium is licensed under the [Apache License, Version 2.0](LICENSE).
 
 Two crates redistribute vendor material and carry compound SPDX expressions instead:
 
-| Crate                    | SPDX                          |
-| ------------------------ | ----------------------------- |
-| `consortium-runtime-sys` | `Apache-2.0 AND BSD-3-Clause` |
-| `cogcore-sys`            | `Apache-2.0 AND MIT`          |
+| Crate             | SPDX                          |
+| ----------------- | ----------------------------- |
+| `consortium-data` | `Apache-2.0 AND BSD-3-Clause` |
+| `cogcore-sys`     | `Apache-2.0 AND MIT`          |
 
 Linux device trees are not bundled; `csti build --linux` reads them from the user's
 kernel checkout. Unless you state otherwise, any contribution you intentionally submit

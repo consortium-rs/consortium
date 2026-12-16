@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use consortium_cfg_common::config::{GpioMode, GpioUse, PadConfig, VisibleCore};
+use consortium_data::config::{GpioMode, GpioUse, PadConfig, VisibleCore};
 use consortium_data::signal::Mux;
 
 use crate::{

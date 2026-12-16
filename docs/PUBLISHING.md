@@ -21,7 +21,7 @@ Two of the natural names were already taken on crates.io by unrelated projects:
   it has always installed. Its source still lives in `crates/consortium-cli/`,
   so `cargo` invocations use `-p csti` against a directory of the older name.
 
-Every other `consortium-*` name, plus `cogcore` and `cogcore-sys`, was free as of
+Every other `consortium-*` name, plus `cogcore-sys`, was free as of
 the last check. Re-verify before a first publish:
 
 ```bash
@@ -102,7 +102,7 @@ and risk a cycle.
 
 ## Rust verification on macOS
 
-`cogcore`, `cogcore-sys`, `consortium-hmi-webkit`, and `consortium-runtime-app`
+`cogcore-sys`, `consortium-hmi-webkit`, and `consortium-runtime-app`
 cannot compile on macOS at all — `cogcore-sys`'s build script panics outright with
 "cogcore-sys only supports Linux". The release and publish scripts still run on
 the host, but delegate Rust verification for these crates to the Linux
@@ -144,14 +144,13 @@ do not add an `#[allow]`.
 
 ## Third-party content and licenses
 
-Three crates redistribute vendor material and carry compound SPDX expressions
+Two crates redistribute vendor material and carry compound SPDX expressions
 instead of inheriting the workspace `Apache-2.0`:
 
-| Crate                    | License                       | Vendored content                                                     |
-| ------------------------ | ----------------------------- | -------------------------------------------------------------------- |
-| `cogcore-sys`            | `Apache-2.0 AND MIT`          | `vendor/include/` Cog sources                                        |
-| `consortium-runtime-sys` | `Apache-2.0 AND BSD-3-Clause` | `include/rsc_table.h` (Texas Instruments, Google)                    |
-| `consortium-data`        | `Apache-2.0 AND BSD-3-Clause` | `database/signal/` from ST and NXP pin/DMA data; notices in `NOTICE` |
+| Crate             | License                       | Vendored content                                                     |
+| ----------------- | ----------------------------- | -------------------------------------------------------------------- |
+| `cogcore-sys`     | `Apache-2.0 AND MIT`          | `vendor/include/` Cog sources                                        |
+| `consortium-data` | `Apache-2.0 AND BSD-3-Clause` | `database/signal/` from ST and NXP pin/DMA data; notices in `NOTICE` |
 
 Linux device-tree sources are not packaged. `csti build --linux` reads the selected
 board sources and includes directly from the user's kernel checkout.
@@ -166,8 +165,7 @@ Every crate directory carries its own copy of the Apache-2.0 `LICENSE`, so the
 text travels with the `.crate` tarball as Apache-2.0 §4(a) asks — the SPDX
 `license` field alone would satisfy crates.io but ship no license text. Cargo
 picks the file up automatically for crates with no `include` key; `cogcore-sys`
-and `consortium-runtime-sys` have explicit `include` lists and name `LICENSE`
-there. **A new crate needs `cp LICENSE crates/<name>/LICENSE`**, and an `include`
+has an explicit `include` list and names `LICENSE` there. **A new crate needs `cp LICENSE crates/<name>/LICENSE`**, and an `include`
 list needs the entry.
 
 ## Known gaps

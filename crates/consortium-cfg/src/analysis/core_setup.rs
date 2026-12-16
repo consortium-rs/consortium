@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use consortium_cfg_common::config::{McoreName, VisibleCore};
+use consortium_data::config::{McoreName, VisibleCore};
 
 use crate::emit::rust::{debug::DebugLogs, ipc::ShmNode, peripheral::Peripherals};
 

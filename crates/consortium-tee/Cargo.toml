@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description            = "Trusted Execution Environment (TEE) support for Consortium with pluggable codec serialization via consortium_codec::CodecFor"
+description            = "Trusted Execution Environment (TEE) support for Consortium with pluggable codec serialization via consortium_core::codec::CodecFor"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-tee"
@@ -28,26 +28,26 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
-ca = ["consortium-log/tracing", "dep:optee-teec", "dep:tokio"]
+ca = ["consortium-core/log-tracing", "dep:optee-teec", "dep:tokio"]
 # Opt-in `defmt` routing for TA-side builds. Not implied by `ta`: `defmt`
 # requires a linked global logger, which an OP-TEE TA may not provide, and its
 # macros expand to literal `defmt::` paths, hence the direct dep.
-defmt   = ["consortium-log/defmt", "dep:defmt"]
+defmt   = ["consortium-core/log-defmt", "dep:defmt"]
 default = ["ca"]
 ta      = []
 
 [dependencies]
-consortium-log        = { default-features = false, path = "../consortium-log", version = "0.7.0" }
-consortium-tee-macros = { path = "../consortium-tee-macros", version = "0.7.0" }
-defmt                 = { optional = true, version = "1.2.0" }
-thiserror             = "2.0.21"
-tokio                 = { default-features = false, features = ["rt"], optional = true, version = "1" }
+consortium-macros = { features = ["tee"], path = "../consortium-macros", version = "0.7.0" }
+defmt             = { optional = true, version = "1.2.0" }
+thiserror         = "2.0.21"
+tokio             = { default-features = false, features = ["rt"], optional = true, version = "1" }
+consortium-core   = { path = "../consortium-core", version = "0.7.0" }
 
 [dev-dependencies]
 # The tests and trybuild fixtures implement `CodecFor`; the library itself names no
-# codec type (derived impls resolve `::consortium_codec` in the user crate).
-consortium-codec = { path = "../consortium-codec" }
-trybuild         = "1"
+# codec type (derived impls resolve `::consortium_core::codec` in the user crate).
+trybuild        = "1"
+consortium-core = { path = "../consortium-core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 optee-teec = { optional = true, version = "0.10.0" }

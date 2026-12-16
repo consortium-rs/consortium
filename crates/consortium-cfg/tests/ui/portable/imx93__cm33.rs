@@ -21,16 +21,16 @@ mod shared {
 
 ::consortium_ipc_transport_memory::channels!(SENSOR, LP);
 ::consortium_ipc_transport_memory::impl_channel!(
-    SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
-    crate ::shared::MotionControl, crate ::shared::SensorData,
-    ::consortium_codec::PostcardCodec, 128usize,
+    SENSOR, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
+    ::consortium_core::ipc::Secondary, 1usize >,
+    ::consortium_core::regions::UncachedRegion, crate ::shared::MotionControl, crate
+    ::shared::SensorData, ::consortium_core::codec::PostcardCodec, 128usize,
 );
 ::consortium_ipc_transport_memory::impl_channel!(
-    LP, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_ipc::Secondary, 2usize >, ::consortium_core::regions::UncachedRegion,
-    crate ::shared::PowerControl, crate ::shared::LowPowerData,
-    ::consortium_codec::RkyvCodec < 128usize >, 128usize,
+    LP, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
+    ::consortium_core::ipc::Secondary, 2usize >,
+    ::consortium_core::regions::UncachedRegion, crate ::shared::PowerControl, crate
+    ::shared::LowPowerData, ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(
@@ -54,20 +54,20 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             1usize,
         > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(1u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(1u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(0u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(0u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)
@@ -84,20 +84,20 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_ipc::Secondary,
+            ::consortium_core::ipc::Secondary,
             2usize,
         > = ::consortium_hal_imx9::bell::mu(__db_mu2_mub)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_tx = unsafe { ::consortium_ipc::Chan::new_unchecked(5u8) };
+        let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(5u8) };
         // SAFETY: doorbell channel is verified to be valid in the config.
-        let chan_rx = unsafe { ::consortium_ipc::Chan::new_unchecked(4u8) };
+        let chan_rx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(4u8) };
         // SAFETY: the region is this channel's validated shared-memory
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
             ::consortium_ipc_transport_memory::SharedMemoryTransport::<
-                ::consortium_ipc::Secondary,
+                ::consortium_core::ipc::Secondary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)
@@ -175,7 +175,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU1_B() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 1usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 1usize>,
         >();
     }
     const _: () = ::core::assert!(
@@ -185,7 +185,7 @@ mod __consortium_vectors {
     #[::consortium_hal_imx9::interrupt]
     fn MU2_B() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_ipc::Secondary, 2usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 2usize>,
         >();
     }
 }

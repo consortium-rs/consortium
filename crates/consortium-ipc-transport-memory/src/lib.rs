@@ -19,7 +19,7 @@
 //! table, the slot protocol, and [`SharedMemoryTransport`].
 //!
 //! This is the primary Consortium link — the one an A-core and an M-core on the same
-//! SoC use. It implements `consortium-ipc`'s [`SendTransport`], [`RecvTransport`], and
+//! SoC use. It implements `consortium-core`'s [`SendTransport`], [`RecvTransport`], and
 //! [`Connect`] over a window of memory both cores can address, using a
 //! [`Doorbell`] for wakeups because shared memory on its own cannot notify anybody.
 //!
@@ -28,10 +28,10 @@
 //! Type-A bells in `consortium_core::bell` (IPCC, MU, HSEM), and the GPIO doorbell).
 //! What this crate adds is the protocol.
 //!
-//! [`SendTransport`]: consortium_ipc::SendTransport
-//! [`RecvTransport`]: consortium_ipc::RecvTransport
-//! [`Connect`]: consortium_ipc::Connect
-//! [`Doorbell`]: consortium_ipc::Doorbell
+//! [`SendTransport`]: consortium_core::ipc::SendTransport
+//! [`RecvTransport`]: consortium_core::ipc::RecvTransport
+//! [`Connect`]: consortium_core::ipc::Connect
+//! [`Doorbell`]: consortium_core::ipc::Doorbell
 //! [`Region`]: consortium_core::Region
 //!
 //! # Layout
@@ -106,9 +106,9 @@
 //! mismatch sets `FLAG_INTEGRITY_ERROR` in the slot and reports no message rather
 //! than handing up corrupt bytes.
 //!
-//! [`Primary`]: consortium_ipc::Primary
-//! [`Secondary`]: consortium_ipc::Secondary
-//! [`Side`]: consortium_ipc::Side
+//! [`Primary`]: consortium_core::ipc::Primary
+//! [`Secondary`]: consortium_core::ipc::Secondary
+//! [`Side`]: consortium_core::ipc::Side
 //! [`UncachedRegion`]: consortium_core::UncachedRegion
 //!
 //! # Example
@@ -117,7 +117,7 @@
 //! and every slot, and that nothing else aliases the window.
 //!
 //! ```rust,ignore
-//! use consortium_ipc::{Connect, Secondary};
+//! use consortium_core::ipc::{Connect, Secondary};
 //! use consortium_ipc_transport_memory::{DescriptorLayout, SharedMemoryTransport};
 //!
 //! let mut transport = unsafe {
@@ -171,10 +171,10 @@
 //!   `send_acked` returns [`Error::NoChannel`] — the same answer `send` would give, with
 //!   the retry left to the caller. Hanging would be the alternative.
 //!
-//! [`send`]: consortium_ipc::SendTransport::send
-//! [`send_acked`]: consortium_ipc::AckSendTransport::send_acked
+//! [`send`]: consortium_core::ipc::SendTransport::send
+//! [`send_acked`]: consortium_core::ipc::AckSendTransport::send_acked
 //! [`new_acked`]: SharedMemoryTransport::new_acked
-//! [`Connect::connect`]: consortium_ipc::Connect::connect
+//! [`Connect::connect`]: consortium_core::ipc::Connect::connect
 //!
 //! # Considerations and limitations
 //!
@@ -200,7 +200,7 @@
 //! | Feature                          | Effect                                          |
 //! | -------------------------------- | ----------------------------------------------- |
 //! | `std`                            | `alloc`, Tokio support, UIO errors, `tracing` logs |
-//! | `alloc`                          | link `alloc` through `consortium-ipc`             |
+//! | `alloc`                          | capability marker for allocating callers         |
 //! | `defmt`                          | route protocol tracing to `defmt`; derive `Format` |
 //!
 //! The transport is generic over any [`Doorbell`] and has no chip features. The
@@ -233,7 +233,7 @@ mod slot_internal;
 mod transport;
 pub(crate) mod utils;
 
-pub use consortium_ipc::{Primary, Secondary, Side};
+pub use consortium_core::ipc::{Primary, Secondary, Side};
 pub use descriptor::{
     CHANNEL_NUM_MAX, ChannelDirection, ChannelLayout, DESCRIPTOR_LENGTH, DescState, Descriptor,
     DescriptorLayout, FLAG_CHAN_ACK_CAPABLE, MAGIC, RX_UPDATED_ID_OFFSET, SLOT_ALIGNMENT, VERSION,

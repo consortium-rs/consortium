@@ -1,0 +1,60 @@
+---
+source: crates/consortium-macros-impl/tests/tee.rs
+expression: "snapshot_command(quote! {}, quote!\n{ fn read_counter() -> u64 { 0x1122_3344_5566_7788 } },)"
+---
+// Input:
+#[consortium_tee::tee_command]
+fn read_counter() -> u64 {
+    0x1122_3344_5566_7788
+}
+
+// Expands to:
+fn read_counter() -> u64 {
+    0x1122_3344_5566_7788
+}
+#[cfg(feature = "ta")]
+fn read_counter_dispatched(
+    params: &mut ::optee_utee::ParametersAny<'_>,
+) -> ::optee_utee::Result<()> {
+    let (__p_0, __p_1, __p_2, __p_3) = params;
+    let __out = __p_0.as_value_output()?;
+    __p_1.as_none()?;
+    __p_2.as_none()?;
+    __p_3.as_none()?;
+    let __ret_val = read_counter();
+    let ::consortium_tee::TeeParamSlot::Primitive { a: __out_a, b: __out_b } = <u64 as ::consortium_tee::TeeParam<
+        ::consortium_tee::NoCodec,
+    >>::into_tee_param(&__ret_val)
+        .map_err(|_| ::optee_utee::Error::new(::optee_utee::ErrorKind::BadParameters))?
+    else {
+        return Err(::optee_utee::Error::new(::optee_utee::ErrorKind::BadParameters));
+    };
+    ::optee_utee::ParameterValueWrite::set_a(&mut *__out, __out_a);
+    ::optee_utee::ParameterValueWrite::set_b(&mut *__out, __out_b);
+    Ok(())
+}
+#[cfg(feature = "ca")]
+pub fn call_read_counter(
+    session: &mut ::optee_teec::Session,
+) -> ::consortium_tee::TeeResult<u64> {
+    let _p0 = ::optee_teec::ParamValue::new(0, 0, ::optee_teec::ParamType::ValueOutput);
+    let mut _operation = ::optee_teec::Operation::new(
+        0,
+        _p0,
+        ::optee_teec::ParamNone,
+        ::optee_teec::ParamNone,
+        ::optee_teec::ParamNone,
+    );
+    session.invoke_command(Command::ReadCounter as u32, &mut _operation)?;
+    let __after = _operation.parameters();
+    let __out_a = __after.0.a();
+    let __out_b = __after.0.b();
+    let __ret_val = <u64 as ::consortium_tee::TeeParam<
+        ::consortium_tee::NoCodec,
+    >>::from_tee_param(::consortium_tee::TeeParamSlot::Primitive {
+            a: __out_a,
+            b: __out_b,
+        })
+        .map_err(|_| ::consortium_tee::TeeError::ParamMismatch)?;
+    Ok(__ret_val)
+}

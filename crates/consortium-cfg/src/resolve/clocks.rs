@@ -18,7 +18,8 @@
 
 use std::collections::BTreeMap;
 
-use consortium_cfg_common::config::{
+use crate::dts::{Cell, Node, PropValue};
+use consortium_data::config::{
     ClockNode, ClockOptions, Config, LintLevel, OscillatorMode, VisibleCore,
 };
 use consortium_data::{
@@ -26,7 +27,6 @@ use consortium_data::{
     clock::{STM32_FLEXGEN_SOURCES, stm32_divider},
     oscillator::{self, Kind},
 };
-use consortium_dts::{Cell, Node, PropValue};
 
 use crate::{
     CfgError,
@@ -76,7 +76,7 @@ pub(crate) fn resolve(
                     } else {
                         // Integer shorthand points at the clock key itself.
                         match peripheral.clock {
-                            Some(consortium_cfg_common::config::PeripheralClock::Options(_)) => {
+                            Some(consortium_data::config::PeripheralClock::Options(_)) => {
                                 at.key("rate")
                             }
                             _ => at,

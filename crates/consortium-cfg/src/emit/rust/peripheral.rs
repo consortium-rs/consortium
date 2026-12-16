@@ -29,8 +29,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use consortium_cfg_common::config::VisibleCore;
 use consortium_data::chipmap::Steering;
+use consortium_data::config::VisibleCore;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
@@ -270,7 +270,7 @@ pub(super) fn ident(raw: &str) -> Ident {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use consortium_cfg_common::config::McoreName;
+    use consortium_data::config::McoreName;
 
     fn cm33() -> VisibleCore {
         VisibleCore::Mcore(McoreName::Cm33)

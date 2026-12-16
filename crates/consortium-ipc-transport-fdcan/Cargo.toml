@@ -28,28 +28,42 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
-alloc   = ["consortium-ipc/alloc"]
+alloc   = []
 default = ["std"]
 # Route this crate's protocol tracing to `defmt` for firmware-side builds; the
 # `std` path routes the same call sites to `tracing` instead.
-defmt = ["consortium-ipc/defmt", "consortium-log/defmt", "dep:defmt"]
+defmt = [
+  "consortium-core/defmt",
+  "consortium-hal-imx9?/defmt",
+  "consortium-hal-stm32mp2?/defmt",
+  "dep:defmt",
+]
+# Chip glue (`imx9`/`stm32mp2`): pulls in the matching chip HAL and forwards the
+# chip feature. Choose at most one, with `default-features = false`.
+mimx93     = ["consortium-hal-imx9/mimx93", "dep:consortium-hal-imx9"]
+mimx95     = ["consortium-hal-imx9/mimx95", "dep:consortium-hal-imx9"]
+mimx952    = ["consortium-hal-imx9/mimx952", "dep:consortium-hal-imx9"]
+stm32mp21x = ["consortium-hal-stm32mp2/stm32mp21x", "dep:consortium-hal-stm32mp2"]
+stm32mp23x = ["consortium-hal-stm32mp2/stm32mp23x", "dep:consortium-hal-stm32mp2"]
+stm32mp25x = ["consortium-hal-stm32mp2/stm32mp25x", "dep:consortium-hal-stm32mp2"]
 # Unlike the UART transport, `std` does not select a second impl family here:
 # the `CanTx`/`CanRx` seam is defined by this crate, so its futures can be
 # declared `MaybeSend` once and satisfy both worlds. `std` only widens
 # `MaybeSend` to `Send` and routes logging to `tracing`.
-std = ["alloc", "consortium-ipc/std", "consortium-log/tracing"]
+std = ["alloc", "consortium-core/log-tracing", "consortium-core/std"]
 
 [dependencies]
-consortium-ipc = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
-consortium-log = { default-features = false, path = "../consortium-log", version = "0.7.0" }
-defmt          = { optional = true, version = "1.2.0" }
-embedded-can   = { version = "0.4.1" }
-thiserror      = { default-features = false, version = "2.0" }
+consortium-hal-imx9     = { default-features = false, optional = true, path = "../consortium-hal-imx9", version = "0.7.0" }
+consortium-hal-stm32mp2 = { default-features = false, optional = true, path = "../consortium-hal-stm32mp2", version = "0.7.0" }
+defmt                   = { optional = true, version = "1.2.0" }
+embedded-can            = { version = "0.4.1" }
+thiserror               = { default-features = false, version = "2.0" }
+consortium-core         = { path = "../consortium-core", version = "0.7.0" }
 
 [dev-dependencies]
-consortium-codec = { features = ["alloc", "postcard"], path = "../consortium-codec" }
-futures          = "0.3"
-serde            = { default-features = false, features = ["derive"], version = "1.0.230" }
+futures         = "0.3"
+serde           = { default-features = false, features = ["derive"], version = "1.0.230" }
+consortium-core = { features = ["alloc", "postcard"], path = "../consortium-core" }
 
 [lints]
 workspace = true

@@ -4,15 +4,15 @@ Raw FFI bindings to Cog, WPE, WebKit, and GLib/GObject, plus vendored Cog Core C
 
 **Generated. Linux-only. Not meant for direct use.**
 
-## Depend on `cogcore` instead
+## Depend on `consortium-hmi-webkit` instead
 
-[`cogcore`](../cogcore) wraps a focused subset of this surface with owned handles, GObject
+Its `cog` module wraps a focused subset of this surface with owned handles, GObject
 refcounting, Rust string conversion, and `GError` conversion. This crate exists to be
 wrapped, not called.
 
 ```text
 consortium-hmi-webkit      KioskApp + bridge mounting
-  └── cogcore                 safe subset  ← use this
+  └── cog (module)           safe subset  ← use this
         └── cogcore-sys          raw bindgen output + vendored C
 ```
 
@@ -44,7 +44,7 @@ Cog, GLib/GIO, WPE, WebKit, and libsoup development packages, on **Linux**. Ever
 `just publish-dry` requires Linux and `just publish-dry-host` exists as the partial macOS
 run.
 
-For a working environment use `.github/workflows/cogcore.yml`, a provisioned Linux
+For a working environment use a provisioned Linux
 machine, or `just linux-image-full`, which layers the WPE WebKit/Cog `.deb` from
 `consortium-rs/wpe-kiosk-stack-prebuilt` onto the container image. That `.deb` needs
 Ubuntu 24.04 (GLIBC_2.38 and libicu74), not Debian bookworm.

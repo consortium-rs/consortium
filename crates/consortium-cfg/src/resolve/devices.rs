@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use consortium_cfg_common::config::{BusDevice, ChipSelect, Peripheral, VisibleCore};
+use consortium_data::config::{BusDevice, ChipSelect, Peripheral, VisibleCore};
 
 use crate::{
     CfgError,
@@ -259,7 +259,7 @@ impl Resolver<'_> {
                         frequency: device.frequency,
                         active: device
                             .cs_active
-                            .unwrap_or(consortium_cfg_common::config::Polarity::Low),
+                            .unwrap_or(consortium_data::config::Polarity::Low),
                     }
                 }
                 Bus::I2c => {

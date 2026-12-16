@@ -433,7 +433,7 @@ produce the report so a maintainer can choose what to adopt.
 - Firmware-side crates (`consortium-ipc`, doorbells, HALs, `consortium-runtime-mcu`,
   `consortium-dbg`, ...) are `no_std`; only suggest `core`/`alloc` APIs there.
 - Keep unsafe blocks narrow and documented; do not suggest widening them.
-- Ignore generated code: PAC crates, `consortium-runtime-sys`, `cogcore-sys`,
+- Ignore generated code: PAC crates, `cogcore-sys`,
   `src/peripherals/<chip>.rs`, and `consortium.gen.rs` files.
 - Edition is 2024 everywhere.
 

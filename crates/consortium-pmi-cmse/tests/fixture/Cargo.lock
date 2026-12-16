@@ -33,7 +33,7 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 name = "consortium-core"
 version = "0.7.0"
 dependencies = [
- "consortium-log",
+ "consortium-macros",
  "cortex-m",
  "thiserror",
 ]
@@ -52,16 +52,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-log"
+name = "consortium-macros"
 version = "0.7.0"
 dependencies = [
- "consortium-log-macros",
+ "consortium-macros-impl",
 ]
 
 [[package]]
-name = "consortium-log-macros"
+name = "consortium-macros-impl"
 version = "0.7.0"
 dependencies = [
+ "heck",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -207,6 +208,12 @@ dependencies = [
  "hash32",
  "stable_deref_trait",
 ]
+
+[[package]]
+name = "heck"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "mutex-traits"

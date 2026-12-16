@@ -277,7 +277,7 @@ the async channel because the interrupt handler keeps track of buffer laps.
 - **`consortium-ipc-transport-uart`.** The chip re-exports and the documentation
   example use `BufferedUart::new(p.USART2, Irqs, …, RX_RING.init(…))`. The
   re-exported driver and its halves carry the peripheral borrow lifetime.
-- **`consortium-ipc-transport-fdcan-embedded`.** `CanBusTx`/`CanBusRx` become
+- **`consortium-ipc-transport-fdcan`.** `CanBusTx`/`CanBusRx` become
   `CanBusTx<'d>`/`CanBusRx<'d>`, and the `split()` helpers take a `Can<'d, Async>`, which
   only a binding can build. _Done (2026-12-05)._
 - **`consortium-runtime-mcu`.** Check its re-exports and its `static_buf!` docs against

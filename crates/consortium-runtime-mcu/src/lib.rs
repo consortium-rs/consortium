@@ -111,7 +111,7 @@ pub mod rsc_table;
 /// to `defmt` when this crate's `defmt` feature is on (and the firmware crate
 /// depends on `defmt`), otherwise a no-op.
 pub mod log {
-    pub use consortium_log::{debug, error, info, trace, warn};
+    pub use consortium_core::log::{debug, error, info, trace, warn};
 }
 
 #[cfg(feature = "dbg")]
@@ -120,7 +120,6 @@ pub use consortium_dbg as dbg;
 #[cfg(feature = "ipc-fdcan")]
 pub use consortium_ipc_transport_fdcan;
 
-#[cfg(feature = "ipc-shm")]
 pub use consortium_core;
 
 #[cfg(feature = "ipc-shm")]
@@ -132,7 +131,7 @@ pub use consortium_ipc_transport_uart;
 /// Entry-point macros. Firmware writes `#[consortium_runtime_mcu::main]` on its
 /// `async fn main(spawner: Spawner)` returning `()` or `Result<(), E: Debug>`.
 #[cfg(feature = "macros")]
-pub use consortium_runtime_macros::mcu_main as main;
+pub use consortium_macros::mcu_main as main;
 
 /// Runtime glue for the entry macro.
 #[cfg(feature = "macros")]

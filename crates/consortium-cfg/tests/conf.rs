@@ -37,10 +37,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::analysis::Analyses;
+use consortium_cfg::dts::ToDts;
 use consortium_cfg::emit::linux::uio::RegLayout;
 use consortium_cfg::{compile_with_diagnostics, emit::rust};
-use consortium_cfg_common::config::VisibleCore;
-use consortium_dts::ToDts;
+use consortium_data::config::VisibleCore;
 use proc_macro2::TokenStream;
 
 /// Pretty-print generated tokens by wrapping them in a function body, so both

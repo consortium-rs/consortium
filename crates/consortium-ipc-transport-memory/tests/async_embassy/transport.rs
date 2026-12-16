@@ -11,7 +11,7 @@ use std::{
 
 use consortium_core::UncachedRegion;
 use consortium_core::descriptor::DescriptorHeader;
-use consortium_ipc::{Chan, Doorbell, MaybeSend, RecvTransport};
+use consortium_core::ipc::{Chan, Doorbell, MaybeSend, RecvTransport};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, DescState, MAGIC, Primary, RX_UPDATED_ID_OFFSET,
     SharedMemoryTransport, VERSION, channel_table_entry_offset, slot, slot_offset, slot_stride,

@@ -28,8 +28,8 @@ use consortium_cfg::emit::rust::ipc::{
     initialize_instances,
 };
 use consortium_cfg::emit::rust::region::Region;
-use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
-use consortium_cfg_common::database::{HardwareDoorbellPeripheralType, MemoryRegionType};
+use consortium_data::config::{Codec, McoreName, VisibleCore};
+use consortium_data::database::{HardwareDoorbellPeripheralType, MemoryRegionType};
 use proc_macro2::TokenStream;
 use quote::format_ident;
 

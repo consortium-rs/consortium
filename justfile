@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-codec consortium-codec-macros consortium-codec-macros-impl consortium-dbg consortium-dts consortium-ffi consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc consortium-ipc-macros consortium-ipc-macros-impl consortium-ipc-transport-fdcan consortium-ipc-transport-fdcan-embedded consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-ort consortium-hal consortium-pmi-scmi consortium-runtime-mcu consortium-tee-macros consortium-tee-macros-impl melt-pot-shared"
+lint_crates := "consortium-builder consortium-cfg csti consortium-dbg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-transport-fdcan consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -126,6 +126,7 @@ cargo-lint:
     cargo clippy -p consortium-core --features std,mimx952 --all-targets -- -D warnings
     cargo clippy -p consortium-core --features std,stm32mp25x --all-targets -- -D warnings
     cargo clippy -p consortium-tee --no-default-features --features ta --all-targets -- -D warnings
+    cargo clippy -p consortium-macros --all-features --all-targets -- -D warnings
     cargo clippy -p consortium-pmi-cmse --features mimx93 --all-targets -- -D warnings
 
 # Lint JavaScript and TypeScript through Vite+
@@ -196,12 +197,12 @@ ls-lint:
 
 # Check all crates on the host
 check:
-    cargo check --workspace --features consortium-ipc/std
+    cargo check --workspace --features consortium-core/std
 
 # ── Release (crates.io) ──────────────────────────────────────────────────────
 
 # Crates that cannot build on macOS; excluded from the macOS-only dry run
-nonlinux_excludes := "--exclude cogcore --exclude cogcore-sys --exclude consortium-hmi-webkit --exclude consortium-runtime-app"
+nonlinux_excludes := "--exclude cogcore-sys --exclude consortium-hmi-webkit --exclude consortium-runtime-app"
 
 # Report which crate names are already claimed on crates.io
 publish-names:
@@ -239,7 +240,7 @@ update-rust *args:
 
 check-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
-    cargo check -p consortium-ipc --target {{ a64_target }} -F std
+    cargo check -p consortium-core --target {{ a64_target }} -F std
     cargo check -p consortium-ipc-transport-memory --target {{ a64_target }} -F std
     cargo check -p consortium-runtime-app --target {{ a64_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ a64_target }} -F stm32mp25x
@@ -247,7 +248,7 @@ check-ipc-a64:
 
 build-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
-    cargo build -p consortium-ipc --release --target {{ a64_target }} -F std
+    cargo build -p consortium-core --release --target {{ a64_target }} -F std
     cargo build -p consortium-ipc-transport-memory --release --target {{ a64_target }} -F std
     cargo build -p consortium-runtime-app --release --target {{ a64_target }}
     cargo build -p consortium-ipc-transport-memory --release --target {{ a64_target }} -F stm32mp25x
@@ -256,7 +257,7 @@ build-ipc-a64:
 # Run/compile A-core IPC tests for aarch64 Linux.
 test-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core tests require Linux"; exit 1; }
-    cargo test -p consortium-ipc --target {{ a64_target }} -F std
+    cargo test -p consortium-core --target {{ a64_target }} -F std
     cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F std
     cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F stm32mp25x
     cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F mimx95
@@ -265,7 +266,7 @@ test-ipc-a64:
 
 check-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
-    cargo check -p consortium-ipc --target {{ a32_target }} -F std
+    cargo check -p consortium-core --target {{ a32_target }} -F std
     cargo check -p consortium-ipc-transport-memory --target {{ a32_target }} -F std
     cargo check -p consortium-runtime-app --target {{ a32_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ a32_target }} -F stm32mp25x
@@ -273,7 +274,7 @@ check-ipc-a32:
 
 build-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
-    cargo build -p consortium-ipc --release --target {{ a32_target }} -F std
+    cargo build -p consortium-core --release --target {{ a32_target }} -F std
     cargo build -p consortium-ipc-transport-memory --release --target {{ a32_target }} -F std
     cargo build -p consortium-runtime-app --release --target {{ a32_target }}
     cargo build -p consortium-ipc-transport-memory --release --target {{ a32_target }} -F stm32mp25x
@@ -282,7 +283,7 @@ build-ipc-a32:
 # Run/compile A-core IPC tests for armv7 Linux.
 test-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core tests require Linux"; exit 1; }
-    cargo test -p consortium-ipc --target {{ a32_target }} -F std
+    cargo test -p consortium-core --target {{ a32_target }} -F std
     cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F std
     cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F stm32mp25x
     cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F mimx95
@@ -292,16 +293,15 @@ test-ipc-a32:
 # Run host-side HMI tests, including both adapters and the Cog wrapper layers.
 test-hmi-host:
     cargo test -p consortium-hmi
+    cargo check -p consortium-hmi --no-default-features
     cargo test -p consortium-hmi-pocket
     cargo test -p consortium-hmi-webkit
     cargo test -p cogcore-sys
-    cargo test -p cogcore
 
 # Run/compile HMI tests for aarch64 Linux.
 test-hmi-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core HMI tests require Linux"; exit 1; }
     cargo test -p cogcore-sys --target {{ a64_target }}
-    cargo test -p cogcore --target {{ a64_target }}
     cargo test -p consortium-hmi --target {{ a64_target }}
     cargo test -p consortium-hmi-webkit --target {{ a64_target }}
     cargo test -p consortium-hmi-pocket --target {{ a64_target }}
@@ -310,7 +310,6 @@ test-hmi-a64:
 test-hmi-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core HMI tests require Linux"; exit 1; }
     cargo test -p cogcore-sys --target {{ a32_target }}
-    cargo test -p cogcore --target {{ a32_target }}
     cargo test -p consortium-hmi --target {{ a32_target }}
     cargo test -p consortium-hmi-webkit --target {{ a32_target }}
     cargo test -p consortium-hmi-pocket --target {{ a32_target }}
@@ -322,8 +321,7 @@ check-tee:
     @[ "$(uname)" = "Linux" ] || { echo "Error: TEE crates require Linux"; exit 1; }
     cargo check -p consortium-tee
     cargo check -p consortium-tee --no-default-features --features ta
-    cargo check -p consortium-tee-macros
-    cargo check -p consortium-tee-macros-impl
+    cargo check -p consortium-macros --features tee
 
 # Check TEE crates with panic=abort (for TA binaries)
 check-tee-test:
@@ -334,8 +332,7 @@ check-tee-test:
 build-tee:
     @[ "$(uname)" = "Linux" ] || { echo "Error: TEE crates require Linux"; exit 1; }
     cargo build -p consortium-tee --release
-    cargo build -p consortium-tee-macros --release
-    cargo build -p consortium-tee-macros-impl --release
+    cargo build -p consortium-macros --features tee --release
 
 # Build TEE test crate with panic=abort
 build-tee-test:
@@ -351,18 +348,18 @@ test-tee-host:
     # tee_command trybuild fixtures to exercise the TA codegen path. CI has no
     # optee-* bindings, so the `ca` path stays disabled.
     cargo test -p consortium-tee --no-default-features --features ta
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 # Run TEE tests for Linux A-core targets.
 test-tee-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core TEE tests require Linux"; exit 1; }
     cargo test -p consortium-tee --no-default-features --target {{ a64_target }}
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 test-tee-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core TEE tests require Linux"; exit 1; }
     cargo test -p consortium-tee --no-default-features --target {{ a32_target }}
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 # ── M-core (thumbv8 / bare-metal) ───────────────────────────────────────────
 
@@ -371,12 +368,12 @@ test-tee-a32:
 # default is `mimx95`, whose CM7 is a thumbv7 part, so a defaulted build here
 # compiles the wrong chip map for this target.
 check-ipc-m8:
-    cargo check -p consortium-ipc --target {{ m8_target }}
+    cargo check -p consortium-core --target {{ m8_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ m8_target }} --no-default-features
     cargo check -p consortium-core --target {{ m8_target }} --features mimx93
     cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-fdcan-embedded --target {{ m8_target }} --features stm32mp25x
-    cargo check -p consortium-ipc-transport-fdcan-embedded --target {{ m8_target }} --features mimx93
+    cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features --features stm32mp25x
+    cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features --features mimx93
     cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features
     cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features --features mimx93
@@ -387,12 +384,12 @@ check-ipc-m8:
     cargo check -p consortium-core --target {{ m8_target }} --features stm32mp25x
 
 build-ipc-m8:
-    cargo build -p consortium-ipc --release --target {{ m8_target }}
+    cargo build -p consortium-core --release --target {{ m8_target }}
     cargo build -p consortium-ipc-transport-memory --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-core --release --target {{ m8_target }} --features mimx93
     cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-fdcan-embedded --release --target {{ m8_target }} --features stm32mp25x
-    cargo build -p consortium-ipc-transport-fdcan-embedded --release --target {{ m8_target }} --features mimx93
+    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features --features stm32mp25x
+    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features --features mimx93
     cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features --features mimx93
@@ -405,10 +402,10 @@ test-ipc-m8: check-ipc-m8
 # ── M-core (thumbv7 / bare-metal) ───────────────────────────────────────────
 
 check-ipc-m7:
-    cargo check -p consortium-ipc --target {{ m7_target }}
+    cargo check -p consortium-core --target {{ m7_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ m7_target }} --no-default-features
     cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-fdcan-embedded --target {{ m7_target }} --features mimx95
+    cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-runtime-mcu --target {{ m7_target }}
@@ -420,22 +417,22 @@ check-ipc-m7:
     # HAL driver, since no transport pulls in the ADC/DMA/timer/watchdog modules.
     cargo check -p consortium-core --target {{ m7_target }} --features mimx952
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-shm,mimx952
-    cargo check -p consortium-ipc-transport-fdcan-embedded --target {{ m7_target }} --no-default-features --features mimx952
+    cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features --features mimx952
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx952
     cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt,time-driver-lpit
 
 build-ipc-m7:
-    cargo build -p consortium-ipc --release --target {{ m7_target }}
+    cargo build -p consortium-core --release --target {{ m7_target }}
     cargo build -p consortium-ipc-transport-memory --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-fdcan-embedded --release --target {{ m7_target }} --features mimx95
+    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-runtime-mcu --release --target {{ m7_target }}
     cargo build -p consortium-core --release --target {{ m7_target }} --features stm32mp25x
     cargo build -p consortium-core --release --target {{ m7_target }} --features mimx95
     cargo build -p consortium-core --release --target {{ m7_target }} --features mimx952
-    cargo build -p consortium-ipc-transport-fdcan-embedded --release --target {{ m7_target }} --no-default-features --features mimx952
+    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features --features mimx952
     cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features --features mimx952
 
 # Compile M-core IPC crates for thumbv7. Unit tests are not runnable on the host.
@@ -443,7 +440,7 @@ test-ipc-m7: check-ipc-m7
 
 # Run host-side IPC tests, including fake-MMIO std and no-std-shaped wait-future tests.
 test-ipc-host:
-    cargo test -p consortium-ipc --features std
+    cargo test -p consortium-core --features std --test ipc_safe_trybuild
     cargo test -p consortium-ipc-transport-memory
     cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test
     cargo test -p consortium-core --features std,stm32mp25x --lib
@@ -463,7 +460,7 @@ test-ipc-host:
 # Run host-side configuration tests: schema/validation, lowering, and the
 # codegen/DTS snapshot fixtures. These crates are host-only (no target builds).
 test-cfg-host:
-    cargo test -p consortium-cfg-common
+    cargo test -p consortium-data
     cargo test -p consortium-cfg
 
 # Run host-side debug-logging tests: descriptor/ring behavior and the logger,
@@ -475,8 +472,8 @@ test-dbg-host:
 # Run host-side codec tests across all families, plus the derive-macro
 # snapshot/trybuild coverage.
 test-codec-host:
-    cargo test -p consortium-codec --features postcard,prost,rkyv,alloc
-    cargo test -p consortium-codec-macros-impl
+    cargo test -p consortium-core --features postcard,prost,rkyv,alloc --test codec_public_api --test trusted_archive_trybuild
+    cargo test -p consortium-macros-impl --test codec
 
 # Run each HAL's host tests and trybuild suites with one chip selected at a time.
 test-hal-host:
@@ -506,26 +503,26 @@ check-pmi-m:
 # ── RISC-V (rv32imc) ────────────────────────────────────────────────────────
 
 check-rv32imc:
-    cargo check -p consortium-ipc --target {{ rv32imc_target }}
+    cargo check -p consortium-core --target {{ rv32imc_target }}
 
 build-rv32imc:
-    cargo build -p consortium-ipc --release --target {{ rv32imc_target }}
+    cargo build -p consortium-core --release --target {{ rv32imc_target }}
 
 # ── RISC-V (rv32imac) ───────────────────────────────────────────────────────
 
 check-rv32imac:
-    cargo check -p consortium-ipc --target {{ rv32imac_target }}
+    cargo check -p consortium-core --target {{ rv32imac_target }}
 
 build-rv32imac:
-    cargo build -p consortium-ipc --release --target {{ rv32imac_target }}
+    cargo build -p consortium-core --release --target {{ rv32imac_target }}
 
 # ── RISC-V (rv32imafcp) ─────────────────────────────────────────────────────
 
 check-rv32imafcp:
-    cargo check -p consortium-ipc --target {{ rv32imafcp_target }}
+    cargo check -p consortium-core --target {{ rv32imafcp_target }}
 
 build-rv32imafcp:
-    cargo build -p consortium-ipc --release --target {{ rv32imafcp_target }}
+    cargo build -p consortium-core --release --target {{ rv32imafcp_target }}
 
 # ── Combined ─────────────────────────────────────────────────────────────────
 

@@ -16,7 +16,7 @@
 
 use super::descriptor::DescState;
 use consortium_core::descriptor::DescriptorHeaderError;
-use consortium_ipc::Doorbell;
+use consortium_core::ipc::Doorbell;
 #[cfg(all(feature = "std", target_os = "linux"))]
 use uio::UioError;
 

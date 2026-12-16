@@ -142,7 +142,7 @@ impl Drop for UioDevice {
             // was documented as valid only while this device lives, and the IRQ
             // services that could still reach it were detached above.
             if unsafe { libc::munmap(base as *mut libc::c_void, len) } != 0 {
-                consortium_log::error!(
+                consortium_core::log::error!(
                     "UioDevice::drop: munmap of window {} failed: {}",
                     index,
                     std::io::Error::last_os_error()
@@ -161,7 +161,7 @@ impl UioDevice {
     /// Set `enable_irq` only for UIO devices backed by an interrupt source.
     /// Memory-only UIO devices may not support the UIO IRQ read/write protocol.
     pub fn open(uio_id: usize, enable_irq: bool) -> Result<Self, UioDeviceError> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "UioDevice::open(uio_id = {}, enable_irq = {})",
             uio_id,
             enable_irq
@@ -171,7 +171,7 @@ impl UioDevice {
         let services: Services = Arc::new(Mutex::new(Vec::new()));
 
         let irq_task = if enable_irq {
-            consortium_log::trace!("UioDevice::open: spawning IRQ listener task");
+            consortium_core::log::trace!("UioDevice::open: spawning IRQ listener task");
 
             // Open the device fd a second time for async IRQ listening so we do
             // not disturb the mmap held by `uio`. It must be read-write: the UIO
@@ -188,18 +188,18 @@ impl UioDevice {
             // `AsyncFd`'s whole lifetime.
             let async_fd = unsafe { AsyncFd::register(irq_file) }.map_err(std::io::Error::from)?;
 
-            consortium_log::trace!("UioDevice::open: starting irq_loop");
+            consortium_core::log::trace!("UioDevice::open: starting irq_loop");
 
             let irq_services = Arc::clone(&services);
             Some(tokio::spawn(async move {
                 irq_loop(async_fd, irq_services).await
             }))
         } else {
-            consortium_log::trace!("UioDevice::open: IRQ listener disabled");
+            consortium_core::log::trace!("UioDevice::open: IRQ listener disabled");
             None
         };
 
-        consortium_log::trace!("UioDevice::open: returning UioDevice handle");
+        consortium_core::log::trace!("UioDevice::open: returning UioDevice handle");
 
         Ok(Self {
             inner: Arc::new(Inner { services }),
@@ -217,7 +217,7 @@ impl UioDevice {
     /// address of the device's first window, used only as a fallback.
     pub fn open_named(name: &str, base: u64, enable_irq: bool) -> Result<Self, UioDeviceError> {
         let uio_id = find(Path::new(SYSFS_UIO), name, base)?;
-        consortium_log::trace!("UioDevice::open_named: {} resolved to uio{}", name, uio_id);
+        consortium_core::log::trace!("UioDevice::open_named: {} resolved to uio{}", name, uio_id);
         Self::open(uio_id, enable_irq)
     }
 
@@ -252,7 +252,7 @@ impl UioDevice {
         }
         let len = self.uio.map_size(index)?;
         let base = self.uio.map_mapping(index)? as usize;
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "UioDevice::mapping: window {} at {:#x}, size = {:#x}",
             index,
             base,
@@ -322,7 +322,7 @@ impl UioDevice {
     /// let transport = unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, mu, region) };
     /// ```
     pub fn bind_service(&self, service: Service) {
-        consortium_log::trace!("UioDevice::bind_service: registering IRQ service");
+        consortium_core::log::trace!("UioDevice::bind_service: registering IRQ service");
         self.inner
             .services
             .lock()

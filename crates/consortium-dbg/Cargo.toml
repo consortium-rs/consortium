@@ -12,11 +12,11 @@ rust-version.workspace = true
 description            = "defmt-over-shared-memory logging and panic handling for Consortium"
 
 [features]
-arch-cortex-m = ["consortium-log/defmt", "dep:cortex-m"]
+arch-cortex-m = ["consortium-core/log-defmt", "dep:cortex-m"]
 arch-riscv    = ["dep:riscv"]
 decode        = ["dep:defmt-decoder", "dep:defmt-parser", "host"]
 default       = ["host", "logger"]
-host          = ["consortium-log/tracing"]
+host          = ["consortium-core/log-tracing"]
 logger        = []
 panic-handler = ["logger"]
 
@@ -29,7 +29,6 @@ defmt-decoder   = { optional = true, version = "1.2" }
 defmt-parser    = { optional = true, version = "1" }
 riscv           = { optional = true, version = "0.16.1" }
 thiserror       = { default-features = false, version = "2.0" }
-consortium-log  = { path = "../consortium-log", version = "0.7.0" }
 
 [dev-dependencies]
 hex = "0.4"

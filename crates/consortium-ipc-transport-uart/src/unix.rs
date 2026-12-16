@@ -26,7 +26,7 @@
 //! use consortium_ipc_transport_uart::unix::open;
 //!
 //! # fn scratch(n: usize) -> &'static mut [u8] { Box::leak(vec![0; n].into_boxed_slice()) }
-//! # async fn demo(chan: consortium_ipc::Chan) -> Result<(), Box<dyn std::error::Error>> {
+//! # async fn demo(chan: consortium_core::ipc::Chan) -> Result<(), Box<dyn std::error::Error>> {
 //! const MTU: usize = 256;
 //! let (rx_wire, tx_wire) = open("/dev/ttySTM1", 115_200)?;
 //! let transport = UartTransport::new(

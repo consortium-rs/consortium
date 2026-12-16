@@ -128,16 +128,22 @@
 //! ```
 //!
 //! When changing the macros, update the `trybuild` cases and `insta` snapshots in
-//! `consortium-tee-macros-impl` before relying on the proc-macro facade.
+//! `consortium-macros-impl` before relying on the proc-macro facade.
 
 extern crate alloc;
 
 #[doc(hidden)]
+/// Compile-time environment variable carrying the OP-TEE TA UUID.
+///
+/// `csti`'s OP-TEE compiler sets this before `cargo build`, and each TA's
+/// `build.rs` reads it back, so both sides must name the same variable.
+pub const TEE_UUID_ENV: &str = "CONSORTIUM_TEE_UUID";
+
 pub mod inout;
 pub mod param;
 pub use param::{NoCodec, TeeParam, TeeParamError, TeeParamRepr, TeeParamReprRef, TeeParamSlot};
 
-pub use consortium_tee_macros::{TeeParam, tee_command, tee_service};
+pub use consortium_macros::{TeeParam, tee_command, tee_service};
 
 #[cfg(all(target_os = "linux", not(test), feature = "ca"))]
 pub mod error;

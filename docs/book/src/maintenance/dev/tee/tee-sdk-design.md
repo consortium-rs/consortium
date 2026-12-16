@@ -11,9 +11,9 @@ The core idea: the developer writes normal Rust functions, and the SDK generates
 ## Crate Structure
 
 ```
-consortium-tee/                  # error types, TeeResult alias
-consortium-tee-macros/           # proc-macro wrapper crate: #[tee_command], tee_service!
-consortium-tee-macros-impl/      # proc-macro2 implementation crate for testable expansion logic
+consortium-tee/                  # error types, TeeResult alias, TeeParam
+consortium-macros/               # proc-macro facade (feature `tee`): #[tee_command], tee_service!
+consortium-macros-impl/          # proc-macro2 implementations, with testable expansion logic
 ```
 
 The proc-macro wrapper delegates to the implementation crate. The implementation crate depends on `syn`, `quote`, `proc-macro2`, and `heck`, and emits code that references `optee_utee` (TA side) and `consortium_tee` (for `TeeResult` on the CA side), but does not import those runtime crates itself.

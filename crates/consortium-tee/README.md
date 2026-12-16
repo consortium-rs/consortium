@@ -154,7 +154,7 @@ just test tee host
 ```
 
 When changing the macros, update the `trybuild` cases and `insta` snapshots in
-[`consortium-tee-macros-impl`](../consortium-tee-macros-impl) before relying on the
+[`consortium-macros-impl`](../consortium-macros-impl) before relying on the
 proc-macro facade.
 
 ## License

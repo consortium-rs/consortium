@@ -1,7 +1,7 @@
 # consortium-ipc-transport-uart
 
 COBS-framed, CRC-protected UART transport for
-[`consortium-ipc`](../consortium-ipc).
+[`consortium-core`](../consortium-core)'s IPC channels.
 
 This is the first **wired** Consortium link. Where the shared-memory transport
 needs a separate doorbell peripheral to say "something happened", a UART's byte
@@ -69,7 +69,7 @@ The `std` feature only picks which IO traits that seam is blanket-implemented fo
 | `std`    | Tokio `AsyncRead` / `AsyncWrite`          | `unix` feature → `unix::open` / `unix::pty_pair`  |
 
 The seam is not cosmetic. Under `std`, transport futures must be `Send` (see
-`consortium_ipc::MaybeSend`, which Tokio's multi-threaded executor requires), and
+`consortium_core::ipc::MaybeSend`, which Tokio's multi-threaded executor requires), and
 `embedded_io_async`'s unnameable `async fn` futures cannot guarantee that
 generically. Carrying the `MaybeSend` bounds on `UartRead`/`UartWrite` — as the FDCAN
 transport does with `CanTx`/`CanRx` — keeps **one impl family**; only two small
@@ -169,7 +169,7 @@ Defaults to `std`. Firmware builds want `default-features = false`.
 | Feature                                    | Effect                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------- |
 | `std`                                      | `alloc`, Tokio IO bounds, `Send` futures, `tracing` diagnostics.    |
-| `alloc`                                    | Link `alloc` through `consortium-ipc`.                              |
+| `alloc`                                    | Capability marker for allocating callers.                           |
 | `defmt`                                    | Route diagnostics to `defmt`; derive `defmt::Format` on `Error`.    |
 | `unix`                                     | Implies `std`; `unix::open` / `unix::pty_pair` over `tokio-serial`. |
 | `mimx93` / `mimx95` / `mimx952`            | Select i.MX 9; re-export its UART driver as `imx9`.                 |

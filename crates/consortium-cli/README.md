@@ -116,8 +116,8 @@ long cross-compile still says which of the eight stages it is in.
 ## Manifest reference
 
 `Consortium.toml`'s schema is defined by
-[`consortium-cfg-common`](../consortium-cfg-common), which is the authoritative
-reference. `crates/consortium-cfg/Consortium.example.mimx95.toml` and
+`consortium-data`'s `config` module (re-exported as `consortium_cfg::config`), which
+is the authoritative reference. `crates/consortium-cfg/Consortium.example.mimx95.toml` and
 `Consortium.example.stm32mp257.toml` are worked examples for the two supported chip
 families.
 

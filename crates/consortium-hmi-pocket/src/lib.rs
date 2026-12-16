@@ -38,7 +38,7 @@ use rquickjs::Value;
 use consortium_hmi::Bridge;
 use service::PocketService;
 
-pub use consortium_hmi_input::{
+pub use consortium_hmi::input::{
     ButtonCode, InputEvent, InputSource, PointerButton, ScrollAxis, SliceSource, TouchPhase,
 };
 pub use error::{PocketError, Result};

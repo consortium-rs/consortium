@@ -18,11 +18,11 @@
 //!
 //! Pattern-specific shared-memory regions can share a single UIO device.
 
-use consortium_cfg_common::{
+use crate::dts::utils::irq_method::IrqMethod;
+use consortium_data::{
     config::{MemoryRegion, Party},
     database::HardwareDoorbellPeripheral,
 };
-use consortium_dts::utils::irq_method::IrqMethod;
 
 use crate::error::CfgError;
 
@@ -250,7 +250,7 @@ mod tests {
 #[cfg(test)]
 mod doorbell_tests {
     use super::*;
-    use consortium_cfg_common::database::{
+    use consortium_data::database::{
         DoorbellWindow, HardwareDoorbellParty, HardwareDoorbellPeripheralType,
     };
 

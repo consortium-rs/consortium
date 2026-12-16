@@ -75,10 +75,18 @@ wakeup; a hardware filter is the natural optimization and needs no change here.
 
 ## Backends
 
-| Crate                                     | Controller                                          |
-| ----------------------------------------- | --------------------------------------------------- |
-| `consortium-ipc-transport-fdcan-embedded` | i.MX9 FlexCAN and STM32MP2 FDCAN, via the chip HALs |
-| this crate, no backend                    | Any type implementing `CanTx`/`CanRx`               |
+| Feature                                    | Controller                                                    |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `mimx93` / `mimx95` / `mimx952`            | i.MX 9 FlexCAN through `consortium-hal-imx9` (`imx9`)         |
+| `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | STM32MP2 FDCAN through `consortium-hal-stm32mp2` (`stm32mp2`) |
+| none                                       | Any type implementing `CanTx`/`CanRx`                         |
+
+A chip module's `split` takes the HAL's `Can<'d, Async>` and returns local
+`CanBusTx`/`CanBusRx` newtypes (the orphan rule forbids implementing this crate's
+traits on the HAL's halves directly). Build it with `default-features = false`. No
+`#[interrupt]` handler is installed: bind the line (i.MX `CANn`, STM32MP2
+`FDCANn_IT0`) to the HAL's `can::InterruptHandler` with its `bind_interrupts!` and
+pass the binding to `Can::new`.
 
 `CanFrame` is blanket-implemented for every `embedded_can::Frame`, so a driver
 whose frame type already implements that trait needs no adapter.
@@ -102,7 +110,7 @@ whose frame type already implements that trait needs no adapter.
 | Feature | Effect                                                                 |
 | ------- | ---------------------------------------------------------------------- |
 | `std`   | Default. Widens `MaybeSend` to `Send` and routes logging to `tracing`. |
-| `alloc` | Implied by `std`; enables `consortium-ipc`'s allocating paths.         |
+| `alloc` | Implied by `std`; a capability marker for allocating callers.          |
 | `defmt` | Routes logging to `defmt` and derives `Format` on `Error`.             |
 
 `std` does not select a second set of impls: the

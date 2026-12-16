@@ -18,7 +18,7 @@
 //!
 //! CAN is a *wired* transport with an implicit, transport-coupled (Type-B)
 //! doorbell: the arrival of a frame is itself the notification, so unlike the
-//! shared-memory transport there is no [`Doorbell`](consortium_ipc::Doorbell)
+//! shared-memory transport there is no [`Doorbell`](consortium_core::ipc::Doorbell)
 //! type parameter. There is no `Side` parameter either — direction is carried
 //! by the identifier each half is bound to.
 //!
@@ -28,7 +28,7 @@
 
 use core::future::Future;
 
-use consortium_ipc::{
+use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
 };
 use embedded_can::Id;
@@ -140,7 +140,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
             self.io.transmit(&f).await.map_err(Error::Can)?;
             frames += 1;
         }
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "fdcan send: {} payload bytes in {} frames on {:?}",
             payload.len(),
             frames,
@@ -216,12 +216,20 @@ impl<R: CanRx> FdcanTransportRx<R> {
             match outcome {
                 Ok(Push::Consumed) => {}
                 Ok(Push::Message { len }) => {
-                    consortium_log::trace!("fdcan recv: {} byte message on {:?}", len, self.chan);
+                    consortium_core::log::trace!(
+                        "fdcan recv: {} byte message on {:?}",
+                        len,
+                        self.chan
+                    );
                     out[..len].copy_from_slice(&self.buf[..len]);
                     return Ok(len);
                 }
                 Err(e) => {
-                    consortium_log::warn!("fdcan recv: dropped frame on {:?}: {:?}", self.chan, e);
+                    consortium_core::log::warn!(
+                        "fdcan recv: dropped frame on {:?}: {:?}",
+                        self.chan,
+                        e
+                    );
                 }
             }
         }

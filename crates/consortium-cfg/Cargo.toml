@@ -29,12 +29,10 @@ rust-version.workspace = true
 
 [dependencies]
 codespan-reporting              = { default-features = false, features = ["std"], version = "0.13.1" }
-consortium-cfg-common           = { path = "../consortium-cfg-common", version = "0.7.0" }
 consortium-data                 = { path = "../consortium-data", version = "0.7.0" }
-consortium-dts                  = { path = "../consortium-dts", version = "0.7.0" }
 consortium-pmi-cmse             = { path = "../consortium-pmi-cmse", version = "0.7.0" }
-consortium-log                  = { features = ["tracing"], path = "../consortium-log", version = "0.7.0" }
 consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory", version = "0.7.0" }
+logos                           = "0.16"
 prettyplease                    = "0.3"
 proc-macro2                     = "1.0.107"
 quote                           = "1.0.47"
@@ -43,18 +41,18 @@ syn                             = "3.0"
 thiserror                       = "2.0.21"
 toml                            = "1.2.3"
 toml_edit                       = { default-features = false, features = ["parse"], version = "0.25.21" }
+consortium-core                 = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
 
 [dev-dependencies]
 # `trybuild` compiles the generated per-core init code (written to `tests/ui/`)
 # against the real runtime crates, so every crate the codegen names must be a
 # (dev-)dependency here for the UI crates to resolve it.
-consortium-codec = { features = ["alloc", "postcard", "rkyv"], path = "../consortium-codec" }
 # Generated bring-up names the chip HALs' peripheral singletons (`Peri<'static,
 # peripherals::LPI2C1>`), so the UI crates need both HALs even though each
 # generated file only uses one. Default features stay off so the chip and time
 # driver are named explicitly. Leave `defmt` off too: it would switch
-# `consortium-log` to its `defmt` backend for every crate in this
-# dev-dependency graph, and `consortium-codec` has no `defmt` to link against.
+# `consortium-core`'s log macros to their `defmt` backend for every crate in
+# this dev-dependency graph, which has no `defmt` logger to link against.
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",
   "time-driver-lpit",
@@ -66,12 +64,18 @@ consortium-hal-stm32mp2 = { default-features = false, features = [
 consortium-pmi-cmse = { features = ["mimx93"], path = "../consortium-pmi-cmse" }
 # Generated code names the Type-A bells under `bell::{ipcc,mu,hsem}`, which core
 # exposes only with a chip of each family selected.
-consortium-core                 = { features = ["mimx95", "std", "stm32mp25x"], path = "../consortium-core" }
-consortium-ipc                  = { path = "../consortium-ipc" }
+consortium-core = { features = [
+  "alloc",
+  "mimx95",
+  "postcard",
+  "rkyv",
+  "std",
+  "stm32mp25x",
+], path = "../consortium-core" }
 consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory" }
-insta                           = "1"
-rkyv                            = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }
-serde                           = { features = ["derive"], version = "1.0.230" }
+insta = "1"
+rkyv = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }
+serde = { features = ["derive"], version = "1.0.230" }
 # Held below 1.0.123: with `serde_json/arbitrary_precision` unified into the
 # test graph (via `defmt-decoder`), trybuild 1.0.123-1.0.127 write the generated
 # project's `[profile.*] opt-level` as a `"$serde_json::private::Number"` map,

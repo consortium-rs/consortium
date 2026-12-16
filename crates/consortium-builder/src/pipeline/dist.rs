@@ -25,8 +25,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use consortium_cfg::config::{HmiEngine, VisibleCore};
 use consortium_cfg::emit::linux::{FRAGMENT_NAME, RenderedDts};
-use consortium_cfg_common::config::{HmiEngine, VisibleCore};
 use thiserror::Error;
 
 /// The `dist/` staging tree layout.

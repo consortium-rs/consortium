@@ -36,7 +36,7 @@
 //! pending-promise map, so concurrent calls are the page's business rather than this
 //! module's.
 
-use cogcore::{UserScript, View, glib};
+use crate::cog::{UserScript, View, glib};
 use consortium_hmi::Bridge;
 use futures_channel::mpsc::unbounded;
 use futures_util::StreamExt;
@@ -47,8 +47,8 @@ pub(super) fn attach(
     bridge: Bridge,
     runtime: tokio::runtime::Handle,
     view: &View,
-) -> cogcore::Result<()> {
-    let manager = view.user_content_manager().ok_or(cogcore::Error::Null(
+) -> crate::cog::Result<()> {
+    let manager = view.user_content_manager().ok_or(crate::cog::Error::Null(
         "webkit_web_view_get_user_content_manager",
     ))?;
 

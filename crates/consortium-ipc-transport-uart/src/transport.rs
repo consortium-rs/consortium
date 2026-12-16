@@ -18,7 +18,7 @@
 //!
 //! UART is a *wired* transport with an implicit, transport-coupled (Type-B)
 //! doorbell: the arrival of bytes is itself the notification, so unlike the
-//! shared-memory transport there is no [`Doorbell`](consortium_ipc::Doorbell)
+//! shared-memory transport there is no [`Doorbell`](consortium_core::ipc::Doorbell)
 //! type parameter. There is no `Side` parameter either — direction is
 //! physical (the TX and RX wires).
 //!
@@ -27,7 +27,7 @@
 //! traits (`embedded-io-async` or Tokio) that seam is blanket-implemented for.
 //! See [`crate::io`].
 
-use consortium_ipc::{
+use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
 };
 
@@ -110,7 +110,7 @@ impl<W> UartTransportTx<W> {
         let inner_cap = frame::inner_len(self.mtu);
         let (inner, out) = self.buf.split_at_mut(inner_cap);
         let encoded = frame::encode_frame(self.chan.into(), payload, inner, out);
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "uart send: {} payload bytes framed to {} wire bytes on {:?}",
             payload.len(),
             encoded,
@@ -173,13 +173,13 @@ impl<R> UartTransportRx<R> {
             match self.deframer.push(acc, byte) {
                 Push::Consumed => {}
                 Push::Skipped => {
-                    consortium_log::warn!("uart recv: dropped oversized or empty frame");
+                    consortium_core::log::warn!("uart recv: dropped oversized or empty frame");
                 }
                 Push::Frame { len } => {
                     match frame::decode_frame(&mut acc[..len], self.chan.into()) {
                         Ok(n) if n <= out.len() => {
                             out[..n].copy_from_slice(&acc[1..1 + n]);
-                            consortium_log::trace!(
+                            consortium_core::log::trace!(
                                 "uart recv: {} payload bytes on {:?}",
                                 n,
                                 self.chan
@@ -187,13 +187,16 @@ impl<R> UartTransportRx<R> {
                             return Some(n);
                         }
                         Ok(n) => {
-                            consortium_log::warn!(
+                            consortium_core::log::warn!(
                                 "uart recv: dropped {}-byte payload exceeding receive buffer",
                                 n
                             );
                         }
                         Err(err) => {
-                            consortium_log::warn!("uart recv: dropped invalid frame: {:?}", err);
+                            consortium_core::log::warn!(
+                                "uart recv: dropped invalid frame: {:?}",
+                                err
+                            );
                         }
                     }
                 }

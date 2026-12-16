@@ -30,8 +30,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use consortium_cfg::config::{VisibleCore, Workspace};
 use consortium_cfg::emit::rust::debug::ElfLocation;
-use consortium_cfg_common::config::{VisibleCore, Workspace};
 
 use super::PipelineError;
 use crate::compile::env::CstiWorkspace;

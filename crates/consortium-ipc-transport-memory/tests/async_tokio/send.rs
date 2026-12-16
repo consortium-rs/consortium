@@ -4,7 +4,7 @@ use crate::transport_support::{
     init_two_channel_descriptor,
 };
 use consortium_core::UncachedRegion;
-use consortium_ipc::{Chan, Primary, SendTransport};
+use consortium_core::ipc::{Chan, Primary, SendTransport};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, Error, SharedMemoryTransport, channel_table_entry_offset, slot,
 };

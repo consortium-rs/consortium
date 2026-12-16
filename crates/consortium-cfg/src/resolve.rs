@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{Config, MemoryRegion, Party, VisibleCore},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
 };
@@ -538,7 +538,7 @@ impl Resolver<'_> {
         report: &mut Report<'_>,
     ) -> Result<HashMap<VisibleCore, RemoteprocMemoryLayout>, CfgError> {
         let chip = &self.config.profile.chip;
-        consortium_log::trace!("validating manifest against chip '{}'", chip);
+        consortium_core::log::trace!("validating manifest against chip '{}'", chip);
 
         let windows = self.shared_windows();
         let windows = self.validate_memory(&windows, validation, report)?;
@@ -556,13 +556,13 @@ impl Resolver<'_> {
         peripherals.sort_unstable_by_key(|(name, _)| *name);
         for (name, peripheral) in peripherals {
             let owner_path = path("peripheral").key(name).key("owner");
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "validating peripheral '{}' owned by '{}'",
                 name,
                 peripheral.owner
             );
             if !self.target.has_core(peripheral.owner) {
-                consortium_log::trace!("peripheral '{}' owner not visible on chip", name);
+                consortium_core::log::trace!("peripheral '{}' owner not visible on chip", name);
                 report(
                     CfgError::OwnerNotVisible(
                         name.clone(),
@@ -587,7 +587,7 @@ impl Resolver<'_> {
                 match self.target.chipmap(peripheral.owner) {
                     Ok(Some(map)) => {
                         if !map.contains_peripheral(name) && map.edma_channel(name).is_none() {
-                            consortium_log::trace!(
+                            consortium_core::log::trace!(
                                 "peripheral '{}' absent from chip map for core '{}'",
                                 name,
                                 core
@@ -604,13 +604,17 @@ impl Resolver<'_> {
                         }
                     }
                     Ok(None) => {
-                        consortium_log::trace!(
+                        consortium_core::log::trace!(
                             "no chip map bundled for core '{}'; skipping peripheral accessibility check",
                             core
                         );
                     }
                     Err(err) => {
-                        consortium_log::trace!("chip map load failed for core '{}': {}", core, err);
+                        consortium_core::log::trace!(
+                            "chip map load failed for core '{}': {}",
+                            core,
+                            err
+                        );
                         report(err.into(), owner_path, None)?;
                     }
                 }
@@ -639,7 +643,10 @@ impl Resolver<'_> {
         let map = match self.target.signals() {
             Ok(Some(map)) => map,
             Ok(None) => {
-                consortium_log::trace!("no signal map bundled for '{}'; pins unchecked", chip);
+                consortium_core::log::trace!(
+                    "no signal map bundled for '{}'; pins unchecked",
+                    chip
+                );
                 return Ok(());
             }
             Err(err) => return report(err.into(), path("profile").key("chip"), None),
@@ -792,7 +799,7 @@ impl Resolver<'_> {
 
         for (index, channel) in self.config.ipc.channels.iter().enumerate() {
             let channel_path = path("ipc").key("channel").index(index);
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "validating ipc channel '{}' on doorbell '{}'",
                 channel.name,
                 channel.doorbell
@@ -802,7 +809,7 @@ impl Resolver<'_> {
                 let required =
                     consortium_ipc_transport_memory::required_region_len(2, channel.mtu as usize);
                 if (memory.length as usize) < required {
-                    consortium_log::trace!(
+                    consortium_core::log::trace!(
                         "ipc channel '{}' region length {:#x} is smaller than aligned layout {:#x}",
                         channel.name,
                         memory.length,
@@ -830,14 +837,10 @@ impl Resolver<'_> {
                     .into_iter()
                     .map(Party::core)
                     .find(|core| *core != VisibleCore::Ap);
-                if controller
-                    != Some(VisibleCore::Mcore(
-                        consortium_cfg_common::config::McoreName::Cm7,
-                    ))
-                {
+                if controller != Some(VisibleCore::Mcore(consortium_data::config::McoreName::Cm7)) {
                     let core = controller
                         .map_or_else(|| VisibleCore::Ap.to_string(), |core| core.to_string());
-                    consortium_log::trace!(
+                    consortium_core::log::trace!(
                         "ipc channel '{}' enables caching on unsupported core '{}'",
                         channel.name,
                         core
@@ -866,7 +869,10 @@ impl Resolver<'_> {
             for (party, endpoint) in endpoints {
                 let party_path = channel_path.clone().key("party").key(party.to_string());
                 if !self.target.has_core(party.core()) {
-                    consortium_log::trace!("ipc endpoint party '{}' not visible on chip", party);
+                    consortium_core::log::trace!(
+                        "ipc endpoint party '{}' not visible on chip",
+                        party
+                    );
                     report(
                         CfgError::IpcEndpointNotVisible(
                             channel.name.clone(),
@@ -880,7 +886,11 @@ impl Resolver<'_> {
                 }
 
                 if !doorbell.parties.iter().any(|entry| entry.core == *party) {
-                    consortium_log::trace!("doorbell '{}' has no party '{}'", doorbell.name, party);
+                    consortium_core::log::trace!(
+                        "doorbell '{}' has no party '{}'",
+                        doorbell.name,
+                        party
+                    );
                     report(
                         self.doorbell_party_unavailable(doorbell, *party),
                         party_path,
@@ -894,7 +904,7 @@ impl Resolver<'_> {
                 // from silently aliasing a data line or another endpoint's.
                 match (channel.ack(), endpoint.ack_chan) {
                     (true, None) => {
-                        consortium_log::trace!(
+                        consortium_core::log::trace!(
                             "ipc channel '{}' party '{}' sets config.ack without an ack_chan",
                             channel.name,
                             party
@@ -909,7 +919,7 @@ impl Resolver<'_> {
                         )?;
                     }
                     (false, Some(_)) => {
-                        consortium_log::trace!(
+                        consortium_core::log::trace!(
                             "ipc channel '{}' party '{}' declares ack_chan without config.ack",
                             channel.name,
                             party
@@ -931,7 +941,7 @@ impl Resolver<'_> {
                     let Some(chan) = chan else { continue };
                     let chan_path = party_path.clone().key(key);
                     if chan >= doorbell.channels {
-                        consortium_log::trace!(
+                        consortium_core::log::trace!(
                             "doorbell '{}' channel {} out of bounds ({} channels)",
                             doorbell.name,
                             chan,
@@ -991,14 +1001,14 @@ impl Resolver<'_> {
         cores.sort_by_key(|core| core.to_string());
         for core in cores {
             let core_path = path("dbg").key(core.to_string());
-            consortium_log::trace!("validating dbg logger on core '{}'", core);
+            consortium_core::log::trace!("validating dbg logger on core '{}'", core);
             if *core == VisibleCore::Ap {
-                consortium_log::trace!("dbg core is the AP host, which cannot be a logger");
+                consortium_core::log::trace!("dbg core is the AP host, which cannot be a logger");
                 report(CfgError::DbgHostNotLoggable, core_path.clone(), None)?;
             }
 
             if !self.target.has_core(*core) {
-                consortium_log::trace!("dbg core '{}' not visible on chip", core);
+                consortium_core::log::trace!("dbg core '{}' not visible on chip", core);
                 report(
                     CfgError::DbgCoreNotVisible {
                         core: core.to_string(),
@@ -1110,7 +1120,7 @@ impl Resolver<'_> {
         region: MemoryRegion,
         cache: bool,
     ) -> Result<(), CfgError> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "validating region '{}' base {:#x} length {:#x}",
             name,
             region.base,
@@ -1119,12 +1129,12 @@ impl Resolver<'_> {
         // Exclusive end address; a region that wraps past u32::MAX cannot
         // fit in any SRAM window, so treat the overflow as out-of-bounds.
         let Some(end) = region.base.checked_add(region.length) else {
-            consortium_log::trace!("region '{}' end address overflows", name);
+            consortium_core::log::trace!("region '{}' end address overflows", name);
             return Err(self.region_out_of_bounds(name, region.base, region.base));
         };
 
         if region.length == 0 {
-            consortium_log::trace!("region '{}' has zero length", name);
+            consortium_core::log::trace!("region '{}' has zero length", name);
             return Err(CfgError::RegionEmpty {
                 region: name.to_string(),
             });
@@ -1142,7 +1152,11 @@ impl Resolver<'_> {
                 None
             };
             if let Some(requirement) = requirement {
-                consortium_log::trace!("region '{}' not cache-line aligned: {}", name, requirement);
+                consortium_core::log::trace!(
+                    "region '{}' not cache-line aligned: {}",
+                    name,
+                    requirement
+                );
                 return Err(CfgError::RegionNotCacheAligned {
                     region: name.to_string(),
                     base: region.base,
@@ -1164,7 +1178,7 @@ impl Resolver<'_> {
                 None
             };
             if let Some(requirement) = mpu_requirement {
-                consortium_log::trace!("region '{}' not MPU-aligned: {}", name, requirement);
+                consortium_core::log::trace!("region '{}' not MPU-aligned: {}", name, requirement);
                 return Err(CfgError::RegionNotMpuAligned {
                     region: name.to_string(),
                     base: region.base,
@@ -1182,7 +1196,7 @@ impl Resolver<'_> {
             .iter()
             .any(|window| window.contains(region.base, region.length));
         if !contained {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "region '{}' ({:#x}..{:#x}) not contained in any memory window",
                 name,
                 region.base,
@@ -1227,11 +1241,11 @@ impl Resolver<'_> {
     fn validate_window_access(
         &self,
         name: &str,
-        window: &consortium_cfg_common::database::MemoryRegion,
+        window: &consortium_data::database::MemoryRegion,
         cores: &[VisibleCore],
     ) -> Result<(), CfgError> {
         if let Some(core) = cores.iter().find(|core| !window.visible.contains(core)) {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "region '{}' lies in '{}', which core '{}' cannot access",
                 name,
                 window.name,
@@ -1423,9 +1437,9 @@ impl Resolver<'_> {
                 flash_default.origin += size;
                 flash_default.length -= size;
             }
-            let window = |default: consortium_cfg_common::database::RemoteprocWindow,
+            let window = |default: consortium_data::database::RemoteprocWindow,
                           override_window: Option<
-                &consortium_cfg_common::config::RemoteprocWindowOverride,
+                &consortium_data::config::RemoteprocWindowOverride,
             >| {
                 RemoteprocMemoryWindow {
                     origin: override_window
@@ -1546,7 +1560,7 @@ pub(crate) fn refuse_steered_doorbell(
     let Some(steering) = map.steering(irq) else {
         return Ok(());
     };
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "{} raises steered source '{}' on core '{}'",
         what,
         irq.name,

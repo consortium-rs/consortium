@@ -37,7 +37,7 @@ consortium-hal::pmi       provider traits, opaque u32 ids, async (RPITIT + Maybe
 consortium-core           Region (the SMT window) + Doorbell (MU, IPCC, …)
 ```
 
-This mirrors IPC — `consortium-ipc` traits over `consortium-ipc-transport-*` — and,
+This mirrors IPC — `consortium_core::ipc` traits over `consortium-ipc-transport-*` — and,
 like IPC, it sits on `consortium-core`'s primitives rather than on IPC itself. An SCMI
 channel is a shared window plus a doorbell, exactly what a CIPC link is made of, but its
 contract is a fixed request/response protocol with vendor firmware, not typed messages

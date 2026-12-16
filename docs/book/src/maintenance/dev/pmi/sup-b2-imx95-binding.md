@@ -101,7 +101,7 @@ What each part means, read from the System Manager's sources:
 ## The record
 
 A new top-level `platform` table in each chip database (`database/memory/<chip>.yaml`,
-schema in `consortium-cfg-common/src/database/schema.rs`). The i.MX 95 and i.MX 952
+schema in `consortium-data/src/database/schema.rs`). The i.MX 95 and i.MX 952
 records are identical except for `source`:
 
 ```yaml

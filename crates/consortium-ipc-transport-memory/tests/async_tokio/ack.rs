@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use consortium_core::UncachedRegion;
-use consortium_ipc::{AckSendTransport, Chan, Connect, RecvTransport, SendTransport};
+use consortium_core::ipc::{AckSendTransport, Chan, Connect, RecvTransport, SendTransport};
 use consortium_ipc_transport_memory::{
     DescriptorLayout, Error, Primary, Secondary, SharedMemoryTransport, required_region_len, slot,
 };
@@ -155,7 +155,7 @@ fn send_acked_resolves_only_after_the_peer_consumes() {
         },
     );
 
-    fn p_bus_rings<S: consortium_ipc::Side>(t: &Transport<S>) -> usize {
+    fn p_bus_rings<S: consortium_core::ipc::Side>(t: &Transport<S>) -> usize {
         t.doorbell().rings(ch(ACK_BY_S))
     }
 }

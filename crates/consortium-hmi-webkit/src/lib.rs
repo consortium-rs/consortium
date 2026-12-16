@@ -15,6 +15,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Cog/WPE WebKit backend for [`consortium_hmi`].
+//!
+//! `KioskApp` serves the compiled HMI and mounts the [`Bridge`] into the page.
+//! It is built on `cog`, a small safe wrapper over `cogcore-sys` (Cog, GLib/GIO,
+//! WPE and WebKit). Both are Linux-only; elsewhere the crate exports only the
+//! re-exported [`Bridge`].
 
 pub use consortium_hmi::Bridge;
 
@@ -22,6 +27,8 @@ pub use consortium_hmi::Bridge;
 mod app;
 #[cfg(target_os = "linux")]
 mod bridge;
+#[cfg(target_os = "linux")]
+pub mod cog;
 
 #[cfg(target_os = "linux")]
 pub use app::KioskApp;

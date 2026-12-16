@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
-use consortium_ipc::{Chan, Doorbell, MaybeSend};
+use consortium_core::ipc::{Chan, Doorbell, MaybeSend};
 use tokio::sync::Notify;
 
 #[derive(Clone, Debug)]

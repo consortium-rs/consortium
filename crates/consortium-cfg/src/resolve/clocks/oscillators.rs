@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use consortium_cfg_common::config::ClockNode;
+use consortium_data::config::ClockNode;
 use consortium_data::oscillator::{InternalRate, Kind, Oscillator};
 
 use crate::{
