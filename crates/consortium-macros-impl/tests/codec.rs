@@ -9,7 +9,7 @@ fn snapshot(input: TokenStream) -> String {
         syn::parse_file(&output.to_string()).expect("macro output should parse as Rust");
 
     format!(
-        "// Input:\n#[derive(consortium_codec::TrustedArchive)]\n{}\n// Expands to:\n{}",
+        "// Input:\n#[derive(consortium_core::codec::TrustedArchive)]\n{}\n// Expands to:\n{}",
         prettyplease::unparse(&input_file),
         prettyplease::unparse(&output_file),
     )

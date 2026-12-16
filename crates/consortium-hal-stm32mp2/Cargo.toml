@@ -12,7 +12,7 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
-# `defmt` is deliberately *not* a default. `consortium-log`'s re-export keeps the
+# `defmt` is deliberately *not* a default. `consortium_core::log`'s re-export keeps the
 # backend from breaking *name* resolution in crates that lack their own `defmt`,
 # but it cannot conjure `defmt::Format` impls those crates gate on their own
 # feature. A default here would enable the backend for every member of a
@@ -31,13 +31,12 @@ stm32mp23x = ["consortium-core/stm32mp23x", "consortium-pac-stm32mp2/stm32mp257"
 stm32mp25x = ["consortium-core/stm32mp25x", "consortium-pac-stm32mp2/stm32mp257"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt    = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
-defmt = ["consortium-log/defmt", "dep:defmt"]
+defmt = ["consortium-core/log-defmt", "dep:defmt"]
 
 [dependencies]
 consortium-core         = { default-features = false, path = "../consortium-core", version = "0.7.0" }
 consortium-hal          = { path = "../consortium-hal", version = "0.7.0" }
 consortium-pac-stm32mp2 = { default-features = false, path = "../consortium-pac-stm32mp2", version = "0.7.0" }
-consortium-log          = { path = "../consortium-log", version = "0.7.0" }
 # Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
 # re-export would also bring its `interrupt` type alias, which `mod interrupt`
 # replaces.

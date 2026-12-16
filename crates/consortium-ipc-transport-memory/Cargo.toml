@@ -34,13 +34,11 @@ default = ["std"]
 # `std` path routes the same call sites to `tracing` instead. `defmt`'s macros
 # expand to literal `defmt::` paths, so the crate must depend on `defmt`
 # directly as well as through the facade.
-defmt = ["consortium-core/defmt", "consortium-ipc/defmt", "consortium-log/defmt", "dep:defmt"]
-std   = ["alloc", "consortium-core/std", "consortium-log/tracing", "dep:uio"]
+defmt = ["consortium-core/defmt", "consortium-core/log-defmt", "consortium-ipc/defmt", "dep:defmt"]
+std   = ["alloc", "consortium-core/log-tracing", "consortium-core/std", "dep:uio"]
 
 [dependencies]
-consortium-codec     = { default-features = false, path = "../consortium-codec", version = "0.7.0" }
 consortium-ipc       = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
-consortium-log       = { default-features = false, path = "../consortium-log", version = "0.7.0" }
 consortium-core      = { path = "../consortium-core", version = "0.7.0" }
 critical-section     = "1.2.0"
 crc32fast            = { default-features = false, version = "1.5.6" }
@@ -52,12 +50,6 @@ uio                  = { optional = true, version = "0.6.0" }
 
 [dev-dependencies]
 atomic-waker = "1.1.2"
-consortium-codec = { features = [
-  "alloc",
-  "postcard",
-  "prost",
-  "rkyv",
-], path = "../consortium-codec" }
 # The endpoint singletons run `critical_section::with` on the host in tests.
 critical-section = { features = ["std"], version = "1.2.0" }
 embassy-executor = { default-features = false, features = [
@@ -80,6 +72,7 @@ tokio = { features = ["macros", "net", "rt", "sync", "time"], version = "1" }
 # ARMv6-M (the STM32MP25 CM0+) has no compare-and-swap, so route `atomic-waker`
 # through `portable-atomic` there. The fallback is the binary's choice:
 # `consortium-runtime-mcu` enables portable-atomic's `critical-section` feature.
+consortium-core = { features = ["alloc", "postcard", "prost", "rkyv"], path = "../consortium-core" }
 
 [lints]
 workspace = true

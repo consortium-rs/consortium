@@ -35,10 +35,10 @@
 //!   the channel passes `buf[..n]`; handing over the whole buffer would let
 //!   trailing bytes be read as further fields.
 //!
-//! Failure paths log through `consortium-log` at `trace` level, which resolves to
+//! Failure paths log through [`crate::log`] at `trace` level, which resolves to
 //! `defmt` on firmware and `tracing` on the host.
 
-use crate::{Codec, CodecFor};
+use crate::codec::{Codec, CodecFor};
 use core::result::Result;
 
 /// Serde-based codec using the [postcard](https://docs.rs/postcard) wire format.
@@ -63,7 +63,7 @@ where
     fn encode(msg: &T, buf: &mut [u8]) -> Result<usize, postcard::Error> {
         let cap = buf.len();
         let written = postcard::to_slice(msg, buf).inspect_err(|e| {
-            consortium_log::trace!("postcard encode failed into {}-byte buffer: {}", cap, e);
+            crate::log::trace!("postcard encode failed into {}-byte buffer: {}", cap, e);
         })?;
         Ok(written.len())
     }
@@ -73,7 +73,7 @@ where
         T: 'buf,
     {
         postcard::from_bytes(buf).inspect_err(|e| {
-            consortium_log::trace!("postcard decode failed on {} bytes: {}", buf.len(), e);
+            crate::log::trace!("postcard decode failed on {} bytes: {}", buf.len(), e);
         })
     }
 }

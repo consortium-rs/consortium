@@ -21,9 +21,9 @@
 //!
 //! | Feature   | Macros                                          | Re-exported by            |
 //! | --------- | ----------------------------------------------- | ------------------------- |
-//! | `codec`   | `#[derive(TrustedArchive)]`                     | `consortium-codec` (`rkyv`) |
+//! | `codec`   | `#[derive(TrustedArchive)]`                     | `consortium-core` (`rkyv`) |
 //! | `ipc`     | `#[derive(IpcSafe)]`                            | `consortium-ipc`          |
-//! | `log`     | `expand_captures!` (internal)                   | `consortium-log`          |
+//! | `log`     | `expand_captures!` (internal)                   | `consortium-core`         |
 //! | `runtime` | `#[mcu_main]`, `#[app_main]`                    | the runtime crates        |
 //! | `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` | `consortium-tee`  |
 //!

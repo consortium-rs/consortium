@@ -16,7 +16,7 @@ include!("support/optee_utee_mock.rs");
 use std::cell::Cell;
 
 use alloc::vec::Vec;
-use consortium_codec::{Codec, CodecFor};
+use consortium_core::codec::{Codec, CodecFor};
 use consortium_tee::{TeeParam, inout, tee_command, tee_service};
 
 /// Encodes into exactly three bytes and, like protobuf, refuses any trailing byte, so a

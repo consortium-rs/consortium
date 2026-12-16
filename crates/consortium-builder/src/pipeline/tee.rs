@@ -80,9 +80,9 @@ pub fn plan_ta_build(
         return Ok(None);
     };
 
-    consortium_log::trace!("planning TA build for uuid {}", tee.uuid);
+    consortium_core::log::trace!("planning TA build for uuid {}", tee.uuid);
     let toolchain = toolchain.ok_or_else(|| {
-        consortium_log::trace!("TA build requested but no TEE toolchain configured");
+        consortium_core::log::trace!("TA build requested but no TEE toolchain configured");
         PipelineError::MissingTeeToolchain
     })?;
 
@@ -91,7 +91,7 @@ pub fn plan_ta_build(
         .endpoints
         .get(&Party::AcoreSecure)
         .ok_or_else(|| {
-            consortium_log::trace!("no [endpoints] entry for the secure A-core TA");
+            consortium_core::log::trace!("no [endpoints] entry for the secure A-core TA");
             PipelineError::MissingEndpoint(Party::AcoreSecure.to_string())
         })?;
 

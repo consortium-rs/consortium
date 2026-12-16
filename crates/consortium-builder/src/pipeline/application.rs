@@ -91,12 +91,12 @@ pub fn plan_application_build(
     // the AP init module that `include_bytes!`es them.
     let analyses = frozen.analyses()?;
     let embedded = elf_map::embed_locations(resolved_dbg_elfs, workspace);
-    consortium_log::trace!("rendering AP init module for target {}", target);
+    consortium_core::log::trace!("rendering AP init module for target {}", target);
     let generated = consortium_cfg::render(consortium_cfg::emit::rust::initialize_application(
         analyses, ty_crate, &embedded,
     ))
     .map_err(|e| {
-        consortium_log::trace!("AP init codegen render failed: {}", e);
+        consortium_core::log::trace!("AP init codegen render failed: {}", e);
         PipelineError::Codegen(e.to_string())
     })?;
 

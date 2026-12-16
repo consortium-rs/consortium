@@ -79,7 +79,7 @@ doorbells keep `bind_service`.
 ## Usage
 
 ```rust,ignore
-use consortium_codec::PostcardCodec;
+use consortium_core::codec::PostcardCodec;
 use consortium_ipc::{Chan, Channel, Rx, Transceiver, Tx};
 
 // 1. Build the transport (shared memory, UART, ...) and hand it its doorbell.

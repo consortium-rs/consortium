@@ -28,11 +28,9 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-codec      = { path = "../consortium-codec", version = "0.7.0" }
-consortium-core       = { path = "../consortium-core", version = "0.7.0" }
+consortium-core   = { path = "../consortium-core", version = "0.7.0" }
 consortium-macros = { features = ["ipc"], path = "../consortium-macros", version = "0.7.0" }
-consortium-log        = { path = "../consortium-log", version = "0.7.0" }
-defmt                 = { optional = true, version = "1" }
+defmt             = { optional = true, version = "1" }
 
 [dev-dependencies]
 futures  = "0.3"
@@ -42,8 +40,8 @@ trybuild = "1"
 alloc   = []
 futures = []
 std     = ["alloc", "consortium-core/std", "futures", "tracing"]
-tracing = ["consortium-log/tracing"]
-defmt   = ["consortium-codec/defmt", "consortium-core/defmt", "consortium-log/defmt", "dep:defmt"]
+tracing = ["consortium-core/log-tracing"]
+defmt   = ["consortium-core/defmt", "consortium-core/log-defmt", "dep:defmt"]
 
 [lints]
 workspace = true

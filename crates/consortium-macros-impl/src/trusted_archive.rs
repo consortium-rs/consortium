@@ -19,7 +19,7 @@ use proc_macro2::{Span, TokenStream as TokenStream2};
 use quote::quote;
 use syn::{Attribute, Data, DeriveInput, GenericParam, parse_quote};
 
-/// Derive macro for `consortium_codec::rkyv::TrustedArchive`.
+/// Derive macro for `consortium_core::codec::rkyv::TrustedArchive`.
 ///
 /// Two invariants are checked at compile time:
 ///
@@ -122,7 +122,7 @@ fn derive_trusted_archive_impl(input: DeriveInput) -> syn::Result<TokenStream2> 
     for param in &mut generics.params {
         if let GenericParam::Type(tp) = param {
             tp.bounds
-                .push(parse_quote!(::consortium_codec::TrustedArchive));
+                .push(parse_quote!(::consortium_core::codec::TrustedArchive));
         }
     }
 
@@ -133,7 +133,7 @@ fn derive_trusted_archive_impl(input: DeriveInput) -> syn::Result<TokenStream2> 
     for ty in &field_types {
         where_clause
             .predicates
-            .push(parse_quote!(#ty: ::consortium_codec::TrustedArchive));
+            .push(parse_quote!(#ty: ::consortium_core::codec::TrustedArchive));
     }
 
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
@@ -143,7 +143,7 @@ fn derive_trusted_archive_impl(input: DeriveInput) -> syn::Result<TokenStream2> 
         // (#[repr(C)] or #[repr(align(N))] for structs/unions; integer or #[repr(C)]
         // for enums) and that every field type satisfies TrustedArchive, so the rkyv
         // archived form is safe to access without validation via `access_unchecked`.
-        unsafe impl #impl_generics ::consortium_codec::TrustedArchive
+        unsafe impl #impl_generics ::consortium_core::codec::TrustedArchive
             for #name #ty_generics
             #where_clause
         {}

@@ -93,7 +93,7 @@ pub(crate) type Services = Arc<Mutex<Vec<Service>>>;
 /// drop, so the loop does not outlive the mmap it wakes waiters against.
 pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
     loop {
-        consortium_log::trace!("irq_loop: waiting for M→A interrupt");
+        consortium_core::log::trace!("irq_loop: waiting for M→A interrupt");
 
         // 1. Wait for an interrupt. We do *not* write to the fd first: the
         //    kernel armed the line at device open, and each iteration re-arms as
@@ -101,7 +101,7 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
         let mut guard = match async_fd.readable().await {
             Ok(guard) => guard,
             Err(e) => {
-                consortium_log::error!(
+                consortium_core::log::error!(
                     "irq_loop: readable() failed ({e}); tearing down IRQ listener"
                 );
                 return;
@@ -125,11 +125,11 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
                 // than `WouldBlock`. Treat it as an interrupt anyway: servicing
                 // every doorbell just re-checks idle hardware (safe), and we
                 // still owe the kernel a re-arm. Consume the readiness first.
-                consortium_log::error!("irq_loop: draining UIO count failed: {e}");
+                consortium_core::log::error!("irq_loop: draining UIO count failed: {e}");
                 guard.clear_ready();
             }
             Err(_would_block) => {
-                consortium_log::trace!("irq_loop: spurious readiness; no interrupt to service");
+                consortium_core::log::trace!("irq_loop: spurious readiness; no interrupt to service");
                 continue;
             }
         }
@@ -142,7 +142,7 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
         // 4. Re-arm the interrupt now that any level-sensitive lines are masked,
         //    so unmasking the UIO IRQ cannot immediately re-fire it.
         if let Err(e) = rearm_irq(async_fd.get_ref()) {
-            consortium_log::error!("irq_loop: re-arm failed ({e}); tearing down IRQ listener");
+            consortium_core::log::error!("irq_loop: re-arm failed ({e}); tearing down IRQ listener");
             return;
         }
     }
@@ -163,7 +163,7 @@ pub(crate) fn run_services(services: &Services) {
     let guard = services
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "run_services: servicing {} registered doorbell(s)",
         guard.len()
     );
@@ -181,7 +181,7 @@ pub(crate) fn run_services(services: &Services) {
 fn drain_count(mut fd: &File) -> std::io::Result<()> {
     let mut count = [0u8; 4];
     fd.read_exact(&mut count)?;
-    consortium_log::trace!("irq_loop: UIO count = {}", u32::from_ne_bytes(count));
+    consortium_core::log::trace!("irq_loop: UIO count = {}", u32::from_ne_bytes(count));
     Ok(())
 }
 
@@ -191,7 +191,7 @@ fn drain_count(mut fd: &File) -> std::io::Result<()> {
 /// which `try_clone`d the fd on every interrupt — this writes through the
 /// borrowed fd directly, with no per-IRQ `dup(2)`.
 fn rearm_irq(mut fd: &File) -> std::io::Result<()> {
-    consortium_log::trace!("irq_loop: re-arming UIO interrupt");
+    consortium_core::log::trace!("irq_loop: re-arming UIO interrupt");
     fd.write_all(&1u32.to_ne_bytes())
 }
 

@@ -2,7 +2,7 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 
 use crate::common::doorbell::HostDoorbell;
-use consortium_codec::CodecFor;
+use consortium_core::codec::CodecFor;
 use consortium_core::UncachedRegion;
 use consortium_core::descriptor::DescriptorHeader;
 use consortium_ipc::{Chan, Channel, Rx, Tx};

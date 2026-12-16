@@ -99,12 +99,12 @@ pub fn plan_firmware_builds(
         // The controller core's generated init module (MPU/NVIC weave plus its
         // disconnected IPC endpoints). This is the existing codegen; the pipeline
         // only writes it and builds.
-        consortium_log::trace!("rendering firmware init module for core {}", core);
+        consortium_core::log::trace!("rendering firmware init module for core {}", core);
         let generated = consortium_cfg::render(consortium_cfg::emit::rust::initialize(
             analyses, core, ty_crate,
         ))
         .map_err(|e| {
-            consortium_log::trace!("firmware init codegen render failed for {}: {}", core, e);
+            consortium_core::log::trace!("firmware init codegen render failed for {}: {}", core, e);
             PipelineError::Codegen(e.to_string())
         })?;
 

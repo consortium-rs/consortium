@@ -111,7 +111,7 @@ pub mod rsc_table;
 /// to `defmt` when this crate's `defmt` feature is on (and the firmware crate
 /// depends on `defmt`), otherwise a no-op.
 pub mod log {
-    pub use consortium_log::{debug, error, info, trace, warn};
+    pub use consortium_core::log::{debug, error, info, trace, warn};
 }
 
 #[cfg(feature = "dbg")]
@@ -120,7 +120,6 @@ pub use consortium_dbg as dbg;
 #[cfg(feature = "ipc-fdcan")]
 pub use consortium_ipc_transport_fdcan;
 
-#[cfg(feature = "ipc-shm")]
 pub use consortium_core;
 
 #[cfg(feature = "ipc-shm")]

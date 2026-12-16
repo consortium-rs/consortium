@@ -3,7 +3,7 @@ source: crates/consortium-macros-impl/tests/codec.rs
 expression: "snapshot(quote! { #[repr(u8)] enum Status { Idle, Running, Error(u32), } })"
 ---
 // Input:
-#[derive(consortium_codec::TrustedArchive)]
+#[derive(consortium_core::codec::TrustedArchive)]
 #[repr(u8)]
 enum Status {
     Idle,
@@ -12,7 +12,7 @@ enum Status {
 }
 
 // Expands to:
-unsafe impl ::consortium_codec::TrustedArchive for Status
+unsafe impl ::consortium_core::codec::TrustedArchive for Status
 where
-    u32: ::consortium_codec::TrustedArchive,
+    u32: ::consortium_core::codec::TrustedArchive,
 {}

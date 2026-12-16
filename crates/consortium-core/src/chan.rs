@@ -76,13 +76,13 @@ impl From<Chan> for u8 {
 }
 
 // Gated on the *backend* rather than this crate's `defmt` feature: the internal
-// log calls that format a `Chan` follow `consortium-log`, which another
+// log calls that format a `Chan` follow the `log-defmt` backend, which another
 // workspace member can switch on through feature unification.
-consortium_log::when_defmt! {
-    impl consortium_log::defmt::Format for Chan {
-        fn format(&self, f: consortium_log::defmt::Formatter<'_>) {
+crate::log::when_defmt! {
+    impl crate::log::defmt::Format for Chan {
+        fn format(&self, f: crate::log::defmt::Formatter<'_>) {
             // `defmt::write!` expands to bare `defmt::…` paths.
-            use consortium_log::defmt;
+            use crate::log::defmt;
             defmt::write!(f, "Chan({=u8})", self.0)
         }
     }

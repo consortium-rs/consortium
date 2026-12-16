@@ -22,7 +22,7 @@
 //! marker types that keep a message meaningful on both sides of a core boundary,
 //! and re-exports the transport and doorbell traits beneath them. It performs no
 //! hardware access, no allocation, and hosts no executor; concrete links live in
-//! `consortium-ipc-transport-*`, serialization in `consortium-codec`, and the
+//! `consortium-ipc-transport-*`, serialization in `consortium_core::codec`, and the
 //! transport and doorbell traits themselves in `consortium-core` — below IPC, so
 //! that SCMI and the debug ring share them.
 //!
@@ -46,7 +46,7 @@
 //! - [`SendTransport`] and [`RecvTransport`] move bytes and report their MTU. Both
 //!   return `impl Future<..> + MaybeSend`, so implementations may be plain
 //!   `async fn`s awaiting unnameable futures.
-//! - [`Channel`] adds a message type and a [`consortium_codec::CodecFor`] to one
+//! - [`Channel`] adds a message type and a [`consortium_core::codec::CodecFor`] to one
 //!   transport half.
 //!   It never allocates: the caller supplies a `&'static mut [u8]` scratch buffer
 //!   sized for the transport MTU.
@@ -61,7 +61,7 @@
 //! # Example
 //!
 //! ```rust,ignore
-//! use consortium_codec::PostcardCodec;
+//! use consortium_core::codec::PostcardCodec;
 //! use consortium_ipc::{Chan, Channel, Connect, Rx, Transceiver, Tx};
 //!
 //! // Rendezvous once, before any traffic and before splitting.
@@ -99,7 +99,7 @@
 //!
 //! - `alloc` — link `alloc`.
 //! - `futures` — futures-oriented helpers.
-//! - `tracing` — route internal logging to `consortium-log`'s `tracing` backend.
+//! - `tracing` — route internal logging to `consortium_core::log`'s `tracing` backend.
 //! - `defmt` — route internal logging to `defmt` and derive `defmt::Format`.
 //! - `std` — `alloc + futures + tracing`, and makes [`MaybeSend`] require `Send`
 //!   (which Tokio's multi-threaded executor needs). Leave it off for Embassy.

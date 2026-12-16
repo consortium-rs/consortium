@@ -1,7 +1,7 @@
 extern crate alloc;
 
 use alloc::vec::Vec;
-use consortium_codec::{Codec, CodecFor};
+use consortium_core::codec::{Codec, CodecFor};
 use consortium_tee::{TeeParam, TeeParamError, TeeParamSlot};
 
 #[derive(Debug, Clone, PartialEq, TeeParam)]

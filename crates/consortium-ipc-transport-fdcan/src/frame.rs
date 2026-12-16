@@ -45,7 +45,7 @@
 //! consecutive frames is undetectable here. At classic-CAN sizes that is a
 //! 448-byte hole in a single message; the codec's own decode is the backstop.
 
-use consortium_log::warn;
+use consortium_core::log::warn;
 
 /// Bytes of frame payload spent on the header.
 pub const HEADER_LEN: usize = 1;

@@ -299,11 +299,11 @@ pub async fn load_manifest_for_linux(
     manifest_path: &Path,
     linux: Option<&Path>,
 ) -> Result<Frozen, PipelineError> {
-    consortium_log::trace!("loading manifest {}", manifest_path.display());
+    consortium_core::log::trace!("loading manifest {}", manifest_path.display());
     let toml = tokio::fs::read_to_string(manifest_path)
         .await
         .map_err(|source| {
-            consortium_log::trace!("manifest read failed: {}", manifest_path.display());
+            consortium_core::log::trace!("manifest read failed: {}", manifest_path.display());
             PipelineError::ManifestRead {
                 path: manifest_path.display().to_string(),
                 source,
@@ -521,7 +521,7 @@ async fn run_inner(
     config: PipelineConfig,
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<PathBuf, PipelineError> {
-    consortium_log::trace!("pipeline run: manifest {}", config.manifest_path.display());
+    consortium_core::log::trace!("pipeline run: manifest {}", config.manifest_path.display());
     let frozen = load_manifest_for_linux(&config.manifest_path, Some(&config.linux)).await?;
     let plan = plan(&frozen, &config).await?;
     execute(&frozen, plan, config, reporter).await
@@ -534,7 +534,7 @@ pub async fn execute(
     config: PipelineConfig,
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<PathBuf, PipelineError> {
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "pipeline plan: {} firmware, ta={}, hmi={}, {} bitbake",
         plan.firmware.len(),
         plan.ta.is_some(),
@@ -911,20 +911,20 @@ async fn write_generated_module(
     tokio::fs::create_dir_all(&src_dir)
         .await
         .map_err(|source| {
-            consortium_log::trace!("failed to create src dir {}", src_dir.display());
+            consortium_core::log::trace!("failed to create src dir {}", src_dir.display());
             PipelineError::GeneratedWrite {
                 path: src_dir.display().to_string(),
                 source,
             }
         })?;
     let path = src_dir.join(GENERATED_MODULE);
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "writing {} bytes of generated code to {}",
         source.len(),
         path.display()
     );
     tokio::fs::write(&path, source).await.map_err(|source| {
-        consortium_log::trace!("failed to write generated module {}", path.display());
+        consortium_core::log::trace!("failed to write generated module {}", path.display());
         PipelineError::GeneratedWrite {
             path: path.display().to_string(),
             source,

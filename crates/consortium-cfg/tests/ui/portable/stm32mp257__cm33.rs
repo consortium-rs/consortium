@@ -24,7 +24,7 @@ mod shared {
     SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::ipcc::IpccDoorbell <
     ::consortium_ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
     crate ::shared::MotionControl, crate ::shared::SensorData,
-    ::consortium_codec::PostcardCodec, 128usize,
+    ::consortium_core::codec::PostcardCodec, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(

@@ -511,7 +511,7 @@ pub(crate) unsafe fn accept_descriptor(
     // SAFETY: caller guarantees the descriptor header is present at `base`.
     let header = unsafe { DescriptorHeader::from_raw_ptr(base) };
     header.check(MAGIC, VERSION).map_err(|e| {
-        consortium_log::trace!("accept_descriptor: header magic/version check failed");
+        consortium_core::log::trace!("accept_descriptor: header magic/version check failed");
         DescriptorError::Header(e)
     })?;
 
@@ -521,7 +521,7 @@ pub(crate) unsafe fn accept_descriptor(
     // SAFETY: caller guarantees the fixed descriptor fields are valid and coherent.
     let num_ch = unsafe { rv_u8(base, NUM_CHANNELS_OFFSET) };
     if num_ch as usize != num_channels || num_ch as usize > CHANNEL_NUM_MAX {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "accept_descriptor: channel count mismatch (expected {}, got {})",
             num_channels,
             num_ch
@@ -572,7 +572,7 @@ pub(crate) unsafe fn accept_descriptor(
         // other never listens on. Rejecting here turns that into a bring-up error instead of
         // a hang on the first acknowledged send.
         if channel.ack_capable() != ack {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "accept_descriptor: channel {} ack capability mismatch (expected {}, got {})",
                 i,
                 ack,
@@ -638,7 +638,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
         doorbell_tx: Chan,
         doorbell_rx: Chan,
     ) -> Result<(), Error<D>> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_init: {} channels, transfer_size {}, ack {}",
             layout.num_channels,
             layout.mtu,
@@ -647,10 +647,10 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
         // SAFETY: caller guarantees `base` covers the descriptor and channel table.
         unsafe { publish_descriptor(base, layout) };
 
-        consortium_log::trace!("descriptor_init: ready, ringing and awaiting secondary ack");
+        consortium_core::log::trace!("descriptor_init: ready, ringing and awaiting secondary ack");
         doorbell.ring(doorbell_tx).map_err(Error::Doorbell)?;
         doorbell.wait(doorbell_rx).await.map_err(Error::Doorbell)?;
-        consortium_log::trace!("descriptor_init: handshake complete");
+        consortium_core::log::trace!("descriptor_init: handshake complete");
         Ok(())
     }
 }
@@ -674,7 +674,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         doorbell_rx: Chan,
         doorbell_tx: Chan,
     ) -> Result<Descriptor, super::Error<D>> {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_ack: expecting {} channels, transfer_size {}, ack {}",
             layout.num_channels,
             layout.mtu,
@@ -687,7 +687,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         // matches, read and validate the descriptor directly.
         // SAFETY: caller guarantees the descriptor header is present at `base`.
         if !unsafe { descriptor_published(base) } {
-            consortium_log::trace!(
+            consortium_core::log::trace!(
                 "descriptor_ack: descriptor not published, awaiting primary doorbell"
             );
             doorbell
@@ -699,7 +699,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
         // SAFETY: caller guarantees `base` covers the descriptor and channel table.
         let descriptor = unsafe { accept_descriptor(base, layout) }?;
 
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "descriptor_ack: {} channels validated, acking primary",
             descriptor.num_channels
         );
@@ -717,7 +717,7 @@ fn validate_channel_layout(
 ) -> Result<(), DescriptorError> {
     let table_end = CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE;
     if channel.offset as usize <= table_end {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot offset {} overlaps descriptor header/table",
             index,
             channel.offset
@@ -729,7 +729,7 @@ fn validate_channel_layout(
     }
 
     if channel.size < SLOT_HEADER as u32 {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot size {} smaller than slot header",
             index,
             channel.size
@@ -741,7 +741,7 @@ fn validate_channel_layout(
     }
 
     if channel.offset as usize != slot_offset(index, transfer_size) {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot offset {} does not match aligned layout",
             index,
             channel.offset
@@ -753,7 +753,7 @@ fn validate_channel_layout(
     }
 
     if channel.size as usize != SLOT_HEADER + transfer_size {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "channel {}: slot size {} does not match transfer size {}",
             index,
             channel.size,
@@ -766,7 +766,7 @@ fn validate_channel_layout(
     }
 
     if matches!(channel.direction, ChannelDirection::Unrecognized) {
-        consortium_log::trace!("channel {}: unrecognized direction", index);
+        consortium_core::log::trace!("channel {}: unrecognized direction", index);
         return Err(DescriptorError::InvalidChannel {
             index,
             reason: "direction is unrecognized",

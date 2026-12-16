@@ -58,16 +58,16 @@ pub struct Channel {
 /// The codec type path for `codec`, used by both endpoint construction and the
 /// transceiver type signature.
 ///
-/// `scratch` is the channel MTU; only [`RkyvCodec`](consortium_codec::RkyvCodec)
+/// `scratch` is the channel MTU; only [`RkyvCodec`](consortium_core::codec::RkyvCodec)
 /// is generic over it, sizing the on-stack serialization scratch in the
 /// `no_std` (no-`alloc`) encode path. The other codecs ignore it.
 fn codec_path(codec: Codec, scratch: u32) -> TokenStream {
     match codec {
-        Codec::Postcard => quote::quote! { ::consortium_codec::PostcardCodec },
-        Codec::Prost => quote::quote! { ::consortium_codec::ProstCodec },
+        Codec::Postcard => quote::quote! { ::consortium_core::codec::PostcardCodec },
+        Codec::Prost => quote::quote! { ::consortium_core::codec::ProstCodec },
         Codec::Rkyv => {
             let scratch = Literal::usize_suffixed(scratch as usize);
-            quote::quote! { ::consortium_codec::RkyvCodec<#scratch> }
+            quote::quote! { ::consortium_core::codec::RkyvCodec<#scratch> }
         }
     }
 }

@@ -3,11 +3,11 @@
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Codec {
-    /// Use `consortium-codec-postcard` for encoding/decoding messages.
+    /// Use `consortium_core::codec::PostcardCodec` for encoding/decoding messages.
     #[default]
     Postcard,
-    /// Use `consortium-codec-prost` for encoding/decoding messages.
+    /// Use `consortium_core::codec::ProstCodec` for encoding/decoding messages.
     Prost,
-    /// Use `consortium-codec-rkyv` for zero-copy encoding/decoding of messages.
+    /// Use `consortium_core::codec::RkyvCodec` for zero-copy encoding/decoding of messages.
     Rkyv,
 }

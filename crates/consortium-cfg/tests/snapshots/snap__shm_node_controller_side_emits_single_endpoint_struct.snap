@@ -6,7 +6,7 @@ expression: items(tokens)
 ::consortium_ipc_transport_memory::impl_channel!(
     PING, ::consortium_ipc::Secondary, ::consortium_core::bell::ipcc::IpccDoorbell <
     ::consortium_ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
-    ::shared::Pong, ::shared::Ping, ::consortium_codec::PostcardCodec, 256usize,
+    ::shared::Pong, ::shared::Ping, ::consortium_core::codec::PostcardCodec, 256usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(

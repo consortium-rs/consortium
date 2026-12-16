@@ -164,7 +164,7 @@ impl GpTimerTimeDriver {
             T::RCC,
             "time driver needs its own timer clock claim"
         );
-        consortium_log::trace!("init_timer, clock hz={}", clock_hz);
+        consortium_core::log::trace!("init_timer, clock hz={}", clock_hz);
         let psc = compute_psc(clock_hz, TICK_HZ);
         critical_section::with(|_| {
             assert!(
@@ -263,13 +263,13 @@ impl GpTimerTimeDriver {
 
     /// Handle the selected timer interrupt.
     pub fn on_interrupt(&self) {
-        consortium_log::trace!("on_timer_interrupt");
+        consortium_core::log::trace!("on_timer_interrupt");
         let Some(r) = self.tim() else {
             return;
         };
 
         critical_section::with(|cs| {
-            consortium_log::trace!("on_timer_interrupt: critical section");
+            consortium_core::log::trace!("on_timer_interrupt: critical section");
             let sr = r.SR().read();
             let dier = r.DIER().read();
 

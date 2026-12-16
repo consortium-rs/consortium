@@ -121,7 +121,7 @@ pub async fn park_until<C: ?Sized, D: Doorbell, T, E>(
             Readiness::Park => {}
         }
 
-        consortium_log::trace!("park: nothing ready, arming doorbell wait on {:?}", ch);
+        crate::log::trace!("park: nothing ready, arming doorbell wait on {:?}", ch);
         let mut wait = core::pin::pin!(doorbell(&*cx).wait(ch));
         let armed = core::future::poll_fn(|w| Poll::Ready(wait.as_mut().poll(w))).await;
 
@@ -139,15 +139,15 @@ pub async fn park_until<C: ?Sized, D: Doorbell, T, E>(
             // The future is spent, so start over — after a yield, so a doorbell that
             // keeps firing without changing memory cannot starve the executor.
             Poll::Ready(fired) => {
-                consortium_log::trace!("park: doorbell had already fired on {:?}", ch);
+                crate::log::trace!("park: doorbell had already fired on {:?}", ch);
                 fired.map_err(&doorbell_error)?;
                 yield_now().await;
             }
             // Waker is registered; park until the peer rings.
             Poll::Pending => {
-                consortium_log::trace!("park: parking on {:?}", ch);
+                crate::log::trace!("park: parking on {:?}", ch);
                 wait.as_mut().await.map_err(&doorbell_error)?;
-                consortium_log::trace!("park: doorbell fired on {:?}", ch);
+                crate::log::trace!("park: doorbell fired on {:?}", ch);
             }
         }
     }

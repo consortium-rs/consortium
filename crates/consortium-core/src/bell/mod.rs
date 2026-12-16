@@ -79,7 +79,7 @@ use core::{
 };
 
 use crate::{Chan, ChanValidate, Doorbell, MaybeSend};
-use consortium_log::{debug, trace};
+use crate::log::{debug, trace};
 
 /// Error reported by a Type-A doorbell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

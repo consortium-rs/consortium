@@ -1,4 +1,4 @@
-use consortium_codec::TrustedArchive;
+use consortium_core::codec::TrustedArchive;
 use rkyv::{Archive, Serialize};
 
 #[derive(Archive, Serialize, TrustedArchive)]
@@ -37,7 +37,7 @@ struct AlignedC {
     y: u32,
 }
 
-fn assert_trusted<T: consortium_codec::TrustedArchive>() {}
+fn assert_trusted<T: consortium_core::codec::TrustedArchive>() {}
 
 fn main() {
     assert_trusted::<Sensor>();

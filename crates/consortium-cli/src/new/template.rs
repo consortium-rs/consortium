@@ -516,7 +516,6 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
-        src.dep("consortium-codec", "features = [\"postcard\"]"),
         src.dep("consortium-ipc", "features = [\"std\"]"),
         src.dep(
             "consortium-ipc-transport-memory",
@@ -528,7 +527,7 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         ),
         src.dep(
             "consortium-core",
-            &format!("features = [\"std\", \"{feature}\"]"),
+            &format!("features = [\"postcard\", \"std\", \"{feature}\"]"),
         ),
     ];
     if project.tee {
@@ -607,10 +606,6 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
-        src.dep(
-            "consortium-codec",
-            "default-features = false, features = [\"postcard\"]",
-        ),
         src.dep("consortium-ipc", "default-features = false"),
         src.dep(
             "consortium-ipc-transport-memory",
@@ -622,7 +617,7 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         ),
         src.dep(
             "consortium-core",
-            &format!("features = [\"defmt\", \"{feature}\"]"),
+            &format!("features = [\"defmt\", \"postcard\", \"{feature}\"]"),
         ),
         "# The chip is named here rather than left to arrive transitively, so no".to_string(),
         "# dependency's default chip can sneak in beside it.".to_string(),

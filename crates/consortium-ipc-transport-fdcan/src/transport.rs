@@ -140,7 +140,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
             self.io.transmit(&f).await.map_err(Error::Can)?;
             frames += 1;
         }
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "fdcan send: {} payload bytes in {} frames on {:?}",
             payload.len(),
             frames,
@@ -216,12 +216,12 @@ impl<R: CanRx> FdcanTransportRx<R> {
             match outcome {
                 Ok(Push::Consumed) => {}
                 Ok(Push::Message { len }) => {
-                    consortium_log::trace!("fdcan recv: {} byte message on {:?}", len, self.chan);
+                    consortium_core::log::trace!("fdcan recv: {} byte message on {:?}", len, self.chan);
                     out[..len].copy_from_slice(&self.buf[..len]);
                     return Ok(len);
                 }
                 Err(e) => {
-                    consortium_log::warn!("fdcan recv: dropped frame on {:?}: {:?}", self.chan, e);
+                    consortium_core::log::warn!("fdcan recv: dropped frame on {:?}: {:?}", self.chan, e);
                 }
             }
         }

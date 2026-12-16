@@ -47,7 +47,7 @@ pub fn write(buf: &mut [u8], payload: &[u8]) -> Result<usize, TeeParamError> {
     let len = u32::try_from(payload.len()).map_err(|_| TeeParamError::EncodeFailed)?;
     let total = HEADER_LEN + payload.len();
     if total > buf.len() {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "tee inout frame needs {} bytes but buffer is {}",
             total,
             buf.len()
@@ -73,12 +73,12 @@ pub fn to_vec(payload: &[u8]) -> Result<Vec<u8>, TeeParamError> {
 /// payload larger than the type admits, whatever the buffer size.
 pub fn read(buf: &[u8], max: usize) -> Result<&[u8], TeeParamError> {
     let Some((header, rest)) = buf.split_first_chunk::<HEADER_LEN>() else {
-        consortium_log::trace!("tee inout frame truncated: {} bytes", buf.len());
+        consortium_core::log::trace!("tee inout frame truncated: {} bytes", buf.len());
         return Err(TeeParamError::DecodeFailed);
     };
     let len = u32::from_le_bytes(*header) as usize;
     if len > max || len > rest.len() {
-        consortium_log::trace!(
+        consortium_core::log::trace!(
             "tee inout frame declares {} bytes, max {}, present {}",
             len,
             max,

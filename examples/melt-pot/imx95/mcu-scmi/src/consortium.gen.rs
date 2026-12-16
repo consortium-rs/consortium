@@ -3,7 +3,7 @@
     SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
     ::consortium_ipc::Secondary, 7usize >, ::consortium_core::regions::UncachedRegion,
     ::melt_pot_shared::SensorReading, ::melt_pot_shared::Command,
-    ::consortium_codec::PostcardCodec, 128usize,
+    ::consortium_core::codec::PostcardCodec, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(

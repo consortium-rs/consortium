@@ -24,13 +24,13 @@ mod shared {
     SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
     ::consortium_ipc::Secondary, 1usize >, ::consortium_core::regions::UncachedRegion,
     crate ::shared::MotionControl, crate ::shared::SensorData,
-    ::consortium_codec::PostcardCodec, 128usize,
+    ::consortium_core::codec::PostcardCodec, 128usize,
 );
 ::consortium_ipc_transport_memory::impl_channel!(
     LP, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
     ::consortium_ipc::Secondary, 2usize >, ::consortium_core::regions::UncachedRegion,
     crate ::shared::PowerControl, crate ::shared::LowPowerData,
-    ::consortium_codec::RkyvCodec < 128usize >, 128usize,
+    ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(

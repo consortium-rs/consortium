@@ -32,24 +32,24 @@ alloc   = ["consortium-ipc/alloc"]
 default = ["std"]
 # Route this crate's protocol tracing to `defmt` for firmware-side builds; the
 # `std` path routes the same call sites to `tracing` instead.
-defmt = ["consortium-ipc/defmt", "consortium-log/defmt", "dep:defmt"]
+defmt = ["consortium-core/log-defmt", "consortium-ipc/defmt", "dep:defmt"]
 # Unlike the UART transport, `std` does not select a second impl family here:
 # the `CanTx`/`CanRx` seam is defined by this crate, so its futures can be
 # declared `MaybeSend` once and satisfy both worlds. `std` only widens
 # `MaybeSend` to `Send` and routes logging to `tracing`.
-std = ["alloc", "consortium-ipc/std", "consortium-log/tracing"]
+std = ["alloc", "consortium-core/log-tracing", "consortium-ipc/std"]
 
 [dependencies]
-consortium-ipc = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
-consortium-log = { default-features = false, path = "../consortium-log", version = "0.7.0" }
-defmt          = { optional = true, version = "1.2.0" }
-embedded-can   = { version = "0.4.1" }
-thiserror      = { default-features = false, version = "2.0" }
+consortium-ipc  = { default-features = false, path = "../consortium-ipc", version = "0.7.0" }
+defmt           = { optional = true, version = "1.2.0" }
+embedded-can    = { version = "0.4.1" }
+thiserror       = { default-features = false, version = "2.0" }
+consortium-core = { path = "../consortium-core", version = "0.7.0" }
 
 [dev-dependencies]
-consortium-codec = { features = ["alloc", "postcard"], path = "../consortium-codec" }
-futures          = "0.3"
-serde            = { default-features = false, features = ["derive"], version = "1.0.230" }
+futures         = "0.3"
+serde           = { default-features = false, features = ["derive"], version = "1.0.230" }
+consortium-core = { features = ["alloc", "postcard"], path = "../consortium-core" }
 
 [lints]
 workspace = true

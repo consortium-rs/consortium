@@ -1,4 +1,4 @@
-use consortium_codec::TrustedArchive;
+use consortium_core::codec::TrustedArchive;
 use rkyv::{Archive, Serialize};
 
 /// A type that derives rkyv Archive but does NOT implement TrustedArchive.

@@ -13,12 +13,10 @@
 // limitations under the License.
 //
 // SPDX-License-Identifier: Apache-2.0
-#![cfg_attr(not(feature = "std"), no_std)]
-
 //! Serialization families for Consortium IPC and TEE parameter conversion.
 //!
 //! A Consortium link carries typed messages, but the wire carries bytes. This
-//! crate is the seam: [`Codec`] names a serialization *family*, [`CodecFor<T>`]
+//! module is the seam: [`Codec`] names a serialization *family*, [`CodecFor<T>`]
 //! says that family can handle a particular message type, and everything above —
 //! `consortium_ipc::Channel`, `consortium_tee::TeeParam` — is generic over it.
 //!
@@ -51,8 +49,9 @@
 //!
 //! # Features
 //!
-//! `no_std` by default, and **there is no default codec** — a consumer names the
-//! family it wants, so firmware does not pay for one it never calls.
+//! The trait pair is always present; **there is no default codec** — a consumer
+//! enables the family it wants on `consortium-core`, so firmware does not pay for
+//! one it never calls.
 //!
 //! | Feature    | Exposes                                          |
 //! | ---------- | ------------------------------------------------ |
@@ -60,13 +59,13 @@
 //! | `prost`    | `ProstCodec` (protobuf, owned decode)            |
 //! | `rkyv`     | `RkyvCodec`, `TrustedArchive` (zero-copy)      |
 //! | `alloc`    | heap-backed paths, including validated rkyv        |
-//! | `std`      | `alloc` plus `tracing`-routed diagnostics          |
-//! | `defmt`    | routes the same diagnostics to `defmt`             |
+//! | `std`      | `alloc` plus std-backed rkyv validation            |
+//! | `defmt`    | `defmt`-encodable postcard errors                  |
 //!
 //! # Example
 //!
 //! ```rust,ignore
-//! use consortium_codec::{CodecFor, PostcardCodec};
+//! use consortium_core::codec::{CodecFor, PostcardCodec};
 //! use serde::{Deserialize, Serialize};
 //!
 //! #[derive(Serialize, Deserialize)]
@@ -96,13 +95,13 @@ pub(crate) mod prost;
 pub(crate) mod rkyv;
 
 #[cfg(feature = "postcard")]
-pub use postcard::PostcardCodec;
+pub use self::postcard::PostcardCodec;
 
 #[cfg(feature = "prost")]
-pub use prost::ProstCodec;
+pub use self::prost::ProstCodec;
 
 #[cfg(feature = "rkyv")]
-pub use rkyv::RkyvCodec;
+pub use self::rkyv::RkyvCodec;
 
 /// A serialization family.
 ///
@@ -156,4 +155,4 @@ pub trait CodecFor<T>: Codec {
 pub use consortium_macros::TrustedArchive;
 
 #[cfg(feature = "rkyv")]
-pub use crate::rkyv::TrustedArchive;
+pub use self::rkyv::TrustedArchive;

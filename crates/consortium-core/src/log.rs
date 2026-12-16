@@ -19,13 +19,11 @@
 //!
 //! Consortium spans `no_std` firmware (which logs with `defmt`) and `std`
 //! host-side tooling such as the config codegen (which logs with `tracing`).
-//! This crate lets a single call site — `consortium_log::trace!(...)` — compile
-//! against whichever backend the consuming crate turns on:
+//! This module lets a single call site — `consortium_core::log::trace!(...)` —
+//! compile against whichever backend the build turns on:
 //!
-//! - `defmt` routes each macro to the matching `defmt` macro.
-//! - `tracing` routes each macro to the matching `tracing` macro. `tracing`
-//!   also enables [`alloc`](#features) because the `tracing` dependency needs
-//!   it.
+//! - `log-defmt` routes each macro to the matching `defmt` macro.
+//! - `log-tracing` routes each macro to the matching `tracing` macro.
 //! - With both enabled, every event is emitted to both backends.
 //! - With neither enabled, the macros expand to nothing.
 //!
@@ -45,19 +43,20 @@
 //!
 //! # Features
 //!
-//! - `defmt` — forward to the `defmt` logging macros. No direct `defmt`
-//!   dependency is needed at the call site: this crate re-exports `defmt` (the
+//! The backends are `consortium-core` features; the macros are exported at the
+//! crate root and re-exported here.
+//!
+//! - `log-defmt` — forward to the `defmt` logging macros. No direct `defmt`
+//!   dependency is needed at the call site: this module re-exports `defmt` (the
 //!   re-export exists only when the feature is on, so it is not linked here)
 //!   and the dispatch macro binds it into scope for the expansion.
-//! - `tracing` — forward to the `tracing` logging macros (implies `alloc`).
+//! - `log-tracing` — forward to the `tracing` logging macros.
 //!   `tracing`'s macros are `$crate`-hygienic, so no direct dependency is
-//!   needed beyond this crate.
-//! - `alloc` — marker capability required by `tracing`; enabling it alone pulls
-//!   no backend.
+//!   needed beyond `consortium-core`.
 //!
-//! Neither backend leaks its *name* into the call site, so enabling one on this
-//! crate alone resolves. That matters under Cargo feature unification: one
-//! workspace member turning on `consortium-log/defmt` switches the facade for
+//! Neither backend leaks its *name* into the call site, so enabling one on
+//! `consortium-core` alone resolves. That matters under Cargo feature unification: one
+//! workspace member turning on `consortium-core/log-defmt` switches the facade for
 //! *every* member sharing the build, including ones whose own `defmt` feature
 //! is off and which therefore have no `defmt` in their extern prelude.
 //!
@@ -66,10 +65,8 @@
 //! impls on its *own* `defmt` feature will not have emitted them — foreign
 //! types such as `anyhow::Error` cannot have them at all. Gate those impls with
 //! [`when_defmt!`](when_defmt) so they track the backend, and, for the types
-//! that can never implement it, keep `consortium-log/defmt` out of any `default`
+//! that can never implement it, keep `consortium-core/log-defmt` out of any `default`
 //! feature so a host build never switches the backend on by accident.
-
-#![no_std]
 
 #[doc(hidden)]
 pub use consortium_macros::expand_captures as __expand_captures;
@@ -91,7 +88,7 @@ pub use consortium_macros::expand_captures as __expand_captures;
 /// proc-macros emit *bare* `defmt::export::…` paths (not `::defmt::…`, and not
 /// `$crate`-relative — a proc-macro cannot synthesize `$crate`), and those
 /// tokens carry call-site hygiene, so they resolve in the module that wrote the
-/// log call. A crate with `consortium-log/defmt` enabled but no `defmt` of its
+/// log call. A crate with `consortium-core/log-defmt` enabled but no `defmt` of its
 /// own has no such name, which is the feature-unification failure this
 /// re-export exists to prevent. [`__defmt`] binds it as `defmt` in the block it
 /// expands into; that `use` shares call-site hygiene with the emitted paths, so
@@ -102,15 +99,15 @@ pub use consortium_macros::expand_captures as __expand_captures;
 /// `defmt::Format` impls still needs a direct `defmt` dependency for the trait
 /// path, gated on its own `defmt` feature, so the impls track the same feature
 /// that selects the backend.
-#[cfg(feature = "defmt")]
+#[cfg(feature = "log-defmt")]
 pub use defmt;
-#[cfg(feature = "defmt")]
+#[cfg(feature = "log-defmt")]
 #[doc(hidden)]
 pub use defmt::{
     debug as __defmt_debug, error as __defmt_error, info as __defmt_info, trace as __defmt_trace,
     warn as __defmt_warn,
 };
-#[cfg(feature = "tracing")]
+#[cfg(feature = "log-tracing")]
 #[doc(hidden)]
 pub use tracing::{
     debug as __tracing_debug, error as __tracing_error, info as __tracing_info,
@@ -118,8 +115,8 @@ pub use tracing::{
 };
 
 // Backend dispatch. `#[cfg]` *inside* an exported macro's body is resolved
-// against the *calling* crate's features, not this crate's, so the selection
-// must happen where it can see this crate's features: on the definitions of the
+// against the *calling* crate's features, not `consortium-core`'s, so the
+// selection must happen where it can see core's features: on the definitions of the
 // `__defmt`/`__tracing` dispatch macros, gated once each. When a backend is off,
 // its dispatch is the no-op arm. The public level macros carry no `#[cfg]`.
 
@@ -131,27 +128,27 @@ pub use tracing::{
 /// resolve without a `defmt` dependency at the call site. The binding is scoped
 /// to the block, so it neither collides with nor shadows a `defmt` the calling
 /// crate already has in scope.
-#[cfg(feature = "defmt")]
+#[cfg(feature = "log-defmt")]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __defmt {
-    (trace, $($a:tt)*) => {{ use $crate::defmt; $crate::__defmt_trace!($($a)*) }};
-    (debug, $($a:tt)*) => {{ use $crate::defmt; $crate::__defmt_debug!($($a)*) }};
-    (info,  $($a:tt)*) => {{ use $crate::defmt; $crate::__defmt_info!($($a)*) }};
-    (warn,  $($a:tt)*) => {{ use $crate::defmt; $crate::__defmt_warn!($($a)*) }};
-    (error, $($a:tt)*) => {{ use $crate::defmt; $crate::__defmt_error!($($a)*) }};
+    (trace, $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_trace!($($a)*) }};
+    (debug, $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_debug!($($a)*) }};
+    (info,  $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_info!($($a)*) }};
+    (warn,  $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_warn!($($a)*) }};
+    (error, $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_error!($($a)*) }};
 }
-#[cfg(not(feature = "defmt"))]
+#[cfg(not(feature = "log-defmt"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __defmt {
     ($level:ident, $($a:tt)*) => {{}};
 }
 
-/// Emits the items it wraps only when this crate's `defmt` backend is enabled.
+/// Emits the items it wraps only when the `log-defmt` backend is enabled.
 ///
 /// The item-position counterpart to the level macros, and gated the same way:
-/// on the *macro definition*, so the items track `consortium-log`'s `defmt`
+/// on the *macro definition*, so the items track the `log-defmt`
 /// feature rather than the calling crate's.
 ///
 /// That distinction is the point. A `defmt::Format` impl gated on the calling
@@ -165,43 +162,43 @@ macro_rules! __defmt {
 /// direct dependency:
 ///
 /// ```ignore
-/// consortium_log::when_defmt! {
-///     impl consortium_log::defmt::Format for Chan {
-///         fn format(&self, f: consortium_log::defmt::Formatter<'_>) {
+/// consortium_core::log::when_defmt! {
+///     impl consortium_core::log::defmt::Format for Chan {
+///         fn format(&self, f: consortium_core::log::defmt::Formatter<'_>) {
 ///             // `defmt::write!` expands to bare `defmt::…` paths, so bind the
 ///             // re-export in the body they expand into.
-///             use consortium_log::defmt;
+///             use consortium_core::log::defmt;
 ///             defmt::write!(f, "Chan({=u8})", self.0)
 ///         }
 ///     }
 /// }
 /// ```
-#[cfg(feature = "defmt")]
+#[cfg(feature = "log-defmt")]
 #[macro_export]
 macro_rules! when_defmt {
     ($($item:tt)*) => { $($item)* };
 }
 
-/// Drops the items it wraps, because this crate's `defmt` backend is disabled.
-#[cfg(not(feature = "defmt"))]
+/// Drops the items it wraps, because the `log-defmt` backend is disabled.
+#[cfg(not(feature = "log-defmt"))]
 #[macro_export]
 macro_rules! when_defmt {
     ($($item:tt)*) => {};
 }
 
 /// Routes a level to the aliased `tracing` macro, or nothing when it is off.
-#[cfg(feature = "tracing")]
+#[cfg(feature = "log-tracing")]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __tracing {
-    (trace, $($a:tt)*) => { $crate::__tracing_trace!($($a)*) };
-    (debug, $($a:tt)*) => { $crate::__tracing_debug!($($a)*) };
-    (info,  $($a:tt)*) => { $crate::__tracing_info!($($a)*) };
-    (warn,  $($a:tt)*) => { $crate::__tracing_warn!($($a)*) };
-    (error, $($a:tt)*) => { $crate::__tracing_error!($($a)*) };
+    (trace, $($a:tt)*) => { $crate::log::__tracing_trace!($($a)*) };
+    (debug, $($a:tt)*) => { $crate::log::__tracing_debug!($($a)*) };
+    (info,  $($a:tt)*) => { $crate::log::__tracing_info!($($a)*) };
+    (warn,  $($a:tt)*) => { $crate::log::__tracing_warn!($($a)*) };
+    (error, $($a:tt)*) => { $crate::log::__tracing_error!($($a)*) };
 }
 
-#[cfg(not(feature = "tracing"))]
+#[cfg(not(feature = "log-tracing"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __tracing {
@@ -211,7 +208,7 @@ macro_rules! __tracing {
 // When both backends are disabled, still expand the portable format arguments
 // so variables referenced only by a log call count as used. The false branch
 // ensures argument expressions are never evaluated at runtime.
-#[cfg(not(any(feature = "defmt", feature = "tracing")))]
+#[cfg(not(any(feature = "log-defmt", feature = "log-tracing")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __disabled {
@@ -222,7 +219,7 @@ macro_rules! __disabled {
         }
     }};
 }
-#[cfg(any(feature = "defmt", feature = "tracing"))]
+#[cfg(any(feature = "log-defmt", feature = "log-tracing"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __disabled {
@@ -234,7 +231,7 @@ macro_rules! __disabled {
 #[macro_export]
 macro_rules! trace {
     ($($arg:tt)*) => {{
-        $crate::__expand_captures!(($crate::__log) (trace) ($($arg)*));
+        $crate::log::__expand_captures!(($crate::__log) (trace) ($($arg)*));
     }};
 }
 
@@ -242,7 +239,7 @@ macro_rules! trace {
 #[macro_export]
 macro_rules! debug {
     ($($arg:tt)*) => {{
-        $crate::__expand_captures!(($crate::__log) (debug) ($($arg)*));
+        $crate::log::__expand_captures!(($crate::__log) (debug) ($($arg)*));
     }};
 }
 
@@ -250,7 +247,7 @@ macro_rules! debug {
 #[macro_export]
 macro_rules! info {
     ($($arg:tt)*) => {{
-        $crate::__expand_captures!(($crate::__log) (info) ($($arg)*));
+        $crate::log::__expand_captures!(($crate::__log) (info) ($($arg)*));
     }};
 }
 
@@ -258,7 +255,7 @@ macro_rules! info {
 #[macro_export]
 macro_rules! warn {
     ($($arg:tt)*) => {{
-        $crate::__expand_captures!(($crate::__log) (warn) ($($arg)*));
+        $crate::log::__expand_captures!(($crate::__log) (warn) ($($arg)*));
     }};
 }
 
@@ -266,7 +263,7 @@ macro_rules! warn {
 #[macro_export]
 macro_rules! error {
     ($($arg:tt)*) => {{
-        $crate::__expand_captures!(($crate::__log) (error) ($($arg)*));
+        $crate::log::__expand_captures!(($crate::__log) (error) ($($arg)*));
     }};
 }
 
@@ -292,7 +289,7 @@ fn implicit_capture_compiles_for_enabled_backends() {
 
 // Exercised with the `tracing` backend only: a `defmt`-enabled test binary would
 // need a linked `#[defmt::global_logger]`, which a plain unit test cannot supply.
-#[cfg(all(test, feature = "tracing", not(feature = "defmt")))]
+#[cfg(all(test, feature = "log-tracing", not(feature = "log-defmt")))]
 mod tests {
     // The macros forward the portable subset (format string + positional args)
     // to the enabled backend; here that is `tracing`. This exercises each level
@@ -311,3 +308,6 @@ mod tests {
         crate::error!("captured {name} then positional {}", channel);
     }
 }
+
+#[doc(inline)]
+pub use crate::{debug, error, info, trace, warn, when_defmt};

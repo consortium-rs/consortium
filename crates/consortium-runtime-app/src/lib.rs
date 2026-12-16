@@ -131,7 +131,7 @@ pub mod uio;
 /// here to `tracing`, so endpoint crates need no direct logging dependency.
 #[cfg(target_os = "linux")]
 pub mod log {
-    pub use consortium_log::{debug, error, info, trace, warn};
+    pub use consortium_core::log::{debug, error, info, trace, warn};
 }
 
 #[cfg(all(target_os = "linux", feature = "dbg", feature = "ipc-shm"))]

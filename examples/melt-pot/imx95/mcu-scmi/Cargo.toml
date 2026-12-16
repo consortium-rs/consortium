@@ -33,11 +33,9 @@ path = "src/main.rs"
 melt-pot-shared = { path = "../../shared", version = "0.7.0" }
 
 # Named directly by the generated `consortium.gen.rs`.
-consortium-codec = { default-features = false, features = [
-  "postcard",
-], path = "../../../../crates/consortium-codec", version = "0.7.0" }
 consortium-core = { features = [
   "defmt",
+  "postcard",
 ], path = "../../../../crates/consortium-core", version = "0.7.0" }
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",

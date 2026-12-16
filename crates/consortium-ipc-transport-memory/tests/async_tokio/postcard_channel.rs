@@ -2,7 +2,7 @@ use crate::codec_support::{
     MTU, Message, REGION_LEN, block_on_current_thread, init_two_channel_descriptor, scratch,
 };
 use crate::common::doorbell::HostDoorbell;
-use consortium_codec::{CodecFor, PostcardCodec};
+use consortium_core::codec::{CodecFor, PostcardCodec};
 use consortium_core::UncachedRegion;
 use consortium_ipc::{Chan, Channel, Primary, Rx, Tx};
 use consortium_ipc_transport_memory::{

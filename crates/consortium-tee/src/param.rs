@@ -53,7 +53,7 @@ pub enum TeeParamError {
 ///   Integers, booleans, and pairs use this variant. A `u16` becomes `Primitive { a: v as u32, b: 0 }`;
 ///   nothing is forced through `[u8; 2]`.
 /// - `Serialized(B)` maps to a TEE **Memref** slot — opaque bytes produced or consumed by a
-///   `consortium_codec::CodecFor` implementation.
+///   `consortium_core::codec::CodecFor` implementation.
 ///
 /// Two type aliases expose the canonical directions:
 /// - [`TeeParamRepr`] — owned (`B = Vec<u8>`), produced by [`TeeParam::into_tee_param`].
@@ -140,7 +140,7 @@ macro_rules! impl_tee_param_primitive {
                 match repr {
                     TeeParamSlot::Primitive { a, b } => Ok(($from)(a, b)),
                     TeeParamSlot::Serialized(_) => {
-                        consortium_log::trace!(
+                        consortium_core::log::trace!(
                             "tee param decode: expected primitive slot, got serialized"
                         );
                         Err(TeeParamError::DecodeFailed)
@@ -171,7 +171,7 @@ impl<C> TeeParam<C> for u64 {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok((b as u64) << 32 | a as u64),
             TeeParamSlot::Serialized(_) => {
-                consortium_log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -191,7 +191,7 @@ impl<C> TeeParam<C> for i64 {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok(((b as u64) << 32 | a as u64) as i64),
             TeeParamSlot::Serialized(_) => {
-                consortium_log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -210,7 +210,7 @@ impl<C> TeeParam<C> for (u32, u32) {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok((a, b)),
             TeeParamSlot::Serialized(_) => {
-                consortium_log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -226,7 +226,7 @@ impl<C> TeeParam<C> for Vec<u8> {
         match repr {
             TeeParamSlot::Serialized(b) => Ok(b.to_vec()),
             TeeParamSlot::Primitive { .. } => {
-                consortium_log::trace!("tee param decode: expected serialized slot, got primitive");
+                consortium_core::log::trace!("tee param decode: expected serialized slot, got primitive");
                 Err(TeeParamError::DecodeFailed)
             }
         }

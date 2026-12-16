@@ -113,7 +113,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         .collect();
     channels.sort_by_key(|channel| channel.declaration);
     for channel in channels {
-        consortium_log::trace!("lowering ipc channel '{}'", channel.name);
+        consortium_core::log::trace!("lowering ipc channel '{}'", channel.name);
         let [primary, secondary] = &channel.endpoints;
         let primary_party = primary.party;
         let secondary_party = secondary.party;
@@ -235,7 +235,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     // is offset by the non-secure alias. The final `uioN` ids are fixed by
     // the memory-order sort after the dbg device is appended.
     let mut uio = Vec::new();
-    consortium_log::trace!("lowering {} shared-memory regions to UIO", regions.len());
+    consortium_core::log::trace!("lowering {} shared-memory regions to UIO", regions.len());
     if let Some(mut device) = regions.as_slice().to_uio()? {
         for window in &mut device.mmap {
             window.0 += memory_alias(database, window.0, false);
@@ -244,9 +244,9 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     }
     let doorbell_alias = peripheral_alias(database, false);
     for name in &doorbell_order {
-        consortium_log::trace!("lowering doorbell '{}' to UIO", name);
+        consortium_core::log::trace!("lowering doorbell '{}' to UIO", name);
         let db_doorbell = target.doorbell(name).ok_or_else(|| {
-            consortium_log::trace!("unknown doorbell '{}' during UIO assembly", name);
+            consortium_core::log::trace!("unknown doorbell '{}' during UIO assembly", name);
             CfgError::Manifest(format!("unknown doorbell '{name}'"))
         })?;
         if let Some(mut device) = db_doorbell.to_uio()? {
@@ -363,7 +363,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         map.irq_by_number(number).map(|entry| entry.name.clone())
     });
     let peripherals = lower_peripherals(ir)?;
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "lowering complete: {} transceivers, {} uio devices, {} peripheral instances",
         transceivers.len(),
         uio.len(),
@@ -529,7 +529,7 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 peripheral_interrupts(map, entry),
             )
         } else {
-            consortium_log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
+            consortium_core::log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
             continue;
         };
 

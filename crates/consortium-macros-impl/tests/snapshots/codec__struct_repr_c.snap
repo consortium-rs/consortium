@@ -3,7 +3,7 @@ source: crates/consortium-macros-impl/tests/codec.rs
 expression: "snapshot(quote! { #[repr(C)] struct Point { x: u32, y: u32, } })"
 ---
 // Input:
-#[derive(consortium_codec::TrustedArchive)]
+#[derive(consortium_core::codec::TrustedArchive)]
 #[repr(C)]
 struct Point {
     x: u32,
@@ -11,8 +11,8 @@ struct Point {
 }
 
 // Expands to:
-unsafe impl ::consortium_codec::TrustedArchive for Point
+unsafe impl ::consortium_core::codec::TrustedArchive for Point
 where
-    u32: ::consortium_codec::TrustedArchive,
-    u32: ::consortium_codec::TrustedArchive,
+    u32: ::consortium_core::codec::TrustedArchive,
+    u32: ::consortium_core::codec::TrustedArchive,
 {}

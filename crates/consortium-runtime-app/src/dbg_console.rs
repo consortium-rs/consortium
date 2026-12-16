@@ -144,12 +144,12 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
     let ctx = match DefmtContext::from_elf_bytes(spec.elf_bytes) {
         Ok(ctx) => ctx,
         Err(err) => {
-            consortium_log::error!(target: TARGET, core = spec.label, "defmt table parse failed: {err}");
+            consortium_core::log::error!(target: TARGET, core = spec.label, "defmt table parse failed: {err}");
             return;
         }
     };
 
-    consortium_log::trace!(
+    consortium_core::log::trace!(
         "entering ring loop for {} (base = {:#x}, len = {:#x})",
         spec.label,
         base,
@@ -172,7 +172,7 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
             Ok(ring) => break ring,
             Err(HostError::SecureStage(breadcrumb)) => {
                 if stage == Some(breadcrumb) && reported != stage {
-                    consortium_log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
+                    consortium_core::log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
                     reported = stage;
                 }
                 stage = Some(breadcrumb);
@@ -191,7 +191,7 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
                 }
             }
             Err(HostError::SecureStage(breadcrumb)) if reported != Some(breadcrumb) => {
-                consortium_log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
+                consortium_core::log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
                 reported = Some(breadcrumb);
             }
             Err(_) => {}

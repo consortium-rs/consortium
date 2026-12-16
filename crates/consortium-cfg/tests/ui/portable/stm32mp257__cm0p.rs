@@ -23,8 +23,8 @@ mod shared {
 ::consortium_ipc_transport_memory::impl_channel!(
     LP, ::consortium_ipc::Secondary, ::consortium_core::bell::ipcc::IpccDoorbell <
     ::consortium_ipc::Secondary, 2usize >, ::consortium_core::regions::UncachedRegion,
-    crate ::shared::PowerMode, crate ::shared::PowerStatus, ::consortium_codec::RkyvCodec
-    < 128usize >, 128usize,
+    crate ::shared::PowerMode, crate ::shared::PowerStatus,
+    ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(

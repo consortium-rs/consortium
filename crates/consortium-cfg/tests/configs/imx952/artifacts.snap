@@ -149,13 +149,13 @@ fn _generated() {
         LP, ::consortium_ipc::Primary, ::consortium_core::bell::mu::MuDoorbell <
         ::consortium_ipc::Primary, 8usize >, ::consortium_runtime_app::uio::UioRegion,
         ::shared::LowPowerData, ::shared::PowerControl,
-        ::consortium_codec::PostcardCodec, 128usize, ack,
+        ::consortium_core::codec::PostcardCodec, 128usize, ack,
     );
     ::consortium_ipc_transport_memory::impl_channel!(
         SENSOR, ::consortium_ipc::Primary, ::consortium_core::bell::mu::MuDoorbell <
         ::consortium_ipc::Primary, 7usize >, ::consortium_runtime_app::uio::UioRegion,
-        ::shared::SensorData, ::shared::MotionControl, ::consortium_codec::PostcardCodec,
-        128usize,
+        ::shared::SensorData, ::shared::MotionControl,
+        ::consortium_core::codec::PostcardCodec, 128usize,
     );
     fn __consortium_install_channels(
         uio: &[::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>],
@@ -384,13 +384,13 @@ fn _generated() {
         LP, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
         ::consortium_ipc::Secondary, 8usize >,
         ::consortium_core::regions::UncachedRegion, ::shared::PowerControl,
-        ::shared::LowPowerData, ::consortium_codec::PostcardCodec, 128usize, ack,
+        ::shared::LowPowerData, ::consortium_core::codec::PostcardCodec, 128usize, ack,
     );
     ::consortium_ipc_transport_memory::impl_channel!(
         SENSOR, ::consortium_ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
         ::consortium_ipc::Secondary, 7usize >, ::consortium_core::regions::CachedRegion,
-        ::shared::MotionControl, ::shared::SensorData, ::consortium_codec::PostcardCodec,
-        128usize,
+        ::shared::MotionControl, ::shared::SensorData,
+        ::consortium_core::codec::PostcardCodec, 128usize,
     );
     #[cfg(target_arch = "arm")]
     fn __consortium_install_channels(

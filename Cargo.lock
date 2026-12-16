@@ -592,7 +592,7 @@ version = "0.7.0"
 dependencies = [
  "consortium-cfg",
  "consortium-cfg-common",
- "consortium-log",
+ "consortium-core",
  "object 0.41.1",
  "serde",
  "syn 3.0.10",
@@ -608,7 +608,6 @@ version = "0.7.0"
 dependencies = [
  "codespan-reporting",
  "consortium-cfg-common",
- "consortium-codec",
  "consortium-core",
  "consortium-data",
  "consortium-dts",
@@ -616,7 +615,6 @@ dependencies = [
  "consortium-hal-stm32mp2",
  "consortium-ipc",
  "consortium-ipc-transport-memory",
- "consortium-log",
  "consortium-pmi-cmse",
  "consortium-runtime-app",
  "insta",
@@ -642,31 +640,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-codec"
-version = "0.7.0"
-dependencies = [
- "consortium-log",
- "consortium-macros",
- "defmt",
- "postcard",
- "prost",
- "rkyv",
- "serde",
- "trybuild",
-]
-
-[[package]]
 name = "consortium-core"
 version = "0.7.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
- "consortium-log",
+ "consortium-macros",
  "cortex-m",
  "critical-section",
  "defmt",
  "embedded-hal 1.0.0",
+ "postcard",
+ "prost",
+ "rkyv",
+ "serde",
  "thiserror 2.0.21",
+ "tracing",
+ "trybuild",
 ]
 
 [[package]]
@@ -687,7 +677,6 @@ version = "0.7.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
- "consortium-log",
  "cortex-m",
  "defmt",
  "defmt-decoder",
@@ -752,7 +741,6 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
- "consortium-log",
  "consortium-pac-stm32mp2",
  "cortex-m-rt",
  "critical-section",
@@ -822,9 +810,7 @@ dependencies = [
 name = "consortium-ipc"
 version = "0.7.0"
 dependencies = [
- "consortium-codec",
  "consortium-core",
- "consortium-log",
  "consortium-macros",
  "defmt",
  "futures",
@@ -835,9 +821,8 @@ dependencies = [
 name = "consortium-ipc-transport-fdcan"
 version = "0.7.0"
 dependencies = [
- "consortium-codec",
+ "consortium-core",
  "consortium-ipc",
- "consortium-log",
  "defmt",
  "embedded-can",
  "futures",
@@ -859,10 +844,8 @@ name = "consortium-ipc-transport-memory"
 version = "0.7.0"
 dependencies = [
  "atomic-waker",
- "consortium-codec",
  "consortium-core",
  "consortium-ipc",
- "consortium-log",
  "crc32fast",
  "critical-section",
  "defmt",
@@ -887,11 +870,10 @@ name = "consortium-ipc-transport-uart"
 version = "0.7.0"
 dependencies = [
  "cobs 0.5.1",
- "consortium-codec",
+ "consortium-core",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
  "consortium-ipc",
- "consortium-log",
  "crc32fast",
  "defmt",
  "embedded-io-async",
@@ -900,15 +882,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-serial",
-]
-
-[[package]]
-name = "consortium-log"
-version = "0.7.0"
-dependencies = [
- "consortium-macros",
- "defmt",
- "tracing",
 ]
 
 [[package]]
@@ -977,7 +950,6 @@ dependencies = [
  "consortium-hmi",
  "consortium-ipc",
  "consortium-ipc-transport-memory",
- "consortium-log",
  "consortium-macros",
  "consortium-tee",
  "libc",
@@ -998,7 +970,6 @@ dependencies = [
  "consortium-ipc-transport-fdcan",
  "consortium-ipc-transport-memory",
  "consortium-ipc-transport-uart",
- "consortium-log",
  "consortium-macros",
  "consortium-runtime-sys",
  "cortex-m",
@@ -1018,8 +989,7 @@ dependencies = [
 name = "consortium-tee"
 version = "0.7.0"
 dependencies = [
- "consortium-codec",
- "consortium-log",
+ "consortium-core",
  "consortium-macros",
  "defmt",
  "optee-teec",

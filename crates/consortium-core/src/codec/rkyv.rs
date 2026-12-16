@@ -65,7 +65,7 @@
 //! - Archived types are alignment-sensitive; the transport must hand over a buffer
 //!   whose start is suitably aligned.
 
-use crate::{Codec, CodecFor};
+use crate::codec::{Codec, CodecFor};
 use core::fmt;
 
 /// Zero-copy codec over [rkyv](https://docs.rs/rkyv).
@@ -185,7 +185,7 @@ where
         let bytes = rkyv::to_bytes::<RkyvError>(msg)?;
         let len = bytes.len();
         if len > buf.len() {
-            consortium_log::trace!(
+            crate::log::trace!(
                 "rkyv encode needs {} bytes but buffer is {}",
                 len,
                 buf.len()
@@ -201,7 +201,7 @@ where
         T: 'buf,
     {
         rkyv::access::<T::Archived, RkyvError>(buf).inspect_err(|_| {
-            consortium_log::trace!("rkyv access/validation failed on {} bytes", buf.len());
+            crate::log::trace!("rkyv access/validation failed on {} bytes", buf.len());
         })
     }
 }
@@ -237,7 +237,7 @@ where
         )?;
         let len = bytes.len();
         if len > buf.len() {
-            consortium_log::trace!(
+            crate::log::trace!(
                 "rkyv encode needs {} bytes but buffer is {}",
                 len,
                 buf.len()

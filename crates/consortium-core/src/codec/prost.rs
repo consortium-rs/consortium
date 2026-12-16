@@ -43,7 +43,7 @@
 //! `String` and `Vec` fields need `alloc`. Check the generated code before
 //! selecting this codec for a bare-metal core.
 
-use crate::{Codec, CodecFor};
+use crate::codec::{Codec, CodecFor};
 
 /// Protobuf codec over `prost`.
 ///
@@ -81,7 +81,7 @@ where
     fn encode(msg: &T, buf: &mut [u8]) -> Result<usize, ProstError> {
         let len = msg.encoded_len();
         if len > buf.len() {
-            consortium_log::trace!(
+            crate::log::trace!(
                 "prost encode needs {} bytes but buffer is {}",
                 len,
                 buf.len()
@@ -90,7 +90,7 @@ where
         }
         let mut slice = &mut buf[..len];
         msg.encode(&mut slice).map_err(|e| {
-            consortium_log::trace!("prost encode failed for {}-byte message", len);
+            crate::log::trace!("prost encode failed for {}-byte message", len);
             ProstError::Encode(e)
         })?;
         Ok(len)
@@ -101,7 +101,7 @@ where
         T: 'buf,
     {
         T::decode(buf).map_err(|e| {
-            consortium_log::trace!("prost decode failed on {} bytes", buf.len());
+            crate::log::trace!("prost decode failed on {} bytes", buf.len());
             ProstError::Decode(e)
         })
     }

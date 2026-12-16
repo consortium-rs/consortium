@@ -199,7 +199,7 @@ async fn validate_firmware_elf(
     }
     if section.address() != layout.vector.window.origin {
         if !strict {
-            consortium_log::warn!(
+            consortium_core::log::warn!(
                 "{} section '{}' starts at {:#x}, not vector origin {:#x}; continuing (--skip-remoteproc-check)",
                 path.display(),
                 vector_section,
