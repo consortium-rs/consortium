@@ -537,11 +537,11 @@ def sm_roots(soc: str) -> dict[str, dict]:
     source = (DATA_DIR / "clock" / soc / "fsl_clock.c").read_text()
     indices = {
         name: int(index)
-        for name, index in re.findall(
-            r"#define\s+CLOCK_ROOT_(\w+)\s+(\d+)U\b", header
-        )
+        for name, index in re.findall(r"#define\s+CLOCK_ROOT_(\w+)\s+(\d+)U\b", header)
     }
-    table = re.search(r"g_clockRootMux\[[^]]+\]\[[^]]+\]\s*=\s*\{(.*?)\};", source, re.DOTALL)
+    table = re.search(
+        r"g_clockRootMux\[[^]]+\]\[[^]]+\]\s*=\s*\{(.*?)\};", source, re.DOTALL
+    )
     if not table:
         raise ValueError(f"{soc}: no g_clockRootMux table in fsl_clock.c")
     sources: dict[str, dict[int, str]] = {}
@@ -583,8 +583,7 @@ def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
             name: root
             for name, root in sm_roots(soc).items()
             if any(
-                p.get("clock", {}).get("kind") == "scmi"
-                and p["clock"]["root"] == name
+                p.get("clock", {}).get("kind") == "scmi" and p["clock"]["root"] == name
                 for p in chip["peripherals"]
             )
         }

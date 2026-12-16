@@ -634,9 +634,7 @@ div = 4
 
 #[test]
 fn stm32_timer_group_is_not_a_divider() {
-    let source = format!(
-        "{STM}\n[endpoints]\ncm33 = \"./mcu\"\n\n[clock.timg1]\ndiv = 2\n"
-    );
+    let source = format!("{STM}\n[endpoints]\ncm33 = \"./mcu\"\n\n[clock.timg1]\ndiv = 2\n");
     let error = compile_with_diagnostics(&source, Path::new("Consortium.toml"))
         .err()
         .expect("a timer group takes no divider");
