@@ -16,7 +16,7 @@
 
 //! The pull-based [`InputSource`] contract shared by every event source.
 
-use crate::InputEvent;
+use crate::input::InputEvent;
 
 /// A non-blocking, drain-style source of [`InputEvent`]s.
 ///

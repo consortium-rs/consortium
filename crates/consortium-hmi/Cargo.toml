@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description            = "Backend-neutral command bridge for Consortium HMI runtimes"
+description            = "Backend-neutral command bridge and input events for Consortium HMI runtimes"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-hmi"
@@ -27,9 +27,18 @@ readme                 = "README.md"
 repository.workspace   = true
 rust-version.workspace = true
 
+[features]
+default = ["std"]
+# The command bridge (`bridge`). Off for firmware, which uses only `input`.
+std = ["dep:serde_json", "serde/std"]
+
 [dependencies]
-serde      = { features = ["derive"], version = "1" }
-serde_json = "1"
+consortium-core = { path = "../consortium-core", version = "0.7.0" }
+serde           = { default-features = false, features = ["derive"], version = "1" }
+serde_json      = { optional = true, version = "1" }
+
+[dev-dependencies]
+postcard = "1"
 
 [lints]
 workspace = true

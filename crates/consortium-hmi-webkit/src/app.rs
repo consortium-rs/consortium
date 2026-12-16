@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use cogcore::{HostRoutesHandler, Shell, View};
+use crate::cog::{HostRoutesHandler, Shell, View};
 
 use crate::{Bridge, bridge::attach};
 
@@ -55,8 +55,8 @@ impl KioskApp {
         name: &str,
         platform: Option<&str>,
         module_path: Option<&str>,
-    ) -> cogcore::Result<Self> {
-        cogcore::init(platform, module_path)?;
+    ) -> crate::cog::Result<Self> {
+        crate::cog::init(platform, module_path)?;
         let shell = Shell::new(name, false)?;
         let view = View::new()?;
         Ok(Self { shell, view })
@@ -74,7 +74,7 @@ impl KioskApp {
     /// Panics when called outside a Tokio runtime. Use
     /// [`attach_bridge_with_runtime`](Self::attach_bridge_with_runtime) when
     /// the GLib setup code does not execute inside one.
-    pub fn attach_bridge(&self, bridge: Bridge) -> cogcore::Result<()> {
+    pub fn attach_bridge(&self, bridge: Bridge) -> crate::cog::Result<()> {
         self.attach_bridge_with_runtime(bridge, tokio::runtime::Handle::current())
     }
 
@@ -83,12 +83,12 @@ impl KioskApp {
         &self,
         bridge: Bridge,
         runtime: tokio::runtime::Handle,
-    ) -> cogcore::Result<()> {
+    ) -> crate::cog::Result<()> {
         attach(bridge, runtime, &self.view)
     }
 
     /// Loads the debug URL or the packaged `csti://app/index.html` frontend.
-    pub fn load(&self) -> cogcore::Result<()> {
+    pub fn load(&self) -> crate::cog::Result<()> {
         #[cfg(debug_assertions)]
         if let Some(url) = DEBUG_URL {
             return self.view.load_uri(url);

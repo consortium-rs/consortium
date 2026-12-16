@@ -2,7 +2,7 @@ use std::ffi::NulError;
 
 use thiserror::Error;
 
-use crate::raw;
+use crate::cog::raw;
 
 /// Result type used by the safe Cog wrapper.
 pub type Result<T> = std::result::Result<T, Error>;

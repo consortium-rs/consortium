@@ -14,15 +14,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-#![cfg_attr(not(test), no_std)]
-
 //! Backend-neutral input event model for Consortium HMI runtimes.
+//!
+//! This module is `no_std` and allocation-free: it is the part of
+//! `consortium-hmi` a firmware core builds with `default-features = false`.
 //!
 //! HMI backends (`consortium-hmi-pocket`, and later a WebKit adapter) and the
 //! event *sources* that drive them speak different concrete APIs — winit on a
 //! desktop, `libinput`/`evdev` on a Linux kiosk, `embedded-hal` drivers on a
 //! bare-metal core, or a Consortium IPC channel carrying events from a
-//! real-time core. This crate is the neutral middle: a single [`InputEvent`]
+//! real-time core. This module is the neutral middle: a single [`InputEvent`]
 //! type expressed in **logical UI coordinates**, plus a pull-based
 //! [`InputSource`] contract that every source implements.
 //!

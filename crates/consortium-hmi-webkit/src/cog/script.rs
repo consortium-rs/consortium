@@ -1,6 +1,6 @@
 use cogcore_sys as sys;
 
-use crate::raw;
+use crate::cog::raw;
 
 /// An owned user script injected into WebKit pages.
 pub struct UserScript {
@@ -9,7 +9,7 @@ pub struct UserScript {
 
 impl UserScript {
     /// Creates a script injected at document start into all frames.
-    pub fn new_at_document_start(source: &str) -> crate::Result<Self> {
+    pub fn new_at_document_start(source: &str) -> crate::cog::Result<Self> {
         let source = raw::cstring(source)?;
         // SAFETY: source is a valid NUL-terminated string; null allow/block lists
         // apply the script to all origins; returns a transfer-full script reference.
@@ -23,7 +23,7 @@ impl UserScript {
             )
         };
         if ptr.is_null() {
-            return Err(crate::Error::Null("webkit_user_script_new"));
+            return Err(crate::cog::Error::Null("webkit_user_script_new"));
         }
         Ok(Self { ptr })
     }

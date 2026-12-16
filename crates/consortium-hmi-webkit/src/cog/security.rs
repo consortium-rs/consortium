@@ -1,6 +1,6 @@
 use cogcore_sys as sys;
 
-use crate::{object::ObjectPtr, raw};
+use crate::cog::{object::ObjectPtr, raw};
 
 /// Owned wrapper around WebKit's scheme security manager.
 ///
@@ -16,7 +16,7 @@ impl SecurityManager {
     pub(crate) fn from_borrowed(
         ptr: *mut sys::WebKitSecurityManager,
         context: &'static str,
-    ) -> crate::Result<Self> {
+    ) -> crate::cog::Result<Self> {
         Ok(Self {
             ptr: ObjectPtr::from_borrowed(ptr, context)?,
         })
@@ -26,7 +26,7 @@ impl SecurityManager {
     ///
     /// Must be called before the first navigation to `scheme://` URIs; WebKit
     /// evaluates security policies at load time.
-    pub fn register_secure(&self, scheme: &str) -> crate::Result<()> {
+    pub fn register_secure(&self, scheme: &str) -> crate::cog::Result<()> {
         let scheme = raw::cstring(scheme)?;
         // SAFETY: The security manager is a live borrowed GObject ref-counted
         // through ObjectPtr. `scheme` is a valid NUL-terminated string for the
@@ -41,7 +41,7 @@ impl SecurityManager {
     }
 
     /// Registers `scheme` so pages served from it may make cross-origin requests.
-    pub fn register_cors_enabled(&self, scheme: &str) -> crate::Result<()> {
+    pub fn register_cors_enabled(&self, scheme: &str) -> crate::cog::Result<()> {
         let scheme = raw::cstring(scheme)?;
         // SAFETY: Same invariants as `register_secure`.
         unsafe {

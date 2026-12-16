@@ -1,7 +1,7 @@
 use cogcore_sys as sys;
 use glib::translate::ToGlibPtr;
 
-use crate::{Error, Result, object::ObjectPtr, raw};
+use crate::cog::{Error, Result, object::ObjectPtr, raw};
 
 /// Owned Cog request handler interface object.
 #[derive(Clone)]

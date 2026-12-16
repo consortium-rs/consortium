@@ -6,13 +6,13 @@ use std::{
 
 use cogcore_sys as sys;
 
-use crate::error::GlibError;
+use crate::cog::error::GlibError;
 
-pub(crate) fn optional_cstring(value: Option<&str>) -> crate::Result<Option<CString>> {
+pub(crate) fn optional_cstring(value: Option<&str>) -> crate::cog::Result<Option<CString>> {
     value.map(CString::new).transpose().map_err(Into::into)
 }
 
-pub(crate) fn cstring(value: &str) -> crate::Result<CString> {
+pub(crate) fn cstring(value: &str) -> crate::cog::Result<CString> {
     CString::new(value).map_err(Into::into)
 }
 
@@ -39,9 +39,9 @@ pub(crate) fn string_from_const(ptr: *const c_char) -> Option<String> {
     Some(value.to_string_lossy().into_owned())
 }
 
-pub(crate) fn string_from_owned(ptr: *mut c_char, context: &'static str) -> crate::Result<String> {
+pub(crate) fn string_from_owned(ptr: *mut c_char, context: &'static str) -> crate::cog::Result<String> {
     if ptr.is_null() {
-        return Err(crate::Error::Null(context));
+        return Err(crate::cog::Error::Null(context));
     }
 
     // SAFETY: The pointer is a non-null transfer-full gchar* returned by GLib.

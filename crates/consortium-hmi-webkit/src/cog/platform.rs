@@ -2,7 +2,7 @@ use std::{marker::PhantomData, ptr};
 
 use cogcore_sys as sys;
 
-use crate::{Error, Result, Shell, raw};
+use crate::cog::{Error, Result, Shell, raw};
 
 /// Borrowed global Cog platform.
 #[derive(Copy, Clone)]

@@ -1,6 +1,6 @@
 use cogcore_sys as sys;
 
-use crate::{Viewport, object::ObjectPtr, raw};
+use crate::cog::{Viewport, object::ObjectPtr, raw};
 
 /// Owned Cog web view.
 #[derive(Clone)]
@@ -10,7 +10,7 @@ pub struct View {
 
 impl View {
     /// Creates a new view with default properties.
-    pub fn new() -> crate::Result<Self> {
+    pub fn new() -> crate::cog::Result<Self> {
         // SAFETY: Passing a null first property name terminates the variadic
         // property list, matching GObject construction conventions.
         let ptr = unsafe { sys::cog_view_new(std::ptr::null()) };
@@ -22,7 +22,7 @@ impl View {
     pub(crate) fn from_borrowed(
         ptr: *mut sys::CogView,
         context: &'static str,
-    ) -> crate::Result<Self> {
+    ) -> crate::cog::Result<Self> {
         Ok(Self {
             ptr: ObjectPtr::from_borrowed(ptr, context)?,
         })
@@ -91,15 +91,15 @@ impl View {
     }
 
     /// Returns the content manager attached to this view.
-    pub fn user_content_manager(&self) -> Option<crate::UserContentManager> {
+    pub fn user_content_manager(&self) -> Option<crate::cog::UserContentManager> {
         // SAFETY: self.ptr owns a live CogView, which is also a WebKitWebView.
         let ucm = unsafe { sys::webkit_web_view_get_user_content_manager(self.as_webkit_ptr()) };
-        crate::UserContentManager::from_borrowed(ucm, "webkit_web_view_get_user_content_manager")
+        crate::cog::UserContentManager::from_borrowed(ucm, "webkit_web_view_get_user_content_manager")
             .ok()
     }
 
     /// Navigates the view to the given URI.
-    pub fn load_uri(&self, uri: &str) -> crate::Result<()> {
+    pub fn load_uri(&self, uri: &str) -> crate::cog::Result<()> {
         let uri = raw::cstring(uri)?;
         // SAFETY: self.ptr owns a live WebKitWebView and uri is a valid NUL-terminated string.
         unsafe { sys::webkit_web_view_load_uri(self.as_webkit_ptr(), uri.as_ptr()) };
@@ -107,7 +107,7 @@ impl View {
     }
 
     /// Evaluates `script` in the view, ignoring any result or error.
-    pub fn run_js(&self, script: &str) -> crate::Result<()> {
+    pub fn run_js(&self, script: &str) -> crate::cog::Result<()> {
         let script = raw::cstring(script)?;
         // SAFETY: self.ptr owns a live WebKitWebView; null cancellable and callback
         // make this a fire-and-forget evaluation.

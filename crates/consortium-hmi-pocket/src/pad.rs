@@ -70,13 +70,13 @@
 //! logical viewport rather than clamping input onto the edge, and
 //! `consortium-data`'s schema rejects it at manifest-validation time.
 //!
-//! [`InputSource`]: consortium_hmi_input::InputSource
+//! [`InputSource`]: consortium_hmi::input::InputSource
 //! [`frame_from`]: crate::PocketApp::frame_from
 //! [`PocketApp::frame_pad`]: crate::PocketApp::frame_pad
 //! [`PocketApp::new`]: crate::PocketApp::new
 
-use consortium_hmi_input::ButtonCode;
-use consortium_hmi_input::{InputEvent, PointerButton, TouchPhase};
+use consortium_hmi::input::ButtonCode;
+use consortium_hmi::input::{InputEvent, PointerButton, TouchPhase};
 
 /// PSP button bitmask (spec `BTN`), the first argument to `globalThis.frame`.
 pub(crate) mod btn {
@@ -453,7 +453,7 @@ mod tests {
     fn ignores_events_without_a_frame_equivalent() {
         let mut pad = PadState::new();
         pad.apply(&InputEvent::Scroll {
-            axis: consortium_hmi_input::ScrollAxis::Vertical,
+            axis: consortium_hmi::input::ScrollAxis::Vertical,
             delta: 3,
         });
         pad.apply(&InputEvent::Key {

@@ -1,6 +1,6 @@
 use cogcore_sys as sys;
 
-use crate::{handlers::RequestHandler, object::ObjectPtr, raw, security::SecurityManager};
+use crate::cog::{handlers::RequestHandler, object::ObjectPtr, raw, security::SecurityManager};
 
 /// Owned Cog shell.
 #[derive(Clone)]
@@ -10,7 +10,7 @@ pub struct Shell {
 
 impl Shell {
     /// Creates a new shell.
-    pub fn new(name: &str, automated: bool) -> crate::Result<Self> {
+    pub fn new(name: &str, automated: bool) -> crate::cog::Result<Self> {
         let name = raw::cstring(name)?;
         // SAFETY: `name` is a valid NUL-terminated string for the duration of
         // the call, and Cog returns a transfer-full GObject pointer.
@@ -42,7 +42,7 @@ impl Shell {
     }
 
     /// Installs a request handler for a URI scheme.
-    pub fn set_request_handler(&self, scheme: &str, handler: &RequestHandler) -> crate::Result<()> {
+    pub fn set_request_handler(&self, scheme: &str, handler: &RequestHandler) -> crate::cog::Result<()> {
         let scheme = raw::cstring(scheme)?;
         // SAFETY: The shell and handler are live GObjects, and `scheme` is a
         // valid NUL-terminated string for the duration of the call.
@@ -56,7 +56,7 @@ impl Shell {
     ///
     /// Use this to register custom URI schemes as secure or CORS-enabled
     /// **before** the first page load.
-    pub fn security_manager(&self) -> crate::Result<SecurityManager> {
+    pub fn security_manager(&self) -> crate::cog::Result<SecurityManager> {
         // SAFETY: `self.ptr` owns a live CogShell. The returned security
         // manager is borrowed from the web context and must not be unreffed
         // by the caller; `SecurityManager::from_borrowed` takes a ref.

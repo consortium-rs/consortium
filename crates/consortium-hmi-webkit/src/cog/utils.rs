@@ -2,7 +2,7 @@ use std::ptr;
 
 use cogcore_sys as sys;
 
-use crate::{Error, Result, raw};
+use crate::cog::{Error, Result, raw};
 
 /// Converts an application ID into a D-Bus object path.
 pub fn appid_to_dbus_object_path(appid: &str) -> Result<String> {

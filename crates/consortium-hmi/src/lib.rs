@@ -13,13 +13,24 @@
 // limitations under the License.
 //
 // SPDX-License-Identifier: Apache-2.0
-//! Backend-neutral HMI service bridge.
+#![cfg_attr(not(any(feature = "std", test)), no_std)]
+
+//! Backend-neutral HMI: the command bridge and the input event model.
 //!
-//! Rendering backends live in adapter crates such as
-//! `consortium-hmi-webkit` and `consortium-hmi-pocket`. This crate owns only
-//! command registration, invocation parsing, and response futures, so product
-//! services do not depend on a browser or native UI runtime.
+//! Rendering backends live in adapter crates such as `consortium-hmi-webkit` and
+//! `consortium-hmi-pocket`. This crate owns only what they share, so product
+//! services depend on neither a browser nor a native UI runtime:
+//!
+//! - [`bridge`] (feature `std`, on by default) — command registration, invocation
+//!   parsing, and response futures.
+//! - [`input`] (always, `no_std`) — [`InputEvent`](input::InputEvent) in logical UI
+//!   coordinates and the pull-based [`InputSource`](input::InputSource) contract.
+//!   Events derive `IpcSafe`, so a real-time core can forward them over IPC; firmware
+//!   depends on this crate with `default-features = false`.
 
+#[cfg(feature = "std")]
 pub mod bridge;
+pub mod input;
 
+#[cfg(feature = "std")]
 pub use bridge::{Bridge, Dispatch, DispatchError, ResponseFuture};

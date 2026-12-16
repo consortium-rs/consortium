@@ -1,6 +1,6 @@
 use cogcore_sys as sys;
 
-use crate::{View, object::ObjectPtr, raw};
+use crate::cog::{View, object::ObjectPtr, raw};
 
 /// Owned Cog viewport.
 #[derive(Clone)]
@@ -10,7 +10,7 @@ pub struct Viewport {
 
 impl Viewport {
     /// Creates a new viewport.
-    pub fn new() -> crate::Result<Self> {
+    pub fn new() -> crate::cog::Result<Self> {
         // SAFETY: Cog returns a transfer-full GObject pointer.
         let ptr = unsafe { sys::cog_viewport_new() };
         Ok(Self {
@@ -21,7 +21,7 @@ impl Viewport {
     pub(crate) fn from_borrowed(
         ptr: *mut sys::CogViewport,
         context: &'static str,
-    ) -> crate::Result<Self> {
+    ) -> crate::cog::Result<Self> {
         Ok(Self {
             ptr: ObjectPtr::from_borrowed(ptr, context)?,
         })

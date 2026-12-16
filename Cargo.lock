@@ -521,16 +521,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cogcore"
-version = "0.7.0"
-dependencies = [
- "cogcore-sys",
- "gio",
- "glib",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "cogcore-sys"
 version = "0.7.0"
 dependencies = [
@@ -745,17 +735,10 @@ dependencies = [
 name = "consortium-hmi"
 version = "0.7.0"
 dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "consortium-hmi-input"
-version = "0.7.0"
-dependencies = [
  "consortium-core",
  "postcard",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -763,7 +746,6 @@ name = "consortium-hmi-pocket"
 version = "0.7.0"
 dependencies = [
  "consortium-hmi",
- "consortium-hmi-input",
  "pocket-guest-rquickjs",
  "pocket-raster",
  "pocket-runtime",
@@ -779,10 +761,13 @@ dependencies = [
 name = "consortium-hmi-webkit"
 version = "0.7.0"
 dependencies = [
- "cogcore",
+ "cogcore-sys",
  "consortium-hmi",
  "futures-channel",
  "futures-util",
+ "gio",
+ "glib",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -791,20 +776,13 @@ name = "consortium-ipc-transport-fdcan"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-hal-stm32mp2",
  "defmt",
  "embedded-can",
  "futures",
  "serde",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "consortium-ipc-transport-fdcan-embedded"
-version = "0.7.0"
-dependencies = [
- "consortium-hal-imx9",
- "consortium-hal-stm32mp2",
- "consortium-ipc-transport-fdcan",
 ]
 
 [[package]]

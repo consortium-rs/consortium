@@ -1,9 +1,9 @@
 use cogcore_sys as sys;
 
-use crate::raw;
+use crate::cog::raw;
 
 /// Initializes Cog with an optional platform name and module path.
-pub fn init(platform_name: Option<&str>, module_path: Option<&str>) -> crate::Result<()> {
+pub fn init(platform_name: Option<&str>, module_path: Option<&str>) -> crate::cog::Result<()> {
     let platform_name = raw::optional_cstring(platform_name)?;
     let module_path = raw::optional_cstring(module_path)?;
 

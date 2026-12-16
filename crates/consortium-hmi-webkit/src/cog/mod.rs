@@ -1,7 +1,7 @@
 //! Safe Rust wrappers for the core Cog/WPE browser API used by Consortium's HMI.
 //!
 //! Sits directly above `cogcore-sys`, which owns the raw bindgen output for Cog,
-//! GLib/GObject, WPE, and WebKit. This crate is the small safe layer callers should
+//! GLib/GObject, WPE, and WebKit. This module is the small safe layer callers should
 //! normally use: owned object handles with GObject refcounting, Rust string conversion,
 //! `GError` conversion, and a focused shell/view API.
 //!
@@ -45,10 +45,9 @@
 //! # Platform notes
 //!
 //! Linux-only, and needs Cog, GLib/GIO, WPE, and WebKit development packages. Do not assume
-//! `cargo check -p cogcore` runs on a host without them; on macOS this crate cannot build
-//! at all. Use `.github/workflows/cogcore.yml`, a provisioned Linux machine, or
-//! `just linux-image-full` for binding generation and wrapper validation.
-#![cfg(target_os = "linux")]
+//! `cargo check -p consortium-hmi-webkit` runs on a host without them; on macOS this module
+//! is compiled out. Use a provisioned Linux machine or `just linux-image-full` for binding
+//! generation and wrapper validation.
 
 pub mod content_manager;
 pub mod error;

@@ -2,7 +2,7 @@ use std::{marker::PhantomData, os::raw::c_void, ptr::NonNull};
 
 use cogcore_sys as sys;
 
-use crate::{Error, Result};
+use crate::cog::{Error, Result};
 
 pub(crate) struct ObjectPtr<T> {
     ptr: NonNull<T>,

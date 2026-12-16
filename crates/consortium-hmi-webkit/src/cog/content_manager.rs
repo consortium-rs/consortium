@@ -2,7 +2,7 @@ use std::os::raw::c_void;
 
 use cogcore_sys as sys;
 
-use crate::{object::ObjectPtr, raw};
+use crate::cog::{object::ObjectPtr, raw};
 
 /// Owned wrapper around a WebKitUserContentManager.
 #[derive(Clone)]
@@ -14,14 +14,14 @@ impl UserContentManager {
     pub(crate) fn from_borrowed(
         ptr: *mut sys::WebKitUserContentManager,
         context: &'static str,
-    ) -> crate::Result<Self> {
+    ) -> crate::cog::Result<Self> {
         Ok(Self {
             ptr: ObjectPtr::from_borrowed(ptr, context)?,
         })
     }
 
     /// Adds a user script to be injected into every page loaded by the owning view.
-    pub fn add_script(&self, script: &crate::UserScript) {
+    pub fn add_script(&self, script: &crate::cog::UserScript) {
         // SAFETY: manager and script are live GObject references for the duration of this call.
         unsafe { sys::webkit_user_content_manager_add_script(self.as_ptr(), script.as_ptr()) };
     }
@@ -30,7 +30,7 @@ impl UserContentManager {
     ///
     /// After this call JS can call:
     /// `window.webkit.messageHandlers.<name>.postMessage(data)`
-    pub fn register_script_message_handler(&self, name: &str) -> crate::Result<()> {
+    pub fn register_script_message_handler(&self, name: &str) -> crate::cog::Result<()> {
         let name = raw::cstring(name)?;
         // SAFETY: manager is a live GObject and name is a valid NUL-terminated string.
         unsafe {
@@ -51,7 +51,7 @@ impl UserContentManager {
         &self,
         name: &str,
         callback: impl Fn(String) + 'static,
-    ) -> crate::Result<()> {
+    ) -> crate::cog::Result<()> {
         let signal = format!("script-message-received::{name}");
         let signal_cstr = raw::cstring(&signal)?;
 
