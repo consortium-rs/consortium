@@ -913,18 +913,10 @@ dependencies = [
  "consortium-ipc-transport-memory",
  "consortium-ipc-transport-uart",
  "consortium-macros",
- "consortium-runtime-sys",
  "cortex-m",
  "defmt",
  "portable-atomic",
  "static_cell",
-]
-
-[[package]]
-name = "consortium-runtime-sys"
-version = "0.7.0"
-dependencies = [
- "bindgen",
 ]
 
 [[package]]

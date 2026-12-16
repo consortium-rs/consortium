@@ -71,7 +71,6 @@ consortium-ipc-transport-uart = { default-features = false, optional = true, pat
 consortium-macros = { features = [
   "runtime",
 ], optional = true, path = "../consortium-macros", version = "0.7.0" }
-consortium-runtime-sys = { path = "../consortium-runtime-sys", version = "0.7.0" }
 cortex-m = { version = "0.7" }
 # Only used by the entry-macro fallback fail handler's log line, which is gated
 # behind this crate's `defmt` feature (the `log` re-export otherwise expands to
