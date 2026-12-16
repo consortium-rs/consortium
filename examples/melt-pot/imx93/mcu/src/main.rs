@@ -146,18 +146,31 @@ include!("consortium.gen.rs");
 #[cfg(dma_check)]
 mod dma_check;
 mod hil;
-#[cfg(dma_check)]
+#[cfg(i2c_check)]
 mod i2c_check;
+#[cfg(platform_check)]
+mod platform_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
-    let (_p, c) = init(Config::default());
+    #[allow(unused_mut)]
+    let (mut _p, c) = init(Config::default());
     hil::launched();
     // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.TPM1, _p.DMA3_CH23, _p.DMA3_CH24).await;
-    // SUP-A4 typed-interrupt check, in the same build.
-    #[cfg(dma_check)]
+    // SUP-C2.9 board run, only in the `Consortium.platform.toml` build.
+    #[cfg(platform_check)]
+    platform_check::run(
+        &mut _p.LPUART2,
+        &mut _p.LPI2C2,
+        _p.PROBE_OUT,
+        _p.PROBE_IN,
+        _p.PLATFORM,
+    )
+    .await;
+    // SUP-A4 typed-interrupt check, in both of those builds.
+    #[cfg(i2c_check)]
     i2c_check::run(_p.LPI2C2).await;
     spawner.spawn(hil::monitor().unwrap());
 

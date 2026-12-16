@@ -137,7 +137,8 @@ Each board needs some setup:
 - **i.MX 93:** the secure stage adds a TRDC grant for LPI2C2, and the check sets its CCM
   root to the 24 MHz oscillator, because Linux turns off unclaimed roots (`root=` shows
   the before and after values).
-- **STM32MP25:** the check enables I2C1's RCC kernel clock; RIF lets the M33 reach it.
+- **STM32MP25:** the driver's claim checks I2C1's RIF grant and opens its RCC gate
+  (SUP-C1.3a); the check writes no RCC register.
 - **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
   LPI2C1 (a BusFault on its first register access, 2026-12-05), so the check waits for
   SUP-C.
@@ -187,6 +188,13 @@ Each result is a `HWCHK-SCMI rights` line. A mismatch fails the stage and names 
 expected value. A different System Manager configuration changes the expectations,
 not the probes. Passed on 2026-12-07, all 13 graded results as configured
 ([log](../../log/dec-7-imx95-scmi.md#run-4-the-agents-rights-hil-s2)).
+
+## Platform Runs (SUP-C)
+
+Each board's `Consortium.platform.toml` closes SUP-C for its family: graded `HIL P<n>`
+stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
+measurement. Build it to `dist-platform` and follow
+[Stage-C Platform Runs](platform-runs.md).
 
 ## Board Setup Notes
 

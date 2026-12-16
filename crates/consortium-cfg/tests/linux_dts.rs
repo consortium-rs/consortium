@@ -566,6 +566,39 @@ fn imx93_ownership_wrapper_compiles_on_frdm() {
     compile_wrapper(&kernel, &dts).unwrap();
 }
 
+/// The i.MX 95 System Manager grants eDMA5 channels in pairs (`EDMA2_CH2_3`), so
+/// giving the M7 channel 2 takes channel 3 from Linux too: both are masked.
+#[test]
+fn imx95_edma_reservation_covers_the_system_manager_pair() {
+    let manifest = r#"
+[profile]
+chip = "mimx9596xvt"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.edma5_2_ch2]
+owner = "cm7"
+"#;
+    let board = r#"/dts-v1/;
+
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    edma2: dma-controller@42000000 {
+        compatible = "fsl,imx95-edma5";
+        reg = <0x42000000 0x210000>;
+        #dma-cells = <3>;
+    };
+};
+"#;
+    let fragment = render_board("ownership-imx95-edma", "freescale", board, manifest);
+    assert!(fragment.contains("dma-channel-mask = <12>;"), "{fragment}");
+}
+
 /// Renders `manifest` against a one-file board in `vendor`.
 fn render_board(test: &str, vendor: &str, board: &str, manifest: &str) -> String {
     let kernel = std::env::temp_dir().join(format!("consortium-{test}-{}", std::process::id()));

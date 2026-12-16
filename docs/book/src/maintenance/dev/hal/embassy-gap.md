@@ -283,7 +283,7 @@ instance.
       for **secure access only** (`secure = true`, TRDC `NSE` clear, in NXP `imx-atf`
       `plat/imx/imx93/trdc_config.h`), so non-secure code could neither execute from TCM
       nor reach a peripheral.
-- [ ] **SUP-C3.5 i.MX 95/952 System Manager configuration.** The i.MX 95/952 renderer of the
+- [x] **SUP-C3.5 i.MX 95/952 System Manager configuration.** The i.MX 95/952 renderer of the
       [access-control IR](pin-assignment.md#access-control-ir), the counterpart of SUP-C1.6's
       RIF snippet and SUP-C2's grant table. It emits the `imx-sm` `configs/*.cfg` lines for one
       logical machine per core (a snippet with a report until SUP-D generates the whole

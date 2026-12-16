@@ -69,5 +69,6 @@
     - [Chip Database](maintenance/dev/chip-database/index.md)
       - [Product Requirements](maintenance/dev/chip-database/prd.md)
     - [HIL Plans](maintenance/dev/hil/index.md)
+      - [Stage-C Platform Runs](maintenance/dev/hil/platform-runs.md)
       - [Re-runs Without a Cold Reset](maintenance/dev/hil/rerun-state.md)
       - [SUP-R Re-run Plan](maintenance/dev/hil/sup-r-rerun-plan.md)

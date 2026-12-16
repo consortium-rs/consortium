@@ -130,11 +130,20 @@ mod dma_check;
 mod hil;
 #[cfg(dma_check)]
 mod irq_check;
+#[cfg(platform_check)]
+mod platform_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
     hil::launched();
+    // SUP-C3.6 board run, only in the `Consortium.platform.toml` and
+    // `Consortium.refusal.toml` builds (see build.rs). P5 first: it consumes
+    // LPI2C1, and a fault there must not hide P1..P4.
+    #[cfg(refusal_check)]
+    platform_check::refusal(_p.LPI2C1);
+    #[cfg(platform_check)]
+    platform_check::run(_p.LPUART3, _p.PLATFORM).await;
     // SUP-A1 hardware check, only in the `Consortium.dma.toml` build (see build.rs).
     #[cfg(dma_check)]
     dma_check::run(_p.LPUART3).await;

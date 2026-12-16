@@ -241,3 +241,6 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-15** **HAL/cfg.** `SUP-C3.4` i.MX 95/952 `frequency()` and the LPIT1 time
   driver from the snapshot; `LPIT1_RATE` removed
   ([detail](dev/hal/hal-changelog.md#dec-15-2026)).
+- **2026-12-15** **cfg/HAL.** `SUP-C3.5` the i.MX 95/952 System Manager configuration
+  snippet and report in `dist/platform/`, with the board's subset check
+  ([detail](dev/hal/hal-changelog.md#dec-15-2026)).

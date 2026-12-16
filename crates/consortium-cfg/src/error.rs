@@ -366,6 +366,13 @@ pub enum CfgError {
         unit: String,
     },
 
+    #[error("no i.MX 95/952 System Manager line can give {resource} to LM \"{machine}\": {detail}")]
+    SmUnmapped {
+        resource: String,
+        machine: String,
+        detail: String,
+    },
+
     #[error("{resource} is reserved for SCMI")]
     ScmiConflict {
         resource: String,

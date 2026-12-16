@@ -104,8 +104,9 @@ Checked against `9d5bdd9`:
 | SUP-C3.2  | **Done (2026-12-14).** SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
 | SUP-C3.3  | **Done (2026-12-15).** Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
 | SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
-| SUP-C3.5  | `emit::platform::imx95`: `SmConfig`, the `.cfg` snippet and report                                      | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
+| SUP-C3.5  | **Done (2026-12-15).** `emit::platform::imx95`: the `.cfg` snippet and report                           | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | SUP-C3.6  | Board run on the FRDM-i.MX95 (`HIL P<n>`)                                                               | dated log entry                                                       | 1 day        |
+| SUP-C3.8  | `IRQSTEER_M7 OWNER` in the snippet when an M7 peripheral takes a steered line                           | snippet snapshot for an i.MX 952 LPSPI9 manifest                      | 0.5 day      |
 | **Total** |                                                                                                         |                                                                       | **~1.5 wks** |
 
 SUP-C3.1 comes first. SUP-C3.2 and SUP-C3.3 are independent of each other. SUP-C3.5 depends only on
@@ -188,6 +189,8 @@ Done (2026-12-15).
 
 ### SUP-C3.5: the System Manager snippet (SUP-C3.5)
 
+Done (2026-12-15).
+
 - `SmConfig` in `emit/format/`: logical machines with their `OWNER`/`ACCESS` resources,
   `PIN_<pad>` entries, clock and peripheral-LPI entries, and memory windows. Its printer
   follows `configtool.pl`'s syntax.
@@ -241,6 +244,24 @@ now does what `mcu-scmi` did by hand. It prints `HIL P<n>`, and `run.sh` grades 
 Done when P1–P4 pass in `dist-platform`, P5 stops as described, and the run is logged.
 `mcu-scmi` stays as the `HIL S1`/`S2` fixture until the post-stage-C examples
 reorganization decides its fate.
+
+### SUP-C3.8: the IRQSTEER grant for steered lines
+
+Needed for i.MX 952 support, before its board run (SUP-C3.7). Raised in review of
+SUP-C3.5 (PR #113) on 2026-12-16.
+
+The snippet grants only resources the manifest names. A peripheral whose interrupt
+reaches the M7 through IRQSTEER (`Line::Steered`) also needs the steering block: its
+async constructor calls `irqsteer::enable`, and the generated vector reads
+`irqsteer::pending`, both on `IRQSTEER_M7`, which the System Manager protects
+separately (`IRQSTEER_M7 OWNER`). NXP's FRDM i.MX 95 configuration already grants it, and
+no melt-pot manifest owns a steered peripheral, so nothing staged today is affected. On
+i.MX 952, ordinary peripherals such as LPSPI9 and GPT2–5 reach the M7 only this way.
+
+- When an M7-owned peripheral has a steered line in its `LINES`, `emit::platform::imx95`
+  adds `IRQSTEER_M7 OWNER` to LM `"M7"`, citing that peripheral's manifest key.
+- Evidence: a snippet snapshot for an i.MX 952 manifest owning LPSPI9, and the
+  `tests/sm.rs` subset check still passing for the melt-pot manifests.
 
 ## Granting resources on the board
 

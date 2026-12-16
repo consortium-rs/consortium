@@ -1147,6 +1147,57 @@ def test_scmi_provenance():
     return passed, failed
 
 
+#: Resources NXP's rpmsg configurations give the M7 that no CM7 singleton is:
+#: the CPU, its fault reactions, the ELE and V2X mailboxes, and (i.MX 952) the
+#: M7's address translation unit.
+SM_NOT_SINGLETONS = re.compile(r"^(M7P|ATU_M7|MU_ELE\d+|V2X_\w+|FAULT_\w+)$")
+
+
+def test_sm_names():
+    """The System Manager name tables are reproducible from imx-sm and cover
+    every peripheral resource the FRDM rpmsg configurations give the M7."""
+    from parse_sm_nxp import FAMILIES, build
+
+    passed = failed = 0
+    for family, device in FAMILIES.items():
+        try:
+            committed = json.loads(
+                (OUTPUT_DIR / "platform" / f"{family}-sm.json").read_text()
+            )
+            assert committed == build(family, device), (
+                "differs from a fresh parse_sm_nxp.py"
+            )
+            resources = set(committed["resources"])
+            for singleton, name in committed["peripherals"].items():
+                assert name in resources, f"{singleton} maps to unknown {name}"
+            reachable = set(committed["peripherals"].values()) | set(committed["pins"])
+            for dma in committed["dma"].values():
+                reachable |= {name for name in dma["channels"] if name}
+                reachable |= {dma["mp"]} if dma["mp"] else set()
+            board = "mx95frdmrpmsg" if family == "mimx95" else "mx952frdmrpmsg"
+            text = (
+                REPO / "submodules/imx-sm/configs/other" / f"{board}.cfg"
+            ).read_text()
+            lm1 = text[text.index("\nLM1") : text.index("\nLM2")]
+            granted = re.findall(
+                r"^([A-Z][A-Z0-9_]+)\s+(?:OWNER|ACCESS)", lm1, re.MULTILINE
+            )
+            orphans = [
+                name
+                for name in granted
+                if name not in reachable and not SM_NOT_SINGLETONS.match(name)
+            ]
+            assert not orphans, (
+                f"{board} gives the M7 {orphans}, which no singleton maps to"
+            )
+        except (AssertionError, KeyError, OSError, ValueError) as error:
+            print(f"{family} System Manager names: {error}")
+            failed += 1
+        else:
+            passed += 1
+    return passed, failed
+
+
 def test_trdc_provenance():
     """Compare the i.MX 93 PAC model and platform data against NXP sources."""
     mcux = REPO / "submodules" / "mcux-devices-imx" / "i.MX93"
@@ -1200,6 +1251,7 @@ def main():
     die_passed, die_failed = test_per_die_modules()
     clock_passed, clock_failed = test_clock_topology()
     scmi_passed, scmi_failed = test_scmi_provenance()
+    sm_passed, sm_failed = test_sm_names()
     trdc_passed, trdc_failed = test_trdc_provenance()
 
     total_passed = (
@@ -1212,6 +1264,7 @@ def main():
         + die_passed
         + clock_passed
         + scmi_passed
+        + sm_passed
         + trdc_passed
     )
     total_failed = (
@@ -1224,6 +1277,7 @@ def main():
         + die_failed
         + clock_failed
         + scmi_failed
+        + sm_failed
         + trdc_failed
     )
 
@@ -1239,6 +1293,7 @@ def main():
     print(f"Per-die PACs:  {die_passed} passed, {die_failed} failed")
     print(f"Clock topology: {clock_passed} passed, {clock_failed} failed")
     print(f"SCMI provenance: {scmi_passed} passed, {scmi_failed} failed")
+    print(f"SM names:      {sm_passed} passed, {sm_failed} failed")
     print(f"TRDC provenance: {trdc_passed} passed, {trdc_failed} failed")
     print(f"Total:         {total_passed} passed, {total_failed} failed")
 

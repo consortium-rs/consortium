@@ -886,3 +886,45 @@ changed. The work landed in data, platform plumbing and new chips:
     `Consortium.toml` and `Consortium.dma.toml`, which owns LPUART3 with no stated
     rate) and `mcu-scmi`, whose regenerated modules read BUSAON before the time driver.
     Not run on a board (SUP-C3.6).
+
+- **SUP-C3.5.** The System Manager snippet and report. [The
+  plan](sup-c3-imx95.md#sup-c35-the-system-manager-snippet-sup-c35).
+
+  - `consortium-cfg::emit::platform::imx95` maps the M7's and Linux's grants onto
+    `imx-sm` resource names, by logical machine (`name="M7"`, `name="AP"`):
+    peripherals and GPIO ports, the time driver's LPIT1, each MU window an IPC
+    channel or the SCMI agent uses, eDMA channels (with their controller's `_MP` page
+    as `ACCESS`), pads as `PIN_<pad>`, and memory as `DATA`/`EXEC` ranges under the
+    System Manager's name for them. M7 firmware in TCM is translated to its
+    system-bus address (Linux's `imx_rproc_att_imx95_m7`) and granted `DATA`, since
+    the core runs it through its own port; firmware in DDR is `EXEC`. Linux gets
+    `DATA` on everything it loads or shares. `csti build` stages
+    `imx95-sm.cfg.snippet` (or `imx952-sm.cfg.snippet`) and `README.md` in
+    `dist/platform/`; the report lists each line with its manifest key, where it
+    goes, the SCMI channel the agent needs, and how to rebuild the System Manager.
+  - No `CLK_*`, `PD_*`, daisy or `PERLPI_*` line is printed. Owning a device resource
+    carries them (`devices/MIMX95/configtool/*.cfg`), as `HIL S2` measured on the FRDM.
+    Narrowing a clock below `api=all` would refuse the user's own `set_rate`, so the
+    snippet does not.
+  - `CFG0708` is a grant with no System Manager name (a USB controller, an eDMA5_4
+    channel, memory outside every named range). It points at the manifest.
+  - Data: `scripts/pac/parse_sm_nxp.py` writes `database/platform/<family>-sm.json`,
+    read by `consortium_data::sm`. It joins `imx-sm`'s resource names to the CM7 chip
+    dumps by address: each memory block checker memory is calibrated from the
+    resources named like a dump peripheral (all of them must agree on one base and
+    power-of-two slot size), and every other singleton and synthesized eDMA channel is
+    the resource whose slot starts at its base. Pins come from `dev_sm_pin.h`, memory
+    names from the ranges the shipped configurations grant. `just pac-regen` runs it,
+    and `just pac-test` checks the tables are reproducible and cover every peripheral
+    resource NXP's FRDM rpmsg configurations give the M7.
+  - **Subset test** (`tests/sm.rs`): every line of every i.MX 95 melt-pot manifest's
+    snippet is already granted by `mx95frdmrpmsg.cfg`, so no SUP-C3.6 run waits on a
+    System Manager rebuild. A manifest that also owns LPI2C1 is reported as
+    `LM "M7" lacks LPI2C1 OWNER` and `LM "SM" also owns LPI2C1` (`HIL P5`'s refusal).
+    The i.MX 952 fixture's gaps against `mx952frdmrpmsg.cfg` are part of its
+    snapshot: that configuration keeps CAN2 and LPI2C3 for Linux and gives Linux no
+    DDR below `0x88000000`, where the fixture's default firmware layout loads.
+  - Whether assigning a resource ungates its LPCG is still unread. It does not change
+    the snippet, because no LPCG has a resource name of its own.
+  - Evidence: snapshot, subset and diagnostic tests, `consortium_data::sm` unit tests,
+    and `pac-test`. No snippet has been merged into a System Manager build.

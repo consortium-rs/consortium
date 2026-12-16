@@ -868,7 +868,14 @@ Current top-level schema:
   `consortium-cfg::emit::platform::stm32mp2` stages the RIF entries every grant needs as
   `dist/platform/stm32mp2-rif.dtsi.snippet` with a `README.md` saying where each goes; a
   grant no RIF unit can express is `CFG0706`, and two owners for one unit `CFG0707`.
-  One resolved tree,
+  On i.MX 95/952, `emit::platform::imx95` stages the System Manager configuration lines
+  (`dist/platform/imx95-sm.cfg.snippet` or `imx952-…`, plus `README.md`) by logical
+  machine (`name="M7"`, `name="AP"`): peripherals, MU windows, eDMA channels, `PIN_<pad>`
+  and `DATA`/`EXEC` memory ranges, never `CLK_*` (owning a device carries its clock).
+  Names come from `consortium_data::sm` (`database/platform/<family>-sm.json`, generated
+  by `scripts/pac/parse_sm_nxp.py`, which joins `imx-sm`'s resources to the CM7 dump by
+  MBC slot address); a grant with no name is `CFG0708`. `tests/sm.rs` checks every
+  melt-pot i.MX 95 manifest's lines against `mx95frdmrpmsg.cfg`. One resolved tree,
   `[board]`/devkit presets and complete boot-firmware files are deferred to SUP-D
   (`docs/book/src/maintenance/dev/cfg/pipeline.md`).
 - `[endpoints]` maps runtime endpoint names to artifact roots.

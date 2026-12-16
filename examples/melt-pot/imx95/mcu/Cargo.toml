@@ -76,6 +76,11 @@ embassy-executor = { default-features = false, features = [
   "platform-cortex-m",
 ], version = "0.10.0" }
 embassy-time = { default-features = false, features = ["tick-hz-24_000_000"], version = "0.5.2" }
+# The SUP-C3.6 platform check (`src/platform_check.rs`) drives LPUART3 through
+# the HAL's `SetConfig` and `embedded-io` impls.
+embassy-embedded-hal = { default-features = false, version = "0.6.0" }
+embedded-io          = "0.7"
+embedded-io-async    = "0.7"
 
 [profile.dev]
 panic = "abort"
