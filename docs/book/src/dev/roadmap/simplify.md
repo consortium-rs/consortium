@@ -1,0 +1,14 @@
+# Simplify (`CLN`)
+
+The workspace had 45 crates before `CLN-B` and has 26 after. A crate boundary is justified only by: a proc-macro; publishing
+or licensing (`*-sys` crates, `consortium-data`'s BSD-3-Clause data); a target split a
+feature cannot express; or heavy optional dependencies most users should not compile.
+Anything else merges.
+
+| ID      | Item                                                                                                                                                                                                                                                                                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLN-A` | Measurements (horizon 1): crate graph, feature matrix, public API size (`cargo public-api`), compile times, generated `consortium.gen.rs` size                                                                                                                                                                                                                   |
+| `CLN-B` | Done (2026-12-16). Crates: one `consortium-macros` for the four `*-macros`/`*-macros-impl` pairs, the helpers and log macros; FDCAN chip glue into its transport crate, as UART does; remove the ORT, FFI and runtime-spl stubs until designed; fewer `-cfg` crates; `consortium-hmi-input` into `consortium-hmi`; review `consortium-log` with `consortium-dbg` |
+| `CLN-C` | APIs: fewer type parameters on `Channel` and `Transceiver`; remove unused features and the deprecated paths `SUP-C` leaves                                                                                                                                                                                                                                       |
+| `CLN-D` | Generated code and examples: smaller `consortium.gen.rs`; `CLN-D1` reorganize `examples/` (one manifest per hardware check today; settle which stay examples and which become HIL fixtures, once `SUP-C` moves clocks, pins and the SCMI agent into `init()`)                                                                                                    |
+| `CLN-E` | Documentation: rewrite the guide and `AGENTS.md` around the new crate set; move superseded design notes to history                                                                                                                                                                                                                                               |

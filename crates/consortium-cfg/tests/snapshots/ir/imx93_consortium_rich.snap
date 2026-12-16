@@ -1,0 +1,191 @@
+mimx9352 Imx93
+
+resources
+0: Peripheral("ADC1") Unknown
+  Core(Ap) Rw peripheral.adc1.owner Declared
+1: Peripheral("CAN1") Peripheral { singleton: "CAN1" }
+  Core(Mcore(Cm33)) Rw peripheral.can1.owner Declared
+2: Peripheral("CAN2") Unknown
+  Core(Ap) Rw peripheral.can2.owner Declared
+3: Peripheral("ENET_QOS") Unknown
+  Core(Ap) Rw peripheral.enet_qos.owner Declared
+4: Peripheral("LPI2C1") Unknown
+  Core(Ap) Rw peripheral.lpi2c1.owner Declared
+5: Peripheral("LPI2C3") Unknown
+  Core(Ap) Rw peripheral.lpi2c3.owner Declared
+6: Peripheral("LPI2C4") Peripheral { singleton: "LPI2C4" }
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4.owner Declared
+7: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+8: Peripheral("LPSPI3") Peripheral { singleton: "LPSPI3" }
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3.owner Declared
+9: Peripheral("LPTMR2") Peripheral { singleton: "LPTMR2" }
+  Core(Mcore(Cm33)) Rw peripheral.lptmr2.owner Declared
+10: Peripheral("LPUART1") Unknown
+  Core(Ap) Rw peripheral.lpuart1.owner Declared
+11: Peripheral("LPUART3") Peripheral { singleton: "LPUART3" }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.owner Declared
+12: Peripheral("TPM3") Peripheral { singleton: "TPM3" }
+  Core(Mcore(Cm33)) Rw peripheral.tpm3.owner Declared
+13: Peripheral("USDHC1") Unknown
+  Core(Ap) Rw peripheral.usdhc1.owner Declared
+14: Peripheral("USDHC2") Unknown
+  Core(Ap) Rw peripheral.usdhc2.owner Declared
+15: Peripheral("WDOG3") Peripheral { singleton: "WDOG3" }
+  Core(Mcore(Cm33)) Rw peripheral.wdog3.owner Declared
+16: DmaChannel("DMA3_CH20") Peripheral { singleton: "DMA3_CH20" }
+  Core(Mcore(Cm33)) Rw peripheral.dma3_ch20.owner Declared
+17: DmaChannel("DMA3_CH21") Peripheral { singleton: "DMA3_CH21" }
+  Core(Mcore(Cm33)) Rw peripheral.dma3_ch21.owner Declared
+18: DmaChannel("DMA3_CH22") Peripheral { singleton: "DMA3_CH22" }
+  Core(Mcore(Cm33)) Rw peripheral.dma3_ch22.owner Declared
+19: DmaChannel("DMA3_CH23") Peripheral { singleton: "DMA3_CH23" }
+  Core(Mcore(Cm33)) Rw peripheral.dma3_ch23.owner Declared
+20: Pad("GPIO_IO02") Pad { mux: Iomuxc { mux_register: 1413218328, mux_mode: 1, input: None, config_register: 1413218760 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4.pin.sda Declared
+21: Pad("GPIO_IO03") Pad { mux: Iomuxc { mux_register: 1413218332, mux_mode: 1, input: None, config_register: 1413218764 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4.pin.scl Declared
+22: Pad("GPIO_IO04") Pad { mux: Iomuxc { mux_register: 1413218336, mux_mode: 1, input: None, config_register: 1413218768 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.tpm3.pin.ch0 Declared
+23: Pad("GPIO_IO05") Pad { mux: Iomuxc { mux_register: 1413218340, mux_mode: 0, input: None, config_register: 1413218772 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO05 Declared
+24: Pad("GPIO_IO06") Pad { mux: Iomuxc { mux_register: 1413218344, mux_mode: 0, input: None, config_register: 1413218776 }, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO06 Declared
+25: Pad("GPIO_IO08") Pad { mux: Iomuxc { mux_register: 1413218352, mux_mode: 1, input: None, config_register: 1413218784 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3.pin.pcs0 Declared
+26: Pad("GPIO_IO09") Pad { mux: Iomuxc { mux_register: 1413218356, mux_mode: 1, input: None, config_register: 1413218788 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3.pin.sin Declared
+27: Pad("GPIO_IO10") Pad { mux: Iomuxc { mux_register: 1413218360, mux_mode: 1, input: None, config_register: 1413218792 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3.pin.sout Declared
+28: Pad("GPIO_IO11") Pad { mux: Iomuxc { mux_register: 1413218364, mux_mode: 1, input: None, config_register: 1413218796 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3.pin.sck Declared
+29: Pad("GPIO_IO14") Pad { mux: Iomuxc { mux_register: 1413218376, mux_mode: 1, input: Some((1413219356, 0)), config_register: 1413218808 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.tx Declared
+30: Pad("GPIO_IO15") Pad { mux: Iomuxc { mux_register: 1413218380, mux_mode: 1, input: Some((1413219352, 0)), config_register: 1413218812 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.rx Declared
+31: DoorbellChannel { block: "MU1", chan: 6 } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+32: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
+33: DoorbellChannel { block: "MU2", chan: 4 } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[1].party.linux.ack_chan Declared
+34: DoorbellChannel { block: "MU2", chan: 5 } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[1].party.cm33.ack_chan Declared
+35: DoorbellChannel { block: "MU2", chan: 6 } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[1].party.linux.chan Declared
+36: DoorbellChannel { block: "MU2", chan: 7 } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[1].party.cm33.chan Declared
+37: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+38: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+39: DoorbellWindow { block: "MU2", side: A } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[1].party.linux Declared
+40: DoorbellWindow { block: "MU2", side: B } Doorbell { database_index: 1 }
+  Core(Mcore(Cm33)) Rw ipc.channel[1].party.cm33 Declared
+41: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
+  Core(Ap) Rw dbg.cm33.memory Declared
+  Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
+42: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 4718592, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
+43: Memory("ipc.channel[1].config.memory") SharedMemory(MemoryRegion { base: 4743168, length: 8192 })
+  Core(Ap) Rw ipc.channel[1].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[1].config.memory Declared
+44: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 268316672, length: 118784, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
+45: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 536883200, length: 110592, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
+46: Memory("remoteproc.cm33.regions.S_CODE") RemoteprocMemory { origin: 268304384, length: 8192, reserved: false }
+  Platform(SecureStage) Rw remoteproc.cm33.secure_stage Generated { by: SecureStage }
+47: Memory("remoteproc.cm33.regions.S_RAM") RemoteprocMemory { origin: 536870912, length: 4096, reserved: false }
+  Platform(SecureStage) Rw remoteproc.cm33.secure_stage Generated { by: SecureStage }
+48: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 536993792, length: 4096, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
+49: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
+50: GpioPin("GPIO_IO05") GpioPin { pad: ResourceId(23), port: "GPIO2", line: 5 }
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO05 Declared
+51: GpioPin("GPIO_IO06") GpioPin { pad: ResourceId(24), port: "GPIO2", line: 6 }
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO06 Declared
+52: GpioPort("GPIO2") Intrinsic
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO05 Implied { by: GpioPin("GPIO_IO05") }
+  Core(Mcore(Cm33)) Rw gpio.GPIO_IO06 Implied { by: GpioPin("GPIO_IO06") }
+53: Clock("adc1_gate") Clock(ClockInfo { parent: Some(ResourceId(54)), gate: Some(Lpcg { index: 11, offset: 33472, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.adc1 Implied { by: Peripheral("ADC1") }
+54: Clock("adc_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+55: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+56: Clock("bus_wakeup_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+57: Clock("can1_gate") Clock(ClockInfo { parent: Some(ResourceId(58)), gate: Some(Lpcg { index: 50, offset: 35968, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.can1 Implied { by: Peripheral("CAN1") }
+58: Clock("can1_root") Clock(ClockInfo { parent: Some(ResourceId(77)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("can1")])), check: true, expectations: [], requests: [] })
+59: Clock("can2_gate") Clock(ClockInfo { parent: Some(ResourceId(60)), gate: Some(Lpcg { index: 51, offset: 36032, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.can2 Implied { by: Peripheral("CAN2") }
+60: Clock("can2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+61: Clock("enet_qos_gate") Clock(ClockInfo { parent: Some(ResourceId(84)), gate: Some(Lpcg { index: 121, offset: 40512, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.enet_qos Implied { by: Peripheral("ENET_QOS") }
+62: Clock("lpi2c1_gate") Clock(ClockInfo { parent: Some(ResourceId(63)), gate: Some(Lpcg { index: 60, offset: 36608, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.lpi2c1 Implied { by: Peripheral("LPI2C1") }
+63: Clock("lpi2c1_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+64: Clock("lpi2c3_gate") Clock(ClockInfo { parent: Some(ResourceId(65)), gate: Some(Lpcg { index: 62, offset: 36736, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.lpi2c3 Implied { by: Peripheral("LPI2C3") }
+65: Clock("lpi2c3_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+66: Clock("lpi2c4_gate") Clock(ClockInfo { parent: Some(ResourceId(67)), gate: Some(Lpcg { index: 63, offset: 36800, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4 Implied { by: Peripheral("LPI2C4") }
+67: Clock("lpi2c4_root") Clock(ClockInfo { parent: Some(ResourceId(77)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c4")])), check: true, expectations: [], requests: [] })
+68: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(55)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+69: Clock("lpspi3_gate") Clock(ClockInfo { parent: Some(ResourceId(70)), gate: Some(Lpcg { index: 70, offset: 37248, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpspi3 Implied { by: Peripheral("LPSPI3") }
+70: Clock("lpspi3_root") Clock(ClockInfo { parent: Some(ResourceId(77)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpspi3")])), check: true, expectations: [], requests: [] })
+71: Clock("lptmr2_gate") Clock(ClockInfo { parent: Some(ResourceId(72)), gate: Some(Lpcg { index: 43, offset: 35520, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lptmr2 Implied { by: Peripheral("LPTMR2") }
+72: Clock("lptmr2_root") Clock(ClockInfo { parent: Some(ResourceId(77)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lptmr2")])), check: true, expectations: [], requests: [] })
+73: Clock("lpuart1_gate") Clock(ClockInfo { parent: Some(ResourceId(74)), gate: Some(Lpcg { index: 52, offset: 36096, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.lpuart1 Implied { by: Peripheral("LPUART1") }
+74: Clock("lpuart1_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+75: Clock("lpuart3_gate") Clock(ClockInfo { parent: Some(ResourceId(76)), gate: Some(Lpcg { index: 54, offset: 36224, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
+76: Clock("lpuart3_root") Clock(ClockInfo { parent: Some(ResourceId(77)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart3")])), check: true, expectations: [], requests: [] })
+77: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+78: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+79: Clock("tpm3_gate") Clock(ClockInfo { parent: Some(ResourceId(56)), gate: Some(Lpcg { index: 46, offset: 35712, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.tpm3 Implied { by: Peripheral("TPM3") }
+80: Clock("usdhc1_gate") Clock(ClockInfo { parent: Some(ResourceId(81)), gate: Some(Lpcg { index: 78, offset: 37760, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.usdhc1 Implied { by: Peripheral("USDHC1") }
+81: Clock("usdhc1_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+82: Clock("usdhc2_gate") Clock(ClockInfo { parent: Some(ResourceId(83)), gate: Some(Lpcg { index: 79, offset: 37824, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Ap) Rw peripheral.usdhc2 Implied { by: Peripheral("USDHC2") }
+83: Clock("usdhc2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+84: Clock("wakeup_axi_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+85: Clock("wdog3_gate") Clock(ClockInfo { parent: None, gate: Some(Lpcg { index: 14, offset: 33664, shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.wdog3 Implied { by: Peripheral("WDOG3") }
+
+functions
+Driver(Driver { name: "adc1", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(53)) })
+Driver(Driver { name: "can1", instance: ResourceId(1), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(57)) })
+Driver(Driver { name: "can2", instance: ResourceId(2), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(59)) })
+Driver(Driver { name: "dma3_ch20", instance: ResourceId(16), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
+Driver(Driver { name: "dma3_ch21", instance: ResourceId(17), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
+Driver(Driver { name: "dma3_ch22", instance: ResourceId(18), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
+Driver(Driver { name: "dma3_ch23", instance: ResourceId(19), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
+Driver(Driver { name: "enet_qos", instance: ResourceId(3), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(61)) })
+Driver(Driver { name: "lpi2c1", instance: ResourceId(4), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(62)) })
+Driver(Driver { name: "lpi2c3", instance: ResourceId(5), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(64)) })
+Driver(Driver { name: "lpi2c4", instance: ResourceId(6), pins: [("scl", ResourceId(21)), ("sda", ResourceId(20))], hw: HwConfig { frequency: Some(400000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(66)) })
+Driver(Driver { name: "lpspi3", instance: ResourceId(8), pins: [("pcs0", ResourceId(25)), ("sck", ResourceId(28)), ("sin", ResourceId(26)), ("sout", ResourceId(27))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(69)) })
+Driver(Driver { name: "lptmr2", instance: ResourceId(9), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(71)) })
+Driver(Driver { name: "lpuart1", instance: ResourceId(10), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(73)) })
+Driver(Driver { name: "lpuart3", instance: ResourceId(11), pins: [("rx", ResourceId(30)), ("tx", ResourceId(29))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(75)) })
+Driver(Driver { name: "tpm3", instance: ResourceId(12), pins: [("ch0", ResourceId(22))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(79)) })
+Driver(Driver { name: "usdhc1", instance: ResourceId(13), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(80)) })
+Driver(Driver { name: "usdhc2", instance: ResourceId(14), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(82)) })
+Driver(Driver { name: "wdog3", instance: ResourceId(15), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(85)) })
+IpcChannel(IpcChannel { name: "control", declaration: 1, memory: ResourceId(43), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(39), data: ResourceId(35), ack: Some(ResourceId(33)), message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(40), data: ResourceId(36), ack: Some(ResourceId(34)), message: "SensorReading" }], instance: Some(2), mtu: 256, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(42), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(37), data: ResourceId(31), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(38), data: ResourceId(32), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+DebugRing { core: Mcore(Cm33), memory: ResourceId(41), mtu: 64 }
+Remoteproc { core: Mcore(Cm33), regions: [ResourceId(49), ResourceId(44), ResourceId(48), ResourceId(45)] }
+TimeDriver { core: Mcore(Cm33), timer: ResourceId(7), clock: Some(ResourceId(68)) }
+Gpio(Gpio { name: "probe_in", pin: ResourceId(51), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })
+Gpio(Gpio { name: "probe_out", pin: ResourceId(50), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
+SecureStage { core: Mcore(Cm33), regions: [ResourceId(46), ResourceId(47)] }

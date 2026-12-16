@@ -86,7 +86,7 @@ fn rd(addr: usize) -> u32 {
 ///
 /// VTOR ignores address bits below the table's power-of-two size, so a table
 /// that is not aligned to it is fetched from the wrong base and the high IRQs
-/// land in `DefaultHandler` (docs/book/src/maintenance/log/jul-11-nvic.md).
+/// land in `DefaultHandler` (docs/book/src/dev/verification/log/jul-11-nvic.md).
 fn vector(irq: Interrupt) -> (u32, u32, usize) {
     let n = irq as usize;
     let size = (16 + __INTERRUPTS.len()) * 4;

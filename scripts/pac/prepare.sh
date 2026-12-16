@@ -63,4 +63,6 @@ cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_edma_soc.h ./data/signal/mimx952/
 mkdir -p ./data/clock/mimx93 ./data/clock/mimx95 ./data/clock/mimx952
 cp "$MCUX"/i.MX93/MIMX9352/drivers/fsl_clock.h ./data/clock/mimx93/
 cp ./submodules/imx-sm/devices/MIMX95/drivers/fsl_clock.h ./data/clock/mimx95/
+cp ./submodules/imx-sm/devices/MIMX95/drivers/fsl_clock.c ./data/clock/mimx95/
 cp ./submodules/imx-sm/devices/MIMX952/drivers/fsl_clock.h ./data/clock/mimx952/
+cp ./submodules/imx-sm/devices/MIMX952/drivers/fsl_clock.c ./data/clock/mimx952/

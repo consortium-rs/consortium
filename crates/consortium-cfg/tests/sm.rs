@@ -17,7 +17,7 @@
 //! The i.MX 95/952 System Manager snippet and report staged under
 //! `dist/platform/` (SUP-C3.5), and the host-side proof that the boards'
 //! fixed System Manager configurations already grant what the melt-pot
-//! manifests ask for.
+//! board tests ask for.
 
 use std::{
     collections::BTreeMap,
@@ -190,6 +190,7 @@ fn board(config: &str) -> Machines {
     parse(&fs::read_to_string(repo().join("submodules/imx-sm/configs").join(config)).unwrap())
 }
 
+// Consortium.rich.toml needs grants beyond the fixed FRDM image.
 const MELT_POT: &[&str] = &[
     "Consortium.bringup.toml",
     "Consortium.dma.toml",
@@ -199,11 +200,11 @@ const MELT_POT: &[&str] = &[
     "Consortium.toml",
 ];
 
-/// The fixed FRDM-i.MX95 image boots `mx95frdmrpmsg.cfg`. Every line any
-/// melt-pot manifest needs is already in it, so no board run waits on a System
+/// The fixed FRDM-i.MX95 image boots `mx95frdmrpmsg.cfg`. Every line a
+/// board test needs is already in it, so no board run waits on a System
 /// Manager rebuild.
 #[test]
-fn frdm_rpmsg_grants_every_melt_pot_manifest() {
+fn frdm_rpmsg_grants_melt_pot_board_tests() {
     let frdm = board("other/mx95frdmrpmsg.cfg");
     assert!(
         frdm.contains_key("M7") && frdm.contains_key("AP"),
@@ -224,6 +225,15 @@ fn melt_pot_dma_matches_snapshot() {
     let files = files(&fs::read_to_string(&path).unwrap(), &path);
     insta::with_settings!({snapshot_path => "snapshots/sm", prepend_module_to_snapshot => false}, {
         insta::assert_snapshot!("melt_pot_dma", rendered(&files));
+    });
+}
+
+#[test]
+fn melt_pot_rich_matches_snapshot() {
+    let path = repo().join("examples/melt-pot/imx95/Consortium.rich.toml");
+    let files = files(&fs::read_to_string(&path).unwrap(), &path);
+    insta::with_settings!({snapshot_path => "snapshots/sm", prepend_module_to_snapshot => false}, {
+        insta::assert_snapshot!("melt_pot_rich", rendered(&files));
     });
 }
 

@@ -1,0 +1,88 @@
+# Owners
+
+## ap (linux)  (6 clock, 3 doorbell, 3 memory, 6 peripheral, 1 window)
+  peripheral ETH1                          clock ck_ker_eth1 (125 MHz)  <- declared peripheral.eth1.owner
+  peripheral I2C2                          clock ck_ker_i2c2 (100 MHz)  <- declared peripheral.i2c2.owner
+  peripheral SDMMC1                        clock ck_ker_sdmmc1 (200 MHz)  <- declared peripheral.sdmmc1.owner
+  peripheral SPI8                          clock ck_ker_spi8 (64 MHz)  <- declared peripheral.spi8.owner
+  peripheral TIM1                          clock ck_ker_tim1 (200 MHz)  <- declared peripheral.tim1.owner
+  peripheral USART2                        clock ck_ker_usart2 (64 MHz)  <- declared peripheral.usart2.owner
+  window     IPCC1:shared                  <- declared ipc.channel[0].party.linux (+1 more)
+  doorbell   IPCC1:0                       <- declared ipc.channel[0].party.linux.chan
+  doorbell   IPCC1:2                       <- declared ipc.channel[1].party.linux.chan
+  doorbell   IPCC1:4                       <- declared ipc.channel[1].party.linux.ack_chan
+  memory     dbg.cm33.memory               0x00062000..0x00064000 8 KiB; defmt ring of cm33  <- declared dbg.cm33.memory
+  memory     ipc.channel[0].config.memory  0x00064000..0x00068000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x00040000..0x00042000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  clock      ck_ker_eth1                   125 MHz  <- implied by peripheral ETH1 peripheral.eth1
+  clock      ck_ker_i2c2                   100 MHz  <- implied by peripheral I2C2 peripheral.i2c2
+  clock      ck_ker_sdmmc1                 200 MHz  <- implied by peripheral SDMMC1 peripheral.sdmmc1
+  clock      ck_ker_spi8                   64 MHz  <- implied by peripheral SPI8 peripheral.spi8
+  clock      ck_ker_tim1                   200 MHz  <- implied by peripheral TIM1 peripheral.tim1
+  clock      ck_ker_usart2                 64 MHz  <- implied by peripheral USART2 peripheral.usart2
+
+## cm33  (9 clock, 4 dma, 3 doorbell, 2 gpio, 4 gpio-port, 7 memory, 7 pad, 8 peripheral, 1 window)
+  peripheral ADC3                          clock ck_ker_adc3 (133 MHz); pins inp2=PF10  <- declared peripheral.adc3.owner
+  peripheral FDCAN1                        clock ck_ker_fdcan (64 MHz)  <- declared peripheral.fdcan1.owner
+  peripheral I3C2                          clock ck_ker_i3c2 (100 MHz)  <- declared peripheral.i3c2.owner
+  peripheral IWDG3                         clock ck_ker_iwdg3 (32 kHz)  <- declared peripheral.iwdg3.owner
+  peripheral LPTIM3                        clock ck_ker_lptim3 (32768 Hz)  <- declared peripheral.lptim3.owner
+  peripheral SPI3                          clock ck_ker_spi3 (49117647 Hz)  <- declared peripheral.spi3.owner
+  peripheral TIM6                          clock ck_ker_tim6 (200 MHz)  <- declared peripheral.tim6.owner
+  peripheral USART6                        clock ck_ker_usart6 (64 MHz); pins cts=PF15 rts=PG5 rx=PF14 tx=PF13  <- declared peripheral.usart6.owner
+  dma        HPDMA3_Channel0               clock ck_ker_hpdma3 (200 MHz)  <- declared peripheral.hpdma3_channel0.owner
+  dma        HPDMA3_Channel1               clock ck_ker_hpdma3 (200 MHz)  <- declared peripheral.hpdma3_channel1.owner
+  dma        HPDMA3_Channel2               clock ck_ker_hpdma3 (200 MHz)  <- declared peripheral.hpdma3_channel2.owner
+  dma        HPDMA3_Channel3               clock ck_ker_hpdma3 (200 MHz)  <- declared peripheral.hpdma3_channel3.owner
+  pad        PC11                          additional  <- declared gpio.PC11
+  pad        PF10                          analog; ADC3 inp2  <- declared peripheral.adc3.pin.inp2
+  pad        PF13                          AF3; USART6 tx  <- declared peripheral.usart6.pin.tx
+  pad        PF14                          AF3; USART6 rx  <- declared peripheral.usart6.pin.rx
+  pad        PF15                          AF3; USART6 cts  <- declared peripheral.usart6.pin.cts
+  pad        PG5                           AF3; USART6 rts  <- declared peripheral.usart6.pin.rts
+  pad        PH6                           additional  <- declared gpio.PH6
+  gpio-port  GPIOC                         <- implied by pad PC11 gpio.PC11
+  gpio-port  GPIOF                         <- implied by pad PF10 peripheral.adc3.pin.inp2 (+3 more)
+  gpio-port  GPIOG                         <- implied by pad PG5 peripheral.usart6.pin.rts
+  gpio-port  GPIOH                         <- implied by pad PH6 gpio.PH6
+  gpio       PC11                          "user2"  <- declared gpio.PC11
+  gpio       PH6                           "orange_led"  <- declared gpio.PH6
+  window     IPCC1:shared                  <- declared ipc.channel[0].party.cm33 (+1 more)
+  doorbell   IPCC1:1                       <- declared ipc.channel[0].party.cm33.chan
+  doorbell   IPCC1:3                       <- declared ipc.channel[1].party.cm33.chan
+  doorbell   IPCC1:5                       <- declared ipc.channel[1].party.cm33.ack_chan
+  memory     dbg.cm33.memory               0x00062000..0x00064000 8 KiB; defmt ring of cm33  <- declared dbg.cm33.memory
+  memory     ipc.channel[0].config.memory  0x00064000..0x00068000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x00040000..0x00042000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  memory     remoteproc.cm33.flash         0x80101000..0x80900000 8188 KiB; remoteproc cm33 flash  <- declared remoteproc.cm33.flash
+  memory     remoteproc.cm33.ram           0x80a00000..0x80b00000 1 MiB; remoteproc cm33 ram  <- declared remoteproc.cm33.ram
+  memory     remoteproc.cm33.shmem         0x812f8000..0x81300000 32 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
+  memory     remoteproc.cm33.vector        0x80100000..0x80101000 4 KiB; remoteproc cm33 vector  <- declared remoteproc.cm33.vector
+  clock      ck_ker_adc3                   133 MHz  <- implied by peripheral ADC3 peripheral.adc3
+  clock      ck_ker_fdcan                  64 MHz  <- implied by peripheral FDCAN1 peripheral.fdcan1
+  clock      ck_ker_hpdma3                 200 MHz  <- implied by dma HPDMA3_Channel0 peripheral.hpdma3_channel0 (+3 more)
+  clock      ck_ker_i3c2                   100 MHz  <- implied by peripheral I3C2 peripheral.i3c2
+  clock      ck_ker_iwdg3                  32 kHz  <- implied by peripheral IWDG3 peripheral.iwdg3
+  clock      ck_ker_lptim3                 32768 Hz  <- implied by peripheral LPTIM3 peripheral.lptim3
+  clock      ck_ker_spi3                   49117647 Hz  <- implied by peripheral SPI3 peripheral.spi3
+  clock      ck_ker_tim6                   200 MHz  <- implied by peripheral TIM6 peripheral.tim6
+  clock      ck_ker_usart6                 64 MHz  <- implied by peripheral USART6 peripheral.usart6
+
+## platform: time driver  (1 clock, 1 peripheral)
+  peripheral TIM2                          time driver of cm33  <- generated by time driver profile.time_driver
+  clock      ck_ker_tim2                   200 MHz  <- generated by time driver profile.time_driver
+
+# Shared
+  window     IPCC1:shared                  ap (linux), cm33
+  memory     dbg.cm33.memory               ap (linux), cm33
+  memory     ipc.channel[0].config.memory  ap (linux), cm33
+  memory     ipc.channel[1].config.memory  ap (linux), cm33
+
+# Memory map
+  0x00040000..0x00042000     8 KiB  SRAM1     ipc "control"               ap (linux), cm33
+  0x00062000..0x00064000     8 KiB  SRAM2     defmt ring of cm33          ap (linux), cm33
+  0x00064000..0x00068000    16 KiB  SRAM2     ipc "sensor"                ap (linux), cm33
+  0x80100000..0x80101000     4 KiB  -         remoteproc cm33 vector      cm33  reserved
+  0x80101000..0x80900000  8188 KiB  -         remoteproc cm33 flash       cm33  reserved
+  0x80a00000..0x80b00000     1 MiB  -         remoteproc cm33 ram         cm33  reserved
+  0x812f8000..0x81300000    32 KiB  -         remoteproc cm33 shmem       cm33  reserved

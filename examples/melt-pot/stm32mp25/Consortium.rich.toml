@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Rich peripherals on STM32MP257: a balanced split of the SoC between the CA35
+# (Linux) and the CM33, written to be read through the pipeline's views rather
+# than to pass a board run. Every kind of assignment the manifest can express
+# appears at least once:
+#
+# - peripherals on both sides, with and without pins;
+# - DMA channels (the CM33's HPDMA3 channels; Linux keeps the rest, through
+#   `dma-channel-mask` in the generated `consortium.dtsi`);
+# - memory: two IPC windows in two SRAMs, one with acknowledged sends, the
+#   debug ring, and the remoteproc carve-outs;
+# - clocks: the PLLs and flexgen outputs the DK's boot firmware programs, and
+#   the rate the CM33's USART6 expects at boot.
+#
+# Observe it with:
+#
+#   csti check --manifest Consortium.rich.toml --emit resources   # who owns what
+#   csti check --manifest Consortium.rich.toml --emit clocks      # the clock tree
+#   csti check --manifest Consortium.rich.toml --emit clocks --format dot | dot -Tsvg
+#   csti build --manifest Consortium.rich.toml --dist dist-rich    # RIF snippet, dtsi, init()
+#
+# The CM33 side starts from what ST's CubeMX project for the DK gives CID2
+# (`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): USART6,
+# ADC3, TIM6, HPDMA3, IWDG3 and the LED and button GPIOs. SPI3, FDCAN1, LPTIM3
+# and I3C2 go beyond it, so the RIF snippet differs from the DK's reference
+# there. It avoids TIM3, UART5 and I2C1, whose singletons switch the melt-pot
+# firmware's HIL checks on (`mcu/build.rs`): built, this is the bring-up
+# firmware with the extra peripherals handed out and unused.
+
+[profile]
+chip          = "stm32mp257fak3"
+devkit        = "stm32mp257f-dk"
+shared        = "../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-stm32mp"
+workspace     = "nested"
+# The time driver keeps the family default, TIM2 (the platform's, not the
+# CM33's to construct).
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+# ── Memory ───────────────────────────────────────────────────────────────────
+
+# The defmt ring, in SRAM2 below the sensor window.
+[dbg.cm33]
+memory = { base = 0x00062000, length = 0x2000 }
+mtu    = 64
+
+# Telemetry from the CM33, fire-and-forget, in SRAM2.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 0, type = "Command" }
+party.cm33    = { chan = 1, type = "SensorReading" }
+config.memory = { base = 0x00064000, length = 0x4000 }
+mtu           = 128
+
+# Commands to the CM33 that Linux waits on: `send_acked` resolves once the CM33
+# has taken the message. The acknowledgement lines are IPCC1 channels 4 and 5.
+# The window is in SRAM1, so the two links sit in two RISAB units.
+[[ipc.channel]]
+name          = "control"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { ack_chan = 4, chan = 2, type = "Command" }
+party.cm33    = { ack_chan = 5, chan = 3, type = "SensorReading" }
+config.memory = { base = 0x00040000, length = 0x2000 }
+config.ack    = true
+mtu           = 256
+
+# ── Clocks ───────────────────────────────────────────────────────────────────
+
+# What the DK's boot firmware programs, from OP-TEE's RCC tree for the DK
+# (`references/stm32mp257f-dk/.../optee-os/stm32mp257f-stm32mp257f-dk-mx-rcc.dtsi`,
+# whose `cfg` cells are `<fbdiv frefdiv postdiv1 postdiv2>` and whose
+# `FLEXGEN_CFG(n, src, prediv, findiv)` cells are divisors minus one). These
+# describe the board and claim nothing.
+[clock.hse]
+rate = 40_000_000
+
+[clock.lse]
+rate = 32_768
+
+# PLL4 at 1.2 GHz: the CM33's bus and most kernel clocks.
+[clock.pll4]
+source   = "hse"
+frefdiv  = 1
+fbdiv    = 30
+postdiv1 = 1
+postdiv2 = 1
+
+# PLL6 at 500 MHz: Ethernet.
+[clock.pll6]
+source   = "hse"
+frefdiv  = 1
+fbdiv    = 25
+postdiv1 = 1
+postdiv2 = 2
+
+# PLL7 at 835 MHz: SPI1–3.
+[clock.pll7]
+source   = "hse"
+frefdiv  = 4
+fbdiv    = 167
+postdiv1 = 1
+postdiv2 = 2
+
+# PLL5 at 532 MHz: flexgen 47, ADC3's kernel clock.
+[clock.pll5]
+source   = "hse"
+frefdiv  = 5
+fbdiv    = 133
+postdiv1 = 1
+postdiv2 = 2
+
+# Flexgen 0 (ck_icn_hs_mcu, the CM33's bus): PLL4 / 3 = 400 MHz, halved by
+# `LSMCUDIV` = 1 into ck_icn_ls_mcu for the timers and HPDMA3 (RM0457 Rev. 5,
+# 21.8.67).
+[clock.ck_flexgen_00]
+source = "pll4"
+prediv = 1
+findiv = 3
+
+[clock.icn_ls_mcu]
+div = 2
+
+# APB1 and APB2 at ck_icn_ls_mcu (`DIV_APB1`/`DIV_APB2` = 0, divide by one).
+# With `TIMGxPRE` at its reset value, the timer groups then run at
+# ck_icn_ls_mcu too: TIM1, TIM2 (the time driver) and TIM6 at 200 MHz
+# (RM0457 Rev. 5, 21.8.65 and 21.8.66).
+[clock.icn_apb1]
+div = 1
+
+[clock.icn_apb2]
+div = 1
+
+# Flexgen 8 (USART2, the Linux console) and 20 (USART6): HSI_KER, 64 MHz.
+[clock.ck_flexgen_08]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+[clock.ck_flexgen_20]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+# Flexgen 10 (SPI3): PLL7 / 17.
+[clock.ck_flexgen_10]
+source = "pll7"
+prediv = 1
+findiv = 17
+
+# Flexgen 12 (I2C2, I3C2): PLL4 / 12 = 100 MHz.
+[clock.ck_flexgen_12]
+source = "pll4"
+prediv = 1
+findiv = 12
+
+# Flexgen 26 (FDCAN) and 37 (SPI8): neither TF-A nor OP-TEE programs them on
+# the DK, so they keep their reset value: `RCC_XBARxCFGR` 0x45 selects hsi_ck,
+# and `PREDIVxCFGR`/`FINDIVxCFGR` reset to divide by one (RM0457 Rev. 5,
+# 21.8.218, 21.8.219 and 21.8.222). Linux may change them later through
+# OP-TEE's SCMI clocks.
+[clock.ck_flexgen_26]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+[clock.ck_flexgen_37]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+# Flexgen 40 (LPTIM3): LSE.
+[clock.ck_flexgen_40]
+source = "lse"
+prediv = 1
+findiv = 1
+
+# Flexgen 47: PLL5 / 4 = 133 MHz. ADC3 takes it through `ADC3KERSEL`, whose
+# reset value 0 selects ck_ker_adc3, fed by this channel (RM0457 Rev. 5,
+# 21.8.168); nothing on the DK changes it.
+[clock.ck_flexgen_47]
+source = "pll5"
+prediv = 1
+findiv = 4
+
+[clock.ck_ker_adc3]
+source = "ck_flexgen_47"
+
+# Flexgen 51 (SDMMC1): PLL4 / 6 = 200 MHz.
+[clock.ck_flexgen_51]
+source = "pll4"
+prediv = 1
+findiv = 6
+
+# Flexgen 54 (ETH1): PLL6 / 4 = 125 MHz.
+[clock.ck_flexgen_54]
+source = "pll6"
+prediv = 1
+findiv = 4
+
+# ── CM33 peripherals ─────────────────────────────────────────────────────────
+
+# USART6 with hardware flow control, on the pads the DK gives the CM33. Its
+# kernel clock is checked at boot against 64 MHz.
+[peripheral.usart6]
+owner   = "cm33"
+pin.tx  = "PF13"
+pin.rx  = "PF14"
+pin.cts = "PF15"
+pin.rts = "PG5"
+clock   = { expect = 64_000_000, tolerance = 640_000 }
+
+# ADC3 sampling input 2 on PF10, as in the DK's project.
+[peripheral.adc3]
+owner    = "cm33"
+pin.inp2 = "PF10"
+
+# A basic timer for periodic work, and a low-power timer that runs in Stop.
+[peripheral.tim6]
+owner = "cm33"
+
+[peripheral.lptim3]
+owner = "cm33"
+
+# Beyond the DK's project: a SPI controller, CAN FD and an I3C controller.
+[peripheral.spi3]
+owner = "cm33"
+
+[peripheral.fdcan1]
+owner = "cm33"
+
+[peripheral.i3c2]
+owner = "cm33"
+
+# The CM33's own independent watchdog.
+[peripheral.iwdg3]
+owner = "cm33"
+
+# Four HPDMA3 channels for the CM33's drivers (the DK's project gives it 0–13).
+[peripheral.hpdma3_channel0]
+owner = "cm33"
+
+[peripheral.hpdma3_channel1]
+owner = "cm33"
+
+[peripheral.hpdma3_channel2]
+owner = "cm33"
+
+[peripheral.hpdma3_channel3]
+owner = "cm33"
+
+# The DK's LED3 and USER2 button.
+[gpio]
+PH6  = { active = "low", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
+PC11 = { bias = "pull-up", mode = "input", name = "user2", owner = "cm33" }
+
+# ── Linux peripherals ────────────────────────────────────────────────────────
+
+# The console, the board's I2C bus, a SPI controller, an advanced timer, the
+# first Ethernet MAC and the SD card. Their pins and clocks stay the board
+# device tree's; declaring them makes the RIF snippet give them to CID1 and
+# shows them in the views.
+[peripheral.usart2]
+owner = "ap"
+
+[peripheral.i2c2]
+owner = "ap"
+
+[peripheral.spi8]
+owner = "ap"
+
+[peripheral.tim1]
+owner = "ap"
+
+[peripheral.eth1]
+owner = "ap"
+
+[peripheral.sdmmc1]
+owner = "ap"

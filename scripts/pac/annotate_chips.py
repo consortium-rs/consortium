@@ -522,6 +522,47 @@ def annotate_rifsc(chip: dict, stem: str) -> None:
             }
 
 
+def sm_source(name: str) -> str:
+    """A System Manager clock source as a clock node name. The oscillators
+    take the names `consortium_data::oscillator` gives them."""
+    name = name.lower()
+    return {"osc24m": "osc_24m", "osc32k": "osc_32k"}.get(name, name)
+
+
+def sm_roots(soc: str) -> dict[str, dict]:
+    """i.MX 95/952 clock roots from imx-sm: each `CLOCK_ROOT_<NAME>` index
+    (`fsl_clock.h`) and its four mux sources (`g_clockRootMux` in
+    `fsl_clock.c`), keyed by root name as the SCMI gate records it."""
+    header = (DATA_DIR / "clock" / soc / "fsl_clock.h").read_text()
+    source = (DATA_DIR / "clock" / soc / "fsl_clock.c").read_text()
+    indices = {
+        name: int(index)
+        for name, index in re.findall(r"#define\s+CLOCK_ROOT_(\w+)\s+(\d+)U\b", header)
+    }
+    table = re.search(
+        r"g_clockRootMux\[[^]]+\]\[[^]]+\]\s*=\s*\{(.*?)\};", source, re.DOTALL
+    )
+    if not table:
+        raise ValueError(f"{soc}: no g_clockRootMux table in fsl_clock.c")
+    sources: dict[str, dict[int, str]] = {}
+    for root, slot, src in re.findall(
+        r"\[CLOCK_ROOT_(\w+)\]\[(\d+)\]\s*=\s*CLOCK_SRC_(\w+)", table[1]
+    ):
+        sources.setdefault(root, {})[int(slot)] = sm_source(src)
+    roots = {}
+    for root, slots in sources.items():
+        if root not in indices:
+            raise ValueError(f"{soc}: mux row for unknown root {root}")
+        roots[root] = {
+            "name": root.lower(),
+            "index": indices[root],
+            "sources": [slots[slot] for slot in sorted(slots)],
+        }
+    if not roots:
+        raise ValueError(f"{soc}: no clock roots in g_clockRootMux")
+    return roots
+
+
 def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
     soc = stem.split("_")[0]
     # Linux binds MP23 RCC to the MP25 driver and uses the MP25 clock IDs.
@@ -531,10 +572,25 @@ def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
     if soc in {"mimx95", "mimx952"}:
         text = (DATA_DIR / "clock" / soc / "fsl_clock.h").read_text()
         nodes.update(
-            name.lower()
+            sm_source(name)
             for name in re.findall(r"#define\s+CLOCK_SRC_(\w+)\s+\d+U\b", text)
             if not name.startswith("RESERVED")
         )
+        # The System Manager's clock id is the root itself, so the root is
+        # the gate's node: attach its mux sources so a manifest can select
+        # one (`[clock.lpuart7] source = "osc_24m"`).
+        roots = {
+            name: root
+            for name, root in sm_roots(soc).items()
+            if any(
+                p.get("clock", {}).get("kind") == "scmi" and p["clock"]["root"] == name
+                for p in chip["peripherals"]
+            )
+        }
+        for peripheral in chip["peripherals"]:
+            gate = peripheral.get("clock", {})
+            if gate.get("kind") == "scmi" and gate["root"] in roots:
+                roots[peripheral["name"].upper()] = roots[gate["root"]]
     for peripheral in chip["peripherals"]:
         peripheral.pop("clock_root", None)
         name = peripheral["name"].upper()

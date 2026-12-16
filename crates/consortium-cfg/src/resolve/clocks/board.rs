@@ -126,6 +126,9 @@ pub(super) fn define(
             (parent.to_owned(), ClockSetting::Divider { div })
         } else if stm32 && name.starts_with("ck_flexgen_")
             || catalog.target.family == Family::Imx93 && name.ends_with("_root")
+            // On i.MX 95/952 the System Manager's clock id is the root
+            // itself, with the mux sources imx-sm's `g_clockRootMux` lists.
+            || catalog.target.family == Family::Imx95 && catalog.roots.contains_key(name)
         {
             let allowed = |source: &str| {
                 if stm32 {
@@ -214,6 +217,29 @@ pub(super) fn define(
 }
 
 pub(super) fn connect_dividers(ir: &mut IrBuilder) {
+    // Timer groups first, so the APB nodes they add are connected below.
+    // Declarations are resolved by now, so an APB parent already carries its
+    // declared divider. `TIMGxPRE` is taken at its reset value; the
+    // controller's boot check reads the live rate and catches a board that
+    // sets it.
+    for group in ["timg1", "timg2"] {
+        let Some(id) = ir.0.resource_id(&ResourceKey::Clock(group.into())) else {
+            continue;
+        };
+        if ir.0.clock(id).is_none_or(|clock| clock.parent.is_some()) {
+            continue;
+        }
+        let apb = intern(ir, stm32_timer_group(group).unwrap(), None);
+        let setting = match ir.0.clock(apb).map(|clock| &clock.setting) {
+            Some(ClockSetting::Divider { div }) => ClockSetting::TimerGroup {
+                mul: stm32_timer_group_mul(*div, false),
+            },
+            _ => ClockSetting::Board,
+        };
+        let clock = info(ir, id);
+        clock.parent = Some(apb);
+        clock.setting = setting;
+    }
     let mut index = 0;
     while index < ir.0.resources.len() {
         let id = ResourceId(index);

@@ -608,8 +608,10 @@ div = 2
 source = "hsi"
 div = 1
 
-[clock.timg1]
-div = 2
+# APB1 at icn_ls_mcu / 4: with TIMG1PRE at reset the timers run at twice
+# APB1, icn_ls_mcu / 2 (RM0457 Rev. 5, 21.8.65).
+[clock.icn_apb1]
+div = 4
 "#
         );
         let frozen = compile(&source);
@@ -628,6 +630,17 @@ div = 2
             frozen.diagnostics()
         );
     }
+}
+
+#[test]
+fn stm32_timer_group_is_not_a_divider() {
+    let source = format!("{STM}\n[endpoints]\ncm33 = \"./mcu\"\n\n[clock.timg1]\ndiv = 2\n");
+    let error = compile_with_diagnostics(&source, Path::new("Consortium.toml"))
+        .expect_err("a timer group takes no divider");
+    assert!(
+        error.to_string().contains("no settings are available"),
+        "{error}"
+    );
 }
 
 #[test]

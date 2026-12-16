@@ -24,7 +24,7 @@ use consortium_data::config::{
 };
 use consortium_data::{
     chipmap::{ClockGate, ClockRoot},
-    clock::{STM32_FLEXGEN_SOURCES, stm32_divider},
+    clock::{STM32_FLEXGEN_SOURCES, stm32_divider, stm32_timer_group, stm32_timer_group_mul},
     oscillator::{self, Kind},
 };
 
@@ -740,13 +740,19 @@ fn declare_pll(
     let setting = match (catalog.target.family, stm, imx) {
         // Widths come from STM32 RCC PLLxCFGR2/3/6/7 and i.MX 93 PLL DIV,
         // NUMERATOR and DENOMINATOR. Electrical limits are checked after resolving rates.
+        // FBDIV is 16..=640 in integer mode and 20..=320 in fractional mode
+        // (RM0457 Rev. 5, 21.8.102).
         (Family::Stm32mp2, Some(((frefdiv, fbdiv), (postdiv1, postdiv2))), None)
             if matches!(
                 name,
                 "pll2" | "pll3" | "pll4" | "pll5" | "pll6" | "pll7" | "pll8"
             ) && matches!(source.as_str(), "hse" | "hsi" | "msi")
                 && (1..=63).contains(&frefdiv)
-                && (1..=4095).contains(&fbdiv)
+                && if declaration.frac.unwrap_or(0) == 0 {
+                    (16..=640).contains(&fbdiv)
+                } else {
+                    (20..=320).contains(&fbdiv)
+                }
                 && (1..=7).contains(&postdiv1)
                 && (1..=7).contains(&postdiv2)
                 && declaration.frac.unwrap_or(0) <= 0xff_ffff

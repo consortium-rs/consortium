@@ -1,0 +1,97 @@
+# Owners
+
+## ap (linux)  (8 clock, 3 doorbell, 3 memory, 8 peripheral, 2 window)
+  peripheral ADC1                          clock adc1_gate (rate unknown)  <- declared peripheral.adc1.owner
+  peripheral CAN2                          clock can2_gate (rate unknown)  <- declared peripheral.can2.owner
+  peripheral ENET_QOS                      clock enet_qos_gate (rate unknown)  <- declared peripheral.enet_qos.owner
+  peripheral LPI2C1                        clock lpi2c1_gate (rate unknown)  <- declared peripheral.lpi2c1.owner
+  peripheral LPI2C3                        clock lpi2c3_gate (rate unknown)  <- declared peripheral.lpi2c3.owner
+  peripheral LPUART1                       clock lpuart1_gate (rate unknown)  <- declared peripheral.lpuart1.owner
+  peripheral USDHC1                        clock usdhc1_gate (rate unknown)  <- declared peripheral.usdhc1.owner
+  peripheral USDHC2                        clock usdhc2_gate (rate unknown)  <- declared peripheral.usdhc2.owner
+  window     MU1:A                         <- declared ipc.channel[0].party.linux
+  window     MU2:A                         <- declared ipc.channel[1].party.linux
+  doorbell   MU1:6                         <- declared ipc.channel[0].party.linux.chan
+  doorbell   MU2:4                         <- declared ipc.channel[1].party.linux.ack_chan
+  doorbell   MU2:6                         <- declared ipc.channel[1].party.linux.chan
+  memory     dbg.cm33.memory               0x00484000..0x00486000 8 KiB; defmt ring of cm33  <- declared dbg.cm33.memory
+  memory     ipc.channel[0].config.memory  0x00480000..0x00484000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x00486000..0x00488000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  clock      adc1_gate                     <- implied by peripheral ADC1 peripheral.adc1
+  clock      can2_gate                     <- implied by peripheral CAN2 peripheral.can2
+  clock      enet_qos_gate                 <- implied by peripheral ENET_QOS peripheral.enet_qos
+  clock      lpi2c1_gate                   <- implied by peripheral LPI2C1 peripheral.lpi2c1
+  clock      lpi2c3_gate                   <- implied by peripheral LPI2C3 peripheral.lpi2c3
+  clock      lpuart1_gate                  <- implied by peripheral LPUART1 peripheral.lpuart1
+  clock      usdhc1_gate                   <- implied by peripheral USDHC1 peripheral.usdhc1
+  clock      usdhc2_gate                   <- implied by peripheral USDHC2 peripheral.usdhc2
+
+## cm33  (7 clock, 4 dma, 3 doorbell, 2 gpio, 1 gpio-port, 7 memory, 11 pad, 7 peripheral, 2 window)
+  peripheral CAN1                          clock can1_gate (24 MHz)  <- declared peripheral.can1.owner
+  peripheral LPI2C4                        clock lpi2c4_gate (24 MHz); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c4.owner
+  peripheral LPSPI3                        clock lpspi3_gate (24 MHz); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
+  peripheral LPTMR2                        clock lptmr2_gate (24 MHz)  <- declared peripheral.lptmr2.owner
+  peripheral LPUART3                       clock lpuart3_gate (24 MHz); pins rx=GPIO_IO15 tx=GPIO_IO14  <- declared peripheral.lpuart3.owner
+  peripheral TPM3                          clock tpm3_gate (rate unknown); pins ch0=GPIO_IO04  <- declared peripheral.tpm3.owner
+  peripheral WDOG3                         clock wdog3_gate (rate unknown)  <- declared peripheral.wdog3.owner
+  dma        DMA3_CH20                     <- declared peripheral.dma3_ch20.owner
+  dma        DMA3_CH21                     <- declared peripheral.dma3_ch21.owner
+  dma        DMA3_CH22                     <- declared peripheral.dma3_ch22.owner
+  dma        DMA3_CH23                     <- declared peripheral.dma3_ch23.owner
+  pad        GPIO_IO02                     ALT1; LPI2C4 sda  <- declared peripheral.lpi2c4.pin.sda
+  pad        GPIO_IO03                     ALT1; LPI2C4 scl  <- declared peripheral.lpi2c4.pin.scl
+  pad        GPIO_IO04                     ALT1; TPM3 ch0  <- declared peripheral.tpm3.pin.ch0
+  pad        GPIO_IO05                     ALT0  <- declared gpio.GPIO_IO05
+  pad        GPIO_IO06                     ALT0  <- declared gpio.GPIO_IO06
+  pad        GPIO_IO08                     ALT1; LPSPI3 pcs0  <- declared peripheral.lpspi3.pin.pcs0
+  pad        GPIO_IO09                     ALT1; LPSPI3 sin  <- declared peripheral.lpspi3.pin.sin
+  pad        GPIO_IO10                     ALT1; LPSPI3 sout  <- declared peripheral.lpspi3.pin.sout
+  pad        GPIO_IO11                     ALT1; LPSPI3 sck  <- declared peripheral.lpspi3.pin.sck
+  pad        GPIO_IO14                     ALT1; LPUART3 tx  <- declared peripheral.lpuart3.pin.tx
+  pad        GPIO_IO15                     ALT1; LPUART3 rx  <- declared peripheral.lpuart3.pin.rx
+  gpio-port  GPIO2                         <- implied by gpio GPIO_IO05 gpio.GPIO_IO05 (+1 more)
+  gpio       GPIO_IO05                     "probe_out"  <- declared gpio.GPIO_IO05
+  gpio       GPIO_IO06                     "probe_in"  <- declared gpio.GPIO_IO06
+  window     MU1:B                         <- declared ipc.channel[0].party.cm33
+  window     MU2:B                         <- declared ipc.channel[1].party.cm33
+  doorbell   MU1:7                         <- declared ipc.channel[0].party.cm33.chan
+  doorbell   MU2:5                         <- declared ipc.channel[1].party.cm33.ack_chan
+  doorbell   MU2:7                         <- declared ipc.channel[1].party.cm33.chan
+  memory     dbg.cm33.memory               0x00484000..0x00486000 8 KiB; defmt ring of cm33  <- declared dbg.cm33.memory
+  memory     ipc.channel[0].config.memory  0x00480000..0x00484000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x00486000..0x00488000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  memory     remoteproc.cm33.flash         0x0ffe3000..0x10000000 116 KiB; remoteproc cm33 flash  <- declared remoteproc.cm33.flash
+  memory     remoteproc.cm33.ram           0x20003000..0x2001e000 108 KiB; remoteproc cm33 ram  <- declared remoteproc.cm33.ram
+  memory     remoteproc.cm33.shmem         0x2001e000..0x2001f000 4 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
+  memory     remoteproc.cm33.vector        0x0ffe2000..0x0ffe3000 4 KiB; remoteproc cm33 vector  <- declared remoteproc.cm33.vector
+  clock      can1_gate                     24 MHz  <- implied by peripheral CAN1 peripheral.can1
+  clock      lpi2c4_gate                   24 MHz  <- implied by peripheral LPI2C4 peripheral.lpi2c4
+  clock      lpspi3_gate                   24 MHz  <- implied by peripheral LPSPI3 peripheral.lpspi3
+  clock      lptmr2_gate                   24 MHz  <- implied by peripheral LPTMR2 peripheral.lptmr2
+  clock      lpuart3_gate                  24 MHz  <- implied by peripheral LPUART3 peripheral.lpuart3
+  clock      tpm3_gate                     <- implied by peripheral TPM3 peripheral.tpm3
+  clock      wdog3_gate                    <- implied by peripheral WDOG3 peripheral.wdog3
+
+## platform: time driver  (1 clock, 1 peripheral)
+  peripheral LPIT1                         time driver of cm33  <- generated by time driver profile.time_driver
+  clock      lpit1_gate                    <- generated by time driver profile.time_driver
+
+## platform: secure stage  (2 memory)
+  memory     remoteproc.cm33.regions.S_CODE  0x0ffe0000..0x0ffe2000 8 KiB; secure stage of cm33, code  <- generated by secure stage remoteproc.cm33.secure_stage
+  memory     remoteproc.cm33.regions.S_RAM  0x20000000..0x20001000 4 KiB; secure stage of cm33, data  <- generated by secure stage remoteproc.cm33.secure_stage
+
+# Shared
+  memory     dbg.cm33.memory               ap (linux), cm33
+  memory     ipc.channel[0].config.memory  ap (linux), cm33
+  memory     ipc.channel[1].config.memory  ap (linux), cm33
+
+# Memory map
+  0x00480000..0x00484000    16 KiB  OCRAM     ipc "sensor"                ap (linux), cm33
+  0x00484000..0x00486000     8 KiB  OCRAM     defmt ring of cm33          ap (linux), cm33
+  0x00486000..0x00488000     8 KiB  OCRAM     ipc "control"               ap (linux), cm33
+  0x0ffe0000..0x0ffe2000     8 KiB  -         secure stage of cm33, code  platform: secure stage
+  0x0ffe2000..0x0ffe3000     4 KiB  -         remoteproc cm33 vector      cm33
+  0x0ffe3000..0x10000000   116 KiB  -         remoteproc cm33 flash       cm33
+  0x20000000..0x20001000     4 KiB  -         secure stage of cm33, data  platform: secure stage
+  0x20003000..0x2001e000   108 KiB  -         remoteproc cm33 ram         cm33
+  0x2001e000..0x2001f000     4 KiB  -         remoteproc cm33 shmem       cm33

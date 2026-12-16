@@ -311,7 +311,11 @@ fn automatic_check(clock: &ClockInfo, selected: bool) -> bool {
     if clock.declaration.is_some() {
         clock.check
     } else {
-        selected && matches!(clock.rate, Rate::Board(_))
+        // A timer group's rate assumes `TIMGxPRE` at reset, which no
+        // manifest field states, so the controller confirms it at boot.
+        selected
+            && (matches!(clock.rate, Rate::Board(_))
+                || matches!(clock.setting, ClockSetting::TimerGroup { .. }))
     }
 }
 

@@ -1,0 +1,169 @@
+# Project Roadmap
+
+**Status:** draft for discussion, 2026-12-11. It replaces the HAL implementation order,
+the "suggested order" of the HAL gap analysis, and the stage sections of the
+configuration pipeline note, which all ordered work separately. Several items are early
+ideas, marked _prospective_; they are listed so their dependencies are visible, not
+because they are scheduled.
+
+This page and its sub-roadmaps are the **only** place that orders work and records its
+state. Each track has its own page: [Support](support.md), [Communication](communication.md),
+[Expansion](expansion.md), [Boards](boards.md) and [Simplify](simplify.md). Detailed plans
+stay in each layer's section of the [development notes](../index.md) and are linked from
+the item they implement; they describe how, not when.
+
+## IDs
+
+Every item has an ID of the form `TRACK-<stage><step>.<item>`:
+
+- **Track:** `SUP` (support), `COM` (communication), `EXP` (expansion), `BRD` (boards),
+  `CLN` (simplify).
+- **Stage:** a letter. Within `SUP` the letters run in order (`SUP-A` before `SUP-B`);
+  `SUP-0` is the groundwork before stage A, and `SUP-R` is the re-run track. In the
+  other tracks a letter is one milestone or subsystem, and the horizons below give the
+  timing.
+- **Step:** a number after the letter (`SUP-C1` is stage C's first family slice).
+  `SUP-C0` holds stage C's cross-family items, which land inside the slices.
+- **Item:** `.n` after the step (`SUP-C1.3`), with an optional letter for a split item
+  (`SUP-C1.3a`).
+
+**State and changelogs.** An item's state is `Open`, `In progress`, `Blocked (reason)` or
+`Done (YYYY-MM-DD)`, and nothing else: no description of what was done. What a finished item delivered, how
+it was verified and what it carried forward go into its track's changelog, under the
+date it was done: [Support](../changelog/support.md) for `SUP`,
+[Communication](../changelog/communication.md) for `COM`,
+[Expansion](../changelog/expansion.md) for `EXP`,
+[Board Verification](../changelog/boards.md) for `BRD` and
+[Maintenance](../changelog/maintenance.md) for `CLN`.
+Every finished item also gets one line in the [project changelog](../changelog/index.md), the
+single timeline of what was completed when.
+Plans follow the same rule: a finished step keeps its design text and gains a
+`Done (YYYY-MM-DD)` marker linking to the changelog entry.
+
+IDs are permanent: a finished item keeps its ID, and a dropped one is struck through,
+not reused. Code comments, diagnostics and docs use these IDs. Commit messages and the
+dated [engineering logs](../verification/log/index.md) keep the IDs they were written with; the
+[old ID map](#old-id-map) translates them.
+
+## Summary
+
+| Track                     | Contents                                                                                   | State                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` built, its board runs open       |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                       | `-memory` validated on hardware; wired transports host-tested only |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI not started              |
+| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                                     | Not started; gated on ST and NXP being complete                    |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                           | `CLN-B` done; the rest gated on `SUP-D`                            |
+
+Four rules set the order:
+
+1. **Support is the critical path.** Everything else either runs on top of generated
+   `init()` and the manifest or has to be rewritten when they change. Nothing in the other
+   tracks may block a `SUP` stage.
+2. **Simplify comes before breadth.** The clean-out runs once `SUP-D` is done and before
+   new boards, new protocols or new crates. Every crate or chip added first is one more
+   thing to merge, rename or delete.
+3. **A simulator before hardware wherever one exists.** QEMU for OP-TEE, the host
+   fake-region and fake-doorbell tests for IPC, a headless renderer for HMI. A hardware
+   run then checks the hardware, not our logic.
+4. **New vendors after ST and NXP are complete,** as defined under [Boards](boards.md#boards-brd).
+
+## Horizons
+
+The horizons are ordered; items within one are not, unless a dependency says so.
+
+**Horizon 1: until `SUP-D` is done.** Support finishes `SUP-C`, `SUP-R` and `SUP-D`. The
+other tracks take only work that is small, adds no crate, and would survive the
+clean-out:
+
+| Item                                             | Why now                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `SUP-C`, `SUP-R`, `SUP-D`                        | Critical path                                                                |
+| `COM-A1` Validated rkyv decode without `alloc`   | Removes UB from the default no-`alloc` path; one file                        |
+| `COM-A2` Schema fingerprint at `Connect`         | Changes the descriptor format, which is cheapest before anyone depends on it |
+| `COM-A3` Wired transports on hardware            | UART and FDCAN have never run on a board                                     |
+| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run           |
+| `SUP-F0` Clock tree as JSON and a read-only view | The resolved tree already exists (`csti check --emit clocks`)                |
+| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                    |
+
+**Horizon 2: the clean-out.** `CLN-C` to `CLN-E` (`CLN-B` ran early). It starts when `SUP-D` is done. Nothing
+new is added to the workspace while it runs, except fixes.
+
+**Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
+`COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest; `EXP-A2` TEE on
+hardware, `EXP-B` the Pocket production shell, `EXP-D` CMSE secure firmware; `SUP-E`
+HAL breadth; `SUP-F1`–`F2` and `SUP-G` configurator and KiCad; `COM-C` zero-copy, formal
+models and new protocols; `BRD`; `EXP-C` ORT once it has a design.
+
+## Questions for Discussion
+
+None open. New questions go here until they are decided.
+
+## Decisions
+
+- **Boot-firmware inputs are staged, not built** (2026-12-11). Generated configuration for
+  other projects (OP-TEE's RIF trees, the System Manager configuration) goes into `dist/`;
+  rebuilding the boot firmware stays with the BSP until `EXP-E`.
+- **Shared and secure STM32MP2 pins are rejected** (2026-12-11). Pins with no CID and A-core
+  pins in the secure world have no manifest spelling until `SUP-D4`.
+- **Suspend is unsupported and documented** (2026-12-11). On i.MX 93, TF-A takes OCRAM and
+  WAKEUPMIX grants back when Linux resumes, so a non-secure CM33 does not survive A-core
+  suspend until `SUP-D3`.
+- **Hardware coverage is planned per part** (2026-12-11). STM32MP235 runs on the
+  STM32MP257F-DK from a second SD card flashed with an STM32MP235 board image (`SUP-C1.9`).
+  STM32MP215 is postponed: its board has no on-board debugger and only Dupont pins for the
+  virtual COM port (`SUP-C1.10`). i.MX 952 waits for NXP to publish its FRDM board
+  (`SUP-C3.7`). A slice is done with its own board run; these runs close separately.
+- **New crates wait for the clean-out** (2026-12-11). `COM-B1` (RPMsg) starts after `CLN`,
+  in the post-clean-out crate shape.
+- **The board gate is the "officially supported" threshold** (2026-12-11). TEE on a board,
+  wired transports on hardware and HMI on a display are all required before a chip is
+  called officially supported.
+- **FFI covers both a Zenoh bridge and C interop** (2026-12-11). `COM-B2` brings back
+  `consortium-ffi` for C headers and a C API over the transports, and adds a Zenoh bridge
+  that carries channels off the board.
+- **Radios belong in IPC** (2026-12-11). IPC covers every communication pattern Consortium
+  supports, between cores or between chips: an STM32MP257 talking to an STSPIN32G4 over
+  UART or FDCAN is configured as IPC, and BLE and 802.15.4 join the same model (`COM-C3`).
+- **Formal methods start with functional-safety properties** (2026-12-11). `COM-C2`
+  proves the properties a safety case would cite first; which protocol property that is
+  gets chosen when the item starts.
+- **Register versions** stay deferred until a driver needs them.
+- **Drivers claim in their constructors** and release on `Drop` (2026-12-08).
+
+## Old ID map
+
+For commit messages and dated logs written before 2026-12-11.
+
+| Old                                        | New                                         |
+| ------------------------------------------ | ------------------------------------------- |
+| Phase 0, Phase 1, P1.1–P1.8                | `SUP-0`, `SUP-0.1`–`SUP-0.8`                |
+| Stage A, steps 1–6                         | `SUP-A`, `SUP-A1`–`SUP-A6`                  |
+| P2.5                                       | `SUP-A1`                                    |
+| P2.1                                       | `SUP-A2`                                    |
+| P2.7                                       | `SUP-A3`                                    |
+| P2.6, P3.1                                 | `SUP-A4`                                    |
+| P2.8                                       | `SUP-A5`                                    |
+| P2.4 (HAL side), P3.3                      | `SUP-A6`                                    |
+| Stage B, step 7, M0–M5                     | `SUP-B`, `SUP-B1`, `SUP-B1.0`–`SUP-B1.5`    |
+| Step 8, P6.1, B8.1–B8.4                    | `SUP-B2`, `SUP-B2.1`–`SUP-B2.4`             |
+| CI host tests (stage B)                    | `SUP-B3`                                    |
+| Stage C                                    | `SUP-C`                                     |
+| P2.2                                       | `SUP-C0.1`                                  |
+| P2.3, P3.4                                 | `SUP-C0.2`                                  |
+| P2.4 (lowering)                            | `SUP-C0.3`                                  |
+| P6.5                                       | `SUP-C0.4`                                  |
+| Step 9, C9.0–C9.8                          | `SUP-C1`, `SUP-C1.0`–`SUP-C1.8`             |
+| P6.2                                       | `SUP-C1.6` (with the CID check, `SUP-C1.2`) |
+| Step 10, C10.1–C10.9, P6.3                 | `SUP-C2`, `SUP-C2.1`–`SUP-C2.9`             |
+| Step 11, C11.1–C11.6                       | `SUP-C3`, `SUP-C3.1`–`SUP-C3.6`             |
+| P6.4                                       | `SUP-C3.5`                                  |
+| Track R, R0–R5                             | `SUP-R`, `SUP-R0`–`SUP-R5`                  |
+| Stage D, steps 12–16                       | `SUP-D`, `SUP-D1`–`SUP-D5`                  |
+| P3.2, P3.6, P3.5                           | `SUP-D1`, `SUP-D2`, `SUP-D3`                |
+| Stage E, Phase 4, P4.1–P4.7                | `SUP-E`, `SUP-E1`, `SUP-E1.1`–`SUP-E1.7`    |
+| Phase 5                                    | `SUP-E2`                                    |
+| "After stage C: reorganize `examples/`"    | `CLN-D1`                                    |
+| COM-1, COM-2, COM-3a (draft of 2026-12-11) | `COM-A1`, `COM-A2`, `COM-A3`                |
+| COM-4, COM-8, COM-3b                       | `COM-B1`, `COM-B2`, `COM-B3`                |
+| COM-5, COM-6, COM-7                        | `COM-C1`, `COM-C2`, `COM-C3`                |

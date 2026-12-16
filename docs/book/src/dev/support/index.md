@@ -1,0 +1,37 @@
+# Support Layer
+
+The support layer is everything below the communication layer that lets a controller core
+own hardware: the generated PACs and chip data (`consortium-data`), the chip HALs
+(`consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`), platform management
+(`consortium-hal::{claim, pmi}`, `consortium-pmi-scmi`, `consortium-pmi-cmse`), and the
+configuration pipeline that lowers a manifest into generated `init()` code, device trees
+and boot-firmware snippets (`consortium-cfg`).
+
+Work is ordered in the [Support roadmap](../roadmap/support.md); what finished items
+delivered is in the [Support changelog](../changelog/support.md).
+
+## Decisions and analysis
+
+- [HAL Decisions](hal/hal-decisions.md): the standing decisions behind the PACs and chip
+  HALs.
+- [HAL Gap Analysis](hal/embassy-gap.md): what the HALs lack against Embassy, each gap
+  tied to the roadmap item that closes it.
+- [Pin Assignment](hal/pin-assignment.md): how the manifest owns pins, and the
+  access-control IR.
+
+## Plans
+
+- [SUP-A4 Typed Interrupts and `Peri`](hal/sup-a4-typed-interrupts.md)
+- [SUP-B1 Configuration Pipeline](cfg/pipeline.md)
+- [SUP-B2 i.MX 95 System Manager Binding](pmi/sup-b2-imx95-binding.md)
+- [SUP-C1 STM32MP2](hal/sup-c1-stm32mp2.md)
+- [SUP-C2 i.MX 93](hal/sup-c2-imx93.md), with
+  [Secure Stage and CMSE](pmi/secure-stage.md)
+- [SUP-C3 i.MX 95/952](hal/sup-c3-imx95.md)
+
+## Subsystems
+
+- [Platform Management](pmi/index.md): how a core obtains clocks, pins, power and resets
+  it does not own.
+- [Chip Database](chip-database/index.md): the proposed standalone catalog of chip
+  descriptions.

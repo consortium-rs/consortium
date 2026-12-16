@@ -1,0 +1,107 @@
+# Owners
+
+## ap (linux)  (7 clock, 4 doorbell, 4 memory, 8 peripheral, 2 window)
+  peripheral CAN2                          clock can2 (40 MHz)  <- declared peripheral.can2.owner
+  peripheral CAN5                          clock can5 (40 MHz)  <- declared peripheral.can5.owner
+  peripheral LPI2C2                        clock lpi2c2 (24 MHz)  <- declared peripheral.lpi2c2.owner
+  peripheral LPI2C3                        clock lpi2c3 (24 MHz)  <- declared peripheral.lpi2c3.owner
+  peripheral LPI2C4                        clock lpi2c4 (24 MHz)  <- declared peripheral.lpi2c4.owner
+  peripheral LPUART1                       clock lpuart1 (24 MHz)  <- declared peripheral.lpuart1.owner
+  peripheral USDHC1                        clock usdhc1 (400 MHz)  <- declared peripheral.usdhc1.owner
+  peripheral WDOG3                         <- declared peripheral.wdog3.owner
+  window     MU7:A                         <- declared ipc.channel[0].party.linux (+1 more)
+  window     MU8:A                         <- declared ipc.channel[1].party.linux
+  doorbell   MU7:4                         <- declared ipc.channel[2].party.linux.chan
+  doorbell   MU7:6                         <- declared ipc.channel[0].party.linux.chan
+  doorbell   MU8:4                         <- declared ipc.channel[1].party.linux.ack_chan
+  doorbell   MU8:6                         <- declared ipc.channel[1].party.linux.chan
+  memory     dbg.cm7.memory                0x88304000..0x88306000 8 KiB; defmt ring of cm7  <- declared dbg.cm7.memory
+  memory     ipc.channel[0].config.memory  0x88300000..0x88304000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x88306000..0x88308000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  memory     ipc.channel[2].config.memory  0x88310000..0x88320000 64 KiB; ipc "bulk" cached  <- declared ipc.channel[2].config.memory
+  clock      can2                          40 MHz  <- implied by peripheral CAN2 peripheral.can2
+  clock      can5                          40 MHz  <- implied by peripheral CAN5 peripheral.can5
+  clock      lpi2c2                        24 MHz  <- implied by peripheral LPI2C2 peripheral.lpi2c2
+  clock      lpi2c3                        24 MHz  <- implied by peripheral LPI2C3 peripheral.lpi2c3
+  clock      lpi2c4                        24 MHz  <- implied by peripheral LPI2C4 peripheral.lpi2c4
+  clock      lpuart1                       24 MHz  <- implied by peripheral LPUART1 peripheral.lpuart1
+  clock      usdhc1                        400 MHz  <- implied by peripheral USDHC1 peripheral.usdhc1
+
+## cm7  (5 clock, 4 dma, 4 doorbell, 2 gpio, 1 gpio-port, 8 memory, 13 pad, 6 peripheral, 2 window)
+  peripheral CAN4                          clock can4 (24 MHz); pins rx=GPIO_IO05 tx=GPIO_IO04  <- declared peripheral.can4.owner
+  peripheral LPI2C6                        clock lpi2c6 (24 MHz); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c6.owner
+  peripheral LPSPI3                        clock lpspi3 (24 MHz); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
+  peripheral LPUART7                       clock lpuart7 (24 MHz); pins rx=GPIO_IO37 tx=GPIO_IO36  <- declared peripheral.lpuart7.owner
+  peripheral TPM5                          clock tpm5 (24 MHz); pins ch0=GPIO_IO06  <- declared peripheral.tpm5.owner
+  peripheral WDOG5                         <- declared peripheral.wdog5.owner
+  dma        EDMA5_2_CH0                   <- declared peripheral.edma5_2_ch0.owner
+  dma        EDMA5_2_CH1                   <- declared peripheral.edma5_2_ch1.owner
+  dma        EDMA5_2_CH2                   <- declared peripheral.edma5_2_ch2.owner
+  dma        EDMA5_2_CH3                   <- declared peripheral.edma5_2_ch3.owner
+  pad        GPIO_IO02                     ALT6; LPI2C6 sda  <- declared peripheral.lpi2c6.pin.sda
+  pad        GPIO_IO03                     ALT6; LPI2C6 scl  <- declared peripheral.lpi2c6.pin.scl
+  pad        GPIO_IO04                     ALT3; CAN4 tx  <- declared peripheral.can4.pin.tx
+  pad        GPIO_IO05                     ALT3; CAN4 rx  <- declared peripheral.can4.pin.rx
+  pad        GPIO_IO06                     ALT1; TPM5 ch0  <- declared peripheral.tpm5.pin.ch0
+  pad        GPIO_IO08                     ALT1; LPSPI3 pcs0  <- declared peripheral.lpspi3.pin.pcs0
+  pad        GPIO_IO09                     ALT1; LPSPI3 sin  <- declared peripheral.lpspi3.pin.sin
+  pad        GPIO_IO10                     ALT1; LPSPI3 sout  <- declared peripheral.lpspi3.pin.sout
+  pad        GPIO_IO11                     ALT1; LPSPI3 sck  <- declared peripheral.lpspi3.pin.sck
+  pad        GPIO_IO12                     ALT0  <- declared gpio.GPIO_IO12
+  pad        GPIO_IO13                     ALT0  <- declared gpio.GPIO_IO13
+  pad        GPIO_IO36                     ALT2; LPUART7 tx  <- declared peripheral.lpuart7.pin.tx
+  pad        GPIO_IO37                     ALT2; LPUART7 rx  <- declared peripheral.lpuart7.pin.rx
+  gpio-port  GPIO2                         <- implied by gpio GPIO_IO12 gpio.GPIO_IO12 (+1 more)
+  gpio       GPIO_IO12                     "probe_out"  <- declared gpio.GPIO_IO12
+  gpio       GPIO_IO13                     "probe_in"  <- declared gpio.GPIO_IO13
+  window     MU7:B                         <- declared ipc.channel[0].party.cm7 (+1 more)
+  window     MU8:B                         <- declared ipc.channel[1].party.cm7
+  doorbell   MU7:5                         <- declared ipc.channel[2].party.cm7.chan
+  doorbell   MU7:7                         <- declared ipc.channel[0].party.cm7.chan
+  doorbell   MU8:5                         <- declared ipc.channel[1].party.cm7.ack_chan
+  doorbell   MU8:7                         <- declared ipc.channel[1].party.cm7.chan
+  memory     dbg.cm7.memory                0x88304000..0x88306000 8 KiB; defmt ring of cm7  <- declared dbg.cm7.memory
+  memory     ipc.channel[0].config.memory  0x88300000..0x88304000 16 KiB; ipc "sensor"  <- declared ipc.channel[0].config.memory
+  memory     ipc.channel[1].config.memory  0x88306000..0x88308000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
+  memory     ipc.channel[2].config.memory  0x88310000..0x88320000 64 KiB; ipc "bulk" cached  <- declared ipc.channel[2].config.memory
+  memory     remoteproc.cm7.flash          0x00001000..0x00040000 252 KiB; remoteproc cm7 flash  <- declared remoteproc.cm7.flash
+  memory     remoteproc.cm7.ram            0x20000000..0x20040000 256 KiB; remoteproc cm7 ram  <- declared remoteproc.cm7.ram
+  memory     remoteproc.cm7.shmem          0x88220000..0x88221000 4 KiB; remoteproc cm7 shmem  <- declared remoteproc.cm7.shmem
+  memory     remoteproc.cm7.vector         0x00000000..0x00001000 4 KiB; remoteproc cm7 vector  <- declared remoteproc.cm7.vector
+  clock      can4                          24 MHz  <- implied by peripheral CAN4 peripheral.can4
+  clock      lpi2c6                        24 MHz  <- implied by peripheral LPI2C6 peripheral.lpi2c6
+  clock      lpspi3                        24 MHz  <- implied by peripheral LPSPI3 peripheral.lpspi3
+  clock      lpuart7                       24 MHz  <- implied by peripheral LPUART7 peripheral.lpuart7
+  clock      tpm5                          24 MHz  <- implied by peripheral TPM5 peripheral.tpm5
+
+## platform: time driver  (1 clock, 1 peripheral)
+  peripheral LPIT1                         time driver of cm7  <- generated by time driver profile.time_driver
+  clock      busaon                        133333333 Hz  <- generated by time driver profile.time_driver
+
+## platform: SCMI agent  (3 doorbell, 3 memory, 1 window)
+  window     MU5:A                         <- generated by SCMI agent platform.scmi[0].window
+  doorbell   MU5:0                         SCMI channel 0 of cm7  <- generated by SCMI agent platform.scmi[0].channels[0].db
+  doorbell   MU5:1                         SCMI channel 1 of cm7  <- generated by SCMI agent platform.scmi[0].channels[1].db
+  doorbell   MU5:2                         SCMI channel 2 of cm7  <- generated by SCMI agent platform.scmi[0].channels[2].db
+  memory     platform.scmi[0].channels[0].shmem  0x04611000..0x04611080 128 B; SCMI channel 0 of cm7  <- generated by SCMI agent platform.scmi[0].channels[0].shmem
+  memory     platform.scmi[0].channels[1].shmem  0x04611080..0x04611100 128 B; SCMI channel 1 of cm7  <- generated by SCMI agent platform.scmi[0].channels[1].shmem
+  memory     platform.scmi[0].channels[2].shmem  0x04611100..0x04611180 128 B; SCMI channel 2 of cm7  <- generated by SCMI agent platform.scmi[0].channels[2].shmem
+
+# Shared
+  memory     dbg.cm7.memory                ap (linux), cm7
+  memory     ipc.channel[0].config.memory  ap (linux), cm7
+  memory     ipc.channel[1].config.memory  ap (linux), cm7
+  memory     ipc.channel[2].config.memory  ap (linux), cm7
+
+# Memory map
+  0x00000000..0x00001000     4 KiB  -         remoteproc cm7 vector       cm7
+  0x00001000..0x00040000   252 KiB  -         remoteproc cm7 flash        cm7
+  0x04611000..0x04611080     128 B  -         SCMI channel 0 of cm7       platform: SCMI agent
+  0x04611080..0x04611100     128 B  -         SCMI channel 1 of cm7       platform: SCMI agent
+  0x04611100..0x04611180     128 B  -         SCMI channel 2 of cm7       platform: SCMI agent
+  0x20000000..0x20040000   256 KiB  -         remoteproc cm7 ram          cm7
+  0x88220000..0x88221000     4 KiB  DDR       remoteproc cm7 shmem        cm7  reserved
+  0x88300000..0x88304000    16 KiB  DDR       ipc "sensor"                ap (linux), cm7
+  0x88304000..0x88306000     8 KiB  DDR       defmt ring of cm7           ap (linux), cm7
+  0x88306000..0x88308000     8 KiB  DDR       ipc "control"               ap (linux), cm7
+  0x88310000..0x88320000    64 KiB  DDR       ipc "bulk" cached           ap (linux), cm7

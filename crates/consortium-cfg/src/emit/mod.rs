@@ -23,3 +23,4 @@ pub mod platform;
 pub mod rust;
 
 pub mod clocks;
+pub mod resources;

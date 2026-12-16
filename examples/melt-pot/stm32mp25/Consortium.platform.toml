@@ -7,7 +7,7 @@
 # `mcu/src/platform_check.rs`, which prints graded `HIL P1`..`HIL P5` lines
 # before the IPC stages. Build with
 # `csti build --manifest Consortium.platform.toml --dist dist-platform`; the
-# runbook is `docs/book/src/maintenance/dev/hil/platform-runs.md`.
+# runbook is `docs/book/src/dev/verification/platform-runs.md`.
 
 # melt-pot on STM32MP257: CA35 Linux application + CM33 real-time firmware.
 # The CM0+ low-power core is intentionally not used by this example.
