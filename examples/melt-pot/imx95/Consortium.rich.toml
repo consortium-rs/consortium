@@ -108,8 +108,7 @@ mtu           = 4096
 # imx-sm's `g_clockRootMux` in `devices/MIMX95/drivers/fsl_clock.c`) divided
 # by one; the System Manager configuration does not change them. HIL S2 read
 # LPUART3's, set the same way, at 24 MHz. Generated `init()` reads each over
-# SCMI at boot and checks it. Linux's roots are the System Manager's to set for
-# Linux, so they are not declared.
+# SCMI at boot and checks it. Linux's roots follow below.
 [clock.lpuart7]
 source = "osc_24m"
 div    = 1
@@ -127,6 +126,58 @@ source = "osc_24m"
 div    = 1
 
 [clock.tpm5]
+source = "osc_24m"
+div    = 1
+
+# SYSPLL1's PFD1, which the boot ROM programs (neither imx-sm nor its board
+# configuration sets it). 800 MHz is inferred, not read: Linux's 40 and 400 MHz
+# requests below divide evenly from it, and BUSAON's 133.33 MHz ceiling
+# (IMX95RM Rev. 7 p. 407) is its half divided by three. A board read of
+# BUSAON (`clk_summary`, or the System Manager monitor's `clock.r`) confirms it.
+[clock.syspll1_pfd1]
+rate = 800_000_000
+
+[clock.syspll1_pfd1_div2]
+rate = 400_000_000
+
+# BUSAON at the run level imx-sm's `dev_sm_perf.c` selects: SYSPLL1_PFD1_DIV2
+# (mux 2) divided by three. It clocks the CM7's LPIT1 time driver, which takes
+# the rate it reads over SCMI at boot. `check = false` keeps that read from
+# being compared with this inferred rate until a board confirms PFD1.
+[clock.busaon]
+source = "syspll1_pfd1_div2"
+div    = 3
+check  = false
+
+# Linux's roots, as the FRDM's `imx95.dtsi` assigns them: CAN2 and CAN5 at
+# 40 MHz and USDHC1 at 400 MHz from SYSPLL1 PFD1. Nothing assigns LPUART1 or
+# LPI2C2–4, so they keep the reset setting. The same file also assigns CAN4,
+# which is the CM7's here, so the board tree must keep `flexcan4` disabled.
+[clock.can2]
+source = "syspll1_pfd1_div2"
+div    = 10
+
+[clock.can5]
+source = "syspll1_pfd1_div2"
+div    = 10
+
+[clock.usdhc1]
+source = "syspll1_pfd1"
+div    = 2
+
+[clock.lpuart1]
+source = "osc_24m"
+div    = 1
+
+[clock.lpi2c2]
+source = "osc_24m"
+div    = 1
+
+[clock.lpi2c3]
+source = "osc_24m"
+div    = 1
+
+[clock.lpi2c4]
 source = "osc_24m"
 div    = 1
 
