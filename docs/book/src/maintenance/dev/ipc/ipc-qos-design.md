@@ -152,13 +152,13 @@ Total header overhead: 12 bytes (up from 8).
 
 ## Crate Changes Summary
 
-| Crate                               | Change                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------ |
-| `consortium-ipc`                    | Add `Priority` enum; bump `Transport::send` signature; add `FLAG_BACKPRESSURE` |
-| `consortium-ipc-transport-memory`   | Write priority byte in slot; check backpressure flag                           |
-| `consortium-runtime-app` UIO path   | Read priority byte; expose it from the runtime UIO receive path                |
-| `consortium-ipc` (new module `qos`) | `PriorityMux`                                                                  |
-| Descriptor (UIO)                    | Version field: `1 → 2`; slot header size: `8 → 12`                             |
+| Crate                                     | Change                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `consortium_core::ipc`                    | Add `Priority` enum; bump `Transport::send` signature; add `FLAG_BACKPRESSURE` |
+| `consortium-ipc-transport-memory`         | Write priority byte in slot; check backpressure flag                           |
+| `consortium-runtime-app` UIO path         | Read priority byte; expose it from the runtime UIO receive path                |
+| `consortium_core::ipc` (new module `qos`) | `PriorityMux`                                                                  |
+| Descriptor (UIO)                          | Version field: `1 → 2`; slot header size: `8 → 12`                             |
 
 ---
 

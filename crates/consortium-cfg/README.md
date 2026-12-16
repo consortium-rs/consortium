@@ -24,8 +24,7 @@ Consortium.toml
 diagnostics. `Frozen::analyses` computes the UIO and firmware memory layouts,
 controller setup, and interrupt routing once for the emitters and builder.
 
-Schema types come from [`consortium-cfg-common`](../consortium-cfg-common); chip
-databases, per-core chip maps, and vendor device trees come from
+Schema types (re-exported here as `config`), chip databases, per-core chip maps, and vendor device trees come from
 [`consortium-data`](../consortium-data) (re-exported here as `database`, `chipmap`,
 `signal` for historical paths). [`consortium-builder`](../consortium-builder) drives this
 and adds compilation, staging, and packaging.
@@ -126,7 +125,7 @@ adds to their own files; complete generated trees are SUP-D of the
 ## Adding to the schema
 
 Work outward, because each step's tests depend on the previous: schema types in
-`consortium-cfg-common` → claims and validation in `resolve` → shared IR and its
+`consortium-data`'s `config` → claims and validation in `resolve` → shared IR and its
 backends. Update the diagnostic and IR snapshots under `tests/` when they change.
 
 ## Testing

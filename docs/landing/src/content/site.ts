@@ -169,15 +169,9 @@ export const site: Site = {
     lede: 'From wire protocol to human interface, each concern is its own crate.',
     items: [
       {
-        category: 'Core IPC',
-        name: 'consortium-ipc',
-        desc: 'Typed `Channel` and `Transceiver` over any transport, and `IpcSafe`.',
-        accent: 'accent',
-      },
-      {
         category: 'Core',
         name: 'consortium-core',
-        desc: 'Shared-memory regions, IPCC/MU/HSEM/GPIO doorbells, and the transport traits every subsystem shares.',
+        desc: 'Regions, IPCC/MU/HSEM/GPIO doorbells and transport traits, plus typed `Channel`/`Transceiver`/`IpcSafe`, postcard/prost/rkyv codecs and one `defmt`/`tracing` logging facade.',
         accent: 'accent2',
       },
       {
@@ -197,12 +191,6 @@ export const site: Site = {
         name: 'consortium-ipc-transport-fdcan',
         desc: 'Segmented IPC over classic and FD CAN frames.',
         accent: 'accent2',
-      },
-      {
-        category: 'Codecs',
-        name: 'consortium-codec',
-        desc: 'postcard, prost and rkyv codec families for IPC and TEE.',
-        accent: 'accent',
       },
       {
         category: 'Configuration',
@@ -233,12 +221,6 @@ export const site: Site = {
         name: 'consortium-dbg',
         desc: 'Shared-memory `defmt` logging with an optional panic handler.',
         accent: 'accent',
-      },
-      {
-        category: 'Logging',
-        name: 'consortium-log',
-        desc: 'One `defmt`/`tracing` facade so generated and cross-platform code share a call site.',
-        accent: 'accent2',
       },
       {
         category: 'TEE',
@@ -388,7 +370,7 @@ export const site: Site = {
       { label: 'Roadmap', href: `${docs}/maintenance/dev/roadmap.html` },
       { label: 'Changelog', href: `${docs}/maintenance/changelog.html` },
       { label: 'GitHub', href: github },
-      { label: 'Crates.io', href: 'https://crates.io/crates/consortium-ipc' },
+      { label: 'Crates.io', href: 'https://crates.io/crates/consortium-core' },
     ],
   },
 }

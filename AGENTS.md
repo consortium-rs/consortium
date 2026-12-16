@@ -10,17 +10,22 @@ The current implementation centers on explicit cross-core contracts:
 - `consortium-core` owns the primitives below every subsystem: shared-memory regions,
   the descriptor header, doorbells (the `Doorbell` trait, `Chan`, `Side`, the
   Type-A bells, and the GPIO doorbell), the transport traits (async, non-blocking
-  `Try*`, `Connect`, `AckSendTransport`), and the `wait` helpers over them.
-- `consortium-ipc` defines typed channels and `IpcSafe`, and re-exports core's
-  doorbell and transport vocabulary.
+  `Try*`, `Connect`, `AckSendTransport`), and the `wait` helpers over them. Beside
+  those it holds the vocabulary every layer shares: `codec` (codec families used by
+  IPC and TEE parameter conversion), `log` (the common `defmt`/`tracing` facade used
+  by generated and cross-platform code), and `ipc` (typed channels, transceivers and
+  `IpcSafe`, re-exporting the doorbell and transport vocabulary).
   - `consortium-ipc-transport-memory` owns the descriptor/slot shared-memory transport.
   - `consortium-ipc-transport-uart` provides COBS/CRC-framed wired IPC for embedded and Unix
     serial backends.
   - `consortium-ipc-transport-fdcan` provides segmented wired IPC over CAN frames, with
-    chip glue in `consortium-ipc-transport-fdcan-embedded`.
-- `consortium-codec` defines codec families used by IPC and TEE parameter conversion.
-- `consortium-cfg-common` and `consortium-cfg` own the current `Consortium.toml`
-  schema, chip databases, validation, and DTS/UIO-oriented transpilers.
+    chip glue behind its chip features.
+- `consortium-macros` is the single `proc-macro` facade (one feature per family:
+  `codec`, `ipc`, `log`, `runtime`, `tee`); `consortium-macros-impl` holds every
+  expansion and its snapshot tests.
+- `consortium-data` owns the current `Consortium.toml` schema (`config`) and the chip
+  databases; `consortium-cfg` owns validation, lowering, and the DTS/UIO-oriented
+  transpilers (its `dts` module is the DTS language tooling).
 - `consortium-hal`, chip HAL crates, and generated PAC crates provide early
   firmware-side peripheral access for i.MX9 and STM32MP2 targets.
 - `consortium-hal::pmi` defines platform-management provider traits (clock, pin
@@ -28,13 +33,11 @@ The current implementation centers on explicit cross-core contracts:
   implements them as an SCMI agent over core's region and doorbell primitives.
 - `consortium-dbg` implements shared-memory `defmt` logging and an optional panic
   handler.
-- `consortium-log` is the common `defmt`/`tracing` facade used by generated and
-  cross-platform code.
 - `consortium-tee` handles the trusted execution environment contracts.
 - `consortium-hmi` owns the backend-neutral HMI command bridge;
   `consortium-hmi-webkit` adapts it to Cog/WPE WebKit, and
   `consortium-hmi-pocket` provides the native PocketJS prototype.
-  `consortium-hmi-input` is the shared `no_std`, `IpcSafe` input-event model.
+  `consortium_hmi::input` is the shared `no_std`, `IpcSafe` input-event model.
 
 ## Commands
 
@@ -103,21 +106,19 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 
 ## Workspace Shape
 
-| Area            | Crates                                                                                                                                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core            | `consortium-core` (regions, descriptor header, `Doorbell`/`Chan`/`Side`, Type-A bells, GPIO doorbell, transport traits, `wait`)                                                                                                   |
-| Core IPC        | `consortium-ipc`, `consortium-ipc-macros`, `consortium-ipc-macros-impl`                                                                                                                                                           |
-| Codecs          | `consortium-codec`, `consortium-codec-macros`, `consortium-codec-macros-impl`                                                                                                                                                     |
-| Transports      | `consortium-ipc-transport-memory`, `consortium-ipc-transport-uart*`, `consortium-ipc-transport-fdcan*`                                                                                                                            |
-| Configuration   | `consortium-cfg-common`, `consortium-cfg`, `consortium-dts`, `consortium-data`                                                                                                                                                    |
-| Platform mgmt   | `consortium-pmi-scmi`, `consortium-pmi-cmse`                                                                                                                                                                                      |
-| HAL/PAC         | `consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pac-imx9`, `consortium-pac-stm32mp2`                                                                                                              |
-| Macro helpers   | `consortium-macros-helpers`                                                                                                                                                                                                       |
-| Runtimes/build  | `consortium-runtime-app`, `consortium-runtime-mcu`, `consortium-runtime-macros`, `consortium-runtime-macros-impl`, `consortium-runtime-spl`, `consortium-runtime-sys`, `consortium-builder`, `csti` (in `crates/consortium-cli/`) |
-| Logging/debug   | `consortium-log`, `consortium-log-macros`, `consortium-dbg`                                                                                                                                                                       |
-| TEE             | `consortium-tee`, `consortium-tee-macros`, `consortium-tee-macros-impl`                                                                                                                                                           |
-| HMI/Cog/ORT/FFI | `consortium-hmi`, `consortium-hmi-input`, `consortium-hmi-webkit`, `consortium-hmi-pocket`, `cogcore`, `cogcore-sys`, `consortium-ort`, `consortium-ffi`                                                                          |
-| Examples        | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                                                                                                                          |
+| Area           | Crates                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Core           | `consortium-core` (regions, descriptor header, doorbells, transport traits, `wait`, and the `codec`, `log` and `ipc` modules) |
+| Transports     | `consortium-ipc-transport-memory`, `consortium-ipc-transport-uart`, `consortium-ipc-transport-fdcan`                          |
+| Macros         | `consortium-macros`, `consortium-macros-impl`                                                                                 |
+| Configuration  | `consortium-data` (schema and databases), `consortium-cfg` (validation, lowering, emitters, `dts`)                            |
+| Platform mgmt  | `consortium-pmi-scmi`, `consortium-pmi-cmse`                                                                                  |
+| HAL/PAC        | `consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pac-imx9`, `consortium-pac-stm32mp2`          |
+| Runtimes/build | `consortium-runtime-app`, `consortium-runtime-mcu`, `consortium-builder`, `csti` (in `crates/consortium-cli/`)                |
+| Debug          | `consortium-dbg`                                                                                                              |
+| TEE            | `consortium-tee`                                                                                                              |
+| HMI/Cog        | `consortium-hmi` (bridge, `input`), `consortium-hmi-webkit` (with the `cog` wrapper), `consortium-hmi-pocket`, `cogcore-sys`  |
+| Examples       | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                      |
 
 The root workspace includes `crates/*` and `examples/melt-pot/shared`. Per-endpoint
 example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` (and
@@ -127,8 +128,8 @@ their artifacts outside plain workspace `cargo check`.
 
 ## Codecs
 
-`consortium-codec` is `no_std` by default and has no default codec feature. Available
-families are feature-gated:
+`consortium_core::codec` has no default codec feature. Available families are
+feature-gated on `consortium-core`:
 
 - `postcard` exposes `PostcardCodec`.
 - `prost` exposes `ProstCodec`.
@@ -155,9 +156,9 @@ TrySend/TryRecv  - optional: a frame-atomic hand-off that never waits
 ```
 
 The transport traits (everything above except `CodecFor`, `Channel`, and
-`Transceiver`) are defined in `consortium-core` and re-exported by `consortium-ipc`,
-so subsystems below IPC — SCMI (`SmtTransport`), the debug ring (`RingWriter`/
-`RingReader`) — share them without depending on it.
+`Transceiver`) are defined at `consortium-core`'s root and re-exported by its `ipc`
+module, so subsystems beside IPC — SCMI (`SmtTransport`), the debug ring
+(`RingWriter`/`RingReader`) — share them without depending on the channel layer.
 
 **The non-waiting pair is the common base of every memory-backed link.**
 `TrySendTransport`/`TryRecvTransport` hand one frame over in one synchronous step
@@ -172,8 +173,9 @@ async `send` still reports an occupied slot as `Error::NoChannel`. Wired transpo
 (UART, FDCAN) do not implement it: a frame longer than the FIFO cannot be handed
 over atomically.
 
-`consortium-ipc` is `no_std` unless `std` is enabled. Its feature shape is small:
-`alloc`, `futures`, and `std = ["alloc", "futures"]`. Keep core traits usable from
+`consortium-core` is `no_std` unless `std` is enabled; `std` makes `MaybeSend` require
+`Send` and implies the `log-tracing` backend, `defmt` implies `log-defmt`, and the two
+`log-*` features select a logging backend alone. Keep core traits usable from
 firmware-side code.
 
 `Channel<D, T, Tr, C>` does not allocate. Callers provide a `&'static mut [u8]` scratch
@@ -199,8 +201,8 @@ the transport's split halves before constructing channels.
 
 `IpcSafe` rejects address-space-local constructs such as pointers, references, function
 pointers, `usize`, and `isize`. Add reusable `syn`/AST helpers to
-`consortium-macros-helpers`; keep domain-specific derive logic in the owning
-`*-macros-impl` crate.
+`consortium-macros-impl`'s `helpers` module; keep domain-specific derive logic in that
+macro's own module, behind its family feature on `consortium-macros`.
 
 ### UART IPC
 
@@ -269,8 +271,9 @@ to close it.
 Only the receive half takes a buffer (`rx_buf_len`); frames are fixed-size, so the transmit
 path stages each one on the stack. There is no `tx_buf_len`.
 
-`consortium-ipc-transport-fdcan-embedded` holds the chip glue. Because both the traits and
-the HAL halves are foreign to it, the orphan rule forces local newtypes: `imx9::CanBusTx`/
+The chip glue is the crate's `imx9` and `stm32mp2` modules, behind its chip features
+(`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`23x`/`25x`, with `default-features = false`).
+Because the HAL halves are foreign, the orphan rule forces local newtypes: `imx9::CanBusTx`/
 `CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`, which takes the HAL's
 `Can<'d, Async>`. It installs no `#[interrupt]` handlers: the application binds the line
 (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler<T>` and passes
@@ -311,7 +314,7 @@ initialization invalidates and enables the data cache when any channel sets
 
 **Acknowledged sends are opt-in and additive.** `SendTransport::send` is fire-and-forget
 on every channel and always will be; a channel built with `new_acked` (from
-`config.ack = true`) also implements `consortium-ipc`'s separate `AckSendTransport`, whose
+`config.ack = true`) also implements `consortium-core`'s separate `AckSendTransport`, whose
 `send_acked` resolves only once the peer has drained _that_ slot and reports
 `Error::PeerIntegrityError` when the peer took the message and rejected its CRC.
 
@@ -834,7 +837,8 @@ only the non-secure alias.
 
 ## Configuration
 
-The authoritative current schema is in `consortium-cfg-common/src/config/`, not in the
+The authoritative current schema is in `consortium-data/src/config/` (re-exported as
+`consortium_cfg::config`), not in the
 older melt-pot example manifests. Use `crates/consortium-cfg/Consortium.example.*.toml`
 and `consortium-cfg/src/session.rs` tests as the best references.
 
@@ -1044,14 +1048,14 @@ when the loop re-arms; a GPIO doorbell's service only wakes its `GpioSignal`.
 
 `consortium-runtime-mcu` is `no_std`, re-exports debug and shared-memory IPC pieces
 behind features, and provides small helpers such as `static_buf!` for scratch buffers.
-Its default features are `ipc-shm` and `macros`. It also exposes `rsc_table`: raw bindings come from
-the generated `consortium-runtime-sys` crate, while `SharedResourceTable` and
-`RSC_TABLE` emit an RPMsg-vdev-plus-trace table in the firmware `.resource_table`
+Its default features are `ipc-shm` and `macros`. It also exposes `rsc_table`: the kernel's
+resource-table structs declared by hand (`#[repr(C, packed)]`, sizes asserted at compile
+time, no flexible array members), while `SharedResourceTable` and `RSC_TABLE` emit an RPMsg-vdev-plus-trace table in the firmware `.resource_table`
 section. Keep packed-layout access and Linux remoteproc ABI requirements explicit.
 
 ### Entry Macros and Generated Resources
 
-`consortium-runtime-macros` (facade) + `consortium-runtime-macros-impl` provide the
+`consortium-macros` (feature `runtime`) + `consortium-macros-impl` provide the
 runtime entry-point attribute macros, re-exported by the runtime crates behind their
 `macros` feature (default on). Firmware writes `#[consortium_runtime_mcu::main] async fn
 main(spawner: Spawner)`; applications write `#[consortium_runtime_app::main] async fn
@@ -1103,9 +1107,6 @@ i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
 (Dec 5, 2026), so treat MP25 durations as suspect until SUP-C takes the rate from
 flexgen.
 
-`consortium-runtime-spl` currently exposes small domain/peripheral/role traits for
-partitioning-oriented code.
-
 `consortium-builder` owns the pipeline for compiling application, firmware, TA, and HMI
 artifacts from a `Consortium.toml` session. It bridges the current config schema into
 generated endpoint modules and compile-time environment variables; prefer extending
@@ -1145,8 +1146,9 @@ signatures follow the real typed API; keep the two in step when `optee_utee` cha
 
 ## Debug Logging
 
-`consortium-log` is a `no_std` macro facade with optional `defmt` and `tracing`
-backends. Both may be enabled, or neither (no-op). Use the portable format-string plus
+`consortium_core::log` is a `no_std` macro facade with optional `defmt` and `tracing`
+backends (core's `log-defmt` / `log-tracing` features, implied by its `defmt` / `std`).
+The macros are exported at core's root and re-exported from `log`. Both may be enabled, or neither (no-op). Use the portable format-string plus
 positional-arguments subset in shared code; backend-specific `defmt` hints and
 `tracing` fields are only safe when that backend is exclusively enabled. Arguments must
 not have side effects because disabled log calls do not evaluate them.
@@ -1205,15 +1207,16 @@ pair from the builder-injected env vars. The `csti build` pipeline supports
 `engine = "pocket"` end to end (bun build, `<app>.js`/`.pak` verification, `dist/hmi/`
 staging, env injection); it does not yet provide the production DRM/KMS + seat/`libinput`
 shell.
-`cogcore-sys` owns raw bindgen output and vendored Cog/WPE/WebKit headers; `cogcore`
-wraps a small safe subset and keeps WebKit/WPE types mostly opaque.
+`cogcore-sys` owns raw bindgen output and vendored Cog/WPE/WebKit headers;
+`consortium_hmi_webkit::cog` wraps a small safe subset and keeps WebKit/WPE types mostly
+opaque.
 
 Cog/WPE work needs Linux Cog, GLib/GIO, WPE, and WebKit development packages. On hosts
 without those packages, prefer formatting, source review, and narrow tests that do not
-link Cog/WebKit. Use the `cogcore.yml` workflow or a properly provisioned Linux machine
+link Cog/WebKit. Use a properly provisioned Linux machine (or `just linux-full`)
 for binding generation and wrapper validation.
 
-When extending `cogcore`, prefer `glib`/`gio` types for public GLib/GIO interop, keep
+When extending the `cog` module, prefer `glib`/`gio` types for public GLib/GIO interop, keep
 raw ownership and refcounting inside the safe wrapper layer, and document each unsafe
 block with the pointer lifetime or ownership invariant.
 
@@ -1252,7 +1255,7 @@ block with the pointer lifetime or ownership invariant.
 ## Linux Builds on macOS (Apple `container`)
 
 The `*-a64` / `*-a32` recipes refuse to run on a non-Linux host, and the Linux-only
-crates (`consortium-runtime-app`, `cogcore*`, `consortium-hmi-webkit`) cannot be
+crates (`consortium-runtime-app`, `cogcore-sys`, `consortium-hmi-webkit`) cannot be
 compiled on macOS at all. On Apple Silicon, Apple `container` boots a _native_
 arm64 Linux VM, so `aarch64-unknown-linux-gnu` is a **native** build there and the
 melt-pot manifests' `[profile] sysroot = "/"` resolves to the image root — no Yocto
@@ -1276,7 +1279,7 @@ SDK and no cross linker are involved for the 64-bit A-core.
 just linux-setup                        # start services + builder with a routable DNS
 just linux-image-full                   # build the full image
 just linux-full just check-ipc-a64      # run a repo recipe inside the full container
-just linux-full 'cargo build -p cogcore'
+just linux-full 'cargo build -p consortium-hmi-webkit'
 ```
 
 Things that are easy to get wrong here:
@@ -1367,7 +1370,7 @@ touching a manifest:
   those crates require it. `melt-pot-shared` is `publish = false` as an example crate.
 - MSRV is `rust-version = "1.87"` in `[workspace.package]`, enforced by clippy's
   `incompatible_msrv` on every `just lint`. Raise it rather than `#[allow]`-ing.
-- `cogcore-sys` and `consortium-runtime-sys` redistribute vendor material and carry
+- `cogcore-sys` and `consortium-data` redistribute vendor material and carry
   compound SPDX expressions instead of inheriting `Apache-2.0`.
 - `just publish-dry` requires Linux — `cogcore-sys` cannot build on macOS at all.
   Use `just publish-dry-host` for the partial macOS run.

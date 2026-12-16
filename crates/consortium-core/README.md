@@ -2,9 +2,11 @@
 
 The cross-core primitives every Consortium subsystem builds on: memory regions with
 explicit cache semantics, the descriptor header every Consortium shared-memory
-structure begins with, and doorbells.
+structure begins with, doorbells, the transport traits, and — above those — the
+vocabulary every layer shares: codec families, the logging facade, and the typed
+IPC channels.
 
-`no_std`, no allocation, no protocol.
+`no_std`, no allocation, no wire protocol.
 
 ## Scope
 
@@ -20,8 +22,23 @@ the same way:
 
 Protocol lives one level up. `consortium-ipc-transport-memory` owns the `CIPC`
 descriptor, channel table, and slot protocol (region + doorbell); `consortium-dbg`
-owns `CDBG` and its log rings (region only). `consortium-ipc` re-exports the
-doorbell vocabulary as part of its trait stack.
+owns `CDBG` and its log rings (region only).
+
+Three modules sit beside those, because every layer above needs them and none may
+depend on anything above core:
+
+| Module  | Contents                                                                                      |
+| ------- | --------------------------------------------------------------------------------------------- |
+| `codec` | `Codec`/`CodecFor<T>` and the feature-gated `PostcardCodec`, `ProstCodec`, `RkyvCodec`        |
+| `log`   | `trace!` … `error!`, forwarding to `defmt`, `tracing`, both, or neither                       |
+| `ipc`   | `Channel`, `Transceiver`, `IpcSafe`, and a re-export of the doorbell and transport vocabulary |
+
+`CodecFor<T>::Decoded<'buf>` is a type constructor, not `T`, so a zero-copy codec can
+borrow the receive buffer; `ipc::ReceivedMessage` hides the difference at call sites.
+The log macros accept a format string with positional arguments or implicit captures;
+arguments must be side-effect free, because a build with no backend never evaluates
+them. `IpcSafe` rejects pointers, references, function pointers, `usize` and `isize`,
+which differ between a 32-bit M-core and a 64-bit A-core.
 
 ## Regions and coherency
 
@@ -155,14 +172,17 @@ and passes the UIO mapping to `BellA::new_mapped`.
 
 ## Features
 
-| Feature                                    | Effect                                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `std`                                      | `MaybeSend` requires `Send`; bells take the `std` interrupt path and log through `tracing`.      |
-| `defmt`                                    | Derive `defmt::Format` on descriptor, bell, and GPIO errors; require it of `Doorbell::Error`.    |
-| `bell`                                     | The generic Type-A bell protocol. Implied by every chip feature; off by default (no CAS needed). |
-| `gpio`                                     | The single-channel GPIO doorbell, generic over any `embedded-hal` output pin.                    |
-| `mimx93` / `mimx95`                        | The i.MX 9 MU bell (`bell::mu`). Mutually exclusive.                                             |
-| `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | The STM32MP2 IPCC bell (`bell::ipcc`), plus HSEM (`bell::hsem`) on MP23/MP25.                    |
+| Feature                                    | Effect                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `std`                                      | `MaybeSend` requires `Send`; bells take the `std` interrupt path; implies `log-tracing`.                           |
+| `defmt`                                    | Derive `defmt::Format` on descriptor, bell, and GPIO errors; require it of `Doorbell::Error`; implies `log-defmt`. |
+| `log-defmt` / `log-tracing`                | The `log` backends alone, without `defmt`'s derives or `std`'s paths.                                              |
+| `postcard` / `prost` / `rkyv`              | The `codec` families. None is on by default.                                                                       |
+| `alloc`                                    | Heap-backed codec paths: rkyv validates archives instead of trusting them.                                         |
+| `bell`                                     | The generic Type-A bell protocol. Implied by every chip feature; off by default (no CAS needed).                   |
+| `gpio`                                     | The single-channel GPIO doorbell, generic over any `embedded-hal` output pin.                                      |
+| `mimx93` / `mimx95` / `mimx952`            | The i.MX 9 MU bell (`bell::mu`). Mutually exclusive.                                                               |
+| `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | The STM32MP2 IPCC bell (`bell::ipcc`), plus HSEM (`bell::hsem`) on MP23/MP25.                                      |
 
 ## License
 

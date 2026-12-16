@@ -51,7 +51,7 @@ loop {
 Tokio handlers run elsewhere and return through a channel drained by `frame` or
 `pump_bridge`.
 
-That is the same single-threaded UI rule `consortium-hmi-input`'s pull-based
+That is the same single-threaded UI rule `consortium_hmi::input`'s pull-based
 `InputSource` enforces, and it means QuickJS is only ever entered from the frame loop —
 never from a worker thread or a device callback.
 

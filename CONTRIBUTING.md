@@ -47,7 +47,7 @@ Run non-Rust-build work directly on the host: Git and GitHub operations, Python 
 
 - **macOS** — route Rust builds, tests, Clippy, and publish verification through the
   Linux container recipes (`just linux '...'`, `just linux-full '...'`). Linux-only
-  crates (`consortium-runtime-app`, `cogcore`, `cogcore-sys`, `consortium-hmi-webkit`)
+  crates (`consortium-runtime-app`, `cogcore-sys`, `consortium-hmi-webkit`)
   cannot compile natively at all. See the container notes in `AGENTS.md` — in particular,
   do not set a global `CARGO_TARGET_DIR`, and pass a routable `--dns`.
 - **Linux** — the standard host environment and normal `just`/`cargo` commands.
@@ -149,7 +149,7 @@ invariant is a cross-core corruption that reproduces on hardware and nowhere els
 **Read every line yourself** — line by line, against the datasheet, reference manual, or
 protocol description where one applies — for:
 
-- Core functionality: `consortium-ipc` traits and channel logic, transport and descriptor
+- Core functionality: `consortium-core` transport traits and channel logic, transport and descriptor
   protocols, doorbell drivers, shared-memory and cache-maintenance code, HAL drivers,
   `consortium-tee` parameter conversion, and anything `unsafe`.
 - Anything that touches a wire format, a memory layout, an ABI, or a safety invariant.
@@ -187,5 +187,5 @@ useful information for a reviewer. A silent submission is not.
 
 By contributing, you agree that your contributions are licensed under the Apache License,
 Version 2.0, unless you state otherwise. Note the exceptions for crates that redistribute
-vendor material (`consortium-runtime-sys`, `cogcore-sys`). Linux device-tree sources are
+vendor material (`consortium-data`, `cogcore-sys`). Linux device-tree sources are
 not bundled; tests use synthetic fixtures or an explicit kernel checkout.

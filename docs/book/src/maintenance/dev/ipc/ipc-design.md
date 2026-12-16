@@ -334,7 +334,7 @@ The same `Channel<D, T, Tr, C>` API compiles for all rows. Only the concrete typ
 
 ## `no_std` Compatibility
 
-`consortium-ipc` (traits and `Channel`) is `no_std` by default.
+`consortium_core::ipc` (traits and `Channel`) is `no_std` by default.
 
 | Feature  | Effect                                             |
 | -------- | -------------------------------------------------- |

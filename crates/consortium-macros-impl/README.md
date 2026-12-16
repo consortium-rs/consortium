@@ -3,7 +3,7 @@
 Expansion logic behind [`consortium-macros`](../consortium-macros).
 
 > **Implementation detail.** Depend on the runtime crate that re-exports the macro
-> (`consortium-ipc`, `consortium-tee`, …). This crate's API is not stable.
+> (`consortium-core`, `consortium-tee`, …). This crate's API is not stable.
 
 `consortium-macros` must be a `proc-macro = true` crate, which can export only
 macros and runs inside the compiler. Keeping the logic in this plain library makes

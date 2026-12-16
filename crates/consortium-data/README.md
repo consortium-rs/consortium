@@ -62,9 +62,10 @@ editing a large data file by hand. A hand-edit to a chip dump will be silently
 reverted by the next generator run, and in the meantime it desynchronizes the PAC and
 HAL that read the same file.
 
-Schema types come from [`consortium-cfg-common`](../consortium-cfg-common), which
-exists partly so this crate can deserialize into them without depending on
-`consortium-cfg` — the codegen crate that depends on _this_ one.
+This crate also owns the schema both inputs deserialize into: `config` (the
+`Consortium.toml` manifest, re-exported by `consortium-cfg`) and `database` (what a chip
+family offers). Both are types and `serde` derives only; anything with behaviour belongs
+in `consortium-cfg`.
 
 ## License
 

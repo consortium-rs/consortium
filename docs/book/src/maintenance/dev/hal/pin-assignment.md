@@ -663,7 +663,7 @@ routes. Board verification remains pending.
 
 ### SUP-B1.4: schema and validation
 
-5. **Manifest schema** in `consortium-cfg-common`: the table form of `pin.<signal>` with
+5. **Manifest schema** in `consortium-data`: the table form of `pin.<signal>` with
    the pad-config fields; per-kind peripheral properties, validated against
    the block kind from the chip database; `device.<name>` entries under SPI, I2C, I3C
    and UART instances; the top-level `[gpio]` section; `function` on timer instances.

@@ -62,7 +62,7 @@ The frontend itself is built by the pipeline with `vp` or `npm`, selected by
 ```text
 consortium-hmi              backend-neutral Bridge (no GLib, no WebKit, no Tokio)
   └── consortium-hmi-webkit    (this crate) KioskApp + bridge mounting
-        └── cogcore               safe subset of Cog/WPE/WebKit
+        └── cog (module)          safe subset of Cog/WPE/WebKit
               └── cogcore-sys        raw bindgen output + vendored headers
 ```
 
@@ -75,7 +75,7 @@ built on macOS at all, and it is excluded from the macOS-only publish dry run
 (`just publish-dry-host`).
 
 On a host without those packages, prefer formatting, source review, and tests that do not
-link Cog/WebKit. For real verification use the `cogcore.yml` workflow, a properly
+link Cog/WebKit. For real verification use a properly
 provisioned Linux machine, or `just linux-image-full` — which layers the WPE WebKit/Cog
 `.deb` from `consortium-rs/wpe-kiosk-stack-prebuilt` onto the container image.
 

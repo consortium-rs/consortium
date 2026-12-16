@@ -55,7 +55,6 @@ Out of scope:
   materially easier to hit.
 - Attacks assuming an already-compromised A-core with root, where the coprocessor is not
   itself a privilege boundary in that configuration.
-- The `consortium-ort` and `consortium-ffi` stubs, which export nothing.
 
 ## Disclosure
 
