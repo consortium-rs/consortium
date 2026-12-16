@@ -136,7 +136,7 @@ resources
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 63: Clock("can2") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 120, root: "CAN2", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.can2 Implied { by: Peripheral("CAN2") }
-64: Clock("can4") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 122, root: "CAN4", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+64: Clock("can4") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 122, root: "CAN4", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("can4")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.can4 Implied { by: Peripheral("CAN4") }
 65: Clock("can5") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 123, root: "CAN5", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.can5 Implied { by: Peripheral("CAN5") }
@@ -147,17 +147,17 @@ resources
   Core(Ap) Rw peripheral.lpi2c3 Implied { by: Peripheral("LPI2C3") }
 69: Clock("lpi2c4") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 130, root: "LPI2C4", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.lpi2c4 Implied { by: Peripheral("LPI2C4") }
-70: Clock("lpi2c6") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 132, root: "LPI2C6", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+70: Clock("lpi2c6") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 132, root: "LPI2C6", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c6")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpi2c6 Implied { by: Peripheral("LPI2C6") }
-71: Clock("lpspi3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 135, root: "LPSPI3", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+71: Clock("lpspi3") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 135, root: "LPSPI3", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpspi3")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpspi3 Implied { by: Peripheral("LPSPI3") }
 72: Clock("lpuart1") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 52, root: "LPUART1", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.lpuart1 Implied { by: Peripheral("LPUART1") }
-73: Clock("lpuart7") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 146, root: "LPUART7", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [ClockExpectation { rate: 24000000, min: 24000000, max: 24000000, check: true, origin: ManifestPath([Key("peripheral"), Key("lpuart7"), Key("clock"), Key("expect")]) }], requests: [] })
+73: Clock("lpuart7") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 146, root: "LPUART7", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart7")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.lpuart7 Implied { by: Peripheral("LPUART7") }
 74: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 75: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-76: Clock("tpm5") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 154, root: "TPM5", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+76: Clock("tpm5") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 154, root: "TPM5", shared: false }), setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("tpm5")])), check: true, expectations: [], requests: [] })
   Core(Mcore(Cm7)) Rw peripheral.tpm5 Implied { by: Peripheral("TPM5") }
 77: Clock("usdhc1") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 158, root: "USDHC1", shared: false }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.usdhc1 Implied { by: Peripheral("USDHC1") }

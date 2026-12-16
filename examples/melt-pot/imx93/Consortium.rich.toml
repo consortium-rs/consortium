@@ -10,8 +10,8 @@
 #   rest of eDMA3);
 # - memory: two IPC windows over two message units, one with acknowledged
 #   sends, and the debug ring, all in OCRAM;
-# - clocks: the CCM roots the CM33's drivers expect at boot, read and checked
-#   by generated `init()`.
+# - clocks: the CM33's CCM roots, declared at their reset setting and read
+#   and checked by generated `init()`.
 #
 # Observe it with:
 #
@@ -77,15 +77,40 @@ config.memory = { base = 0x00486000, length = 0x2000 }
 config.ack    = true
 mtu           = 256
 
+# ── Clocks ───────────────────────────────────────────────────────────────────
+
+# The CM33's CCM roots at their reset setting, mux 0 (the 24 MHz oscillator)
+# divided by one: neither TF-A nor Linux touches a root whose device Linux
+# does not use. Generated `init()` reads the CCM at boot and checks each root
+# against these. Linux's roots stay its clock framework's, so they are not
+# declared.
+[clock.lpuart3]
+source = "OSC24M"
+div    = 1
+
+[clock.lpspi3]
+source = "OSC24M"
+div    = 1
+
+[clock.lpi2c4]
+source = "OSC24M"
+div    = 1
+
+[clock.can1]
+source = "OSC24M"
+div    = 1
+
+[clock.lptmr2]
+source = "OSC24M"
+div    = 1
+
 # ── CM33 peripherals ─────────────────────────────────────────────────────────
 
-# A second UART on the expansion header, its root checked at boot against the
-# 24 MHz oscillator it runs from on the FRDM.
+# A second UART on the expansion header.
 [peripheral.lpuart3]
 owner  = "cm33"
 pin.tx = "GPIO_IO14"
 pin.rx = "GPIO_IO15"
-clock  = { expect = 24_000_000 }
 
 # A SPI controller with one chip select.
 [peripheral.lpspi3]

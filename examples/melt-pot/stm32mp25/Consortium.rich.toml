@@ -10,8 +10,8 @@
 #   `dma-channel-mask` in the generated `consortium.dtsi`);
 # - memory: two IPC windows in two SRAMs, one with acknowledged sends, the
 #   debug ring, and the remoteproc carve-outs;
-# - clocks: what the DK's TF-A programs (PLL4 and two flexgen outputs) and the
-#   rates the CM33's drivers expect at boot.
+# - clocks: the PLLs and flexgen outputs the DK's boot firmware programs, and
+#   the rate the CM33's USART6 expects at boot.
 #
 # Observe it with:
 #
@@ -82,12 +82,19 @@ mtu           = 256
 
 # ── Clocks ───────────────────────────────────────────────────────────────────
 
-# What the DK's TF-A programs (`stm32mp257f-stm32mp257f-dk-mx-rcc.dtsi`): HSE
-# at 40 MHz, PLL4 at 1.2 GHz from it, and flexgen 0 (the CM33's bus, ICN_LS_MCU)
-# at PLL4 / 3 = 400 MHz. These describe the board and claim nothing.
+# What the DK's boot firmware programs, from OP-TEE's RCC tree for the DK
+# (`references/stm32mp257f-dk/.../optee-os/stm32mp257f-stm32mp257f-dk-mx-rcc.dtsi`,
+# whose `cfg` cells are `<fbdiv frefdiv postdiv1 postdiv2>` and whose
+# `FLEXGEN_CFG(n, src, prediv, findiv)` cells are divisors minus one). These
+# describe the board and claim nothing. Flexgen 26 (FDCAN) and 37 (SPI8) are
+# not in that file, so their rates stay unknown.
 [clock.hse]
 rate = 40_000_000
 
+[clock.lse]
+rate = 32_768
+
+# PLL4 at 1.2 GHz: the CM33's bus and most kernel clocks.
 [clock.pll4]
 source   = "hse"
 frefdiv  = 1
@@ -95,14 +102,72 @@ fbdiv    = 30
 postdiv1 = 1
 postdiv2 = 1
 
+# PLL6 at 500 MHz: Ethernet.
+[clock.pll6]
+source   = "hse"
+frefdiv  = 1
+fbdiv    = 25
+postdiv1 = 1
+postdiv2 = 2
+
+# PLL7 at 835 MHz: SPI1–3.
+[clock.pll7]
+source   = "hse"
+frefdiv  = 4
+fbdiv    = 167
+postdiv1 = 1
+postdiv2 = 2
+
+# Flexgen 0 (ICN_LS_MCU, the CM33's bus): PLL4 / 3 = 400 MHz, halved again by
+# `DIV_LSMCU` for the timers and HPDMA3.
 [clock.ck_flexgen_00]
 source = "pll4"
 prediv = 1
 findiv = 3
 
-# Flexgen 8 (USART2, the Linux console) runs from HSI_KER at 64 MHz on the DK.
+[clock.icn_ls_mcu]
+div = 2
+
+# Flexgen 8 (USART2, the Linux console) and 20 (USART6): HSI_KER, 64 MHz.
 [clock.ck_flexgen_08]
-rate = 64_000_000
+source = "hsi"
+prediv = 1
+findiv = 1
+
+[clock.ck_flexgen_20]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+# Flexgen 10 (SPI3): PLL7 / 17.
+[clock.ck_flexgen_10]
+source = "pll7"
+prediv = 1
+findiv = 17
+
+# Flexgen 12 (I2C2, I3C2): PLL4 / 12 = 100 MHz.
+[clock.ck_flexgen_12]
+source = "pll4"
+prediv = 1
+findiv = 12
+
+# Flexgen 40 (LPTIM3): LSE.
+[clock.ck_flexgen_40]
+source = "lse"
+prediv = 1
+findiv = 1
+
+# Flexgen 51 (SDMMC1): PLL4 / 6 = 200 MHz.
+[clock.ck_flexgen_51]
+source = "pll4"
+prediv = 1
+findiv = 6
+
+# Flexgen 54 (ETH1): PLL6 / 4 = 125 MHz.
+[clock.ck_flexgen_54]
+source = "pll6"
+prediv = 1
+findiv = 4
 
 # ── CM33 peripherals ─────────────────────────────────────────────────────────
 

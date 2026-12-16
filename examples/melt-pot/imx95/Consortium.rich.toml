@@ -10,7 +10,7 @@
 # - memory: three IPC windows in the shared DDR window over two message units,
 #   one with acknowledged sends and one cached by the CM7, the debug ring, and
 #   the CM7's TCM image;
-# - clocks: the System Manager roots the CM7's drivers expect, read over SCMI
+# - clocks: the CM7's roots, declared at their reset rate and read over SCMI
 #   and checked by generated `init()`.
 #
 # Observe it with:
@@ -102,14 +102,36 @@ config.memory = { base = 0x88310000, length = 0x10000 }
 config.cache  = true
 mtu           = 4096
 
+# ── Clocks ───────────────────────────────────────────────────────────────────
+
+# The CM7's roots at their reset setting, mux 0 (the 24 MHz oscillator, per
+# imx-sm's `devices/MIMX95/drivers/fsl_clock.c`) divided by one; the System
+# Manager configuration does not change them. HIL S2 read LPUART3's, set the
+# same way, at 24 MHz. Generated `init()` reads each over SCMI at boot and
+# checks it. Linux's roots are the System Manager's to set for Linux, so they
+# are not declared.
+[clock.lpuart7]
+rate = 24_000_000
+
+[clock.lpspi3]
+rate = 24_000_000
+
+[clock.lpi2c6]
+rate = 24_000_000
+
+[clock.can4]
+rate = 24_000_000
+
+[clock.tpm5]
+rate = 24_000_000
+
 # ── CM7 peripherals ──────────────────────────────────────────────────────────
 
-# A UART on the expansion header, its root checked at boot against 24 MHz.
+# A UART on the expansion header.
 [peripheral.lpuart7]
 owner  = "cm7"
 pin.tx = "GPIO_IO36"
 pin.rx = "GPIO_IO37"
-clock  = { expect = 24_000_000 }
 
 # A SPI controller with one chip select.
 [peripheral.lpspi3]
