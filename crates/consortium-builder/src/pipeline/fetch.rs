@@ -44,7 +44,7 @@
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::Party;
+use consortium_cfg::config::Party;
 use tokio::process::Command;
 
 use super::application::acore_linux_triple;
@@ -185,7 +185,7 @@ pub fn derive_hmi_fetch(
     frozen: &Frozen,
     manifest_dir: &Path,
 ) -> Result<Option<HmiFetch>, PipelineError> {
-    use consortium_cfg_common::config::HmiEngine;
+    use consortium_cfg::config::HmiEngine;
 
     let Some(hmi) = &frozen.manifest().hmi else {
         return Ok(None);

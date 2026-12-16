@@ -17,8 +17,8 @@
 use super::*;
 use crate::resolve::refuse_steered_doorbell;
 use crate::{compile_with_diagnostics, emit::rust};
-use consortium_cfg_common::config::{Codec, McoreName};
-use consortium_cfg_common::database::VectorPlacement;
+use consortium_data::config::{Codec, McoreName};
+use consortium_data::database::VectorPlacement;
 use std::path::Path;
 
 const STM32: &str = include_str!("../../Consortium.example.stm32mp257.toml");

@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{Config, MemoryRegion, Party, VisibleCore},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
 };
@@ -832,7 +832,7 @@ impl Resolver<'_> {
                     .find(|core| *core != VisibleCore::Ap);
                 if controller
                     != Some(VisibleCore::Mcore(
-                        consortium_cfg_common::config::McoreName::Cm7,
+                        consortium_data::config::McoreName::Cm7,
                     ))
                 {
                     let core = controller
@@ -1227,7 +1227,7 @@ impl Resolver<'_> {
     fn validate_window_access(
         &self,
         name: &str,
-        window: &consortium_cfg_common::database::MemoryRegion,
+        window: &consortium_data::database::MemoryRegion,
         cores: &[VisibleCore],
     ) -> Result<(), CfgError> {
         if let Some(core) = cores.iter().find(|core| !window.visible.contains(core)) {
@@ -1423,9 +1423,9 @@ impl Resolver<'_> {
                 flash_default.origin += size;
                 flash_default.length -= size;
             }
-            let window = |default: consortium_cfg_common::database::RemoteprocWindow,
+            let window = |default: consortium_data::database::RemoteprocWindow,
                           override_window: Option<
-                &consortium_cfg_common::config::RemoteprocWindowOverride,
+                &consortium_data::config::RemoteprocWindowOverride,
             >| {
                 RemoteprocMemoryWindow {
                     origin: override_window

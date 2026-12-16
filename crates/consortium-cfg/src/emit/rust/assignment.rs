@@ -1,6 +1,6 @@
 //! Lower validated controller assignments into the fields and statements of init.
 
-use consortium_cfg_common::config::{
+use consortium_data::config::{
     BitOrder, GpioMode, Initial, PadConfig, Polarity, VisibleCore,
     pin::{Bias, Drive, Speed},
 };

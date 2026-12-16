@@ -24,8 +24,8 @@
 use std::path::PathBuf;
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::{Party, VisibleCore};
-use consortium_cfg_common::database::{ChipDatabase, Coprocessor, CoprocessorVariant};
+use consortium_cfg::config::{Party, VisibleCore};
+use consortium_cfg::database::{ChipDatabase, Coprocessor, CoprocessorVariant};
 
 use super::{CargoOptions, PipelineError, core_rust_triple, visible_core_of};
 use crate::compile::env::CstiWorkspace;

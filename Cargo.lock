@@ -591,8 +591,8 @@ name = "consortium-builder"
 version = "0.7.0"
 dependencies = [
  "consortium-cfg",
- "consortium-cfg-common",
  "consortium-core",
+ "consortium-tee",
  "object 0.41.1",
  "serde",
  "syn 3.0.10",
@@ -607,16 +607,15 @@ name = "consortium-cfg"
 version = "0.7.0"
 dependencies = [
  "codespan-reporting",
- "consortium-cfg-common",
  "consortium-core",
  "consortium-data",
- "consortium-dts",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
  "consortium-ipc-transport-memory",
  "consortium-pmi-cmse",
  "consortium-runtime-app",
  "insta",
+ "logos",
  "prettyplease",
  "proc-macro2",
  "quote",
@@ -627,15 +626,6 @@ dependencies = [
  "toml",
  "toml_edit",
  "trybuild",
-]
-
-[[package]]
-name = "consortium-cfg-common"
-version = "0.7.0"
-dependencies = [
- "serde",
- "serde_yaml",
- "uuid",
 ]
 
 [[package]]
@@ -663,12 +653,12 @@ dependencies = [
 name = "consortium-data"
 version = "0.7.0"
 dependencies = [
- "consortium-cfg-common",
  "consortium-pmi-scmi",
  "serde",
  "serde_json",
  "serde_yaml",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -683,16 +673,6 @@ dependencies = [
  "defmt-parser",
  "hex",
  "riscv",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "consortium-dts"
-version = "0.7.0"
-dependencies = [
- "insta",
- "logos",
- "serde",
  "thiserror 2.0.21",
 ]
 

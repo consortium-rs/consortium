@@ -452,7 +452,7 @@ pub async fn resolve_rustc(project: &Path) -> Result<String, String> {
 /// Returns the expected ELF output path after a successful build.
 ///
 /// The output lands under the crate's own `target/`, or under the manifest
-/// directory's when `workspace` is [unified](consortium_cfg_common::config::Workspace::Unified).
+/// directory's when `workspace` is [unified](consortium_cfg::config::Workspace::Unified).
 pub async fn elf_path(
     path: &Path,
     workspace: Option<&CstiWorkspace>,
@@ -578,7 +578,8 @@ mod tests {
     /// build script all agree on one value.
     #[test]
     fn toml_tee_section_round_trips_to_injected_uuid() {
-        use consortium_cfg_common::config::{TEE_UUID_ENV, Tee};
+        use consortium_cfg::config::Tee;
+        use consortium_tee::TEE_UUID_ENV;
 
         #[derive(serde::Deserialize)]
         struct Doc {

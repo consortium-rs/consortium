@@ -18,8 +18,8 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::config::{GpioMode, Initial, Party, VisibleCore};
-use consortium_cfg_common::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
+use consortium_data::config::{GpioMode, Initial, Party, VisibleCore};
+use consortium_data::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
 
 use crate::emit::rust::address::{Address, ApAddress};
 use crate::emit::rust::assignment::{
@@ -76,7 +76,7 @@ pub struct LinuxLayout {
     pub uio: UioLayout,
     pub memory: MemoryLayout,
     pub(crate) ownership: crate::emit::linux::ownership::Ownership,
-    pub(crate) hse_override: Option<(u32, consortium_cfg_common::config::OscillatorMode)>,
+    pub(crate) hse_override: Option<(u32, consortium_data::config::OscillatorMode)>,
 }
 
 /// The chip HAL crate the generated peripheral handles are typed against,
@@ -745,7 +745,7 @@ fn watchdog_ticks(
 
 /// The endpoint root seeds the debug ELF path until the builder knows the artifact path.
 fn endpoint_artifact(
-    config: &consortium_cfg_common::config::Config,
+    config: &consortium_data::config::Config,
     core: VisibleCore,
 ) -> Option<String> {
     config

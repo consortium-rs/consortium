@@ -17,7 +17,7 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::config::VisibleCore;
+use consortium_data::config::VisibleCore;
 
 /// UIO mmap'd address provided for MMIO in application processors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -65,7 +65,7 @@ impl Address {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use consortium_cfg_common::config::McoreName;
+    use consortium_data::config::McoreName;
     use quote::format_ident;
 
     #[test]

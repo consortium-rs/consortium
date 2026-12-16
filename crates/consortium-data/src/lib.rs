@@ -57,12 +57,41 @@
 //! Change the generation workflow (the `just pac-*` recipes and `scripts/pac/`)
 //! rather than editing a large data file by hand.
 //!
-//! Schema types come from `consortium-cfg-common`, which exists partly so this crate
-//! can deserialize into them without depending on the codegen crate that depends on
-//! it.
+//! # The schema: [`config`] and [`database`]
+//!
+//! This crate also owns the types both kinds of input deserialize into — types and
+//! `serde` derives only, no logic. Anything with behaviour belongs in
+//! `consortium-cfg`, which re-exports [`config`].
+//!
+//! [`Config`](config::Config) is the root of `Consortium.toml`. **It is the
+//! authoritative definition of the current manifest schema** — prefer it over older
+//! example manifests, which drift.
+//!
+//! | Section              | Type                                             |
+//! | -------------------- | ------------------------------------------------ |
+//! | `[profile]`          | [`Profile`](config::Profile)                      |
+//! | `[dts]`              | [`Dts`](config::Dts)                              |
+//! | `[endpoints]`        | [`Endpoints`](config::Endpoints)                   |
+//! | `[dbg.<core>]`       | [`Dbg`](config::Dbg), [`DbgCore`](config::DbgCore) |
+//! | `[[ipc.channel]]`    | [`Ipc`](config::Ipc), [`IpcChannel`](config::IpcChannel) |
+//! | `[tee]`              | [`Tee`](config::Tee)                              |
+//! | `[hmi]`              | [`Hmi`](config::Hmi)                              |
+//! | `[peripheral.<name>]`| [`Peripheral`](config::Peripheral)                 |
+//!
+//! Core names are newtypes rather than strings ([`AcoreName`](config::AcoreName),
+//! [`McoreName`](config::McoreName), …), so a manifest cannot quietly name a core
+//! kind the chip does not have, and most structs carry
+//! `#[serde(deny_unknown_fields)]`, so a stale field is an error rather than an
+//! ignored key. [`database::ChipDatabase`] is what a chip *offers*, against which a
+//! manifest's requests are checked.
+//!
+//! To change the schema, work outward: types here, then validation and resource
+//! claims in `consortium-cfg`'s resolvers, then the IR's family rules, then generated
+//! code — and update the snapshot tests under `crates/consortium-cfg/tests/`.
 //!
 pub mod chipmap;
 pub mod clock;
+pub mod config;
 pub mod database;
 mod error;
 mod family;

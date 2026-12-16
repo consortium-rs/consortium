@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description       = "Embedded chip-family databases and generated chip dumps for Consortium."
+description       = "The Consortium.toml schema, chip-family databases and chip dumps"
 edition.workspace = true
 # Not `license.workspace`: `database/signal/` is generated from ST's and NXP's
 # BSD-3-Clause pin-mux and DMA-request data; NOTICE carries their notices.
@@ -30,11 +30,11 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-cfg-common = { path = "../consortium-cfg-common", version = "0.7.0" }
-serde                 = { features = ["derive"], version = "1.0.230" }
-serde_json            = "1.0"
-serde_yaml            = "0.9"
-thiserror             = "2.0.21"
+serde      = { features = ["derive"], version = "1.0.230" }
+serde_json = "1.0"
+serde_yaml = "0.9"
+thiserror  = "2.0.21"
+uuid       = { features = ["serde"], version = "1.26.1" }
 
 [dev-dependencies]
 consortium-pmi-scmi = { path = "../consortium-pmi-scmi" }

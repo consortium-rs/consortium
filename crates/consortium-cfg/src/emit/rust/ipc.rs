@@ -25,7 +25,7 @@
 use core::fmt;
 use std::str::FromStr;
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{Codec, VisibleCore},
     database::HardwareDoorbellPeripheralType,
 };
@@ -714,7 +714,7 @@ mod tests {
 
     use super::*;
     use crate::emit::rust::address::ApAddress;
-    use consortium_cfg_common::database::MemoryRegionType;
+    use consortium_data::database::MemoryRegionType;
     use quote::format_ident;
 
     fn channel(doorbell_chan: u8) -> Channel {
@@ -734,7 +734,7 @@ mod tests {
     }
 
     fn transceiver(length: u32, mtu: u32) -> Transceiver {
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
         let address = Address {
             ap: ApAddress {
                 uio_id: 0,
@@ -768,7 +768,7 @@ mod tests {
     /// Getting that mapping backwards produces code that compiles and then never wakes.
     #[test]
     fn acked_channels_emit_the_acknowledging_constructor() {
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
         let mut transceiver = transceiver(0x4000, 128);
         transceiver.channel_primary.1 = acked_channel(0, 2);
         transceiver.channel_secondary.1 = acked_channel(1, 3);
@@ -850,7 +850,7 @@ mod tests {
     fn cached_region_type_is_controller_only() {
         let mut transceiver = transceiver(SLOT_BASE + 4096, 128);
         transceiver.region.cache = true;
-        let cm33 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm33);
+        let cm33 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm33);
 
         assert!(
             transceiver

@@ -42,11 +42,13 @@
 //! Because a generated crate cannot be `cargo check`ed before the pipeline has run,
 //! the melt-pot endpoint crates are excluded from the workspace.
 //!
-//! The schema lives in `consortium-cfg-common`. Resolver, analysis, and
+//! The schema lives in `consortium-data` and is re-exported as [`config`]. Resolver,
+//! analysis, and
 //! output snapshots under `tests/` cover the existing manifest formats.
 
 pub mod analysis;
 pub mod diag;
+pub mod dts;
 pub mod emit;
 pub mod error;
 mod freeze;
@@ -65,6 +67,6 @@ pub use render::render;
 // `crate::chipmap` references keep resolving.
 pub use consortium_data::{chipmap, database, signal};
 
-pub use consortium_cfg_common::config;
+pub use consortium_data::config;
 pub use error::CfgError;
 pub use pipeline::{Frozen, Legalized, Parsed, Resolved, compile, compile_with_diagnostics, parse};

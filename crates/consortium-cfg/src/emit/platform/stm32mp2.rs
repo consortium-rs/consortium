@@ -27,7 +27,7 @@
 
 use std::{collections::BTreeMap, fmt, fmt::Write as _};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{McoreName, Party, VisibleCore},
     database::{HardwareDoorbellPeripheralType, MemoryRegion, RifMemory, RifMemoryUnit},
 };

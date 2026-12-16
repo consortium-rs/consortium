@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use consortium_cfg::analysis::Analyses;
 use consortium_cfg::emit::rust::debug::ElfLocation;
 use consortium_cfg::{compile_with_diagnostics, emit::rust};
-use consortium_cfg_common::config::{Codec, McoreName, VisibleCore};
+use consortium_data::config::{Codec, McoreName, VisibleCore};
 use proc_macro2::TokenStream;
 
 /// The codegen `ty_crate`: generated message types resolve to the file-local

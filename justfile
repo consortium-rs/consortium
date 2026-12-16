@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-dbg consortium-dts consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-transport-fdcan consortium-ipc-transport-fdcan-embedded consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
+lint_crates := "consortium-builder consortium-cfg csti consortium-dbg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-transport-fdcan consortium-ipc-transport-fdcan-embedded consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -462,7 +462,7 @@ test-ipc-host:
 # Run host-side configuration tests: schema/validation, lowering, and the
 # codegen/DTS snapshot fixtures. These crates are host-only (no target builds).
 test-cfg-host:
-    cargo test -p consortium-cfg-common
+    cargo test -p consortium-data
     cargo test -p consortium-cfg
 
 # Run host-side debug-logging tests: descriptor/ring behavior and the logger,

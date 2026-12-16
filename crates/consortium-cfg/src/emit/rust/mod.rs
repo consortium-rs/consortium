@@ -18,7 +18,7 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::config::VisibleCore;
+use consortium_data::config::VisibleCore;
 use proc_macro2::TokenStream;
 
 use crate::analysis::Analyses;

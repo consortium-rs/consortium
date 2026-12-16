@@ -28,16 +28,16 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-cfg        = { path = "../consortium-cfg", version = "0.7.0" }
-consortium-cfg-common = { path = "../consortium-cfg-common", version = "0.7.0" }
-object                = "0.41"
-serde                 = { features = ["derive"], version = "1.0.230" }
-syn                   = "3.0"
-thiserror             = "2.0.21"
-tokio                 = { features = ["full"], version = "1.54.2" }
-toml                  = "1.2.3"
-uuid                  = "1.26.1"
-consortium-core       = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
+consortium-cfg  = { path = "../consortium-cfg", version = "0.7.0" }
+consortium-tee  = { default-features = false, path = "../consortium-tee", version = "0.7.0" }
+object          = "0.41"
+serde           = { features = ["derive"], version = "1.0.230" }
+syn             = "3.0"
+thiserror       = "2.0.21"
+tokio           = { features = ["full"], version = "1.54.2" }
+toml            = "1.2.3"
+uuid            = "1.26.1"
+consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
 
 [lints]
 workspace = true

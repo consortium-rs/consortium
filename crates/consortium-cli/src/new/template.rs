@@ -709,7 +709,7 @@ optee-utee-sys = { default-features = false, optional = true, version = \"0.10.0
 [target.'cfg(target_os = \"linux\")'.build-dependencies]
 ",
     );
-    out.push_str(&src.dep("consortium-cfg-common", ""));
+    out.push_str(&src.dep("consortium-tee", "default-features = false"));
     out.push_str("\noptee-utee-build = \"0.10.0\"\n");
     out
 }
@@ -965,7 +965,7 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
 
 const TA_BUILD: &str = "#[cfg(all(target_os = \"linux\", feature = \"ta\"))]
 fn main() -> Result<(), optee_utee_build::Error> {
-    use consortium_cfg_common::config::TEE_UUID_ENV;
+    use consortium_tee::TEE_UUID_ENV;
     use optee_utee_build::TaConfig;
 
     println!(\"cargo:rerun-if-env-changed={TEE_UUID_ENV}\");

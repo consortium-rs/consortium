@@ -68,7 +68,7 @@
 //! The wire format carries 10 bits per axis, so coordinates above
 //! [`MAX_COORD`] are not representable. [`PocketApp::new`] rejects a larger
 //! logical viewport rather than clamping input onto the edge, and
-//! `consortium-cfg-common` rejects it at manifest-validation time.
+//! `consortium-data`'s schema rejects it at manifest-validation time.
 //!
 //! [`InputSource`]: consortium_hmi_input::InputSource
 //! [`frame_from`]: crate::PocketApp::frame_from

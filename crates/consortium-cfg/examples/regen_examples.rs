@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use consortium_cfg::{compile_with_diagnostics, emit::rust};
-use consortium_cfg_common::config::{Party, VisibleCore};
+use consortium_data::config::{Party, VisibleCore};
 
 fn main() {
     for (manifest_dir, shared_ident) in [

@@ -83,7 +83,7 @@ fn loads_example_manifest() {
     // `[dbg] mode` flattens alongside the `[dbg.<core>]` tables.
     assert_eq!(
         config.dbg.mode,
-        consortium_cfg_common::config::DbgMode::Auto
+        consortium_data::config::DbgMode::Auto
     );
     let cm33_dbg = config.dbg.cores[&"cm33".parse::<VisibleCore>().unwrap()];
     assert_eq!(cm33_dbg.mtu, 64);

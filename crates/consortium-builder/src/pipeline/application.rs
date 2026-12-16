@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::{AcoreName, Party, VisibleCore};
+use consortium_cfg::config::{AcoreName, Party, VisibleCore};
 
 use super::{CargoOptions, PipelineError, elf_map};
 use crate::compile::application::ApplicationConfiguration;

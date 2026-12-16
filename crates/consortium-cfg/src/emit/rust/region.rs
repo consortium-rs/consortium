@@ -12,7 +12,7 @@
 //!
 //! [`Address`]: super::address::Address
 
-use consortium_cfg_common::{config::VisibleCore, database::MemoryRegionType};
+use consortium_data::{config::VisibleCore, database::MemoryRegionType};
 use syn::Ident;
 
 use crate::emit::rust::address::Address;
@@ -101,7 +101,7 @@ mod tests {
     fn cached_region_is_controller_only() {
         let uio = format_ident!("uio");
         let mut region = ap_region();
-        let cm7 = VisibleCore::Mcore(consortium_cfg_common::config::McoreName::Cm7);
+        let cm7 = VisibleCore::Mcore(consortium_data::config::McoreName::Cm7);
         region.cache = true;
         region.address.cp.insert(cm7, 0x3400_0000);
 

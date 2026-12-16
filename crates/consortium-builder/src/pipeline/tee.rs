@@ -25,7 +25,7 @@
 use std::path::PathBuf;
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::Party;
+use consortium_cfg::config::Party;
 
 use super::{CargoOptions, PipelineError};
 use crate::compile::env::CstiWorkspace;

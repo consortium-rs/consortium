@@ -53,8 +53,8 @@ use std::path::{Path, PathBuf};
 
 pub use consortium_cfg::emit::clocks::{render as render_clocks, render_dot as render_clocks_dot};
 use consortium_cfg::{Frozen, emit::bsp};
-use consortium_cfg_common::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
-use consortium_cfg_common::database::Coprocessor;
+use consortium_cfg::config::{HmiEngine, VisibleCore, Workspace, XcoreName};
+use consortium_cfg::database::Coprocessor;
 use thiserror::Error;
 
 use crate::compile::application::{ApplicationCompileError, ApplicationCompiler};
@@ -760,7 +760,7 @@ fn recipe_spec(
     application: &Path,
     firmware_outputs: &HashMap<VisibleCore, PathBuf>,
     ta: Option<&Path>,
-    hmi: Option<consortium_cfg_common::config::HmiEngine>,
+    hmi: Option<consortium_cfg::config::HmiEngine>,
     systemd_unit: &str,
     uio: bool,
 ) -> Result<RecipeSpec, PipelineError> {
@@ -784,8 +784,8 @@ fn recipe_spec(
         firmware,
         ta: ta.map(file_name).transpose()?,
         hmi: hmi.map(|engine| match engine {
-            consortium_cfg_common::config::HmiEngine::Cog => bsp::HmiAssets::Web,
-            consortium_cfg_common::config::HmiEngine::Pocket => bsp::HmiAssets::Pocket,
+            consortium_cfg::config::HmiEngine::Cog => bsp::HmiAssets::Web,
+            consortium_cfg::config::HmiEngine::Pocket => bsp::HmiAssets::Pocket,
         }),
         systemd_unit: systemd_unit.to_string(),
         uio,

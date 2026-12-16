@@ -43,7 +43,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::Frozen;
-use consortium_cfg_common::config::VisibleCore;
+use consortium_cfg::config::VisibleCore;
 
 use super::application::{ApplicationBuildPlan, plan_application_build};
 use super::firmware::{FirmwareBuildPlan, firmware_elf_path, plan_firmware_builds};

@@ -133,6 +133,12 @@
 extern crate alloc;
 
 #[doc(hidden)]
+/// Compile-time environment variable carrying the OP-TEE TA UUID.
+///
+/// `csti`'s OP-TEE compiler sets this before `cargo build`, and each TA's
+/// `build.rs` reads it back, so both sides must name the same variable.
+pub const TEE_UUID_ENV: &str = "CONSORTIUM_TEE_UUID";
+
 pub mod inout;
 pub mod param;
 pub use param::{NoCodec, TeeParam, TeeParamError, TeeParamRepr, TeeParamReprRef, TeeParamSlot};

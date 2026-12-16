@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{
         PadConfig, VisibleCore,
         pin::{Bias, Drive, Speed},

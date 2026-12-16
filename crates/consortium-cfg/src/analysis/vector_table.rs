@@ -18,7 +18,7 @@
 
 use std::collections::HashMap;
 
-use consortium_cfg_common::{config::VisibleCore, database::HardwareDoorbellPeripheralType};
+use consortium_data::{config::VisibleCore, database::HardwareDoorbellPeripheralType};
 
 use crate::emit::rust::{address::Address, interrupt::InterruptLine, ipc::DoorbellRingerSide};
 

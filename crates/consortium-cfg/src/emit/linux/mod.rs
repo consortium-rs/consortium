@@ -19,8 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use consortium_dts::utils::edit;
-use consortium_dts::{
+use crate::dts::utils::edit;
+use crate::dts::{
     Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, ToDts, TopLevelItem,
     parse_dts, resolve::ResolvedTree, source::LineMap,
 };
@@ -758,7 +758,7 @@ fn render_fragment(analysis: &Analysis, ir: &LinuxLayout) -> String {
     if analysis.has_hse
         && let Some((hz, mode)) = ir.hse_override
     {
-        use consortium_cfg_common::config::OscillatorMode;
+        use consortium_data::config::OscillatorMode;
         let mut hse = NodeOverlay::new(Reference::label("clk_hse")).property(Property::cells(
             "clock-frequency",
             vec![Cell::number(u64::from(hz))],
@@ -953,7 +953,7 @@ fn label_has_property(files: &[File], label: &str, property: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use consortium_dts::parse_dts;
+    use crate::dts::parse_dts;
     use std::fs;
 
     use crate::analysis::{UioBacking, UioDevice};
@@ -1030,7 +1030,7 @@ mod tests {
                 core,
                 compatible: "fsl,imx95-cm7".into(),
                 vector_section: ".interrupts".into(),
-                vector_placement: consortium_cfg_common::database::VectorPlacement::Flash,
+                vector_placement: consortium_data::database::VectorPlacement::Flash,
                 vector: crate::analysis::memory_layout::RemoteprocNamedRegion {
                     name: "m_interrupts".into(),
                     attributes: crate::analysis::memory_layout::LinkerRegionAttributes::new(

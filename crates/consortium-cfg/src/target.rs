@@ -18,7 +18,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::VisibleCore,
     database::{ChipDatabase, HardwareDoorbellPeripheral},
 };

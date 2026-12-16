@@ -16,7 +16,7 @@
 
 //! Type-A doorbell interrupt enablement code generation.
 
-use consortium_cfg_common::config::VisibleCore;
+use consortium_data::config::VisibleCore;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
@@ -145,8 +145,8 @@ mod tests {
     use super::*;
     use crate::emit::rust::ipc::DoorbellRingerSide;
     use crate::emit::rust::{address::Address, interrupt::InterruptLine};
-    use consortium_cfg_common::config::McoreName;
-    use consortium_cfg_common::database::HardwareDoorbellPeripheralType;
+    use consortium_data::config::McoreName;
+    use consortium_data::database::HardwareDoorbellPeripheralType;
     use std::collections::HashMap;
 
     fn bell(name: &str, core: VisibleCore, irq: u32) -> HardwareDoorbell {

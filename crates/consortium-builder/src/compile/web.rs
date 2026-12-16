@@ -25,7 +25,7 @@
 
 use std::path::{Path, PathBuf};
 
-use consortium_cfg_common::config::HmiEngine;
+use consortium_cfg::config::HmiEngine;
 use thiserror::Error;
 use tokio::process::Command;
 

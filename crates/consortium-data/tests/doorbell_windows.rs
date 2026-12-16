@@ -29,7 +29,7 @@
 //! the window that core can reach and an `MU<n>_<A|B>` NVIC line for the one
 //! routed to it, so both fields are checkable for every coprocessor party.
 
-use consortium_cfg_common::database::HardwareDoorbellPeripheralType;
+use consortium_data::database::HardwareDoorbellPeripheralType;
 use consortium_data::{chipmap, database};
 
 /// Every bundled family database, paired with the one core whose dump is
@@ -67,8 +67,8 @@ fn mu_party_windows_and_irqs_match_the_core_dump() {
                     continue;
                 }
                 let side = match party.window {
-                    consortium_cfg_common::database::DoorbellWindow::A => "A",
-                    consortium_cfg_common::database::DoorbellWindow::B => "B",
+                    consortium_data::database::DoorbellWindow::A => "A",
+                    consortium_data::database::DoorbellWindow::B => "B",
                 };
 
                 // The window this party claims must be one this core can reach.

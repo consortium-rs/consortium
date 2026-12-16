@@ -16,7 +16,7 @@
 
 //! Oscillator inputs and their electrical frequency ranges.
 
-use consortium_cfg_common::config::OscillatorMode;
+use crate::config::OscillatorMode;
 
 use std::ops::RangeInclusive;
 

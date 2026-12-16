@@ -22,7 +22,7 @@ use std::{
 };
 
 use consortium_data::signal::Mux;
-use consortium_dts::{Cell, Node, PropValue, resolve::ResolvedTree};
+use crate::dts::{Cell, Node, PropValue, resolve::ResolvedTree};
 
 use crate::{
     CfgError,

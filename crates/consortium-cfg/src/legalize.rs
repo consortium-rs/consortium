@@ -18,7 +18,7 @@
 
 use std::collections::BTreeSet;
 
-use consortium_cfg_common::config::{Config, LintLevel, VisibleCore};
+use consortium_data::config::{Config, LintLevel, VisibleCore};
 
 use crate::{
     diag::{Code, DiagCtxt, Diagnostic, ErrorGuaranteed, Level},

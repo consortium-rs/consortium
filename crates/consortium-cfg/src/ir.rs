@@ -18,7 +18,7 @@
 
 use std::{collections::BTreeMap, fmt, ops};
 
-use consortium_cfg_common::{
+use consortium_data::{
     config::{
         BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, OscillatorMode, PadConfig, Party,
         Polarity, TimerFunction, VisibleCore, codec::Codec, dbg::DbgMode,

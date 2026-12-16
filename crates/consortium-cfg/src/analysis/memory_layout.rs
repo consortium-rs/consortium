@@ -12,8 +12,8 @@
 
 use std::collections::HashSet;
 
-use consortium_cfg_common::config::VisibleCore;
-pub use consortium_cfg_common::database::VectorPlacement;
+use consortium_data::config::VisibleCore;
+pub use consortium_data::database::VectorPlacement;
 use thiserror::Error;
 
 /// Four 8-byte CMSE veneers fit in one SAU granule.

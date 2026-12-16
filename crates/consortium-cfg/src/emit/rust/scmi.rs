@@ -157,7 +157,7 @@ pub(crate) fn initialize(agent: &ScmiAgent, hal: &Path) -> TokenStream {
 
 #[cfg(test)]
 mod tests {
-    use consortium_cfg_common::database::HardwareDoorbellPeripheralType;
+    use consortium_data::database::HardwareDoorbellPeripheralType;
 
     use super::*;
     use crate::emit::rust::ipc::{DoorbellMeta, DoorbellRingerSide};
@@ -202,8 +202,8 @@ mod tests {
 
     #[test]
     fn only_a_doorbell_completed_agent_needs_a_vector() {
-        let core = consortium_cfg_common::config::VisibleCore::Mcore(
-            consortium_cfg_common::config::McoreName::Cm7,
+        let core = consortium_data::config::VisibleCore::Mcore(
+            consortium_data::config::McoreName::Cm7,
         );
         let bell = agent(true, true).bell(core).unwrap();
         assert_eq!(bell.channels, [0]);
