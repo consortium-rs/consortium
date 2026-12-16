@@ -1623,6 +1623,11 @@
         "id": 41,
         "root": "ADC",
         "shared": false
+      },
+      "clock_root": {
+        "name": "adc",
+        "index": 0,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -1756,6 +1761,11 @@
         "id": 165,
         "root": "ASRC1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "asrc1",
+        "index": 124,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -1773,6 +1783,11 @@
         "id": 166,
         "root": "ASRC2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "asrc2",
+        "index": 125,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -2003,6 +2018,11 @@
         "id": 44,
         "root": "CAN1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "can1",
+        "index": 3,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -2024,6 +2044,11 @@
         "id": 120,
         "root": "CAN2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "can2",
+        "index": 79,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -2045,6 +2070,11 @@
         "id": 121,
         "root": "CAN3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "can3",
+        "index": 80,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -3989,6 +4019,11 @@
         "id": 124,
         "root": "FLEXIO1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "flexio1",
+        "index": 83,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4006,6 +4041,11 @@
         "id": 125,
         "root": "FLEXIO2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "flexio2",
+        "index": 84,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4318,6 +4358,11 @@
         "id": 47,
         "root": "LPI2C1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c1",
+        "index": 6,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4335,6 +4380,11 @@
         "id": 48,
         "root": "LPI2C2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c2",
+        "index": 7,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4352,6 +4402,11 @@
         "id": 129,
         "root": "LPI2C3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c3",
+        "index": 88,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4369,6 +4424,11 @@
         "id": 130,
         "root": "LPI2C4",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c4",
+        "index": 89,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4386,6 +4446,11 @@
         "id": 131,
         "root": "LPI2C5",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c5",
+        "index": 90,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4403,6 +4468,11 @@
         "id": 132,
         "root": "LPI2C6",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c6",
+        "index": 91,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4420,6 +4490,11 @@
         "id": 133,
         "root": "LPI2C7",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c7",
+        "index": 92,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4437,6 +4512,11 @@
         "id": 134,
         "root": "LPI2C8",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpi2c8",
+        "index": 93,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4454,6 +4534,11 @@
         "id": 43,
         "root": "BUSAON",
         "shared": true
+      },
+      "clock_root": {
+        "name": "busaon",
+        "index": 2,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4482,6 +4567,11 @@
         "id": 49,
         "root": "LPSPI1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi1",
+        "index": 8,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4499,6 +4589,11 @@
         "id": 50,
         "root": "LPSPI2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi2",
+        "index": 9,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4516,6 +4611,11 @@
         "id": 135,
         "root": "LPSPI3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi3",
+        "index": 94,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4533,6 +4633,11 @@
         "id": 136,
         "root": "LPSPI4",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi4",
+        "index": 95,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4550,6 +4655,11 @@
         "id": 137,
         "root": "LPSPI5",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi5",
+        "index": 96,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4567,6 +4677,11 @@
         "id": 138,
         "root": "LPSPI6",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi6",
+        "index": 97,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4584,6 +4699,11 @@
         "id": 139,
         "root": "LPSPI7",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi7",
+        "index": 98,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4601,6 +4721,11 @@
         "id": 140,
         "root": "LPSPI8",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpspi8",
+        "index": 99,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4629,6 +4754,11 @@
         "id": 51,
         "root": "LPTMR1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lptmr1",
+        "index": 10,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4646,6 +4776,11 @@
         "id": 141,
         "root": "LPTMR2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lptmr2",
+        "index": 100,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4663,6 +4798,11 @@
         "id": 52,
         "root": "LPUART1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart1",
+        "index": 11,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4680,6 +4820,11 @@
         "id": 53,
         "root": "LPUART2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart2",
+        "index": 12,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4697,6 +4842,11 @@
         "id": 142,
         "root": "LPUART3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart3",
+        "index": 101,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4714,6 +4864,11 @@
         "id": 143,
         "root": "LPUART4",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart4",
+        "index": 102,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4731,6 +4886,11 @@
         "id": 144,
         "root": "LPUART5",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart5",
+        "index": 103,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4748,6 +4908,11 @@
         "id": 145,
         "root": "LPUART6",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart6",
+        "index": 104,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4765,6 +4930,11 @@
         "id": 146,
         "root": "LPUART7",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart7",
+        "index": 105,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -4782,6 +4952,11 @@
         "id": 147,
         "root": "LPUART8",
         "shared": false
+      },
+      "clock_root": {
+        "name": "lpuart8",
+        "index": 106,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
       }
     },
     {
@@ -5159,6 +5334,11 @@
         "id": 57,
         "root": "PDM",
         "shared": false
+      },
+      "clock_root": {
+        "name": "pdm",
+        "index": 16,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5176,6 +5356,11 @@
         "id": 58,
         "root": "SAI1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "sai1",
+        "index": 17,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5193,6 +5378,11 @@
         "id": 105,
         "root": "SAI2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "sai2",
+        "index": 64,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5210,6 +5400,11 @@
         "id": 148,
         "root": "SAI3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "sai3",
+        "index": 107,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5227,6 +5422,11 @@
         "id": 149,
         "root": "SAI4",
         "shared": false
+      },
+      "clock_root": {
+        "name": "sai4",
+        "index": 108,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5244,6 +5444,11 @@
         "id": 150,
         "root": "SAI5",
         "shared": false
+      },
+      "clock_root": {
+        "name": "sai5",
+        "index": 109,
+        "sources": ["osc_24m", "audiopll1", "audiopll2", "ext"]
       }
     },
     {
@@ -5366,6 +5571,11 @@
         "id": 60,
         "root": "TPM2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "tpm2",
+        "index": 19,
+        "sources": ["osc_24m", "syspll1_pfd0", "audiopll1", "ext"]
       }
     },
     {
@@ -5394,6 +5604,11 @@
         "id": 153,
         "root": "TPM4",
         "shared": false
+      },
+      "clock_root": {
+        "name": "tpm4",
+        "index": 112,
+        "sources": ["osc_24m", "syspll1_pfd0", "audiopll1", "ext"]
       }
     },
     {
@@ -5411,6 +5626,11 @@
         "id": 154,
         "root": "TPM5",
         "shared": false
+      },
+      "clock_root": {
+        "name": "tpm5",
+        "index": 113,
+        "sources": ["osc_24m", "syspll1_pfd0", "audiopll1", "ext"]
       }
     },
     {
@@ -5428,6 +5648,11 @@
         "id": 155,
         "root": "TPM6",
         "shared": false
+      },
+      "clock_root": {
+        "name": "tpm6",
+        "index": 114,
+        "sources": ["osc_24m", "syspll1_pfd0", "audiopll1", "ext"]
       }
     },
     {
@@ -5771,6 +5996,11 @@
         "id": 126,
         "root": "XSPI1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "xspi1",
+        "index": 85,
+        "sources": ["osc_24m", "syspll1_pfd0", "syspll1_pfd1", "syspll1_pfd2"]
       }
     },
     {
@@ -5788,6 +6018,11 @@
         "id": 158,
         "root": "USDHC1",
         "shared": false
+      },
+      "clock_root": {
+        "name": "usdhc1",
+        "index": 117,
+        "sources": ["osc_24m", "syspll1_pfd0", "syspll1_pfd1", "syspll1_pfd2"]
       }
     },
     {
@@ -5805,6 +6040,11 @@
         "id": 159,
         "root": "USDHC2",
         "shared": false
+      },
+      "clock_root": {
+        "name": "usdhc2",
+        "index": 118,
+        "sources": ["osc_24m", "syspll1_pfd0", "syspll1_pfd1", "syspll1_pfd2"]
       }
     },
     {
@@ -5822,6 +6062,11 @@
         "id": 160,
         "root": "USDHC3",
         "shared": false
+      },
+      "clock_root": {
+        "name": "usdhc3",
+        "index": 119,
+        "sources": ["osc_24m", "syspll1_pfd0", "syspll1_pfd1", "syspll1_pfd2"]
       }
     }
   ],
@@ -5849,8 +6094,8 @@
     "hsiopll_vco",
     "ldbpll",
     "ldbpll_vco",
-    "osc24m",
-    "osc32k",
+    "osc_24m",
+    "osc_32k",
     "syspll1_pfd0",
     "syspll1_pfd0_div2",
     "syspll1_pfd0_ungated",
