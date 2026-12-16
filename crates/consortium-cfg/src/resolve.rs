@@ -610,7 +610,11 @@ impl Resolver<'_> {
                         );
                     }
                     Err(err) => {
-                        consortium_core::log::trace!("chip map load failed for core '{}': {}", core, err);
+                        consortium_core::log::trace!(
+                            "chip map load failed for core '{}': {}",
+                            core,
+                            err
+                        );
                         report(err.into(), owner_path, None)?;
                     }
                 }
@@ -639,7 +643,10 @@ impl Resolver<'_> {
         let map = match self.target.signals() {
             Ok(Some(map)) => map,
             Ok(None) => {
-                consortium_core::log::trace!("no signal map bundled for '{}'; pins unchecked", chip);
+                consortium_core::log::trace!(
+                    "no signal map bundled for '{}'; pins unchecked",
+                    chip
+                );
                 return Ok(());
             }
             Err(err) => return report(err.into(), path("profile").key("chip"), None),
@@ -830,11 +837,7 @@ impl Resolver<'_> {
                     .into_iter()
                     .map(Party::core)
                     .find(|core| *core != VisibleCore::Ap);
-                if controller
-                    != Some(VisibleCore::Mcore(
-                        consortium_data::config::McoreName::Cm7,
-                    ))
-                {
+                if controller != Some(VisibleCore::Mcore(consortium_data::config::McoreName::Cm7)) {
                     let core = controller
                         .map_or_else(|| VisibleCore::Ap.to_string(), |core| core.to_string());
                     consortium_core::log::trace!(
@@ -866,7 +869,10 @@ impl Resolver<'_> {
             for (party, endpoint) in endpoints {
                 let party_path = channel_path.clone().key("party").key(party.to_string());
                 if !self.target.has_core(party.core()) {
-                    consortium_core::log::trace!("ipc endpoint party '{}' not visible on chip", party);
+                    consortium_core::log::trace!(
+                        "ipc endpoint party '{}' not visible on chip",
+                        party
+                    );
                     report(
                         CfgError::IpcEndpointNotVisible(
                             channel.name.clone(),
@@ -880,7 +886,11 @@ impl Resolver<'_> {
                 }
 
                 if !doorbell.parties.iter().any(|entry| entry.core == *party) {
-                    consortium_core::log::trace!("doorbell '{}' has no party '{}'", doorbell.name, party);
+                    consortium_core::log::trace!(
+                        "doorbell '{}' has no party '{}'",
+                        doorbell.name,
+                        party
+                    );
                     report(
                         self.doorbell_party_unavailable(doorbell, *party),
                         party_path,
@@ -1142,7 +1152,11 @@ impl Resolver<'_> {
                 None
             };
             if let Some(requirement) = requirement {
-                consortium_core::log::trace!("region '{}' not cache-line aligned: {}", name, requirement);
+                consortium_core::log::trace!(
+                    "region '{}' not cache-line aligned: {}",
+                    name,
+                    requirement
+                );
                 return Err(CfgError::RegionNotCacheAligned {
                     region: name.to_string(),
                     base: region.base,

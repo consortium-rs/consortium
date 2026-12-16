@@ -28,9 +28,9 @@
 //! offsets handed to different instances; the driver lays out an eight-element
 //! receive FIFO followed by one transmit buffer at each.
 
+use crate as fdcan;
 use consortium_hal_stm32mp2::can;
 use consortium_hal_stm32mp2::mode::Async;
-use crate as fdcan;
 
 pub use consortium_hal_stm32mp2::can::*;
 

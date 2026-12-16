@@ -12,11 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use consortium_data::chipmap::ChipMap;
 use consortium_data::{
     config::{Party, VisibleCore},
     database::{ChipDatabase, DoorbellWindow},
 };
-use consortium_data::chipmap::ChipMap;
 
 use crate::{
     CfgError,

@@ -18,6 +18,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::dts::{Cell, Node, PropValue};
 use consortium_data::config::{
     ClockNode, ClockOptions, Config, LintLevel, OscillatorMode, VisibleCore,
 };
@@ -26,7 +27,6 @@ use consortium_data::{
     clock::{STM32_FLEXGEN_SOURCES, stm32_divider},
     oscillator::{self, Kind},
 };
-use crate::dts::{Cell, Node, PropValue};
 
 use crate::{
     CfgError,

@@ -529,7 +529,11 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 peripheral_interrupts(map, entry),
             )
         } else {
-            consortium_core::log::trace!("peripheral '{}' absent from chip map for '{}'", name, core);
+            consortium_core::log::trace!(
+                "peripheral '{}' absent from chip map for '{}'",
+                name,
+                core
+            );
             continue;
         };
 

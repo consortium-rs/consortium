@@ -39,7 +39,10 @@ pub(crate) fn string_from_const(ptr: *const c_char) -> Option<String> {
     Some(value.to_string_lossy().into_owned())
 }
 
-pub(crate) fn string_from_owned(ptr: *mut c_char, context: &'static str) -> crate::cog::Result<String> {
+pub(crate) fn string_from_owned(
+    ptr: *mut c_char,
+    context: &'static str,
+) -> crate::cog::Result<String> {
     if ptr.is_null() {
         return Err(crate::cog::Error::Null(context));
     }

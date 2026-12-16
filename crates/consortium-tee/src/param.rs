@@ -171,7 +171,9 @@ impl<C> TeeParam<C> for u64 {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok((b as u64) << 32 | a as u64),
             TeeParamSlot::Serialized(_) => {
-                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!(
+                    "tee param decode: expected primitive slot, got serialized"
+                );
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -191,7 +193,9 @@ impl<C> TeeParam<C> for i64 {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok(((b as u64) << 32 | a as u64) as i64),
             TeeParamSlot::Serialized(_) => {
-                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!(
+                    "tee param decode: expected primitive slot, got serialized"
+                );
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -210,7 +214,9 @@ impl<C> TeeParam<C> for (u32, u32) {
         match repr {
             TeeParamSlot::Primitive { a, b } => Ok((a, b)),
             TeeParamSlot::Serialized(_) => {
-                consortium_core::log::trace!("tee param decode: expected primitive slot, got serialized");
+                consortium_core::log::trace!(
+                    "tee param decode: expected primitive slot, got serialized"
+                );
                 Err(TeeParamError::DecodeFailed)
             }
         }
@@ -226,7 +232,9 @@ impl<C> TeeParam<C> for Vec<u8> {
         match repr {
             TeeParamSlot::Serialized(b) => Ok(b.to_vec()),
             TeeParamSlot::Primitive { .. } => {
-                consortium_core::log::trace!("tee param decode: expected serialized slot, got primitive");
+                consortium_core::log::trace!(
+                    "tee param decode: expected serialized slot, got primitive"
+                );
                 Err(TeeParamError::DecodeFailed)
             }
         }

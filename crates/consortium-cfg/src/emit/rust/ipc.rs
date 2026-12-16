@@ -99,7 +99,9 @@ pub fn initialize_instances(
                 .expect("core must participate in generated transceiver");
             let side_ty = match side {
                 DoorbellRingerSide::Primary => quote::quote! { ::consortium_core::ipc::Primary },
-                DoorbellRingerSide::Secondary => quote::quote! { ::consortium_core::ipc::Secondary },
+                DoorbellRingerSide::Secondary => {
+                    quote::quote! { ::consortium_core::ipc::Secondary }
+                }
             };
             // `impl_channel!` takes `$side` and `$doorbell` as independent type
             // parameters: the first is the descriptor role, the second carries

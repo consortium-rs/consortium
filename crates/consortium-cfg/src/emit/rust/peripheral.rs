@@ -29,8 +29,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use consortium_data::config::VisibleCore;
 use consortium_data::chipmap::Steering;
+use consortium_data::config::VisibleCore;
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 

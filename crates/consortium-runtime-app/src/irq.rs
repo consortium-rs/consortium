@@ -129,7 +129,9 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
                 guard.clear_ready();
             }
             Err(_would_block) => {
-                consortium_core::log::trace!("irq_loop: spurious readiness; no interrupt to service");
+                consortium_core::log::trace!(
+                    "irq_loop: spurious readiness; no interrupt to service"
+                );
                 continue;
             }
         }
@@ -142,7 +144,9 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
         // 4. Re-arm the interrupt now that any level-sensitive lines are masked,
         //    so unmasking the UIO IRQ cannot immediately re-fire it.
         if let Err(e) = rearm_irq(async_fd.get_ref()) {
-            consortium_core::log::error!("irq_loop: re-arm failed ({e}); tearing down IRQ listener");
+            consortium_core::log::error!(
+                "irq_loop: re-arm failed ({e}); tearing down IRQ listener"
+            );
             return;
         }
     }

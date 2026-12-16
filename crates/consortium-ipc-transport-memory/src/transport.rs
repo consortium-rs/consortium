@@ -1,12 +1,12 @@
 use core::{future::Future, marker::PhantomData};
 
-use consortium_core::{
-    CachedRegion, Region, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
-    wait::{self, Readiness},
-};
 use consortium_core::ipc::{
     AckSendTransport, Chan, Connect, Doorbell, MaybeSend, Primary, RecvTransport, Secondary,
     SendTransport, Side, TransportError,
+};
+use consortium_core::{
+    CachedRegion, Region, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
+    wait::{self, Readiness},
 };
 
 use crate::{

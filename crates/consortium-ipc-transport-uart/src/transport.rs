@@ -193,7 +193,10 @@ impl<R> UartTransportRx<R> {
                             );
                         }
                         Err(err) => {
-                            consortium_core::log::warn!("uart recv: dropped invalid frame: {:?}", err);
+                            consortium_core::log::warn!(
+                                "uart recv: dropped invalid frame: {:?}",
+                                err
+                            );
                         }
                     }
                 }

@@ -42,7 +42,11 @@ impl Shell {
     }
 
     /// Installs a request handler for a URI scheme.
-    pub fn set_request_handler(&self, scheme: &str, handler: &RequestHandler) -> crate::cog::Result<()> {
+    pub fn set_request_handler(
+        &self,
+        scheme: &str,
+        handler: &RequestHandler,
+    ) -> crate::cog::Result<()> {
         let scheme = raw::cstring(scheme)?;
         // SAFETY: The shell and handler are live GObjects, and `scheme` is a
         // valid NUL-terminated string for the duration of the call.

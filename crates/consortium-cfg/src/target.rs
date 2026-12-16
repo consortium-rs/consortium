@@ -19,14 +19,14 @@
 use std::{collections::HashMap, sync::Arc};
 
 use consortium_data::{
-    config::VisibleCore,
-    database::{ChipDatabase, HardwareDoorbellPeripheral},
-};
-use consortium_data::{
     DataError,
     chipmap::{self, ChipMap},
     database,
     signal::{self, Package, SignalMap},
+};
+use consortium_data::{
+    config::VisibleCore,
+    database::{ChipDatabase, HardwareDoorbellPeripheral},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

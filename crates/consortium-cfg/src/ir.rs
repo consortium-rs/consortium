@@ -18,6 +18,7 @@
 
 use std::{collections::BTreeMap, fmt, ops};
 
+use consortium_data::{chipmap::ClockGate, signal::Mux};
 use consortium_data::{
     config::{
         BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, OscillatorMode, PadConfig, Party,
@@ -25,7 +26,6 @@ use consortium_data::{
     },
     database::HardwareDoorbellPeripheral,
 };
-use consortium_data::{chipmap::ClockGate, signal::Mux};
 
 use crate::{
     analysis::memory_layout::RemoteprocMemoryLayout, source::ManifestPath, target::Target,

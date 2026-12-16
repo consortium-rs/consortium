@@ -18,11 +18,11 @@
 //!
 //! Pattern-specific shared-memory regions can share a single UIO device.
 
+use crate::dts::utils::irq_method::IrqMethod;
 use consortium_data::{
     config::{MemoryRegion, Party},
     database::HardwareDoorbellPeripheral,
 };
-use crate::dts::utils::irq_method::IrqMethod;
 
 use crate::error::CfgError;
 

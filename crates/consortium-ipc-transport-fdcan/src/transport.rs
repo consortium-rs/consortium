@@ -216,12 +216,20 @@ impl<R: CanRx> FdcanTransportRx<R> {
             match outcome {
                 Ok(Push::Consumed) => {}
                 Ok(Push::Message { len }) => {
-                    consortium_core::log::trace!("fdcan recv: {} byte message on {:?}", len, self.chan);
+                    consortium_core::log::trace!(
+                        "fdcan recv: {} byte message on {:?}",
+                        len,
+                        self.chan
+                    );
                     out[..len].copy_from_slice(&self.buf[..len]);
                     return Ok(len);
                 }
                 Err(e) => {
-                    consortium_core::log::warn!("fdcan recv: dropped frame on {:?}: {:?}", self.chan, e);
+                    consortium_core::log::warn!(
+                        "fdcan recv: dropped frame on {:?}: {:?}",
+                        self.chan,
+                        e
+                    );
                 }
             }
         }

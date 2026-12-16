@@ -18,12 +18,12 @@ workspace = true
 proc-macro = true
 
 [features]
-codec   = []
+codec   = ["dep:consortium-macros-impl"]
 default = []
-ipc     = []
-log     = []
-runtime = []
-tee     = []
+ipc     = ["dep:consortium-macros-impl"]
+log     = ["dep:consortium-macros-impl"]
+runtime = ["dep:consortium-macros-impl"]
+tee     = ["dep:consortium-macros-impl"]
 
 [dependencies]
-consortium-macros-impl = { path = "../consortium-macros-impl", version = "0.7.0" }
+consortium-macros-impl = { optional = true, path = "../consortium-macros-impl", version = "0.7.0" }

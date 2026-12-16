@@ -26,9 +26,9 @@ pub use consortium_hmi::Bridge;
 #[cfg(target_os = "linux")]
 mod app;
 #[cfg(target_os = "linux")]
-pub mod cog;
-#[cfg(target_os = "linux")]
 mod bridge;
+#[cfg(target_os = "linux")]
+pub mod cog;
 
 #[cfg(target_os = "linux")]
 pub use app::KioskApp;

@@ -78,8 +78,8 @@ use core::{
     task::{Context, Poll},
 };
 
-use crate::{Chan, ChanValidate, Doorbell, MaybeSend};
 use crate::log::{debug, trace};
+use crate::{Chan, ChanValidate, Doorbell, MaybeSend};
 
 /// Error reported by a Type-A doorbell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

@@ -2,8 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use consortium_data::config::VisibleCore;
 use consortium_data::chipmap::{ClockGate, ClockRoot};
+use consortium_data::config::VisibleCore;
 
 use crate::{
     ir::{

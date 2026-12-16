@@ -16,8 +16,8 @@
 
 use std::collections::BTreeSet;
 
-use consortium_data::config::LintLevel;
 use consortium_data::clock::{stm32_node_max, stm32_pll_limits};
+use consortium_data::config::LintLevel;
 
 use crate::{
     CfgError,

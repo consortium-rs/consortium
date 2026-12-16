@@ -78,7 +78,8 @@ fn derive_ipc_safe_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
     let mut generics = input.generics.clone();
     for param in &mut generics.params {
         if let GenericParam::Type(tp) = param {
-            tp.bounds.push(parse_quote!(::consortium_core::ipc::IpcSafe));
+            tp.bounds
+                .push(parse_quote!(::consortium_core::ipc::IpcSafe));
         }
     }
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();

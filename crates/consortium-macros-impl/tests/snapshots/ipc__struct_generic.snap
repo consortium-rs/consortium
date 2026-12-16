@@ -10,4 +10,5 @@ struct Wrapper<T> {
 }
 
 // Expands to:
-unsafe impl<T: ::consortium_core::ipc::IpcSafe> ::consortium_core::ipc::IpcSafe for Wrapper<T> {}
+unsafe impl<T: ::consortium_core::ipc::IpcSafe> ::consortium_core::ipc::IpcSafe
+for Wrapper<T> {}

@@ -13,15 +13,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use consortium_data::{
+    chipmap::{ChipMap, ClockGate, IrqEntry, PeripheralEntry},
+    signal::Mux,
+};
+use consortium_data::{
     config::{
         PadConfig, VisibleCore,
         pin::{Bias, Drive, Speed},
     },
     database::{ChipDatabase, TrdcController, TrdcMbc, TrdcMemory},
-};
-use consortium_data::{
-    chipmap::{ChipMap, ClockGate, IrqEntry, PeripheralEntry},
-    signal::Mux,
 };
 use proc_macro2::{Span, TokenStream};
 use quote::quote;

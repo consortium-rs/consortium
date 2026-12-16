@@ -94,8 +94,11 @@ impl View {
     pub fn user_content_manager(&self) -> Option<crate::cog::UserContentManager> {
         // SAFETY: self.ptr owns a live CogView, which is also a WebKitWebView.
         let ucm = unsafe { sys::webkit_web_view_get_user_content_manager(self.as_webkit_ptr()) };
-        crate::cog::UserContentManager::from_borrowed(ucm, "webkit_web_view_get_user_content_manager")
-            .ok()
+        crate::cog::UserContentManager::from_borrowed(
+            ucm,
+            "webkit_web_view_get_user_content_manager",
+        )
+        .ok()
     }
 
     /// Navigates the view to the given URI.

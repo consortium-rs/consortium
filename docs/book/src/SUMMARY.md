@@ -72,3 +72,4 @@
       - [Stage-C Platform Runs](maintenance/dev/hil/platform-runs.md)
       - [Re-runs Without a Cold Reset](maintenance/dev/hil/rerun-state.md)
       - [SUP-R Re-run Plan](maintenance/dev/hil/sup-r-rerun-plan.md)
+    - [Simplify Changelog](maintenance/dev/cln/changelog.md)

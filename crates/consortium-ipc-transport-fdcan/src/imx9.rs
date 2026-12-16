@@ -30,9 +30,9 @@
 //! FIFO is more forgiving; matching it here needs FlexCAN's RX FIFO, which the
 //! driver does not use yet.
 
+use crate as fdcan;
 use consortium_hal_imx9::can;
 use consortium_hal_imx9::mode::Async;
-use crate as fdcan;
 
 pub use consortium_hal_imx9::can::*;
 

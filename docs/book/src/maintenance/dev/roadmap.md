@@ -46,9 +46,9 @@ dated [engineering logs](../log/index.md) keep the IDs they were written with; t
 | ------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
 | **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` under way (C1.0–C1.5, C2.1–C2.6 done) |
 | **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                       | `-memory` validated on hardware; wired transports host-tested only      |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI are stubs                     |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI not started                   |
 | **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                                     | Not started; gated on ST and NXP being complete                         |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                           | Not started; gated on `SUP-D`                                           |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                           | `CLN-B` done; the rest gated on `SUP-D`                                 |
 
 Four rules set the order:
 
@@ -81,7 +81,7 @@ clean-out:
 | `SUP-F0` Clock tree as JSON and a read-only view | The resolved tree already exists (`csti check --emit clocks`)                |
 | `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                    |
 
-**Horizon 2: the clean-out.** `CLN-B` to `CLN-E`. It starts when `SUP-D` is done. Nothing
+**Horizon 2: the clean-out.** `CLN-C` to `CLN-E` (`CLN-B` ran early). It starts when `SUP-D` is done. Nothing
 new is added to the workspace while it runs, except fixes.
 
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
@@ -384,7 +384,7 @@ hand-off (see `EXP-E`), RISC-V and RPMI platforms.
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-- **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` is a stub whose
+- **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose
   [design note](../arch/ffi.md) describes Python and C++ worker pools, which is not AMP.
   It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
   which is what `COM-B1`'s C peers need; and a Zenoh bridge that publishes channels off the
@@ -455,18 +455,18 @@ memory.
 
 ## Simplify (`CLN`)
 
-The workspace has 45 crates. A crate boundary is justified only by: a proc-macro; publishing
+The workspace had 45 crates before `CLN-B` and has 26 after. A crate boundary is justified only by: a proc-macro; publishing
 or licensing (`*-sys` crates, `consortium-data`'s BSD-3-Clause data); a target split a
 feature cannot express; or heavy optional dependencies most users should not compile.
 Anything else merges.
 
-| ID      | Item                                                                                                                                                                                                                                                                                                                                          |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLN-A` | Measurements (horizon 1): crate graph, feature matrix, public API size (`cargo public-api`), compile times, generated `consortium.gen.rs` size                                                                                                                                                                                                |
-| `CLN-B` | Crates: one `consortium-macros` for the four `*-macros`/`*-macros-impl` pairs, the helpers and log macros; FDCAN chip glue into its transport crate, as UART does; remove the ORT, FFI and runtime-spl stubs until designed; fewer `-cfg` crates; `consortium-hmi-input` into `consortium-hmi`; review `consortium-log` with `consortium-dbg` |
-| `CLN-C` | APIs: fewer type parameters on `Channel` and `Transceiver`; remove unused features and the deprecated paths `SUP-C` leaves                                                                                                                                                                                                                    |
-| `CLN-D` | Generated code and examples: smaller `consortium.gen.rs`; `CLN-D1` reorganize `examples/` (one manifest per hardware check today; settle which stay examples and which become HIL fixtures, once `SUP-C` moves clocks, pins and the SCMI agent into `init()`)                                                                                 |
-| `CLN-E` | Documentation: rewrite the guide and `AGENTS.md` around the new crate set; move superseded design notes to history                                                                                                                                                                                                                            |
+| ID      | Item                                                                                                                                                                                                                                                                                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLN-A` | Measurements (horizon 1): crate graph, feature matrix, public API size (`cargo public-api`), compile times, generated `consortium.gen.rs` size                                                                                                                                                                                                                   |
+| `CLN-B` | Done (2026-12-16). Crates: one `consortium-macros` for the four `*-macros`/`*-macros-impl` pairs, the helpers and log macros; FDCAN chip glue into its transport crate, as UART does; remove the ORT, FFI and runtime-spl stubs until designed; fewer `-cfg` crates; `consortium-hmi-input` into `consortium-hmi`; review `consortium-log` with `consortium-dbg` |
+| `CLN-C` | APIs: fewer type parameters on `Channel` and `Transceiver`; remove unused features and the deprecated paths `SUP-C` leaves                                                                                                                                                                                                                                       |
+| `CLN-D` | Generated code and examples: smaller `consortium.gen.rs`; `CLN-D1` reorganize `examples/` (one manifest per hardware check today; settle which stay examples and which become HIL fixtures, once `SUP-C` moves clocks, pins and the SCMI agent into `init()`)                                                                                                    |
+| `CLN-E` | Documentation: rewrite the guide and `AGENTS.md` around the new crate set; move superseded design notes to history                                                                                                                                                                                                                                               |
 
 ## Questions for Discussion
 
@@ -492,7 +492,7 @@ None open. New questions go here until they are decided.
 - **The board gate is the "officially supported" threshold** (2026-12-11). TEE on a board,
   wired transports on hardware and HMI on a display are all required before a chip is
   called officially supported.
-- **FFI covers both a Zenoh bridge and C interop** (2026-12-11). `COM-B2` keeps
+- **FFI covers both a Zenoh bridge and C interop** (2026-12-11). `COM-B2` brings back
   `consortium-ffi` for C headers and a C API over the transports, and adds a Zenoh bridge
   that carries channels off the board.
 - **Radios belong in IPC** (2026-12-11). IPC covers every communication pattern Consortium
