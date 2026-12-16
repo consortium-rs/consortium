@@ -928,3 +928,23 @@ changed. The work landed in data, platform plumbing and new chips:
     the snippet, because no LPCG has a resource name of its own.
   - Evidence: snapshot, subset and diagnostic tests, `consortium_data::sm` unit tests,
     and `pac-test`. No snippet has been merged into a System Manager build.
+
+### Dec 16, 2026
+
+- **SUP-D3.** _Timer clocks follow RM0457._ The configuration model treated `timg1`
+  and `timg2` as a divide-by-1-to-8 divider of `icn_ls_mcu`. RM0457 Rev. 5 §21.8.65/66
+  makes them a multiple of their APB clock: with `TIMGxPRE` at reset they run at
+  `icn_ls_mcu` while `APBxDIV` divides by 1 or 2, and at twice APB otherwise
+  (`consortium_data::clock::stm32_timer_group_mul`). `consortium-cfg` now parents each
+  group on `icn_apb1`/`icn_apb2` and checks its rate at boot, since no manifest field
+  states `TIMGxPRE`; a `div` on `timg1`/`timg2` is rejected. The HAL's live read
+  (`rcc::Clocks::timer_group`) already followed the RM.
+  - On the STM32MP257F-DK (OP-TEE leaves `TIMGxPRE` alone and sets `DIV_APB1/2` = 0),
+    TIM1, TIM2 and TIM6 run at 200 MHz. A time driver assuming 64 MHz runs
+    \\(200 / 64 = 3.125\\times\\) fast, which matches the Dec 5 observation. Generated
+    `init()` passes TIM2's installed or live rate to the driver, so a DK re-run with
+    current firmware should show real time.
+  - Also from RM0457: FBDIV is limited to 16–640 (integer) and 20–320 (fractional);
+    `consortium-cfg` accepted 1–4095. The MP25 rich manifest now declares PLL5,
+    flexgen 26, 37 and 47, ADC3's kernel source, and APB1/APB2.
+  - Evidence: unit tests and IR, resource and clock snapshots. Not yet run on the DK.

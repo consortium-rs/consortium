@@ -25,6 +25,7 @@ hse  32000000 Hz [fixed]
 hsi  64000000 Hz [fixed]
   accuracy 63680000..=64320000 Hz
   setting InternalOscillator { freqsel: None }
+icn_apb1 <- clock icn_ls_mcu  [unknown]
 icn_ls_mcu <- clock ck_flexgen_00  [unknown]
 lse  [unknown]
 lsi  32000 Hz [fixed]
@@ -36,4 +37,4 @@ pll4  [unknown]
   expect 800000000..=800000000 Hz  check=false  clock.pll4.expect
 pll7 <- clock hse  800000000 Hz [derived]
   setting Stm32Pll { frefdiv: 1, fbdiv: 25, frac: 0, postdiv1: 1, postdiv2: 1 }
-timg1 <- clock icn_ls_mcu  [unknown]
+timg1 <- clock icn_apb1  [unknown]

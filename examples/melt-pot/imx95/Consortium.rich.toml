@@ -105,25 +105,30 @@ mtu           = 4096
 # ── Clocks ───────────────────────────────────────────────────────────────────
 
 # The CM7's roots at their reset setting, mux 0 (the 24 MHz oscillator, per
-# imx-sm's `devices/MIMX95/drivers/fsl_clock.c`) divided by one; the System
-# Manager configuration does not change them. HIL S2 read LPUART3's, set the
-# same way, at 24 MHz. Generated `init()` reads each over SCMI at boot and
-# checks it. Linux's roots are the System Manager's to set for Linux, so they
-# are not declared.
+# imx-sm's `g_clockRootMux` in `devices/MIMX95/drivers/fsl_clock.c`) divided
+# by one; the System Manager configuration does not change them. HIL S2 read
+# LPUART3's, set the same way, at 24 MHz. Generated `init()` reads each over
+# SCMI at boot and checks it. Linux's roots are the System Manager's to set for
+# Linux, so they are not declared.
 [clock.lpuart7]
-rate = 24_000_000
+source = "osc_24m"
+div    = 1
 
 [clock.lpspi3]
-rate = 24_000_000
+source = "osc_24m"
+div    = 1
 
 [clock.lpi2c6]
-rate = 24_000_000
+source = "osc_24m"
+div    = 1
 
 [clock.can4]
-rate = 24_000_000
+source = "osc_24m"
+div    = 1
 
 [clock.tpm5]
-rate = 24_000_000
+source = "osc_24m"
+div    = 1
 
 # ── CM7 peripherals ──────────────────────────────────────────────────────────
 

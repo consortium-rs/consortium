@@ -296,6 +296,7 @@ fn ratio(clock: &ClockInfo) -> Option<Ratio> {
         }
         ClockSetting::Root { div } | ClockSetting::Divider { div } => (1, u128::from(div)),
         ClockSetting::Mux | ClockSetting::Gate => (1, 1),
+        ClockSetting::TimerGroup { mul } => (u128::from(mul), 1),
         ClockSetting::Board if clock.gate.is_some() && clock.requests.is_empty() => (1, 1),
         _ => return None,
     };

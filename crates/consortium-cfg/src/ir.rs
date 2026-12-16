@@ -178,6 +178,11 @@ pub enum ClockSetting {
     },
     Mux,
     Gate,
+    /// An STM32MP2 timer group: a multiple of its APB parent
+    /// (`consortium_data::clock::stm32_timer_group_mul`).
+    TimerGroup {
+        mul: u32,
+    },
     InternalOscillator {
         freqsel: Option<u8>,
     },

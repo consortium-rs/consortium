@@ -9,9 +9,28 @@ pub fn stm32_divider(name: &str) -> Option<(&'static str, u32)> {
         "ck_rtc_hse" => ("hse", 64),
         "icn_ls_mcu" => ("ck_flexgen_00", 2),
         "icn_apb1" | "icn_apb2" | "icn_apb3" | "icn_apb4" => ("icn_ls_mcu", 16),
-        "timg1" | "timg2" => ("icn_ls_mcu", 8),
         _ => return None,
     })
+}
+
+/// The APB bus whose divider sets an STM32MP2 timer group's kernel clock.
+///
+/// A timer group is not a divider: with `TIMGxPRE` at its reset value 0 it
+/// runs at `ck_icn_ls_mcu` while `APBxDIV` divides by 1 or 2, and at twice
+/// the APB clock otherwise; with `TIMGxPRE` = 1 the threshold is 4 and the
+/// factor 4 (RM0457 Rev. 5, 21.8.65 and 21.8.66).
+pub fn stm32_timer_group(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "timg1" => "icn_apb1",
+        "timg2" => "icn_apb2",
+        _ => return None,
+    })
+}
+
+/// A timer group's multiple of its APB clock, for an `APBxDIV` division
+/// `apb_div` and the `TIMGxPRE` bit.
+pub fn stm32_timer_group_mul(apb_div: u32, timgpre: bool) -> u32 {
+    apb_div.min(if timgpre { 4 } else { 2 })
 }
 
 pub const STM32_FLEXGEN_SOURCES: &[&str] = &[
@@ -69,4 +88,28 @@ pub fn stm32_node_max(die: &str, name: &str) -> Option<u32> {
         }
     };
     Some(mhz * 1_000_000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::stm32_timer_group_mul;
+
+    /// RM0457 Rev. 5, 21.8.65: with `TIMGxPRE` = 0 the timers run at
+    /// ck_icn_ls_mcu for an APB division of 1 or 2, else at twice the APB
+    /// clock; with `TIMGxPRE` = 1 the threshold is 4 and the factor 4.
+    #[test]
+    fn timer_group_follows_the_rm() {
+        let ls_mcu = 200_000_000;
+        for (apb_div, timgpre, expected) in [
+            (1, false, 200_000_000),
+            (2, false, 200_000_000),
+            (4, false, 100_000_000),
+            (16, false, 25_000_000),
+            (4, true, 200_000_000),
+            (8, true, 100_000_000),
+        ] {
+            let apb = ls_mcu / apb_div;
+            assert_eq!(apb * stm32_timer_group_mul(apb_div, timgpre), expected);
+        }
+    }
 }

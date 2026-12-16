@@ -1106,9 +1106,11 @@ Controller init still resets a configured CDBG ring, configures MPU/NVIC, enable
 data cache for cached windows, and brings up the Embassy time driver (STM32MP2 TIM2 /
 i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
 `consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
-`bringup` assumes TIM2 at 64 MHz; on the STM32MP257F-DK Embassy time runs about 3× fast
-(Dec 5, 2026), so treat MP25 durations as suspect until SUP-C takes the rate from
-flexgen.
+time driver takes TIM2's kernel rate from `peripherals::TIM2::frequency()` (the
+generated rate snapshot, else a live RCC read). On the DK that rate is 200 MHz: the
+timer groups are not dividers but a multiple of their APB clock (RM0457 §21.8.65/66,
+`consortium_data::clock::stm32_timer_group_mul`). The ~3× fast time base seen on Dec 5,
+2026 came from an assumed 64 MHz and still needs a DK re-run on current firmware.
 
 `consortium-builder` owns the pipeline for compiling application, firmware, TA, and HMI
 artifacts from a `Consortium.toml` session. It bridges the current config schema into

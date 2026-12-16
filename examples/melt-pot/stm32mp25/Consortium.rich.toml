@@ -86,8 +86,7 @@ mtu           = 256
 # (`references/stm32mp257f-dk/.../optee-os/stm32mp257f-stm32mp257f-dk-mx-rcc.dtsi`,
 # whose `cfg` cells are `<fbdiv frefdiv postdiv1 postdiv2>` and whose
 # `FLEXGEN_CFG(n, src, prediv, findiv)` cells are divisors minus one). These
-# describe the board and claim nothing. Flexgen 26 (FDCAN) and 37 (SPI8) are
-# not in that file, so their rates stay unknown.
+# describe the board and claim nothing.
 [clock.hse]
 rate = 40_000_000
 
@@ -118,8 +117,17 @@ fbdiv    = 167
 postdiv1 = 1
 postdiv2 = 2
 
-# Flexgen 0 (ICN_LS_MCU, the CM33's bus): PLL4 / 3 = 400 MHz, halved again by
-# `DIV_LSMCU` for the timers and HPDMA3.
+# PLL5 at 532 MHz: flexgen 47, ADC3's kernel clock.
+[clock.pll5]
+source   = "hse"
+frefdiv  = 5
+fbdiv    = 133
+postdiv1 = 1
+postdiv2 = 2
+
+# Flexgen 0 (ck_icn_hs_mcu, the CM33's bus): PLL4 / 3 = 400 MHz, halved by
+# `LSMCUDIV` = 1 into ck_icn_ls_mcu for the timers and HPDMA3 (RM0457 Rev. 5,
+# 21.8.67).
 [clock.ck_flexgen_00]
 source = "pll4"
 prediv = 1
@@ -127,6 +135,16 @@ findiv = 3
 
 [clock.icn_ls_mcu]
 div = 2
+
+# APB1 and APB2 at ck_icn_ls_mcu (`DIV_APB1`/`DIV_APB2` = 0, divide by one).
+# With `TIMGxPRE` at its reset value, the timer groups then run at
+# ck_icn_ls_mcu too: TIM1, TIM2 (the time driver) and TIM6 at 200 MHz
+# (RM0457 Rev. 5, 21.8.65 and 21.8.66).
+[clock.icn_apb1]
+div = 1
+
+[clock.icn_apb2]
+div = 1
 
 # Flexgen 8 (USART2, the Linux console) and 20 (USART6): HSI_KER, 64 MHz.
 [clock.ck_flexgen_08]
@@ -151,11 +169,37 @@ source = "pll4"
 prediv = 1
 findiv = 12
 
+# Flexgen 26 (FDCAN) and 37 (SPI8): neither TF-A nor OP-TEE programs them on
+# the DK, so they keep their reset value: `RCC_XBARxCFGR` 0x45 selects hsi_ck,
+# and `PREDIVxCFGR`/`FINDIVxCFGR` reset to divide by one (RM0457 Rev. 5,
+# 21.8.218, 21.8.219 and 21.8.222). Linux may change them later through
+# OP-TEE's SCMI clocks.
+[clock.ck_flexgen_26]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+[clock.ck_flexgen_37]
+source = "hsi"
+prediv = 1
+findiv = 1
+
 # Flexgen 40 (LPTIM3): LSE.
 [clock.ck_flexgen_40]
 source = "lse"
 prediv = 1
 findiv = 1
+
+# Flexgen 47: PLL5 / 4 = 133 MHz. ADC3 takes it through `ADC3KERSEL`, whose
+# reset value 0 selects ck_ker_adc3, fed by this channel (RM0457 Rev. 5,
+# 21.8.168); nothing on the DK changes it.
+[clock.ck_flexgen_47]
+source = "pll5"
+prediv = 1
+findiv = 4
+
+[clock.ck_ker_adc3]
+source = "ck_flexgen_47"
 
 # Flexgen 51 (SDMMC1): PLL4 / 6 = 200 MHz.
 [clock.ck_flexgen_51]

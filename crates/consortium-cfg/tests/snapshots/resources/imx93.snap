@@ -27,11 +27,11 @@
   clock      usdhc2_gate                   <- implied by peripheral USDHC2 peripheral.usdhc2
 
 ## cm33  (7 clock, 4 dma, 3 doorbell, 2 gpio, 1 gpio-port, 7 memory, 11 pad, 7 peripheral, 2 window)
-  peripheral CAN1                          clock can1_gate (rate unknown)  <- declared peripheral.can1.owner
-  peripheral LPI2C4                        clock lpi2c4_gate (rate unknown); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c4.owner
-  peripheral LPSPI3                        clock lpspi3_gate (rate unknown); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
-  peripheral LPTMR2                        clock lptmr2_gate (rate unknown)  <- declared peripheral.lptmr2.owner
-  peripheral LPUART3                       clock lpuart3_gate (expect 24 MHz); pins rx=GPIO_IO15 tx=GPIO_IO14  <- declared peripheral.lpuart3.owner
+  peripheral CAN1                          clock can1_gate (24 MHz)  <- declared peripheral.can1.owner
+  peripheral LPI2C4                        clock lpi2c4_gate (24 MHz); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c4.owner
+  peripheral LPSPI3                        clock lpspi3_gate (24 MHz); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
+  peripheral LPTMR2                        clock lptmr2_gate (24 MHz)  <- declared peripheral.lptmr2.owner
+  peripheral LPUART3                       clock lpuart3_gate (24 MHz); pins rx=GPIO_IO15 tx=GPIO_IO14  <- declared peripheral.lpuart3.owner
   peripheral TPM3                          clock tpm3_gate (rate unknown); pins ch0=GPIO_IO04  <- declared peripheral.tpm3.owner
   peripheral WDOG3                         clock wdog3_gate (rate unknown)  <- declared peripheral.wdog3.owner
   dma        DMA3_CH20                     <- declared peripheral.dma3_ch20.owner
@@ -64,11 +64,11 @@
   memory     remoteproc.cm33.ram           0x20003000..0x2001e000 108 KiB; remoteproc cm33 ram  <- declared remoteproc.cm33.ram
   memory     remoteproc.cm33.shmem         0x2001e000..0x2001f000 4 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
   memory     remoteproc.cm33.vector        0x0ffe2000..0x0ffe3000 4 KiB; remoteproc cm33 vector  <- declared remoteproc.cm33.vector
-  clock      can1_gate                     <- implied by peripheral CAN1 peripheral.can1
-  clock      lpi2c4_gate                   <- implied by peripheral LPI2C4 peripheral.lpi2c4
-  clock      lpspi3_gate                   <- implied by peripheral LPSPI3 peripheral.lpspi3
-  clock      lptmr2_gate                   <- implied by peripheral LPTMR2 peripheral.lptmr2
-  clock      lpuart3_gate                  <- implied by peripheral LPUART3 peripheral.lpuart3
+  clock      can1_gate                     24 MHz  <- implied by peripheral CAN1 peripheral.can1
+  clock      lpi2c4_gate                   24 MHz  <- implied by peripheral LPI2C4 peripheral.lpi2c4
+  clock      lpspi3_gate                   24 MHz  <- implied by peripheral LPSPI3 peripheral.lpspi3
+  clock      lptmr2_gate                   24 MHz  <- implied by peripheral LPTMR2 peripheral.lptmr2
+  clock      lpuart3_gate                  24 MHz  <- implied by peripheral LPUART3 peripheral.lpuart3
   clock      tpm3_gate                     <- implied by peripheral TPM3 peripheral.tpm3
   clock      wdog3_gate                    <- implied by peripheral WDOG3 peripheral.wdog3
 

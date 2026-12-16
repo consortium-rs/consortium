@@ -1265,8 +1265,12 @@ no parent recorded there.
 
 Each melt-pot board also has a `Consortium.rich.toml`, which splits the chip between
 Linux and the controller core and declares the board's clocks, so most kernel clocks
-carry a rate. The STM32MP257F-DK's come from OP-TEE's RCC tree for the DK; the i.MX
-roots are their reset setting, 24 MHz from the oscillator. `csti check --emit
+carry a rate. The STM32MP257F-DK's come from OP-TEE's RCC tree for the DK, with the
+flexgen channels it leaves alone at their reset value (HSI, divided by one); the i.MX
+roots are their reset setting, 24 MHz from the oscillator. The i.MX 95/952 roots and
+their mux sources come from imx-sm (`g_clockRootMux` in `fsl_clock.c`, read by
+`annotate_chips.py`), so a System Manager root takes `source` and `div` as an i.MX 93
+CCM root does. `csti check --emit
 resources` shows the same manifests by owner.
 
 **STM32MP257F-DK**
