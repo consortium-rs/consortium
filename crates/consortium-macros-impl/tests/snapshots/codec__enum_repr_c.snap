@@ -1,0 +1,16 @@
+---
+source: crates/consortium-macros-impl/tests/codec.rs
+expression: "snapshot(quote! { #[repr(C)] enum Direction { North, South, East, West, } })"
+---
+// Input:
+#[derive(consortium_codec::TrustedArchive)]
+#[repr(C)]
+enum Direction {
+    North,
+    South,
+    East,
+    West,
+}
+
+// Expands to:
+unsafe impl ::consortium_codec::TrustedArchive for Direction {}

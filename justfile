@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-codec consortium-codec-macros consortium-codec-macros-impl consortium-dbg consortium-dts consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc consortium-ipc-macros consortium-ipc-macros-impl consortium-ipc-transport-fdcan consortium-ipc-transport-fdcan-embedded consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu consortium-tee-macros consortium-tee-macros-impl melt-pot-shared"
+lint_crates := "consortium-builder consortium-cfg csti consortium-codec consortium-dbg consortium-dts consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc consortium-ipc-transport-fdcan consortium-ipc-transport-fdcan-embedded consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -126,6 +126,7 @@ cargo-lint:
     cargo clippy -p consortium-core --features std,mimx952 --all-targets -- -D warnings
     cargo clippy -p consortium-core --features std,stm32mp25x --all-targets -- -D warnings
     cargo clippy -p consortium-tee --no-default-features --features ta --all-targets -- -D warnings
+    cargo clippy -p consortium-macros --all-features --all-targets -- -D warnings
     cargo clippy -p consortium-pmi-cmse --features mimx93 --all-targets -- -D warnings
 
 # Lint JavaScript and TypeScript through Vite+
@@ -322,8 +323,7 @@ check-tee:
     @[ "$(uname)" = "Linux" ] || { echo "Error: TEE crates require Linux"; exit 1; }
     cargo check -p consortium-tee
     cargo check -p consortium-tee --no-default-features --features ta
-    cargo check -p consortium-tee-macros
-    cargo check -p consortium-tee-macros-impl
+    cargo check -p consortium-macros --features tee
 
 # Check TEE crates with panic=abort (for TA binaries)
 check-tee-test:
@@ -334,8 +334,7 @@ check-tee-test:
 build-tee:
     @[ "$(uname)" = "Linux" ] || { echo "Error: TEE crates require Linux"; exit 1; }
     cargo build -p consortium-tee --release
-    cargo build -p consortium-tee-macros --release
-    cargo build -p consortium-tee-macros-impl --release
+    cargo build -p consortium-macros --features tee --release
 
 # Build TEE test crate with panic=abort
 build-tee-test:
@@ -351,18 +350,18 @@ test-tee-host:
     # tee_command trybuild fixtures to exercise the TA codegen path. CI has no
     # optee-* bindings, so the `ca` path stays disabled.
     cargo test -p consortium-tee --no-default-features --features ta
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 # Run TEE tests for Linux A-core targets.
 test-tee-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core TEE tests require Linux"; exit 1; }
     cargo test -p consortium-tee --no-default-features --target {{ a64_target }}
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 test-tee-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core TEE tests require Linux"; exit 1; }
     cargo test -p consortium-tee --no-default-features --target {{ a32_target }}
-    cargo test -p consortium-tee-macros-impl --test snap
+    cargo test -p consortium-macros-impl --test tee
 
 # ── M-core (thumbv8 / bare-metal) ───────────────────────────────────────────
 
@@ -476,7 +475,7 @@ test-dbg-host:
 # snapshot/trybuild coverage.
 test-codec-host:
     cargo test -p consortium-codec --features postcard,prost,rkyv,alloc
-    cargo test -p consortium-codec-macros-impl
+    cargo test -p consortium-macros-impl --test codec
 
 # Run each HAL's host tests and trybuild suites with one chip selected at a time.
 test-hal-host:

@@ -128,7 +128,7 @@
 //! ```
 //!
 //! When changing the macros, update the `trybuild` cases and `insta` snapshots in
-//! `consortium-tee-macros-impl` before relying on the proc-macro facade.
+//! `consortium-macros-impl` before relying on the proc-macro facade.
 
 extern crate alloc;
 
@@ -137,7 +137,7 @@ pub mod inout;
 pub mod param;
 pub use param::{NoCodec, TeeParam, TeeParamError, TeeParamRepr, TeeParamReprRef, TeeParamSlot};
 
-pub use consortium_tee_macros::{TeeParam, tee_command, tee_service};
+pub use consortium_macros::{TeeParam, tee_command, tee_service};
 
 #[cfg(all(target_os = "linux", not(test), feature = "ca"))]
 pub mod error;

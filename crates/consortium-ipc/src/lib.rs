@@ -127,4 +127,4 @@ pub use {
     wire::IpcSafe,
 };
 
-pub use consortium_ipc_macros::IpcSafe;
+pub use consortium_macros::IpcSafe;

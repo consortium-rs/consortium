@@ -153,7 +153,7 @@ pub trait CodecFor<T>: Codec {
 }
 
 #[cfg(feature = "rkyv")]
-pub use consortium_codec_macros::TrustedArchive;
+pub use consortium_macros::TrustedArchive;
 
 #[cfg(feature = "rkyv")]
 pub use crate::rkyv::TrustedArchive;

@@ -1,0 +1,93 @@
+---
+source: crates/consortium-macros-impl/tests/tee.rs
+expression: "snapshot_command(quote! { codec = TestCodec, ctx }, quote!\n{\n    fn echo(ctx: &mut ServiceContext, input: &[u8], counter: &mut u64,) ->\n    ::consortium_tee::TeeResult<Vec<u8>> { *counter += 1; Ok(input.to_vec()) }\n},)"
+---
+// Input:
+#[consortium_tee::tee_command(codec = TestCodec , ctx)]
+fn echo(
+    ctx: &mut ServiceContext,
+    input: &[u8],
+    counter: &mut u64,
+) -> ::consortium_tee::TeeResult<Vec<u8>> {
+    *counter += 1;
+    Ok(input.to_vec())
+}
+
+// Expands to:
+fn echo(
+    ctx: &mut ServiceContext,
+    input: &[u8],
+    counter: &mut u64,
+) -> ::consortium_tee::TeeResult<Vec<u8>> {
+    *counter += 1;
+    Ok(input.to_vec())
+}
+#[cfg(feature = "ta")]
+fn echo_dispatched(
+    ctx: &mut ServiceContext,
+    params: &mut ::optee_utee::ParametersAny<'_>,
+) -> ::optee_utee::Result<()> {
+    let (__p_0, __p_1, __p_2, __p_3) = params;
+    let __buf_0 = ::optee_utee::ParameterMemrefRead::read_to_vec(
+        __p_0.as_memref_input()?,
+    );
+    let input: &[u8] = &__buf_0;
+    let __h_1 = __p_1.as_value_inout()?;
+    let mut __val_1: u64 = (::optee_utee::ParameterValueRead::get_b(&*__h_1) as u64)
+        << 32 | ::optee_utee::ParameterValueRead::get_a(&*__h_1) as u64;
+    let counter = &mut __val_1;
+    let __out = __p_2.as_memref_output()?;
+    __p_3.as_none()?;
+    let __ret_val = echo(ctx, input, counter);
+    ::optee_utee::ParameterValueWrite::set_a(&mut *__h_1, __val_1 as u32);
+    ::optee_utee::ParameterValueWrite::set_b(&mut *__h_1, (__val_1 >> 32) as u32);
+    let ::consortium_tee::TeeParamSlot::Serialized(__out_bytes) = <::consortium_tee::TeeResult<
+        Vec<u8>,
+    > as ::consortium_tee::TeeParam<TestCodec>>::into_tee_param(&__ret_val)
+        .map_err(|_| ::optee_utee::Error::new(::optee_utee::ErrorKind::BadParameters))?
+    else {
+        return Err(::optee_utee::Error::new(::optee_utee::ErrorKind::BadParameters));
+    };
+    ::optee_utee::ParameterMemrefWrite::set_output(&mut *__out, &__out_bytes)?;
+    Ok(())
+}
+#[cfg(feature = "ca")]
+pub fn call_echo(
+    session: &mut ::optee_teec::Session,
+    input: &[u8],
+    counter: &mut u64,
+) -> ::consortium_tee::TeeResult<::consortium_tee::TeeResult<Vec<u8>>> {
+    let _p0 = ::optee_teec::ParamTmpRef::new_input(input);
+    let _p1 = ::optee_teec::ParamValue::new(
+        *counter as u32,
+        (*counter >> 32) as u32,
+        ::optee_teec::ParamType::ValueInout,
+    );
+    let mut __out_buf_2 = vec![
+        0u8; < ::consortium_tee::TeeResult < Vec < u8 > > as ::consortium_tee::TeeParam <
+        TestCodec >> ::MAX_SIZE
+    ];
+    let _p2 = ::optee_teec::ParamTmpRef::new_output(&mut __out_buf_2);
+    let mut _operation = ::optee_teec::Operation::new(
+        0,
+        _p0,
+        _p1,
+        _p2,
+        ::optee_teec::ParamNone,
+    );
+    session.invoke_command(Command::Echo as u32, &mut _operation)?;
+    let __after = _operation.parameters();
+    *counter = (__after.1.b() as u64) << 32 | __after.1.a() as u64;
+    let __out_size = __after.2.updated_size();
+    let __ret_val = <::consortium_tee::TeeResult<
+        Vec<u8>,
+    > as ::consortium_tee::TeeParam<
+        TestCodec,
+    >>::from_tee_param(
+            ::consortium_tee::TeeParamSlot::Serialized(
+                &__out_buf_2[..__out_size.min(__out_buf_2.len())],
+            ),
+        )
+        .map_err(|_| ::consortium_tee::TeeError::ParamMismatch)?;
+    Ok(__ret_val)
+}

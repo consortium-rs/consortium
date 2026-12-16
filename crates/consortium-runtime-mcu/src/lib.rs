@@ -132,7 +132,7 @@ pub use consortium_ipc_transport_uart;
 /// Entry-point macros. Firmware writes `#[consortium_runtime_mcu::main]` on its
 /// `async fn main(spawner: Spawner)` returning `()` or `Result<(), E: Debug>`.
 #[cfg(feature = "macros")]
-pub use consortium_runtime_macros::mcu_main as main;
+pub use consortium_macros::mcu_main as main;
 
 /// Runtime glue for the entry macro.
 #[cfg(feature = "macros")]

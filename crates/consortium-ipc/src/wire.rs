@@ -24,7 +24,7 @@
 //!
 //! [`IpcSafe`] is the marker that rules those out. Blanket impls cover the
 //! fixed-width primitives, arrays, and small tuples; user types should use
-//! `#[derive(IpcSafe)]` from `consortium-ipc-macros`, which walks the entire field
+//! `#[derive(IpcSafe)]` from `consortium-macros`, which walks the entire field
 //! type tree and so also rejects them when hidden inside a generic. A hand-written
 //! `impl` is `unsafe`, making the ABI contract an explicit choice.
 
@@ -36,7 +36,7 @@
 ///   assumptions that are meaningless across separate processor cores)
 /// - Free of platform-dependent integer widths (`usize`, `isize`)
 ///
-/// Use `#[derive(IpcSafe)]` from `consortium-ipc-macros` to automatically enforce
+/// Use `#[derive(IpcSafe)]` from `consortium-macros` to automatically enforce
 /// these constraints at compile time. The derive rejects forbidden types anywhere in the
 /// field's type tree — including inside generics like `Vec<usize>` or `Option<*const u8>`.
 ///
@@ -52,7 +52,7 @@
 /// # Example
 ///
 /// ```rust,ignore
-/// use consortium_ipc_macros::IpcSafe;
+/// use consortium_ipc::IpcSafe;
 ///
 /// #[derive(IpcSafe)]
 /// struct MotorCommand {

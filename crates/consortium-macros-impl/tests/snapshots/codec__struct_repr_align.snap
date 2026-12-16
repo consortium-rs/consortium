@@ -1,0 +1,16 @@
+---
+source: crates/consortium-macros-impl/tests/codec.rs
+expression: "snapshot(quote! { #[repr(align(16))] struct Aligned { data: [u8; 16], } })"
+---
+// Input:
+#[derive(consortium_codec::TrustedArchive)]
+#[repr(align(16))]
+struct Aligned {
+    data: [u8; 16],
+}
+
+// Expands to:
+unsafe impl ::consortium_codec::TrustedArchive for Aligned
+where
+    [u8; 16]: ::consortium_codec::TrustedArchive,
+{}

@@ -1,0 +1,29 @@
+[package]
+description            = "Procedural macros for Consortium"
+edition.workspace      = true
+license.workspace      = true
+name                   = "consortium-macros"
+version.workspace      = true
+authors.workspace      = true
+categories.workspace   = true
+keywords.workspace     = true
+readme                 = "README.md"
+repository.workspace   = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+proc-macro = true
+
+[features]
+codec   = []
+default = []
+ipc     = []
+log     = []
+runtime = []
+tee     = []
+
+[dependencies]
+consortium-macros-impl = { path = "../consortium-macros-impl", version = "0.7.0" }

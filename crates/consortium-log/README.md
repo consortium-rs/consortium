@@ -38,7 +38,7 @@ trace!("channel {name} lowered");        // implicit capture
 ```
 
 Implicit captures are normalized to indexed arguments by
-[`consortium-log-macros`](../consortium-log-macros) before being forwarded,
+[`consortium-macros`](../consortium-macros) before being forwarded,
 because `defmt` does not parse them itself.
 
 Each argument must satisfy whatever the enabled backends require —

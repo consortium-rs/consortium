@@ -88,7 +88,7 @@ pub struct NoCodec;
 ///   CodecFor<Self>`: the codec encodes/decodes the value into
 ///   [`TeeParamSlot::Serialized`] bytes.
 ///
-/// Use `#[derive(TeeParam)]` from `consortium-tee-macros` to automatically
+/// Use `#[derive(TeeParam)]` from `consortium-macros` to automatically
 /// generate the serialized impl. The codec is NOT baked into the derive; it is
 /// specified once at the call site with `#[tee_command(codec = MyCodec)]`.
 ///

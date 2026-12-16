@@ -72,7 +72,7 @@
 #![no_std]
 
 #[doc(hidden)]
-pub use consortium_log_macros::expand_captures as __expand_captures;
+pub use consortium_macros::expand_captures as __expand_captures;
 
 // Each backend is re-exported twice, because the two re-exports do different
 // jobs and neither substitutes for the other.

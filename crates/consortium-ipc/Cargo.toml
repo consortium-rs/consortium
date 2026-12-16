@@ -30,7 +30,7 @@ rust-version.workspace = true
 [dependencies]
 consortium-codec      = { path = "../consortium-codec", version = "0.7.0" }
 consortium-core       = { path = "../consortium-core", version = "0.7.0" }
-consortium-ipc-macros = { path = "../consortium-ipc-macros", version = "0.7.0" }
+consortium-macros = { features = ["ipc"], path = "../consortium-macros", version = "0.7.0" }
 consortium-log        = { path = "../consortium-log", version = "0.7.0" }
 defmt                 = { optional = true, version = "1" }
 

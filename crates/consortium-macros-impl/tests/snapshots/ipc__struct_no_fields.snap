@@ -1,0 +1,10 @@
+---
+source: crates/consortium-macros-impl/tests/ipc.rs
+expression: "snapshot(quote! { struct Empty; })"
+---
+// Input:
+#[derive(consortium_ipc::IpcSafe)]
+struct Empty;
+
+// Expands to:
+unsafe impl ::consortium_ipc::IpcSafe for Empty {}

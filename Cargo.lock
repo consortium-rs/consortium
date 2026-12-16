@@ -645,33 +645,14 @@ dependencies = [
 name = "consortium-codec"
 version = "0.7.0"
 dependencies = [
- "consortium-codec-macros",
  "consortium-log",
+ "consortium-macros",
  "defmt",
  "postcard",
  "prost",
  "rkyv",
  "serde",
  "trybuild",
-]
-
-[[package]]
-name = "consortium-codec-macros"
-version = "0.7.0"
-dependencies = [
- "consortium-codec-macros-impl",
-]
-
-[[package]]
-name = "consortium-codec-macros-impl"
-version = "0.7.0"
-dependencies = [
- "consortium-macros-helpers",
- "insta",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -843,30 +824,11 @@ version = "0.7.0"
 dependencies = [
  "consortium-codec",
  "consortium-core",
- "consortium-ipc-macros",
  "consortium-log",
+ "consortium-macros",
  "defmt",
  "futures",
  "trybuild",
-]
-
-[[package]]
-name = "consortium-ipc-macros"
-version = "0.7.0"
-dependencies = [
- "consortium-ipc-macros-impl",
-]
-
-[[package]]
-name = "consortium-ipc-macros-impl"
-version = "0.7.0"
-dependencies = [
- "consortium-macros-helpers",
- "insta",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -944,24 +906,27 @@ dependencies = [
 name = "consortium-log"
 version = "0.7.0"
 dependencies = [
- "consortium-log-macros",
+ "consortium-macros",
  "defmt",
  "tracing",
 ]
 
 [[package]]
-name = "consortium-log-macros"
+name = "consortium-macros"
 version = "0.7.0"
 dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
+ "consortium-macros-impl",
 ]
 
 [[package]]
-name = "consortium-macros-helpers"
+name = "consortium-macros-impl"
 version = "0.7.0"
 dependencies = [
+ "heck",
+ "insta",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
  "syn 3.0.10",
 ]
 
@@ -1013,7 +978,7 @@ dependencies = [
  "consortium-ipc",
  "consortium-ipc-transport-memory",
  "consortium-log",
- "consortium-runtime-macros",
+ "consortium-macros",
  "consortium-tee",
  "libc",
  "thiserror 2.0.21",
@@ -1021,25 +986,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uio",
-]
-
-[[package]]
-name = "consortium-runtime-macros"
-version = "0.7.0"
-dependencies = [
- "consortium-runtime-macros-impl",
-]
-
-[[package]]
-name = "consortium-runtime-macros-impl"
-version = "0.7.0"
-dependencies = [
- "consortium-macros-helpers",
- "insta",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -1053,7 +999,7 @@ dependencies = [
  "consortium-ipc-transport-memory",
  "consortium-ipc-transport-uart",
  "consortium-log",
- "consortium-runtime-macros",
+ "consortium-macros",
  "consortium-runtime-sys",
  "cortex-m",
  "defmt",
@@ -1074,32 +1020,12 @@ version = "0.7.0"
 dependencies = [
  "consortium-codec",
  "consortium-log",
- "consortium-tee-macros",
+ "consortium-macros",
  "defmt",
  "optee-teec",
  "thiserror 2.0.21",
  "tokio",
  "trybuild",
-]
-
-[[package]]
-name = "consortium-tee-macros"
-version = "0.7.0"
-dependencies = [
- "consortium-tee-macros-impl",
-]
-
-[[package]]
-name = "consortium-tee-macros-impl"
-version = "0.7.0"
-dependencies = [
- "consortium-macros-helpers",
- "heck",
- "insta",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]

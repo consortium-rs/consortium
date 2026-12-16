@@ -31,7 +31,7 @@ rust-version.workspace = true
 dbg     = ["dep:consortium-dbg"]
 default = ["ipc-shm", "macros"]
 # Re-export the `#[consortium_runtime_mcu::main]` entry macro.
-macros = ["dep:consortium-runtime-macros"]
+macros = ["dep:consortium-macros"]
 # Route generated-code logging (`::consortium_runtime_mcu::log::*`) to `defmt`.
 # The firmware crate that includes the generated module must also depend on
 # `defmt` directly, since `defmt`'s macros expand to literal `defmt::` paths.
@@ -70,7 +70,7 @@ consortium-dbg = { default-features = false, features = [
 consortium-ipc-transport-fdcan = { default-features = false, optional = true, path = "../consortium-ipc-transport-fdcan", version = "0.7.0" }
 consortium-ipc-transport-memory = { default-features = false, optional = true, path = "../consortium-ipc-transport-memory", version = "0.7.0" }
 consortium-ipc-transport-uart = { default-features = false, optional = true, path = "../consortium-ipc-transport-uart", version = "0.7.0" }
-consortium-runtime-macros = { optional = true, path = "../consortium-runtime-macros", version = "0.7.0" }
+consortium-macros = { features = ["runtime"], optional = true, path = "../consortium-macros", version = "0.7.0" }
 consortium-runtime-sys = { path = "../consortium-runtime-sys", version = "0.7.0" }
 cortex-m = { version = "0.7" }
 # Only used by the entry-macro fallback fail handler's log line, which is gated

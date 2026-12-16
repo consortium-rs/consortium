@@ -1,0 +1,13 @@
+---
+source: crates/consortium-macros-impl/tests/runtime.rs
+expression: render(output)
+---
+#[::tokio::main]
+async fn main() {
+    async fn __consortium_main() -> Result<(), ConsortiumError> {
+        Ok(())
+    }
+    ::consortium_runtime_app::__rt::MainOutcome::__consortium_report(
+        __consortium_main().await,
+    );
+}

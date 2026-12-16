@@ -153,7 +153,7 @@ pub use consortium_tee as tee;
 /// Entry-point macros. Applications write `#[consortium_runtime_app::main]` on
 /// their `async fn main()` returning `()` or `Result<(), E: Debug>`.
 #[cfg(all(target_os = "linux", feature = "macros"))]
-pub use consortium_runtime_macros::app_main as main;
+pub use consortium_macros::app_main as main;
 
 /// Install the application's tracing subscriber.
 ///
