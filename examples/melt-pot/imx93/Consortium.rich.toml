@@ -71,8 +71,8 @@ doorbell      = "mu2"
 pattern       = "memory"
 primary       = "linux"
 secondary     = "cm33"
-party.linux   = { chan = 6, ack_chan = 4, type = "Command" }
-party.cm33    = { chan = 7, ack_chan = 5, type = "SensorReading" }
+party.linux   = { ack_chan = 4, chan = 6, type = "Command" }
+party.cm33    = { ack_chan = 5, chan = 7, type = "SensorReading" }
 config.memory = { base = 0x00486000, length = 0x2000 }
 config.ack    = true
 mtu           = 256

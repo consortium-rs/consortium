@@ -74,8 +74,8 @@ doorbell      = "ipcc1"
 pattern       = "memory"
 primary       = "linux"
 secondary     = "cm33"
-party.linux   = { chan = 2, ack_chan = 4, type = "Command" }
-party.cm33    = { chan = 3, ack_chan = 5, type = "SensorReading" }
+party.linux   = { ack_chan = 4, chan = 2, type = "Command" }
+party.cm33    = { ack_chan = 5, chan = 3, type = "SensorReading" }
 config.memory = { base = 0x00040000, length = 0x2000 }
 config.ack    = true
 mtu           = 256
