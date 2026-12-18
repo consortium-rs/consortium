@@ -52,8 +52,8 @@ Doorbell                      signal the peer; carries no payload
 SendTransport / RecvTransport move bytes in one direction
 Connect                       one-time peer readiness rendezvous
 CodecFor<T>                   convert one message type to and from bytes
-Channel<Tx/Rx, ...>           typed, directed endpoint
-Transceiver                   paired send and receive channels
+Sender / Receiver             typed, directed endpoints
+Transceiver                   a paired Sender and Receiver
 ```
 
 For shared memory, the transport owns a `CIPC` descriptor and one slot per direction.

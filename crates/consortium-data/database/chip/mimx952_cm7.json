@@ -3663,7 +3663,18 @@
           "signal": "62_63",
           "name": "DMA5_2_62_63"
         }
-      ]
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 119,
+        "root": "BUSWAKEUP",
+        "shared": true
+      },
+      "clock_root": {
+        "name": "buswakeup",
+        "index": 78,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
+      }
     },
     {
       "name": "EDMA5_3",
@@ -5952,7 +5963,18 @@
           "signal": null,
           "name": "WDOG5"
         }
-      ]
+      ],
+      "clock": {
+        "kind": "scmi",
+        "id": 119,
+        "root": "BUSWAKEUP",
+        "shared": true
+      },
+      "clock_root": {
+        "name": "buswakeup",
+        "index": 78,
+        "sources": ["osc_24m", "syspll1_pfd0_div2", "syspll1_pfd1_div2", "fro"]
+      }
     },
     {
       "name": "WDOG6",

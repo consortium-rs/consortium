@@ -29,7 +29,7 @@
 use std::time::Duration;
 
 use consortium_core::codec::PostcardCodec;
-use consortium_core::ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::ipc::{Chan, Receiver, RecvTransport, SendTransport, Sender};
 use consortium_ipc_transport_uart::{
     UartTransport, UartTransportRx, UartTransportTx, rx_buf_len, tx_buf_len, unix::pty_pair,
 };
@@ -107,18 +107,15 @@ async fn typed_channels_exchange_both_directions_over_pty() {
     // "Firmware" side A: sends readings, receives setpoints.
     let a_tx = UartTransportTx::new(a_to_b, tx_a, scratch(tx_buf_len(MTU)), MTU).expect("sized");
     let a_rx = UartTransportRx::new(b_to_a, rx_a, scratch(rx_buf_len(MTU)), MTU).expect("sized");
-    let mut a_readings =
-        Channel::<Tx, SensorReading, _, PostcardCodec>::new(a_to_b, a_tx, scratch(MTU));
-    let mut a_setpoints =
-        Channel::<Rx, Setpoint, _, PostcardCodec>::new(b_to_a, a_rx, scratch(MTU));
+    let mut a_readings = Sender::<SensorReading, _, PostcardCodec>::new(a_to_b, a_tx, scratch(MTU));
+    let mut a_setpoints = Receiver::<Setpoint, _, PostcardCodec>::new(b_to_a, a_rx, scratch(MTU));
 
     // "Linux" side B: receives readings, sends setpoints.
     let b_tx = UartTransportTx::new(b_to_a, tx_b, scratch(tx_buf_len(MTU)), MTU).expect("sized");
     let b_rx = UartTransportRx::new(a_to_b, rx_b, scratch(rx_buf_len(MTU)), MTU).expect("sized");
     let mut b_readings =
-        Channel::<Rx, SensorReading, _, PostcardCodec>::new(a_to_b, b_rx, scratch(MTU));
-    let mut b_setpoints =
-        Channel::<Tx, Setpoint, _, PostcardCodec>::new(b_to_a, b_tx, scratch(MTU));
+        Receiver::<SensorReading, _, PostcardCodec>::new(a_to_b, b_rx, scratch(MTU));
+    let mut b_setpoints = Sender::<Setpoint, _, PostcardCodec>::new(b_to_a, b_tx, scratch(MTU));
 
     for sequence in 0..8u32 {
         let reading = SensorReading {
@@ -129,7 +126,7 @@ async fn typed_channels_exchange_both_directions_over_pty() {
             .await
             .expect("send reading");
         let got = within(b_readings.recv()).await.expect("recv reading");
-        assert_eq!(got.into_inner(), reading);
+        assert_eq!(got, reading);
 
         let setpoint = Setpoint {
             valve: (sequence % 4) as u8,
@@ -139,6 +136,6 @@ async fn typed_channels_exchange_both_directions_over_pty() {
             .await
             .expect("send setpoint");
         let got = within(a_setpoints.recv()).await.expect("recv setpoint");
-        assert_eq!(got.into_inner(), setpoint);
+        assert_eq!(got, setpoint);
     }
 }

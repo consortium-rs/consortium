@@ -87,7 +87,7 @@ static mut TX: [u8; tx_buf_len(MTU)] = [0; tx_buf_len(MTU)];
 static mut RX: [u8; rx_buf_len(MTU)] = [0; rx_buf_len(MTU)];
 
 let transport = UartTransport::new(chan, reader, writer, rx_buf, tx_buf, MTU)?;
-let (tx, rx) = transport.split();   // for Channel<Tx, ..> and Channel<Rx, ..>
+let (tx, rx) = transport.split();   // for Sender<..> and Receiver<..>
 ```
 
 `UartTransport::new` takes the RX and TX halves independently, so split HAL UART

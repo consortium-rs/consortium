@@ -79,8 +79,7 @@ async fn main() -> Result<(), ConsortiumError> {
     let _p = p;
     loop {
         match sensor.recv().await {
-            Ok(msg) => {
-                let reading: SensorReading = msg.into_inner();
+            Ok(reading) => {
                 hil::received(reading.seq, reading.temperature_mdc);
                 let within_limits = /* tee_check(reading.temperature_mdc);*/ true;
                 *state.lock().unwrap() = Some(Status {

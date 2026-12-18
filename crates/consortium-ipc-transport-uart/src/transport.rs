@@ -36,7 +36,7 @@ use crate::frame::{self, Deframer, Push, RX_CHUNK};
 use crate::io::{UartRead, UartWrite};
 
 /// Send half of a UART transport: frames payloads and writes them to the
-/// UART TX wire. Pass it to `Channel::<Tx, …>`.
+/// UART TX wire. Pass it to `Sender<…>`.
 pub struct UartTransportTx<W> {
     chan: Chan,
     io: W,
@@ -47,7 +47,7 @@ pub struct UartTransportTx<W> {
 }
 
 /// Receive half of a UART transport: accumulates wire bytes, deframes and
-/// validates them. Pass it to `Channel::<Rx, …>`.
+/// validates them. Pass it to `Receiver<…>`.
 pub struct UartTransportRx<R> {
     chan: Chan,
     io: R,
@@ -64,7 +64,7 @@ pub struct UartTransportRx<R> {
 ///
 /// The halves carry independent IO types so split HAL UART halves (or split
 /// Tokio halves) fit directly. [`split`](Self::split) yields the halves for
-/// simultaneous `Channel<Tx, …>` / `Channel<Rx, …>` endpoints.
+/// simultaneous `Sender<…>` / `Receiver<…>` endpoints.
 pub struct UartTransport<R, W> {
     tx: UartTransportTx<W>,
     rx: UartTransportRx<R>,
@@ -231,7 +231,7 @@ impl<R, W> UartTransport<R, W> {
     }
 
     /// Consume this transport and return a `(send, recv)` half-pair, for
-    /// simultaneous `Channel<Tx, …>` and `Channel<Rx, …>` endpoints.
+    /// simultaneous `Sender<…>` and `Receiver<…>` endpoints.
     pub fn split(self) -> (UartTransportTx<W>, UartTransportRx<R>) {
         (self.tx, self.rx)
     }

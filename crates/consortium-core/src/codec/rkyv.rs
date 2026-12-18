@@ -19,8 +19,8 @@
 //! `rkyv` writes a memory layout rather than a byte stream, so decoding is a
 //! pointer cast instead of a deserialization pass. `Decoded<'buf> =
 //! &'buf T::Archived`, and the returned reference borrows the receive buffer for
-//! as long as it is held — the reason `consortium_core::ipc::ReceivedMessage` carries a
-//! lifetime at all. Choose this codec when messages are large enough that copying
+//! as long as it is held — `consortium_core::ipc::Receiver::recv` returns it as
+//! `Decoded<'_>`, tied to the receiver's `&mut self`. Choose this codec when messages are large enough that copying
 //! them out dominates, and accept that the buffer stays pinned while a message is
 //! in use.
 //!

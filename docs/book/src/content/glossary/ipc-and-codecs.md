@@ -1,8 +1,8 @@
 # IPC and Codecs
 
-**Channel**  
-A typed, directed endpoint. `Channel<Tx, ...>` sends one message type;
-`Channel<Rx, ...>` receives one message type.
+**Sender / Receiver**  
+Typed, directed endpoints. `Sender<T, ...>` sends one message type;
+`Receiver<T, ...>` receives one message type.
 
 **`Chan`**  
 A validated identifier in the signaling or framing namespace, such as an MU line, IPCC
@@ -42,9 +42,10 @@ Compile-time side markers used by shared-memory IPC. The primary publishes the
 descriptor; the secondary validates and acknowledges it. They are protocol roles, not
 processor priorities.
 
-**`ReceivedMessage`**  
-The value returned by `recv()`. It wraps a codec's decoded representation so the same
-API supports owned and zero-copy codecs.
+**`Decoded<'_>`**  
+The value returned by `recv()`: the codec's decoded representation, an owned `T` for
+postcard and prost or a borrowed archive for rkyv, which holds the receiver's buffer
+until it is dropped.
 
 **Region**  
 A shared-memory abstraction with an address, length, and explicit cache-maintenance

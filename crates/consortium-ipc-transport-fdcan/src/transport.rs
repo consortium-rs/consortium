@@ -38,7 +38,7 @@ use crate::error::Error;
 use crate::frame::{self, FD_PAYLOAD, Push, Reassembler, Segmenter};
 
 /// Send half of an FDCAN transport: segments payloads and transmits them under
-/// this endpoint's identifier. Pass it to `Channel::<Tx, …>`.
+/// this endpoint's identifier. Pass it to `Sender<…>`.
 pub struct FdcanTransportTx<T> {
     chan: Chan,
     id: Id,
@@ -47,7 +47,7 @@ pub struct FdcanTransportTx<T> {
 }
 
 /// Receive half of an FDCAN transport: filters by identifier and reassembles
-/// segmented messages. Pass it to `Channel::<Rx, …>`.
+/// segmented messages. Pass it to `Receiver<…>`.
 pub struct FdcanTransportRx<R> {
     chan: Chan,
     id: Id,
@@ -62,7 +62,7 @@ pub struct FdcanTransportRx<R> {
 ///
 /// The halves carry independent controller types so a split HAL driver's halves
 /// fit directly. [`split`](Self::split) yields them for simultaneous
-/// `Channel<Tx, …>` / `Channel<Rx, …>` endpoints.
+/// `Sender<…>` / `Receiver<…>` endpoints.
 pub struct FdcanTransport<T, R> {
     tx: FdcanTransportTx<T>,
     rx: FdcanTransportRx<R>,

@@ -39,9 +39,8 @@
 //! | `RkyvCodec`     | `&'buf T::Archived` | validates and borrows the buffer   |
 //!
 //! Callers must therefore not assume `decode` produces an owned `T`.
-//! `consortium_core::ipc::ReceivedMessage` wraps `Decoded<'buf>` and `Deref`s to `T`
-//! where the codec allows it, so call sites written against it survive a codec
-//! swap unchanged.
+//! `consortium_core::ipc::Receiver::recv` returns `Decoded<'_>` directly, borrowing
+//! the receiver's scratch buffer for as long as a zero-copy value is held.
 //!
 //! Encoding is always into a caller-supplied `&mut [u8]` and returns the byte
 //! count. There is no allocation in the trait signature, which is what lets the
@@ -129,7 +128,7 @@ pub trait CodecFor<T>: Codec {
     /// both owning and zero-copy codecs: `PostcardCodec` sets it to `T`, while a
     /// zero-copy codec sets it to a borrow such as `&'buf T::Archived`. Callers
     /// must not assume decoding produces an owned value —
-    /// `consortium_core::ipc::ReceivedMessage` exists to abstract over exactly this.
+    /// `consortium_core::ipc::Receiver::recv` returns `Decoded<'_>` as it is.
     type Decoded<'buf>: 'buf
     where
         T: 'buf;

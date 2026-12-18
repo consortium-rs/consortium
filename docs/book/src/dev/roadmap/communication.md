@@ -52,8 +52,8 @@
 ## COM-C Prospective
 
 - **`COM-C1` Zero-copy `-memory`.** A send that loans the slot (write in place, then
-  commit) and a receive that borrows it until the guard drops, which `ReceivedMessage` was
-  shaped for. Depends on `COM-A1`: reading a peer's memory in place is only sound with
+  commit) and a receive that borrows it until the guard drops, as `Receiver::recv`'s
+  `Decoded<'_>` already borrows the scratch buffer. Depends on `COM-A1`: reading a peer's memory in place is only sound with
   validation, and the slot must stay the receiver's for the whole borrow.
 - **`COM-C2` Formal models of the IPC protocols.** TLA+ (or P) for the slot handshake,
   acknowledgement, `park_until`'s lost-wakeup ordering and peer restart, starting with the

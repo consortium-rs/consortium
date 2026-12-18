@@ -148,8 +148,8 @@ SendTransport  - byte send half; writes bytes and rings the doorbell
 RecvTransport  - byte receive half; waits for the doorbell and reads bytes
 Connect        - readiness rendezvous with the remote end, run before traffic
 CodecFor<T>    - serialization family for a message type
-Channel<Tx/Rx> - typed directed endpoint over one transport half
-Transceiver    - typed send/receive endpoint built from paired channels
+Sender/Receiver - typed endpoint over one transport half
+Transceiver    - typed send/receive endpoint pairing a Sender and a Receiver
 
 AckSendTransport - optional: a send that resolves once the peer has taken the message
 TrySend/TryRecv  - optional: a frame-atomic hand-off that never waits
@@ -178,10 +178,11 @@ over atomically.
 `log-*` features select a logging backend alone. Keep core traits usable from
 firmware-side code.
 
-`Channel<D, T, Tr, C>` does not allocate. Callers provide a `&'static mut [u8]` scratch
-buffer sized for the transport MTU. `Tx` channels require `SendTransport`; `Rx`
-channels require `RecvTransport`. `ReceivedMessage` is designed to handle owned codecs
-today and zero-copy codecs later.
+`Sender<T, Tr, C>` and `Receiver<T, Tr, C>` do not allocate. Callers provide a
+`&'static mut [u8]` scratch buffer sized for the transport MTU. `Sender` methods require
+`SendTransport`; `Receiver::recv` requires `RecvTransport` and returns the codec's
+`Decoded<'_>` directly, so a zero-copy value (rkyv's `&Archived`) borrows the scratch
+buffer through `&mut self`. Errors are `ChannelError<C::Error, Tr::Error>`.
 
 `Connect` is the standard bring-up entry point for transports that must agree with a
 peer before carrying traffic. It is deliberately narrow: it means "wait until the far
@@ -195,9 +196,9 @@ no-op. Local bring-up is _not_ `Connect`: peripherals keep constructor + config 
 typestate, and their ordering stays in `consortium-cfg`'s generated `init()`; doorbells
 keep `bind_service`.
 
-`Transceiver<TyTx, TyRx, TrTx, TrRx, C>` is public and wraps paired `Channel<Tx, ...>`
-and `Channel<Rx, ...>` values. If a transport needs separate ownership for Tx/Rx, use
-the transport's split halves before constructing channels.
+`Transceiver<TyTx, TyRx, TrTx, TrRx, C>` is public and wraps a `Sender` and a
+`Receiver`. If a transport needs separate ownership for Tx/Rx, use the transport's split
+halves before constructing them.
 
 `IpcSafe` rejects address-space-local constructs such as pointers, references, function
 pointers, `usize`, and `isize`. Add reusable `syn`/AST helpers to
@@ -309,8 +310,8 @@ initialization invalidates and enables the data cache when any channel sets
 `config.cache = true`.
 
 `SharedMemoryTransport::split()` returns `SharedMemoryTransportTx` and
-`SharedMemoryTransportRx`. Use these halves when building simultaneous
-`Channel<Tx, ...>` and `Channel<Rx, ...>` endpoints from one transport.
+`SharedMemoryTransportRx`. Use these halves when building a simultaneous `Sender` and
+`Receiver` from one transport.
 
 **Acknowledged sends are opt-in and additive.** `SendTransport::send` is fire-and-forget
 on every channel and always will be; a channel built with `new_acked` (from

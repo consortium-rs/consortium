@@ -136,7 +136,7 @@ that forwards to the HAL's per-instance interrupt hook. A core the chip PAC's in
 
 ## Receiving and codecs
 
-`recv()` returns `ReceivedMessage`, not necessarily an owned message. Postcard and prost
-decode to owned values, while rkyv can borrow an archived value from the receive buffer.
-Use the wrapper by reference where possible, or call `into_inner()` when appropriate for
-the selected codec.
+`recv()` returns the codec's `Decoded<'_>`, not necessarily an owned message. Postcard
+and prost decode to owned values, while rkyv borrows an archived value from the receive
+buffer; that borrow holds the receiver until it is dropped, so copy out what you need
+before the next `recv()`.

@@ -22,7 +22,7 @@ use core::mem::MaybeUninit;
 
 use consortium_core::codec::CodecFor;
 use consortium_core::ipc::{
-    Channel, Connect, Doorbell, Rx, Side, Transceiver as CoreTransceiver, Tx,
+    Connect, Doorbell, Receiver, Sender, Side, Transceiver as CoreTransceiver,
 };
 use embassy_hal_internal::{Peri, PeripheralType};
 
@@ -335,7 +335,7 @@ impl<T: Instance> Endpoint<T> {
         }
     }
 
-    /// Handshake, then split, then construct the two typed channels.
+    /// Handshake, then split, then construct the typed sender and receiver.
     pub async fn connect(mut self) -> Result<Connected<T>, ConnectError>
     where
         T::Doorbell: Clone + Send + 'static,
@@ -349,11 +349,11 @@ impl<T: Instance> Endpoint<T> {
             .await
             .map_err(ConnectError::from)?;
         let (transport_tx, transport_rx) = self.resources.transport.split();
-        let channel_tx =
-            Channel::<Tx, T::TxMsg, _, T::Codec>::new(chan_tx, transport_tx, self.resources.tx_buf);
-        let channel_rx =
-            Channel::<Rx, T::RxMsg, _, T::Codec>::new(chan_rx, transport_rx, self.resources.rx_buf);
-        Ok(CoreTransceiver::new(channel_tx, channel_rx))
+        let sender =
+            Sender::<T::TxMsg, _, T::Codec>::new(chan_tx, transport_tx, self.resources.tx_buf);
+        let receiver =
+            Receiver::<T::RxMsg, _, T::Codec>::new(chan_rx, transport_rx, self.resources.rx_buf);
+        Ok(CoreTransceiver::new(sender, receiver))
     }
 }
 
@@ -361,7 +361,7 @@ impl<T: Instance> Endpoint<T> {
 ///
 /// [`connect`](Self::connect) is the Embassy-shaped one-line bring-up path. The
 /// existing [`new`](Self::new) spelling retains its meaning: pair two already
-/// constructed typed channels without doing any transport bring-up.
+/// constructed typed sender and receiver without doing any transport bring-up.
 pub struct Transceiver;
 
 impl Transceiver {
@@ -375,15 +375,12 @@ impl Transceiver {
         Endpoint::new(peri).connect().await
     }
 
-    /// Pair an existing typed send channel and receive channel.
+    /// Pair an existing typed sender and receiver.
     #[allow(clippy::new_ret_no_self)]
     pub fn new<TyTx, TyRx, TrTx, TrRx, C>(
-        tx: Channel<Tx, TyTx, TrTx, C>,
-        rx: Channel<Rx, TyRx, TrRx, C>,
-    ) -> CoreTransceiver<TyTx, TyRx, TrTx, TrRx, C>
-    where
-        C: CodecFor<TyTx> + CodecFor<TyRx>,
-    {
+        tx: Sender<TyTx, TrTx, C>,
+        rx: Receiver<TyRx, TrRx, C>,
+    ) -> CoreTransceiver<TyTx, TyRx, TrTx, TrRx, C> {
         CoreTransceiver::new(tx, rx)
     }
 }

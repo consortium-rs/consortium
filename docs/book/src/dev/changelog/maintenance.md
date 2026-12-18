@@ -3,6 +3,19 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## Dec 18, 2026
+
+- **CLN-C** (part). `Channel<D, T, Tr, C>` becomes `Sender<T, Tr, C>` and
+  `Receiver<T, Tr, C>`, with no bounds on either struct and a `PhantomData<fn(&T) -> C>`
+  marker, so `Send`/`Sync` no longer depend on the message type; `Direction`, `Tx`,
+  `Rx` and the `ipc::sealed` module are gone. `ChannelError<CE, TE>` takes the codec and
+  transport error types directly and implements `core::error::Error` when both do.
+  `ReceivedMessage` is removed: `Receiver::recv` returns `C::Decoded<'_>`, whose borrow
+  of `&mut self` still pins the scratch buffer for rkyv's `&Archived`. `Transceiver`
+  drops its codec bound. Generated code reaches the API only through `impl_channel!` and
+  `Connected<T>`, so `consortium-cfg`'s snapshots are unchanged. The `Protocol` and
+  `Split` steps and the feature clean-out remain.
+
 ## Dec 16, 2026
 
 - **CLN-B.** _Done._ The workspace goes from 45 crates to 26. Nothing was added; every

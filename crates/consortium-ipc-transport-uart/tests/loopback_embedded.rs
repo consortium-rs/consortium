@@ -23,7 +23,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use consortium_core::codec::PostcardCodec;
-use consortium_core::ipc::{Chan, Channel, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::ipc::{Chan, Receiver, RecvTransport, SendTransport, Sender};
 use consortium_ipc_transport_uart::{Error, UartTransport, rx_buf_len, tx_buf_len};
 use futures::executor::block_on;
 use serde::{Deserialize, Serialize};
@@ -148,13 +148,13 @@ fn split_halves_feed_typed_channels() {
     let (a_tx, _a_rx) = a.split();
     let (_b_tx, b_rx) = b.split();
 
-    let mut tx = Channel::<Tx, Command, _, PostcardCodec>::new(chan(2), a_tx, scratch(MTU));
-    let mut rx = Channel::<Rx, Command, _, PostcardCodec>::new(chan(2), b_rx, scratch(MTU));
+    let mut tx = Sender::<Command, _, PostcardCodec>::new(chan(2), a_tx, scratch(MTU));
+    let mut rx = Receiver::<Command, _, PostcardCodec>::new(chan(2), b_rx, scratch(MTU));
 
     block_on(async {
         let msg = Command { motor: 2, rpm: 950 };
         tx.send(&msg).await.expect("typed send");
-        let got = rx.recv().await.expect("typed recv").into_inner();
+        let got = rx.recv().await.expect("typed recv");
         assert_eq!(got, msg);
     });
 }

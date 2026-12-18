@@ -2229,6 +2229,7 @@ pub(crate) const SCMI_CLOCKS: &[(&str, u32, bool)] = &[
     ("CAN3", 121, false),
     ("CAN4", 122, false),
     ("CAN5", 123, false),
+    ("EDMA5_2", 119, true),
     ("FLEXIO1", 124, false),
     ("FLEXIO2", 125, false),
     ("FLEXSPI", 126, false),
@@ -2276,6 +2277,7 @@ pub(crate) const SCMI_CLOCKS: &[(&str, u32, bool)] = &[
     ("USDHC1", 158, false),
     ("USDHC2", 159, false),
     ("USDHC3", 160, false),
+    ("WDOG5", 119, true),
 ];
 
 crate::claim::scmi_keys! {

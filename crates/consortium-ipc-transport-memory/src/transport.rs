@@ -623,20 +623,21 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
 
     /// Consume this transport and return a `(send, recv)` half-pair.
     ///
-    /// A single `SharedMemoryTransport` cannot be held by two [`Channel`]s at once
+    /// A single `SharedMemoryTransport` cannot be held by a [`Sender`] and a [`Receiver`] at once
     /// because both would need `&mut` access.  `split` solves this by producing two
     /// independent owned halves:
     ///
     /// - [`SharedMemoryTransportTx`] implements [`SendTransport`] — pass it to
-    ///   `Channel::<Tx, …>`.
+    ///   [`Sender`].
     /// - [`SharedMemoryTransportRx`] implements [`RecvTransport`] — pass it to
-    ///   `Channel::<Rx, …>`.
+    ///   [`Receiver`].
     ///
     /// Both halves alias the same shared memory region; the same aliasing invariants
     /// as [`new`](Self::new) apply.  The doorbell and region are cloned for the Rx
     /// half; the originals move into the Tx half.
     ///
-    /// [`Channel`]: consortium_core::ipc::Channel
+    /// [`Sender`]: consortium_core::ipc::Sender
+    /// [`Receiver`]: consortium_core::ipc::Receiver
     /// [`SendTransport`]: consortium_core::ipc::SendTransport
     /// [`RecvTransport`]: consortium_core::ipc::RecvTransport
     pub fn split(

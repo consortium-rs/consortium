@@ -796,8 +796,7 @@ async fn main() -> Result<(), ConsortiumError> {
 
     loop {
         match link.recv().await {
-            Ok(msg) => {
-                let telemetry: Telemetry = msg.into_inner();
+            Ok(telemetry) => {
                 tracing::info!(
                     \"telemetry #{}: firmware up {} ms\",
                     telemetry.seq,
@@ -836,8 +835,7 @@ async fn main() -> Result<(), ConsortiumError> {
     tokio::spawn(async move {
         loop {
             match link.recv().await {
-                Ok(msg) => {
-                    let telemetry: Telemetry = msg.into_inner();
+                Ok(telemetry) => {
                     *writer.lock().unwrap() = Some(telemetry);
                 }
                 Err(e) => {
@@ -937,8 +935,7 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
     defmt::info!(\"link up\");
 
     let period_ms = match link.recv().await {
-        Ok(msg) => {
-            let command: Command = msg.into_inner();
+        Ok(command) => {
             command.period_ms.max(10)
         }
         Err(_) => {

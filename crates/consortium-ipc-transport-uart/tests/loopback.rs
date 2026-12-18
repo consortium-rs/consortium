@@ -18,7 +18,7 @@
 //! In-memory loopback tests for the Tokio (`std`) implementation family.
 
 use consortium_core::codec::PostcardCodec;
-use consortium_core::ipc::{Chan, Channel, Connect, RecvTransport, Rx, SendTransport, Tx};
+use consortium_core::ipc::{Chan, Connect, Receiver, RecvTransport, SendTransport, Sender};
 use consortium_ipc_transport_uart::{Error, UartTransport, rx_buf_len, tx_buf_len};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
@@ -166,15 +166,15 @@ async fn split_halves_feed_typed_channels() {
     let (a_tx, _a_rx) = transport(chan(4), wire_a).split();
     let (_b_tx, b_rx) = transport(chan(4), wire_b).split();
 
-    let mut tx = Channel::<Tx, Telemetry, _, PostcardCodec>::new(chan(4), a_tx, scratch(MTU));
-    let mut rx = Channel::<Rx, Telemetry, _, PostcardCodec>::new(chan(4), b_rx, scratch(MTU));
+    let mut tx = Sender::<Telemetry, _, PostcardCodec>::new(chan(4), a_tx, scratch(MTU));
+    let mut rx = Receiver::<Telemetry, _, PostcardCodec>::new(chan(4), b_rx, scratch(MTU));
 
     let msg = Telemetry {
         sequence: 7,
         temperature_mc: -12_500,
     };
     tx.send(&msg).await.expect("typed send");
-    let got = rx.recv().await.expect("typed recv").into_inner();
+    let got = rx.recv().await.expect("typed recv");
     assert_eq!(got, msg);
 }
 

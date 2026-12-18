@@ -27,13 +27,13 @@
   clock      lpuart1                       24 MHz  <- implied by peripheral LPUART1 peripheral.lpuart1
   clock      usdhc1                        400 MHz  <- implied by peripheral USDHC1 peripheral.usdhc1
 
-## cm7  (5 clock, 4 dma, 4 doorbell, 2 gpio, 1 gpio-port, 8 memory, 13 pad, 6 peripheral, 2 window)
+## cm7  (6 clock, 4 dma, 4 doorbell, 2 gpio, 1 gpio-port, 8 memory, 13 pad, 6 peripheral, 2 window)
   peripheral CAN4                          clock can4 (24 MHz); pins rx=GPIO_IO05 tx=GPIO_IO04  <- declared peripheral.can4.owner
   peripheral LPI2C6                        clock lpi2c6 (24 MHz); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c6.owner
   peripheral LPSPI3                        clock lpspi3 (24 MHz); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
   peripheral LPUART7                       clock lpuart7 (24 MHz); pins rx=GPIO_IO37 tx=GPIO_IO36  <- declared peripheral.lpuart7.owner
   peripheral TPM5                          clock tpm5 (24 MHz); pins ch0=GPIO_IO06  <- declared peripheral.tpm5.owner
-  peripheral WDOG5                         <- declared peripheral.wdog5.owner
+  peripheral WDOG5                         clock buswakeup (rate unknown)  <- declared peripheral.wdog5.owner
   dma        EDMA5_2_CH0                   <- declared peripheral.edma5_2_ch0.owner
   dma        EDMA5_2_CH1                   <- declared peripheral.edma5_2_ch1.owner
   dma        EDMA5_2_CH2                   <- declared peripheral.edma5_2_ch2.owner
@@ -68,6 +68,7 @@
   memory     remoteproc.cm7.ram            0x20000000..0x20040000 256 KiB; remoteproc cm7 ram  <- declared remoteproc.cm7.ram
   memory     remoteproc.cm7.shmem          0x88220000..0x88221000 4 KiB; remoteproc cm7 shmem  <- declared remoteproc.cm7.shmem
   memory     remoteproc.cm7.vector         0x00000000..0x00001000 4 KiB; remoteproc cm7 vector  <- declared remoteproc.cm7.vector
+  clock      buswakeup                     <- implied by peripheral WDOG5 peripheral.wdog5
   clock      can4                          24 MHz  <- implied by peripheral CAN4 peripheral.can4
   clock      lpi2c6                        24 MHz  <- implied by peripheral LPI2C6 peripheral.lpi2c6
   clock      lpspi3                        24 MHz  <- implied by peripheral LPSPI3 peripheral.lpspi3

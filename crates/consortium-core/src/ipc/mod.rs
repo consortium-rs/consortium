@@ -35,8 +35,9 @@
 //!   SendTransport / RecvTransport  byte halves; ring or await the doorbell
 //!   Connect                        one-shot readiness rendezvous with the peer
 //!   CodecFor<T>                    serialization family for a message type
-//!   Channel<D, T, Tr, C>           typed endpoint over one transport half
-//!   Transceiver<..>                typed endpoint pairing a Tx and an Rx channel
+//!   Sender<T, Tr, C>               typed endpoint over one send half
+//!   Receiver<T, Tr, C>             typed endpoint over one receive half
+//!   Transceiver<..>                typed endpoint pairing a Sender and a Receiver
 //! ```
 //!
 //! - [`Doorbell`] is pure signaling. Its ordering contract — writes before `ring`
@@ -45,11 +46,11 @@
 //! - [`SendTransport`] and [`RecvTransport`] move bytes and report their MTU. Both
 //!   return `impl Future<..> + MaybeSend`, so implementations may be plain
 //!   `async fn`s awaiting unnameable futures.
-//! - [`Channel`] adds a message type and a [`crate::codec::CodecFor`] to one
-//!   transport half.
+//! - [`Sender`] and [`Receiver`] add a message type and a
+//!   [`crate::codec::CodecFor`] to one transport half.
 //!   It never allocates: the caller supplies a `&'static mut [u8]` scratch buffer
 //!   sized for the transport MTU.
-//! - [`Transceiver`] pairs a [`Tx`] and an [`Rx`] channel, each over its own
+//! - [`Transceiver`] pairs a [`Sender`] and a [`Receiver`], each over its own
 //!   transport half, into one bidirectional endpoint.
 //!
 //! Supporting types: [`Chan`] (validated channel id, with per-platform
@@ -61,23 +62,24 @@
 //!
 //! ```rust,ignore
 //! use consortium_core::codec::PostcardCodec;
-//! use consortium_core::ipc::{Chan, Channel, Connect, Rx, Transceiver, Tx};
+//! use consortium_core::ipc::{Chan, Connect, Receiver, Sender, Transceiver};
 //!
 //! // Rendezvous once, before any traffic and before splitting.
 //! transport.connect(params).await?;
 //!
 //! let (tx_half, rx_half) = transport.split();
-//! let tx = Channel::<Tx, Command, _, PostcardCodec>::new(chan, tx_half, tx_buf);
-//! let rx = Channel::<Rx, Telemetry, _, PostcardCodec>::new(chan, rx_half, rx_buf);
+//! let tx = Sender::<Command, _, PostcardCodec>::new(chan, tx_half, tx_buf);
+//! let rx = Receiver::<Telemetry, _, PostcardCodec>::new(chan, rx_half, rx_buf);
 //!
 //! let mut link = Transceiver::new(tx, rx);
 //! link.send(&Command::Start).await?;
 //! let reply = link.recv().await?;
 //! ```
 //!
-//! [`recv`](Channel::recv) yields a [`ReceivedMessage`] rather than a bare `T`, so
-//! owned codecs (`Decoded<'buf> = T`) and future zero-copy codecs
-//! (`Decoded<'buf> = &'buf T::Archived`) share one call-site shape.
+//! [`recv`](Receiver::recv) returns the codec's `Decoded<'_>` directly: an owned `T`
+//! for `PostcardCodec` and `ProstCodec`, a `&T::Archived` for `RkyvCodec`. A zero-copy
+//! value borrows the receiver's scratch buffer through the `&mut self` of `recv`, so
+//! the next `recv` cannot overwrite it while it is held.
 //!
 //! # Implementing a transport
 //!
@@ -100,7 +102,6 @@
 //! internal logging goes.
 
 pub(crate) mod channel;
-pub(crate) mod sealed;
 pub(crate) mod transceiver;
 pub(crate) mod wire;
 
@@ -114,7 +115,7 @@ pub use crate::{
 };
 
 pub use {
-    channel::{Channel, ChannelError, Direction, ReceivedMessage, Rx, Tx},
+    channel::{ChannelError, Receiver, Sender},
     transceiver::Transceiver,
     wire::IpcSafe,
 };
