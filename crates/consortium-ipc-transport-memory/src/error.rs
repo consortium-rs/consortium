@@ -23,6 +23,8 @@ use uio::UioError;
 #[derive(Debug, thiserror::Error)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum DescriptorError {
+    #[error("schema mismatch: expected {expected:#x}, peer published {actual:#x}")]
+    SchemaMismatch { expected: u64, actual: u64 },
     #[error(transparent)]
     Header(#[from] DescriptorHeaderError),
     #[error("descriptor not ready: state is {0:?}")]
@@ -44,6 +46,10 @@ pub enum DescriptorError {
 #[derive(Debug, thiserror::Error, Default)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error<D: Doorbell> {
+    #[error("peer restarted")]
+    PeerRestarted,
+    #[error("transport halves belong to different links")]
+    MismatchedHalves,
     #[error("io: {0}")]
     #[cfg(feature = "std")]
     Io(#[from] std::io::Error),

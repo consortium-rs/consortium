@@ -308,3 +308,24 @@ fn drain_stops_at_the_frames_present_when_it_began() {
     assert_eq!(later, vec![b"late".to_vec(), b"late".to_vec()]);
     assert_eq!(r.reader.drain(|_| panic!("ring is empty")).unwrap(), 0);
 }
+
+#[test]
+fn restart_discards_unread_frames_and_reports_the_new_epoch_once() {
+    let mut r = rig(256);
+    let previous = r.reader.snapshot().epoch;
+    r.writer.try_send(b"stale").unwrap();
+    // SAFETY: reuse the same writer's mapping while the reader is idle.
+    r.writer = unsafe { RingWriter::init(r.writer.into_region()) }.unwrap();
+    r.writer.try_send(b"fresh").unwrap();
+    assert_eq!(
+        r.reader.drain(|_| panic!("stale frame")),
+        Err(RingError::Restarted {
+            previous,
+            current: previous + 1
+        })
+    );
+    assert_eq!(
+        r.reader.drain(|frame| assert_eq!(frame, b"fresh")).unwrap(),
+        1
+    );
+}

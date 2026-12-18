@@ -85,6 +85,15 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
         // Ignore send errors: if the CA35 hasn't consumed the previous slot yet,
         // skip this sample rather than blocking.
         let sent = sensor.send(&reading).await;
+        if matches!(
+            sent,
+            Err(consortium_core::ipc::ChannelError::Transport(
+                consortium_ipc_transport_memory::Error::PeerRestarted
+            ))
+        ) {
+            sensor = consortium_ipc_transport_memory::Transceiver::reconnect(sensor).await?;
+            continue;
+        }
         hil::sent(reading.seq, sent.is_ok());
 
         seq = seq.wrapping_add(1);

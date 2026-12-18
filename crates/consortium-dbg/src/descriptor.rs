@@ -17,7 +17,7 @@
 //! 0x08    2     app     read_ptr
 //! 0x0A    2     mcu     capacity
 //! 0x0C    2     mcu     flags (error flags, etc.)
-//! 0x0E    2     n/a     reserved
+//! 0x0E    2     mcu     epoch
 //! 0x10    vary  mcu     data (circular buffer of log data)
 //! ```
 
@@ -47,7 +47,8 @@ pub struct Descriptor {
     pub capacity: u16,
     /// Writer-owned status flags (e.g. overflow).
     pub flags: Flags,
-    _reserved1: [u8; 2],
+    /// Nonzero run number, wrapping from 65535 to 1.
+    pub epoch: u16,
 }
 
 bitflags! {
@@ -69,7 +70,9 @@ bitflags! {
 /// Identifies a Consortium defmt debug descriptor.
 pub const MAGIC: DescriptorMagic = DescriptorMagic::new(b"CDBG");
 /// On-wire layout version; bump when the descriptor/packet format changes.
-pub const VERSION: u8 = 0;
+pub const VERSION: u8 = 1;
+/// Firmware run counter.
+pub const EPOCH_OFFSET: usize = 0x0e;
 
 // Byte offsets of each field within the shared region. All field access goes
 // through these constants so the volatile reads/writes stay layout-agnostic.
@@ -111,7 +114,7 @@ impl Descriptor {
             read_ptr: DATA_START,
             capacity,
             flags: Flags::empty(),
-            _reserved1: [0; 2],
+            epoch: 1,
         }
     }
 
@@ -142,7 +145,8 @@ impl Descriptor {
             read_ptr,
             capacity,
             flags,
-            _reserved1: [0; 2],
+            // SAFETY: the final word lies inside the 16-byte descriptor.
+            epoch: unsafe { rv_u16(ptr, EPOCH_OFFSET) },
         }
     }
 
@@ -153,7 +157,7 @@ impl Descriptor {
     /// `DESCRIPTOR_SIZE` bytes.
     pub unsafe fn write_to_raw_ptr(&self, ptr: *mut u8) {
         // SAFETY: caller guarantees `ptr` covers the descriptor header.
-        unsafe { DescriptorHeader::new(MAGIC, VERSION).write_to_raw_ptr(ptr) };
+        unsafe { wv_u16(ptr, EPOCH_OFFSET, 0) };
         // SAFETY: caller guarantees the descriptor fields are valid and coherent.
         unsafe { wv_u16(ptr, WRITE_PTR_OFFSET, self.write_ptr) };
         // SAFETY: caller guarantees the descriptor fields are valid and coherent.
@@ -162,6 +166,11 @@ impl Descriptor {
         unsafe { wv_u16(ptr, CAPACITY_OFFSET, self.capacity) };
         // SAFETY: caller guarantees the descriptor fields are valid and coherent.
         unsafe { wv_u16(ptr, FLAGS_OFFSET, self.flags.bits()) };
+        // SAFETY: the caller provides a writable header at ptr.
+        unsafe { DescriptorHeader::new(MAGIC, VERSION).write_to_raw_ptr(ptr) };
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+        // SAFETY: the writer owns the epoch word until publication.
+        unsafe { wv_u16(ptr, EPOCH_OFFSET, self.epoch) };
     }
 
     /// Copies the next available frame's payload into `buf` and consumes it.
@@ -222,6 +231,11 @@ impl Descriptor {
             };
             // SAFETY: `packet_ptr` points to the valid frame described by `frame_header`.
             unsafe { frame_header.read_payload(packet_ptr, payload) };
+            // SAFETY: the mapping includes the header. Abandon an in-flight
+            // read if initialization raced the payload copy.
+            if unsafe { rv_u16(base, EPOCH_OFFSET) } != self.epoch {
+                return ReadOutcome::Empty;
+            }
             // SAFETY: `packet_ptr` points to the valid frame described by `frame_header`.
             unsafe { frame_header.mark_as_consumed(packet_ptr) };
             // SAFETY: `base` points to the descriptor-owned ring buffer.

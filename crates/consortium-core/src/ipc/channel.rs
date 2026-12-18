@@ -79,6 +79,11 @@ impl<T, Tr, C> Sender<T, Tr, C> {
     pub fn chan(&self) -> Chan {
         self.chan
     }
+
+    /// Recover the transport half and its scratch buffer for reconnection.
+    pub fn into_parts(self) -> (Tr, &'static mut [u8]) {
+        (self.transport, self.buf)
+    }
 }
 
 impl<T, Tr, C> Sender<T, Tr, C>
@@ -164,6 +169,11 @@ impl<T, Tr, C> Receiver<T, Tr, C> {
     /// The [`Chan`] this endpoint is bound to.
     pub fn chan(&self) -> Chan {
         self.chan
+    }
+
+    /// Recover the transport half and its scratch buffer for reconnection.
+    pub fn into_parts(self) -> (Tr, &'static mut [u8]) {
+        (self.transport, self.buf)
     }
 }
 

@@ -11,11 +11,11 @@ use serde::{Deserialize, Serialize};
 
 const MTU: usize = 64;
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(consortium_core::ipc::IpcSafe, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ping(u32);
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Pong(u32);
+#[derive(consortium_core::ipc::IpcSafe, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pong(u64);
 
 channels!(PRIMARY_ENDPOINT, SECONDARY_ENDPOINT);
 
@@ -82,6 +82,8 @@ fn endpoint_connects_before_split_and_round_trips_typed_messages() {
                 endpoint.send(&Ping(7)).await.expect("send ping");
                 let pong = endpoint.recv().await.expect("receive pong");
                 assert_eq!(pong, Pong(8));
+                let mut endpoint = Transceiver::reconnect(endpoint).await.unwrap();
+                assert_eq!(endpoint.recv().await.unwrap(), Pong(9));
             });
         });
 
@@ -97,10 +99,31 @@ fn endpoint_connects_before_split_and_round_trips_typed_messages() {
                 let ping = endpoint.recv().await.expect("receive ping");
                 assert_eq!(ping, Ping(7));
                 endpoint.send(&Pong(8)).await.expect("send pong");
+                assert!(matches!(
+                    endpoint.recv().await,
+                    Err(consortium_core::ipc::ChannelError::Transport(
+                        consortium_ipc_transport_memory::Error::PeerRestarted
+                    ))
+                ));
+                let mut endpoint = Transceiver::reconnect(endpoint).await.unwrap();
+                endpoint.send(&Pong(9)).await.unwrap();
             });
         });
 
         primary_thread.join().expect("primary thread completes");
         secondary_thread.join().expect("secondary thread completes");
     });
+}
+
+#[test]
+fn channel_fingerprint_includes_direction_codec_and_mtu() {
+    use channels::{PRIMARY_ENDPOINT as A, SECONDARY_ENDPOINT as B};
+    use consortium_core::codec::RkyvCodec;
+    use consortium_core::ipc::{WireFormat, fingerprint};
+    let a = fingerprint::<A, Primary>(MTU);
+    assert_eq!(a, fingerprint::<B, Secondary>(MTU));
+    assert_ne!(a, fingerprint::<B, Primary>(MTU));
+    assert_ne!(a, fingerprint::<A, Primary>(MTU + 1));
+    assert_ne!(PostcardCodec::FORMAT, RkyvCodec::<64>::FORMAT);
+    assert_eq!(RkyvCodec::<64>::FORMAT, RkyvCodec::<128>::FORMAT);
 }

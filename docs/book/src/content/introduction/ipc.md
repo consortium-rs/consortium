@@ -124,6 +124,12 @@ frames, so enabling them is a chip-HAL change rather than a protocol one.
 processor: raw pointers, references, function pointers, `usize`, and `isize`. It is
 designed to catch address-space and word-size mistakes at compile time.
 
+The derive also implements `Schema`, a structural hash of the type. A generated channel
+combines its two message schemas, the codec's wire format and the MTU into one
+fingerprint, and `connect()` fails when the peer's differs: a controller core reloaded
+with firmware built from another message crate is refused rather than misread. Message
+types that cannot be `IpcSafe`, such as `prost` messages, derive `Schema` alone.
+
 The codec supplies the serialization contract. Postcard and prost produce owned
 decoded values; rkyv can return a validated view borrowing the receive buffer. For this
 reason `recv()` returns the codec's decoded representation (`Decoded<'_>`) instead of

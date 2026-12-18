@@ -30,13 +30,13 @@ use core::future::Future;
 
 use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
-    TransportError as TransportErrorTrait,
+    TransportError as TransportErrorTrait, hello,
 };
 use embedded_can::Id;
 
 use crate::can::{CanFrame, CanRx, CanTx};
 use crate::error::Error;
-use crate::frame::{self, FD_PAYLOAD, Push, Reassembler, Segmenter};
+use crate::frame::{self, ControlReassembler, FD_PAYLOAD, Push, Reassembler, Segmenter};
 
 /// Send half of an FDCAN transport: segments payloads and transmits them under
 /// this endpoint's identifier. Pass it to `Sender<…>`.
@@ -57,6 +57,8 @@ pub struct FdcanTransportRx<R> {
     buf: &'static mut [u8],
     mtu: usize,
     reasm: Reassembler,
+    /// The COM-A2 hello's own reassembly, apart from data.
+    control: ControlReassembler<{ hello::LEN }>,
 }
 
 /// Full-duplex FDCAN transport pairing a send and a receive half.
@@ -67,6 +69,8 @@ pub struct FdcanTransportRx<R> {
 pub struct FdcanTransport<T, R> {
     tx: FdcanTransportTx<T>,
     rx: FdcanTransportRx<R>,
+    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
+    nonce: u32,
 }
 
 /// Reject an MTU the protocol cannot describe, shared by every constructor.
@@ -149,6 +153,26 @@ impl<T: CanTx> FdcanTransportTx<T> {
         );
         Ok(())
     }
+
+    /// Transmit a COM-A2 control message as reserved-kind segments
+    /// ([`frame::control_header`]), which the data path never reassembles.
+    async fn send_control(&mut self, message: &[u8]) -> Result<(), Error<T::Error>> {
+        let cap = T::Frame::MAX_PAYLOAD;
+        let body = cap - frame::HEADER_LEN;
+        let count = message.len().div_ceil(body);
+        let mut scratch = [0u8; FD_PAYLOAD];
+        for (index, chunk) in message.chunks(body).enumerate() {
+            scratch[0] = frame::control_header(index as u8, index + 1 == count);
+            let len = frame::HEADER_LEN + chunk.len();
+            scratch[frame::HEADER_LEN..len].copy_from_slice(chunk);
+            let padded = frame::padded_len(len).min(cap);
+            scratch[len..padded].fill(0);
+            let f = T::Frame::build(self.id, &scratch[..padded])
+                .ok_or(Error::FrameRejected { len: padded })?;
+            self.io.transmit(&f).await.map_err(Error::Can)?;
+        }
+        Ok(())
+    }
 }
 
 impl<R: CanRx> FdcanTransportRx<R> {
@@ -184,6 +208,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
             buf,
             mtu,
             reasm: Reassembler::default(),
+            control: ControlReassembler::default(),
         })
     }
 
@@ -202,9 +227,39 @@ impl<R: CanRx> FdcanTransportRx<R> {
     /// Frames that are not ours, or that break the segmentation protocol, are
     /// logged and dropped: a shared bus is expected to carry other traffic, and
     /// a lost frame should cost one message rather than the endpoint.
-    async fn recv_message(&mut self, out: &mut [u8]) -> Result<usize, Error<R::Error>> {
+    async fn recv_message(
+        &mut self,
+        out: &mut [u8],
+        control: bool,
+    ) -> Result<usize, Error<R::Error>> {
         loop {
             let f = self.io.receive().await.map_err(Error::Can)?;
+
+            if f.id() == self.id
+                && !f.is_remote()
+                && f.data().first().is_some_and(|&b| frame::is_control(b))
+            {
+                if !control {
+                    // An acknowledgement can still be in flight after both ends
+                    // finished the hello; it is not data.
+                    consortium_core::log::debug!(
+                        "fdcan recv: dropped control frame on {:?}",
+                        self.chan
+                    );
+                } else if let Some(message) = self.control.push(f.data()) {
+                    let len = message.len().min(out.len());
+                    out[..len].copy_from_slice(&message[..len]);
+                    return Ok(len);
+                }
+                continue;
+            }
+            if control {
+                consortium_core::log::debug!(
+                    "fdcan recv: dropped frame awaiting hello on {:?}",
+                    self.chan
+                );
+                continue;
+            }
 
             let outcome = if f.id() != self.id {
                 Err(frame::FrameError::ForeignId)
@@ -264,6 +319,7 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
         Ok(Self {
             tx: FdcanTransportTx::new(chan, tx_id, tx_io, mtu)?,
             rx: FdcanTransportRx::new(chan, rx_id, rx_io, rx_buf, mtu)?,
+            nonce: 0,
         })
     }
 
@@ -309,7 +365,7 @@ impl<R: CanRx> RecvTransport for FdcanTransportRx<R> {
                 got: buf.len(),
             });
         }
-        self.recv_message(buf).await
+        self.recv_message(buf, false).await
     }
 
     fn max_recv_size(&self) -> usize {
@@ -349,15 +405,51 @@ impl<T: CanTx, R: CanRx<Error = T::Error>> RecvTransport for FdcanTransport<T, R
 }
 
 impl<T: CanTx, R: CanRx<Error = T::Error>> Connect for FdcanTransport<T, R> {
-    type Params = ();
+    /// Canonical channel fingerprint from `consortium_core::ipc::fingerprint`.
+    type Params = u64;
 
-    /// CAN has nothing to rendezvous over: the bus is a shared pair of wires,
-    /// frame arrival is itself the notification, and neither end publishes a
-    /// descriptor the other must validate. `connect` is therefore an immediate
-    /// no-op, provided so bring-up code can drive every transport through the
-    /// same call. A future link-level hello (version or MTU negotiation over the
-    /// bus) would slot in here without touching callers.
-    async fn connect(&mut self, _params: Self::Params) -> Result<(), Self::Error> {
+    /// Exchange the COM-A2 hello ([`hello::exchange`]) as control frames.
+    async fn connect(&mut self, fingerprint: u64) -> Result<(), Self::Error> {
+        self.nonce = hello::next_nonce(self.nonce);
+        let nonce = self.nonce;
+        let actual = hello::exchange(
+            &mut ControlHalf(&mut self.tx),
+            &mut ControlHalf(&mut self.rx),
+            fingerprint,
+            nonce,
+        )
+        .await?;
+        if actual != fingerprint {
+            return Err(Error::SchemaMismatch {
+                expected: fingerprint,
+                actual,
+            });
+        }
         Ok(())
+    }
+}
+
+/// The halves as the COM-A2 hello sees them: control frames only.
+struct ControlHalf<'a, H>(&'a mut H);
+
+impl<T: CanTx> hello::ControlTx for ControlHalf<'_, FdcanTransportTx<T>> {
+    type Error = Error<T::Error>;
+
+    fn send_control(
+        &mut self,
+        frame: &[u8; hello::LEN],
+    ) -> impl Future<Output = Result<(), Self::Error>> + MaybeSend {
+        self.0.send_control(frame)
+    }
+}
+
+impl<R: CanRx> hello::ControlRx for ControlHalf<'_, FdcanTransportRx<R>> {
+    type Error = Error<R::Error>;
+
+    fn recv_control(
+        &mut self,
+        buf: &mut [u8; hello::LEN],
+    ) -> impl Future<Output = Result<usize, Self::Error>> + MaybeSend {
+        self.0.recv_message(buf, true)
     }
 }

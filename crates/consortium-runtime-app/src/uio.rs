@@ -183,6 +183,7 @@ impl UioDevice {
                 .read(true)
                 .write(true)
                 .open(format!("/dev/uio{uio_id}"))?;
+            crate::irq::start_irq(&irq_file, &services)?;
             // SAFETY: `irq_file` owns its descriptor and moves into the `AsyncFd`,
             // so the fd stays open and names the same UIO device for the
             // `AsyncFd`'s whole lifetime.
@@ -321,13 +322,13 @@ impl UioDevice {
     /// dev.bind_service(::std::sync::Arc::new(move || db.service_interrupt()));
     /// let transport = unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, mu, region) };
     /// ```
+    /// Bind every doorbell before waiting. Run the new service under the
+    /// dispatch lock to catch assertions between open and registration.
     pub fn bind_service(&self, service: Service) {
         consortium_core::log::trace!("UioDevice::bind_service: registering IRQ service");
-        self.inner
-            .services
-            .lock()
-            .expect("service list poisoned")
-            .push(service);
+        let mut services = self.inner.services.lock().expect("service list poisoned");
+        service();
+        services.push(service);
     }
 }
 

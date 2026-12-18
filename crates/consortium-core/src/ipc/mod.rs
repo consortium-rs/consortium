@@ -125,7 +125,7 @@ pub use {
     channel::{ChannelError, Receiver, Sender},
     protocol::Protocol,
     transceiver::{RxOf, Transceiver, TxOf},
-    wire::IpcSafe,
+    wire::{IpcSafe, Schema, WireFormat, fingerprint, hello, schema},
 };
 
-pub use consortium_macros::IpcSafe;
+pub use consortium_macros::{IpcSafe, Schema};

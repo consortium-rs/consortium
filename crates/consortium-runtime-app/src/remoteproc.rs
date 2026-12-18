@@ -186,6 +186,8 @@ impl RemoteProc {
     }
 
     /// Starts the remote processor by writing `"start"` to the sysfs state file.
+    /// When consuming its CDBG ring in interface mode, call
+    /// `DbgRingHandle::start_and_read` to capture the previous epoch before starting.
     pub fn start(&self) -> Result<()> {
         let state_path = self.path.join("state");
         std::fs::write(state_path, "start")?;

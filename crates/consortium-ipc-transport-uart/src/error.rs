@@ -26,6 +26,10 @@
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error<E> {
+    /// The peer's hello carried another channel fingerprint (COM-A2): the two
+    /// sides were built from different message types, codecs or MTUs.
+    #[error("schema mismatch: expected {expected:#x}, peer sent {actual:#x}")]
+    SchemaMismatch { expected: u64, actual: u64 },
     /// The underlying serial device failed.
     #[error("serial io error: {0}")]
     Io(E),

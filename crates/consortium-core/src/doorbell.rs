@@ -45,6 +45,12 @@ pub trait Doorbell {
     /// Sync - notification dispatch must never need to await.
     fn ring(&self, ch: Chan) -> Result<(), Self::Error>;
 
+    /// Notify a peer that rechecks shared state. An already pending notification
+    /// suffices when the hardware guarantees the peer will observe it.
+    fn notify_peer(&self, ch: Chan) -> Result<(), Self::Error> {
+        self.ring(ch)
+    }
+
     /// Await a signal from the remote core.
     /// Returns which channel fired - relevant when one
     /// Doorbell covers multiple channels (e.g. MU has 4).

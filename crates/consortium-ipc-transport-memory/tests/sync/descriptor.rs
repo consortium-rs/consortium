@@ -111,6 +111,8 @@ fn read_u32(base: *const u8, offset: usize) -> u32 {
 
 #[test]
 fn descriptor_init_writes_documented_layout_offsets() {
+    assert_eq!(DESCRIPTOR_LENGTH, 0x100);
+    assert_eq!(slot_offset(0, 96), DESCRIPTOR_LENGTH);
     let mut backing = vec![0; DESCRIPTOR_LEN];
     let base = backing.as_mut_ptr();
 
@@ -414,7 +416,7 @@ fn descriptor_ack_rejects_invalid_channel_layouts() {
         ),
         (0x200, 8, "slot is smaller than the slot header"),
         (
-            DESCRIPTOR_LENGTH as u32,
+            (DESCRIPTOR_LENGTH - 32) as u32,
             (slot::SLOT_HEADER + 64) as u32,
             "slot offset does not match aligned layout",
         ),

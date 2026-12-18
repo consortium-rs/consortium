@@ -30,7 +30,12 @@
 //! 0x18    4     a&m   state           (DescState)
 //! 0x1C    4     N/A   reserved ; alignment padding
 //! 0x20    12*N  N/A   channel table
-//! 0xE0    32    N/A   cache-line padding
+//! 0xE0    4     pri   primary session
+//! 0xE4    4     pri   confirmed secondary session
+//! 0xE8    4     sec   secondary session
+//! 0xEC    4     sec   acknowledged primary session
+//! 0xF0    8     pri   schema fingerprint (low word first)
+//! 0xF8    8     sec   schema fingerprint (low word first)
 //! ```
 //!
 //! Each channel table entry (12 bytes):
@@ -100,6 +105,8 @@ pub struct DescriptorLayout {
     /// the secondary's half of the handshake rejects a mismatch rather than picking a
     /// winner.
     pub ack: bool,
+    /// Ordered type, wire format and MTU identity. Zero is the default for raw links.
+    pub fingerprint: u64,
 }
 
 impl DescriptorLayout {
@@ -111,6 +118,15 @@ impl DescriptorLayout {
             num_channels,
             mtu,
             ack: false,
+            fingerprint: 0,
+        }
+    }
+
+    /// Set the channel fingerprint that both peers must match.
+    pub const fn with_fingerprint(self, fingerprint: u64) -> Self {
+        Self {
+            fingerprint,
+            ..self
         }
     }
 
@@ -121,7 +137,19 @@ impl DescriptorLayout {
 }
 
 pub const MAGIC: DescriptorMagic = DescriptorMagic::new(b"CIPC");
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
+
+// Session words and schema fit between the channel table and the first aligned slot.
+pub(crate) const PRIMARY: usize = 0xe0;
+pub(crate) const CONFIRM: usize = 0xe4;
+pub(crate) const SECONDARY: usize = 0xe8;
+pub(crate) const ACK: usize = 0xec;
+const SCHEMA: usize = 0xf0;
+pub(crate) const PEER_SCHEMA: usize = 0xf8;
+pub(crate) const MAGIC_WORD: u32 = u32::from_be_bytes(*b"CIPC");
+const _: () = assert!(
+    core::mem::size_of::<Descriptor>() == PRIMARY && DESCRIPTOR_LENGTH == slot_offset(0, 0)
+);
 
 const CHAN_TABLE_BASE: usize = 0x20;
 const CHAN_ENTRY_SIZE: usize = 12;
@@ -135,7 +163,9 @@ const TX_TRANSFER_SIZE_OFFSET: usize = 0x0C;
 const RX_TRANSFER_SIZE_OFFSET: usize = 0x10;
 const STATE_OFFSET: usize = 0x18;
 const CHANNEL_TABLE_OFFSET: usize = 0x20;
-pub const DESCRIPTOR_LENGTH: usize = core::mem::size_of::<Descriptor>();
+/// Full v2 header, including the session words and both schema fingerprints.
+/// `Descriptor` itself is the layout snapshot through the channel table.
+pub const DESCRIPTOR_LENGTH: usize = PEER_SCHEMA + 8;
 /// Cache-line boundary used to isolate slots with different writers.
 ///
 /// This is 64 bytes because it covers both the Cortex-M7's 32-byte data-cache
@@ -425,7 +455,7 @@ pub unsafe fn set_state(base: *mut u8, state: DescState) {
 /// # Safety
 ///
 /// Caller must ensure:
-/// - `base` is valid for at least `CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE` bytes
+/// - `base` is valid for at least 256 bytes (the aligned v2 descriptor)
 /// - Memory is DMA-coherent and not accessed concurrently
 /// - `num_channels` and `transfer_size` do not cause out-of-bounds slot offsets
 pub(crate) unsafe fn publish_descriptor(base: *mut u8, layout: DescriptorLayout) {
@@ -433,7 +463,15 @@ pub(crate) unsafe fn publish_descriptor(base: *mut u8, layout: DescriptorLayout)
         num_channels,
         mtu: transfer_size,
         ack,
+        fingerprint,
     } = layout;
+    // SAFETY: the aligned v2 descriptor includes the session and schema words.
+    unsafe { wv_u32(base, MAGIC_OFFSET, 0) };
+    compiler_fence(Ordering::Release);
+    // SAFETY: the aligned header includes both words of the fingerprint.
+    unsafe { wv_u32(base, SCHEMA, fingerprint as u32) };
+    // SAFETY: the second word ends at 0xf8, inside the aligned header.
+    unsafe { wv_u32(base, SCHEMA + 4, (fingerprint >> 32) as u32) };
     let chan_flags = if ack { FLAG_CHAN_ACK_CAPABLE } else { 0 };
     // Write the descriptor body first; the header magic is published last so a
     // matching magic on the secondary implies the whole descriptor is ready.
@@ -469,10 +507,11 @@ pub(crate) unsafe fn publish_descriptor(base: *mut u8, layout: DescriptorLayout)
 
     // Publish the magic last: the release fence ensures every body write above is
     // visible before the secondary can observe a matching magic and read them.
-    compiler_fence(Ordering::Release);
-    let header = DescriptorHeader::new(MAGIC, VERSION);
-    // SAFETY: caller guarantees `base` covers the descriptor header.
-    unsafe { header.write_to_raw_ptr(base) };
+    // SAFETY: the version byte lies in the fixed header.
+    unsafe { wv_u8(base, VERSION_OFFSET, VERSION) };
+    core::sync::atomic::fence(Ordering::Release);
+    // SAFETY: the caller provides a word-aligned, writable header.
+    unsafe { wv_u32(base, MAGIC_OFFSET, MAGIC_WORD) };
 }
 
 /// Has the primary published a descriptor whose magic and version match?
@@ -488,15 +527,11 @@ pub(crate) unsafe fn descriptor_published(base: *const u8) -> bool {
     header.check(MAGIC, VERSION).is_ok()
 }
 
-/// Validate the published descriptor, agree the transfer size, and mark the
-/// descriptor `Ready`.
-///
-/// This is the synchronous half of the secondary's handshake, run once the
-/// descriptor is known to be published. The caller still owes the peer the ack
-/// doorbell ring.
+/// Read and validate the descriptor without changing shared state. The caller
+/// checks the publication is still current before committing the response.
 ///
 /// # Safety
-/// `base` must be valid for at least `CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE`
+/// `base` must be valid for at least 256
 /// bytes. All accesses use `read_volatile`; the region must be DMA-coherent.
 pub(crate) unsafe fn accept_descriptor(
     base: *mut u8,
@@ -506,6 +541,7 @@ pub(crate) unsafe fn accept_descriptor(
         num_channels,
         mtu: transfer_size,
         ack,
+        fingerprint,
     } = layout;
     let num_channels = num_channels as usize;
     // SAFETY: caller guarantees the descriptor header is present at `base`.
@@ -532,19 +568,16 @@ pub(crate) unsafe fn accept_descriptor(
         });
     }
     // SAFETY: caller guarantees the fixed descriptor fields are valid and coherent.
+    let actual = u64::from(unsafe { rv_u32(base, SCHEMA) })
+        | (u64::from(unsafe { rv_u32(base, SCHEMA + 4) }) << 32);
+    if fingerprint != actual {
+        return Err(DescriptorError::SchemaMismatch {
+            expected: fingerprint,
+            actual,
+        });
+    }
+    // SAFETY: the fixed header includes the transfer size.
     let rx_transfer_size = unsafe { rv_u32(base, RX_TRANSFER_SIZE_OFFSET) };
-    // SAFETY: base is valid and coherent, and the matching magic gate above (with the
-    // acquire fence) guarantees the primary finished writing rx_transfer_size before we
-    // read it here. We write back the (potentially adjusted) transfer size so both sides
-    // agree on the final value.
-    unsafe {
-        wv_u32(
-            base,
-            RX_TRANSFER_SIZE_OFFSET,
-            rx_transfer_size.max(transfer_size as u32),
-        )
-    };
-
     let mut channels = [ChannelLayout::default(); CHANNEL_NUM_MAX];
 
     for (i, channel) in channels.iter_mut().enumerate().take(num_ch as usize) {
@@ -586,13 +619,6 @@ pub(crate) unsafe fn accept_descriptor(
         }
     }
 
-    compiler_fence(Ordering::Release);
-
-    // SAFETY: the caller must ensure that `base` is valid for at least 4 bytes and that the memory is DMA-coherent. Setting the state to Ready signals to the A-core that the descriptor is fully initialized and that it can read the rx_transfer_size and channel table entries safely.
-    unsafe {
-        wv_u32(base, STATE_OFFSET, DescState::Ready as u32);
-    }
-
     Ok(Descriptor {
         header,
         _reserved1: [0; 1],
@@ -609,12 +635,23 @@ pub(crate) unsafe fn accept_descriptor(
     })
 }
 
+/// Commit only after validating the entire publication and checking its session.
+/// # Safety
+/// The caller owns the secondary's writes to the aligned descriptor.
+pub(crate) unsafe fn commit_descriptor(base: *mut u8, desc: &Descriptor) {
+    // SAFETY: both fields lie in the fixed header.
+    unsafe { wv_u32(base, RX_TRANSFER_SIZE_OFFSET, desc.rx_mtu.max(desc.tx_mtu)) };
+    compiler_fence(Ordering::Release);
+    // SAFETY: the state word is within the same writable header.
+    unsafe { wv_u32(base, STATE_OFFSET, DescState::Ready as u32) };
+}
+
 impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Primary, D, R> {
     /// Write the descriptor header and channel table to the shared memory region.
     ///
     /// This is the low-level, transport-free form of the primary's handshake.
-    /// Prefer [`Connect::connect`], which runs the same protocol against a
-    /// constructed transport and records the negotiated MTU.
+    /// This raw layout helper does not establish sessions. Use [`Connect::connect`]
+    /// on both peers for traffic and restart detection.
     ///
     /// # Arguments
     ///
@@ -625,7 +662,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Prim
     /// # Safety
     ///
     /// Caller must ensure:
-    /// - `base` is valid for at least `CHAN_TABLE_BASE + channels.len() * CHAN_ENTRY_SIZE` bytes
+    /// - `base` is valid for at least 256 bytes (the aligned v2 descriptor)
     /// - Memory is DMA-coherent and not accessed concurrently
     /// - All values in `channels` do not cause out-of-bounds offsets
     /// - Should set a timeout for the doorbell wait to avoid deadlock if the secondary core fails to respond.
@@ -659,11 +696,11 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
     /// Parse the descriptor from the start of the mmap'd region.
     ///
     /// This is the low-level, transport-free form of the secondary's handshake.
-    /// Prefer [`Connect::connect`], which runs the same protocol against a
-    /// constructed transport and records the negotiated MTU.
+    /// This raw layout helper does not establish sessions. Use [`Connect::connect`]
+    /// on both peers for traffic and restart detection.
     ///
     /// # Safety
-    /// `base` must be valid for at least `CHAN_TABLE_BASE + num_channels * CHAN_ENTRY_SIZE` bytes.
+    /// `base` must be valid for at least 256 bytes (the aligned v2 descriptor).
     /// All accesses use `read_volatile`; the region must be DMA-coherent.
     ///
     /// [`Connect::connect`]: consortium_core::ipc::Connect::connect
@@ -698,6 +735,8 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
 
         // SAFETY: caller guarantees `base` covers the descriptor and channel table.
         let descriptor = unsafe { accept_descriptor(base, layout) }?;
+        // SAFETY: the caller owns secondary writes to the validated descriptor.
+        unsafe { commit_descriptor(base, &descriptor) };
 
         consortium_core::log::trace!(
             "descriptor_ack: {} channels validated, acking primary",

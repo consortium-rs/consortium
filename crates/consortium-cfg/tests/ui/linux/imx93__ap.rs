@@ -1,19 +1,19 @@
 #![allow(dead_code, unused, unused_unsafe, non_snake_case)]
 
 mod shared {
-    #[derive(::rkyv::Archive, ::rkyv::Serialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::rkyv::Archive, ::rkyv::Serialize)]
     pub struct LowPowerData {
         pub _v: u32,
     }
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::serde::Serialize, ::serde::Deserialize)]
     pub struct MotionControl {
         pub _v: u32,
     }
-    #[derive(::rkyv::Archive, ::rkyv::Serialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::rkyv::Archive, ::rkyv::Serialize)]
     pub struct PowerControl {
         pub _v: u32,
     }
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::serde::Serialize, ::serde::Deserialize)]
     pub struct SensorData {
         pub _v: u32,
     }

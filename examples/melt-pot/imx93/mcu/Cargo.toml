@@ -53,7 +53,6 @@ consortium-runtime-mcu = { default-features = false, features = [
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx93",
   "rt",
-  "time-driver-lpit",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
 
 # Firmware runtime.

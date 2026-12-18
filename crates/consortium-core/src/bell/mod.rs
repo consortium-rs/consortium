@@ -122,6 +122,8 @@ pub unsafe trait BellHw: Clone + Sync + 'static {
 
     /// Number of channels; ids `0..CHANNELS` are lines, the rest are rejected.
     const CHANNELS: u8;
+    /// Busy on this block means an earlier notification is still pending.
+    const BUSY_IS_PENDING: bool = false;
 
     /// A handle over the register window at `base`.
     ///
@@ -302,6 +304,13 @@ impl<H: BellHw> BellA<H> {
 
 impl<H: BellHw> Doorbell for BellA<H> {
     type Error = BellError;
+
+    fn notify_peer(&self, ch: Chan) -> Result<(), BellError> {
+        match self.ring(ch) {
+            Err(BellError::Busy) if H::BUSY_IS_PENDING => Ok(()),
+            result => result,
+        }
+    }
 
     fn ring(&self, ch: Chan) -> Result<(), BellError> {
         trace!("BellA::ring(ch = {:?})", ch);

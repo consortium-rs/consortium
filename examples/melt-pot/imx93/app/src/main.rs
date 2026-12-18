@@ -90,6 +90,14 @@ async fn main() -> Result<(), ConsortiumError> {
             }
             Err(e) => {
                 eprintln!("melt-pot: ipc recv error: {e}");
+                if matches!(
+                    e,
+                    consortium_core::ipc::ChannelError::Transport(
+                        consortium_ipc_transport_memory::Error::PeerRestarted
+                    )
+                ) {
+                    std::process::exit(1);
+                }
                 break;
             }
         }

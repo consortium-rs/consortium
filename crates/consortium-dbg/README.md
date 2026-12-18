@@ -17,6 +17,15 @@ and no formatting code — which is what makes logging affordable on a Cortex-M 
 all. The cost is that the bytes are meaningless without the ELF they came from, so
 the host side needs a decoder and the matching binary.
 
+## Firmware restarts
+
+CDBG v1 stores a nonzero 16-bit epoch at offset 0x0E. The data area still starts
+at 0x10. Initialization increments the retained epoch and clears both cursors.
+A live reader reports `RingError::Restarted` once per observed change. Retry
+to drain the new run. The automatic console also resets its defmt decoder.
+In interface mode, use `DbgRingHandle::start_and_read` with a boot timeout when
+launching firmware through remoteproc. It waits for the epoch to change.
+
 ## Architecture
 
 ```text

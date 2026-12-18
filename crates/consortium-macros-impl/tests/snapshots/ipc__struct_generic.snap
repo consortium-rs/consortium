@@ -12,3 +12,19 @@ struct Wrapper<T> {
 // Expands to:
 unsafe impl<T: ::consortium_core::ipc::IpcSafe> ::consortium_core::ipc::IpcSafe
 for Wrapper<T> {}
+impl<T: ::consortium_core::ipc::IpcSafe> ::consortium_core::ipc::Schema for Wrapper<T> {
+    const SCHEMA: u64 = ::consortium_core::ipc::schema(
+        "struct",
+        &[
+            2u64,
+            ::consortium_core::ipc::schema(
+                "value",
+                &[<T as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+            ::consortium_core::ipc::schema(
+                "tag",
+                &[<u32 as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+        ],
+    );
+}

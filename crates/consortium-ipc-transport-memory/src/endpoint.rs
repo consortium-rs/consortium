@@ -270,6 +270,7 @@ pub trait Instance: Protocol + SealedInstance + PeripheralType + 'static {
     type Region: RegionSharedMemoryTransportable;
     /// Negotiated payload size and scratch-buffer length.
     const MTU: usize;
+    const FINGERPRINT: u64;
 
     /// Whether this endpoint wired acknowledgement doorbell lines.
     ///
@@ -324,7 +325,11 @@ impl<T: Instance> Endpoint<T> {
         let (chan_tx, chan_rx) = self.resources.transport.channels();
         self.resources
             .transport
-            .connect(DescriptorLayout::new(2, T::MTU).with_ack(T::ACK))
+            .connect(
+                DescriptorLayout::new(2, T::MTU)
+                    .with_ack(T::ACK)
+                    .with_fingerprint(T::FINGERPRINT),
+            )
             .await
             .map_err(ConnectError::from)?;
         Ok(CoreTransceiver::split_from(
@@ -344,6 +349,31 @@ impl<T: Instance> Endpoint<T> {
 pub struct Transceiver;
 
 impl Transceiver {
+    /// Reuse both singleton buffers and the original mapping after a peer restart.
+    pub async fn reconnect<T: Instance>(
+        endpoint: Connected<T>,
+    ) -> Result<Connected<T>, ConnectError>
+    where
+        T::Doorbell: Clone + Send + 'static,
+        T::Region: Clone + Send,
+        InstanceTransport<T>: Connect<Params = DescriptorLayout, Error = Error<T::Doorbell>>,
+    {
+        let (tx, rx) = endpoint.split();
+        let (tx, tx_buf) = tx.into_parts();
+        let (rx, rx_buf) = rx.into_parts();
+        let transport = SharedMemoryTransport::unsplit(tx, rx).map_err(ConnectError::from)?;
+        Endpoint::<T> {
+            resources: EndpointResources {
+                transport,
+                tx_buf,
+                rx_buf,
+            },
+            _instance: PhantomData,
+        }
+        .connect()
+        .await
+    }
+
     /// Consume an endpoint singleton and return its connected transceiver.
     pub async fn connect<T: Instance>(peri: Peri<'static, T>) -> Result<Connected<T>, ConnectError>
     where
@@ -472,6 +502,7 @@ macro_rules! impl_channel {
             type Doorbell = $doorbell;
             type Region = $region;
             const MTU: usize = $mtu;
+            const FINGERPRINT: u64 = $crate::fingerprint::<Self, $side>($mtu);
             const ACK: bool = $ack;
         }
     };

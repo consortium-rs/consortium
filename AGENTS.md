@@ -194,9 +194,15 @@ side is ready", so it is async, it has no timeout (callers own the deadline), an
 called once before any send/recv and before `split()`. Its associated `Params` carries
 only what is negotiated; anything identifying the link belongs in the constructor.
 `SharedMemoryTransport` implements it per `Side` (the primary publishes the descriptor
-and waits for the ack, the secondary validates and acks), so generated bring-up code
-emits one call with no side branch; the UART transport implements it as a documented
-no-op. Local bring-up is _not_ `Connect`: peripherals keep constructor + config +
+and confirms the secondary's session after validation). Generated channels include
+a structural fingerprint in `DescriptorLayout`, built from each message type's
+`Schema` (`#[derive(IpcSafe)]` implements it; `prost` messages take
+`#[derive(Schema)]`). UART and FDCAN instead exchange a 16-byte hello as control
+frames (UART: the complemented channel byte; FDCAN: the reserved header kind),
+which their data paths drop. Each side sends a hello with a run nonce and finishes
+on the peer's hello (which it acknowledges) or on an acknowledgement echoing its
+nonce, so the side that starts first, whose hello nobody heard, still connects.
+Local bring-up is _not_ `Connect`: peripherals keep constructor + config +
 typestate, and their ordering stays in `consortium-cfg`'s generated `init()`; doorbells
 keep `bind_service`.
 
@@ -1330,6 +1336,9 @@ Things that are easy to get wrong here:
 - Rust edition is 2024 across the workspace.
 - Workspace lints deny undocumented unsafe blocks and unsafe-operation shortcuts.
 - Keep unsafe blocks narrow and explain the hardware, memory, aliasing, or ABI invariant.
+- Inside `quote!`, use `/// SAFETY:` and `///` continuation lines. These survive
+  token stringification and prettyplease. `consortium_cfg::render` restores them
+  to ordinary comments in the generated Rust.
 - `cargo fmt` handles Rust formatting.
 - Taplo uses two-space TOML indentation and a 100-column width.
 - `typos.toml` configures spelling checks.

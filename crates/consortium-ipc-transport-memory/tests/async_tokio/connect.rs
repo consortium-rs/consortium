@@ -145,3 +145,36 @@ async fn secondary_rejects_mismatched_channel_count() {
     // A refused handshake leaves the transport with no usable MTU.
     assert_eq!(transport.max_send_size(), 0);
 }
+
+#[tokio::test]
+async fn restart_and_reconnect() {
+    let (a, b) = HostDoorbell::pair();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        crate::sessions::exercise(a, b),
+    )
+    .await
+    .unwrap();
+}
+
+#[test]
+fn unsplit_rejects_different_windows() {
+    use consortium_core::ipc::Split;
+    let mut a = [0u32; 128];
+    let mut b = [0u32; 128];
+    let (x, y) = HostDoorbell::pair();
+    let build = |base, db| unsafe {
+        SharedMemoryTransport::<Primary, _, _>::new(
+            Chan::new_unchecked(0),
+            Chan::new_unchecked(1),
+            db,
+            UncachedRegion::new(base, 512),
+        )
+    };
+    let (tx, _) = build(a.as_mut_ptr().cast(), x).split();
+    let (_, rx) = build(b.as_mut_ptr().cast(), y).split();
+    assert!(matches!(
+        SharedMemoryTransport::unsplit(tx, rx),
+        Err(consortium_ipc_transport_memory::Error::MismatchedHalves)
+    ));
+}

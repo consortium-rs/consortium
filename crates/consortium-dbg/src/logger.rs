@@ -226,6 +226,18 @@ impl ConsortiumLogger {
         unsafe { Self::force_init_shared_memory(base, len) };
         config::set(base, len);
     }
+
+    /// The current firmware run, or zero before initialization.
+    pub fn epoch() -> u16 {
+        let Some((base, len)) = config::region() else {
+            return 0;
+        };
+        if usize::from(len) < crate::descriptor::DESCRIPTOR_SIZE {
+            return 0;
+        }
+        // SAFETY: init recorded a permanent mapping and the descriptor fits.
+        unsafe { crate::utils::rv_u16(base, crate::descriptor::EPOCH_OFFSET) }
+    }
 }
 
 // SAFETY: the implementation only accesses the debug shared-memory region `init` recorded (whose

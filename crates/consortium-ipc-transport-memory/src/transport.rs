@@ -11,12 +11,14 @@ use consortium_core::{
 
 use crate::{
     descriptor::{
-        ChannelLayout, DescriptorLayout, NUM_CHANNELS_OFFSET, RX_UPDATED_ID_OFFSET,
-        accept_descriptor, descriptor_published, publish_descriptor, read_channel,
+        ACK, CONFIRM, ChannelLayout, DESCRIPTOR_LENGTH, DescriptorLayout, MAGIC_WORD,
+        NUM_CHANNELS_OFFSET, PEER_SCHEMA, PRIMARY, RX_UPDATED_ID_OFFSET, SECONDARY,
+        accept_descriptor, commit_descriptor, descriptor_published, publish_descriptor,
+        read_channel, required_region_len, slot_offset,
     },
     error::Error,
     slot_internal as slot,
-    utils::rv_u8,
+    utils::{rv_u8, rv_u32, wv_u32},
 };
 
 pub trait RegionSharedMemoryTransportable: consortium_core::region::Region {}
@@ -42,6 +44,38 @@ struct Link<D, R> {
     /// Offset 0x00 of the region (the descriptor header), cached from
     /// [`Region::as_ptr`].
     base: *mut u8,
+    sessions: Option<(u32, u32)>,
+}
+
+impl<D, R: Region> Link<D, R> {
+    fn word(&self, offset: usize) -> u32 {
+        // SAFETY: the caller supplies a mapped window and only aligned word offsets are used.
+        unsafe { rv_u32(self.base, offset) }
+    }
+    fn put(&self, offset: usize, value: u32) {
+        // SAFETY: the handshake writes aligned header words in the checked window.
+        unsafe { wv_u32(self.base, offset, value) }
+    }
+
+    fn nonce(&self, offset: usize) -> u32 {
+        self.region.invalidate();
+        let previous = self.word(offset);
+        #[cfg(feature = "std")]
+        {
+            use std::hash::{BuildHasher, RandomState};
+            let n = RandomState::new().hash_one(previous) as u32;
+            if n != previous && n != 0 {
+                return n;
+            }
+        }
+        previous.wrapping_add(1).max(1)
+    }
+
+    fn restarted(&self) -> bool {
+        self.sessions.is_some_and(|(p, s)| {
+            self.word(0) != MAGIC_WORD || self.word(PRIMARY) != p || self.word(SECONDARY) != s
+        })
+    }
 }
 
 // SAFETY: `base` points into the inter-processor window `region` maps; no
@@ -57,6 +91,7 @@ impl<D: Clone, R: Clone> Clone for Link<D, R> {
             doorbell: self.doorbell.clone(),
             region: self.region.clone(),
             base: self.base,
+            sessions: self.sessions,
         }
     }
 }
@@ -108,6 +143,9 @@ fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
 ) -> Result<Acquire, Error<D>> {
     let base = link.base;
     link.region.invalidate();
+    if link.restarted() {
+        return Err(Error::PeerRestarted);
+    }
 
     // SAFETY: the `Link` invariant covers the descriptor header.
     let num_channels = unsafe { rv_u8(base, NUM_CHANNELS_OFFSET) };
@@ -199,7 +237,7 @@ fn try_send_bytes<S: Side, D: Doorbell, R: Region>(
     unsafe { slot::write(slot_base, data, false) };
 
     link.region.flush();
-    link.doorbell.ring(tx.ch).map_err(Error::Doorbell)?;
+    link.doorbell.notify_peer(tx.ch).map_err(Error::Doorbell)?;
     Ok(())
 }
 
@@ -260,6 +298,9 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
     let base = link.base;
 
     region.invalidate();
+    if link.restarted() {
+        return Scan::Failed(Error::PeerRestarted);
+    }
 
     // Fast path: the channel named by the updated-id field.
     // SAFETY: the `Link` invariant covers the descriptor header.
@@ -440,7 +481,7 @@ async fn send_acked_bytes<S: Side, D: Doorbell, R: Region>(
     // SAFETY: `acquire_tx_slot` capacity-checked that slot against `data`.
     unsafe { slot::write(slot_base, data, true) };
     link.region.flush();
-    link.doorbell.ring(tx.ch).map_err(Error::Doorbell)?;
+    link.doorbell.notify_peer(tx.ch).map_err(Error::Doorbell)?;
 
     consortium_core::log::trace!(
         "send_acked: published {} bytes on channel {}, awaiting acknowledgement on {:?}",
@@ -454,6 +495,9 @@ async fn send_acked_bytes<S: Side, D: Doorbell, R: Region>(
     // not a successful send.
     park_until(link, ch_ack_rx, |link| {
         link.region.invalidate();
+        if link.restarted() {
+            return Err(Error::PeerRestarted);
+        }
         // SAFETY: same descriptor and channel index as the write above.
         let slot_base = unsafe { slot_of(link.base, channel_id) };
         // SAFETY: `slot_base` addresses a valid slot in this region.
@@ -484,6 +528,22 @@ pub struct SharedMemoryTransport<S: Side, D: Doorbell, R: RegionSharedMemoryTran
 }
 
 impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<S, D, R> {
+    /// Reunite halves from the same mapped window and connection.
+    pub fn unsplit(
+        tx: SharedMemoryTransportTx<S, D, R>,
+        rx: SharedMemoryTransportRx<S, D, R>,
+    ) -> Result<Self, Error<D>> {
+        if tx.link.base != rx.link.base || tx.link.sessions != rx.link.sessions {
+            return Err(Error::MismatchedHalves);
+        }
+        Ok(Self {
+            link: tx.link,
+            tx: tx.tx,
+            rx: rx.rx,
+            _side: PhantomData,
+        })
+    }
+
     /// Construct a `SharedMemoryTransport` for an explicit [`Side`] `S`.
     ///
     /// Channel directions in the descriptor are absolute
@@ -508,6 +568,7 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
                 doorbell,
                 region,
                 base,
+                sessions: None,
             },
             tx: TxState {
                 ch: ch_tx,
@@ -836,28 +897,56 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
     type Params = DescriptorLayout;
 
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
-        consortium_core::log::trace!(
-            "connect(primary): publishing {} channels, transfer_size {}",
-            params.num_channels,
-            params.mtu
-        );
-        // SAFETY: the `Link` invariant covers the descriptor header and a channel
-        // table of `params.num_channels` entries, and the region is DMA-coherent or
-        // maintained through `R`.
-        unsafe { publish_descriptor(self.link.base, params) };
-        // Publish the descriptor to memory before the doorbell announces it.
-        self.link.region.flush();
-
-        self.link
-            .doorbell
-            .ring(self.tx.ch)
+        let link = &mut self.link;
+        assert!(link.region.len() >= required_region_len(params.num_channels as usize, params.mtu));
+        let p = link.nonce(PRIMARY);
+        link.put(0, 0);
+        link.region.flush();
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+        link.put(PRIMARY, p);
+        link.put(CONFIRM, 0);
+        link.put(ACK, 0);
+        for i in 0..params.num_channels as usize {
+            let slot = slot_offset(i, params.mtu);
+            for offset in (0..slot::SLOT_HEADER).step_by(4) {
+                link.put(slot + offset, 0);
+            }
+        }
+        // SAFETY: the size check covers the descriptor and every slot.
+        unsafe { publish_descriptor(link.base, params) };
+        link.region.flush();
+        link.doorbell
+            .notify_peer(self.tx.ch)
             .map_err(Error::Doorbell)?;
-        self.link
-            .doorbell
-            .wait(self.rx.ch)
-            .await
+        let s = park_until(link, self.rx.ch, |link| {
+            link.region.invalidate();
+            if link.word(ACK) != p {
+                return Ok(Readiness::Park);
+            }
+            core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
+            let actual =
+                u64::from(link.word(PEER_SCHEMA)) | (u64::from(link.word(PEER_SCHEMA + 4)) << 32);
+            if actual != params.fingerprint {
+                return Err(crate::DescriptorError::SchemaMismatch {
+                    expected: params.fingerprint,
+                    actual,
+                }
+                .into());
+            }
+            let s = link.word(SECONDARY);
+            Ok(if s != 0 {
+                Readiness::Ready(s)
+            } else {
+                Readiness::Park
+            })
+        })
+        .await?;
+        link.put(CONFIRM, s);
+        link.region.flush();
+        link.doorbell
+            .notify_peer(self.tx.ch)
             .map_err(Error::Doorbell)?;
-
+        link.sessions = Some((p, s));
         self.record_slot_capacities();
         consortium_core::log::trace!("connect(primary): handshake complete");
         Ok(())
@@ -876,43 +965,71 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
     type Params = DescriptorLayout;
 
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
-        consortium_core::log::trace!(
-            "connect(secondary): expecting {} channels, transfer_size {}",
-            params.num_channels,
-            params.mtu
-        );
-
-        // The header magic is the readiness gate: the primary publishes it last,
-        // so a match implies the whole descriptor is written.
-        self.link.region.invalidate();
-        // SAFETY: the `Link` invariant covers the descriptor header.
-        if !unsafe { descriptor_published(self.link.base) } {
-            consortium_core::log::trace!(
-                "connect(secondary): descriptor not published, awaiting primary doorbell"
-            );
-            self.link
-                .doorbell
-                .wait(self.rx.ch)
-                .await
+        let link = &mut self.link;
+        assert!(link.region.len() >= DESCRIPTOR_LENGTH);
+        let s = link.nonce(SECONDARY);
+        loop {
+            let (p, result) = park_until(link, self.rx.ch, |link| {
+                link.region.invalidate();
+                if link.word(0) != MAGIC_WORD {
+                    return Ok(Readiness::Park);
+                }
+                core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
+                let p = link.word(PRIMARY);
+                // SAFETY: the mapping covers the full descriptor. A concurrent
+                // publication invalidates both success and validation errors.
+                let result = unsafe { accept_descriptor(link.base, params) };
+                core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
+                link.region.invalidate();
+                if link.word(0) != MAGIC_WORD || link.word(PRIMARY) != p {
+                    return Ok(Readiness::Yield);
+                }
+                match result {
+                    Err(error)
+                        if !matches!(error, crate::DescriptorError::SchemaMismatch { .. }) =>
+                    {
+                        Err(error.into())
+                    }
+                    Ok(_) if p == 0 => Ok(Readiness::Park),
+                    result => Ok(Readiness::Ready((p, result))),
+                }
+            })
+            .await?;
+            // Echo our identity even on a schema disagreement. This wakes a
+            // waiting primary and lets a live primary notice a firmware reload.
+            if let Ok(desc) = &result {
+                // SAFETY: the descriptor was validated against this publication.
+                unsafe { commit_descriptor(link.base, desc) };
+            }
+            link.put(SECONDARY, s);
+            link.put(PEER_SCHEMA, params.fingerprint as u32);
+            link.put(PEER_SCHEMA + 4, (params.fingerprint >> 32) as u32);
+            core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+            link.put(ACK, p);
+            link.region.flush();
+            link.doorbell
+                .notify_peer(self.tx.ch)
                 .map_err(Error::Doorbell)?;
-            self.link.region.invalidate();
+            result?;
+            let confirmed = park_until(link, self.rx.ch, |link| {
+                link.region.invalidate();
+                Ok(
+                    // SAFETY: the header is within the mapping checked above.
+                    if link.word(PRIMARY) != p || !unsafe { descriptor_published(link.base) } {
+                        Readiness::Ready(false)
+                    } else if link.word(CONFIRM) == s {
+                        Readiness::Ready(true)
+                    } else {
+                        Readiness::Park
+                    },
+                )
+            })
+            .await?;
+            if confirmed {
+                link.sessions = Some((p, s));
+                break;
+            }
         }
-
-        // SAFETY: the `Link` invariant covers the descriptor header and channel
-        // table; the gate above guarantees the primary finished writing it.
-        let descriptor = unsafe { accept_descriptor(self.link.base, params) }?;
-        // Push the validated state and agreed transfer size out before acking.
-        self.link.region.flush();
-
-        consortium_core::log::trace!(
-            "connect(secondary): {} channels validated, acking primary",
-            descriptor.num_channels
-        );
-        self.link
-            .doorbell
-            .ring(self.tx.ch)
-            .map_err(Error::Doorbell)?;
-
         self.record_slot_capacities();
         Ok(())
     }

@@ -192,6 +192,10 @@ impl<F: CanFrame + Clone + Send + Sync> CanRx for Wire<F> {
     type Frame = F;
 
     async fn receive(&mut self) -> Result<F, Drained> {
+        // Give a concurrently polled peer a chance to publish its hello.
+        if self.0.lock().unwrap().is_empty() {
+            consortium_core::wait::yield_now().await;
+        }
         self.0.lock().unwrap().pop_front().ok_or(Drained)
     }
 }
@@ -252,21 +256,58 @@ fn ramp(len: usize, start: u8) -> Vec<u8> {
     (0..len).map(|i| start.wrapping_add(i as u8)).collect()
 }
 
-/// Drive any transport through the uniform bring-up call, the same helper shape
-/// the shared-memory and UART tests use.
-async fn bring_up<T: Connect<Params = ()>>(t: &mut T) -> Result<(), T::Error> {
-    t.connect(()).await
-}
-
-// --- tests ------------------------------------------------------------------
-
 #[test]
-fn connect_is_an_immediate_no_op() {
+fn connect_exchanges_schema() {
     let (mut a, mut b, _) = endpoints(chan(1));
     block_on(async {
-        // Neither side publishes anything, so both resolve with no peer action.
-        bring_up(&mut a).await.expect("connect a");
-        bring_up(&mut b).await.expect("connect b");
+        let (x, y) = futures::join!(a.connect(1), b.connect(2));
+        assert!(matches!(
+            (x, y),
+            (
+                Err(Error::SchemaMismatch {
+                    expected: 1,
+                    actual: 2
+                }),
+                Err(Error::SchemaMismatch {
+                    expected: 2,
+                    actual: 1
+                })
+            )
+        ));
+        // The refused round left acknowledgements on the bus; the next round's
+        // nonce makes both sides ignore them.
+        let (x, y) = futures::join!(a.connect(1), b.connect(1));
+        x.unwrap();
+        y.unwrap();
+
+        // The stray acknowledgement still queued for B is not data.
+        a.send(b"after connect").await.expect("send a->b");
+        let mut buf = [0u8; MTU];
+        let n = b.recv(&mut buf).await.expect("recv on b");
+        assert_eq!(&buf[..n], b"after connect");
+    });
+}
+
+/// The side that starts first sends its hello to nobody. It must still finish
+/// once the peer starts, from the peer's hello, rather than hang. A classic CAN
+/// frame cannot hold a hello, so this also covers control segmentation.
+#[test]
+fn a_side_that_starts_first_still_connects() {
+    let (mut a, mut b, (a_to_b, b_to_a)) = endpoints(chan(1));
+    block_on(async {
+        let connecting = a.connect(3);
+        futures::pin_mut!(connecting);
+        assert!(futures::poll!(&mut connecting).is_pending());
+        // B was not listening: A's hello segments are lost.
+        let lost = a_to_b.frames().len();
+        assert!(lost > 1, "a hello needs several classic frames");
+        for _ in 0..lost {
+            a_to_b.drop_frame(0);
+        }
+        let (y, x) = futures::join!(b.connect(3), connecting);
+        x.unwrap();
+        y.unwrap();
+        assert!(a_to_b.frames().is_empty() && b_to_a.frames().is_empty());
     });
 }
 

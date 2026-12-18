@@ -589,6 +589,9 @@ fn _generated() {
                     8192u16,
                 )
             }
+            ::consortium_runtime_mcu::log::info!(
+                "firmware epoch {}", ::consortium_dbg::logger::ConsortiumLogger::epoch()
+            );
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: mpu/nvic bring-up"

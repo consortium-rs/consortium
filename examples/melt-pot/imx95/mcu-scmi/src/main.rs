@@ -118,6 +118,15 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
         };
         // A slot the CA55 has not drained yet skips this sample.
         let sent = sensor.send(&reading).await;
+        if matches!(
+            sent,
+            Err(consortium_core::ipc::ChannelError::Transport(
+                consortium_ipc_transport_memory::Error::PeerRestarted
+            ))
+        ) {
+            sensor = consortium_ipc_transport_memory::Transceiver::reconnect(sensor).await?;
+            continue;
+        }
         hil::sent(reading.seq, sent.is_ok());
         seq = seq.wrapping_add(1);
         Timer::after_secs(1).await;

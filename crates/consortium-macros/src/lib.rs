@@ -21,7 +21,7 @@
 //!
 //! | Feature   | Macros                                          | Re-exported by            |
 //! | --------- | ----------------------------------------------- | ------------------------- |
-//! | `ipc`     | `#[derive(IpcSafe)]`                            | `consortium-core`         |
+//! | `ipc`     | `#[derive(IpcSafe)]`, `#[derive(Schema)]`       | `consortium-core`         |
 //! | `log`     | `expand_captures!` (internal)                   | `consortium-core`         |
 //! | `runtime` | `#[mcu_main]`, `#[app_main]`                    | the runtime crates        |
 //! | `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` | `consortium-tee`  |
@@ -40,6 +40,13 @@ use proc_macro::TokenStream;
 #[proc_macro_derive(IpcSafe)]
 pub fn derive_ipc_safe(input: TokenStream) -> TokenStream {
     consortium_macros_impl::derive_ipc_safe(input.into()).into()
+}
+
+/// Derives `Schema` alone, for message types that cannot be `IpcSafe`.
+#[cfg(feature = "ipc")]
+#[proc_macro_derive(Schema)]
+pub fn derive_schema(input: TokenStream) -> TokenStream {
+    consortium_macros_impl::derive_schema(input.into()).into()
 }
 
 /// Rewrites implicit format captures for the logging facade. Internal.

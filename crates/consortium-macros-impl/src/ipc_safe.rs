@@ -84,6 +84,7 @@ fn derive_ipc_safe_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
     }
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
+    let schema = schema_impl(&input, &generics)?;
     Ok(quote! {
         // SAFETY: the derive macro has verified at compile time that every field type
         // is free of raw pointers, references, function pointers, and platform-dependent
@@ -92,6 +93,79 @@ fn derive_ipc_safe_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
             for #name #ty_generics
             #where_clause
         {}
+        #schema
+    })
+}
+
+/// Derives `Schema` alone, for message types that cannot be `IpcSafe` (COM-A2).
+///
+/// Every field type must implement `Schema`; type parameters are bounded on it.
+pub fn derive_schema(input: TokenStream2) -> TokenStream2 {
+    let input = match syn::parse2::<DeriveInput>(input) {
+        Ok(input) => input,
+        Err(err) => return err.into_compile_error(),
+    };
+    let mut generics = input.generics.clone();
+    for param in &mut generics.params {
+        if let GenericParam::Type(tp) = param {
+            tp.bounds.push(parse_quote!(::consortium_core::ipc::Schema));
+        }
+    }
+    schema_impl(&input, &generics).unwrap_or_else(|e| e.into_compile_error())
+}
+
+/// The `Schema` impl: a structural hash of field names, field types, order and
+/// enum variants (with explicit discriminants), folded through `ipc::schema`.
+fn schema_impl(input: &DeriveInput, generics: &syn::Generics) -> syn::Result<TokenStream2> {
+    let name = &input.ident;
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+    let mut parts = Vec::new();
+    let push_fields = |parts: &mut Vec<TokenStream2>, fields: &syn::Fields| {
+        let count = fields.len() as u64;
+        parts.push(quote!(#count));
+        for field in fields {
+            let ty = &field.ty;
+            let label = field
+                .ident
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            parts.push(quote!(::consortium_core::ipc::schema(#label, &[<#ty as ::consortium_core::ipc::Schema>::SCHEMA])));
+        }
+    };
+    let kind = match &input.data {
+        syn::Data::Struct(data) => {
+            push_fields(&mut parts, &data.fields);
+            "struct"
+        }
+        syn::Data::Enum(data) => {
+            for variant in &data.variants {
+                let label = variant.ident.to_string();
+                let value = variant
+                    .discriminant
+                    .as_ref()
+                    .map(|(_, expr)| quote!(#expr).to_string())
+                    .unwrap_or_default();
+                push_fields(&mut parts, &variant.fields);
+                // Variant boundaries are explicit even for empty variants.
+                parts.push(quote!(::consortium_core::ipc::schema(#label, &[::consortium_core::ipc::schema(#value, &[])])));
+            }
+            "enum"
+        }
+        syn::Data::Union(_) => {
+            return Err(syn::Error::new_spanned(
+                name,
+                "unions have no portable wire schema",
+            ));
+        }
+    };
+    Ok(quote! {
+        impl #impl_generics ::consortium_core::ipc::Schema
+            for #name #ty_generics
+            #where_clause
+        {
+            const SCHEMA: u64 = ::consortium_core::ipc::schema(#kind, &[#(#parts),*]);
+        }
     })
 }
 

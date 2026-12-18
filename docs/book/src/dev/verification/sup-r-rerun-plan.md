@@ -108,6 +108,8 @@ written. _1 day, mostly board time._
 
 ## SUP-R1: A session in the handshake
 
+Done (2026-12-18).
+
 ### The bug
 
 Two waits in today's `Connect` take any event as the answer:
@@ -217,6 +219,8 @@ _2–3 days._
 
 ## SUP-R2: Noticing a restarted peer
 
+Done (2026-12-18).
+
 SUP-R1 makes a fresh pair of runs agree. It does not cover one side restarting while the
 other stays past `Connect`, which is what an application restart is.
 
@@ -244,6 +248,8 @@ _1 day._
 
 ## SUP-R3: The UIO interrupt re-armed on open
 
+Done (2026-12-18).
+
 `uio_pdrv_genirq` masks the line in its handler until userspace writes `1`. An
 interrupt the kernel took before the application opened `/dev/uioN` (a stale ack from
 the previous run) leaves the line masked for the whole run, because `irq_loop` waits
@@ -264,6 +270,8 @@ pending before the loop starts, and one where the write must come before the fir
 wait. _Half a day._
 
 ## SUP-R4: Debug-ring headers that name their run
+
+Done (2026-12-18).
 
 Until the new firmware's logger initializes the ring, the AP reads whatever the last
 run left, and takes it for this run's.
