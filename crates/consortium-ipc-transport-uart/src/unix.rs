@@ -24,6 +24,7 @@
 //! ```no_run
 //! use consortium_ipc_transport_uart::{UartTransport, rx_buf_len, tx_buf_len};
 //! use consortium_ipc_transport_uart::unix::open;
+//! use consortium_core::ipc::Split;
 //!
 //! # fn scratch(n: usize) -> &'static mut [u8] { Box::leak(vec![0; n].into_boxed_slice()) }
 //! # async fn demo(chan: consortium_core::ipc::Chan) -> Result<(), Box<dyn std::error::Error>> {

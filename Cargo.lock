@@ -891,7 +891,6 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
- "consortium-hmi",
  "consortium-ipc-transport-memory",
  "consortium-macros",
  "consortium-tee",

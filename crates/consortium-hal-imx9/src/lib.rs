@@ -58,9 +58,8 @@
 //! `irqsteer` exists on i.MX 95/952 only: it routes the CM7's steered sources
 //! (a driver `Instance`'s `Line::Steered` lines) through the IRQSTEER combiner.
 //!
-//! `timer_driver` (`time-driver-lpit`) is the Embassy time driver over LPIT1;
-//! `consortium-cfg` emits its bring-up into the generated `init()` unless
-//! `[profile] time_driver = false`.
+//! `timer_driver` is the Embassy time driver over LPIT1; `consortium-cfg` always
+//! emits its bring-up into a controller core's generated `init()`.
 //!
 //! # Chip selection
 //!
@@ -235,7 +234,6 @@ pub mod lptmr;
 
 pub mod spi;
 
-#[cfg(feature = "time-driver-lpit")]
 pub mod timer_driver;
 
 pub mod timer;

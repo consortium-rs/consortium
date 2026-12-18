@@ -49,13 +49,12 @@ consortium-core                 = { features = ["log-tracing"], path = "../conso
 # (dev-)dependency here for the UI crates to resolve it.
 # Generated bring-up names the chip HALs' peripheral singletons (`Peri<'static,
 # peripherals::LPI2C1>`), so the UI crates need both HALs even though each
-# generated file only uses one. Default features stay off so the chip and time
-# driver are named explicitly. Leave `defmt` off too: it would switch
+# generated file only uses one. Default features stay off so the chip is named
+# explicitly. Leave `defmt` off too: it would switch
 # `consortium-core`'s log macros to their `defmt` backend for every crate in
 # this dev-dependency graph, which has no `defmt` logger to link against.
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",
-  "time-driver-lpit",
 ], path = "../consortium-hal-imx9" }
 consortium-hal-stm32mp2 = { default-features = false, features = [
   "stm32mp25x",

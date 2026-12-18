@@ -4,7 +4,7 @@ use crate::codec_support::{
 use crate::common::doorbell::HostDoorbell;
 use consortium_core::UncachedRegion;
 use consortium_core::codec::{CodecFor, PostcardCodec};
-use consortium_core::ipc::{Chan, Channel, Primary, Rx, Tx};
+use consortium_core::ipc::{Chan, Primary, Receiver, Sender};
 use consortium_ipc_transport_memory::{
     ChannelLayout, RX_UPDATED_ID_OFFSET, SharedMemoryTransport, channel_table_entry_offset, slot,
 };
@@ -23,7 +23,7 @@ fn postcard_channel_sends_typed_message_over_shared_memory_transport() {
         let transport =
             unsafe { SharedMemoryTransport::<Primary, _, _>::new(ch_tx, ch_rx, doorbell, region) };
         let mut channel =
-            Channel::<Tx, Message, _, PostcardCodec>::new(ch_tx, transport, scratch::<MTU>());
+            Sender::<Message, _, PostcardCodec>::new(ch_tx, transport, scratch::<MTU>());
 
         channel
             .send(&Message {
@@ -81,13 +81,12 @@ fn postcard_channel_receives_typed_message_over_shared_memory_transport() {
         let transport =
             unsafe { SharedMemoryTransport::<Primary, _, _>::new(ch_tx, ch_rx, doorbell, region) };
         let mut channel =
-            Channel::<Rx, Message, _, PostcardCodec>::new(ch_rx, transport, scratch::<MTU>());
+            Receiver::<Message, _, PostcardCodec>::new(ch_rx, transport, scratch::<MTU>());
 
         let decoded = channel
             .recv()
             .await
-            .expect("typed postcard recv should succeed")
-            .into_inner();
+            .expect("typed postcard recv should succeed");
 
         assert_eq!(
             decoded,

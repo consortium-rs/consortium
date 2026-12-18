@@ -28,7 +28,8 @@
 //! See [`crate::io`].
 
 use consortium_core::ipc::{
-    Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
+    Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
+    TransportError as TransportErrorTrait,
 };
 
 use crate::error::Error;
@@ -36,7 +37,7 @@ use crate::frame::{self, Deframer, Push, RX_CHUNK};
 use crate::io::{UartRead, UartWrite};
 
 /// Send half of a UART transport: frames payloads and writes them to the
-/// UART TX wire. Pass it to `Channel::<Tx, …>`.
+/// UART TX wire. Pass it to `Sender<…>`.
 pub struct UartTransportTx<W> {
     chan: Chan,
     io: W,
@@ -47,7 +48,7 @@ pub struct UartTransportTx<W> {
 }
 
 /// Receive half of a UART transport: accumulates wire bytes, deframes and
-/// validates them. Pass it to `Channel::<Rx, …>`.
+/// validates them. Pass it to `Receiver<…>`.
 pub struct UartTransportRx<R> {
     chan: Chan,
     io: R,
@@ -64,7 +65,7 @@ pub struct UartTransportRx<R> {
 ///
 /// The halves carry independent IO types so split HAL UART halves (or split
 /// Tokio halves) fit directly. [`split`](Self::split) yields the halves for
-/// simultaneous `Channel<Tx, …>` / `Channel<Rx, …>` endpoints.
+/// simultaneous `Sender<…>` / `Receiver<…>` endpoints.
 pub struct UartTransport<R, W> {
     tx: UartTransportTx<W>,
     rx: UartTransportRx<R>,
@@ -229,10 +230,14 @@ impl<R, W> UartTransport<R, W> {
     pub fn chan(&self) -> Chan {
         self.tx.chan
     }
+}
 
-    /// Consume this transport and return a `(send, recv)` half-pair, for
-    /// simultaneous `Channel<Tx, …>` and `Channel<Rx, …>` endpoints.
-    pub fn split(self) -> (UartTransportTx<W>, UartTransportRx<R>) {
+/// Separates the halves for a simultaneous `Sender<…>` and `Receiver<…>`.
+impl<R, W> Split for UartTransport<R, W> {
+    type Tx = UartTransportTx<W>;
+    type Rx = UartTransportRx<R>;
+
+    fn split(self) -> (Self::Tx, Self::Rx) {
         (self.tx, self.rx)
     }
 }

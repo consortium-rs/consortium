@@ -25,18 +25,19 @@ message type
     |
 CodecFor<T>       typed value <-> bytes
     |
-Channel<Tx/Rx>    direction, channel id, and fixed scratch buffer
+Sender/Receiver   direction, channel id, and fixed scratch buffer
     |
 Transport         byte movement and MTU
     |
 Doorbell          peer notification when the transport needs one
 ```
 
-A `Transceiver` pairs one Tx channel and one Rx channel. Application code normally sees
+A `Transceiver<P, Tr>` pairs one `Sender` and one `Receiver` over the two halves of a
+`Split` transport `Tr`, with the message types and codec named once by a `Protocol` `P`. Application code normally sees
 only its generated transceivers and calls `send().await` or `recv().await`; the manifest
 selects the concrete codec, transport, doorbell, and memory region.
 
-`Channel` does not allocate. It encodes or decodes through a fixed scratch buffer sized
+`Sender` and `Receiver` do not allocate. Each encodes or decodes through a fixed scratch buffer sized
 to the transport MTU. This keeps the same API usable under Tokio on Linux and in a
 `no_std` firmware image.
 
@@ -125,8 +126,8 @@ designed to catch address-space and word-size mistakes at compile time.
 
 The codec supplies the serialization contract. Postcard and prost produce owned
 decoded values; rkyv can return a validated view borrowing the receive buffer. For this
-reason `recv()` returns `ReceivedMessage` instead of assuming every codec creates an
-owned `T`.
+reason `recv()` returns the codec's decoded representation (`Decoded<'_>`) instead of
+assuming every codec creates an owned `T`.
 
 See [System Architecture](../guide/architecture.md) for the crate layout and
 [Generated Runtime](../guide/runtime.md) for endpoint code.

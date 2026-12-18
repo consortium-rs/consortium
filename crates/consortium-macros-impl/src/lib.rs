@@ -24,7 +24,6 @@
 //!
 //! | Family  | Functions                                             | Facade feature |
 //! | ------- | ----------------------------------------------------- | -------------- |
-//! | codec   | [`derive_trusted_archive`]                            | `codec`        |
 //! | IPC     | [`derive_ipc_safe`]                                   | `ipc`          |
 //! | logging | [`expand_captures`]                                   | `log`          |
 //! | runtime | [`mcu_main`], [`app_main`]                            | `runtime`      |
@@ -44,7 +43,6 @@ mod log_captures;
 mod tee_command;
 mod tee_param;
 mod tee_service;
-mod trusted_archive;
 
 pub use entry::{app_main, mcu_main};
 pub use ipc_safe::derive_ipc_safe;
@@ -52,4 +50,3 @@ pub use log_captures::expand_captures;
 pub use tee_command::tee_command;
 pub use tee_param::derive_tee_param;
 pub use tee_service::tee_service;
-pub use trusted_archive::derive_trusted_archive;

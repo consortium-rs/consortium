@@ -84,6 +84,7 @@
 //! # Example
 //!
 //! ```ignore
+//! use consortium_core::ipc::{Connect, Split};
 //! use consortium_ipc_transport_fdcan::{FdcanTransport, rx_buf_len};
 //! use embedded_can::{Id, StandardId};
 //!

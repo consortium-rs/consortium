@@ -114,15 +114,15 @@ This is advisory, not blocking. The flag is best-effort; it does not prevent the
 
 ### 5. Type-Level Integration
 
-QoS priority is stamped as a const generic on `Channel` so misconfiguration is caught at compile time:
+QoS priority is stamped as a const generic on `Sender` so misconfiguration is caught at compile time:
 
 ```rust
-pub struct Channel<D, T, Tr, C = PostcardCodec, const P: Priority = Priority::Normal> {
+pub struct Sender<T, Tr, C = PostcardCodec, const P: Priority = Priority::Normal> {
     // ...
 }
 
 // Alarm channel — won't compile if you accidentally use it as a background sink
-let alarm: Channel<Tx, AlarmEvent, SharedMemoryTransport<_, _>, PostcardCodec, {Priority::RealTime}> = ...;
+let alarm: Sender<AlarmEvent, SharedMemoryTransport<_, _>, PostcardCodec, {Priority::RealTime}> = ...;
 ```
 
 The `Priority` const flows into `Transport::send()` via a new parameter:

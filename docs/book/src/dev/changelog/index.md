@@ -253,3 +253,8 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-16** **Core/cfg/HMI.** `CLN-B` crate consolidation: 45 crates to 26, with
   codecs, logging and typed IPC in `consortium-core` and one `consortium-macros`
   ([detail](maintenance.md#dec-16-2026)).
+- **2026-12-18** **IPC.** `COM-A1` rkyv decode validates without `alloc`;
+  `TrustedArchive` removed ([detail](communication.md#dec-18-2026)).
+- **2026-12-18** **Core/IPC/HAL.** `CLN-C` `Sender`/`Receiver`, `Transceiver<P, Tr>` over
+  `Protocol` and `Split`, and unused features removed
+  ([detail](maintenance.md#dec-18-2026)).

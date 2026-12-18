@@ -29,7 +29,8 @@
 use core::future::Future;
 
 use consortium_core::ipc::{
-    Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
+    Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
+    TransportError as TransportErrorTrait,
 };
 use embedded_can::Id;
 
@@ -38,7 +39,7 @@ use crate::error::Error;
 use crate::frame::{self, FD_PAYLOAD, Push, Reassembler, Segmenter};
 
 /// Send half of an FDCAN transport: segments payloads and transmits them under
-/// this endpoint's identifier. Pass it to `Channel::<Tx, …>`.
+/// this endpoint's identifier. Pass it to `Sender<…>`.
 pub struct FdcanTransportTx<T> {
     chan: Chan,
     id: Id,
@@ -47,7 +48,7 @@ pub struct FdcanTransportTx<T> {
 }
 
 /// Receive half of an FDCAN transport: filters by identifier and reassembles
-/// segmented messages. Pass it to `Channel::<Rx, …>`.
+/// segmented messages. Pass it to `Receiver<…>`.
 pub struct FdcanTransportRx<R> {
     chan: Chan,
     id: Id,
@@ -62,7 +63,7 @@ pub struct FdcanTransportRx<R> {
 ///
 /// The halves carry independent controller types so a split HAL driver's halves
 /// fit directly. [`split`](Self::split) yields them for simultaneous
-/// `Channel<Tx, …>` / `Channel<Rx, …>` endpoints.
+/// `Sender<…>` / `Receiver<…>` endpoints.
 pub struct FdcanTransport<T, R> {
     tx: FdcanTransportTx<T>,
     rx: FdcanTransportRx<R>,
@@ -270,9 +271,14 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
     pub fn chan(&self) -> Chan {
         self.tx.chan
     }
+}
 
-    /// Split into the halves for simultaneous typed endpoints.
-    pub fn split(self) -> (FdcanTransportTx<T>, FdcanTransportRx<R>) {
+/// Separates the halves for a simultaneous `Sender<…>` and `Receiver<…>`.
+impl<T, R> Split for FdcanTransport<T, R> {
+    type Tx = FdcanTransportTx<T>;
+    type Rx = FdcanTransportRx<R>;
+
+    fn split(self) -> (Self::Tx, Self::Rx) {
         (self.tx, self.rx)
     }
 }

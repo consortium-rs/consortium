@@ -21,7 +21,7 @@ The current implementation centers on explicit cross-core contracts:
   - `consortium-ipc-transport-fdcan` provides segmented wired IPC over CAN frames, with
     chip glue behind its chip features.
 - `consortium-macros` is the single `proc-macro` facade (one feature per family:
-  `codec`, `ipc`, `log`, `runtime`, `tee`); `consortium-macros-impl` holds every
+  `ipc`, `log`, `runtime`, `tee`); `consortium-macros-impl` holds every
   expansion and its snapshot tests.
 - `consortium-data` owns the current `Consortium.toml` schema (`config`) and the chip
   databases; `consortium-cfg` owns validation, lowering, and the DTS/UIO-oriented
@@ -133,7 +133,9 @@ feature-gated on `consortium-core`:
 
 - `postcard` exposes `PostcardCodec`.
 - `prost` exposes `ProstCodec`.
-- `rkyv` exposes `RkyvCodec` and re-exports `TrustedArchive`.
+- `rkyv` exposes `RkyvCodec`. Decode validates on both paths: `rkyv::access` with
+  `alloc`, `rkyv::api::low::access` (no shared-pointer map) without it (`COM-A1`).
+  There is no unvalidated path and no `TrustedArchive` marker.
 
 `CodecFor<T>` owns the associated `Decoded<'buf>` type, so channel and TEE code should
 avoid assuming decode always produces an owned `T`.
@@ -147,16 +149,18 @@ Doorbell       - hardware/software signal for waking a remote processor
 SendTransport  - byte send half; writes bytes and rings the doorbell
 RecvTransport  - byte receive half; waits for the doorbell and reads bytes
 Connect        - readiness rendezvous with the remote end, run before traffic
+Split          - full-duplex transport -> owned send and receive halves
 CodecFor<T>    - serialization family for a message type
-Channel<Tx/Rx> - typed directed endpoint over one transport half
-Transceiver    - typed send/receive endpoint built from paired channels
+Protocol       - an endpoint's Tx and Rx message types and their codec
+Sender/Receiver - typed endpoint over one transport half
+Transceiver<P, Tr> - typed send/receive endpoint over a Protocol and a Split transport
 
 AckSendTransport - optional: a send that resolves once the peer has taken the message
 TrySend/TryRecv  - optional: a frame-atomic hand-off that never waits
 ```
 
-The transport traits (everything above except `CodecFor`, `Channel`, and
-`Transceiver`) are defined at `consortium-core`'s root and re-exported by its `ipc`
+The transport traits (everything above except `CodecFor`, `Protocol`, `Sender`,
+`Receiver` and `Transceiver`) are defined at `consortium-core`'s root and re-exported by its `ipc`
 module, so subsystems beside IPC — SCMI (`SmtTransport`), the debug ring
 (`RingWriter`/`RingReader`) — share them without depending on the channel layer.
 
@@ -178,10 +182,11 @@ over atomically.
 `log-*` features select a logging backend alone. Keep core traits usable from
 firmware-side code.
 
-`Channel<D, T, Tr, C>` does not allocate. Callers provide a `&'static mut [u8]` scratch
-buffer sized for the transport MTU. `Tx` channels require `SendTransport`; `Rx`
-channels require `RecvTransport`. `ReceivedMessage` is designed to handle owned codecs
-today and zero-copy codecs later.
+`Sender<T, Tr, C>` and `Receiver<T, Tr, C>` do not allocate. Callers provide a
+`&'static mut [u8]` scratch buffer sized for the transport MTU. `Sender` methods require
+`SendTransport`; `Receiver::recv` requires `RecvTransport` and returns the codec's
+`Decoded<'_>` directly, so a zero-copy value (rkyv's `&Archived`) borrows the scratch
+buffer through `&mut self`. Errors are `ChannelError<C::Error, Tr::Error>`.
 
 `Connect` is the standard bring-up entry point for transports that must agree with a
 peer before carrying traffic. It is deliberately narrow: it means "wait until the far
@@ -195,9 +200,14 @@ no-op. Local bring-up is _not_ `Connect`: peripherals keep constructor + config 
 typestate, and their ordering stays in `consortium-cfg`'s generated `init()`; doorbells
 keep `bind_service`.
 
-`Transceiver<TyTx, TyRx, TrTx, TrRx, C>` is public and wraps paired `Channel<Tx, ...>`
-and `Channel<Rx, ...>` values. If a transport needs separate ownership for Tx/Rx, use
-the transport's split halves before constructing channels.
+`Transceiver<P: Protocol, Tr: Split>` wraps a `Sender` over `Tr::Tx` and a `Receiver`
+over `Tr::Rx` (`TxOf<P, Tr>` / `RxOf<P, Tr>`). `Protocol` names `Tx`, `Rx` and `Codec`
+once per endpoint; `Split` is how every transport (memory, UART, FDCAN) hands out its
+owned halves, with no bound on them, so code that uses a half states the bound it
+needs. `Transceiver::split_from(transport, chan_tx, chan_rx, tx_buf, rx_buf)` splits
+and builds both; `Transceiver::new` pairs halves already built. The memory endpoint's
+`Instance` has `Protocol` as a supertrait, so a generated channel marker is its own
+`P` and `Connected<T>` is `Transceiver<T, InstanceTransport<T>>`.
 
 `IpcSafe` rejects address-space-local constructs such as pointers, references, function
 pointers, `usize`, and `isize`. Add reusable `syn`/AST helpers to
@@ -309,8 +319,8 @@ initialization invalidates and enables the data cache when any channel sets
 `config.cache = true`.
 
 `SharedMemoryTransport::split()` returns `SharedMemoryTransportTx` and
-`SharedMemoryTransportRx`. Use these halves when building simultaneous
-`Channel<Tx, ...>` and `Channel<Rx, ...>` endpoints from one transport.
+`SharedMemoryTransportRx`. Use these halves when building a simultaneous `Sender` and
+`Receiver` from one transport.
 
 **Acknowledged sends are opt-in and additive.** `SendTransport::send` is fire-and-forget
 on every channel and always will be; a channel built with `new_acked` (from
@@ -658,9 +668,8 @@ timer, UART, and watchdog modules (STM32MP2 adds LPTIM; hal-imx9 adds `irqsteer`
 i.MX 95/952). As in Embassy, driver modules have no features: every one is always
 compiled, and a binary pays only for what it constructs. Which core owns a peripheral is
 settled by the manifest and the singletons, so a feature per driver would isolate
-nothing. Only the Embassy time driver (`time-driver-lpit` / `time-driver-gp-tim`, on by
-default) is a feature, because it installs the global `embassy-time-driver`; SUP-C
-moves the install into generated `init()` and removes both features. They also
+nothing. The Embassy time drivers are not features either: generated `init()` installs
+the global `embassy-time-driver` (the features went in `CLN-C`). They also
 own the chip-selection features forwarded to the PAC:
 `mimx93`/`mimx95`/`mimx952` (hal-imx9, default `mimx95`) and `stm32mp21x`/`stm32mp23x`/`stm32mp25x`
 (hal-stm32mp2, default `stm32mp25x`, where `stm32mp23x`/`stm32mp25x` both map to the PAC's
@@ -1073,8 +1082,8 @@ Generated `consortium.gen.rs` exposes Embassy-shaped resources. `Config` is
 every manifest-selected step. MCU `init(Config) -> (Peripherals, Channels)` is
 infallible; AP `init(Config) -> Result<(Peripherals, Channels), ConsortiumInitError>` is
 fallible because UIO opening and debug-console construction can fail. MCU knobs are
-`logger`, `mpu`, `nvic`, and `time_driver` (to be removed in SUP-C with the manifest
-opt-out); AP knobs are `tracing`, `uio_irqs`, and
+`logger`, `mpu` and `nvic` (plus `clock_check` where clocks are checked); a core with a
+supported timer always brings up its time driver. AP knobs are `tracing`, `uio_irqs`, and
 `dbg_console`. Cache enablement has no knob: a cached manifest window always enables the
 required cache policy.
 

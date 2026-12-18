@@ -421,9 +421,21 @@ def lpcg_indices(header: Path) -> dict[str, int]:
 
 
 # i.MX 95/952: SM clock roots whose name is not the instance's.
-# LPIT1 has no dedicated root. It runs from the always-on bus clock;
-# imx-sm exposes that root as DEV_SM_CLK_BUSAON on both dies.
-SCMI_ALIASES = {"FLEXSPI": "FLEXSPI1", "LPIT1": "BUSAON"}
+# LPIT1, EDMA5_2 and WDOG5 have no dedicated root and run from their domain's
+# bus clock: LPIT1 from the always-on bus (DEV_SM_CLK_BUSAON), EDMA5_2's IPS
+# interface (p. 389; its AXI master port is on WAKEUPAXI, which one `clock`
+# record cannot also carry) and WDOG5's int/ipg clocks (p. 396; its counter
+# may instead take OSC_24M or OSC_32K) from the Wakeup bus (IMX95RM Rev. 7).
+SCMI_ALIASES = {
+    "FLEXSPI": "FLEXSPI1",
+    "LPIT1": "BUSAON",
+    "EDMA5_2": "BUSWAKEUP",
+    "WDOG5": "BUSWAKEUP",
+}
+
+# Domain bus roots: shared by every module of the domain, so read but never
+# gated, and the controller core holds no SET right on them.
+SCMI_BUS_ROOTS = {"BUSAON", "BUSWAKEUP"}
 
 
 def scmi_roots(header: Path) -> dict[str, int]:
@@ -487,7 +499,7 @@ def annotate_clocks(chip: dict, stem: str) -> None:
         mark_shared(peripherals, lambda c: c["id"])
         for p in peripherals:
             clock = p.get("clock")
-            if clock and clock["root"] == "BUSAON":
+            if clock and clock["root"] in SCMI_BUS_ROOTS:
                 clock["shared"] = True
 
 

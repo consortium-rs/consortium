@@ -20,15 +20,12 @@ use core::cell::UnsafeCell;
 use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 
-use consortium_core::codec::CodecFor;
-use consortium_core::ipc::{
-    Channel, Connect, Doorbell, Rx, Side, Transceiver as CoreTransceiver, Tx,
-};
+use consortium_core::ipc::{Connect, Doorbell, Protocol, Side, Transceiver as CoreTransceiver};
 use embassy_hal_internal::{Peri, PeripheralType};
 
 use crate::{
     DescriptorError, DescriptorLayout, Error, RegionSharedMemoryTransportable,
-    SharedMemoryTransport, SharedMemoryTransportRx, SharedMemoryTransportTx,
+    SharedMemoryTransport,
 };
 
 /// Descriptor-handshake failure with the doorbell-specific payload erased.
@@ -260,21 +257,17 @@ pub trait SealedInstance: PeripheralType + Sized + 'static {
 }
 
 /// A generated shared-memory channel instance.
+///
+/// Its [`Protocol`] supertrait names the messages it sends and receives and their codec,
+/// so the marker is itself the `P` of its [`Connected`] transceiver.
 #[allow(private_bounds)]
-pub trait Instance: SealedInstance + PeripheralType + 'static {
+pub trait Instance: Protocol + SealedInstance + PeripheralType + 'static {
     /// Which descriptor side this endpoint runs on.
     type Side: Side;
     /// Hardware or software notification mechanism.
     type Doorbell: Doorbell;
     /// Shared-memory mapping and cache semantics.
     type Region: RegionSharedMemoryTransportable;
-    /// Message sent by this endpoint.
-    type TxMsg;
-    /// Message received by this endpoint.
-    type RxMsg;
-    /// Serialization family for both directions.
-    type Codec: CodecFor<Self::TxMsg> + CodecFor<Self::RxMsg>;
-
     /// Negotiated payload size and scratch-buffer length.
     const MTU: usize;
 
@@ -294,21 +287,7 @@ pub type InstanceTransport<T> = SharedMemoryTransport<
 >;
 
 /// The connected typed transceiver produced for instance `T`.
-pub type Connected<T> = CoreTransceiver<
-    <T as Instance>::TxMsg,
-    <T as Instance>::RxMsg,
-    SharedMemoryTransportTx<
-        <T as Instance>::Side,
-        <T as Instance>::Doorbell,
-        <T as Instance>::Region,
-    >,
-    SharedMemoryTransportRx<
-        <T as Instance>::Side,
-        <T as Instance>::Doorbell,
-        <T as Instance>::Region,
-    >,
-    <T as Instance>::Codec,
->;
+pub type Connected<T> = CoreTransceiver<T, InstanceTransport<T>>;
 
 /// Install one transport into its generated endpoint slot.
 ///
@@ -335,7 +314,7 @@ impl<T: Instance> Endpoint<T> {
         }
     }
 
-    /// Handshake, then split, then construct the two typed channels.
+    /// Handshake, then split, then construct the typed sender and receiver.
     pub async fn connect(mut self) -> Result<Connected<T>, ConnectError>
     where
         T::Doorbell: Clone + Send + 'static,
@@ -348,20 +327,20 @@ impl<T: Instance> Endpoint<T> {
             .connect(DescriptorLayout::new(2, T::MTU).with_ack(T::ACK))
             .await
             .map_err(ConnectError::from)?;
-        let (transport_tx, transport_rx) = self.resources.transport.split();
-        let channel_tx =
-            Channel::<Tx, T::TxMsg, _, T::Codec>::new(chan_tx, transport_tx, self.resources.tx_buf);
-        let channel_rx =
-            Channel::<Rx, T::RxMsg, _, T::Codec>::new(chan_rx, transport_rx, self.resources.rx_buf);
-        Ok(CoreTransceiver::new(channel_tx, channel_rx))
+        Ok(CoreTransceiver::split_from(
+            self.resources.transport,
+            chan_tx,
+            chan_rx,
+            self.resources.tx_buf,
+            self.resources.rx_buf,
+        ))
     }
 }
 
 /// Constructors for typed shared-memory transceivers.
 ///
-/// [`connect`](Self::connect) is the Embassy-shaped one-line bring-up path. The
-/// existing [`new`](Self::new) spelling retains its meaning: pair two already
-/// constructed typed channels without doing any transport bring-up.
+/// [`connect`](Self::connect) is the Embassy-shaped one-line bring-up path. To pair an
+/// already-built sender and receiver, use `consortium_core::ipc::Transceiver::new`.
 pub struct Transceiver;
 
 impl Transceiver {
@@ -373,18 +352,6 @@ impl Transceiver {
         InstanceTransport<T>: Connect<Params = DescriptorLayout, Error = Error<T::Doorbell>>,
     {
         Endpoint::new(peri).connect().await
-    }
-
-    /// Pair an existing typed send channel and receive channel.
-    #[allow(clippy::new_ret_no_self)]
-    pub fn new<TyTx, TyRx, TrTx, TrRx, C>(
-        tx: Channel<Tx, TyTx, TrTx, C>,
-        rx: Channel<Rx, TyRx, TrRx, C>,
-    ) -> CoreTransceiver<TyTx, TyRx, TrTx, TrRx, C>
-    where
-        C: CodecFor<TyTx> + CodecFor<TyRx>,
-    {
-        CoreTransceiver::new(tx, rx)
     }
 }
 
@@ -494,14 +461,16 @@ macro_rules! impl_channel {
             }
         }
 
+        impl $crate::Protocol for channels::$name {
+            type Tx = $tx;
+            type Rx = $rx;
+            type Codec = $codec;
+        }
+
         impl $crate::Instance for channels::$name {
             type Side = $side;
             type Doorbell = $doorbell;
             type Region = $region;
-            type TxMsg = $tx;
-            type RxMsg = $rx;
-            type Codec = $codec;
-
             const MTU: usize = $mtu;
             const ACK: bool = $ack;
         }

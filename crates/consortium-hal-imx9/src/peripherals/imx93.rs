@@ -1602,7 +1602,6 @@ mod timer_bindings {
     crate::timer::impl_tpm!(TPM6, 0x4251_0000, { irq: Line::Nvic(78) => TPM6 });
 }
 
-#[cfg(feature = "time-driver-lpit")]
 mod timer_driver_bindings {
     use ::consortium_hal::line::Line;
 

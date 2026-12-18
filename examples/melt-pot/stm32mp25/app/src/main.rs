@@ -77,8 +77,7 @@ async fn main() -> Result<(), ConsortiumError> {
     loop {
         consortium_runtime_app::log::trace!("melt-pot: waiting for IPC message");
         match sensor.recv().await {
-            Ok(msg) => {
-                let reading: SensorReading = msg.into_inner();
+            Ok(reading) => {
                 hil::received(reading.seq, reading.temperature_mdc);
                 let within_limits = tee_check(reading.temperature_mdc);
                 *state.lock().unwrap() = Some(Status {

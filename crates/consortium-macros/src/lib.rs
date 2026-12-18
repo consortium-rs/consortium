@@ -21,7 +21,6 @@
 //!
 //! | Feature   | Macros                                          | Re-exported by            |
 //! | --------- | ----------------------------------------------- | ------------------------- |
-//! | `codec`   | `#[derive(TrustedArchive)]`                     | `consortium-core` (`rkyv`) |
 //! | `ipc`     | `#[derive(IpcSafe)]`                            | `consortium-core`         |
 //! | `log`     | `expand_captures!` (internal)                   | `consortium-core`         |
 //! | `runtime` | `#[mcu_main]`, `#[app_main]`                    | the runtime crates        |
@@ -30,24 +29,11 @@
 //! The expansions live in `consortium-macros-impl`, where they are snapshot-tested.
 
 #![cfg_attr(
-    not(any(
-        feature = "codec",
-        feature = "ipc",
-        feature = "log",
-        feature = "runtime",
-        feature = "tee"
-    )),
+    not(any(feature = "ipc", feature = "log", feature = "runtime", feature = "tee")),
     allow(unused_imports)
 )]
 
 use proc_macro::TokenStream;
-
-/// Derives `TrustedArchive` for an `rkyv` archive with a fixed `repr`.
-#[cfg(feature = "codec")]
-#[proc_macro_derive(TrustedArchive)]
-pub fn derive_trusted_archive(input: TokenStream) -> TokenStream {
-    consortium_macros_impl::derive_trusted_archive(input.into()).into()
-}
 
 /// Derives `IpcSafe`, rejecting address-space-local field types.
 #[cfg(feature = "ipc")]

@@ -27,16 +27,19 @@
 //!
 //! # Architecture
 //!
-//! Five traits (the first three defined at the crate root and re-exported here)
-//! compose into two user-facing types:
+//! Seven traits (the first four defined at the crate root and re-exported here)
+//! compose into three user-facing types:
 //!
 //! ```text
 //!   Doorbell                       wake the remote processor (no data)
 //!   SendTransport / RecvTransport  byte halves; ring or await the doorbell
 //!   Connect                        one-shot readiness rendezvous with the peer
+//!   Split                          full-duplex transport -> owned send/receive halves
 //!   CodecFor<T>                    serialization family for a message type
-//!   Channel<D, T, Tr, C>           typed endpoint over one transport half
-//!   Transceiver<..>                typed endpoint pairing a Tx and an Rx channel
+//!   Protocol                       an endpoint's Tx and Rx message types and codec
+//!   Sender<T, Tr, C>               typed endpoint over one send half
+//!   Receiver<T, Tr, C>             typed endpoint over one receive half
+//!   Transceiver<P, Tr>             typed endpoint pairing a Sender and a Receiver
 //! ```
 //!
 //! - [`Doorbell`] is pure signaling. Its ordering contract — writes before `ring`
@@ -45,12 +48,12 @@
 //! - [`SendTransport`] and [`RecvTransport`] move bytes and report their MTU. Both
 //!   return `impl Future<..> + MaybeSend`, so implementations may be plain
 //!   `async fn`s awaiting unnameable futures.
-//! - [`Channel`] adds a message type and a [`crate::codec::CodecFor`] to one
-//!   transport half.
-//!   It never allocates: the caller supplies a `&'static mut [u8]` scratch buffer
+//! - [`Sender`] and [`Receiver`] add a message type and a
+//!   [`crate::codec::CodecFor`] to one transport half.
+//!   Neither allocates: the caller supplies a `&'static mut [u8]` scratch buffer
 //!   sized for the transport MTU.
-//! - [`Transceiver`] pairs a [`Tx`] and an [`Rx`] channel, each over its own
-//!   transport half, into one bidirectional endpoint.
+//! - [`Transceiver`] pairs a [`Sender`] and a [`Receiver`] over the two halves of a
+//!   [`Split`] transport, with message types and codec named once by a [`Protocol`].
 //!
 //! Supporting types: [`Chan`] (validated channel id, with per-platform
 //! [`ChanValidate`]), [`Side`] ([`Primary`] / [`Secondary`] / [`Tertiary`], the
@@ -61,23 +64,27 @@
 //!
 //! ```rust,ignore
 //! use consortium_core::codec::PostcardCodec;
-//! use consortium_core::ipc::{Chan, Channel, Connect, Rx, Transceiver, Tx};
+//! use consortium_core::ipc::{Connect, Protocol, Transceiver};
+//!
+//! struct Controller;
+//! impl Protocol for Controller {
+//!     type Tx = Command;
+//!     type Rx = Telemetry;
+//!     type Codec = PostcardCodec;
+//! }
 //!
 //! // Rendezvous once, before any traffic and before splitting.
 //! transport.connect(params).await?;
 //!
-//! let (tx_half, rx_half) = transport.split();
-//! let tx = Channel::<Tx, Command, _, PostcardCodec>::new(chan, tx_half, tx_buf);
-//! let rx = Channel::<Rx, Telemetry, _, PostcardCodec>::new(chan, rx_half, rx_buf);
-//!
-//! let mut link = Transceiver::new(tx, rx);
+//! let mut link = Transceiver::<Controller, _>::split_from(transport, chan, chan, tx_buf, rx_buf);
 //! link.send(&Command::Start).await?;
 //! let reply = link.recv().await?;
 //! ```
 //!
-//! [`recv`](Channel::recv) yields a [`ReceivedMessage`] rather than a bare `T`, so
-//! owned codecs (`Decoded<'buf> = T`) and future zero-copy codecs
-//! (`Decoded<'buf> = &'buf T::Archived`) share one call-site shape.
+//! [`recv`](Receiver::recv) returns the codec's `Decoded<'_>` directly: an owned `T`
+//! for `PostcardCodec` and `ProstCodec`, a `&T::Archived` for `RkyvCodec`. A zero-copy
+//! value borrows the receiver's scratch buffer through the `&mut self` of `recv`, so
+//! the next `recv` cannot overwrite it while it is held.
 //!
 //! # Implementing a transport
 //!
@@ -86,6 +93,7 @@
 //! non-waiting step (a shared-memory slot) should also implement
 //! [`TrySendTransport`] / [`TryRecvTransport`], and can then build its async
 //! halves on [`crate::wait::park_until`].
+//! Implement [`Split`] for a full-duplex transport so a [`Transceiver`] can take it.
 //! Implement [`Connect`] when a peer must agree before traffic flows, using
 //! `Params = ()` if nothing is negotiated. Report honest `max_send_size` /
 //! `max_recv_size`: callers size their scratch buffers from them. If the link owns
@@ -100,7 +108,7 @@
 //! internal logging goes.
 
 pub(crate) mod channel;
-pub(crate) mod sealed;
+pub(crate) mod protocol;
 pub(crate) mod transceiver;
 pub(crate) mod wire;
 
@@ -109,13 +117,14 @@ pub(crate) mod wire;
 // so its trait stack reads as one API.
 pub use crate::{
     AckSendTransport, Chan, ChanValidate, Connect, Doorbell, MaybeSend, Primary, RecvTransport,
-    Secondary, SendTransport, Side, Tertiary, TransportError, TryError, TryRecvTransport,
+    Secondary, SendTransport, Side, Split, Tertiary, TransportError, TryError, TryRecvTransport,
     TrySendTransport,
 };
 
 pub use {
-    channel::{Channel, ChannelError, Direction, ReceivedMessage, Rx, Tx},
-    transceiver::Transceiver,
+    channel::{ChannelError, Receiver, Sender},
+    protocol::Protocol,
+    transceiver::{RxOf, Transceiver, TxOf},
     wire::IpcSafe,
 };
 

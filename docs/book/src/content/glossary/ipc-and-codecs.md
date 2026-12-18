@@ -1,8 +1,8 @@
 # IPC and Codecs
 
-**Channel**  
-A typed, directed endpoint. `Channel<Tx, ...>` sends one message type;
-`Channel<Rx, ...>` receives one message type.
+**Sender / Receiver**  
+Typed, directed endpoints. `Sender<T, ...>` sends one message type;
+`Receiver<T, ...>` receives one message type.
 
 **`Chan`**  
 A validated identifier in the signaling or framing namespace, such as an MU line, IPCC
@@ -42,9 +42,14 @@ Compile-time side markers used by shared-memory IPC. The primary publishes the
 descriptor; the secondary validates and acknowledges it. They are protocol roles, not
 processor priorities.
 
-**`ReceivedMessage`**  
-The value returned by `recv()`. It wraps a codec's decoded representation so the same
-API supports owned and zero-copy codecs.
+**`Protocol`**  
+A trait naming one endpoint's sent message type (`Tx`), received message type (`Rx`),
+and the codec for both. A generated channel marker implements it.
+
+**`Decoded<'_>`**  
+The value returned by `recv()`: the codec's decoded representation, an owned `T` for
+postcard and prost or a borrowed archive for rkyv, which holds the receiver's buffer
+until it is dropped.
 
 **Region**  
 A shared-memory abstraction with an address, length, and explicit cache-maintenance
@@ -53,8 +58,13 @@ semantics. Current region types include SRAM, DDR, and a virtual serial region.
 **Slot**  
 A shared-memory area holding one directional message and its protocol metadata.
 
+**`Split`**  
+A trait for a full-duplex transport that separates into an owned send half and an owned
+receive half, so a `Sender` and a `Receiver` can each hold one.
+
 **Transceiver**  
-A bidirectional typed endpoint formed by pairing one Tx channel with one Rx channel.
+A bidirectional typed endpoint, `Transceiver<P, Tr>`: a `Sender` and a `Receiver` over
+the halves of a `Split` transport `Tr`, typed by a `Protocol` `P`.
 
 **Transport**  
 The byte-moving layer beneath a channel. `SendTransport` and `RecvTransport` model its

@@ -14,90 +14,136 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Typed, multidirectional transceiver built on top of two [`Channel`]s.
+//! Typed, multidirectional transceiver built from a [`Sender`] and a [`Receiver`].
 
 use crate::codec::CodecFor;
 
-use crate::AckSendTransport;
-use crate::ipc::{Channel, ChannelError, ReceivedMessage, Rx, Tx};
-use crate::{RecvTransport, SendTransport};
+use crate::ipc::{ChannelError, Protocol, Receiver, Sender};
+use crate::{AckSendTransport, Chan, RecvTransport, SendTransport, Split};
+
+/// The [`Sender`] half of a `Transceiver<P, Tr>`.
+pub type TxOf<P, Tr> = Sender<<P as Protocol>::Tx, <Tr as Split>::Tx, <P as Protocol>::Codec>;
+
+/// The [`Receiver`] half of a `Transceiver<P, Tr>`.
+pub type RxOf<P, Tr> = Receiver<<P as Protocol>::Rx, <Tr as Split>::Rx, <P as Protocol>::Codec>;
 
 /// A typed, multidirectional endpoint pairing a send half and a receive half.
 ///
-/// The two halves carry independent transport types: the full-duplex
-/// `consortium_ipc_transport_memory::SharedMemoryTransport`
-/// is `split` into a `…Tx` send half and a `…Rx` receive half, and each is the
-/// transport of its respective [`Channel`].
+/// `P` names the messages and codec ([`Protocol`]); `Tr` is the full-duplex transport
+/// ([`Split`]) whose halves carry them: the [`Sender`] runs over `Tr::Tx` and the
+/// [`Receiver`] over `Tr::Rx`.
 ///
 /// # Type parameters
 ///
-/// - `TyTx` / `TyRx` - the sent and received message types
-/// - `TrTx` - send-half transport ([`SendTransport`])
-/// - `TrRx` - receive-half transport ([`RecvTransport`])
-/// - `C`  - codec
-pub struct Transceiver<TyTx, TyRx, TrTx, TrRx, C: CodecFor<TyTx> + CodecFor<TyRx>> {
-    tx: Channel<Tx, TyTx, TrTx, C>,
-    rx: Channel<Rx, TyRx, TrRx, C>,
+/// - `P`  - the endpoint's [`Protocol`]: sent and received message types and codec
+/// - `Tr` - the unsplit transport; its halves must implement [`SendTransport`] and
+///   [`RecvTransport`] for `send` and `recv` to exist
+pub struct Transceiver<P: Protocol, Tr: Split> {
+    tx: TxOf<P, Tr>,
+    rx: RxOf<P, Tr>,
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C: CodecFor<TyTx> + CodecFor<TyRx>>
-    Transceiver<TyTx, TyRx, TrTx, TrRx, C>
-{
-    /// Create a new [`Transceiver`] from a send half and a receive half.
-    pub fn new(tx: Channel<Tx, TyTx, TrTx, C>, rx: Channel<Rx, TyRx, TrRx, C>) -> Self {
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr> {
+    /// Split `transport` and build both typed halves over it.
+    ///
+    /// Run [`Connect`](crate::Connect) on `transport` first if it has a rendezvous.
+    /// `chan_tx` / `chan_rx` are the halves' channel ids (equal on links with one
+    /// logical channel); each buffer is sized for its half's MTU.
+    pub fn split_from(
+        transport: Tr,
+        chan_tx: Chan,
+        chan_rx: Chan,
+        tx_buf: &'static mut [u8],
+        rx_buf: &'static mut [u8],
+    ) -> Self {
+        let (tx, rx) = transport.split();
+        Self::new(
+            Sender::new(chan_tx, tx, tx_buf),
+            Receiver::new(chan_rx, rx, rx_buf),
+        )
+    }
+
+    /// Pair an already-built send half and receive half.
+    pub fn new(tx: TxOf<P, Tr>, rx: RxOf<P, Tr>) -> Self {
         Self { tx, rx }
     }
 
     /// Get the send half of the transceiver.
-    pub fn tx(&self) -> &Channel<Tx, TyTx, TrTx, C> {
+    pub fn tx(&self) -> &TxOf<P, Tr> {
         &self.tx
     }
 
     /// Get the receive half of the transceiver.
-    pub fn rx(&self) -> &Channel<Rx, TyRx, TrRx, C> {
+    pub fn rx(&self) -> &RxOf<P, Tr> {
         &self.rx
     }
 
-    /// split into two channels
-    #[allow(clippy::type_complexity)]
-    pub fn split(self) -> (Channel<Tx, TyTx, TrTx, C>, Channel<Rx, TyRx, TrRx, C>) {
+    /// Split into the sender and the receiver.
+    pub fn split(self) -> (TxOf<P, Tr>, RxOf<P, Tr>) {
         (self.tx, self.rx)
     }
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrTx: SendTransport,
-    C: CodecFor<TyTx> + CodecFor<TyRx>,
+    Tr::Tx: SendTransport,
 {
-    /// send message
-    pub async fn send(&mut self, msg: &TyTx) -> Result<(), ChannelError<C, TrTx>> {
+    /// Send `msg`; see [`Sender::send`].
+    pub async fn send(
+        &mut self,
+        msg: &P::Tx,
+    ) -> Result<
+        (),
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Tx as crate::TransportError>::Error,
+        >,
+    > {
         self.tx.send(msg).await
     }
 }
 
-/// Acknowledged sending, mirroring [`Channel::send_acked`].
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+/// Acknowledged sending, mirroring [`Sender::send_acked`].
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrTx: AckSendTransport,
-    C: CodecFor<TyTx> + CodecFor<TyRx>,
+    Tr::Tx: AckSendTransport,
 {
     /// Send `msg`, resolving only once the peer has taken it.
     ///
     /// See [`AckSendTransport`] for the contract, including the deadlock this can produce
     /// when both peers await an acknowledgement with neither draining the other direction.
-    pub async fn send_acked(&mut self, msg: &TyTx) -> Result<(), ChannelError<C, TrTx>> {
+    pub async fn send_acked(
+        &mut self,
+        msg: &P::Tx,
+    ) -> Result<
+        (),
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Tx as crate::TransportError>::Error,
+        >,
+    > {
         self.tx.send_acked(msg).await
     }
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrRx: RecvTransport,
-    C: CodecFor<TyTx> + CodecFor<TyRx>,
+    Tr::Rx: RecvTransport,
 {
-    /// receive message
-    pub async fn recv(&mut self) -> Result<ReceivedMessage<'_, TyRx, C>, ChannelError<C, TrRx>> {
+    /// Receive the next message; see [`Receiver::recv`].
+    #[allow(clippy::type_complexity)]
+    pub async fn recv<'a>(
+        &'a mut self,
+    ) -> Result<
+        <P::Codec as CodecFor<P::Rx>>::Decoded<'a>,
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Rx as crate::TransportError>::Error,
+        >,
+    >
+    where
+        P::Rx: 'a,
+    {
         self.rx.recv().await
     }
 }

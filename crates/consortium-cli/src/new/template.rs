@@ -114,7 +114,7 @@ impl Chip {
                 ipc_base: 0x0048_0000,
                 dbg_base: 0x0048_4000,
                 hal_crate: "consortium-hal-imx9",
-                hal_features: &["defmt", "mimx93", "rt", "time-driver-lpit"],
+                hal_features: &["defmt", "mimx93", "rt"],
                 tick_hz: "tick-hz-24_000_000",
                 tcm: Some("The CM33 runs from 128 KiB of TCM"),
                 remoteproc: None,
@@ -139,7 +139,7 @@ impl Chip {
                 ipc_base: 0x8830_0000,
                 dbg_base: 0x8830_4000,
                 hal_crate: "consortium-hal-imx9",
-                hal_features: &["defmt", "mimx95", "rt", "time-driver-lpit"],
+                hal_features: &["defmt", "mimx95", "rt"],
                 tick_hz: "tick-hz-24_000_000",
                 tcm: Some("The CM7 runs from 256 KiB of TCM"),
                 remoteproc: Some(IMX95_FRDM_REMOTEPROC),
@@ -796,8 +796,7 @@ async fn main() -> Result<(), ConsortiumError> {
 
     loop {
         match link.recv().await {
-            Ok(msg) => {
-                let telemetry: Telemetry = msg.into_inner();
+            Ok(telemetry) => {
                 tracing::info!(
                     \"telemetry #{}: firmware up {} ms\",
                     telemetry.seq,
@@ -836,8 +835,7 @@ async fn main() -> Result<(), ConsortiumError> {
     tokio::spawn(async move {
         loop {
             match link.recv().await {
-                Ok(msg) => {
-                    let telemetry: Telemetry = msg.into_inner();
+                Ok(telemetry) => {
                     *writer.lock().unwrap() = Some(telemetry);
                 }
                 Err(e) => {
@@ -937,8 +935,7 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
     defmt::info!(\"link up\");
 
     let period_ms = match link.recv().await {
-        Ok(msg) => {
-            let command: Command = msg.into_inner();
+        Ok(command) => {
             command.period_ms.max(10)
         }
         Err(_) => {

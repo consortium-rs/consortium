@@ -25,7 +25,8 @@
 //! | [`TrySendTransport`] / [`TryRecvTransport`] | never                    | frame-atomic memory windows  |
 //! | [`AckSendTransport`]                      | async, until the peer took it | shared memory with ack lines |
 //!
-//! plus [`Connect`], the one-shot readiness rendezvous run before any traffic.
+//! plus [`Connect`], the one-shot readiness rendezvous run before any traffic, and
+//! [`Split`], which separates a full-duplex transport into owned halves.
 //!
 //! # Why a non-blocking pair
 //!
@@ -50,8 +51,9 @@
 
 mod ack;
 mod connect;
+mod split;
 
-pub use {ack::AckSendTransport, connect::Connect};
+pub use {ack::AckSendTransport, connect::Connect, split::Split};
 
 use crate::MaybeSend;
 

@@ -5,7 +5,7 @@ use crate::common::doorbell::HostDoorbell;
 use consortium_core::UncachedRegion;
 use consortium_core::codec::CodecFor;
 use consortium_core::descriptor::DescriptorHeader;
-use consortium_core::ipc::{Chan, Channel, Rx, Tx};
+use consortium_core::ipc::{Chan, Receiver, Sender, Split};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, DescState, MAGIC, Primary, RX_UPDATED_ID_OFFSET, Secondary,
     SharedMemoryTransport, VERSION, channel_table_entry_offset, slot, slot_offset, slot_stride,
@@ -130,8 +130,8 @@ where
                     SharedMemoryTransport::<Primary, _, _>::new(ch_tx, ch_rx, a_doorbell, region)
                 };
                 let (tx_half, rx_half) = transport.split();
-                let mut tx = Channel::<Tx, Message, _, C>::new(ch_tx, tx_half, scratch::<MTU>());
-                let mut rx = Channel::<Rx, Message, _, C>::new(ch_rx, rx_half, scratch::<MTU>());
+                let mut tx = Sender::<Message, _, C>::new(ch_tx, tx_half, scratch::<MTU>());
+                let mut rx = Receiver::<Message, _, C>::new(ch_rx, rx_half, scratch::<MTU>());
 
                 tx.send(&a_to_m)
                     .await
@@ -140,11 +140,7 @@ where
                 a_sent_for_a.wait();
                 m_sent_for_a.wait();
 
-                let decoded = rx
-                    .recv()
-                    .await
-                    .expect("A-side channel recv should succeed")
-                    .into_inner();
+                let decoded = rx.recv().await.expect("A-side channel recv should succeed");
 
                 assert_message_eq(&decoded, &m_expected);
             });
@@ -162,16 +158,12 @@ where
                     SharedMemoryTransport::<Secondary, _, _>::new(ch_tx, ch_rx, m_doorbell, region)
                 };
                 let (tx_half, rx_half) = transport.split();
-                let mut tx = Channel::<Tx, Message, _, C>::new(ch_tx, tx_half, scratch::<MTU>());
-                let mut rx = Channel::<Rx, Message, _, C>::new(ch_rx, rx_half, scratch::<MTU>());
+                let mut tx = Sender::<Message, _, C>::new(ch_tx, tx_half, scratch::<MTU>());
+                let mut rx = Receiver::<Message, _, C>::new(ch_rx, rx_half, scratch::<MTU>());
 
                 a_sent_for_m.wait();
 
-                let decoded = rx
-                    .recv()
-                    .await
-                    .expect("M-side channel recv should succeed")
-                    .into_inner();
+                let decoded = rx.recv().await.expect("M-side channel recv should succeed");
 
                 assert_message_eq(&decoded, &a_expected);
 

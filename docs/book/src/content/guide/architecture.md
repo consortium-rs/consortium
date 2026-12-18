@@ -51,9 +51,11 @@ Typed IPC is built from small independent pieces:
 Doorbell                      signal the peer; carries no payload
 SendTransport / RecvTransport move bytes in one direction
 Connect                       one-time peer readiness rendezvous
+Split                         separate a full-duplex transport into its two halves
 CodecFor<T>                   convert one message type to and from bytes
-Channel<Tx/Rx, ...>           typed, directed endpoint
-Transceiver                   paired send and receive channels
+Protocol                      an endpoint's sent and received types and their codec
+Sender / Receiver             typed, directed endpoints
+Transceiver<P, Tr>            a Sender and a Receiver over a Protocol and a Split transport
 ```
 
 For shared memory, the transport owns a `CIPC` descriptor and one slot per direction.
@@ -73,7 +75,8 @@ messages into CAN frames and reassembles them, filtering each direction by CAN i
 `#[derive(IpcSafe)]` rejects address-space-local values such as pointers, references,
 function pointers, `usize`, and `isize`. Serialization requirements remain codec
 specific: postcard messages derive serde traits, prost messages implement `Message`,
-and rkyv messages use the archive traits generated for that family.
+and rkyv messages use the archive traits generated for that family; rkyv archives are
+validated on every decode, with or without `alloc`.
 
 This check is structural, not a replacement for protocol design. Stable integer widths,
 explicit units, bounded payloads, and versioning still belong in the shared message

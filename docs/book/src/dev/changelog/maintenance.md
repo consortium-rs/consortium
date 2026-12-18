@@ -3,6 +3,42 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## Dec 18, 2026
+
+- **CLN-C.** _Done._ Fewer type parameters on the typed IPC layer, and the features
+  nothing uses removed.
+
+  | Before                                              | After                                                                       |
+  | --------------------------------------------------- | --------------------------------------------------------------------------- |
+  | `Channel<D, T, Tr, C>` with `Direction`, `Tx`, `Rx` | `Sender<T, Tr, C>`, `Receiver<T, Tr, C>`                                    |
+  | `Transceiver<TyTx, TyRx, TrTx, TrRx, C>`            | `Transceiver<P: Protocol, Tr: Split>`                                       |
+  | `ChannelError<C: Codec, Tr: TransportError>`        | `ChannelError<CE, TE>`, `core::error::Error` when both are                  |
+  | `recv() -> ReceivedMessage<'_, T, C>`               | `recv() -> C::Decoded<'_>`                                                  |
+  | inherent `split()` on each transport                | `consortium_core::Split`, implemented by memory, UART and FDCAN             |
+  | memory `Instance::{TxMsg, RxMsg, Codec}`            | `Instance: Protocol`; `Connected<T> = Transceiver<T, InstanceTransport<T>>` |
+
+  `Sender` and `Receiver` carry no bounds and a `PhantomData<fn(&T) -> C>` marker, so
+  `Send`/`Sync` no longer depend on the message type; `ipc::sealed` went with
+  `Direction`. `Protocol` names `Tx`, `Rx` and `Codec` once per endpoint; `Split`
+  leaves its halves unbounded, because a half implements its transport trait only under
+  conditions of its own (a `Send` doorbell, matching IO errors). `Transceiver::split_from`
+  splits and builds both halves; the memory crate's `Transceiver::new` wrapper is gone,
+  since `Protocol` cannot be inferred from the halves. A zero-copy `Decoded<'_>` still
+  pins the scratch buffer through `recv`'s `&mut self`.
+
+  Features removed: `time-driver-lpit` on `consortium-hal-imx9` (generated `init()`
+  installs the driver, as STM32MP2 already did) and with it the generated i.MX
+  `Config::time_driver` knob; the `stm32mp2xx` aliases on both runtimes;
+  `consortium-runtime-mcu`'s `ipc` alias for `ipc-shm`; `consortium-runtime-app`'s
+  `hmi`, which enabled `consortium-hmi` but re-exported nothing; and
+  `consortium-macros`' `codec`, whose only macro was `TrustedArchive` (`COM-A1`).
+
+  Generated code changes only on i.MX controller cores, where the time-driver bring-up
+  is no longer behind `config.time_driver`; `impl_channel!` keeps its arguments.
+  Checked in the full container: `cargo test` for `consortium-core`, the three
+  transports (each feature set), `consortium-cfg` (UI crates included), `csti` and
+  `consortium-macros-impl`; `just cargo-lint`.
+
 ## Dec 16, 2026
 
 - **CLN-B.** _Done._ The workspace goes from 45 crates to 26. Nothing was added; every

@@ -419,7 +419,7 @@ check-ipc-m7:
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-shm,mimx952
     cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features --features mimx952
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx952
-    cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt,time-driver-lpit
+    cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt
 
 build-ipc-m7:
     cargo build -p consortium-core --release --target {{ m7_target }}
@@ -472,8 +472,8 @@ test-dbg-host:
 # Run host-side codec tests across all families, plus the derive-macro
 # snapshot/trybuild coverage.
 test-codec-host:
-    cargo test -p consortium-core --features postcard,prost,rkyv,alloc --test codec_public_api --test trusted_archive_trybuild
-    cargo test -p consortium-macros-impl --test codec
+    cargo test -p consortium-core --features postcard,prost,rkyv,alloc --test codec_public_api
+    cargo test -p consortium-core --features rkyv --lib --test codec_public_api
 
 # Run each HAL's host tests and trybuild suites with one chip selected at a time.
 test-hal-host:

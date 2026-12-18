@@ -53,8 +53,8 @@
 //! - [`log`] — `trace!` … `error!`, forwarding to `defmt`, `tracing`, both or neither.
 //!
 //! On top of the transport traits and codecs, [`ipc`] adds the typed layer every
-//! link exposes to application and firmware code: `Channel`, `Transceiver` and
-//! `IpcSafe`.
+//! link exposes to application and firmware code: `Sender`, `Receiver`,
+//! `Transceiver`, `Protocol` and `IpcSafe`.
 //!
 //! # Regions and coherency
 //!
@@ -171,7 +171,7 @@ pub use {
     regions::{CachedRegion, UncachedRegion},
     side::{Primary, Secondary, Side, Tertiary},
     transport::{
-        AckSendTransport, Connect, RecvTransport, SendTransport, TransportError, TryError,
+        AckSendTransport, Connect, RecvTransport, SendTransport, Split, TransportError, TryError,
         TryRecvTransport, TrySendTransport,
     },
 };

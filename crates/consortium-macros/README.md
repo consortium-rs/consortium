@@ -8,7 +8,6 @@ needs and re-exports the macros next to the traits they implement
 
 | Feature   | Macros                                                  |
 | --------- | ------------------------------------------------------- |
-| `codec`   | `#[derive(TrustedArchive)]`                             |
 | `ipc`     | `#[derive(IpcSafe)]`                                    |
 | `log`     | `expand_captures!` (internal to the logging facade)     |
 | `runtime` | `#[mcu_main]`, `#[app_main]`                            |

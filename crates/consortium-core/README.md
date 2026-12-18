@@ -27,14 +27,14 @@ owns `CDBG` and its log rings (region only).
 Three modules sit beside those, because every layer above needs them and none may
 depend on anything above core:
 
-| Module  | Contents                                                                                      |
-| ------- | --------------------------------------------------------------------------------------------- |
-| `codec` | `Codec`/`CodecFor<T>` and the feature-gated `PostcardCodec`, `ProstCodec`, `RkyvCodec`        |
-| `log`   | `trace!` … `error!`, forwarding to `defmt`, `tracing`, both, or neither                       |
-| `ipc`   | `Channel`, `Transceiver`, `IpcSafe`, and a re-export of the doorbell and transport vocabulary |
+| Module  | Contents                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------- |
+| `codec` | `Codec`/`CodecFor<T>` and the feature-gated `PostcardCodec`, `ProstCodec`, `RkyvCodec`    |
+| `log`   | `trace!` … `error!`, forwarding to `defmt`, `tracing`, both, or neither                   |
+| `ipc`   | `Sender`, `Receiver`, `Transceiver`, `IpcSafe`, and the doorbell and transport vocabulary |
 
 `CodecFor<T>::Decoded<'buf>` is a type constructor, not `T`, so a zero-copy codec can
-borrow the receive buffer; `ipc::ReceivedMessage` hides the difference at call sites.
+borrow the receive buffer; `ipc::Receiver::recv` returns `Decoded<'_>` as it is.
 The log macros accept a format string with positional arguments or implicit captures;
 arguments must be side-effect free, because a build with no backend never evaluates
 them. `IpcSafe` rejects pointers, references, function pointers, `usize` and `isize`,

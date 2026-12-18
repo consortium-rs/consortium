@@ -93,8 +93,7 @@ async fn main() -> Result<(), ConsortiumError> {
             .flatten();
         loop {
             match sensor.recv().await {
-                Ok(msg) => {
-                    let reading: SensorReading = msg.into_inner();
+                Ok(reading) => {
                     hil::received(reading.seq, reading.temperature_mdc);
                     #[cfg(tee_client)]
                     let within_limits = match &tee {

@@ -2,7 +2,7 @@
 
 ## COM-A Horizon 1
 
-- **`COM-A1` Validated rkyv decode without `alloc`.** The no-`alloc` path calls
+- **`COM-A1` Validated rkyv decode without `alloc`.** Done (2026-12-18). The no-`alloc` path calls
   `access_unchecked` because `bytecheck` was believed to need `alloc`. The locked rkyv
   0.8.18 has `rkyv::api::low::access` with a validator that has no shared-pointer map, so
   it validates without `alloc`; `IpcSafe` already rules out pointers. `TrustedArchive`
@@ -52,8 +52,8 @@
 ## COM-C Prospective
 
 - **`COM-C1` Zero-copy `-memory`.** A send that loans the slot (write in place, then
-  commit) and a receive that borrows it until the guard drops, which `ReceivedMessage` was
-  shaped for. Depends on `COM-A1`: reading a peer's memory in place is only sound with
+  commit) and a receive that borrows it until the guard drops, as `Receiver::recv`'s
+  `Decoded<'_>` already borrows the scratch buffer. Depends on `COM-A1`: reading a peer's memory in place is only sound with
   validation, and the slot must stay the receiver's for the whole borrow.
 - **`COM-C2` Formal models of the IPC protocols.** TLA+ (or P) for the slot handshake,
   acknowledgement, `park_until`'s lost-wakeup ordering and peer restart, starting with the

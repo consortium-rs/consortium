@@ -3,7 +3,7 @@ use crate::transport_support::{
     HostUncachedTransportRx, HostUncachedTransportTx, MTU, REGION_LEN, init_two_channel_descriptor,
 };
 use consortium_core::UncachedRegion;
-use consortium_core::ipc::{Chan, RecvTransport, SendTransport};
+use consortium_core::ipc::{Chan, RecvTransport, SendTransport, Split};
 use consortium_ipc_transport_memory::{
     ChannelLayout, Primary, RX_UPDATED_ID_OFFSET, Secondary, SharedMemoryTransport,
     channel_table_entry_offset, slot,

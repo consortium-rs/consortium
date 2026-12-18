@@ -81,7 +81,7 @@ fn endpoint_connects_before_split_and_round_trips_typed_messages() {
                     .expect("connect primary endpoint");
                 endpoint.send(&Ping(7)).await.expect("send ping");
                 let pong = endpoint.recv().await.expect("receive pong");
-                assert_eq!(pong.into_inner(), Pong(8));
+                assert_eq!(pong, Pong(8));
             });
         });
 
@@ -95,7 +95,7 @@ fn endpoint_connects_before_split_and_round_trips_typed_messages() {
                     .await
                     .expect("connect secondary endpoint");
                 let ping = endpoint.recv().await.expect("receive ping");
-                assert_eq!(ping.into_inner(), Ping(7));
+                assert_eq!(ping, Ping(7));
                 endpoint.send(&Pong(8)).await.expect("send pong");
             });
         });
