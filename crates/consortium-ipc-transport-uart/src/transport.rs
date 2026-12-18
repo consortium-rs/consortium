@@ -29,11 +29,11 @@
 
 use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
-    TransportError as TransportErrorTrait,
+    TransportError as TransportErrorTrait, hello,
 };
 
 use crate::error::Error;
-use crate::frame::{self, Deframer, Push, RX_CHUNK};
+use crate::frame::{self, Body, Deframer, Push, RX_CHUNK};
 use crate::io::{UartRead, UartWrite};
 
 /// Send half of a UART transport: frames payloads and writes them to the
@@ -69,6 +69,8 @@ pub struct UartTransportRx<R> {
 pub struct UartTransport<R, W> {
     tx: UartTransportTx<W>,
     rx: UartTransportRx<R>,
+    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
+    nonce: u32,
 }
 
 impl<W> UartTransportTx<W> {
@@ -101,7 +103,7 @@ impl<W> UartTransportTx<W> {
     /// Frame `payload` into the staging buffer.
     ///
     /// Returns the `(offset, len)` of the encoded frame within `self.buf`.
-    fn stage<E>(&mut self, payload: &[u8]) -> Result<(usize, usize), Error<E>> {
+    fn stage<E>(&mut self, header: u8, payload: &[u8]) -> Result<(usize, usize), Error<E>> {
         if payload.len() > self.mtu {
             return Err(Error::PayloadTooLarge {
                 payload_len: payload.len(),
@@ -110,7 +112,7 @@ impl<W> UartTransportTx<W> {
         }
         let inner_cap = frame::inner_len(self.mtu);
         let (inner, out) = self.buf.split_at_mut(inner_cap);
-        let encoded = frame::encode_frame(self.chan.into(), payload, inner, out);
+        let encoded = frame::encode_frame(header, payload, inner, out);
         consortium_core::log::trace!(
             "uart send: {} payload bytes framed to {} wire bytes on {:?}",
             payload.len(),
@@ -165,7 +167,7 @@ impl<R> UartTransportRx<R> {
     /// Returns the payload length once a valid frame has been copied into
     /// `out`; `None` means the chunk was exhausted first. Invalid frames are
     /// logged and skipped so a corrupt peer cannot wedge the receiver.
-    fn drain(&mut self, out: &mut [u8]) -> Option<usize> {
+    fn drain(&mut self, out: &mut [u8], control: bool) -> Option<usize> {
         let acc_end = self.acc_end();
         while self.chunk_pos < self.chunk_len {
             let byte = self.buf[self.chunk_pos];
@@ -178,7 +180,17 @@ impl<R> UartTransportRx<R> {
                 }
                 Push::Frame { len } => {
                     match frame::decode_frame(&mut acc[..len], self.chan.into()) {
-                        Ok(n) if n <= out.len() => {
+                        Ok(Body::Data(_)) if control => {
+                            consortium_core::log::debug!(
+                                "uart recv: dropped data frame awaiting hello"
+                            );
+                        }
+                        Ok(Body::Control(_)) if !control => {
+                            // An acknowledgement can still be in flight after both
+                            // ends finished the hello; it is not data.
+                            consortium_core::log::debug!("uart recv: dropped control frame");
+                        }
+                        Ok(Body::Data(n) | Body::Control(n)) if n <= out.len() => {
                             out[..n].copy_from_slice(&acc[1..1 + n]);
                             consortium_core::log::trace!(
                                 "uart recv: {} payload bytes on {:?}",
@@ -187,7 +199,7 @@ impl<R> UartTransportRx<R> {
                             );
                             return Some(n);
                         }
-                        Ok(n) => {
+                        Ok(Body::Data(n) | Body::Control(n)) => {
                             consortium_core::log::warn!(
                                 "uart recv: dropped {}-byte payload exceeding receive buffer",
                                 n
@@ -223,6 +235,7 @@ impl<R, W> UartTransport<R, W> {
         Ok(Self {
             tx: UartTransportTx::new(chan, tx_io, tx_buf, mtu)?,
             rx: UartTransportRx::new(chan, rx_io, rx_buf, mtu)?,
+            nonce: 0,
         })
     }
 
@@ -248,12 +261,7 @@ impl<W: UartWrite> TransportErrorTrait for UartTransportTx<W> {
 
 impl<W: UartWrite> SendTransport for UartTransportTx<W> {
     async fn send(&mut self, data: &[u8]) -> Result<(), Self::Error> {
-        let (start, len) = self.stage(data)?;
-        self.io
-            .write_all(&self.buf[start..start + len])
-            .await
-            .map_err(Error::Io)?;
-        self.io.flush().await.map_err(Error::Io)
+        self.write_frame(self.chan.into(), data).await
     }
 
     fn max_send_size(&self) -> usize {
@@ -261,20 +269,32 @@ impl<W: UartWrite> SendTransport for UartTransportTx<W> {
     }
 }
 
+impl<W: UartWrite> UartTransportTx<W> {
+    /// Frame `data` under `header` (our channel, or its control complement) and write it.
+    async fn write_frame(&mut self, header: u8, data: &[u8]) -> Result<(), Error<W::Error>> {
+        let (start, len) = self.stage(header, data)?;
+        self.io
+            .write_all(&self.buf[start..start + len])
+            .await
+            .map_err(Error::Io)?;
+        self.io.flush().await.map_err(Error::Io)
+    }
+}
+
 impl<R: UartRead> TransportErrorTrait for UartTransportRx<R> {
     type Error = Error<R::Error>;
 }
 
-impl<R: UartRead> RecvTransport for UartTransportRx<R> {
-    async fn recv(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
-        if buf.len() < self.mtu {
-            return Err(Error::BufferTooSmall {
-                needed: self.mtu,
-                got: buf.len(),
-            });
-        }
+impl<R: UartRead> UartTransportRx<R> {
+    /// Read until a frame of the wanted kind arrives (data, or the COM-A2 hello's
+    /// control frames), dropping the other kind.
+    async fn recv_message(
+        &mut self,
+        buf: &mut [u8],
+        control: bool,
+    ) -> Result<usize, Error<R::Error>> {
         loop {
-            if let Some(n) = self.drain(buf) {
+            if let Some(n) = self.drain(buf, control) {
                 return Ok(n);
             }
             let chunk = &mut self.buf[..RX_CHUNK];
@@ -285,6 +305,18 @@ impl<R: UartRead> RecvTransport for UartTransportRx<R> {
             self.chunk_pos = 0;
             self.chunk_len = n;
         }
+    }
+}
+
+impl<R: UartRead> RecvTransport for UartTransportRx<R> {
+    async fn recv(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
+        if buf.len() < self.mtu {
+            return Err(Error::BufferTooSmall {
+                needed: self.mtu,
+                got: buf.len(),
+            });
+        }
+        self.recv_message(buf, false).await
     }
 
     fn max_recv_size(&self) -> usize {
@@ -319,17 +351,55 @@ impl<R: UartRead, W: UartWrite<Error = R::Error>> RecvTransport for UartTranspor
     }
 }
 
-/// UART has nothing to rendezvous over: the link is a pair of wires, byte
-/// arrival is itself the notification, and neither end publishes state the
-/// other must validate. `connect` is therefore an immediate no-op, provided
-/// so bring-up code can drive every transport through the same call.
-///
-/// A future link-level hello (version or MTU negotiation over the wire)
-/// would slot in here without touching callers.
 impl<R: UartRead, W: UartWrite<Error = R::Error>> Connect for UartTransport<R, W> {
-    type Params = ();
+    /// Canonical channel fingerprint from `consortium_core::ipc::fingerprint`.
+    type Params = u64;
 
-    async fn connect(&mut self, _params: ()) -> Result<(), Self::Error> {
+    /// Exchange the COM-A2 hello ([`hello::exchange`]) as control frames.
+    /// Requires an MTU of at least [`hello::LEN`] in both directions.
+    async fn connect(&mut self, fingerprint: u64) -> Result<(), Self::Error> {
+        self.nonce = hello::next_nonce(self.nonce);
+        let nonce = self.nonce;
+        let control = frame::control_chan(self.tx.chan.into());
+        let actual = hello::exchange(
+            &mut ControlHalf(&mut self.tx, control),
+            &mut ControlHalf(&mut self.rx, ()),
+            fingerprint,
+            nonce,
+        )
+        .await?;
+        if actual != fingerprint {
+            return Err(Error::SchemaMismatch {
+                expected: fingerprint,
+                actual,
+            });
+        }
         Ok(())
+    }
+}
+
+/// The halves as the COM-A2 hello sees them: control frames only. The second
+/// field is the transmit side's control header byte.
+struct ControlHalf<'a, H, C>(&'a mut H, C);
+
+impl<W: UartWrite> hello::ControlTx for ControlHalf<'_, UartTransportTx<W>, u8> {
+    type Error = Error<W::Error>;
+
+    fn send_control(
+        &mut self,
+        frame: &[u8; hello::LEN],
+    ) -> impl Future<Output = Result<(), Self::Error>> + MaybeSend {
+        self.0.write_frame(self.1, frame)
+    }
+}
+
+impl<R: UartRead> hello::ControlRx for ControlHalf<'_, UartTransportRx<R>, ()> {
+    type Error = Error<R::Error>;
+
+    fn recv_control(
+        &mut self,
+        buf: &mut [u8; hello::LEN],
+    ) -> impl Future<Output = Result<usize, Self::Error>> + MaybeSend {
+        self.0.recv_message(buf, true)
     }
 }

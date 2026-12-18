@@ -153,11 +153,25 @@ pub(crate) enum FrameError {
     ForeignChan { chan: u8 },
 }
 
+/// The header byte of a control frame (the COM-A2 hello) on `chan`: its
+/// complement, which can never equal `chan`, so the data path tells the two apart.
+pub(crate) const fn control_chan(chan: u8) -> u8 {
+    !chan
+}
+
+/// A frame that decoded cleanly, by the header byte it carried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Body {
+    /// A data frame on our channel, with its payload length.
+    Data(usize),
+    /// A control frame on our channel ([`control_chan`]), with its payload length.
+    Control(usize),
+}
+
 /// Decode a completed frame body in place and validate it for `chan`.
 ///
-/// On success returns the payload length; the payload occupies
-/// `acc[1..1 + len]`.
-pub(crate) fn decode_frame(acc: &mut [u8], chan: u8) -> Result<usize, FrameError> {
+/// On success the payload occupies `acc[1..1 + len]`.
+pub(crate) fn decode_frame(acc: &mut [u8], chan: u8) -> Result<Body, FrameError> {
     let inner = cobs::decode_in_place(acc).map_err(|_| FrameError::Cobs)?;
     if inner < FRAME_OVERHEAD {
         return Err(FrameError::TooShort);
@@ -168,10 +182,13 @@ pub(crate) fn decode_frame(acc: &mut [u8], chan: u8) -> Result<usize, FrameError
     if crc(acc[0], &acc[1..1 + payload_len]) != u32::from_le_bytes(expected) {
         return Err(FrameError::Crc);
     }
-    if acc[0] != chan {
-        return Err(FrameError::ForeignChan { chan: acc[0] });
+    if acc[0] == chan {
+        Ok(Body::Data(payload_len))
+    } else if acc[0] == control_chan(chan) {
+        Ok(Body::Control(payload_len))
+    } else {
+        Err(FrameError::ForeignChan { chan: acc[0] })
     }
-    Ok(payload_len)
 }
 
 #[cfg(test)]
@@ -190,7 +207,7 @@ mod tests {
     fn feed(deframer: &mut Deframer, acc: &mut [u8], wire: &[u8], out: &mut [u8]) -> Option<usize> {
         for &byte in wire {
             if let Push::Frame { len } = deframer.push(acc, byte)
-                && let Ok(n) = decode_frame(&mut acc[..len], CHAN)
+                && let Ok(Body::Data(n)) = decode_frame(&mut acc[..len], CHAN)
             {
                 out[..n].copy_from_slice(&acc[1..1 + n]);
                 return Some(n);
@@ -294,6 +311,23 @@ mod tests {
             decode_frame(&mut acc[..len], CHAN),
             Err(FrameError::ForeignChan { chan: CHAN + 1 })
         );
+    }
+
+    #[test]
+    fn complemented_channel_is_a_control_frame() {
+        let mut wire = [0u8; max_frame_len(MTU)];
+        let n = encode(control_chan(CHAN), b"hello", &mut wire);
+        let mut deframer = Deframer::default();
+        let mut acc = [0u8; max_frame_len(MTU)];
+        let Some(Push::Frame { len }) = wire[..n]
+            .iter()
+            .map(|&b| deframer.push(&mut acc, b))
+            .find(|p| *p != Push::Consumed)
+        else {
+            panic!("delimiter closes the frame");
+        };
+        assert_eq!(decode_frame(&mut acc[..len], CHAN), Ok(Body::Control(5)));
+        assert_eq!(&acc[1..6], b"hello");
     }
 
     #[test]

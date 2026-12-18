@@ -12,3 +12,23 @@ struct SensorReading {
 
 // Expands to:
 unsafe impl ::consortium_core::ipc::IpcSafe for SensorReading {}
+impl ::consortium_core::ipc::Schema for SensorReading {
+    const SCHEMA: u64 = ::consortium_core::ipc::schema(
+        "struct",
+        &[
+            3u64,
+            ::consortium_core::ipc::schema(
+                "sensor_id",
+                &[<u32 as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+            ::consortium_core::ipc::schema(
+                "value",
+                &[<f32 as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+            ::consortium_core::ipc::schema(
+                "flags",
+                &[<u8 as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+        ],
+    );
+}

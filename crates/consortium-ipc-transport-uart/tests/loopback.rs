@@ -63,16 +63,31 @@ async fn bring_up<T: Connect>(transport: &mut T, params: T::Params) -> Result<()
     transport.connect(params).await
 }
 
-/// UART has no rendezvous: `connect` resolves immediately and leaves the link
-/// exactly as constructed, so it can sit in generic bring-up without effect.
 #[tokio::test]
-async fn connect_is_an_immediate_no_op() {
+async fn connect_checks_schema_before_traffic() {
     let (wire_a, wire_b) = wires();
     let mut a = transport(chan(9), wire_a);
     let mut b = transport(chan(9), wire_b);
 
-    bring_up(&mut a, ()).await.expect("connect a");
-    bring_up(&mut b, ()).await.expect("connect b");
+    let (x, y) = tokio::join!(bring_up(&mut a, 1), bring_up(&mut b, 2));
+    assert!(matches!(
+        (x, y),
+        (
+            Err(Error::SchemaMismatch {
+                expected: 1,
+                actual: 2
+            }),
+            Err(Error::SchemaMismatch {
+                expected: 2,
+                actual: 1
+            })
+        )
+    ));
+    // The refused round left acknowledgements on the wire; the next round's
+    // nonce makes both sides ignore them.
+    let (x, y) = tokio::join!(bring_up(&mut a, 1), bring_up(&mut b, 1));
+    x.unwrap();
+    y.unwrap();
 
     // Unlike shared memory, the MTU is fixed at construction, not negotiated.
     assert_eq!(a.max_send_size(), MTU);
@@ -82,6 +97,35 @@ async fn connect_is_an_immediate_no_op() {
     let mut buf = [0u8; MTU];
     let n = b.recv(&mut buf).await.expect("recv on b");
     assert_eq!(&buf[..n], b"after connect");
+}
+
+/// The side that starts first sends its hello to nobody. It must still finish
+/// once the peer starts, from the peer's hello, rather than hang.
+#[tokio::test]
+async fn a_side_that_starts_first_still_connects() {
+    use tokio::io::AsyncReadExt;
+
+    let (end_a, mut end_b) = tokio::io::duplex(4096);
+    let mut a = transport(chan(4), tokio::io::split(end_a));
+    let mut b;
+    {
+        let connecting = bring_up(&mut a, 5);
+        tokio::pin!(connecting);
+        assert!(futures::poll!(&mut connecting).is_pending());
+        // Nobody is listening yet: what A wrote is lost.
+        let mut lost = [0u8; 64];
+        assert!(end_b.read(&mut lost).await.unwrap() > 0);
+
+        b = transport(chan(4), tokio::io::split(end_b));
+        let (x, y) = tokio::join!(connecting, bring_up(&mut b, 5));
+        x.unwrap();
+        y.unwrap();
+    }
+    // A's acknowledgement of B's hello reached B's data path, which drops it.
+    a.send(b"after a late start").await.expect("send a->b");
+    let mut buf = [0u8; MTU];
+    let n = b.recv(&mut buf).await.expect("recv on b");
+    assert_eq!(&buf[..n], b"after a late start");
 }
 
 #[tokio::test]

@@ -33,6 +33,7 @@ type Side = consortium_core::ipc::Secondary;
 static APP_RX: AtomicDoorbellState = AtomicDoorbellState::new();
 static REMOTE_RX: AtomicDoorbellState = AtomicDoorbellState::new();
 
+#[derive(Debug)]
 struct AtomicDoorbellState {
     pending: AtomicBool,
     waker: AtomicWaker,
@@ -51,7 +52,7 @@ impl AtomicDoorbellState {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct AtomicDoorbell {
     tx: &'static AtomicDoorbellState,
     rx: &'static AtomicDoorbellState,
@@ -260,13 +261,20 @@ fn send_acked_future_wakes_from_atomic_waker_doorbell() {
 
     let mut cx = Context::from_waker(noop_waker_ref());
 
-    // Complete the handshake, which is what latches the acknowledgement capability.  As
-    // `Secondary` the descriptor is already published so this resolves on the first poll;
-    // as `Primary` it waits for the peer's ack ring, which the "remote" supplies here.
+    // Simulate the peer's session echo before ringing.
+    unsafe { base.add(0xe0).cast::<u32>().write_volatile(7) };
     {
         let connect = transport.connect(DescriptorLayout::new(2, MTU).with_ack(true));
         pin_mut!(connect);
         if connect.as_mut().poll(&mut cx).is_pending() {
+            unsafe {
+                let p = base.add(0xe0).cast::<u32>().read_volatile();
+                #[cfg(feature = "std")]
+                base.add(0xe8).cast::<u32>().write_volatile(8);
+                let s = base.add(0xe8).cast::<u32>().read_volatile();
+                base.add(0xe4).cast::<u32>().write_volatile(s);
+                base.add(0xec).cast::<u32>().write_volatile(p);
+            }
             doorbell.ring(ch_rx).expect("remote acks the descriptor");
             assert!(
                 connect.as_mut().poll(&mut cx).is_ready(),
@@ -320,4 +328,13 @@ fn init_ack_capable_descriptor(base: *mut u8) {
                 .write_volatile(consortium_ipc_transport_memory::FLAG_CHAN_ACK_CAPABLE);
         }
     }
+}
+
+#[test]
+fn restart_and_reconnect() {
+    static A: AtomicDoorbellState = AtomicDoorbellState::new();
+    static B: AtomicDoorbellState = AtomicDoorbellState::new();
+    let a = AtomicDoorbell { tx: &B, rx: &A };
+    let b = AtomicDoorbell { tx: &A, rx: &B };
+    futures::executor::block_on(crate::sessions::exercise(a, b));
 }

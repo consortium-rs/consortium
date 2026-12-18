@@ -7,7 +7,7 @@
   0.8.18 has `rkyv::api::low::access` with a validator that has no shared-pointer map, so
   it validates without `alloc`; `IpcSafe` already rules out pointers. `TrustedArchive`
   then becomes an opt-in fast path or goes away. _Days._
-- **`COM-A2` Schema fingerprint at `Connect`.** Detects the two sides being built from
+- **`COM-A2` Schema fingerprint at `Connect`.** Done (2026-12-18). Detects the two sides being built from
   different message crates, which remoteproc makes possible (reloading the controller
   core under a running application, or rolling back the rootfs alone).
   - The `IpcSafe` derive emits `const SCHEMA: u64`, a structural hash (field names, types,

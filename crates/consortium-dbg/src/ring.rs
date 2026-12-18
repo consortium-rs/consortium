@@ -69,6 +69,10 @@ use crate::{
 /// Why a ring could not be opened, or a frame could not be moved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RingError {
+    /// The writer is clearing the previous run.
+    Initializing,
+    /// The reader has resynchronized to a new firmware run. Retry to read its first frame.
+    Restarted { previous: u16, current: u16 },
     /// The region does not start with the `CDBG` magic.
     MagicMismatch,
     /// The descriptor is a `CDBG` version this crate cannot read.
@@ -119,6 +123,10 @@ pub enum RingError {
 impl core::fmt::Display for RingError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            Self::Initializing => f.write_str("ring initializing"),
+            Self::Restarted { previous, current } => {
+                write!(f, "firmware restarted (epoch {previous} → {current})")
+            }
             Self::MagicMismatch => f.write_str("CDBG magic mismatch"),
             Self::VersionMismatch => f.write_str("CDBG version mismatch"),
             Self::CapacityMismatch { descriptor, mapped } => write!(
@@ -169,11 +177,17 @@ pub(crate) fn validate<R: Region>(region: &R) -> Result<Descriptor, RingError> {
         });
     }
     // SAFETY: the region is valid for `len >= DESCRIPTOR_SIZE` bytes.
+    let epoch = unsafe { crate::utils::rv_u16(base(region), crate::descriptor::EPOCH_OFFSET) };
+    core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
+    // SAFETY: the size check covers every descriptor field.
     let desc = unsafe { Descriptor::from_raw_ptr(base(region)) };
     desc.header.check(MAGIC, VERSION).map_err(|e| match e {
         DescriptorHeaderError::BadVersion(..) => RingError::VersionMismatch,
         _ => RingError::MagicMismatch,
     })?;
+    if epoch == 0 || epoch != desc.epoch {
+        return Err(RingError::Initializing);
+    }
     if desc.capacity as usize > len {
         return Err(RingError::CapacityMismatch {
             descriptor: desc.capacity,
@@ -232,6 +246,14 @@ impl<R: Region> RingWriter<R> {
             return Err(RingError::RegionLength { len });
         }
         let base = base(&region);
+        // Publish zero while the old data and both cursors are being reset.
+        let mut desc = Descriptor::new(capacity);
+        // SAFETY: max_frame checked that the descriptor fits the mapping.
+        let previous = unsafe { crate::utils::rv_u16(base, crate::descriptor::EPOCH_OFFSET) };
+        desc.epoch = previous.wrapping_add(1).max(1);
+        // SAFETY: the sole writer owns this word in the validated header.
+        unsafe { crate::utils::wv_u16(base, crate::descriptor::EPOCH_OFFSET, 0) };
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
         for offset in DESCRIPTOR_SIZE..len {
             // SAFETY: `offset < len`, inside the region; a byte volatile store has no
             // alignment requirement and is valid for device or normal memory.
@@ -242,7 +264,7 @@ impl<R: Region> RingWriter<R> {
         }
         // SAFETY: a fresh descriptor parks both cursors at the data start and clears
         // every flag; `len >= DESCRIPTOR_SIZE` was checked through `max_frame`.
-        unsafe { Descriptor::new(capacity).write_to_raw_ptr(base) };
+        unsafe { desc.write_to_raw_ptr(base) };
         Ok(Self { region, capacity })
     }
 
@@ -349,6 +371,7 @@ impl<R: Region> TrySendTransport for RingWriter<R> {
 
 /// The reading end of a `CDBG` ring: takes frames, never waits, never allocates.
 pub struct RingReader<R> {
+    epoch: u16,
     region: R,
 }
 
@@ -360,8 +383,8 @@ impl<R: Region> RingReader<R> {
     /// This must be the ring's only reader for as long as it lives: two readers
     /// would race on `read_ptr`.
     pub unsafe fn new(region: R) -> Result<Self, RingError> {
-        validate(&region)?;
-        Ok(Self { region })
+        let epoch = validate(&region)?.epoch;
+        Ok(Self { region, epoch })
     }
 
     /// The region back.
@@ -385,18 +408,23 @@ impl<R: Region> RingReader<R> {
     /// The writer owns `capacity` and the reader owns `read_ptr`, but both live in
     /// memory the other core can write: re-check them on every attempt so a
     /// misbehaving writer cannot steer a read outside the region.
-    fn checked_snapshot(&self) -> Result<Descriptor, RingError> {
-        let desc = self.snapshot();
-        if desc.capacity as usize > self.region.len() {
-            return Err(RingError::CapacityMismatch {
-                descriptor: desc.capacity,
-                mapped: self.region.len(),
-            });
-        }
-        if (desc.read_ptr as usize) < DESCRIPTOR_SIZE || desc.read_ptr >= desc.capacity {
-            return Err(RingError::PointerOutOfBounds {
-                ptr: desc.read_ptr,
-                capacity: desc.capacity,
+    fn checked_snapshot(&mut self) -> Result<Descriptor, RingError> {
+        let desc = validate(&self.region)?;
+        if self.epoch != desc.epoch {
+            let previous = core::mem::replace(&mut self.epoch, desc.epoch);
+            // A read in progress during reset may have committed its old cursor
+            // after the writer reset it. This is the only reader of the new run.
+            // SAFETY: validate checked the header and this handle owns read_ptr.
+            unsafe {
+                crate::utils::wv_u16(
+                    base(&self.region),
+                    crate::descriptor::READ_PTR_OFFSET,
+                    DESCRIPTOR_SIZE as u16,
+                )
+            };
+            return Err(RingError::Restarted {
+                previous,
+                current: desc.epoch,
             });
         }
         Ok(desc)
@@ -419,6 +447,13 @@ impl<R: Region> RingReader<R> {
             // SAFETY: as in `try_recv`. `desc` keeps the snapshot's `write_ptr`, so
             // the loop stops at the frames that existed when it began; its
             // `read_ptr` is this reader's own, advanced by each read.
+            if unsafe { crate::utils::rv_u16(base(&self.region), crate::descriptor::EPOCH_OFFSET) }
+                != desc.epoch
+            {
+                self.checked_snapshot()?;
+                return Ok(frames);
+            }
+            // SAFETY: the checked snapshot bounds both cursors by the mapping.
             match unsafe { desc.try_read_frame(base(&self.region), &mut buf) } {
                 ReadOutcome::Empty => return Ok(frames),
                 ReadOutcome::Frame(len) => {

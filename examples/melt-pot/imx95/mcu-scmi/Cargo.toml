@@ -40,7 +40,6 @@ consortium-core = { features = [
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",
   "rt",
-  "time-driver-lpit",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
 consortium-ipc-transport-memory = { default-features = false, features = [
   "defmt",

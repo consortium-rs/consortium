@@ -12,3 +12,29 @@ enum Status {
 
 // Expands to:
 unsafe impl ::consortium_core::ipc::IpcSafe for Status {}
+impl ::consortium_core::ipc::Schema for Status {
+    const SCHEMA: u64 = ::consortium_core::ipc::schema(
+        "enum",
+        &[
+            0u64,
+            ::consortium_core::ipc::schema(
+                "Idle",
+                &[::consortium_core::ipc::schema("", &[])],
+            ),
+            0u64,
+            ::consortium_core::ipc::schema(
+                "Running",
+                &[::consortium_core::ipc::schema("", &[])],
+            ),
+            1u64,
+            ::consortium_core::ipc::schema(
+                "",
+                &[<u32 as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+            ::consortium_core::ipc::schema(
+                "Error",
+                &[::consortium_core::ipc::schema("", &[])],
+            ),
+        ],
+    );
+}

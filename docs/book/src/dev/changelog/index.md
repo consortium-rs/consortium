@@ -253,6 +253,11 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-16** **Core/cfg/HMI.** `CLN-B` crate consolidation: 45 crates to 26, with
   codecs, logging and typed IPC in `consortium-core` and one `consortium-macros`
   ([detail](maintenance.md#dec-16-2026)).
+- **2026-12-18** **IPC.** `SUP-R1` [CIPC v2 session handshake](support.md#dec-18-2026).
+- **2026-12-18** **IPC.** `SUP-R2` [restart detection and reconnection](support.md#dec-18-2026).
+- **2026-12-18** **Core.** `SUP-R3` [UIO re-arm at open](support.md#dec-18-2026).
+- **2026-12-18** **dbg.** `SUP-R4` [firmware epochs in CDBG](support.md#dec-18-2026).
+- **2026-12-18** **IPC.** `COM-A2` [schema fingerprints at connect](communication.md#dec-18-2026).
 - **2026-12-18** **IPC.** `COM-A1` rkyv decode validates without `alloc`;
   `TrustedArchive` removed ([detail](communication.md#dec-18-2026)).
 - **2026-12-18** **Core/IPC/HAL.** `CLN-C` `Sender`/`Receiver`, `Transceiver<P, Tr>` over

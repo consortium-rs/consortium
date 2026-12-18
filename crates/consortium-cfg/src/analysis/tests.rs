@@ -589,7 +589,11 @@ fn lowered_ir_emits_valid_rust() {
     let ap_src = ap.to_string();
     assert!(ap_src.contains("channels !"));
     assert!(ap_src.contains("impl_channel !"));
-    assert!(ap_src.contains("fn init"));
+    let (_, init) = ap_src.split_once("fn init").unwrap();
+    let install = init.find("__consortium_install_channels").unwrap();
+    let take = init.find("Channels :: take").unwrap();
+    assert!(install < take && !init[..take].contains(". await"));
+    assert!(tokens.to_string().contains("bind_service"));
     assert!(ap_src.contains("Config"));
     assert!(ap_src.contains("Peripherals"));
     assert!(!ap_src.contains("impl Drop for Peripherals"));

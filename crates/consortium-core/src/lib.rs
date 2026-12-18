@@ -141,6 +141,9 @@
 //! - `stm32mp21x` / `stm32mp23x` / `stm32mp25x` — the STM32MP2 IPCC bell
 //!   (`bell::ipcc`), plus HSEM (`bell::hsem`) on MP23/MP25.
 
+#[cfg(any(feature = "alloc", feature = "prost"))]
+extern crate alloc;
+
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 

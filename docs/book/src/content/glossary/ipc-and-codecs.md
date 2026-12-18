@@ -31,11 +31,18 @@ message payload. Implementations include STM32 IPCC/HSEM, i.MX MU, and GPIO.
 **`IpcSafe`**  
 A marker trait and derive macro for types that may cross an IPC boundary. The derive
 rejects address-space-local or word-size-dependent fields such as pointers, references,
-function pointers, `usize`, and `isize`.
+function pointers, `usize`, and `isize`. The derive also implements `Schema`.
 
 **MTU**  
 Maximum transfer unit: the largest encoded payload a channel can carry. It also sizes
 the channel's fixed scratch buffer.
+
+**`Schema`**  
+A message type's structural fingerprint (field names, types, order and enum variants).
+`Connect` compares the channel's combined fingerprint with the peer's and refuses a
+mismatch, so two sides built from different message crates fail instead of
+misreading each other. `#[derive(IpcSafe)]` implements it; types that cannot be
+`IpcSafe`, such as `prost` messages, take `#[derive(Schema)]`.
 
 **Primary / Secondary**  
 Compile-time side markers used by shared-memory IPC. The primary publishes the

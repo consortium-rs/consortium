@@ -56,6 +56,7 @@
     - [Stage-C Platform Runs](dev/verification/platform-runs.md)
     - [Re-runs Without a Cold Reset](dev/verification/rerun-state.md)
     - [SUP-R Re-run Plan](dev/verification/sup-r-rerun-plan.md)
+    - [Restart and Schema Plan](dev/verification/restart-schema-plan.md)
     - [Vendor Errata](dev/verification/vendor-errata.md)
     - [Clock Checks Against the RMs](dev/verification/clock-rm-checks.md)
     - [Engineering Logs](dev/verification/log/index.md)

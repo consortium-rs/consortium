@@ -8,6 +8,22 @@ notification: a frame arriving is the wakeup, so there is no `Doorbell` and no
 `Side` — unlike shared memory, where both are needed to coordinate two cores
 over one window.
 
+## Bring-up
+
+Before traffic, both peers call `connect(fingerprint)` concurrently. Use
+`consortium_core::ipc::fingerprint::<ProtocolType, Primary>(mtu)` on one
+end and `Secondary` on the other to order the two message schemas. The
+hello uses the header kind the data protocol reserves (`0b11`), segmented as
+`[0b11 | last | index]` so it fits classic CAN frames.
+
+The hello is 16 bytes: `CIH`, `H` or `A`, the little-endian fingerprint and
+a run nonce. It travels as a control frame, which the data path drops. Each
+side sends a hello and finishes on the peer's hello, which it acknowledges, or
+on an acknowledgement that echoes its own nonce. The side that starts first
+sends its hello to nobody and still connects from the peer's. Set a
+caller-side deadline for an absent peer. A mismatch returns
+`Error::SchemaMismatch { expected, actual }` on both ends.
+
 ## Wire format
 
 A CAN controller already delimits every frame and protects it with a CRC, so

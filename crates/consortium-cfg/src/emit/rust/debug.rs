@@ -117,6 +117,7 @@ impl DebugRing {
                     /// SAFETY: the ring is this core's validated `[dbg]` window,
                     /// written only by this logger and read by the host.
                     unsafe { ::consortium_dbg::logger::ConsortiumLogger::init((#base) as *mut u8, #len) }
+                    ::consortium_runtime_mcu::log::info!("firmware epoch {}", ::consortium_dbg::logger::ConsortiumLogger::epoch());
                 }
             }
             Err(_) => {
@@ -311,7 +312,13 @@ mod tests {
 
     #[test]
     fn controller_init_passes_the_ring_to_the_logger() {
-        let tokens = ring().initialize_controller().to_string();
+        let init = ring().initialize_controller();
+        let rendered = crate::render(quote! {fn setup(){ #init }}).unwrap();
+        let safety = rendered.find("SAFETY: the ring").unwrap();
+        let reset = rendered.find("ConsortiumLogger::init").unwrap();
+        let first_frame = rendered.find("firmware epoch").unwrap();
+        assert!(safety < reset && reset < first_frame);
+        let tokens = init.to_string();
         assert!(
             tokens.contains(
                 ":: consortium_dbg :: logger :: ConsortiumLogger :: init ((541097984usize) as * mut u8 , 8192u16)"

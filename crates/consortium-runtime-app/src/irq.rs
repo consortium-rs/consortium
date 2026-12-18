@@ -37,11 +37,9 @@
 //!
 //! The ordering is the whole point. Masking in step 3 happens *before* the
 //! re-arm in step 4, so a level-sensitive line that is still asserted does not
-//! immediately re-fire the UIO IRQ the instant it is unmasked. Equally
-//! important, the re-arm is the *last* thing each iteration does — this loop
-//! never writes to the fd before its first wait, because the kernel already
-//! armed the line at open and a redundant enable can unbalance a UIO driver's
-//! enable/disable accounting (leaving the interrupt wedged off).
+//! immediately re-fire the UIO IRQ the instant it is unmasked. Before the first wait,
+//! open writes 1 because uio_pdrv_genirq may have masked a stale interrupt
+//! before userspace opened the device. A fresh fd may never see that count.
 //!
 //! Wakeups go through the doorbell's own waker table — the same `AtomicWaker`s
 //! its firmware vector would wake — so the AP and the controller run one wait
@@ -84,8 +82,13 @@ pub(crate) type Service = Arc<dyn Fn() + Send + Sync>;
 /// added through [`UioDevice::bind_service`](crate::uio::UioDevice::bind_service).
 pub(crate) type Services = Arc<Mutex<Vec<Service>>>;
 
-/// Background IRQ listener body.
-///
+/// Run synchronously so open can report a failed initial enable.
+pub(crate) fn start_irq(fd: &File, services: &Services) -> std::io::Result<()> {
+    rearm_irq(fd)?;
+    run_services(services);
+    Ok(())
+}
+
 /// Runs the wait → drain → fan-out → re-arm cycle described in the module docs
 /// until an unrecoverable fd error tears the listener down.
 /// `async_fd` wraps the UIO character device (or, in tests, a socketpair
@@ -95,9 +98,7 @@ pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
     loop {
         consortium_core::log::trace!("irq_loop: waiting for M→A interrupt");
 
-        // 1. Wait for an interrupt. We do *not* write to the fd first: the
-        //    kernel armed the line at device open, and each iteration re-arms as
-        //    its final step (below), so the line is always armed on entry here.
+        // 1. Startup and each previous iteration have already armed the line.
         let mut guard = match async_fd.readable().await {
             Ok(guard) => guard,
             Err(e) => {
@@ -287,6 +288,40 @@ mod tests {
         for _ in 0..8 {
             tokio::task::yield_now().await;
         }
+    }
+
+    #[test]
+    fn startup_arms_before_wait_and_services_pending_lines() {
+        let (dev, mut kernel) = socketpair();
+        let probe = kernel.try_clone().unwrap();
+        let services: Services = Arc::new(Mutex::new(vec![Arc::new(move || {
+            let mut word = [0; 4];
+            (&probe).read_exact(&mut word).unwrap();
+            assert_eq!(word, 1u32.to_ne_bytes());
+        })]));
+        start_irq(&dev, &services).unwrap();
+        assert_eq!(
+            kernel.read(&mut [0; 4]).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    }
+
+    #[test]
+    fn interrupt_already_pending_at_open_is_drained_and_rearmed() {
+        runtime_io().block_on(async {
+            let (dev, mut kernel) = socketpair();
+            assert_interrupt(&kernel, 9);
+            let services: Services = Arc::default();
+            start_irq(&dev, &services).unwrap();
+            // SAFETY: the reactor owns the socket for the lifetime of the task.
+            let fd = unsafe { AsyncFd::register(dev) }.unwrap();
+            let task = tokio::spawn(irq_loop(fd, services));
+            let_task_park().await;
+            let mut words = [0; 8];
+            kernel.read_exact(&mut words).unwrap();
+            assert_eq!(words, 1u32.to_ne_bytes().repeat(2).as_slice());
+            task.abort();
+        });
     }
 
     /// End-to-end `[fd readiness → user-space fan-out]`: a socketpair fakes the

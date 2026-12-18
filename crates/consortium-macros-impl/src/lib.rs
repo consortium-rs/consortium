@@ -24,7 +24,7 @@
 //!
 //! | Family  | Functions                                             | Facade feature |
 //! | ------- | ----------------------------------------------------- | -------------- |
-//! | IPC     | [`derive_ipc_safe`]                                   | `ipc`          |
+//! | IPC     | [`derive_ipc_safe`], [`derive_schema`]                | `ipc`          |
 //! | logging | [`expand_captures`]                                   | `log`          |
 //! | runtime | [`mcu_main`], [`app_main`]                            | `runtime`      |
 //! | TEE     | [`tee_service`], [`tee_command`], [`derive_tee_param`] | `tee`          |
@@ -45,7 +45,7 @@ mod tee_param;
 mod tee_service;
 
 pub use entry::{app_main, mcu_main};
-pub use ipc_safe::derive_ipc_safe;
+pub use ipc_safe::{derive_ipc_safe, derive_schema};
 pub use log_captures::expand_captures;
 pub use tee_command::tee_command;
 pub use tee_param::derive_tee_param;

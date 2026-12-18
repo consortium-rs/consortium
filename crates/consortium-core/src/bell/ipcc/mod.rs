@@ -230,6 +230,7 @@ unsafe impl<S: Side, const N: usize> BellHw for Ipcc<S, N> {
         }
     }
 
+    const BUSY_IS_PENDING: bool = true;
     const CHANNELS: u8 = IPCC_CHAN_COUNT;
 
     #[inline]

@@ -1,19 +1,19 @@
 #![allow(dead_code, unused, unused_unsafe, non_snake_case)]
 
 mod shared {
-    #[derive(::rkyv::Archive, ::rkyv::Serialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::rkyv::Archive, ::rkyv::Serialize)]
     pub struct LowPowerData {
         pub _v: u32,
     }
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::serde::Serialize, ::serde::Deserialize)]
     pub struct MotionControl {
         pub _v: u32,
     }
-    #[derive(::rkyv::Archive, ::rkyv::Serialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::rkyv::Archive, ::rkyv::Serialize)]
     pub struct PowerControl {
         pub _v: u32,
     }
-    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[derive(::consortium_core::ipc::IpcSafe, ::serde::Serialize, ::serde::Deserialize)]
     pub struct SensorData {
         pub _v: u32,
     }
@@ -259,6 +259,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 8192u16,
             )
         }
+        ::consortium_runtime_mcu::log::info!(
+            "firmware epoch {}", ::consortium_dbg::logger::ConsortiumLogger::epoch()
+        );
     }
     ::consortium_runtime_mcu::log::trace!(
         "consortium controller init: mpu/nvic bring-up"

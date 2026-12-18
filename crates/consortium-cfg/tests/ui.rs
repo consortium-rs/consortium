@@ -100,11 +100,15 @@ fn shared_module(types: &BTreeMap<String, Codec>) -> String {
     for (name, codec) in types {
         let derives = match codec {
             // `PostcardCodec: CodecFor<T>` needs `T: Serialize + DeserializeOwned`.
-            Codec::Postcard => "#[derive(::serde::Serialize, ::serde::Deserialize)]",
+            Codec::Postcard => {
+                "#[derive(::consortium_core::ipc::IpcSafe, ::serde::Serialize, ::serde::Deserialize)]"
+            }
             // `RkyvCodec: CodecFor<T>` (alloc path) needs `T: Archive + Serialize`
             // with `T::Archived: CheckBytes`, all produced by the rkyv derives
             // (bytecheck emits `CheckBytes` for the archived type).
-            Codec::Rkyv => "#[derive(::rkyv::Archive, ::rkyv::Serialize)]",
+            Codec::Rkyv => {
+                "#[derive(::consortium_core::ipc::IpcSafe, ::rkyv::Archive, ::rkyv::Serialize)]"
+            }
             Codec::Prost => panic!(
                 "trybuild stub for the prost codec is not implemented (type `{name}`); \
                  add a `prost::Message` stub and the `prost` codec feature if a fixture needs it"

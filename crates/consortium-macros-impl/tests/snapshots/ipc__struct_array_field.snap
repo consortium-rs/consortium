@@ -10,3 +10,15 @@ struct Buffer {
 
 // Expands to:
 unsafe impl ::consortium_core::ipc::IpcSafe for Buffer {}
+impl ::consortium_core::ipc::Schema for Buffer {
+    const SCHEMA: u64 = ::consortium_core::ipc::schema(
+        "struct",
+        &[
+            1u64,
+            ::consortium_core::ipc::schema(
+                "data",
+                &[<[u32; 16] as ::consortium_core::ipc::Schema>::SCHEMA],
+            ),
+        ],
+    );
+}

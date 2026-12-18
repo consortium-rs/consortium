@@ -66,3 +66,16 @@ fn logger_descriptor_round_trips_frames_over_heap_region_between_host_threads() 
         vec![b"alpha".to_vec(), b"beta".to_vec(), b"gamma".to_vec()]
     );
 }
+
+#[test]
+fn warm_init_increments_epoch_and_skips_zero() {
+    let mut backing = [0u16; REGION_LEN / 2];
+    let base = backing.as_mut_ptr().cast();
+    assert_eq!(DESCRIPTOR_SIZE, 16);
+    for (previous, expected) in [(0, 1), (1, 2), (u16::MAX, 1)] {
+        backing[7] = previous;
+        // SAFETY: the aligned array covers the ring; there is no concurrent access.
+        unsafe { ConsortiumLogger::force_init_shared_memory(base, REGION_LEN as u16) };
+        assert_eq!(backing[7], expected);
+    }
+}

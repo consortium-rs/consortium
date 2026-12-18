@@ -264,8 +264,8 @@ fn plain_send_never_rings_the_acknowledgement_line() {
     );
     // The control: the data line did carry traffic, so the silent acknowledgement line
     // above is a real observation rather than a doorbell that never fired.  One ring per
-    // message, plus the one the primary's handshake sends to publish the descriptor.
-    assert_eq!(probe.rings(ch(DATA_P2S)), 1 + 3);
+    // message, plus publication and confirmation during the handshake.
+    assert_eq!(probe.rings(ch(DATA_P2S)), 2 + 3);
 }
 
 #[test]

@@ -52,7 +52,6 @@ consortium-runtime-mcu = { default-features = false, features = [
 consortium-hal-imx9 = { default-features = false, features = [
   "mimx95",
   "rt",
-  "time-driver-lpit",
 ], path = "../../../../crates/consortium-hal-imx9", version = "0.7.0" }
 
 # The SCMI agent generated `init()` builds from the chip database's

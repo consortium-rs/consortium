@@ -33,14 +33,25 @@ foreign channel byte, or an over-long frame gets logged and dropped, and the
 receiver keeps waiting for the next delimiter. `Error` reports only what a caller
 can act on: IO failure, EOF, an oversized payload, an under-sized buffer.
 
-## No doorbell, no side, no handshake
+## Wired handshake
 
 - **No `Doorbell` type parameter.** There is no interrupt for an application to
   forward and no wakeup to bind.
 - **No `Side`.** Direction is physical — the TX and RX wires.
-- **`Connect` is a documented no-op.** It is implemented anyway so generated
-  bring-up code stays uniform: the same `connect(..)` call whether the link
-  underneath is shared memory or a wire.
+
+Before traffic, both peers call `connect(fingerprint)` concurrently. Use
+`consortium_core::ipc::fingerprint::<ProtocolType, Primary>(mtu)` on one
+end and `Secondary` on the other to order the two message schemas. The
+hello uses normal framing with the complemented channel byte (`!chan`), so
+choose an MTU of at least 16 bytes.
+
+The hello is 16 bytes: `CIH`, `H` or `A`, the little-endian fingerprint and
+a run nonce. It travels as a control frame, which the data path drops. Each
+side sends a hello and finishes on the peer's hello, which it acknowledges, or
+on an acknowledgement that echoes its own nonce. The side that starts first
+sends its hello to nobody and still connects from the peer's. Set a
+caller-side deadline for an absent peer. A mismatch returns
+`Error::SchemaMismatch { expected, actual }` on both ends.
 
 ## Buffers
 

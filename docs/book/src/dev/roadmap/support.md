@@ -147,14 +147,14 @@ snippet. _Plan:_ [Stage C, i.MX 95/952](../support/hal/sup-c3-imx95.md).
 About 1.5 weeks, after `SUP-C`. Until it lands, every hardware result is valid only from a power-on reset.
 _Plan:_ [SUP-R](../verification/sup-r-rerun-plan.md), background in [Re-runs Without a Cold Reset](../verification/rerun-state.md).
 
-| ID       | Item                                      | Estimate      |
-| -------- | ----------------------------------------- | ------------- |
-| `SUP-R0` | Survival matrix by memory placement       | 1 day         |
-| `SUP-R1` | CIPC v2: a session nonce in the handshake | 2–3 days      |
-| `SUP-R2` | Noticing a restarted peer; `unsplit`      | 1 day         |
-| `SUP-R3` | The UIO interrupt re-armed on open        | 0.5 day       |
-| `SUP-R4` | Debug-ring headers that name their run    | 1 day         |
-| `SUP-R5` | `run.sh` modes and the evidence runs      | 1 day + board |
+| ID       | Item                                      | Estimate          |
+| -------- | ----------------------------------------- | ----------------- |
+| `SUP-R0` | Survival matrix by memory placement       | 1 day             |
+| `SUP-R1` | CIPC v2: a session nonce in the handshake | Done (2026-12-18) |
+| `SUP-R2` | Noticing a restarted peer; `unsplit`      | Done (2026-12-18) |
+| `SUP-R3` | The UIO interrupt re-armed on open        | Done (2026-12-18) |
+| `SUP-R4` | Debug-ring headers that name their run    | Done (2026-12-18) |
+| `SUP-R5` | `run.sh` modes and the evidence runs      | 1 day + board     |
 
 ## SUP-D Cross-cutting runtime and complete generated trees
 

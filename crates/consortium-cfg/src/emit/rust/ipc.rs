@@ -897,6 +897,12 @@ mod tests {
             .to_string();
 
         assert!(init.contains("uio [2usize] . bind_service"), "{init}");
+        // Every endpoint is installed synchronously before the application
+        // receives its channel tokens and can begin Connect.
+        assert!(
+            !init.contains(". await") && !init.contains(":: connect"),
+            "{init}"
+        );
         assert!(!init.contains("uio [1usize] . bind_service"), "{init}");
         // The region and the doorbell window still map from their own devices,
         // and the region owns the doorbell's device so its window stays mapped.

@@ -48,13 +48,12 @@
 //! reports only what a caller can act on — IO failure, EOF, an oversized payload, an
 //! under-sized buffer.
 //!
-//! # No doorbell, no side, no handshake
+//! # Wired handshake
 //!
 //! Byte arrival *is* the notification, so there is no [`Doorbell`] type parameter to
 //! supply and no interrupt to forward. Direction is physical — the TX and RX wires —
-//! so there is no [`Side`] either. [`Connect`] is implemented as a documented no-op,
-//! which keeps generated bring-up code uniform across transports: it emits the same
-//! `connect(..)` call whether the link underneath is shared memory or a wire.
+//! so there is no hardware [`Side`]. [`Connect`] exchanges a 12-byte schema hello.
+//! Choose opposite logical sides for fingerprint ordering.
 //!
 //! [`Doorbell`]: consortium_core::ipc::Doorbell
 //! [`Side`]: consortium_core::ipc::Side

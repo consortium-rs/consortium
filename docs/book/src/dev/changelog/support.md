@@ -948,3 +948,23 @@ changed. The work landed in data, platform plumbing and new chips:
     `consortium-cfg` accepted 1–4095. The MP25 rich manifest now declares PLL5,
     flexgen 26, 37 and 47, ADC3's kernel source, and APB1/APB2.
   - Evidence: unit tests and IR, resource and clock snapshots. Not yet run on the DK.
+
+### Dec 18, 2026
+
+- **SUP-R1.** CIPC v2 uses the 32 bytes before slot zero for session echoes and
+  COM-A2 fingerprints. Publication clears stale slot headers. The secondary checks
+  the session before committing its response. Tokio and atomic-waker tests exercise
+  stale edges, retained descriptors, zeroed windows and interrupted handshakes.
+- **SUP-R2.** Both halves check the session pair. `unsplit` checks the mapping and
+  session, and `Transceiver::reconnect` reuses the original buffers. The melt-pot
+  controllers detect restarts on send. The AP exits with status 1 on peer restart.
+  Verified with heap-backed reconnect tests and melt-pot target checks.
+- **SUP-R3.** Opening an IRQ-enabled UIO device re-arms the line before waiting.
+  Registration services each doorbell immediately. Socketpair tests cover an
+  initially pending count and the initial enable. Generated Rust tests check
+  ordering before the application takes the channels.
+- **SUP-R4.** CDBG v1 publishes the firmware epoch at 0x0E. Controller init logs
+  the epoch first. The console reports changes and resets its decoder. Interface
+  mode offers `start_and_read` to wait for a new epoch when starting remoteproc.
+  Host tests cover wraparound and recovery with unread data. The SUP-R0 survival
+  measurements and SUP-R5 board evidence remain outstanding.

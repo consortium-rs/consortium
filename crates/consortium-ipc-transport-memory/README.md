@@ -32,7 +32,7 @@ channel table; each entry points at a slot elsewhere in the same window.
 0x20  ├────────────────────────────────┤
       │ channel table: N × 12 bytes    │  offset, size, direction
       ├────────────────────────────────┤
-      │ cache-line padding             │
+      │ sessions and fingerprints      │
       ├────────────────────────────────┤
       │ slot 0  [len|flags|crc32|data] │  ← one direction, aligned
       │ padding to cache-line boundary │
@@ -51,26 +51,20 @@ convention.
 
 ### Bring-up is `Connect`, once per `Side`
 
-| Side        | `connect` does                                                   |
-| ----------- | ---------------------------------------------------------------- |
-| `Primary`   | publish the descriptor, `flush`, ring, await the ack             |
-| `Secondary` | await/observe the descriptor, validate it, `flush`, ring the ack |
+CIPC v2 keeps the first slot at 0x100. The primary clears stale slots,
+publishes its session and schema, and waits for the secondary to echo the
+session. The secondary validates the layout and echoes its own schema with
+the acknowledgement. The primary confirms the secondary session. Each
+wait checks shared state so an old doorbell edge cannot complete a new run.
 
-The header magic is the readiness gate: the primary writes it **last**, so a
-secondary that sees `CIPC` knows the whole descriptor landed. That makes the
-doorbell an optimization rather than a requirement — a secondary that boots late
-finds the descriptor already published and skips the wait entirely, which is the
-common case when Linux brings up a coprocessor through remoteproc.
+Generated endpoints set `DescriptorLayout::with_fingerprint` from the
+ordered message schemas, codec format and MTU. Raw byte links default to
+zero. A different schema returns `DescriptorError::SchemaMismatch`.
 
-Because the asymmetry lives in the type, generated bring-up code emits one
-`connect(..)` call for both sides.
-
-`DescriptorLayout` is the negotiated part, and only that: `num_channels` plus a
-proposed `mtu`. Everything identifying the link — channel ids, doorbell, region,
-base — is fixed at construction. `mtu` is a _proposal_, not a verdict: after
-`connect` returns, both sides report the resulting **slot capacity** through
-`max_send_size` / `max_recv_size`, which is what `send` enforces. A secondary
-asking for more than the primary published does not enlarge the slots.
+After `Error::PeerRestarted`, reunite the halves with
+`SharedMemoryTransport::unsplit` and reconnect before sending again.
+`Transceiver::reconnect` handles this for a generated endpoint, reusing
+the original scratch buffers.
 
 ### Steady state is the slot protocol
 

@@ -198,6 +198,71 @@ pub(crate) enum FrameError {
     TooLong { total: usize, mtu: usize },
 }
 
+/// Control frames (the COM-A2 hello) take the kind code the data protocol
+/// reserves, `0b11`, so the data reassembler never sees them. The low six bits
+/// are `[last:1 | index:5]`, and the body is the next slice of the control
+/// message: a classic CAN frame carries 7 of a hello's 12 bytes.
+const CONTROL_KIND: u8 = 0b11;
+const CONTROL_LAST: u8 = 0x20;
+const CONTROL_INDEX: u8 = 0x1F;
+
+/// The header byte of control segment `index`.
+pub(crate) const fn control_header(index: u8, last: bool) -> u8 {
+    (CONTROL_KIND << KIND_SHIFT) | if last { CONTROL_LAST } else { 0 } | (index & CONTROL_INDEX)
+}
+
+/// Whether `byte` heads a control frame.
+pub(crate) const fn is_control(byte: u8) -> bool {
+    byte >> KIND_SHIFT == CONTROL_KIND
+}
+
+/// Reassembles one control message of at most `N` bytes. Segment 0 restarts it,
+/// a gap or overflow drops it, and the last segment completes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ControlReassembler<const N: usize> {
+    buf: [u8; N],
+    len: usize,
+    next: Option<u8>,
+}
+
+impl<const N: usize> Default for ControlReassembler<N> {
+    fn default() -> Self {
+        Self {
+            buf: [0; N],
+            len: 0,
+            next: None,
+        }
+    }
+}
+
+impl<const N: usize> ControlReassembler<N> {
+    /// Feed one control frame's payload bytes, header included; returns the
+    /// completed message.
+    pub(crate) fn push(&mut self, data: &[u8]) -> Option<&[u8]> {
+        let (&header, body) = data.split_first()?;
+        let index = header & CONTROL_INDEX;
+        if index == 0 {
+            self.len = 0;
+        } else if self.next != Some(index) {
+            self.next = None;
+            return None;
+        }
+        if self.len + body.len() > N {
+            self.next = None;
+            return None;
+        }
+        self.buf[self.len..self.len + body.len()].copy_from_slice(body);
+        self.len += body.len();
+        if header & CONTROL_LAST != 0 {
+            self.next = None;
+            Some(&self.buf[..self.len])
+        } else {
+            self.next = Some(index + 1);
+            None
+        }
+    }
+}
+
 /// Outcome of feeding one frame to the [`Reassembler`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Push {
@@ -491,6 +556,23 @@ mod tests {
         let len = reassemble(&frames, &mut acc).expect("reassembly failed");
         assert_eq!(len, payload.len());
         assert_eq!(&acc[..len], payload);
+    }
+
+    #[test]
+    fn control_frames_reassemble_and_never_decode_as_data() {
+        let hello = *b"CIHA01234567";
+        let mut control = ControlReassembler::<12>::default();
+        let first = [&[control_header(0, false)][..], &hello[..7]].concat();
+        let last = [&[control_header(1, true)][..], &hello[7..]].concat();
+        assert!(is_control(first[0]) && decode_header(first[0]).is_none());
+        assert_eq!(control.push(&first), None);
+        assert_eq!(control.push(&last), Some(&hello[..]));
+        // A lost first segment drops the message rather than splicing.
+        assert_eq!(control.push(&last), None);
+        // A padded single segment (CAN FD) still completes.
+        let single = [&[control_header(0, true)][..], &hello[..]].concat();
+        assert_eq!(control.push(&single), Some(&hello[..]));
+        assert!(!is_control(encode_header(Kind::Continue, 0x3F)));
     }
 
     #[test]

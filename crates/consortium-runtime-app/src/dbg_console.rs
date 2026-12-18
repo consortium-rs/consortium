@@ -190,6 +190,11 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
                     let _ = session.push_packet(&packet, |frame| emit(spec.label, frame));
                 }
             }
+            Err(HostError::Ring(error @ consortium_dbg::ring::RingError::Restarted { .. })) => {
+                consortium_core::log::info!(target: TARGET, core = spec.label, "{error}");
+                session = DefmtSession::new(&ctx);
+                reported = None;
+            }
             Err(HostError::SecureStage(breadcrumb)) if reported != Some(breadcrumb) => {
                 consortium_core::log::error!(target: TARGET, core = spec.label, "{breadcrumb}");
                 reported = Some(breadcrumb);
@@ -234,6 +239,25 @@ impl DbgRingHandle {
     /// The parsed defmt table for this ring's firmware.
     pub fn context(&self) -> &DefmtContext {
         &self.context
+    }
+
+    /// Start the controller and return only a reader for its new run.
+    /// Wrap this future in the application's boot timeout.
+    pub async fn start_and_read(
+        &self,
+        controller: &crate::remoteproc::RemoteProc,
+    ) -> std::io::Result<DbgReader> {
+        let previous = self.reader().ok().map(|reader| reader.snapshot().epoch);
+        controller.start()?;
+        loop {
+            if let Ok(reader) = self.reader() {
+                let epoch = reader.snapshot().epoch;
+                if epoch != 0 && Some(epoch) != previous {
+                    return Ok(reader);
+                }
+            }
+            tokio::time::sleep(POLL_INTERVAL).await;
+        }
     }
 
     /// Try to wrap the ring for reading.

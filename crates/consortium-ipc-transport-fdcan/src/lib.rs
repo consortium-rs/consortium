@@ -101,7 +101,7 @@
 //!     RX.init([0; rx_buf_len(MTU)]),
 //!     MTU,
 //! )?;
-//! transport.connect(()).await?;
+//! transport.connect(fingerprint).await?;
 //! let (tx, rx) = transport.split();
 //! ```
 //!

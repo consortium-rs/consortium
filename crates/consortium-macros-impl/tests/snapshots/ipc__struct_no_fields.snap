@@ -8,3 +8,6 @@ struct Empty;
 
 // Expands to:
 unsafe impl ::consortium_core::ipc::IpcSafe for Empty {}
+impl ::consortium_core::ipc::Schema for Empty {
+    const SCHEMA: u64 = ::consortium_core::ipc::schema("struct", &[0u64]);
+}
