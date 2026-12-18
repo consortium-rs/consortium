@@ -86,7 +86,7 @@ clean-out:
 | `SUP-F0` Clock tree as JSON and a read-only view | The resolved tree already exists (`csti check --emit clocks`)                |
 | `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                    |
 
-**Horizon 2: the clean-out.** `CLN-C` to `CLN-E` (`CLN-B` ran early). It starts when `SUP-D` is done. Nothing
+**Horizon 2: the clean-out.** `CLN-D` and `CLN-E` (`CLN-B` and `CLN-C` ran early). It starts when `SUP-D` is done. Nothing
 new is added to the workspace while it runs, except fixes.
 
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and

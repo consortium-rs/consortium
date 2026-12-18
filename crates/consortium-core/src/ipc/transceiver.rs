@@ -18,66 +18,95 @@
 
 use crate::codec::CodecFor;
 
-use crate::AckSendTransport;
-use crate::ipc::{ChannelError, Receiver, Sender};
-use crate::{RecvTransport, SendTransport};
+use crate::ipc::{ChannelError, Protocol, Receiver, Sender};
+use crate::{AckSendTransport, Chan, RecvTransport, SendTransport, Split};
+
+/// The [`Sender`] half of a `Transceiver<P, Tr>`.
+pub type TxOf<P, Tr> = Sender<<P as Protocol>::Tx, <Tr as Split>::Tx, <P as Protocol>::Codec>;
+
+/// The [`Receiver`] half of a `Transceiver<P, Tr>`.
+pub type RxOf<P, Tr> = Receiver<<P as Protocol>::Rx, <Tr as Split>::Rx, <P as Protocol>::Codec>;
 
 /// A typed, multidirectional endpoint pairing a send half and a receive half.
 ///
-/// The two halves carry independent transport types: the full-duplex
-/// `consortium_ipc_transport_memory::SharedMemoryTransport`
-/// is `split` into a `…Tx` send half and a `…Rx` receive half, which become the
-/// transports of the [`Sender`] and the [`Receiver`].
+/// `P` names the messages and codec ([`Protocol`]); `Tr` is the full-duplex transport
+/// ([`Split`]) whose halves carry them: the [`Sender`] runs over `Tr::Tx` and the
+/// [`Receiver`] over `Tr::Rx`.
 ///
 /// # Type parameters
 ///
-/// - `TyTx` / `TyRx` - the sent and received message types
-/// - `TrTx` - send-half transport ([`SendTransport`])
-/// - `TrRx` - receive-half transport ([`RecvTransport`])
-/// - `C`  - codec
-pub struct Transceiver<TyTx, TyRx, TrTx, TrRx, C> {
-    tx: Sender<TyTx, TrTx, C>,
-    rx: Receiver<TyRx, TrRx, C>,
+/// - `P`  - the endpoint's [`Protocol`]: sent and received message types and codec
+/// - `Tr` - the unsplit transport; its halves must implement [`SendTransport`] and
+///   [`RecvTransport`] for `send` and `recv` to exist
+pub struct Transceiver<P: Protocol, Tr: Split> {
+    tx: TxOf<P, Tr>,
+    rx: RxOf<P, Tr>,
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C> {
-    /// Create a new [`Transceiver`] from a send half and a receive half.
-    pub fn new(tx: Sender<TyTx, TrTx, C>, rx: Receiver<TyRx, TrRx, C>) -> Self {
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr> {
+    /// Split `transport` and build both typed halves over it.
+    ///
+    /// Run [`Connect`](crate::Connect) on `transport` first if it has a rendezvous.
+    /// `chan_tx` / `chan_rx` are the halves' channel ids (equal on links with one
+    /// logical channel); each buffer is sized for its half's MTU.
+    pub fn split_from(
+        transport: Tr,
+        chan_tx: Chan,
+        chan_rx: Chan,
+        tx_buf: &'static mut [u8],
+        rx_buf: &'static mut [u8],
+    ) -> Self {
+        let (tx, rx) = transport.split();
+        Self::new(
+            Sender::new(chan_tx, tx, tx_buf),
+            Receiver::new(chan_rx, rx, rx_buf),
+        )
+    }
+
+    /// Pair an already-built send half and receive half.
+    pub fn new(tx: TxOf<P, Tr>, rx: RxOf<P, Tr>) -> Self {
         Self { tx, rx }
     }
 
     /// Get the send half of the transceiver.
-    pub fn tx(&self) -> &Sender<TyTx, TrTx, C> {
+    pub fn tx(&self) -> &TxOf<P, Tr> {
         &self.tx
     }
 
     /// Get the receive half of the transceiver.
-    pub fn rx(&self) -> &Receiver<TyRx, TrRx, C> {
+    pub fn rx(&self) -> &RxOf<P, Tr> {
         &self.rx
     }
 
     /// Split into the sender and the receiver.
-    pub fn split(self) -> (Sender<TyTx, TrTx, C>, Receiver<TyRx, TrRx, C>) {
+    pub fn split(self) -> (TxOf<P, Tr>, RxOf<P, Tr>) {
         (self.tx, self.rx)
     }
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrTx: SendTransport,
-    C: CodecFor<TyTx>,
+    Tr::Tx: SendTransport,
 {
     /// Send `msg`; see [`Sender::send`].
-    pub async fn send(&mut self, msg: &TyTx) -> Result<(), ChannelError<C::Error, TrTx::Error>> {
+    pub async fn send(
+        &mut self,
+        msg: &P::Tx,
+    ) -> Result<
+        (),
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Tx as crate::TransportError>::Error,
+        >,
+    > {
         self.tx.send(msg).await
     }
 }
 
 /// Acknowledged sending, mirroring [`Sender::send_acked`].
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrTx: AckSendTransport,
-    C: CodecFor<TyTx>,
+    Tr::Tx: AckSendTransport,
 {
     /// Send `msg`, resolving only once the peer has taken it.
     ///
@@ -85,23 +114,35 @@ where
     /// when both peers await an acknowledgement with neither draining the other direction.
     pub async fn send_acked(
         &mut self,
-        msg: &TyTx,
-    ) -> Result<(), ChannelError<C::Error, TrTx::Error>> {
+        msg: &P::Tx,
+    ) -> Result<
+        (),
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Tx as crate::TransportError>::Error,
+        >,
+    > {
         self.tx.send_acked(msg).await
     }
 }
 
-impl<TyTx, TyRx, TrTx, TrRx, C> Transceiver<TyTx, TyRx, TrTx, TrRx, C>
+impl<P: Protocol, Tr: Split> Transceiver<P, Tr>
 where
-    TrRx: RecvTransport,
-    C: CodecFor<TyRx>,
+    Tr::Rx: RecvTransport,
 {
     /// Receive the next message; see [`Receiver::recv`].
+    #[allow(clippy::type_complexity)]
     pub async fn recv<'a>(
         &'a mut self,
-    ) -> Result<<C as CodecFor<TyRx>>::Decoded<'a>, ChannelError<C::Error, TrRx::Error>>
+    ) -> Result<
+        <P::Codec as CodecFor<P::Rx>>::Decoded<'a>,
+        ChannelError<
+            <P::Codec as crate::codec::Codec>::Error,
+            <Tr::Rx as crate::TransportError>::Error,
+        >,
+    >
     where
-        TyRx: 'a,
+        P::Rx: 'a,
     {
         self.rx.recv().await
     }

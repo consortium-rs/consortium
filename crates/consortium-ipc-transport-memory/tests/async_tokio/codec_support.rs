@@ -5,7 +5,7 @@ use crate::common::doorbell::HostDoorbell;
 use consortium_core::UncachedRegion;
 use consortium_core::codec::CodecFor;
 use consortium_core::descriptor::DescriptorHeader;
-use consortium_core::ipc::{Chan, Receiver, Sender};
+use consortium_core::ipc::{Chan, Receiver, Sender, Split};
 use consortium_ipc_transport_memory::{
     ChannelDirection, ChannelLayout, DescState, MAGIC, Primary, RX_UPDATED_ID_OFFSET, Secondary,
     SharedMemoryTransport, VERSION, channel_table_entry_offset, slot, slot_offset, slot_stride,

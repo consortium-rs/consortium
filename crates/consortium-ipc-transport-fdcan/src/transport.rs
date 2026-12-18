@@ -29,7 +29,8 @@
 use core::future::Future;
 
 use consortium_core::ipc::{
-    Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
+    Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
+    TransportError as TransportErrorTrait,
 };
 use embedded_can::Id;
 
@@ -270,9 +271,14 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
     pub fn chan(&self) -> Chan {
         self.tx.chan
     }
+}
 
-    /// Split into the halves for simultaneous typed endpoints.
-    pub fn split(self) -> (FdcanTransportTx<T>, FdcanTransportRx<R>) {
+/// Separates the halves for a simultaneous `Sender<…>` and `Receiver<…>`.
+impl<T, R> Split for FdcanTransport<T, R> {
+    type Tx = FdcanTransportTx<T>;
+    type Rx = FdcanTransportRx<R>;
+
+    fn split(self) -> (Self::Tx, Self::Rx) {
         (self.tx, self.rx)
     }
 }

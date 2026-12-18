@@ -2,7 +2,7 @@
 
 ## COM-A Horizon 1
 
-- **`COM-A1` Validated rkyv decode without `alloc`.** The no-`alloc` path calls
+- **`COM-A1` Validated rkyv decode without `alloc`.** Done (2026-12-18). The no-`alloc` path calls
   `access_unchecked` because `bytecheck` was believed to need `alloc`. The locked rkyv
   0.8.18 has `rkyv::api::low::access` with a validator that has no shared-pointer map, so
   it validates without `alloc`; `IpcSafe` already rules out pointers. `TrustedArchive`

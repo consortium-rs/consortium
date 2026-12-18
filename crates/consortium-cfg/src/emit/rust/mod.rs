@@ -464,16 +464,6 @@ fn controller_init(
         } else {
             Default::default()
         };
-    let (time_field, time_default, time_init) =
-        if analyses.cores.peripherals.hal_crate == "::consortium_hal_stm32mp2" {
-            (quote! {}, quote! {}, time_bringup.clone())
-        } else {
-            (
-                quote! { pub time_driver: bool, },
-                quote! { time_driver: true, },
-                quote! { if config.time_driver { #time_bringup } },
-            )
-        };
     let hal_peripherals = if has_peripherals
         || !doorbell_arguments.is_empty()
         || !time_bringup.is_empty()
@@ -575,14 +565,13 @@ fn controller_init(
             pub logger: bool,
             pub mpu: bool,
             pub nvic: bool,
-            #time_field
             #clock_field
         }
 
         #[cfg(target_arch = "arm")]
         impl ::core::default::Default for Config {
             fn default() -> Self {
-                Self { logger: true, mpu: true, nvic: true, #time_default #clock_default }
+                Self { logger: true, mpu: true, nvic: true, #clock_default }
             }
         }
 
@@ -605,7 +594,7 @@ fn controller_init(
             #early_pins
             #ccm_snapshot
             #clock_init
-            #time_init
+            #time_bringup
             __consortium_install_channels(#(__p.#doorbell_arguments),*);
             let channels = Channels::take();
             #peripheral_init

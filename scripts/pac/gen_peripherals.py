@@ -34,8 +34,9 @@ The HAL's `lib.rs` mounts the active chip's file as a private `chip` module and
 re-exports `peripherals` and `Peripherals` from it, so the singletons land at
 `consortium_hal_<family>::peripherals::<NAME>` the way Embassy's do.
 
-Driver bindings are available with their chip. Only the i.MX 9 time-driver
-binding still follows the HAL's global time-driver feature. The chip HAL's `bell` module supplies the singleton
+Driver bindings are available with their chip, the time drivers included: generated
+`init()` installs the global `embassy-time-driver`, so no Cargo feature gates one.
+The chip HAL's `bell` module supplies the singleton
 bindings for the register models in `consortium-core`.
 
 Run from the repository root:
@@ -87,9 +88,6 @@ class Binding:
     #: drivers that need hardware some instances of a block kind lack, such as
     #: the time driver's two capture/compare channels.
     only: tuple[str, ...] = ()
-    #: Cargo feature gating the module that defines `macro`. Only the time
-    #: drivers, which install a global `embassy-time-driver`, are opt-in.
-    feature: str | None = None
 
 
 @dataclass(frozen=True)
@@ -204,7 +202,7 @@ IMX9_BINDINGS = (
     Binding("crate::lptmr::impl_lptmr", ("lptmr",)),
     Binding("crate::spi::impl_spi", ("lpspi",)),
     Binding("crate::timer::impl_tpm", ("tpm",)),
-    Binding("crate::timer_driver::impl_lpit", ("lpit",), feature="time-driver-lpit"),
+    Binding("crate::timer_driver::impl_lpit", ("lpit",)),
     Binding("crate::uart::impl_uart", ("lpuart",)),
     Binding("crate::watchdog::impl_watchdog", ("wdog",)),
 )
@@ -856,8 +854,6 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
             lines.append(f"{binding.macro}!({', '.join(arguments)});")
         if not lines:
             continue
-        if binding.feature is not None:
-            out.append(f'#[cfg(feature = "{binding.feature}")]')
         out.append("mod " + binding.macro.split("::")[1] + "_bindings {")
         if any("Line::" in line for line in lines):
             out.append("    use ::consortium_hal::line::Line;")

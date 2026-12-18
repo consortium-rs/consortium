@@ -15,7 +15,7 @@ rust-version.workspace = true
 # Every driver module is always compiled, as in Embassy: a binary pays only for
 # the drivers it constructs, and which core owns a peripheral is settled by the
 # manifest and the singletons, not by what was compiled in.
-default = ["mimx95", "time-driver-lpit"]
+default = ["mimx95"]
 # Chip selection — forwarded to the PAC and core. Choose exactly one; enabling several is
 # a PAC compile error. Dependents that select a different chip must set
 # `default-features = false` so the default `mimx95` is not also pulled in.
@@ -26,9 +26,6 @@ mimx952 = ["consortium-core/mimx952", "consortium-pac-imx9/mimx952"]
 rt = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
 # Forwarded to the PAC and to the generated peripheral singletons.
 defmt = ["consortium-pac-imx9/defmt"]
-# The LPIT1-backed Embassy time driver. Opt-in because it installs the global
-# `embassy-time-driver` implementation, of which a binary may have one.
-time-driver-lpit = ["dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
 
 [dependencies]
 consortium-core     = { default-features = false, path = "../consortium-core", version = "0.7.0" }
@@ -42,8 +39,8 @@ critical-section         = { version = "1.2.0" }
 embassy-embedded-hal     = { default-features = false, version = "0.6.0" }
 embassy-hal-internal     = { version = "0.5.0" }
 embassy-sync             = { version = "0.9.0" }
-embassy-time-driver      = { optional = true, version = "0.2.3" }
-embassy-time-queue-utils = { optional = true, version = "0.3.2" }
+embassy-time-driver      = { version = "0.2.3" }
+embassy-time-queue-utils = { version = "0.3.2" }
 embedded-can             = { version = "0.4.1" }
 embedded-hal             = { version = "1.0.0" }
 embedded-hal-async       = { version = "1.0.0" }

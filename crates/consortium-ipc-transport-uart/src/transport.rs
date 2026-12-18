@@ -28,7 +28,8 @@
 //! See [`crate::io`].
 
 use consortium_core::ipc::{
-    Chan, Connect, MaybeSend, RecvTransport, SendTransport, TransportError as TransportErrorTrait,
+    Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
+    TransportError as TransportErrorTrait,
 };
 
 use crate::error::Error;
@@ -229,10 +230,14 @@ impl<R, W> UartTransport<R, W> {
     pub fn chan(&self) -> Chan {
         self.tx.chan
     }
+}
 
-    /// Consume this transport and return a `(send, recv)` half-pair, for
-    /// simultaneous `Sender<…>` and `Receiver<…>` endpoints.
-    pub fn split(self) -> (UartTransportTx<W>, UartTransportRx<R>) {
+/// Separates the halves for a simultaneous `Sender<…>` and `Receiver<…>`.
+impl<R, W> Split for UartTransport<R, W> {
+    type Tx = UartTransportTx<W>;
+    type Rx = UartTransportRx<R>;
+
+    fn split(self) -> (Self::Tx, Self::Rx) {
         (self.tx, self.rx)
     }
 }

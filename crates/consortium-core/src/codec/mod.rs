@@ -56,9 +56,9 @@
 //! | ---------- | ------------------------------------------------ |
 //! | `postcard` | `PostcardCodec` (serde, compact, owned decode)   |
 //! | `prost`    | `ProstCodec` (protobuf, owned decode)            |
-//! | `rkyv`     | `RkyvCodec`, `TrustedArchive` (zero-copy)      |
-//! | `alloc`    | heap-backed paths, including validated rkyv        |
-//! | `std`      | `alloc` plus std-backed rkyv validation            |
+//! | `rkyv`     | `RkyvCodec` (zero-copy, validated)               |
+//! | `alloc`    | rkyv encodes through a growable `AlignedVec`       |
+//! | `std`      | `alloc` plus std-backed rkyv errors                |
 //! | `defmt`    | `defmt`-encodable postcard errors                  |
 //!
 //! # Example
@@ -149,9 +149,3 @@ pub trait CodecFor<T>: Codec {
     where
         T: 'buf;
 }
-
-#[cfg(feature = "rkyv")]
-pub use consortium_macros::TrustedArchive;
-
-#[cfg(feature = "rkyv")]
-pub use self::rkyv::TrustedArchive;

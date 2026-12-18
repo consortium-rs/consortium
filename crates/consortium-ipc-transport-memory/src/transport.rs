@@ -2,7 +2,7 @@ use core::{future::Future, marker::PhantomData};
 
 use consortium_core::ipc::{
     AckSendTransport, Chan, Connect, Doorbell, MaybeSend, Primary, RecvTransport, Secondary,
-    SendTransport, Side, TransportError,
+    SendTransport, Side, Split, TransportError,
 };
 use consortium_core::{
     CachedRegion, Region, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
@@ -620,36 +620,34 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTrans
             self.tx.ack_capable
         );
     }
+}
 
-    /// Consume this transport and return a `(send, recv)` half-pair.
-    ///
-    /// A single `SharedMemoryTransport` cannot be held by a [`Sender`] and a [`Receiver`] at once
-    /// because both would need `&mut` access.  `split` solves this by producing two
-    /// independent owned halves:
-    ///
-    /// - [`SharedMemoryTransportTx`] implements [`SendTransport`] — pass it to
-    ///   [`Sender`].
-    /// - [`SharedMemoryTransportRx`] implements [`RecvTransport`] — pass it to
-    ///   [`Receiver`].
-    ///
-    /// Both halves alias the same shared memory region; the same aliasing invariants
-    /// as [`new`](Self::new) apply.  The doorbell and region are cloned for the Rx
-    /// half; the originals move into the Tx half.
-    ///
-    /// [`Sender`]: consortium_core::ipc::Sender
-    /// [`Receiver`]: consortium_core::ipc::Receiver
-    /// [`SendTransport`]: consortium_core::ipc::SendTransport
-    /// [`RecvTransport`]: consortium_core::ipc::RecvTransport
-    pub fn split(
-        self,
-    ) -> (
-        SharedMemoryTransportTx<S, D, R>,
-        SharedMemoryTransportRx<S, D, R>,
-    )
-    where
-        D: Clone,
-        R: Clone,
-    {
+/// Splitting into a `(send, recv)` half-pair.
+///
+/// A single `SharedMemoryTransport` cannot be held by a [`Sender`] and a [`Receiver`] at once
+/// because both would need `&mut` access.  `split` solves this by producing two
+/// independent owned halves:
+///
+/// - [`SharedMemoryTransportTx`] implements [`SendTransport`] — pass it to
+///   [`Sender`].
+/// - [`SharedMemoryTransportRx`] implements [`RecvTransport`] — pass it to
+///   [`Receiver`].
+///
+/// Both halves alias the same shared memory region; the same aliasing invariants
+/// as [`SharedMemoryTransport::new`] apply.  The doorbell and region are cloned for the Rx
+/// half; the originals move into the Tx half.
+///
+/// [`Sender`]: consortium_core::ipc::Sender
+/// [`Receiver`]: consortium_core::ipc::Receiver
+/// [`SendTransport`]: consortium_core::ipc::SendTransport
+/// [`RecvTransport`]: consortium_core::ipc::RecvTransport
+impl<S: Side, D: Doorbell + Clone, R: RegionSharedMemoryTransportable + Clone> Split
+    for SharedMemoryTransport<S, D, R>
+{
+    type Tx = SharedMemoryTransportTx<S, D, R>;
+    type Rx = SharedMemoryTransportRx<S, D, R>;
+
+    fn split(self) -> (Self::Tx, Self::Rx) {
         let rx_link = self.link.clone();
         (
             SharedMemoryTransportTx {

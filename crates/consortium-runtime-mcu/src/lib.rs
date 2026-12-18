@@ -99,9 +99,6 @@
 //! Enabling `defmt` here is not sufficient on its own: `defmt`'s macros expand to
 //! literal `defmt::` paths, so **the firmware crate that includes the generated module
 //! must also depend on `defmt` directly.**
-//!
-//! `stm32mp2xx` is a compatibility alias for `stm32mp25x`; new code should name a chip
-//! family directly so STM32MP21 can select IPCC without HSEM.
 
 pub mod mpu;
 pub mod rsc_table;

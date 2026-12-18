@@ -117,7 +117,7 @@
 //! and every slot, and that nothing else aliases the window.
 //!
 //! ```rust,ignore
-//! use consortium_core::ipc::{Connect, Secondary};
+//! use consortium_core::ipc::{Connect, Secondary, Split};
 //! use consortium_ipc_transport_memory::{DescriptorLayout, SharedMemoryTransport};
 //!
 //! let mut transport = unsafe {
@@ -233,7 +233,7 @@ mod slot_internal;
 mod transport;
 pub(crate) mod utils;
 
-pub use consortium_core::ipc::{Primary, Secondary, Side};
+pub use consortium_core::ipc::{Primary, Protocol, Secondary, Side};
 pub use descriptor::{
     CHANNEL_NUM_MAX, ChannelDirection, ChannelLayout, DESCRIPTOR_LENGTH, DescState, Descriptor,
     DescriptorLayout, FLAG_CHAN_ACK_CAPABLE, MAGIC, RX_UPDATED_ID_OFFSET, SLOT_ALIGNMENT, VERSION,

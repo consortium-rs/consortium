@@ -18,7 +18,6 @@ workspace = true
 proc-macro = true
 
 [features]
-codec   = ["dep:consortium-macros-impl"]
 default = []
 ipc     = ["dep:consortium-macros-impl"]
 log     = ["dep:consortium-macros-impl"]

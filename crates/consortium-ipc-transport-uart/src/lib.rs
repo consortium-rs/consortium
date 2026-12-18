@@ -155,6 +155,7 @@
 //! # Example
 //!
 //! ```rust,ignore
+//! use consortium_core::ipc::Split;
 //! use consortium_ipc_transport_uart::{UartTransport, rx_buf_len, tx_buf_len};
 //!
 //! const MTU: usize = 256;

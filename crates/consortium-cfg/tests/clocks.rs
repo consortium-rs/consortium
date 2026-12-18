@@ -711,7 +711,7 @@ div = 1
     assert!(!rust.contains("32000000u64"));
     let snapshot = rust.find("Clocks :: snapshot").unwrap();
     let check = rust.find("clock :: root_frequency").unwrap();
-    let timer = rust.find("if config . time_driver").unwrap();
+    let timer = rust.find("timer_driver :: bringup").unwrap();
     assert!(snapshot < check && check < timer);
 }
 
@@ -789,7 +789,7 @@ tolerance = 1_000_000
         let agent = rust.find("let __scmi").unwrap();
         let read = rust.find("Clocks :: new").unwrap();
         let install = rust.find("__clocks . install").unwrap();
-        let timer = rust.find("if config . time_driver").unwrap();
+        let timer = rust.find("timer_driver :: bringup").unwrap();
         let drivers = rust.find(r#"clock :: frequency ("LPUART3")"#).unwrap();
         assert!(agent < read && read < install && install < timer && timer < drivers);
     }

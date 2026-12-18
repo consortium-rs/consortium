@@ -44,20 +44,20 @@ carries the exclusivity obligation the safe path discharges.
 Every driver is always compiled, as in Embassy; only the time driver is behind a
 feature (on by default).
 
-| Module           | Covers                                                      |
-| ---------------- | ----------------------------------------------------------- |
-| `adc`            | ADC                                                         |
-| `bell`           | Firmware MU doorbell constructor                            |
-| `can`            | FlexCAN                                                     |
-| `dma`            | eDMA                                                        |
-| `gpio`           | GPIO / pin handles                                          |
-| `i2c`            | LPI2C                                                       |
-| `i3c`            | I3C                                                         |
-| `spi`            | LPSPI                                                       |
-| `timer`, `lptmr` | General timers, LPTMR                                       |
-| `timer_driver`   | Embassy time driver over LPIT1 (feature `time-driver-lpit`) |
-| `uart`           | LPUART, including IRQ-buffered `BufferedUart`               |
-| `watchdog`       | WDOG1–5                                                     |
+| Module           | Covers                                                          |
+| ---------------- | --------------------------------------------------------------- |
+| `adc`            | ADC                                                             |
+| `bell`           | Firmware MU doorbell constructor                                |
+| `can`            | FlexCAN                                                         |
+| `dma`            | eDMA                                                            |
+| `gpio`           | GPIO / pin handles                                              |
+| `i2c`            | LPI2C                                                           |
+| `i3c`            | I3C                                                             |
+| `spi`            | LPSPI                                                           |
+| `timer`, `lptmr` | General timers, LPTMR                                           |
+| `timer_driver`   | Embassy time driver over LPIT1, installed by generated `init()` |
+| `uart`           | LPUART, including IRQ-buffered `BufferedUart`                   |
+| `watchdog`       | WDOG1–5                                                         |
 
 `timer_driver` is what `consortium-cfg` brings up in the generated `init()` when the core
 has a supported timer. `uart`'s `BufferedUart` is what

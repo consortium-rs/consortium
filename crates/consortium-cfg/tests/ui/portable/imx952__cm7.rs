@@ -197,7 +197,6 @@ pub struct Config {
     pub logger: bool,
     pub mpu: bool,
     pub nvic: bool,
-    pub time_driver: bool,
     pub clock_check: ClockCheck,
 }
 #[cfg(target_arch = "arm")]
@@ -207,7 +206,6 @@ impl ::core::default::Default for Config {
             logger: true,
             mpu: true,
             nvic: true,
-            time_driver: true,
             clock_check: ClockCheck::default(),
         }
     }
@@ -474,12 +472,8 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
         __clocks.install();
     }
-    if config.time_driver {
-        ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
-        ::consortium_runtime_mcu::log::trace!(
-            "consortium controller init: time driver up"
-        );
-    }
+    ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
+    ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
     __consortium_install_channels(__p.MU8_MUB, __p.MU7_MUB);
     let channels = Channels::take();
     ::consortium_hal_imx9::assign_pins!(

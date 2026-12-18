@@ -130,7 +130,7 @@ mod rkyv {
 #[cfg(all(feature = "rkyv", not(feature = "alloc")))]
 mod rkyv_no_alloc {
     use super::round_trip;
-    use consortium_core::codec::{RkyvCodec, TrustedArchive};
+    use consortium_core::codec::RkyvCodec;
     use rkyv::{Archive, Serialize};
 
     #[repr(C, align(16))]
@@ -140,16 +140,11 @@ mod rkyv_no_alloc {
         argument: u16,
     }
 
-    // SAFETY: `Command` archives to fixed-size integer fields with no
-    // address-space-local state, and this test decodes from a 16-byte-aligned
-    // buffer containing bytes produced by `RkyvCodec::encode` for `Command`.
-    unsafe impl TrustedArchive for Command {}
-
     #[repr(align(16))]
     struct AlignedBuf<const N: usize>([u8; N]);
 
     #[test]
-    fn trusted_message_round_trips_through_public_trait_without_alloc() {
+    fn validated_message_round_trips_through_public_trait_without_alloc() {
         let msg = Command {
             opcode: 3,
             argument: 0x1204,
