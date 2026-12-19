@@ -7,6 +7,7 @@ use super::{Channel, Timer};
 
 /// One PWM period/high-time measurement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PwmMeasurement {
     pub period_ticks: u32,
     pub high_ticks: u32,

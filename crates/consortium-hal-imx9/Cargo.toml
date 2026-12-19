@@ -24,8 +24,15 @@ mimx95  = ["consortium-core/mimx95", "consortium-pac-imx9/mimx95"]
 mimx952 = ["consortium-core/mimx952", "consortium-pac-imx9/mimx952"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
-# Forwarded to the PAC and to the generated peripheral singletons.
-defmt = ["consortium-pac-imx9/defmt"]
+# Derive `defmt::Format` on the public config, error and value types (SUP-D2), and
+# forward to the PAC and the shared HAL. `defmt` is not a default; firmware opts in.
+defmt = [
+  "consortium-core/defmt",
+  "consortium-hal/defmt",
+  "embedded-hal/defmt-03",
+  "consortium-pac-imx9/defmt",
+  "dep:defmt",
+]
 
 [dependencies]
 consortium-core = { default-features = false, path = "../consortium-core", version = "0.7.0" }
@@ -42,6 +49,7 @@ consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9
 cortex-m                 = { version = "0.7" }
 cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
+defmt                    = { optional = true, version = "1" }
 embassy-embedded-hal     = { default-features = false, version = "0.6.0" }
 embassy-hal-internal     = { version = "0.5.0" }
 embassy-sync             = { version = "0.9.0" }

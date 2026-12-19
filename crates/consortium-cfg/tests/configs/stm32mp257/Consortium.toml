@@ -94,3 +94,8 @@ PH6 = { active = "low", initial = "active", mode = "output", name = "status_led"
 PA1 = { bias = "pull-up", mode = "input", name = "input_switch", owner = "cm33" }
 PF2 = { mode = "analog", owner = "cm33" }
 PG7 = { interrupt = "both", name = "wake_button", owner = "cm33" }
+
+[executor.fast]
+core      = "cm33"
+interrupt = "SPI8"
+priority  = 0x40

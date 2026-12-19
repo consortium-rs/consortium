@@ -221,6 +221,38 @@ debounce interval in milliseconds. `use.led = {}` creates a GPIO LED using the
 pin’s name and polarity. Set `mode = "output"` and `initial = "active"` to
 turn it on at probe. The default is off.
 
+### `[executor.<name>]`
+
+Each entry runs an Embassy `InterruptExecutor` on a controller core. Its tasks run
+from the vector of `interrupt`, which the executor pends in software, so they preempt
+the thread-mode executor and every vector of lower priority.
+
+```toml
+[executor.fast]
+core      = "cm33"
+interrupt = "SPI8"
+priority  = 0x40
+```
+
+| Field       | Meaning                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| `core`      | Controller core that runs the executor                                  |
+| `interrupt` | The core's interrupt, named as the chip HAL's `Interrupt` enum names it |
+| `priority`  | NVIC priority byte; lower is more urgent. Generated vectors use `0x80`  |
+
+Pick the line of a peripheral that no core, doorbell, GPIO edge or the time driver
+uses, and that is not steered through IRQSTEER; anything else is `CFG1001`. Generated
+code owns the vector and sets the priority in `init()`. The firmware starts the
+executor and spawns onto the returned `SendSpawner`:
+
+```rust
+let spawner = executors::fast();
+spawner.spawn(control_loop().unwrap());
+```
+
+The firmware crate enables `embassy-executor`'s `executor-interrupt` feature. Tasks
+spawned on it must be `Send`.
+
 ### `[lints]`
 
 Set `suspend_unsupported` to `allow`, `warn` (the default), or `deny` to control

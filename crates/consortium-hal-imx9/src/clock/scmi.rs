@@ -69,6 +69,7 @@ const fn eq(a: &[u8], b: &[u8]) -> bool {
 /// LPIT1 time driver), checks them against the manifest's `expect`s, and
 /// [`install`](Self::install)s it before the time driver and any driver.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Clocks {
     rates: [Option<u64>; SCMI_CLOCKS.len()],
 }

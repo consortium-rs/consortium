@@ -1,0 +1,21 @@
+error[CFG1001]: SPI8 is raised by SPI8, which cm33 uses (peripheral SPI8)
+   ┌─ cfg1001/Consortium.toml:14:13
+   │
+14 │ interrupt = "SPI8"
+   │             ^^^^^^
+   │
+   = help: run the executor from the line of a peripheral no core or platform service uses
+
+error[CFG1001]: cm33 has no interrupt named NOT_A_LINE
+   ┌─ cfg1001/Consortium.toml:24:13
+   │
+24 │ interrupt = "NOT_A_LINE"
+   │             ^^^^^^^^^^^^
+
+error[CFG1001]: TIM2 is raised by TIM2, which the time driver uses (peripheral TIM2)
+   ┌─ cfg1001/Consortium.toml:19:13
+   │
+19 │ interrupt = "TIM2"
+   │             ^^^^^^
+   │
+   = help: run the executor from the line of a peripheral no core or platform service uses

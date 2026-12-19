@@ -127,11 +127,10 @@ impl<const N: usize> State<N> {
     }
 
     fn insert(&mut self, key: ClockKey) {
-        let free = self
-            .counts
-            .iter_mut()
-            .find(|count| count.is_none())
-            .expect("claim table is full");
+        let free = consortium_core::log::unwrap!(
+            self.counts.iter_mut().find(|count| count.is_none()),
+            "claim table is full"
+        );
         *free = Some(Count { key, users: 1 });
     }
 
@@ -196,7 +195,7 @@ impl<const N: usize> Claims<N> {
                 Slot::Ready(_) if state.held() => Err(ClaimError::Busy),
                 Slot::Ready(_) => match core::mem::replace(&mut state.slot, Slot::Empty) {
                     Slot::Ready(backend) => Ok(backend),
-                    _ => unreachable!(),
+                    _ => consortium_core::log::unreachable!(),
                 },
             }
         })
@@ -212,10 +211,10 @@ impl<const N: usize> Claims<N> {
         let backend = critical_section::with(|cs| {
             let mut state = self.state.borrow_ref_mut(cs);
             if let Some(count) = state.find(key) {
-                count.users = count
-                    .users
-                    .checked_add(1)
-                    .expect("claim reference count overflow");
+                count.users = consortium_core::log::unwrap!(
+                    count.users.checked_add(1),
+                    "claim reference count overflow"
+                );
                 return Ok(None);
             }
             match core::mem::replace(&mut state.slot, Slot::InUse) {
@@ -252,13 +251,14 @@ impl<const N: usize> Claims<N> {
     pub fn retain(&self, key: ClockKey) {
         critical_section::with(|cs| {
             let mut state = self.state.borrow_ref_mut(cs);
-            let count = state
-                .find(key)
-                .expect("retained a clock that is not claimed");
-            count.users = count
-                .users
-                .checked_add(1)
-                .expect("claim reference count overflow");
+            let count = consortium_core::log::unwrap!(
+                state.find(key),
+                "retained a clock that is not claimed"
+            );
+            count.users = consortium_core::log::unwrap!(
+                count.users.checked_add(1),
+                "claim reference count overflow"
+            );
         });
     }
 
@@ -276,9 +276,10 @@ impl<const N: usize> Claims<N> {
     ) -> Result<(), ClaimError> {
         let backend = critical_section::with(|cs| {
             let mut state = self.state.borrow_ref_mut(cs);
-            let count = state
-                .find(key)
-                .expect("released a clock that is not claimed");
+            let count = consortium_core::log::unwrap!(
+                state.find(key),
+                "released a clock that is not claimed"
+            );
             count.users -= 1;
             if count.users > 0 {
                 return Ok(None);

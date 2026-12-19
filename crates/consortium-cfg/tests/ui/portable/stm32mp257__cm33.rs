@@ -91,6 +91,21 @@ mod __consortium_vectors {
             >,
         >();
     }
+    #[::consortium_hal_stm32mp2::interrupt]
+    fn SPI8() {
+        // SAFETY: this is the executor's own vector, the only caller of
+        // `on_interrupt` for it.
+        unsafe { super::executors::__FAST.on_interrupt() };
+    }
+}
+/// Interrupt-mode executors from the manifest's `[executor.*]` tables.
+#[cfg(target_arch = "arm")]
+pub mod executors {
+    pub(super) static __FAST: ::embassy_executor::InterruptExecutor = ::embassy_executor::InterruptExecutor::new();
+    /// Starts executor `fast` on `SPI8` and returns its spawner. Panics if it was already started.
+    pub fn fast() -> ::embassy_executor::SendSpawner {
+        __FAST.start(::consortium_hal_stm32mp2::Interrupt::SPI8)
+    }
 }
 #[cfg(target_arch = "arm")]
 const _: () = ::core::assert!(
@@ -240,6 +255,14 @@ fn init(config: Config) -> (Peripherals, Channels) {
             ::consortium_hal_stm32mp2::nvic::set_priority(
                 ::consortium_hal_stm32mp2::Interrupt::EXTI1_7,
                 0x80u8,
+            )
+        };
+        // SAFETY: the executor has not started, so its line is masked and no
+        // priority-based critical section depends on it.
+        unsafe {
+            ::consortium_hal_stm32mp2::nvic::set_priority(
+                ::consortium_hal_stm32mp2::Interrupt::SPI8,
+                64u8,
             )
         };
     }

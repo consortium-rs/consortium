@@ -4,6 +4,7 @@ use super::{Channel, Polarity, Timer, TimerWidth};
 
 /// Counter alignment and update-event behavior.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CountingMode {
     /// Edge-aligned, up-counting.
     EdgeAlignedUp,
@@ -19,6 +20,7 @@ pub enum CountingMode {
 
 /// Output-compare function selected for a channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum OutputCompareMode {
     Frozen = 0,
@@ -33,6 +35,7 @@ pub enum OutputCompareMode {
 
 /// Input signal connected to a capture channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum InputCaptureSelection {
     Direct = 1,
@@ -42,6 +45,7 @@ pub enum InputCaptureSelection {
 
 /// Edge(s) which cause a capture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CaptureEdge {
     Rising,
     Falling,
@@ -50,6 +54,7 @@ pub enum CaptureEdge {
 
 /// Capture prescaler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum CapturePrescaler {
     Div1 = 0,
@@ -60,6 +65,7 @@ pub enum CapturePrescaler {
 
 /// Digital filter setting (`ICxF`/`ETF` encoding from the reference manual).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct InputFilter(u8);
 
 impl InputFilter {
@@ -79,6 +85,7 @@ impl InputFilter {
 
 /// Timer slave-mode controller operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum SlaveMode {
     Disabled = 0,
@@ -93,6 +100,7 @@ pub enum SlaveMode {
 
 /// Trigger input for the slave-mode controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum TriggerSource {
     Internal0 = 0,
@@ -107,6 +115,7 @@ pub enum TriggerSource {
 
 /// Timer input clock division used by digital filters and dead-time logic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum ClockDivision {
     Div1 = 0,
@@ -116,6 +125,7 @@ pub enum ClockDivision {
 
 /// Master trigger-output source (`MMS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum MasterMode {
     Reset = 0,
@@ -130,6 +140,7 @@ pub enum MasterMode {
 
 /// Advanced timer register lock level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum LockLevel {
     Off = 0,
@@ -502,7 +513,7 @@ impl<T> Timer<'_, T> {
         let bit = match break_number {
             1 => 7,
             2 => 8,
-            _ => panic!("break number must be 1 or 2"),
+            _ => consortium_core::log::panic!("break number must be 1 or 2"),
         };
         self.regs()
             .EGR()

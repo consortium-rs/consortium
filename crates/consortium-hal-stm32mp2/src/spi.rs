@@ -76,6 +76,7 @@ type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The receive FIFO overran (a received frame was dropped).
@@ -101,11 +102,13 @@ impl embedded_hal::spi::Error for Error {
 
 /// Platform assignment for the SPI controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// SPI master configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// Target SCK frequency in Hz.
@@ -132,6 +135,7 @@ impl Default for Config {
 
 /// A [`Config`] the instance cannot run at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// The claim was refused: the RIF CID filter grants the instance to another

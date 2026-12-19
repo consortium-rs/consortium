@@ -134,6 +134,7 @@ pub fn priority(irq: impl IrqNumber) -> u8 {
 
 /// The NVIC as the kernel's interrupt controller.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Nvic;
 
 // SAFETY: every method acts on exactly the given line of this core's NVIC.

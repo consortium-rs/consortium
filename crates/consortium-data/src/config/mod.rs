@@ -24,6 +24,7 @@ pub mod dbg;
 pub mod device;
 pub mod dts;
 pub mod endpoints;
+pub mod executor;
 pub mod hmi;
 pub mod ipc;
 pub mod mcore_name;
@@ -47,6 +48,7 @@ pub use dbg::{Dbg, DbgCore, DbgMode};
 pub use device::{BitOrder, BusDevice, ChipSelect};
 pub use dts::Dts;
 pub use endpoints::Endpoints;
+pub use executor::Executor;
 pub use hmi::{Hmi, HmiBackend, HmiEngine, HmiLogical};
 pub use ipc::{Ipc, IpcChannel, IpcChannelConfig, IpcEndpoint, IpcPattern};
 pub use mcore_name::McoreName;
@@ -101,6 +103,9 @@ pub struct Config {
     pub lints: Lints,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub clock: std::collections::BTreeMap<String, ClockNode>,
+    /// Interrupt-mode Embassy executors, keyed by name (`[executor.<name>]`).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub executor: std::collections::BTreeMap<String, Executor>,
 }
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]

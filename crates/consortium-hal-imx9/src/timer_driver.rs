@@ -35,6 +35,7 @@ const LPIT_TCTRL_TSOI: u32 = 1 << 17;
 /// not integers (`bus_aon_root` = 800 MHz / 2 / 3), and the driver's time base
 /// is only as exact as this value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Rate {
     num: u32,
     den: u32,
@@ -462,15 +463,19 @@ pub fn on_timer_interrupt() {
 /// BUSAON), or if the tick rate and the LPIT1 rate do not reduce to a 32-bit
 /// ratio.
 pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
-    let irq = <crate::peripherals::LPIT1 as Instance>::LINES
-        .irq
-        .and_then(|line| line.nvic())
-        .expect("LPIT1 has no direct NVIC line on this core");
+    let irq = consortium_core::log::unwrap!(
+        <crate::peripherals::LPIT1 as Instance>::LINES
+            .irq
+            .and_then(|line| line.nvic()),
+        "LPIT1 has no direct NVIC line on this core"
+    );
 
     let rate = {
         use crate::clock::Clocked;
-        let rate =
-            crate::peripherals::LPIT1::frequency().expect("cannot read the LPIT1 functional clock");
+        let rate = consortium_core::log::unwrap!(
+            crate::peripherals::LPIT1::frequency(),
+            "cannot read the LPIT1 functional clock"
+        );
         match (
             u32::try_from(rate.numerator),
             u32::try_from(rate.denominator),
@@ -478,7 +483,10 @@ pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
             (Ok(num), Ok(den)) => Rate::ratio(num, den),
             // Some fractional PLLs exceed the timer scaler's representation.
             // Keep the full fraction whenever it fits; otherwise use whole Hz.
-            _ => Rate::hz(u32::try_from(rate.whole_hz()).expect("LPIT1 clock exceeds u32")),
+            _ => Rate::hz(consortium_core::log::unwrap!(
+                u32::try_from(rate.whole_hz()),
+                "LPIT1 clock exceeds u32"
+            )),
         }
     };
     init_timer(lpit1, rate).expect("LPIT1 clock claim refused");

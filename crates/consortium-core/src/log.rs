@@ -104,8 +104,8 @@ pub use defmt;
 #[cfg(feature = "log-defmt")]
 #[doc(hidden)]
 pub use defmt::{
-    debug as __defmt_debug, error as __defmt_error, info as __defmt_info, trace as __defmt_trace,
-    warn as __defmt_warn,
+    debug as __defmt_debug, error as __defmt_error, info as __defmt_info, panic as __defmt_panic,
+    trace as __defmt_trace, warn as __defmt_warn,
 };
 #[cfg(feature = "log-tracing")]
 #[doc(hidden)]
@@ -311,3 +311,372 @@ mod tests {
 
 #[doc(inline)]
 pub use crate::{debug, error, info, trace, warn, when_defmt};
+
+// ── Panics and assertions (the `fmt.rs` shim, SUP-D2) ───────────────────────
+//
+// Embassy's HALs carry a private `fmt.rs` whose `panic!`, `assert!` and `unwrap!`
+// go through `defmt` when it is linked, so a firmware image formats its panics with
+// `defmt` instead of pulling in `core::fmt`. These are that shim, shared.
+//
+// Without the `log-defmt` backend every macro forwards to `core`'s own, so host
+// and `tracing` builds behave exactly as the standard macros do. With it, each one
+// panics through `defmt::panic!` and asks no `defmt::Format` of the values it
+// checks: the message names the failing expression instead of printing it. That is
+// deliberate. Feature unification can switch the backend on for a crate whose own
+// `defmt` feature, and so its `Format` derives, is off (see the module docs); a
+// shim that demanded `Format` would then stop that crate compiling. The caller's
+// own format arguments follow the same rules as the level macros.
+
+/// The value `unwrap!` takes apart: an `Option` or a `Result`.
+#[doc(hidden)]
+pub trait __Unwrap {
+    type Value;
+    type Error: core::fmt::Debug;
+    fn __into_result(self) -> Result<Self::Value, Self::Error>;
+}
+
+/// `unwrap!` on `None`.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct __NoneError;
+
+impl<T> __Unwrap for Option<T> {
+    type Value = T;
+    type Error = __NoneError;
+    #[inline]
+    fn __into_result(self) -> Result<T, __NoneError> {
+        self.ok_or(__NoneError)
+    }
+}
+
+impl<T, E: core::fmt::Debug> __Unwrap for Result<T, E> {
+    type Value = T;
+    type Error = E;
+    #[inline]
+    fn __into_result(self) -> Result<T, E> {
+        self
+    }
+}
+
+#[cfg(feature = "log-defmt")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_panic_with {
+    (panic, $($a:tt)*) => {{ use $crate::log::defmt; $crate::log::__defmt_panic!($($a)*) }};
+}
+#[cfg(not(feature = "log-defmt"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_panic_with {
+    (panic, $($a:tt)*) => { ::core::panic!($($a)*) };
+}
+
+/// `panic!` through `defmt` when it is the backend, else `core::panic!`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_panic {
+    () => { $crate::__fmt_panic!("explicit panic") };
+    ($($arg:tt)+) => {
+        $crate::log::__expand_captures!(($crate::__fmt_panic_with) (panic) ($($arg)+))
+    };
+}
+
+/// `unreachable!` through the shim.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_unreachable {
+    () => { $crate::__fmt_panic!("internal error: entered unreachable code") };
+    ($($arg:tt)+) => { $crate::__fmt_panic!($($arg)+) };
+}
+
+/// `todo!` through the shim.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_todo {
+    () => { $crate::__fmt_panic!("not yet implemented") };
+    ($($arg:tt)+) => { $crate::__fmt_panic!($($arg)+) };
+}
+
+#[cfg(feature = "log-defmt")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert {
+    ($cond:expr $(,)?) => {
+        if !$cond {
+            $crate::__fmt_panic!("assertion failed: {}", ::core::stringify!($cond));
+        }
+    };
+    ($cond:expr, $($arg:tt)+) => {
+        if !$cond {
+            $crate::__fmt_panic!($($arg)+);
+        }
+    };
+}
+#[cfg(not(feature = "log-defmt"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert {
+    ($($arg:tt)*) => { ::core::assert!($($arg)*) };
+}
+
+#[cfg(feature = "log-defmt")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert_eq {
+    ($left:expr, $right:expr $(,)?) => {
+        match (&$left, &$right) {
+            (left, right) => {
+                if !(*left == *right) {
+                    $crate::__fmt_panic!(
+                        "assertion failed: `{} == {}`",
+                        ::core::stringify!($left),
+                        ::core::stringify!($right)
+                    );
+                }
+            }
+        }
+    };
+    ($left:expr, $right:expr, $($arg:tt)+) => {
+        match (&$left, &$right) {
+            (left, right) => {
+                if !(*left == *right) {
+                    $crate::__fmt_panic!($($arg)+);
+                }
+            }
+        }
+    };
+}
+#[cfg(not(feature = "log-defmt"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert_eq {
+    ($($arg:tt)*) => { ::core::assert_eq!($($arg)*) };
+}
+
+#[cfg(feature = "log-defmt")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert_ne {
+    ($left:expr, $right:expr $(,)?) => {
+        match (&$left, &$right) {
+            (left, right) => {
+                if *left == *right {
+                    $crate::__fmt_panic!(
+                        "assertion failed: `{} != {}`",
+                        ::core::stringify!($left),
+                        ::core::stringify!($right)
+                    );
+                }
+            }
+        }
+    };
+    ($left:expr, $right:expr, $($arg:tt)+) => {
+        match (&$left, &$right) {
+            (left, right) => {
+                if *left == *right {
+                    $crate::__fmt_panic!($($arg)+);
+                }
+            }
+        }
+    };
+}
+#[cfg(not(feature = "log-defmt"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_assert_ne {
+    ($($arg:tt)*) => { ::core::assert_ne!($($arg)*) };
+}
+
+/// `debug_assert!` through the shim: checked only with `debug_assertions`.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_debug_assert {
+    ($($arg:tt)*) => { if ::core::cfg!(debug_assertions) { $crate::__fmt_assert!($($arg)*); } };
+}
+
+/// `debug_assert_eq!` through the shim.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_debug_assert_eq {
+    ($($arg:tt)*) => { if ::core::cfg!(debug_assertions) { $crate::__fmt_assert_eq!($($arg)*); } };
+}
+
+/// `debug_assert_ne!` through the shim.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_debug_assert_ne {
+    ($($arg:tt)*) => { if ::core::cfg!(debug_assertions) { $crate::__fmt_assert_ne!($($arg)*); } };
+}
+
+#[cfg(feature = "log-defmt")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_unwrap {
+    ($value:expr $(,)?) => {
+        match $crate::log::__Unwrap::__into_result($value) {
+            ::core::result::Result::Ok(value) => value,
+            ::core::result::Result::Err(_) => {
+                $crate::__fmt_panic!("unwrap of `{}` failed", ::core::stringify!($value))
+            }
+        }
+    };
+    ($value:expr, $($arg:tt)+) => {
+        match $crate::log::__Unwrap::__into_result($value) {
+            ::core::result::Result::Ok(value) => value,
+            ::core::result::Result::Err(_) => $crate::__fmt_panic!($($arg)+),
+        }
+    };
+}
+#[cfg(not(feature = "log-defmt"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __fmt_unwrap {
+    ($value:expr $(,)?) => {
+        match $crate::log::__Unwrap::__into_result($value) {
+            ::core::result::Result::Ok(value) => value,
+            ::core::result::Result::Err(error) => ::core::panic!(
+                "unwrap of `{}` failed: {:?}",
+                ::core::stringify!($value),
+                error
+            ),
+        }
+    };
+    ($value:expr, $($arg:tt)+) => {
+        match $crate::log::__Unwrap::__into_result($value) {
+            ::core::result::Result::Ok(value) => value,
+            ::core::result::Result::Err(error) => ::core::panic!(
+                "{}: {:?}",
+                ::core::format_args!($($arg)+),
+                error
+            ),
+        }
+    };
+}
+
+/// Panics, through `defmt` when it is the logging backend.
+///
+/// The same arguments as [`core::panic!`], in the portable format subset.
+#[doc(inline)]
+pub use crate::__fmt_panic as panic;
+
+/// Panics with "entered unreachable code", through the shim.
+#[doc(inline)]
+pub use crate::__fmt_unreachable as unreachable;
+
+/// Panics with "not yet implemented", through the shim.
+#[doc(inline)]
+pub use crate::__fmt_todo as todo;
+
+/// [`core::assert!`] through the shim. Under `defmt` the message names the condition.
+#[doc(inline)]
+pub use crate::__fmt_assert as assert;
+
+/// [`core::assert_eq!`] through the shim. Under `defmt` the message names both
+/// operands instead of printing them, so they need no `defmt::Format`.
+#[doc(inline)]
+pub use crate::__fmt_assert_eq as assert_eq;
+
+/// [`core::assert_ne!`] through the shim, with the same `defmt` rule as `assert_eq!`.
+#[doc(inline)]
+pub use crate::__fmt_assert_ne as assert_ne;
+
+/// [`core::debug_assert!`] through the shim.
+#[doc(inline)]
+pub use crate::__fmt_debug_assert as debug_assert;
+
+/// [`core::debug_assert_eq!`] through the shim.
+#[doc(inline)]
+pub use crate::__fmt_debug_assert_eq as debug_assert_eq;
+
+/// [`core::debug_assert_ne!`] through the shim.
+#[doc(inline)]
+pub use crate::__fmt_debug_assert_ne as debug_assert_ne;
+
+/// Unwraps an `Option` or a `Result`, panicking through the shim.
+///
+/// `unwrap!(value)` or `unwrap!(value, "message {}", arg)`. Without `defmt` the
+/// panic prints the error with `Debug`, as `Result::unwrap` does; under `defmt` it
+/// names the expression and asks nothing of the error type.
+#[doc(inline)]
+pub use crate::__fmt_unwrap as unwrap;
+
+// Never run: keeps every shim macro's expansion type-checked for whichever backend
+// the build enables, including `defmt` on a firmware target. The values are not
+// `defmt::Format`, which is the point: the shim must not ask it of them.
+#[cfg(test)]
+#[allow(dead_code, clippy::eq_op, unreachable_code)]
+fn shim_compiles_for_enabled_backends(flag: bool, value: Option<u8>, result: Result<u8, ()>) -> u8 {
+    struct Opaque(u8);
+    impl PartialEq for Opaque {
+        fn eq(&self, other: &Self) -> bool {
+            self.0 == other.0
+        }
+    }
+    impl core::fmt::Debug for Opaque {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.write_str("Opaque")
+        }
+    }
+    let channel = 3u8;
+    crate::log::assert!(flag);
+    crate::log::assert!(flag, "flag off on channel {}", channel);
+    crate::log::assert_eq!(Opaque(1), Opaque(1));
+    crate::log::assert_eq!(Opaque(1), Opaque(1), "channel {channel}");
+    crate::log::assert_ne!(Opaque(1), Opaque(2));
+    crate::log::debug_assert!(flag);
+    crate::log::debug_assert_eq!(channel, 3);
+    crate::log::debug_assert_ne!(channel, 4);
+    let a = crate::log::unwrap!(value);
+    let b = crate::log::unwrap!(result, "no result on channel {}", channel);
+    if flag {
+        crate::log::unreachable!();
+    }
+    if a == 0 {
+        crate::log::todo!();
+    }
+    if b == 0 {
+        crate::log::panic!("channel {channel} failed");
+    }
+    a + b
+}
+
+#[cfg(all(test, not(feature = "log-defmt")))]
+mod shim_tests {
+    #[test]
+    fn unwrap_passes_values_through() {
+        assert_eq!(crate::log::unwrap!(Some(3u8)), 3);
+        assert_eq!(crate::log::unwrap!(Ok::<u8, ()>(4), "never {}", 1), 4);
+    }
+
+    #[test]
+    #[should_panic(expected = "unwrap of `None::<u8>` failed: __NoneError")]
+    fn unwrap_of_none_names_the_expression() {
+        let _ = crate::log::unwrap!(None::<u8>);
+    }
+
+    #[test]
+    #[should_panic(expected = "bad channel 7: \"io\"")]
+    fn unwrap_with_message_appends_the_error() {
+        let channel = 7;
+        let _ = crate::log::unwrap!(Err::<u8, _>("io"), "bad channel {}", channel);
+    }
+
+    #[test]
+    #[should_panic(expected = "assertion `left == right` failed")]
+    fn assert_eq_forwards_to_core() {
+        crate::log::assert_eq!(1, 2);
+    }
+
+    #[test]
+    #[should_panic(expected = "entered unreachable code")]
+    fn unreachable_panics() {
+        crate::log::unreachable!();
+    }
+
+    #[test]
+    fn passing_assertions_are_silent() {
+        crate::log::assert!(true);
+        crate::log::assert_ne!(1, 2);
+        crate::log::debug_assert_eq!(2, 2);
+    }
+}

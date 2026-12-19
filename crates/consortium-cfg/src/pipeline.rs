@@ -146,6 +146,7 @@ impl Resolved {
     /// Adds the implicit resources used by the target's generated bring-up.
     pub fn legalize(mut self, dcx: &mut DiagCtxt) -> Result<Legalized, ErrorGuaranteed> {
         legalize::apply(&self.manifest, &mut self.builder, dcx)?;
+        crate::resolve::executor::check(&self.manifest, &self.builder, dcx)?;
         let notices = collect(dcx, |report| {
             clocks::resolve(&self.manifest, &mut self.builder, report)
         })?;

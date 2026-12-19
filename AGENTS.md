@@ -898,6 +898,16 @@ peripheral borrow until drop. `just pac-test` checks every generated impl
 against its signal row, and `tests/dma_trybuild.rs` in each HAL covers request
 mismatches.
 
+Each chip HAL's `defmt` feature enables `consortium-hal/defmt`, `consortium-core/defmt`
+and `embedded-hal/defmt-03`, and every public non-generic config, error and enum type
+derives `defmt::Format` behind it (`#[cfg_attr(feature = "defmt", derive(defmt::Format))]`;
+CAN `Frame` formats by hand). Give new public types the same derive.
+
+`consortium_hal_stm32mp2::uid::uid()` (SUP-D2) reads the 96-bit ID from OTP words 5–7
+through the BSEC shadow registers (`BSEC_BASE` in the generated chip map), checking
+`OTPVLDR` and claiming the BSEC clock; `Uid::serial` matches U-Boot's `serial#`. Not
+run on hardware. The i.MX 9 ID comes from the ELE `GET_INFO` call (`SUP-D2.1`).
+
 STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
 cut 1.
@@ -984,6 +994,16 @@ Current top-level schema:
   (no DRM shell yet). `[hmi.logical]` contains `width` and `height` for the
   logical UI viewport and defaults to `480` × `272`; the builder passes these
   dimensions to the Pocket runtime.
+- `[executor.<name>]` (SUP-D2) contains `core`, `interrupt` (the PAC `Interrupt` name
+  on that core) and `priority` (the NVIC priority byte; generated vectors use `0x80`).
+  Generated code emits a `static` `embassy_executor::InterruptExecutor`, its vector in
+  `__consortium_vectors`, the priority in `init()` under `config.nvic`, and
+  `executors::<name>()`, which starts it and returns its `SendSpawner`; the firmware
+  enables `embassy-executor`'s `executor-interrupt`. `CFG1001` rejects a core without a
+  PAC interrupt table, an unknown or IRQSTEER-steered line, a line two executors share,
+  and a line raised by anything already claimed (peripheral, doorbell, DMA channel, GPIO
+  port, EXTI line, time-driver timer). It is checked in `resolve::executor` after every
+  other claim and emitted from the manifest by `emit::rust::executor`.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
   a kernel-clock rate; from SUP-C every family's controller core rejects it as
@@ -1233,7 +1253,11 @@ signatures follow the real typed API; keep the two in step when `optee_utee` cha
 
 `consortium_core::log` is a `no_std` macro facade with optional `defmt` and `tracing`
 backends (core's `log-defmt` / `log-tracing` features, implied by its `defmt` / `std`).
-The macros are exported at core's root and re-exported from `log`. Both may be enabled, or neither (no-op). Use the portable format-string plus
+The macros are exported at core's root and re-exported from `log`. Both may be enabled, or neither (no-op). `log` also carries Embassy's `fmt.rs` shim
+(SUP-D2): `log::{panic, unreachable, todo, assert, assert_eq, assert_ne, debug_assert*,
+unwrap}` forward to `core` without `log-defmt` and to `defmt::panic!` with it, naming
+the expression rather than formatting values; firmware-side code (the chip HALs) uses
+them instead of `.expect`/`panic!`. Use the portable format-string plus
 positional-arguments subset in shared code; backend-specific `defmt` hints and
 `tracing` fields are only safe when that backend is exclusively enabled. Arguments must
 not have side effects because disabled log calls do not evaluate them.

@@ -33,6 +33,7 @@ const SBR_MAX: u64 = 0x1fff;
 
 /// UART line error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// Received data was lost because the receive register was full.
@@ -79,6 +80,7 @@ pub use consortium_hal::bus::uart::DeviceHwConfig;
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub clock_hz: u32,
     pub device: Option<DeviceHwConfig>,
@@ -86,6 +88,7 @@ pub struct HwConfig {
 
 /// UART configuration. The frame format is fixed at 8N1.
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     /// Baud rate in bits per second.
     pub baudrate: u32,
@@ -99,6 +102,7 @@ impl Default for Config {
 
 /// Invalid UART configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// Platform clock claim refused.
@@ -186,7 +190,7 @@ impl State {
             // until the line is configured and recorded.
             unsafe { crate::interrupt::enable_line(line) };
             let active = self.active.borrow(cs);
-            let mut current = active.get().unwrap();
+            let mut current = consortium_core::log::unwrap!(active.get());
             current.line = Some(line);
             active.set(Some(current));
         });

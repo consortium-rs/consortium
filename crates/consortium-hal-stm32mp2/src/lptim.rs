@@ -94,6 +94,7 @@ const DIER_CC2DE: u32 = 1 << 25;
 
 /// Capture/compare channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Channel {
     Ch1,
     Ch2,
@@ -121,6 +122,7 @@ pub trait LptimChannel: sealed::LptimChannel {
 
 /// Marker for [`Channel::Ch1`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Ch1;
 impl sealed::LptimChannel for Ch1 {}
 impl LptimChannel for Ch1 {
@@ -129,6 +131,7 @@ impl LptimChannel for Ch1 {
 
 /// Marker for [`Channel::Ch2`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Ch2;
 impl sealed::LptimChannel for Ch2 {}
 impl LptimChannel for Ch2 {
@@ -137,6 +140,7 @@ impl LptimChannel for Ch2 {
 
 /// Counter event which may be awaited.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum Event {
     CaptureCompare1 = 0,
@@ -156,6 +160,7 @@ impl Event {
 
 /// External trigger edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum TriggerEdge {
     Software = 0,
@@ -166,6 +171,7 @@ pub enum TriggerEdge {
 
 /// Capture/output polarity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum Edge {
     Rising = 0,
@@ -175,6 +181,7 @@ pub enum Edge {
 
 /// PWM output polarity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Polarity {
     ActiveHigh,
     ActiveLow,
@@ -182,6 +189,7 @@ pub enum Polarity {
 
 /// LPTIM configuration error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     FrequencyOutOfRange,
 }
@@ -240,6 +248,7 @@ impl State {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -1050,11 +1059,10 @@ impl Future for LptimDmaTransfer<'_, Async> {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let result = Pin::new(
-            this.transfer
-                .as_mut()
-                .expect("transfer polled after completion"),
-        )
+        let result = Pin::new(consortium_core::log::unwrap!(
+            this.transfer.as_mut(),
+            "transfer polled after completion"
+        ))
         .poll(cx);
         if result.is_ready() {
             drop(this.transfer.take());
@@ -1067,11 +1075,9 @@ impl Future for LptimDmaTransfer<'_, Async> {
 impl<DM> LptimDmaTransfer<'_, DM> {
     /// Busy-wait for completion.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
-        let result = self
-            .transfer
-            .take()
-            .expect("transfer already consumed")
-            .wait_blocking();
+        let result =
+            consortium_core::log::unwrap!(self.transfer.take(), "transfer already consumed")
+                .wait_blocking();
         dier_modify(self.regs, |dier| dier & !self.dma_enable);
         result
     }
@@ -1115,23 +1121,17 @@ impl<'a, 'd, T, M> RingBufferedPwm<'a, 'd, T, M> {
 
     /// Number of queued duty values.
     pub fn len(&self) -> Result<usize, RingError> {
-        self.ring.as_ref().expect("ring has been released").len()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").len()
     }
 
     /// Whether no duty values are queued.
     pub fn is_empty(&self) -> Result<bool, RingError> {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_empty()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_empty()
     }
 
     /// Ring capacity in duty values.
     pub fn capacity(&self) -> usize {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .capacity()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").capacity()
     }
 
     /// Pause the DMA channel.
@@ -1146,10 +1146,7 @@ impl<'a, 'd, T, M> RingBufferedPwm<'a, 'd, T, M> {
 
     /// Whether the DMA channel is active.
     pub fn is_running(&self) -> bool {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_running()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_running()
     }
 
     /// Stop DMA and disable update-event requests.
@@ -1164,7 +1161,7 @@ impl<'a, 'd, T, M> RingBufferedPwm<'a, 'd, T, M> {
     }
 
     fn ring_mut(&mut self) -> &mut WritableRingBuffer<'a, u16> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 }
 
@@ -1207,23 +1204,17 @@ impl<'a, 'd, T, M> RingBufferedCapture<'a, 'd, T, M> {
 
     /// Number of unread capture values.
     pub fn len(&self) -> Result<usize, RingError> {
-        self.ring.as_ref().expect("ring has been released").len()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").len()
     }
 
     /// Whether there are no unread capture values.
     pub fn is_empty(&self) -> Result<bool, RingError> {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_empty()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_empty()
     }
 
     /// Ring capacity in capture values.
     pub fn capacity(&self) -> usize {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .capacity()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").capacity()
     }
 
     /// Pause the DMA channel.
@@ -1238,10 +1229,7 @@ impl<'a, 'd, T, M> RingBufferedCapture<'a, 'd, T, M> {
 
     /// Whether the DMA channel is active.
     pub fn is_running(&self) -> bool {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_running()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_running()
     }
 
     /// Stop DMA and disable capture requests.
@@ -1252,7 +1240,7 @@ impl<'a, 'd, T, M> RingBufferedCapture<'a, 'd, T, M> {
     }
 
     fn ring_mut(&mut self) -> &mut ReadableRingBuffer<'a, u16> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 }
 

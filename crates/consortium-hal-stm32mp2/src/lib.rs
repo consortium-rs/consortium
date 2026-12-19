@@ -326,4 +326,6 @@ pub mod timer;
 
 pub mod uart;
 
+pub mod uid;
+
 pub mod watchdog;

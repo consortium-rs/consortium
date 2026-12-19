@@ -160,13 +160,14 @@ _Plan:_ [SUP-R](../verification/sup-r-rerun-plan.md), background in [Re-runs Wit
 
 About 4–5 weeks.
 
-| ID       | Item                                                                                                       | Estimate  | Plan                                                                           |
-| -------- | ---------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
-| `SUP-D1` | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | 5–7 days  | [GPIO Edges](../support/hal/sup-d1-gpio-edges.md)                              |
-| `SUP-D2` | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | 2–3 days  |                                                                                |
-| `SUP-D3` | Low power, once there is a suspend story                                                                   | By demand |                                                                                |
-| `SUP-D4` | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks | [Pipeline, SUP-D4](../support/cfg/pipeline.md#sup-d4-complete-generated-trees) |
-| `SUP-D5` | SysTick time driver                                                                                        | 2–3 days  | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
+| ID         | Item                                                                                                       | Estimate          | Plan                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------ |
+| `SUP-D1`   | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | 5–7 days          | [GPIO Edges](../support/hal/sup-d1-gpio-edges.md)                              |
+| `SUP-D2`   | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | Done (2026-12-19) |                                                                                |
+| `SUP-D2.1` | i.MX 9 `uid`, read from the EdgeLock Enclave's `GET_INFO`                                                  | 2–3 days          |                                                                                |
+| `SUP-D3`   | Low power, once there is a suspend story                                                                   | By demand         |                                                                                |
+| `SUP-D4`   | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks         | [Pipeline, SUP-D4](../support/cfg/pipeline.md#sup-d4-complete-generated-trees) |
+| `SUP-D5`   | SysTick time driver                                                                                        | 2–3 days          | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
 
 ## SUP-E HAL breadth
 

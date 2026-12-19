@@ -991,3 +991,39 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: `EdgeSlot`, EXTI and RGPIO fake-register tests; trybuild in both HALs
     (wrong line, Linux's `GPIOn_0`, wait on a blocking input); the stage's host model
     and ELF tests; cfg snapshots, generated-code trybuild and diag cases.
+- **SUP-D2.** Executors and utilities.
+  - `[executor.<name>]` (`core`, `interrupt`, `priority`) runs an Embassy
+    `InterruptExecutor` from a controller core's interrupt. Generated code owns the
+    `static`, the vector in `__consortium_vectors` and the priority (set in `init()`
+    under `Config::nvic`). `executors::<name>()` starts the executor and returns its
+    `SendSpawner`. `CFG1001` rejects the following: a core with no generated interrupt
+    table, an unknown or IRQSTEER-steered line, two executors on one line, and a line
+    raised by a peripheral, doorbell, DMA channel, GPIO port, EXTI line or time-driver
+    timer that something already claims. The firmware enables `embassy-executor`'s
+    `executor-interrupt` feature.
+  - `consortium_core::log` gains Embassy's `fmt.rs` shim: `panic!`, `unreachable!`,
+    `todo!`, the `assert*`/`debug_assert*` family and `unwrap!`. They forward to
+    `core` without `log-defmt` and to `defmt::panic!` with it, so a firmware panic
+    message costs an interned string, not `core::fmt`. The chip HALs' runtime
+    `.expect`, `panic!` and `unreachable!` calls use it.
+  - `defmt::Format` derives on every public non-generic config, error and enum
+    type in `consortium-hal`, `consortium-hal-imx9` and `consortium-hal-stm32mp2`,
+    behind each crate's `defmt` feature. CAN `Frame` formats by hand, because
+    `embedded_can::Id` has no `Format`. Each HAL's `defmt` now also enables
+    `consortium-hal/defmt` and `embedded-hal/defmt-03`. Without that, the
+    `log-defmt` backend could be selected while the HAL's types still lacked
+    `Format`.
+  - `consortium_hal_stm32mp2::uid::uid()` reads OTP words 5–7 from the BSEC shadow
+    registers (U-Boot's `BSEC_OTP_SERIAL`). It checks each word's `OTPVLDR` flag and
+    holds the BSEC clock claim for the read. `Uid::serial` prints the words as U-Boot's
+    `serial#` does. `gen_peripherals.py` emits `BSEC_BASE` in the generated chip maps.
+    The read depends on the boot firmware leaving the BSEC readable from the CM33, and
+    has not been run on hardware. The i.MX 9 ID comes from the EdgeLock Enclave's
+    `GET_INFO`, not a register, and is `SUP-D2.1`.
+  - Evidence:
+    - the shim's host tests;
+    - BSEC register-image tests;
+    - `cargo check` of both HALs for every chip with `defmt,rt` on thumbv8m;
+    - the executor emitter's unit tests, the `cfg1001` diag case and the `stm32mp257`
+      snapshot and generated-code trybuild;
+    - a thumbv8m check of the emitted executor code against `embassy-executor` 0.10.

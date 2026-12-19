@@ -53,6 +53,6 @@ pub fn disable_line(line: Line) {
 fn nvic_line(line: Line) -> Irq {
     match line.nvic() {
         Some(irq) => irq,
-        None => panic!("STM32MP2 has no IRQSTEER, so no source is steered"),
+        None => consortium_core::log::panic!("STM32MP2 has no IRQSTEER, so no source is steered"),
     }
 }

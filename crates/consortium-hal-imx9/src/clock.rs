@@ -19,6 +19,7 @@
 
 /// A functional rate in hertz, retaining fractional root dividers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Frequency {
     pub numerator: u64,
     pub denominator: u64,

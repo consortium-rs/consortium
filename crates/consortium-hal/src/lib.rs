@@ -259,6 +259,7 @@ pub trait Peripheral {
 
 /// How generated initialization handles a live clock outside the expected range.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ClockCheck {
     Panic,
     Log,

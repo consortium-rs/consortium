@@ -41,6 +41,7 @@ use crate::{
 pub(crate) mod bsp;
 pub(crate) mod clocks;
 mod devices;
+pub(crate) mod executor;
 mod pins;
 pub(crate) mod secure_stage;
 

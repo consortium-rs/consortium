@@ -100,6 +100,7 @@ const EXT_ID_MASK: u32 = 0x1FFF_FFFF;
 
 /// CAN transfer/bus error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The controller entered the bus-off state.
@@ -124,6 +125,30 @@ pub struct Frame {
     remote: bool,
     dlc: u8,
     data: [u8; 8],
+}
+
+// `embedded_can::Id` has no `defmt` support, so the identifier is written out here.
+#[cfg(feature = "defmt")]
+impl defmt::Format for Frame {
+    fn format(&self, f: defmt::Formatter<'_>) {
+        let data = &self.data[..usize::from(self.dlc.min(8))];
+        match self.id {
+            Id::Standard(id) => defmt::write!(
+                f,
+                "Frame {{ id: Standard({=u16:#05x}), remote: {}, data: {=[u8]:02x} }}",
+                id.as_raw(),
+                self.remote,
+                data
+            ),
+            Id::Extended(id) => defmt::write!(
+                f,
+                "Frame {{ id: Extended({=u32:#010x}), remote: {}, data: {=[u8]:02x} }}",
+                id.as_raw(),
+                self.remote,
+                data
+            ),
+        }
+    }
 }
 
 impl embedded_can::Frame for Frame {
@@ -176,6 +201,7 @@ impl embedded_can::Frame for Frame {
 
 /// CAN setup error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// The claim was refused: the RIF CID filter grants the instance to another
@@ -355,6 +381,7 @@ impl State {
 
 /// FDCAN configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// Target nominal bit rate in bits per second.
@@ -374,6 +401,7 @@ impl Default for Config {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     /// CPU address of the shared CAN message RAM.
     pub msg_ram_base: *mut (),

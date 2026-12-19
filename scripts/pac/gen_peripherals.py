@@ -779,6 +779,15 @@ def rif_lines(peripherals: list[dict]) -> list[str]:
         '#[cfg(all(target_arch = "arm", target_os = "none"))]',
         f"pub(crate) const RIFSC_BASE: usize = {hex_literal(rifsc['base_address'])};",
         "",
+    ]
+    # `uid` reads the device ID from the BSEC fuse value registers (SUP-D2).
+    if bsec := next((p for p in peripherals if p["name"] == "BSEC"), None):
+        out += [
+            '#[cfg(all(target_arch = "arm", target_os = "none"))]',
+            f"pub(crate) const BSEC_BASE: usize = {hex_literal(bsec['base_address'])};",
+            "",
+        ]
+    out += [
         "mod rif_bindings {",
         "    use super::peripherals::*;",
         "",

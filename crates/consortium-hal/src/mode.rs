@@ -14,11 +14,13 @@ pub trait Mode: sealed::Sealed {}
 
 /// Polling only: built with `new_blocking`, no interrupt binding.
 #[derive(Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Blocking {}
 
 /// Interrupt-driven: built with `new` and a binding, so its async methods can
 /// park on the driver's waker.
 #[derive(Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Async {}
 
 impl sealed::Sealed for Blocking {}

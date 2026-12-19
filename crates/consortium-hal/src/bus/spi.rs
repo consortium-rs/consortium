@@ -10,6 +10,7 @@ use crate::gpio::Polarity;
 
 /// Fixed SPI electrical and timing settings for a device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DeviceHwConfig {
     pub mode: Mode,
     pub lsb_first: bool,

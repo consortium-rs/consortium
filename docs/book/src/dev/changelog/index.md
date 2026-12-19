@@ -268,3 +268,6 @@ Skeletons for each subsystem, most later rewritten.
   code in the wired transports ([detail](maintenance.md#dec-19-2026)).
 - **2026-12-19** **cfg/CLI.** `CLN-F2` the toolchain reads layer crates only through their
   `facts` modules, and owns `TEE_UUID_ENV` ([detail](maintenance.md#dec-19-2026)).
+- **2026-12-19** **HAL/cfg.** `SUP-D2` `[executor.<name>]` interrupt executors, the STM32MP2
+  `uid`, the `consortium_core::log` panic/assert/`unwrap!` shim, and `defmt::Format` on
+  the HALs' public types ([detail](support.md#dec-19-2026)).

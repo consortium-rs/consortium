@@ -202,7 +202,7 @@ impl ClaimBackend for Registers {
                 .iter_mut()
                 .find(|slot| slot.as_ref().is_some_and(|(held, _)| *held == key))
                 .ok_or(ClaimError::NotGranted)?;
-            slot.take().unwrap().1.restore();
+            consortium_core::log::unwrap!(slot.take()).1.restore();
             Ok(())
         }
         #[cfg(not(all(target_arch = "arm", target_os = "none")))]

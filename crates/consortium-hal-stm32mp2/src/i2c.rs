@@ -81,6 +81,7 @@ pub use consortium_hal::bus::{DeviceError, SharedBus};
 
 /// I2C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The address does not fit the selected address mode.
@@ -111,6 +112,7 @@ impl embedded_hal::i2c::Error for Error {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub frequency: u32,
 }
@@ -118,6 +120,7 @@ pub struct HwConfig {
 /// Bus configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// Bound on every blocking wait: one byte, the free bus, the STOP, a DMA
@@ -135,6 +138,7 @@ impl Default for Config {
 
 /// A [`Config`] the instance cannot run at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// The claim was refused: the RIF CID filter grants the instance to another
@@ -608,14 +612,14 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
                 let mut bytes = read_bytes(group);
                 self.segment_blocking(address, true, total, restart, |s| {
                     s.wait_blocking(|r| r.ISR().read().RXNE())?;
-                    *bytes.next().unwrap() = s.regs.RXDR().read().RXDATA();
+                    *consortium_core::log::unwrap!(bytes.next()) = s.regs.RXDR().read().RXDATA();
                     Ok(())
                 })?;
             } else {
                 let mut bytes = write_bytes(group);
                 self.segment_blocking(address, false, total, restart, |s| {
                     s.wait_blocking(|r| r.ISR().read().TXIS())?;
-                    let b = *bytes.next().unwrap();
+                    let b = *consortium_core::log::unwrap!(bytes.next());
                     s.regs.TXDR().write_value(I2C_TXDR(u32::from(b)));
                     Ok(())
                 })?;
@@ -766,7 +770,8 @@ impl<T: Instance> I2c<'_, T, Async> {
                 loop {
                     for _ in 0..chunk {
                         self.wait_rxne_async().await?;
-                        *bytes.next().unwrap() = self.regs.RXDR().read().RXDATA();
+                        *consortium_core::log::unwrap!(bytes.next()) =
+                            self.regs.RXDR().read().RXDATA();
                     }
                     remaining -= chunk;
                     if remaining == 0 {
@@ -779,7 +784,7 @@ impl<T: Instance> I2c<'_, T, Async> {
                 loop {
                     for _ in 0..chunk {
                         self.wait_txis_async().await?;
-                        let b = *bytes.next().unwrap();
+                        let b = *consortium_core::log::unwrap!(bytes.next());
                         self.regs.TXDR().write_value(I2C_TXDR(u32::from(b)));
                     }
                     remaining -= chunk;

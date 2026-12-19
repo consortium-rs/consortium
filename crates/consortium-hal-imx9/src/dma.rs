@@ -90,6 +90,7 @@ impl DmaWord for u32 {
 
 /// eDMA controller class on which a peripheral request is available.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum DmaController {
     /// Always-on/secure eDMA3.
     Dma3,
@@ -101,6 +102,7 @@ pub enum DmaController {
 
 /// Chip-selected eDMA request source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DmaRequest {
     controller: DmaController,
     source: u8,
@@ -125,6 +127,7 @@ impl DmaRequest {
 
 /// DMA transfer error, carrying the raw `CH_ES` error status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Error {
     /// Raw channel error status.
     pub raw_es: u32,
@@ -132,6 +135,7 @@ pub struct Error {
 
 /// Ring-buffer synchronization error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum RingError {
     /// Hardware DMA failure.
     Dma(Error),
@@ -257,9 +261,12 @@ impl DmaState {
         if head.get().is_some_and(|state| core::ptr::eq(state, self)) {
             head.set(active.next);
         } else {
-            let (previous, mut channel) = channels(cs)
-                .find(|(_, channel)| channel.next.is_some_and(|state| core::ptr::eq(state, self)))
-                .expect("registered DMA channel");
+            let (previous, mut channel) = consortium_core::log::unwrap!(
+                channels(cs).find(|(_, channel)| channel
+                    .next
+                    .is_some_and(|state| core::ptr::eq(state, self))),
+                "registered DMA channel"
+            );
             channel.next = active.next;
             previous.active.borrow(cs).set(Some(channel));
         }
@@ -327,6 +334,7 @@ impl<I: Interrupt, const BASE: usize> Handler<I> for ErrorInterruptHandler<BASE>
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -1727,9 +1735,10 @@ const fn size_of_word<W: DmaWord>() -> u16 {
 }
 
 fn byte_len<W: DmaWord>(elements: usize, maximum: usize) -> usize {
-    let bytes = elements
-        .checked_mul(core::mem::size_of::<W>())
-        .expect("DMA byte length overflow");
+    let bytes = consortium_core::log::unwrap!(
+        elements.checked_mul(core::mem::size_of::<W>()),
+        "DMA byte length overflow"
+    );
     assert!((1..=maximum).contains(&bytes));
     bytes
 }

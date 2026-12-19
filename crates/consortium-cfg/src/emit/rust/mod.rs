@@ -28,6 +28,7 @@ pub(crate) mod assignment;
 mod clocks;
 pub mod debug;
 pub mod doorbell;
+pub mod executor;
 pub mod interrupt;
 pub mod ipc;
 pub mod memory_x;
@@ -492,6 +493,16 @@ fn controller_init(
     if !time_isr.is_empty() {
         vectors.insert(0, time_isr);
     }
+    let executors = analyses
+        .cores
+        .executors
+        .get(&core)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let hal_tokens = quote! { #hal };
+    vectors.extend(executor::vectors(executors, &hal_tokens));
+    let executor_module = executor::module(executors, &hal_tokens);
+    let executor_nvic = executor::nvic(executors, &hal_tokens);
     let vectors = if vectors.is_empty() {
         quote! {}
     } else {
@@ -554,6 +565,7 @@ fn controller_init(
         #timestamp
         #time_registration
         #vectors
+        #executor_module
         #peripheral_bindings
         #clock_policy
         #scmi_alias
@@ -588,6 +600,7 @@ fn controller_init(
             if config.nvic {
                 #nvic
                 #peripheral_nvic
+                #executor_nvic
             }
             #hal_peripherals
             #scmi_init

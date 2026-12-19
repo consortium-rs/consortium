@@ -31,7 +31,9 @@ stm32mp23x = ["consortium-core/stm32mp23x", "consortium-pac-stm32mp2/stm32mp257"
 stm32mp25x = ["consortium-core/stm32mp25x", "consortium-pac-stm32mp2/stm32mp257"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt    = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
-defmt = ["consortium-core/log-defmt", "dep:defmt"]
+# Derive `defmt::Format` on the public config, error and value types (SUP-D2), and
+# forward to the shared HAL (whose claim errors appear in `ConfigError`).
+defmt = ["consortium-core/defmt", "consortium-hal/defmt", "dep:defmt", "embedded-hal/defmt-03"]
 
 [dependencies]
 consortium-core = { default-features = false, path = "../consortium-core", version = "0.7.0" }

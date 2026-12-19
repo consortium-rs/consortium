@@ -43,6 +43,7 @@ pub struct Irq(pub u16);
 
 /// One interrupt source, as the running core receives it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Line {
     /// The source drives this NVIC line (external interrupt number) directly.
     Nvic(u16),
@@ -57,6 +58,7 @@ pub enum Line {
 /// that output's NVIC line. Keeping `line` here lets code that only needs the CPU
 /// side (priorities, pending state) handle both [`Line`] variants alike.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Steered {
     /// Input index within the IRQSTEER block, counted from 0.
     pub input: u16,

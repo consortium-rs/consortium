@@ -54,6 +54,7 @@ pub enum PinConfig {
 
 /// Portable pad output speed. The chip HAL maps each grade to register fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Speed {
     Low,
     Medium,
@@ -63,6 +64,7 @@ pub enum Speed {
 
 /// Physical pad metadata. The bank address is populated for STM32 GPIO pads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PadId {
     pub name: &'static str,
     pub bank: Option<(usize, u8)>,
@@ -79,6 +81,7 @@ pub unsafe trait Pad: PeripheralType {
 
 /// How a signal is routed to a pad.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Mux {
     Af(u8),
     Additional,
@@ -99,6 +102,7 @@ pub enum Mux {
 ///
 /// The chip HAL supplies it; the backend reads nothing else chip-specific.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct IomuxcLayout {
     /// Offset of the first input-select (daisy) register. The route's input
     /// offset minus this, over four, is the daisy id.
@@ -122,6 +126,7 @@ pub unsafe trait PinFor<T, S>: Pad {
 
 /// Errors from a pad applier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum PadError {
     UnsupportedMux,
@@ -152,6 +157,7 @@ impl PadError {
 
 /// A failure to route one signal in an `assign_pins!` invocation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct AssignError {
     /// The signal key written in the invocation (for example, `TX`).
     pub signal: &'static str,

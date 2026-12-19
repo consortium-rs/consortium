@@ -5,6 +5,7 @@ use super::{Channel, Timer};
 
 /// One captured counter value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Capture {
     pub value: u32,
     /// A newer edge arrived before the preceding value was consumed.

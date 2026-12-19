@@ -117,6 +117,7 @@ impl DmaWord for u32 {
 
 /// HPDMA request selector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DmaRequest(u8);
 
 impl DmaRequest {
@@ -136,12 +137,14 @@ impl DmaRequest {
 
 /// DMA transfer error carrying the raw channel status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Error {
     pub raw_sr: u32,
 }
 
 /// Ring-buffer synchronization error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum RingError {
     Dma(Error),
     Overrun,
@@ -220,6 +223,7 @@ impl DmaState {
 /// One stable HPDMA linked-list node supplied by the caller.
 #[repr(C, align(4))]
 #[derive(Debug, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DmaNode {
     tr1: u32,
     tr2: u32,
@@ -245,6 +249,7 @@ impl DmaNode {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -1173,9 +1178,10 @@ const fn widths<W: DmaWord>() -> u32 {
 }
 
 fn byte_len<W: DmaWord>(elements: usize) -> usize {
-    let bytes = elements
-        .checked_mul(core::mem::size_of::<W>())
-        .expect("DMA byte length overflow");
+    let bytes = consortium_core::log::unwrap!(
+        elements.checked_mul(core::mem::size_of::<W>()),
+        "DMA byte length overflow"
+    );
     assert!((1..=MAX_TRANSFER).contains(&bytes));
     bytes
 }

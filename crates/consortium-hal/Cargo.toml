@@ -15,7 +15,7 @@ rust-version.workspace = true
 # Consortium-defined interfaces are always compiled. Items defined in terms of an
 # external crate's traits are opt-in, so a dependent compiles only the seams it uses.
 default = []
-defmt   = ["consortium-core/defmt", "dep:defmt"]
+defmt   = ["consortium-core/defmt", "dep:defmt", "embedded-hal?/defmt-03"]
 # `bus::can`: the CAN frame seam, keyed on `embedded_can::{Frame, Id}`.
 can = ["dep:embedded-can"]
 # `bus::i2c` and `bus::spi` (shared-bus devices implementing `embedded-hal`'s and

@@ -2,6 +2,7 @@
 
 /// I3C identity supplied by the platform.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DeviceHwConfig {
     pub static_address: Option<u8>,
     pub pid: Option<u64>,
@@ -10,6 +11,7 @@ pub struct DeviceHwConfig {
 
 /// A discovered target did not match the expected identity or address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum BindError {
     IdentityMismatch,
     AddressMismatch,

@@ -267,6 +267,7 @@ pub fn set_forced(input: u16, forced: bool) {
 
 /// The asserted, unmasked inputs of one output, from one status read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Pending {
     first: u16,
     bits: u64,
