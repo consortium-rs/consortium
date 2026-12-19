@@ -21,5 +21,17 @@ transport. Connecting one channel performs its descriptor handshake before split
 so an absent peer does not stall unrelated endpoints. An entry `Err(E: Debug)` is logged
 and parks the core with `wfi`.
 
-The firmware owns doorbell and peripheral interrupt handlers; the runtime and hardware
-crates expose forwarding hooks but do not install application vectors.
+No layer crate installs an interrupt vector, and neither does this runtime. Generated
+`consortium.gen.rs` defines the doorbell and time-driver vectors and binds the
+manifest-owned async drivers; any other peripheral vector is the firmware's, declared
+with its chip HAL's `bind_interrupts!`.
+
+## Place in the architecture
+
+**Composition root.** One of the places where layers meet: it re-exports the
+communication crates (`consortium-ipc-transport-memory`, `-uart`, `-fdcan`,
+`consortium-dbg`) behind features and supplies the entry macro, beside the generated
+`consortium.gen.rs` that wires a chip HAL's drivers into them. It may depend on any
+layer; no layer crate may depend on it.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.

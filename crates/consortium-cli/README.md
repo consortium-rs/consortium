@@ -8,6 +8,13 @@ multiprocessing system from one `Consortium.toml`.
 > unrelated projects. The source directory keeps its descriptive name, so cargo
 > invocations use `-p csti`.
 
+## Place in the architecture
+
+**Toolchain.** The command-line front end over `consortium-builder`; it depends on no
+other workspace crate and links into no target.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Install
 
 ```bash

@@ -41,7 +41,7 @@ std = ["alloc", "consortium-core/log-tracing", "consortium-core/std"]
 
 [dependencies]
 # The frame-link seam (`bus::can`) the chip HALs implement on their CAN halves.
-consortium-hal  = { path = "../consortium-hal", version = "0.7.0" }
+consortium-hal  = { features = ["can"], path = "../consortium-hal", version = "0.7.0" }
 defmt           = { optional = true, version = "1.2.0" }
 embedded-can    = { version = "0.4.1" }
 thiserror       = { default-features = false, version = "2.0" }

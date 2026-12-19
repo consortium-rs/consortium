@@ -4,6 +4,13 @@ Raw FFI bindings to Cog, WPE, WebKit, and GLib/GObject, plus vendored Cog Core C
 
 **Generated. Linux-only. Not meant for direct use.**
 
+## Place in the architecture
+
+**Expansion**, beneath `consortium-hmi-webkit`, which is its only user. It depends on no
+workspace crate.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Depend on `consortium-hmi-webkit` instead
 
 Its `cog` module wraps a focused subset of this surface with owned handles, GObject

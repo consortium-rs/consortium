@@ -13,6 +13,16 @@ output is a local `dist/` tree plus an optional BitBake hand-off.
 The user-facing entry point is [`csti build`](../consortium-cli); this crate is the
 library behind it.
 
+## Place in the architecture
+
+**Toolchain.** It reads a frozen manifest from `consortium-cfg` and drives the
+compilers; it links into no target. Its interface with the other layers is the build
+environment it injects (`CSTI_*`, `CONSORTIUM_HMI_*`, `CONSORTIUM_TEE_UUID`). The
+dependency on `consortium-tee` for the one constant `TEE_UUID_ENV` is a known departure
+(`CLN-F2`): build-environment names belong to the toolchain's output contract.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Pipeline
 
 ```text

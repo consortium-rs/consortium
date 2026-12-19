@@ -7,6 +7,25 @@ machinery, interrupt lines and bindings, bus seams, and a handful of narrow trai
 Consortium's contract kernel (see the development notes' Architecture page): the chip
 HALs implement its interfaces, and other layers consume them.
 
+## Place in the architecture
+
+**Contract kernel**, the firmware-side part of it. The crate declares the seams a chip
+HAL implements for another layer's sake (`InterruptController`, `bus::can`, `claim`,
+the `pmi` provider traits) and the singleton and binding machinery every chip HAL
+shares. It depends only on `consortium-core`.
+
+| Who                                      | Uses it to                                               |
+| ---------------------------------------- | -------------------------------------------------------- |
+| Chip HALs (`-hal-imx9`, `-hal-stm32mp2`) | implement the seams on their own types, with no newtypes |
+| PMI backends (`-pmi-scmi`, `-pmi-cmse`)  | implement `claim::ClaimBackend` and the `pmi` providers  |
+| `consortium-ipc-transport-fdcan`         | take any chip's CAN halves through `bus::can`            |
+| Generated `consortium.gen.rs`, firmware  | install the claim backend and bind interrupts            |
+
+Nothing here touches a register or names an architecture: the NVIC is each chip HAL's
+`nvic` module.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Scope
 
 This crate is deliberately small. It holds only what the chip HALs
@@ -90,6 +109,23 @@ is the frame-link seam (`CanFrame`, `CanTx`, `CanRx`) that `consortium-ipc-trans
 takes: each chip HAL implements it on its own async CAN halves, so they reach the
 transport with no adapter.
 
+## Features
+
+Interfaces this crate defines are always compiled. Items defined in terms of another
+crate's traits are opt-in, so a dependent compiles only the external seams it uses:
+
+| Feature        | Adds                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `can`          | `bus::can`, keyed on `embedded-can`'s `Frame` and `Id`                                                                       |
+| `embedded-hal` | `bus::i2c` and `bus::spi` (shared-bus devices implementing `embedded-hal`/`-async`), and `gpio::Error`'s `embedded_hal` impl |
+| `defmt`        | `defmt::Format` on the shared types                                                                                          |
+| `std`          | `MaybeSend` requires `Send`                                                                                                  |
+
+Both chip HALs enable `can` and `embedded-hal`; `consortium-ipc-transport-fdcan`
+enables `can`. The singleton machinery (`embassy-hal-internal`), `critical-section`
+and `embassy-sync` (`SharedBus`, the GPIO edge waker, needed on the CM0+, which has no
+compare-and-swap) are not optional: they back interfaces this crate defines.
+
 ## `Peri` and `PeripheralType`
 
 Both are re-exported from `embassy_hal_internal`, so chip HALs and their dependents —
@@ -98,14 +134,16 @@ taking an Embassy dependency of their own.
 
 ## Implementing a chip HAL
 
-1. Depend on this crate and on your generated PAC (with `default-features = false`, so
-   the PAC's default chip is not pulled in alongside yours).
+1. Depend on this crate, with the features for the external seams your drivers
+   implement (`can`, `embedded-hal`), and on your generated PAC (with
+   `default-features = false`, so the PAC's default chip is not pulled in alongside
+   yours).
 2. Invoke `consortium_hal::peripherals!` with the chip's singletons. Don't hand-write
    this: `scripts/pac/gen_peripherals.py` emits it from the `consortium-data` chip
    dumps into `src/peripherals/<chip>.rs`, which `lib.rs` mounts as a private `chip`
    module.
 3. Each driver module owns an `impl_<driver>!` macro that the generated file invokes
-   with an instance's base and NVIC line. **The generated file stays data only** — the
+   with an instance's base and interrupt lines. **The generated file stays data only** — the
    driver keeps the logic. Re-run the generator rather than editing it after a chip
    dump changes.
 4. Expose `init() -> Peripherals` that calls `Peripherals::take()` once.

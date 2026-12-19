@@ -23,6 +23,16 @@
 //! [`Doorbell`](consortium_core::ipc::Doorbell) and no `Side` — unlike shared memory,
 //! where both are needed to coordinate two cores over one window.
 //!
+//! # Place in the architecture
+//!
+//! **Communication.** It depends only on the kernel (`consortium-core`, `consortium-hal`)
+//! and names no chip. The frame seam is `consortium_hal::bus::can`, which both chip HALs
+//! implement on their `can::CanTx`/`can::CanRx` halves, so the composition root passes
+//! those halves straight in. The chip HALs appear only as dev-dependencies, in
+//! `tests/chip_halves.rs`, which checks that their halves fit.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Wire format
 //!
 //! A CAN controller already delimits every frame and protects it with a CRC, so

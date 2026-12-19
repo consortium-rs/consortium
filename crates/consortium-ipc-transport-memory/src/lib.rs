@@ -34,6 +34,15 @@
 //! [`Doorbell`]: consortium_core::ipc::Doorbell
 //! [`Region`]: consortium_core::Region
 //!
+//! # Place in the architecture
+//!
+//! **Communication.** The CIPC protocol on the kernel's region-plus-doorbell mechanism. It
+//! depends only on `consortium-core` and names no chip: the doorbell and region types are
+//! parameters, chosen by generated code. `consortium-cfg` currently reads its slot layout
+//! and names `ConnectError` in generated code, a known departure tracked as `CLN-F2`.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Layout
 //!
 //! One window holds everything. A fixed-size descriptor at offset 0 describes a
@@ -129,7 +138,7 @@
 //! let (tx, rx) = transport.split();
 //! ```
 //!
-//! [`split`](SharedMemoryTransport::split) yields
+//! [`split`](consortium_core::Split::split) yields
 //! [`SharedMemoryTransportTx`] and [`SharedMemoryTransportRx`], each carrying one
 //! channel id and a clone of the doorbell and region handles, so a `Tx` and an `Rx`
 //! `Channel` can be driven concurrently over one window.

@@ -19,6 +19,13 @@ DrawList rasterizer). No GPU stack and no `pocket3d` are involved.
 > version in your own HMI project. **MSRV is 1.93**, above the workspace's, because the
 > PocketJS crates require it.
 
+## Place in the architecture
+
+**Expansion.** It depends on `consortium-hmi`, in the same layer, and on the published
+PocketJS crates; nothing else in the workspace.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Usage
 
 ```rust,ignore
@@ -103,11 +110,11 @@ focuses the hit node from `touches()` has already moved focus by the time the
 `CIRCLE` edge fires `onPress` in the same frame:
 
 ```js
-import { touches, hitFocusable, focusNode } from '@pocketjs/framework/input'
+import { touches, hitFocusable, focusNode } from "@pocketjs/framework/input";
 onFrame(() => {
-  const [c] = touches()
-  if (c) focusNode(hitFocusable(c.x, c.y))
-})
+  const [c] = touches();
+  if (c) focusNode(hitFocusable(c.x, c.y));
+});
 ```
 
 Pass a `null` hit straight through, as above. Guarding the call — `if (node)

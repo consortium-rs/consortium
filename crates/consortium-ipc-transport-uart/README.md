@@ -9,6 +9,16 @@ arrival _is_ the notification. That makes it the transport of choice for two chi
 on one board, a debug link to a host, or any pairing with no shared address space
 at all.
 
+## Place in the architecture
+
+**Communication.** It depends only on `consortium-core` and names no chip. The seam is
+`embedded-io-async` (or Tokio IO under `std`), which both chip HALs implement on their
+`uart` drivers, so the composition root (the firmware, or generated `init()` once
+`COM-B3` lands) passes a chip HAL's halves straight in. The chip HALs appear only as
+dev-dependencies, in `tests/loopback_embedded.rs`, which checks that their halves fit.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Wire format
 
 ```text

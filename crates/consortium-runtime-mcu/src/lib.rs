@@ -24,6 +24,16 @@
 //! point, the ELF section Linux remoteproc reads, cache configuration, and one
 //! dependency edge that pulls in the transports.
 //!
+//! # Place in the architecture
+//!
+//! **Composition root.** One of the places where layers meet: it re-exports the
+//! communication crates (`consortium-ipc-transport-memory`, `-uart`, `-fdcan`,
+//! `consortium-dbg`) behind features and supplies the entry macro, beside the generated
+//! `consortium.gen.rs` that wires a chip HAL's drivers into them. It may depend on any
+//! layer; no layer crate may depend on it.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Modules
 //!
 //! | Module            | Role                                                       |
@@ -57,8 +67,8 @@
 //! - resets the CDBG ring (`ConsortiumLogger::init`) when the core has a
 //!   `[dbg.<core>]` logger, so a warm reset does not resume into a stale ring;
 //! - brings up the chip HAL's Embassy time driver and emits the matching timer
-//!   vector and `defmt::timestamp!` — disable with `[profile] time_driver = false`
-//!   when firmware owns its own time base;
+//!   vector and `defmt::timestamp!` on every core with a supported timer
+//!   (`[profile] time_driver` names the timer; the family default otherwise);
 //! - installs each unsplit IPC transport behind its channel singleton; and
 //! - returns only the peripheral singletons allowed by `[peripheral.*]`.
 //!
@@ -67,14 +77,15 @@
 //!
 //! # Interrupt vectors
 //!
-//! Neither this crate nor the doorbell or HAL crates install `#[interrupt]` handlers.
+//! No layer crate installs `#[interrupt]` handlers, and neither does this one.
 //! `consortium-cfg` generates the doorbell and time-driver vectors into
 //! `consortium.gen.rs`, each forwarding to its exported wake path —
 //! `bell::service_interrupt::<H>()` for each Type-A bell (`ipcc::Ipcc<S, N>`,
-//! `mu::Mu<S, N>`, `hsem::Hsem<S, 1>`). For UART, the application declares the
-//! vector with the HAL's `bind_interrupts!` macro, using
-//! `uart::BufferedInterruptHandler<P>` for buffered receive. Enable the chip
-//! HAL's `rt` feature for the PAC vector table.
+//! `mu::Mu<S, N>`, `hsem::Hsem<S, 1>`) — and one `Irqs` binding for the
+//! manifest-owned async drivers. Any other peripheral vector is the firmware's: it
+//! declares it with the chip HAL's `bind_interrupts!` macro (for a buffered UART,
+//! `uart::BufferedInterruptHandler<P>`). Enable the chip HAL's `rt` feature for the
+//! PAC vector table.
 //!
 //! # Scratch buffers
 //!
@@ -94,7 +105,7 @@
 //! | `macros`    | The `#[main]` entry macro.                                      |
 //! | `dbg`       | Re-export `consortium-dbg` for the CDBG logger.                  |
 //! | `defmt`     | Route generated-code logging to `defmt`.                         |
-//! | chip features | `mimx93`/`mimx95`, `stm32mp21x`/`23x`/`25x` — forwarded to the shared-memory transport. |
+//! | chip features | `mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`23x`/`25x` — forwarded to `consortium-core` for its Type-A bells. |
 //!
 //! Enabling `defmt` here is not sufficient on its own: `defmt`'s macros expand to
 //! literal `defmt::` paths, so **the firmware crate that includes the generated module

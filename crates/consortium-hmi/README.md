@@ -20,6 +20,15 @@ Input events travel the other direction and live in the `input` module: a
 over IPC. Firmware builds this crate with `default-features = false`, which leaves out
 the `std`-only bridge.
 
+## Place in the architecture
+
+**Expansion.** It depends only on `consortium-core`: input events derive `IpcSafe`, so a
+real-time core can forward them over any IPC transport without this crate depending on
+one. The rendering adapters (`consortium-hmi-webkit`, `consortium-hmi-pocket`) are in
+the same layer and depend on it.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Usage
 
 ```rust,ignore

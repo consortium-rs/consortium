@@ -27,6 +27,15 @@
 //! | `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` | `consortium-tee`  |
 //!
 //! The expansions live in `consortium-macros-impl`, where they are snapshot-tested.
+//!
+//! # Place in the architecture
+//!
+//! **Contract kernel.** A proc-macro must be its own crate, so every family shares this one
+//! facade, one feature per family. Each family is owned by the layer it serves (`ipc` and
+//! `log` by the kernel, `runtime` by the composition roots, `tee` by Expansion), and is
+//! enabled only by the crate that re-exports it.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 #![cfg_attr(
     not(any(feature = "ipc", feature = "log", feature = "runtime", feature = "tee")),

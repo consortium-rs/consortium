@@ -18,3 +18,13 @@ async fn main() -> Result<(), ConsortiumError> {
 so its tasks stop before mappings unmap. Connected transports also retain their own UIO
 owner clones. The entry macro accepts `()` or `Result<(), E: Debug>`; on error it
 initializes tracing, logs, and exits non-zero.
+
+## Place in the architecture
+
+**Composition root.** One of the places where layers meet: it opens the UIO devices
+generated code names, drives the kernel's Type-A bells over them, and depends on the
+communication (`consortium-ipc-transport-memory`, `consortium-dbg`) and expansion
+(`consortium-tee`) crates the generated AP module wires together. It may depend on any
+layer; no layer crate may depend on it.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.

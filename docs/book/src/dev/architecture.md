@@ -55,6 +55,15 @@ kernel crate is:
    bytes or calls mean; and
 4. **closed downward**: it depends only on other kernel crates and external crates.
 
+Within a kernel crate, interfaces Consortium defines are always compiled, and items
+defined in terms of an external crate's traits are opt-in features: core's `gpio`
+(`embedded-hal`) and its codec families, `consortium-hal`'s `can` (`embedded-can`) and
+`embedded-hal`. A dependent enables the seams it implements or consumes, so a crate
+that needs none of them never compiles their dependencies. External crates that back a
+Consortium-defined interface are not gated: `embassy-hal-internal` (`Peri`),
+`critical-section`, `embassy-sync` (`SharedBus`, wakers on cores without
+compare-and-swap) and `thiserror`.
+
 | Crate               | Holds                                                                                                                                                                                                              | Used on                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
 | `consortium-core`   | `Region`, the descriptor header, `Doorbell`/`Chan`/`Side`, the transport traits (`Send`/`Recv`, `Try*`, `Connect`, `Split`, `AckSendTransport`), `wait`, `codec`, `log`, `ipc`                                     | Everywhere: firmware, Linux, host |

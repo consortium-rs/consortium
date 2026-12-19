@@ -29,6 +29,15 @@
 //! This crate replaces that convention with a Rust signature. One function definition
 //! generates both ends of the call.
 //!
+//! # Place in the architecture
+//!
+//! **Expansion.** It depends only on the kernel: `consortium-core` for `codec` (parameter
+//! conversion is generic over the same codec families as IPC channels) and
+//! `consortium-macros` for its macros. `consortium-builder` reads its `TEE_UUID_ENV`
+//! constant, a known departure tracked as `CLN-F2`.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Architecture
 //!
 //! ```text

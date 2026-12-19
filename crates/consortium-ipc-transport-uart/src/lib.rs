@@ -27,6 +27,16 @@
 //! COBS( chan: u8 | payload[0..=MTU] | crc32: u32 LE )  0x00
 //! ```
 //!
+//! # Place in the architecture
+//!
+//! **Communication.** It depends only on `consortium-core` and names no chip. The seam is
+//! `embedded-io-async` (or Tokio IO under `std`), which both chip HALs implement on their
+//! `uart` drivers, so the composition root (the firmware, or generated `init()` once
+//! `COM-B3` lands) passes a chip HAL's halves straight in. The chip HALs appear only as
+//! dev-dependencies, in `tests/loopback_embedded.rs`, which checks that their halves fit.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Why the framing looks like this
 //!
 //! A UART hands over bytes, not messages, and it will happily hand over the wrong

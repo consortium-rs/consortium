@@ -108,7 +108,7 @@ impl Clocks {
             .and_then(|(_, rate)| *rate)
     }
 
-    /// Install this snapshot for [`frequency`] and the time driver, replacing
+    /// Install this snapshot for [`frequency`](super::frequency) and the time driver, replacing
     /// any earlier one.
     pub fn install(self) {
         critical_section::with(|cs| *SNAPSHOT.borrow_ref_mut(cs) = Some(self));

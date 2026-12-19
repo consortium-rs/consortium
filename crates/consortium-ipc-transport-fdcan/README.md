@@ -8,6 +8,16 @@ notification: a frame arriving is the wakeup, so there is no `Doorbell` and no
 `Side` — unlike shared memory, where both are needed to coordinate two cores
 over one window.
 
+## Place in the architecture
+
+**Communication.** It depends only on the kernel (`consortium-core`, `consortium-hal`)
+and names no chip. The frame seam is `consortium_hal::bus::can`, which both chip HALs
+implement on their `can::CanTx`/`can::CanRx` halves, so the composition root passes
+those halves straight in. The chip HALs appear only as dev-dependencies, in
+`tests/chip_halves.rs`, which checks that their halves fit.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Bring-up
 
 Before traffic, both peers call `connect(fingerprint)` concurrently. Use

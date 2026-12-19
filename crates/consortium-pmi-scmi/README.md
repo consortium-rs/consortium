@@ -11,6 +11,17 @@ speaks the agent side and implements `ClockProvider`, `PinctrlProvider`,
 
 `no_std`, no allocation.
 
+## Place in the architecture
+
+**Support**: a platform-management backend selected by mechanism, not by chip. It
+implements the kernel's `claim::ClaimBackend` and `pmi` provider traits over the kernel's
+`Region` and `Doorbell`, and depends on nothing else in the workspace. SCMI and CIPC are
+two protocols on the same mailbox mechanism and do not depend on each other. It speaks
+the SCMI specification, not "the System Manager": chip data reaches it as clock ids and
+pad layouts from the chip HAL and tables from `consortium-cfg`.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Transport
 
 The Shared Memory Transport (`smt`): a mailbox window the agent writes a request into,

@@ -3,6 +3,15 @@
 Trusted Execution Environment contracts for Consortium: typed OP-TEE commands whose
 parameter marshalling is generated rather than hand-written.
 
+## Place in the architecture
+
+**Expansion.** It depends only on the kernel: `consortium-core` for `codec` (parameter
+conversion is generic over the same codec families as IPC channels) and
+`consortium-macros` for its macros. `consortium-builder` reads its `TEE_UUID_ENV`
+constant, a known departure tracked as `CLN-F2`.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## The problem
 
 A TEE call crosses a privilege boundary between a Client Application (CA) in Linux

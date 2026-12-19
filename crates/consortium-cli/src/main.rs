@@ -46,6 +46,13 @@
 //! This crate publishes as `csti`, matching the binary: `consortium-cli` and the bare
 //! `consortium` name are both taken on crates.io by unrelated projects. The source
 //! directory keeps its descriptive name, so cargo invocations use `-p csti`.
+//!
+//! # Place in the architecture
+//!
+//! **Toolchain.** The command-line front end over `consortium-builder`; it depends on no
+//! other workspace crate and links into no target.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 mod build;
 mod check;

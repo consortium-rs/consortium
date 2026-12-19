@@ -26,6 +26,25 @@
 //! because that is where the differences are and a shared trait that tried to
 //! abstract them would either leak or lie.
 //!
+//! # Place in the architecture
+//!
+//! **Contract kernel**, the firmware-side part of it. The crate declares the seams a chip
+//! HAL implements for another layer's sake (`InterruptController`, `bus::can`, `claim`,
+//! the `pmi` provider traits) and the singleton and binding machinery every chip HAL
+//! shares. It depends only on `consortium-core`.
+//!
+//! | Who                                       | Uses it to                                                  |
+//! | ----------------------------------------- | ----------------------------------------------------------- |
+//! | Chip HALs (`-hal-imx9`, `-hal-stm32mp2`)  | implement the seams on their own types, with no newtypes    |
+//! | PMI backends (`-pmi-scmi`, `-pmi-cmse`)   | implement `claim::ClaimBackend` and the `pmi` providers     |
+//! | `consortium-ipc-transport-fdcan`          | take any chip's CAN halves through `bus::can`               |
+//! | Generated `consortium.gen.rs`, firmware   | install the claim backend and bind interrupts               |
+//!
+//! Nothing here touches a register or names an architecture: the NVIC is each chip HAL's
+//! `nvic` module.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Peripherals are owned, not addressed
 //!
 //! The load-bearing idea here is that a driver takes ownership of a peripheral
@@ -63,9 +82,9 @@
 //!
 //! [`MonotonicTimer`] is what a chip HAL's Embassy time driver is built on
 //! (STM32MP2 TIM2, i.MX9 LPIT1); `consortium-cfg` emits its bring-up into the
-//! generated `init()` unless `[profile] time_driver = false`.
+//! generated `init()` of every controller core with a supported timer.
 //!
-//! The [`line`] module says how a source reaches the core: its own CPU line
+//! The [`line`](mod@line) module says how a source reaches the core: its own CPU line
 //! ([`line::Irq`]), or an IRQSTEER input on the i.MX 95/952 CM7. The [`interrupt`]
 //! module holds the typed bindings ([`bind_interrupts!`], `Binding`, `Handler`)
 //! that let an async driver require its interrupt to be forwarded, and the
@@ -79,6 +98,14 @@
 //! drivers' blocking status polls so a stuck bus surfaces as an error. The [`pmi`]
 //! module holds the platform-management provider traits (clock, pin control,
 //! power, reset) that user code calls on a backend such as `consortium-pmi-scmi`.
+//!
+//! # Features
+//!
+//! Interfaces this crate defines are always compiled; items defined in terms of
+//! another crate's traits are opt-in. `can` adds `bus::can` (over `embedded-can`),
+//! and `embedded-hal` adds `bus::i2c`, `bus::spi` and `gpio::Error`'s
+//! `embedded_hal` impl (over `embedded-hal` and `embedded-hal-async`). Both chip
+//! HALs enable both; `consortium-ipc-transport-fdcan` enables `can`.
 //!
 //! # `Peri` and `PeripheralType`
 //!

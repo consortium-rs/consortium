@@ -5,6 +5,14 @@ Cog / WPE WebKit backend for [`consortium-hmi`](../consortium-hmi). Linux-only.
 Runs a fullscreen kiosk web view and mounts the backend-neutral command bridge into it,
 so page JavaScript can call application services.
 
+## Place in the architecture
+
+**Expansion.** It depends on `consortium-hmi` and `cogcore-sys`, both in the same layer,
+and on no kernel or other layer crate: the bridge is the whole interface an application
+sees.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Usage
 
 ```rust,no_run

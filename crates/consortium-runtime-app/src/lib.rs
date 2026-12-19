@@ -23,6 +23,16 @@
 //! for booting a coprocessor, `/dev/uioN` for reaching shared memory and doorbells
 //! from userspace, and a `tracing` subscriber to put the resulting logs somewhere.
 //!
+//! # Place in the architecture
+//!
+//! **Composition root.** One of the places where layers meet: it opens the UIO devices
+//! generated code names, drives the kernel's Type-A bells over them, and depends on the
+//! communication (`consortium-ipc-transport-memory`, `consortium-dbg`) and expansion
+//! (`consortium-tee`) crates the generated AP module wires together. It may depend on any
+//! layer; no layer crate may depend on it.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Modules
 //!
 //! | Module                      | Role                                            |
@@ -105,7 +115,7 @@
 //! | `dbg`     | Debug-ring decoding and `dbg_console`.                          |
 //! | `macros`  | The `#[main]` entry macro.                                         |
 //! | `tee`     | Re-export `consortium-tee`.                                       |
-//! | chip features | `mimx93`/`mimx95`, `stm32mp21x`/`23x`/`25x` — forwarded to the shared-memory transport so it can report doorbell window addresses. |
+//! | chip features | `mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`23x`/`25x` — forwarded to `consortium-core` for its Type-A bells, which this crate maps over UIO. |
 
 // This crate is Linux-only in production: remoteproc, UIO, TEE, and the entry
 // macros all target the A-core Linux runtime. The exception is [`irq`], the

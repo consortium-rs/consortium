@@ -3,6 +3,16 @@
 Static chip data for Consortium, embedded at compile time: chip-family databases,
 per-core chip dumps, and extracted peripheral register definitions.
 
+## Place in the architecture
+
+**Toolchain.** The manifest schema and the facts the rest of the toolchain resolves a
+manifest against. It runs on the build host and links into no target, and it depends
+on no workspace crate (its dev-dependency on `consortium-pmi-scmi` is a test that checks
+the SCMI shared-memory records against the agent's minimum window). Its interface with the other layers is its output:
+the schema users write and the tables generated code is lowered from.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Why it is embedded rather than read from disk
 
 `csti` is installed as a binary and run from a user's project directory, which has no

@@ -1,9 +1,14 @@
 //! Building blocks for device handles over an exclusively owned bus, and the
-//! frame-link seam ([`can`]) that wired transports take a controller through.
+//! frame-link seam (`can`, feature `can`) that wired transports take a controller
+//! through. `i2c` and `spi` implement `embedded-hal`'s bus traits and need the
+//! `embedded-hal` feature; `i3c` and `uart` are always present.
 
+#[cfg(feature = "can")]
 pub mod can;
+#[cfg(feature = "embedded-hal")]
 pub mod i2c;
 pub mod i3c;
+#[cfg(feature = "embedded-hal")]
 pub mod spi;
 pub mod uart;
 

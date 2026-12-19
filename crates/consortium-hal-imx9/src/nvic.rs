@@ -20,7 +20,7 @@
 //! controller, so it stays architecture-neutral; every i.MX 9 core is a
 //! Cortex-M behind the standard NVIC, and this module is where its registers are
 //! driven. [`Nvic`] implements the kernel's
-//! [`InterruptController`](crate::hal::interrupt::InterruptController) and is
+//! [`InterruptController`] and is
 //! exposed as `interrupt::Controller`, so the type-level lines reach it.
 //!
 //! Every helper takes an [`IrqNumber`]: the chip PAC's `Interrupt` variant,

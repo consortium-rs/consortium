@@ -5,7 +5,7 @@
 //! boot. A peripheral the CM33 drives is such a gate, and touching it raises a
 //! precise BusFault on its first register access — LPIT1's `MCR` write at
 //! `0x442F_0008` was the first one seen. The claim key is the LPCG offset
-//! ([`lpcg`]), and rates are read from CCM ([`Clocks::snapshot`]).
+//! ([`lpcg`]), and rates are read from CCM (`Clocks::snapshot`).
 //!
 //! **i.MX 95/952.** The System Manager owns every clock, and the M7 asks over
 //! SCMI. The claim key is the instance's System Manager clock id, for a root the

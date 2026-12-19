@@ -21,6 +21,13 @@
 //! application services as a separate native namespace, and rasterizes the
 //! retained UI on the CPU with `pocket-raster`. A production DRM/KMS shell
 //! builds on the same [`PocketApp`] frame contract.
+//!
+//! # Place in the architecture
+//!
+//! **Expansion.** It depends on `consortium-hmi`, in the same layer, and on the published
+//! PocketJS crates; nothing else in the workspace.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 mod error;
 mod pad;

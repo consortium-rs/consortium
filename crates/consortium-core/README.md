@@ -8,6 +8,20 @@ IPC channels.
 
 `no_std`, no allocation, no wire protocol.
 
+## Place in the architecture
+
+**Contract kernel**, with `consortium-hal` and `consortium-macros`. This crate holds the
+mechanisms every layer shares (regions, doorbells, transport traits, `wait`) and the
+vocabulary they all speak (`codec`, `log`, `ipc`). It depends on no workspace crate but
+`consortium-macros`, every layer depends on it, and it never names a protocol: CIPC,
+SCMI and CDBG are built on its pieces by the layers that own them.
+
+Two kinds of target-specific code live here by exception: the Type-A bell register
+models (behind chip features, because the Linux runtime drives them over UIO without a
+chip HAL) and `CachedRegion`'s cache maintenance (gated on the target architecture).
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Scope
 
 This crate answers three narrow questions that several subsystems need answered
@@ -20,9 +34,11 @@ the same way:
    `Side` vocabulary, the Type-A hardware bells in `bell` (IPCC, MU, HSEM), and the
    GPIO doorbell in `gpio`.
 
-Protocol lives one level up. `consortium-ipc-transport-memory` owns the `CIPC`
-descriptor, channel table, and slot protocol (region + doorbell); `consortium-dbg`
-owns `CDBG` and its log rings (region only).
+Protocol lives one level up, in the layer that owns it.
+`consortium-ipc-transport-memory` owns the `CIPC` descriptor, channel table, and slot
+protocol (region + doorbell); `consortium-pmi-scmi` the SCMI shared-memory channel
+(region + doorbell); `consortium-dbg` `CDBG` and its log rings (region only). CIPC and
+SCMI use the same mechanism and do not depend on each other.
 
 Three modules sit beside those, because every layer above needs them and none may
 depend on anything above core:
@@ -63,7 +79,7 @@ cache maintenance in it at all, rather than branching per operation at runtime.
 
 - **AArch64** uses `dc cvac` for `flush` and EL0-legal `dc civac` for
   `invalidate`, sweeping each 64-byte line and ending with `dsb sy`. Plain `dc
-ivac` is EL1-only and would trap from an AP userspace mapping.
+  ivac` is EL1-only and would trap from an AP userspace mapping.
 - **ARMv7-M** uses the Cortex-M `SCB` clean and clean-invalidate-by-address
   helpers, which derive the Cortex-M7 line size from `CTR.DminLine`.
 - **ARMv8-M is intentionally a no-op.** Although the API compiles there,

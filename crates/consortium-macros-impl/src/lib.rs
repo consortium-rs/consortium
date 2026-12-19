@@ -35,6 +35,15 @@
 //! family's module. Expansions name their runtime crates by absolute path
 //! (`::consortium_core::ipc::…`), except the log macro, which threads `$crate` through
 //! from its caller.
+//!
+//! # Place in the architecture
+//!
+//! **Contract kernel**, the expansion half of the proc-macro exception: every family's
+//! expansion lives here behind the facade's feature, but its meaning belongs to the layer
+//! that re-exports it (`tee_service!`'s dispatch is a TEE protocol). It depends on no
+//! workspace crate.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 mod entry;
 mod helpers;

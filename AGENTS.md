@@ -26,6 +26,11 @@ workspace crates.
     (`Line`, `Irq`) and typed bindings over the `InterruptController` seam, `mode`, `bus`
     (including the CAN frame seam `bus::can`), the `claim` seam and the `pmi` provider
     traits (clock, pin control, power, reset).
+  - In kernel crates, Consortium-defined interfaces are always compiled, and items
+    defined over an external crate's traits are opt-in: `consortium-hal`'s `can`
+    (`embedded-can`, `bus::can`) and `embedded-hal` (`bus::i2c`, `bus::spi`,
+    `gpio::Error`'s impl), core's `gpio` and codec features. Chip HALs enable both
+    `consortium-hal` features; the FDCAN transport enables `can`.
   - `consortium-macros` is the single `proc-macro` facade (one feature per family: `ipc`,
     `log`, `runtime`, `tee`); `consortium-macros-impl` holds every expansion and its
     snapshot tests.

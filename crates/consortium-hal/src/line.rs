@@ -111,7 +111,7 @@ impl Line {
 /// `None`, and a `signal` module with one marker type per field for
 /// [`InterruptSignal`](crate::interrupt::typelevel::InterruptSignal).
 ///
-/// An instance's constant is built with [`lines_value!`] from the line list
+/// An instance's constant is built with [`lines_value!`](crate::lines_value) from the line list
 /// `gen_peripherals.py` emits, so a field the generator does not list (a line
 /// this core does not receive, or one this instance lacks) stays `None`.
 ///

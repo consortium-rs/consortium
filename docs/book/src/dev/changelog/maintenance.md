@@ -36,6 +36,16 @@ What each finished `CLN` item changed and how it was checked. The
   `CLN-F2` (the toolchain's facts edges) and `CLN-F3` (architecture-neutral `Line`
   naming) stay open.
 
+  Follow-up the same day: kernel crates compile Consortium-defined interfaces
+  unconditionally and gate items defined over an external crate's traits.
+  `consortium-hal`'s `embedded-can` dependency is behind a `can` feature (`bus::can`),
+  and `embedded-hal`/`-async` behind an `embedded-hal` feature (`bus::i2c`, `bus::spi`,
+  `gpio::Error`'s impl); both chip HALs enable both, the FDCAN transport `can`. Core
+  already gated its `gpio` doorbell and codecs. `thiserror`, `embassy-sync` (needed on
+  the CM0+) and the macros' `heck` stay as they are. Every crate's README and crate
+  documentation gained a "Place in the architecture" section, and stale passages about
+  transport chip features, the time-driver feature and interrupt vectors were corrected.
+
 ## Dec 18, 2026
 
 - **CLN-C.** _Done._ Fewer type parameters on the typed IPC layer, and the features

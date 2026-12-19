@@ -24,6 +24,16 @@
 //! It stops short of deployment. Nothing here writes to a live target filesystem — the
 //! output is a local `dist/` tree plus an optional BitBake hand-off.
 //!
+//! # Place in the architecture
+//!
+//! **Toolchain.** It reads a frozen manifest from `consortium-cfg` and drives the
+//! compilers; it links into no target. Its interface with the other layers is the build
+//! environment it injects (`CSTI_*`, `CONSORTIUM_HMI_*`, `CONSORTIUM_TEE_UUID`). The
+//! dependency on `consortium-tee` for the one constant `TEE_UUID_ENV` is a known departure
+//! (`CLN-F2`): build-environment names belong to the toolchain's output contract.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Layout
 //!
 //! | Module         | Role                                                        |

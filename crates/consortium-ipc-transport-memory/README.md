@@ -18,6 +18,15 @@ The pieces it does **not** own:
 | Doorbells: Type-A bells (IPCC, MU, HSEM), GPIO | `consortium-core` |
 | Window addresses, validation, bring-up code    | `consortium-cfg`  |
 
+## Place in the architecture
+
+**Communication.** The CIPC protocol on the kernel's region-plus-doorbell mechanism. It
+depends only on `consortium-core` and names no chip: the doorbell and region types are
+parameters, chosen by generated code. `consortium-cfg` currently reads its slot layout
+and names `ConnectError` in generated code, a known departure tracked as `CLN-F2`.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Layout
 
 One window holds everything. A fixed-size descriptor at offset 0 describes a
@@ -145,17 +154,16 @@ transceivers at `context.ipc_shm.<name>`.
 
 Defaults to `std`. Firmware builds want `default-features = false`.
 
-| Feature                         | Effect                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `std`                           | `alloc`, Tokio support, UIO errors, `tracing` logs                           |
-| `alloc`                         | capability marker for allocating callers                                     |
-| `defmt`                         | route protocol tracing to `defmt`; derive `Format`                           |
-| `stm32mp21x` / `23x` / `25x`    | select the STM32MP2 chip; enables `bell::ipcc` (and `bell::hsem` on 23x/25x) |
-| `mimx93` / `mimx95` / `mimx952` | select the i.MX 9 chip; enables `bell::mu`                                   |
+| Feature | Effect                                             |
+| ------- | -------------------------------------------------- |
+| `std`   | `alloc`, Tokio support, UIO errors, `tracing` logs |
+| `alloc` | capability marker for allocating callers           |
+| `defmt` | route protocol tracing to `defmt`; derive `Format` |
 
-The transport accepts any `Doorbell`. Its chip features enable the corresponding
-Type-A models in `consortium-core`. Select the chip on the HAL when constructing
-a doorbell from a firmware singleton. Linux uses the core model over UIO.
+The transport accepts any `Doorbell` and has no chip features. The chip is selected
+elsewhere: on `consortium-core`, whose chip features enable its Type-A bell models
+(Linux drives them over UIO), and on the chip HAL, whose `bell` constructors build a
+doorbell from a firmware singleton.
 
 ## Testing
 

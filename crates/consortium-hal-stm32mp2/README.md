@@ -4,12 +4,32 @@ Consortium HAL for the ST STM32MP2 family: peripheral drivers over
 [`consortium-pac-stm32mp2`](../consortium-pac-stm32mp2), with owned peripheral
 singletons.
 
+## Place in the architecture
+
+**Support.** Every driver for one chip family, over its PAC. It depends on the kernel
+(`consortium-core`, `consortium-hal`) and its own PAC, and implements the kernel's seams
+on its own types so other layers can take its drivers without naming the chip:
+
+| Kernel seam                        | Implemented here by                                 |
+| ---------------------------------- | --------------------------------------------------- |
+| `interrupt::InterruptController`   | `nvic::Nvic`, exposed as `interrupt::Controller`    |
+| `bus::can::{CanTx, CanRx}`         | `can::CanTx<'_, Async>`, `can::CanRx<'_, Async>`    |
+| `embedded-io-async` `Read`/`Write` | `uart::Uart`, `uart::BufferedUart` and their halves |
+
+Its constructors claim their clock gates through the kernel's `claim` seam, whose backend
+(a PMI backend, or this crate's own register path) generated `init()` installs.
+
+No transport, PMI backend or expansion crate depends on it. They meet it only in a
+composition root (generated `init()`, the firmware crate), which passes its drivers in.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Layering
 
 ```text
-consortium-hal                  Peri, PeripheralType, peripherals!, narrow traits
-  └── consortium-hal-stm32mp2      (this crate) drivers + generated singletons
-        └── consortium-pac-stm32mp2    register blocks, Interrupt, vector table
+consortium-core, consortium-hal   kernel: Peri, peripherals!, Line, Irq, seams
+  └── consortium-hal-stm32mp2      (this crate) drivers, nvic, generated singletons
+        └── consortium-pac-stm32mp2  register blocks, Interrupt, vector table
 ```
 
 Both neighbours are re-exported as `hal` and `pac`, so a firmware crate needs one
@@ -39,8 +59,8 @@ carries the exclusivity obligation the safe path discharges.
 
 ## Drivers
 
-Every driver is always compiled, as in Embassy; only the time driver is behind a
-feature (on by default).
+Every driver is always compiled, as in Embassy, the time driver included: a binary pays
+only for what it constructs.
 
 | Module           | Covers                                              |
 | ---------------- | --------------------------------------------------- |
@@ -58,22 +78,28 @@ feature (on by default).
 
 When the manifest reserves a supported timer, the generated firmware module invokes
 `time_driver!` to register it. Generated `init()` checks the timer's RIF grant,
-claims its gate, and starts the timer using its kernel clock. `uart`'s `BufferedUart`
-is what `consortium-ipc-transport-uart`'s chip features bind to.
+claims its gate, and starts the timer using its kernel clock.
+
+The wired transports take these drivers through kernel seams, with no chip code of their
+own: `uart`'s `Uart`, `BufferedUart` and their halves implement `embedded-io-async` for
+`consortium-ipc-transport-uart`, and `can`'s async halves implement
+`consortium_hal::bus::can` for `consortium-ipc-transport-fdcan`. The CAN halves keep the
+`CAN_SRAM` base as an address rather than a pointer, so they are `Send` under `std`.
 
 ## Chip selection
 
 `stm32mp21x`, `stm32mp23x`, or `stm32mp25x` — **exactly one**.
 
-| Feature      | Singleton map | PAC chip     | Notes                |
-| ------------ | ------------- | ------------ | -------------------- |
-| `stm32mp21x` | STM32MP21     | `stm32mp21`  | IPCC1 only; no HSEM  |
-| `stm32mp23x` | STM32MP25     | `stm32mp257` | Shares MP25's layout |
-| `stm32mp25x` | STM32MP25     | `stm32mp257` | Default              |
+| Feature      | Singleton map | PAC chip     | Notes               |
+| ------------ | ------------- | ------------ | ------------------- |
+| `stm32mp21x` | STM32MP21     | `stm32mp21`  | IPCC1 only; no HSEM |
+| `stm32mp23x` | STM32MP23     | `stm32mp257` | Shares MP25's die   |
+| `stm32mp25x` | STM32MP25     | `stm32mp257` | Default             |
 
-MP23 and MP25 share one interrupt and peripheral layout, which is why both map to the
-same generated file and the same PAC chip. Enabling several is a duplicate-definition
-error.
+MP23 and MP25 are one die with one interrupt numbering (RM0457), which is why both map
+to the same PAC chip. MP23 mounts its own singleton map, without the instances its
+datasheet rules out (I2C3–6, FDCAN3, TIM20, LPDMA, IPCC2). Enabling several is a
+duplicate-definition error.
 
 **A dependent selecting a non-default chip must set `default-features = false`** —
 otherwise `stm32mp25x` comes along too and the PAC's `Interrupt` enum becomes
@@ -113,10 +139,19 @@ Constructors report refusal as `ConfigError::NotOwned` or
 `rif::cid_of(index)` or `dma::cid_of(&channel)`. The unsafe raw constructors
 require the caller to arrange access.
 
+## Interrupt controller
+
+`nvic` drives the Cortex-M NVIC: free functions (`enable`, `set_priority`, `pend`, …)
+over any `IrqNumber` (the PAC's `Interrupt` enum or the kernel's `Irq`), and `nvic::Nvic`,
+this crate's implementation of the kernel's `InterruptController`. `interrupt::Controller`
+names it for every generated line type, so a binding's `enable()` and `set_priority()`
+reach the NVIC without the kernel naming it. Generated code calls `<hal>::nvic::…`.
+
 ## Interrupts are the application's
 
-The application owns the vector table. CAN, I2C, I3C, SPI and UART use typed bindings,
-which define the vector and let the async constructor enable its line.
+The application owns the vector table. Every driver with an async path (ADC, CAN, DMA,
+GPIO edges, I2C, I3C, LPTIM, SPI and UART) uses typed bindings, which define the vector
+and let the async constructor enable its line.
 
 ```rust,ignore
 consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
@@ -141,7 +176,7 @@ same `consortium-data` chip dumps that feed `gen_interrupts.py`, and mounted by
 `lib.rs` as the private `chip` module.
 
 It declares the singletons (`consortium_hal::peripherals!`) and invokes each driver's
-`impl_<driver>!` macro with that instance's base and NVIC line. **The generated file is
+`impl_<driver>!` macro with that instance's base and interrupt lines. **The generated file is
 data only** — the driver module owns the macro and therefore the logic. Re-run the
 generator after changing a chip dump; do not hand-edit.
 
@@ -155,16 +190,13 @@ singleton to hand out for the secure view.
 
 ```bash
 cargo clippy -p consortium-hal-stm32mp2 --all-targets -- -D warnings
+just test hal host   # every chip feature, with the trybuild suites
 just check-ipc-m8    # thumbv8m.main-none-eabihf, the CM33 target
 ```
 
 Keep this crate firmware-friendly: `no_std`, narrow `unsafe` blocks each explaining the
 hardware or aliasing invariant, and chip-specific detail here rather than pushed up into
 `consortium-hal`'s shared traits.
-
-## License
-
-Apache-2.0. See [LICENSE](../../LICENSE).
 
 ## Watchdog
 
@@ -196,3 +228,7 @@ peripheral is not covered. The register API is regenerated with the rest of the 
 by `just pac-regen`.
 
 Register sequencing follows [STM32CubeMP2's IWDG driver](https://github.com/STMicroelectronics/STM32CubeMP2/blob/main/Drivers/STM32MP2xx_HAL_Driver/Src/stm32mp2xx_hal_iwdg.c).
+
+## License
+
+Apache-2.0. See [LICENSE](../../LICENSE).
