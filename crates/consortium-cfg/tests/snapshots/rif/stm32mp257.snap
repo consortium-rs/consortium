@@ -9,6 +9,12 @@ expression: rendered(&source)
  * whole list. Merge the entries as README.md beside this file describes.
  */
 
+&exti1 {
+	st,protreg = <
+		RIFPROT(RIF_EXTI1_RESOURCE(7), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN) /* EXTI1 line 7: gpio.PG7.interrupt */
+	>;
+};
+
 &gpioa {
 	st,protreg = <
 		RIFPROT(RIF_IOPORT_PIN(0), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN) /* PA0: peripheral.spi1.device.imu.cs.pin */
@@ -29,6 +35,12 @@ expression: rendered(&source)
 &gpiof {
 	st,protreg = <
 		RIFPROT(RIF_IOPORT_PIN(2), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN) /* PF2: gpio.PF2 */
+	>;
+};
+
+&gpiog {
+	st,protreg = <
+		RIFPROT(RIF_IOPORT_PIN(7), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN) /* PG7: gpio.PG7 */
 	>;
 };
 
@@ -100,6 +112,7 @@ The cores are CID1 (A-core), CID2 (Cortex-M33) and CID3 (Cortex-M0+).
 
 | Property | Board file | Entry | For |
 | --- | --- | --- | --- |
+| `st,protreg` of `&exti1` | `-rif.dtsi` | `RIF_EXTI1_RESOURCE(7)` | `gpio.PG7.interrupt` |
 | `st,protreg` of `&gpioa` | `-rif.dtsi` | `RIF_IOPORT_PIN(0)` | `peripheral.spi1.device.imu.cs.pin` |
 | `st,protreg` of `&gpioa` | `-rif.dtsi` | `RIF_IOPORT_PIN(1)` | `gpio.PA1` |
 | `st,protreg` of `&gpioa` | `-rif.dtsi` | `RIF_IOPORT_PIN(4)` | `peripheral.usart2.pin.tx` |
@@ -108,6 +121,7 @@ The cores are CID1 (A-core), CID2 (Cortex-M33) and CID3 (Cortex-M0+).
 | `st,protreg` of `&gpiod` | `-rif.dtsi` | `RIF_IOPORT_PIN(9)` | `peripheral.spi1.pin.mosi` |
 | `st,protreg` of `&gpiod` | `-rif.dtsi` | `RIF_IOPORT_PIN(11)` | `peripheral.spi1.pin.sck` |
 | `st,protreg` of `&gpiof` | `-rif.dtsi` | `RIF_IOPORT_PIN(2)` | `gpio.PF2` |
+| `st,protreg` of `&gpiog` | `-rif.dtsi` | `RIF_IOPORT_PIN(7)` | `gpio.PG7` |
 | `st,protreg` of `&gpioh` | `-rif.dtsi` | `RIF_IOPORT_PIN(6)` | `gpio.PH6` |
 | `st,protreg` of `&ipcc1` | `-rif.dtsi` | `RIF_IPCC_CPU1_CHANNEL(1)` | `ipc.channel[0].party.linux.chan` |
 | `st,protreg` of `&ipcc1` | `-rif.dtsi` | `RIF_IPCC_CPU2_CHANNEL(1)` | `ipc.channel[0].party.linux.chan` |

@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use consortium_data::config::{GpioMode, GpioUse, PadConfig, VisibleCore};
+use consortium_data::config::{GpioMode, GpioUse, McoreName, PadConfig, VisibleCore};
 use consortium_data::signal::Mux;
 
 use crate::{
@@ -98,6 +98,27 @@ impl Resolver<'_> {
                     report,
                 )?;
             }
+            if gpio.interrupt.is_some() && !ap {
+                // A controller core waits on the edge through an async
+                // `gpio::Input`, which only an input pin has (SUP-D1).
+                if gpio.mode == Some(GpioMode::Flex) {
+                    gpio_error(
+                        "interrupt",
+                        "an edge interrupt on a controller core requires mode = \"input\"",
+                        &at,
+                        report,
+                    )?;
+                }
+                if gpio.owner == VisibleCore::Mcore(McoreName::Cm0p) {
+                    gpio_error(
+                        "interrupt",
+                        "the CM0+ has no generated interrupt table to bind its EXTI2 line; \
+                         take the pin as an input and write the vector by hand",
+                        &at,
+                        report,
+                    )?;
+                }
+            }
             if let Some(GpioUse::Key(key)) = &gpio.use_ {
                 if !identifier(&key.code)
                     || !key.code.starts_with("KEY_") && !key.code.starts_with("BTN_")
@@ -141,8 +162,14 @@ impl Resolver<'_> {
             let exti = (self.target.family == Family::Stm32mp2
                 && (gpio.interrupt.is_some() || matches!(gpio.use_, Some(GpioUse::Key(_)))))
             .then(|| {
+                // The CM0+ reaches only EXTI2; the A35 and the CM33 take every
+                // port through EXTI1 (decided 2026-12-19, SUP-D1).
+                let controller = match gpio.owner {
+                    VisibleCore::Mcore(McoreName::Cm0p) => 2,
+                    _ => 1,
+                };
                 ir.claim(
-                    ResourceKey::ExtiLine(line),
+                    ResourceKey::ExtiLine { controller, line },
                     ResourceInfo::Intrinsic,
                     declared(
                         owner,

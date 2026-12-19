@@ -1,0 +1,5 @@
+error[CFG0108]: an edge interrupt on a controller core requires mode = "input"
+  ┌─ gpio_flex_interrupt/Consortium.toml:7:21
+  │
+7 │ PA1 = { interrupt = "both", mode = "flex", owner = "cm33" }
+  │                     ^^^^^^

@@ -2,7 +2,7 @@
 
 use consortium_data::config::{
     BitOrder, GpioMode, Initial, PadConfig, Polarity, VisibleCore,
-    pin::{Bias, Drive, Speed},
+    pin::{Bias, Drive, Edge, Speed},
 };
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
@@ -37,6 +37,8 @@ pub(crate) struct GpioAssignment {
     pub mode: GpioMode,
     pub active: Polarity,
     pub initial: Initial,
+    /// The manifest edge and the line it arrives on, for an async input.
+    pub interrupt: Option<(Edge, super::peripheral::PeripheralInterrupt)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +179,20 @@ impl Peripherals {
             } else {
                 value
             };
+            if let Some((edge, _)) = gpio.interrupt {
+                let pad = ident(&gpio.pad.name);
+                fields.push(
+                    field,
+                    quote! {
+                        #hal::gpio::Assigned<
+                            'static,
+                            #hal::gpio::InterruptMode<#hal::peripherals::#pad>,
+                        >
+                    },
+                    interrupt_value(&hal, self.family, &gpio.pad, gpio.active, edge, &site),
+                );
+                continue;
+            }
             fields.push(
                 field,
                 quote! { #hal::gpio::Assigned<'static, #hal::gpio::#mode> },
@@ -461,6 +477,35 @@ fn gpio_value(
         let assigned = unsafe {
             #hal::gpio::assign::<#hal::gpio::#mode, _>(
                 __p.#pad_name, #polarity, #hal::gpio::Initial::#initial,
+                const { &[#(#config),*] },
+            )
+        };
+        assigned.unwrap_or_else(|error| error.panic_for(#site))
+    }}
+}
+
+/// Assign an input pad with its manifest edge, for `gpio::Input::new`.
+fn interrupt_value(
+    hal: &Path,
+    family: Family,
+    pad: &Pad,
+    active: Polarity,
+    edge: Edge,
+    site: &str,
+) -> TokenStream {
+    let pad_name = ident(&pad.name);
+    let polarity = polarity(hal, active);
+    let edge = ident(match edge {
+        Edge::Rising => "Rising",
+        Edge::Falling => "Falling",
+        Edge::Both => "Both",
+    });
+    let config = pad_config(hal, family, pad.config);
+    quote! {{
+        /// SAFETY: The manifest assigns this pad, its GPIO access, its edge line and its electrical settings.
+        let assigned = unsafe {
+            #hal::gpio::assign_interrupt(
+                __p.#pad_name, #polarity, #hal::gpio::Edge::#edge,
                 const { &[#(#config),*] },
             )
         };

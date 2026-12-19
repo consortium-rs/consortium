@@ -53,6 +53,7 @@ pin.sda   = "I2C1_SDA"
 
 [gpio]
 GPIO_IO00 = { initial = "inactive", mode = "output", name = "status_heartbeat", owner = "cm33" }
+GPIO_IO01 = { interrupt = "falling", mode = "input", name = "wake_button", owner = "cm33" }
 
 [clock.lpi2c1]
 rate = 24_000_000

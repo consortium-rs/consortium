@@ -1,0 +1,5 @@
+error[CFG0108]: the CM0+ has no generated interrupt table to bind its EXTI2 line; take the pin as an input and write the vector by hand
+  ┌─ gpio_cm0p_interrupt/Consortium.toml:7:21
+  │
+7 │ PZ1 = { interrupt = "rising", mode = "input", owner = "cm0p" }
+  │                     ^^^^^^^^

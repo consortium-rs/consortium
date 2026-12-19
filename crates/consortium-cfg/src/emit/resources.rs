@@ -263,7 +263,7 @@ fn kind(key: &ResourceKey) -> &'static str {
         ResourceKey::Memory(_) => "memory",
         ResourceKey::GpioPin(_) => "gpio",
         ResourceKey::GpioPort(_) => "gpio-port",
-        ResourceKey::ExtiLine(_) => "exti",
+        ResourceKey::ExtiLine { .. } => "exti",
         ResourceKey::Clock(_) => "clock",
     }
 }
@@ -286,7 +286,7 @@ fn name(key: &ResourceKey) -> String {
                 WindowSide::B => "B",
             }
         ),
-        ResourceKey::ExtiLine(line) => line.to_string(),
+        ResourceKey::ExtiLine { controller, line } => format!("EXTI{controller}:{line}"),
     }
 }
 
@@ -298,7 +298,7 @@ fn sort_key(resource: &Resource) -> (u8, String) {
         ResourceKey::Pad(_) => 2,
         ResourceKey::GpioPort(_) => 3,
         ResourceKey::GpioPin(_) => 4,
-        ResourceKey::ExtiLine(_) => 5,
+        ResourceKey::ExtiLine { .. } => 5,
         ResourceKey::DoorbellWindow { .. } => 6,
         ResourceKey::DoorbellChannel { .. } => 7,
         ResourceKey::Memory(_) => 8,

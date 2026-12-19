@@ -50,7 +50,7 @@ pub(crate) fn freeze(builder: IrBuilder, report: &mut Report<'_>) -> Result<Syst
             ResourceKey::Peripheral(_)
                 | ResourceKey::DmaChannel(_)
                 | ResourceKey::Pad(_)
-                | ResourceKey::ExtiLine(_)
+                | ResourceKey::ExtiLine { .. }
                 | ResourceKey::DoorbellChannel { .. }
                 | ResourceKey::DoorbellWindow {
                     side: WindowSide::A | WindowSide::B,
@@ -449,7 +449,7 @@ impl SystemIr {
                         matches!(grant.owner, Owner::Core(_))
                             && gpio.exti.is_none_or(|exti| {
                                 has(exti, grant.owner, |key| {
-                                    matches!(key, ResourceKey::ExtiLine(_))
+                                    matches!(key, ResourceKey::ExtiLine { .. })
                                 })
                             })
                     })

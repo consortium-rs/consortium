@@ -93,3 +93,4 @@ max_baud = 115_200
 PH6 = { active = "low", initial = "active", mode = "output", name = "status_led", owner = "cm33", speed = "medium" }
 PA1 = { bias = "pull-up", mode = "input", name = "input_switch", owner = "cm33" }
 PF2 = { mode = "analog", owner = "cm33" }
+PG7 = { interrupt = "both", name = "wake_button", owner = "cm33" }

@@ -168,7 +168,7 @@ __s_services:
     orr     lr, r9, r12, lsl #16
     cmp     lr, r3
     beq     3f
-2:  adds    r4, r4, #44
+2:  adds    r4, r4, #48
     subs    r5, r5, #1
     b       1b
 3:  ldr     r0, [r4, #24]           @ GPIO pads require a held bank clock
@@ -208,7 +208,12 @@ __s_services:
     bic     lr, lr, r7
     orr     lr, lr, r8
     str     lr, [r6]
-    dsb     sy
+    ldr     r7, [r4, #44]           @ ICNS bits (NSE1 for an edge pin), if any
+    cbz     r7, 8f
+    ldr     lr, [r6, #4]            @ ICNS follows PCNS
+    orr     lr, lr, r7
+    str     lr, [r6, #4]
+8:  dsb     sy
     str     r12, [r9]               @ restore the held bank's non-secure grant
 6:  dsb     sy
     movs    r0, #0
@@ -590,6 +595,10 @@ mod tests {
                 self.write(trdc, grant & !nse);
                 let word = self.read(addr);
                 self.write(addr, word & !clear | set);
+                if entry.icns != 0 {
+                    let word = self.read(addr + 4);
+                    self.write(addr + 4, word | entry.icns);
+                }
                 self.write(trdc, grant);
             }
             status::OK
@@ -638,6 +647,7 @@ mod tests {
             ctl_mask: 0x0e7e,
             gpio: [0; 3],
             gpio_trdc: [0; 2],
+            icns: 0,
         },
         Pad {
             pad: 0x10,
@@ -648,6 +658,7 @@ mod tests {
             ctl_mask: 0,
             gpio: [0x5381_0010, 1, 1],
             gpio_trdc: [0x5247_0580, 8],
+            icns: 2,
         },
     ];
 
@@ -665,7 +676,8 @@ mod tests {
         assert_eq!(ROWS.entries.map(|row| row.counters), [0, 8, 16, 24, 24]);
         assert_eq!(core::mem::size_of::<Gate>(), 8);
         assert_eq!(core::mem::size_of::<Row>(), 12);
-        assert_eq!(core::mem::size_of::<Pad>(), 44);
+        assert_eq!(core::mem::size_of::<Pad>(), 48);
+        assert_eq!(core::mem::offset_of!(Pad, icns), 44);
         assert_eq!(core::mem::offset_of!(Pad, gpio), 24);
     }
 
@@ -787,6 +799,7 @@ mod tests {
                 Access::Write(IOMUXC_S + 0x10, 0x10),
                 Access::Write(0x5247_0580, 0x80),
                 Access::Write(0x5381_0010, 1),
+                Access::Write(0x5381_0014, 2),
                 Access::Write(0x5247_0580, 0x88),
             ]
         );
