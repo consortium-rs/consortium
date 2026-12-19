@@ -33,12 +33,15 @@
   - The Linux side is file I/O on `rpmsg_char`. The large piece is a `no_std` virtio vring
     and RPMsg stack for the controller core; the resource table's vdev entry already
     exists in `consortium-runtime-mcu`.
+  - Links run between Linux and a controller core, or between two controller cores. Either
+    end can be non-Consortium code.
   - The name-service announcement is a rendezvous, so it implements `Connect`.
   - The kernel mailbox drivers (`stm32_ipcc`, `imx_mu`) take the whole block, so one IPCC
     or MU instance is either all RPMsg or all UIO. The manifest should reject a mix.
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
+  - _Plan:_ [COM-B1](../communication/com-b1-rpmsg.md).
 - **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose
   [design note](../stale/arch-ffi.md) describes Python and C++ worker pools, which is not AMP.
   It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
@@ -55,11 +58,13 @@
   commit) and a receive that borrows it until the guard drops, as `Receiver::recv`'s
   `Decoded<'_>` already borrows the scratch buffer. Depends on `COM-A1`: reading a peer's memory in place is only sound with
   validation, and the slot must stay the receiver's for the whole borrow.
+  _Plan:_ [COM-C1](../communication/com-c1-zero-copy.md).
 - **`COM-C2` Formal models of the IPC protocols.** TLA+ (or P) for the slot handshake,
   acknowledgement, `park_until`'s lost-wakeup ordering and peer restart, starting with the
   properties a functional-safety case would cite; Kani for the
   framing code (COBS, CRC, FDCAN segmentation never panic and round-trip); `loom` for the
   waker paths.
+  _Plan:_ [COM-C2](../communication/com-c2-formal-models.md).
 - **`COM-C3` New protocols.** SPI is the natural next wired transport (target mode needs
   DMA). SDIO is rare between these cores. BLE and 802.15.4 are links to other devices and
   stay in IPC, which covers chip-to-chip links as well as core-to-core ones (an STM32MP257

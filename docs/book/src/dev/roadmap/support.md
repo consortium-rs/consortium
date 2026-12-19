@@ -190,6 +190,7 @@ The per-item detail is in the [gap analysis](../support/hal/embassy-gap.md#sup-e
 
 A view over `Frozen`, never a second source of truth: the manifest stays canonical, and
 an edit made in the UI is written back with `toml_edit` so comments and layout survive.
+_Plan:_ [SUP-F](../support/cfg/sup-f-configurator.md).
 
 | ID       | Item                                                                                                                                                                                                                                      |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -199,11 +200,13 @@ an edit made in the UI is written back with `toml_edit` so comments and layout s
 
 ## SUP-G EDA (KiCad)
 
-| ID       | Item                                                                                                                                                                         |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUP-G1` | Symbols from the signal database and manifest: one unit per core or peripheral, pin numbers are ball names, labels are assigned functions, so a pin-mux change only relabels |
-| `SUP-G2` | Footprints from a per-package geometry file (pitch, ball map, depopulation), which also gives `SUP-F1` its coordinates; links to SamacSys and UltraLibrarian otherwise       |
-| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                     |
+_Plan:_ [SUP-G](../support/cfg/sup-g-kicad.md).
+
+| ID       | Item                                                                                                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUP-G1` | Symbols from the signal database and manifest: general pads in units by GPIO port, peripheral or core, as the user picks; special pads (supplies, DDR and so on) always in their own units; pin numbers are ball names, labels are assigned functions |
+| `SUP-G2` | Footprints from a per-package geometry file (pitch, ball map, depopulation), which also gives `SUP-F1` its coordinates; links to SamacSys and UltraLibrarian otherwise                                                                                |
+| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                                                                                              |
 
 ## SUP-H Peripheral circuits
 

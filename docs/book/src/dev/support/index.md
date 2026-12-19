@@ -28,6 +28,8 @@ delivered is in the [Support changelog](../changelog/support.md).
 - [SUP-C2 i.MX 93](hal/sup-c2-imx93.md), with
   [Secure Stage and CMSE](pmi/secure-stage.md)
 - [SUP-C3 i.MX 95/952](hal/sup-c3-imx95.md)
+- [SUP-F Configurator](cfg/sup-f-configurator.md)
+- [SUP-G KiCad](cfg/sup-g-kicad.md)
 
 ## Subsystems
 

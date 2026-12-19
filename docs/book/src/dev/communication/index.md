@@ -11,6 +11,15 @@ register model of each doorbell (IPCC, MU and HSEM) is documented on its
 Work is ordered in the [Communication roadmap](../roadmap/communication.md); finished items
 are in the [Communication changelog](../changelog/communication.md).
 
+## Plans
+
+- [COM-B1 RPMsg Transport](com-b1-rpmsg.md): typed channels over RPMsg, with Linux or
+  between two controller cores, and with non-Consortium code on either end. Not implemented.
+- [COM-C1 Zero-copy `-memory`](com-c1-zero-copy.md): writing and reading messages in the
+  slot, after fixes to slot alignment and ordering, and a measurement. Not implemented.
+- [COM-C2 Formal Models](com-c2-formal-models.md): TLA+ for the memory protocol, litmus
+  tests for its fences, `loom` for waiting, and Kani for framing. Not implemented.
+
 ## Proposals
 
 - [IPC QoS Design](ipc-qos-design.md): priority and back-pressure across channels. Not
