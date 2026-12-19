@@ -307,9 +307,10 @@ macro_rules! __gpio_modes {
                 >,
                 _irq: impl $crate::interrupt::typelevel::Binding<P::Interrupt, P::Handler>,
             ) -> Self {
-                let pin = pin
-                    .into_assigned()
-                    .map_hardware($crate::gpio::PinHw::retype::<InputMode>);
+                let pin = pin.into_assigned();
+                // SAFETY: `retype` changes only the mode marker; every setting,
+                // the edge included, is the assignment's own.
+                let pin = unsafe { pin.map_hardware($crate::gpio::PinHw::retype::<InputMode>) };
                 let edge = pin.hardware().edge.unwrap_or($crate::gpio::Edge::Both);
                 pin.peripheral().set_output(false);
                 pin.peripheral().enable_edge(edge);

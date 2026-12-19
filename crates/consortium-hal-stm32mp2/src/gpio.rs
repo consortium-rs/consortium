@@ -250,10 +250,14 @@ pub unsafe fn assign_interrupt<'d, P: EdgePin>(
 ) -> Result<Assigned<'d, InterruptMode<P>>, PadError> {
     // SAFETY: forwarded to the caller.
     let pin = unsafe { assign::<InterruptMode<P>, P>(pad, polarity, Initial::Inactive, config) }?;
-    Ok(pin.map_hardware(|hw| PinHw {
-        edge: Some(edge),
-        ..hw
-    }))
+    // SAFETY: Only the edge changes, to the one the caller's manifest grants
+    // and that `Input::new` programs; the pad settings are those just applied.
+    Ok(unsafe {
+        pin.map_hardware(|hw| PinHw {
+            edge: Some(edge),
+            ..hw
+        })
+    })
 }
 
 /// Type-erased GPIO identity held by an assigned pin.

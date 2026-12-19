@@ -83,8 +83,17 @@ impl<'d, T: PeripheralType, H, C> Assigned<'d, T, H, C> {
     }
 
     /// The same assignment with its configuration converted, keeping the claim.
+    ///
+    /// # Safety
+    ///
+    /// `f` must return a configuration that [`Assigned::new`]'s contract holds
+    /// for: one that describes how the platform was actually set up for this
+    /// instance. Safe constructors trust it, so a forged setting (an STM32MP2
+    /// CAN message-RAM window, say) lets safe code reach memory it was never
+    /// given. Only re-typing a mode or recording a setting the caller has just
+    /// applied keeps the contract.
     #[doc(hidden)]
-    pub fn map_hardware<H2>(self, f: impl FnOnce(H) -> H2) -> Assigned<'d, T, H2, C> {
+    pub unsafe fn map_hardware<H2>(self, f: impl FnOnce(H) -> H2) -> Assigned<'d, T, H2, C> {
         Assigned {
             peri: self.peri,
             hw: f(self.hw),
