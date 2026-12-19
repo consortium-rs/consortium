@@ -3,58 +3,22 @@
 use core::marker::PhantomData;
 
 use embassy_hal_internal::{Peri, PeripheralType};
-use embassy_sync::waitqueue::AtomicWaker;
+use pac::peripherals::exti::EXTI;
 use pac::peripherals::gpio::{GPIO, GPIO_BRR, GPIO_BSRR};
 
+use crate::interrupt::typelevel::{Handler, Interrupt};
 use crate::pac;
-
-/// Number of pins in an STM32 GPIO port.
-const PIN_COUNT: u8 = 16;
-
-/// Per-port interrupt state shared by a bank and its IRQ handler.
-///
-/// This is the seam for future async edge support: it is `const`-constructible
-/// for a `static`, holds one waker per pin, and wakes the tasks selected by a
-/// pending-pin mask. Nothing routes an interrupt here yet; the EXTI wiring and
-/// the [`embedded_hal_async::digital::Wait`] impl on GPIO inputs are deliberately
-/// left for a later change so this can land without an API break.
-pub struct State {
-    wakers: [AtomicWaker; PIN_COUNT as usize],
-}
-
-impl State {
-    /// Create an empty state suitable for a `static`.
-    pub(crate) const fn new() -> Self {
-        Self {
-            wakers: [const { AtomicWaker::new() }; PIN_COUNT as usize],
-        }
-    }
-
-    /// Wake the tasks waiting on the pins set in `pending_mask`.
-    fn wake(&self, pending_mask: u32) {
-        let mut mask = pending_mask;
-        while mask != 0 {
-            let pin = mask.trailing_zeros() as usize;
-            if pin < PIN_COUNT as usize {
-                self.wakers[pin].wake();
-            }
-            mask &= mask - 1;
-        }
-    }
-}
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
     /// This port's register block, at its database-resolved base.
     fn regs() -> GPIO;
-    /// This port's dedicated interrupt state.
-    fn state() -> &'static State;
 }
 
 ::consortium_hal::lines! {
-    /// Interrupt lines of a GPIO port: none. Edges reach the core through
-    /// EXTI, not the port (SUP-D1).
+    /// Interrupt lines of a GPIO port: none. A pin's edges reach the core
+    /// through its EXTI line, which [`EdgePin`] names (SUP-D1).
     pub struct Lines {}
 }
 
@@ -82,12 +46,6 @@ macro_rules! impl_gpio {
                 // held by only one driver at a time.
                 unsafe { crate::pac::peripherals::gpio::GPIO::from_ptr($base as *mut ()) }
             }
-
-            #[inline]
-            fn state() -> &'static crate::gpio::State {
-                static STATE: crate::gpio::State = crate::gpio::State::new();
-                &STATE
-            }
         }
 
         impl crate::gpio::Instance for crate::peripherals::$instance {
@@ -98,17 +56,11 @@ macro_rules! impl_gpio {
 }
 pub(crate) use impl_gpio;
 
-/// Wake the tasks waiting on the pins set in `pending_mask` of port `T`.
-///
-/// A future EXTI interrupt handler reads the pending register, clears the
-/// serviced lines, and passes the pending-pin mask here.
-pub fn on_interrupt<T: Instance>(pending_mask: u32) {
-    T::state().wake(pending_mask);
-}
-
 use crate::pinctrl::{self, Mux, PadError, PinConfig};
 
-pub use consortium_hal::gpio::{FlexMode, Initial, InputMode, OutputMode, PinHw, Polarity};
+pub use consortium_hal::gpio::{
+    Edge, EdgeSlot, Error, FlexMode, Initial, InputMode, InterruptMode, OutputMode, PinHw, Polarity,
+};
 
 /// Manifest mode for a pad with its digital input and output disabled.
 pub enum AnalogMode {}
@@ -118,22 +70,131 @@ pub(crate) mod sealed {
     pub trait Pin: Pad {
         type Bank: super::Instance;
         const INDEX: u8;
+        /// The port's `EXTICR` selection value on this die (RM0457 §34.7.22).
+        const SELECT: u8;
+        /// The EXTI controller this core takes the pin's edges through.
+        const EXTI: usize;
     }
 }
 
 /// A pad with an STM32 GPIO line.
 pub trait GpioPin: sealed::Pin {}
 
+/// A pad whose edges can interrupt this core: its EXTI line and that line's
+/// handler, which a binding for [`Input::new`] must route.
+///
+/// The CM33 takes every port through EXTI1, as Linux does (decided 2026-12-19,
+/// SUP-D1). The CM0+ reaches only EXTI2 and has no generated interrupt table, so
+/// it has no typed binding: generated code rejects `interrupt` on its pins.
+pub trait EdgePin: GpioPin {
+    /// The NVIC line of the pin's EXTI line.
+    type Interrupt: Interrupt;
+    /// The handler that line's vector must call.
+    type Handler: Handler<Self::Interrupt>;
+    /// [`Self::Interrupt`] as [`Line`](consortium_hal::line::Line) data.
+    const LINE: consortium_hal::line::Line;
+}
+
 macro_rules! impl_gpio_pin {
-    ($pad:ident, $bank:ident, $pin:literal) => {
+    ($pad:ident, $bank:ident, $pin:literal, $line:ident, $select:literal) => {
         impl crate::gpio::sealed::Pin for crate::peripherals::$pad {
             type Bank = crate::peripherals::$bank;
             const INDEX: u8 = $pin;
+            const SELECT: u8 = $select;
+            const EXTI: usize = crate::chip::EXTI;
         }
         impl crate::gpio::GpioPin for crate::peripherals::$pad {}
+        impl crate::gpio::EdgePin for crate::peripherals::$pad {
+            type Interrupt = crate::interrupt::typelevel::$line;
+            type Handler = crate::gpio::InterruptHandler<crate::peripherals::$pad>;
+            const LINE: ::consortium_hal::line::Line = ::consortium_hal::line::Line::Nvic(
+                <crate::interrupt::typelevel::$line as crate::interrupt::typelevel::Interrupt>::IRQ
+                    .0,
+            );
+        }
     };
 }
 pub(crate) use impl_gpio_pin;
+
+/// The handler of pad `P`'s EXTI line: clears the line's pending flags and
+/// records the edge for the pin's waiter. Bind it with
+/// `EXTI1_<n> => gpio::InterruptHandler<peripherals::P<x><n>>`; the generated
+/// `Irqs` does.
+pub struct InterruptHandler<P: EdgePin> {
+    _pad: PhantomData<P>,
+}
+
+impl<P: EdgePin> Handler<P::Interrupt> for InterruptHandler<P> {
+    unsafe fn on_interrupt() {
+        // SAFETY: `P::EXTI` is the EXTI controller's base from the chip
+        // database. The handler touches only line `P::INDEX`, which the
+        // manifest gives this core alone.
+        let exti = unsafe { EXTI::from_ptr(P::EXTI as *mut ()) };
+        exti::service(exti, P::INDEX);
+    }
+}
+
+/// EXTI register sequences for GPIO lines 0-15 of the controller this core
+/// uses.
+///
+/// `RTSR1`, `FTSR1`, `RPR1`, `FPR1` and `EXTICR` are shared with the other
+/// processors. Each access touches only this pin's bit or field, and RIF CID
+/// filtering (RM0457 §34.6.3) discards another processor's writes to the
+/// line's bits and reads them as zero, so a read-modify-write here and one on
+/// the A35 cannot undo each other. That holds once the line's RIF entry from
+/// the staged snippet is applied. The mask is this core's own: `C2IMR1`, the
+/// CM33's.
+mod exti {
+    use super::{EXTI, Edge, EdgeSlot};
+
+    /// One wait per EXTI line: the resolver gives each line one pin.
+    pub(super) static SLOTS: [EdgeSlot; 16] = [const { EdgeSlot::new() }; 16];
+
+    /// Route pin `line` of the port `select` names to its EXTI line, set its
+    /// edges, clear stale flags, then unmask it for this core.
+    pub(super) fn enable(exti: EXTI, line: u8, select: u8, edge: Edge) {
+        let mask = 1u32 << line;
+        let shift = u32::from(line % 4) * 8;
+        critical_section::with(|_| {
+            exti.EXTICR(usize::from(line / 4)).modify(|w| {
+                *w = (*w & !(0xff << shift)) | (u32::from(select) << shift);
+            });
+            exti.RTSR1().modify(|w| set(w, mask, edge.rising()));
+            exti.FTSR1().modify(|w| set(w, mask, edge.falling()));
+            exti.RPR1().write_value(mask);
+            exti.FPR1().write_value(mask);
+            exti.C2IMR1().modify(|w| *w |= mask);
+        });
+    }
+
+    /// Mask the line for this core and clear its edges.
+    pub(super) fn disable(exti: EXTI, line: u8) {
+        let mask = 1u32 << line;
+        critical_section::with(|_| {
+            exti.C2IMR1().modify(|w| *w &= !mask);
+            exti.RTSR1().modify(|w| *w &= !mask);
+            exti.FTSR1().modify(|w| *w &= !mask);
+        });
+    }
+
+    /// Clear the line's pending flags and record the edge.
+    pub(super) fn service(exti: EXTI, line: u8) {
+        let mask = 1u32 << line;
+        if (exti.RPR1().read() | exti.FPR1().read()) & mask != 0 {
+            exti.RPR1().write_value(mask);
+            exti.FPR1().write_value(mask);
+            SLOTS[usize::from(line)].record();
+        }
+    }
+
+    fn set(word: &mut u32, mask: u32, on: bool) {
+        if on {
+            *word |= mask;
+        } else {
+            *word &= !mask;
+        }
+    }
+}
 
 /// Assign a pad to GPIO before handing it to the application.
 ///
@@ -153,6 +214,10 @@ pub unsafe fn assign<'d, M, P: GpioPin>(
     let raw = RawPin {
         port: P::Bank::regs(),
         pin: P::INDEX,
+        // SAFETY: `P::EXTI` is the controller's base from the chip database;
+        // the handle is used only for this pin's line.
+        exti: unsafe { EXTI::from_ptr(P::EXTI as *mut ()) },
+        select: P::SELECT,
     };
     let claim = crate::claim::gpio_bank(raw.port.as_ptr() as usize).map_err(PadError::BankClock)?;
     // SAFETY: This assignment holds the pad and its bank claim.
@@ -163,10 +228,32 @@ pub unsafe fn assign<'d, M, P: GpioPin>(
         polarity,
         initial,
         config,
+        edge: None,
         mode: PhantomData,
     };
     // SAFETY: The chip applier has applied the supplied GPIO route and pad settings.
     Ok(unsafe { Assigned::new_claimed(erased, hw, claim) })
+}
+
+/// Assign a pad as an input whose manifest `interrupt` enables `edge`.
+///
+/// # Safety
+///
+/// As for [`assign`]. The pin's EXTI line must be given to this core: the
+/// manifest claims it, and its RIF entry must be applied.
+#[doc(hidden)]
+pub unsafe fn assign_interrupt<'d, P: EdgePin>(
+    pad: Peri<'d, P>,
+    polarity: Polarity,
+    edge: Edge,
+    config: &'d [PinConfig],
+) -> Result<Assigned<'d, InterruptMode<P>>, PadError> {
+    // SAFETY: forwarded to the caller.
+    let pin = unsafe { assign::<InterruptMode<P>, P>(pad, polarity, Initial::Inactive, config) }?;
+    Ok(pin.map_hardware(|hw| PinHw {
+        edge: Some(edge),
+        ..hw
+    }))
 }
 
 /// Type-erased GPIO identity held by an assigned pin.
@@ -175,6 +262,8 @@ pub unsafe fn assign<'d, M, P: GpioPin>(
 pub struct RawPin {
     port: GPIO,
     pin: u8,
+    exti: EXTI,
+    select: u8,
 }
 
 impl PeripheralType for RawPin {}
@@ -207,6 +296,18 @@ impl RawPin {
     fn is_high(&self) -> bool {
         self.port.IDR().read().0 & self.mask() != 0
     }
+
+    fn enable_edge(&self, edge: Edge) {
+        exti::enable(self.exti, self.pin, self.select, edge);
+    }
+
+    fn disable_edge(&self) {
+        exti::disable(self.exti, self.pin);
+    }
+
+    fn edge_slot(&self) -> &'static EdgeSlot {
+        &exti::SLOTS[usize::from(self.pin)]
+    }
 }
 
 consortium_hal::__gpio_modes!(crate);
@@ -233,6 +334,8 @@ impl<'d> Analog<'d> {
 
 #[cfg(test)]
 mod tests {
+    use core::future::Future;
+
     use super::*;
 
     #[test]
@@ -240,12 +343,22 @@ mod tests {
         let mut regs = [0u32; 12];
         // SAFETY: The array backs all registers used by the test.
         let port = unsafe { GPIO::from_ptr(regs.as_mut_ptr().cast()) };
+        // SAFETY: An output never touches its EXTI line.
+        let exti = unsafe { EXTI::from_ptr(core::ptr::null_mut()) };
         // SAFETY: This test is the only owner of the fake pad.
-        let pin = unsafe { Peri::new_unchecked(RawPin { port, pin: 2 }) };
+        let pin = unsafe {
+            Peri::new_unchecked(RawPin {
+                port,
+                pin: 2,
+                exti,
+                select: 0,
+            })
+        };
         let hw = PinHw {
             polarity: Polarity::ActiveLow,
             initial: Initial::Inactive,
             config: &[],
+            edge: None,
             mode: PhantomData,
         };
         // SAFETY: The fake pad represents the stated configuration.
@@ -258,5 +371,44 @@ mod tests {
         // Observe the fake register via volatile access so this assignment is visible.
         embedded_hal::digital::OutputPin::set_high(&mut out).unwrap();
         assert_eq!(regs[6], 1 << 2);
+    }
+
+    #[test]
+    fn exti_routes_sets_edges_and_unmasks_only_its_line() {
+        let mut regs = [0u32; 0x110 / 4];
+        regs[0] = 1 << 9; // Another processor's rising edge on line 9.
+        regs[0x60 / 4 + 1] = 0x0000_0b00; // Line 5 already routed to GPIOZ.
+        // SAFETY: The array backs every EXTI register the sequence touches.
+        let exti = unsafe { EXTI::from_ptr(regs.as_mut_ptr().cast()) };
+        exti::enable(exti, 6, 0x09, Edge::Falling);
+        assert_eq!(regs[0x60 / 4 + 1], 0x0009_0b00); // EXTICR2 field 2 only.
+        assert_eq!(regs[0], 1 << 9); // RTSR1 untouched for line 6.
+        assert_eq!(regs[1], 1 << 6); // FTSR1.
+        assert_eq!(regs[0x0c / 4], 1 << 6); // RPR1 W1C.
+        assert_eq!(regs[0x10 / 4], 1 << 6); // FPR1 W1C.
+        assert_eq!(regs[0xc0 / 4], 1 << 6); // C2IMR1, the CM33's mask.
+        assert_eq!(regs[0x80 / 4], 0); // C1IMR1, the A35's, untouched.
+
+        exti::disable(exti, 6);
+        assert_eq!(regs[0xc0 / 4], 0);
+        assert_eq!((regs[0], regs[1]), (1 << 9, 0));
+    }
+
+    #[test]
+    fn exti_service_records_only_a_pending_line() {
+        let mut regs = [0u32; 0x110 / 4];
+        // SAFETY: The array backs every EXTI register the sequence touches.
+        let exti = unsafe { EXTI::from_ptr(regs.as_mut_ptr().cast()) };
+        let mut armed = exti::SLOTS[3].arm();
+        exti::service(exti, 3);
+        assert_eq!(regs[0x0c / 4], 0, "nothing pending, nothing cleared");
+        regs[0x10 / 4] = 1 << 3; // FPR1: a falling edge on line 3.
+        exti::service(exti, 3);
+        assert_eq!(regs[0x0c / 4], 1 << 3);
+        let mut wait = core::pin::pin!(armed.edge());
+        let poll = wait.as_mut().poll(&mut core::task::Context::from_waker(
+            core::task::Waker::noop(),
+        ));
+        assert!(poll.is_ready());
     }
 }

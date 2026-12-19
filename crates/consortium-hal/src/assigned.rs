@@ -81,6 +81,16 @@ impl<'d, T: PeripheralType, H, C> Assigned<'d, T, H, C> {
     pub fn peripheral(&self) -> &T {
         &self.peri
     }
+
+    /// The same assignment with its configuration converted, keeping the claim.
+    #[doc(hidden)]
+    pub fn map_hardware<H2>(self, f: impl FnOnce(H) -> H2) -> Assigned<'d, T, H2, C> {
+        Assigned {
+            peri: self.peri,
+            hw: f(self.hw),
+            _claim: self._claim,
+        }
+    }
 }
 
 mod sealed {
