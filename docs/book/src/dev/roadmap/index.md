@@ -106,8 +106,8 @@ None open. New questions go here until they are decided.
   (`consortium-core`, `consortium-hal`, `consortium-macros`) and meet in composition roots
   (generated code, the runtimes). Mechanisms are kernel and protocols belong to a layer;
   a seam a chip HAL implements lives in the kernel. Hardware verification is a practice,
-  not a layer. The rules and their open departures are in
-  [Architecture](../architecture.md). This reverses `CLN-B`'s move of the FDCAN chip glue
+  not a layer. The rules are in [Architecture](../architecture.md); the toolchain
+  reads a layer crate only through its `facts` module (`CLN-F2`). This reverses `CLN-B`'s move of the FDCAN chip glue
   into its transport: neither wired transport carries chip code now.
 - **GPIO edges follow the manifest, and i.MX routes and locks them** (2026-12-19, `SUP-D1`;
   to revisit after the first implementation). Checked against `linux-imx` `lf-6.18.y`, the

@@ -22,8 +22,10 @@ The pieces it does **not** own:
 
 **Communication.** The CIPC protocol on the kernel's region-plus-doorbell mechanism. It
 depends only on `consortium-core` and names no chip: the doorbell and region types are
-parameters, chosen by generated code. `consortium-cfg` currently reads its slot layout
-and names `ConnectError` in generated code, a known departure tracked as `CLN-F2`.
+parameters, chosen by generated code. Its `facts` module (the window geometry, pure
+`const fn`s) is the one part `consortium-cfg` depends on; generated code also names its
+API (`impl_channel!`, `install`, `ConnectError`), which makes those names part of the
+toolchain's contract.
 
 See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
 

@@ -11,7 +11,7 @@ API for the table and linker contracts.
 **Support**: the platform-management backend for an Armv8-M core whose controller
 registers are secure. The secure stage depends on `core` alone; the non-secure `Cmse`
 implements the kernel's `claim::ClaimBackend` and depends only on `consortium-hal`.
-`consortium-cfg` depends on this crate for the stage's grant rows and `encode_pad`, a
-known departure tracked as `CLN-F2`.
+`consortium-cfg` depends only on its `facts` module (the table records and the version
+hash, plain data and a `const fn`), and checks `encode_pad` in tests.
 
 See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.

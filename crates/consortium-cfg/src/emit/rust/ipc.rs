@@ -221,17 +221,18 @@ impl Transceiver {
     pub fn max_channels(&self) -> u32 {
         // Length <= Descriptor + message slot * max channels.
         let total_len = u64::from(self.region.length);
-        let slot_base = consortium_ipc_transport_memory::slot_offset(0, self.mtu as usize) as u64;
-        let slot_size = u64::from(consortium_ipc_transport_memory::slot::SLOT_HEADER as u32)
+        let slot_base =
+            consortium_ipc_transport_memory::facts::slot_offset(0, self.mtu as usize) as u64;
+        let slot_size = u64::from(consortium_ipc_transport_memory::facts::SLOT_HEADER as u32)
             + u64::from(self.mtu);
         let first_slot_end = slot_base.saturating_add(slot_size);
         if total_len < first_slot_end {
             return 0;
         }
 
-        let stride = consortium_ipc_transport_memory::slot_stride(self.mtu as usize) as u64;
+        let stride = consortium_ipc_transport_memory::facts::slot_stride(self.mtu as usize) as u64;
         let slots = 1 + (total_len - first_slot_end) / stride;
-        let slots = slots.min(consortium_ipc_transport_memory::CHANNEL_NUM_MAX as u64);
+        let slots = slots.min(consortium_ipc_transport_memory::facts::CHANNEL_NUM_MAX as u64);
         (slots / 2 * 2) as u32
     }
 
@@ -817,8 +818,8 @@ mod tests {
         assert!(!code.contains("chan_ack"));
     }
 
-    const SLOT_BASE: u32 = consortium_ipc_transport_memory::slot_offset(0, 4) as u32;
-    const SLOT_STRIDE: u32 = consortium_ipc_transport_memory::slot_stride(4) as u32;
+    const SLOT_BASE: u32 = consortium_ipc_transport_memory::facts::slot_offset(0, 4) as u32;
+    const SLOT_STRIDE: u32 = consortium_ipc_transport_memory::facts::slot_stride(4) as u32;
 
     #[test]
     fn max_channels_is_zero_when_only_descriptor_fits() {
@@ -836,7 +837,7 @@ mod tests {
 
     #[test]
     fn max_channels_counts_pair_without_trailing_padding() {
-        let exact = consortium_ipc_transport_memory::required_region_len(2, 128) as u32;
+        let exact = consortium_ipc_transport_memory::facts::required_region_len(2, 128) as u32;
         assert_eq!(exact, 0x24c);
         assert_eq!(transceiver(exact, 128).max_channels(), 2);
         assert_eq!(transceiver(exact - 1, 128).max_channels(), 0);
@@ -844,7 +845,7 @@ mod tests {
 
     #[test]
     fn max_channels_saturates_at_channel_num_max() {
-        let max = consortium_ipc_transport_memory::CHANNEL_NUM_MAX as u32;
+        let max = consortium_ipc_transport_memory::facts::CHANNEL_NUM_MAX as u32;
         assert_eq!(transceiver(u32::MAX, 4).max_channels(), max);
     }
 

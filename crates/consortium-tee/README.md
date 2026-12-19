@@ -7,8 +7,9 @@ parameter marshalling is generated rather than hand-written.
 
 **Expansion.** It depends only on the kernel: `consortium-core` for `codec` (parameter
 conversion is generic over the same codec families as IPC channels) and
-`consortium-macros` for its macros. `consortium-builder` reads its `TEE_UUID_ENV`
-constant, a known departure tracked as `CLN-F2`.
+`consortium-macros` for its macros. `TEE_UUID_ENV` names the variable the toolchain
+injects; the toolchain owns that name, and `consortium-builder`'s tests check that the
+two agree.
 
 See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
 

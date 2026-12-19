@@ -16,6 +16,15 @@
 
 use uuid::Uuid;
 
+/// Environment variable the builder sets to the `[tee]` UUID on the application and
+/// TA `cargo` invocations.
+///
+/// The name is part of the toolchain's output contract: the application reads it with
+/// `env!`/`option_env!`, and each TA's `build.rs` reads it back to bake the UUID into
+/// the TA's properties. `consortium_tee::TEE_UUID_ENV` names the same variable for TA
+/// build scripts; `consortium-builder`'s tests check that the two agree.
+pub const TEE_UUID_ENV: &str = "CONSORTIUM_TEE_UUID";
+
 /// `[tee]` section: trusted execution configuration.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

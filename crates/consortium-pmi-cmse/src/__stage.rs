@@ -16,35 +16,7 @@
 
 //! Data shared by the macro and the assembly walker.
 
-pub type Op = [u32; 3];
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct Clock {
-    pub lpcg: u32,
-    pub grant: Op,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct Pad {
-    /// IOMUXC mux-register byte offset, also the stable pad key.
-    pub pad: u32,
-    pub mux: u32,
-    /// Input-select byte offset in the high half and the selector in the low half.
-    /// Zero indicates that the route has no input-select register.
-    pub daisy: u32,
-    pub ctl: u32,
-    pub ctl_offset: u32,
-    pub ctl_mask: u32,
-    /// Secure RGPIO PCNS operation, or zeroes for a non-GPIO route.
-    pub gpio: Op,
-    /// TRDC word and NSE mask of the bank, for temporary secure PCNS access.
-    pub gpio_trdc: [u32; 2],
-    /// RGPIO `ICNS` bits to set with the PCNS operation: `NSE1` (bit 1) for a
-    /// pin that interrupts the non-secure core on interrupt 1 (SUP-D1), else 0.
-    pub icns: u32,
-}
+pub use crate::facts::{ABI_VERSION, Clock, Op, Pad, version};
 
 /// One LPCG gate the clock services may open: its key and its rows in `__s_rows`.
 #[repr(C)]
@@ -79,9 +51,6 @@ impl<const N: usize> State<N> {
         Self(core::cell::UnsafeCell::new([0; N]))
     }
 }
-
-/// The service ABI version, in the high byte of `__pmi_cmse_version()`.
-pub const ABI_VERSION: u32 = 2;
 
 /// Statuses the services return in `r0`.
 pub mod status {
@@ -213,82 +182,6 @@ pub const fn ccm(grants: &[Op], clocks: &[Clock]) -> Op {
     }
     assert!(!grants.is_empty(), "clock rows need the CCM grant first");
     grants[0]
-}
-
-const fn fnv(mut hash: u32, words: &[u32]) -> u32 {
-    let mut index = 0;
-    while index < words.len() {
-        let bytes = words[index].to_le_bytes();
-        let mut byte = 0;
-        while byte < 4 {
-            hash ^= bytes[byte] as u32;
-            hash = hash.wrapping_mul(0x0100_0193);
-            byte += 1;
-        }
-        index += 1;
-    }
-    hash
-}
-
-const fn fnv_ops(mut hash: u32, ops: &[Op]) -> u32 {
-    let mut index = 0;
-    while index < ops.len() {
-        hash = fnv(hash, &ops[index]);
-        index += 1;
-    }
-    hash
-}
-
-/// `__pmi_cmse_version()`'s answer: [`ABI_VERSION`] in bits 31:24 and the low
-/// 24 bits of a 32-bit FNV-1a hash over the table's little-endian words, in
-/// macro order: breadcrumbs, policy, grants, sau, core, ocram, each clock's
-/// key and grant, then each pad's words.
-#[allow(clippy::too_many_arguments)]
-pub const fn version(
-    breadcrumbs: u32,
-    policy: &[Op],
-    grants: &[Op],
-    sau: &[Op],
-    core: &[Op],
-    ocram: &[Op],
-    clocks: &[Clock],
-    pads: &[Pad],
-) -> u32 {
-    let mut hash = fnv(0x811c_9dc5, &[breadcrumbs]);
-    hash = fnv_ops(hash, policy);
-    hash = fnv_ops(hash, grants);
-    hash = fnv_ops(hash, sau);
-    hash = fnv_ops(hash, core);
-    hash = fnv_ops(hash, ocram);
-    let mut index = 0;
-    while index < clocks.len() {
-        hash = fnv(hash, &[clocks[index].lpcg]);
-        hash = fnv(hash, &clocks[index].grant);
-        index += 1;
-    }
-    index = 0;
-    while index < pads.len() {
-        let pad = pads[index];
-        hash = fnv(
-            hash,
-            &[
-                pad.pad,
-                pad.mux,
-                pad.daisy,
-                pad.ctl,
-                pad.ctl_offset,
-                pad.ctl_mask,
-                pad.gpio[0],
-                pad.gpio[1],
-                pad.gpio[2],
-                pad.gpio_trdc[0],
-                pad.gpio_trdc[1],
-                pad.icns,
-            ],
-        );
-        index += 1;
-    }
-    (ABI_VERSION << 24) | (hash & 0x00ff_ffff)
 }
 
 /// Record count followed by fixed-width records (three words per `Op`).

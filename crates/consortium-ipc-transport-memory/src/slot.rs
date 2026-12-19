@@ -35,7 +35,7 @@ use consortium_core::Region;
 
 use crate::utils::{rv_u32, wv_u32};
 
-pub const SLOT_HEADER: usize = 12;
+pub use crate::facts::SLOT_HEADER;
 
 pub const FLAG_VALID: u32 = 1 << 0;
 pub const FLAG_CONSUMED: u32 = 1 << 1;

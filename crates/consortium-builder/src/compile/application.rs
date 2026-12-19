@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::process::Command;
 
-use consortium_tee::TEE_UUID_ENV;
+use consortium_cfg::config::TEE_UUID_ENV;
 
 use super::Compiler;
 use crate::compile::env::{CstiWorkspace, HmiConfig};

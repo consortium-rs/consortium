@@ -62,8 +62,6 @@ use consortium_core::ipc::{Chan, Doorbell, Secondary};
 use consortium_core::ipc::{Primary, Side};
 use core::sync::atomic::Ordering;
 
-pub const CHANNEL_NUM_MAX: usize = 16;
-
 /// Channel-entry flag: acknowledgement doorbell lines are wired for this channel.
 ///
 /// This is a capability, not a mode. It says `send_acked` is usable on the channel; it
@@ -148,7 +146,9 @@ const SCHEMA: usize = 0xf0;
 pub(crate) const PEER_SCHEMA: usize = 0xf8;
 pub(crate) const MAGIC_WORD: u32 = u32::from_be_bytes(*b"CIPC");
 const _: () = assert!(
-    core::mem::size_of::<Descriptor>() == PRIMARY && DESCRIPTOR_LENGTH == slot_offset(0, 0)
+    core::mem::size_of::<Descriptor>() == PRIMARY
+        && DESCRIPTOR_LENGTH == PEER_SCHEMA + 8
+        && DESCRIPTOR_LENGTH == slot_offset(0, 0)
 );
 
 const CHAN_TABLE_BASE: usize = 0x20;
@@ -163,14 +163,6 @@ const TX_TRANSFER_SIZE_OFFSET: usize = 0x0C;
 const RX_TRANSFER_SIZE_OFFSET: usize = 0x10;
 const STATE_OFFSET: usize = 0x18;
 const CHANNEL_TABLE_OFFSET: usize = 0x20;
-/// Full v2 header, including the session words and both schema fingerprints.
-/// `Descriptor` itself is the layout snapshot through the channel table.
-pub const DESCRIPTOR_LENGTH: usize = PEER_SCHEMA + 8;
-/// Cache-line boundary used to isolate slots with different writers.
-///
-/// This is 64 bytes because it covers both the Cortex-M7's 32-byte data-cache
-/// lines and the AArch64 maintenance granule used by `CachedRegion`.
-pub const SLOT_ALIGNMENT: usize = 64;
 
 #[derive(Debug)]
 #[repr(C)]
@@ -287,42 +279,6 @@ pub const fn channel_table_entry_offset(index: usize) -> usize {
     CHANNEL_TABLE_OFFSET + index * CHAN_ENTRY_SIZE
 }
 
-const fn align_slot_boundary(value: usize) -> usize {
-    let remainder = value % SLOT_ALIGNMENT;
-    if remainder == 0 {
-        value
-    } else {
-        value + (SLOT_ALIGNMENT - remainder)
-    }
-}
-
-/// Number of bytes reserved for one slot, including cache-line padding.
-pub const fn slot_stride(mtu: usize) -> usize {
-    align_slot_boundary(SLOT_HEADER + mtu)
-}
-
-/// Byte offset of slot `index` in the shared-memory window.
-///
-/// Both the descriptor-to-slot boundary and every inter-slot boundary are
-/// cache-line aligned. This prevents cleaning a dirty line for one direction
-/// from writing back stale bytes belonging to the peer-owned direction.
-pub const fn slot_offset(index: usize, mtu: usize) -> usize {
-    assert!(index < CHANNEL_NUM_MAX, "channel index out of range");
-
-    align_slot_boundary(DESCRIPTOR_LENGTH) + slot_stride(mtu) * index
-}
-
-/// Minimum shared-window length containing `num_channels` complete slots.
-pub const fn required_region_len(num_channels: usize, mtu: usize) -> usize {
-    assert!(num_channels > 0, "at least one channel is required");
-    assert!(
-        num_channels <= CHANNEL_NUM_MAX,
-        "channel count out of range"
-    );
-
-    slot_offset(num_channels - 1, mtu) + SLOT_HEADER + mtu
-}
-
 /// # Safety
 ///
 /// Caller must ensure the base and index is valid.
@@ -351,7 +307,10 @@ use core::sync::atomic::compiler_fence;
 use num_enum::{FromPrimitive, IntoPrimitive};
 
 use crate::error::DescriptorError;
-use crate::slot_internal::SLOT_HEADER;
+pub use crate::facts::{
+    CHANNEL_NUM_MAX, DESCRIPTOR_LENGTH, SLOT_ALIGNMENT, SLOT_HEADER, required_region_len,
+    slot_offset, slot_stride,
+};
 
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromPrimitive, IntoPrimitive)]

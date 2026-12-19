@@ -598,7 +598,7 @@ pub(crate) fn pad_control(config: PadConfig) -> (u32, u32) {
 
 impl Plan {
     pub(crate) fn expected_version(&self) -> u32 {
-        use consortium_pmi_cmse::__stage::{Clock, Pad, version};
+        use consortium_pmi_cmse::facts::{Clock, Pad, version};
         let clocks: Vec<_> = self
             .clocks
             .iter()
@@ -781,7 +781,7 @@ bias = "pull-down"
         let clocks: Vec<_> = stage
             .clocks
             .iter()
-            .map(|&(lpcg, grant)| consortium_pmi_cmse::__stage::Clock { lpcg, grant })
+            .map(|&(lpcg, grant)| consortium_pmi_cmse::facts::Clock { lpcg, grant })
             .collect();
         assert!(consortium_pmi_cmse::__stage::gate_count(&clocks) > 0);
         for clock in &clocks {

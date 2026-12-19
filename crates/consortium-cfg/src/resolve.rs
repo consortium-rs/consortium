@@ -806,8 +806,10 @@ impl Resolver<'_> {
             );
 
             if let Some(memory) = channel.memory() {
-                let required =
-                    consortium_ipc_transport_memory::required_region_len(2, channel.mtu as usize);
+                let required = consortium_ipc_transport_memory::facts::required_region_len(
+                    2,
+                    channel.mtu as usize,
+                );
                 if (memory.length as usize) < required {
                     consortium_core::log::trace!(
                         "ipc channel '{}' region length {:#x} is smaller than aligned layout {:#x}",

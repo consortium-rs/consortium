@@ -28,9 +28,10 @@
 //!
 //! **Toolchain.** It reads a frozen manifest from `consortium-cfg` and drives the
 //! compilers; it links into no target. Its interface with the other layers is the build
-//! environment it injects (`CSTI_*`, `CONSORTIUM_HMI_*`, `CONSORTIUM_TEE_UUID`). The
-//! dependency on `consortium-tee` for the one constant `TEE_UUID_ENV` is a known departure
-//! (`CLN-F2`): build-environment names belong to the toolchain's output contract.
+//! environment it injects (`CSTI_*`, `CONSORTIUM_HMI_*`, `CONSORTIUM_TEE_UUID`). Those
+//! names are the toolchain's: `consortium_cfg::config` defines them, and a test with
+//! `consortium-tee` as a dev-dependency checks that `consortium_tee::TEE_UUID_ENV` still
+//! agrees.
 //!
 //! The development notes' Architecture page describes the layers and their rules.
 //!

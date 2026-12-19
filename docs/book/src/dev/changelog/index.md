@@ -266,3 +266,5 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-19** **Core/IPC/HAL.** `CLN-F1` [four layers over a contract kernel](../architecture.md):
   NVIC access into the chip HALs, the CAN frame seam into `consortium-hal`, and no chip
   code in the wired transports ([detail](maintenance.md#dec-19-2026)).
+- **2026-12-19** **cfg/CLI.** `CLN-F2` the toolchain reads layer crates only through their
+  `facts` modules, and owns `TEE_UUID_ENV` ([detail](maintenance.md#dec-19-2026)).

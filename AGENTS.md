@@ -72,7 +72,10 @@ Rules, in short:
 4. A binding speaks a specification, never a peer implementation (SCMI, not "the System
    Manager").
 5. The toolchain may depend on a layer crate only for host-buildable facts (constants,
-   `const fn` layouts, encoders). The current departures are `CLN-F2`.
+   `const fn` layouts, encoders), read from that crate's `facts` module with default
+   features off: `consortium_ipc_transport_memory::facts` and
+   `consortium_pmi_cmse::facts` today (`CLN-F2`). Build-environment names
+   (`CSTI_*_ENV`, `TEE_UUID_ENV`) are the toolchain's, in `consortium_cfg::config`.
 6. Hardware verification is a practice (`BRD`, HIL), not a layer.
 
 ## Commands

@@ -170,8 +170,10 @@ force every consumer into newtypes or an upward dependency.
 
 **R5: the toolchain reads facts and emits code.** It may depend on a layer crate only for
 host-buildable facts: constants, `const fn` layout calculations, encoders that the
-generated code must agree with. It never runs a layer's behavior. (The current
-departures are [listed below](#where-the-code-departs).)
+generated code must agree with. It never runs a layer's behavior. Such facts live in a
+`facts` module of the layer crate (pure data and `const fn`s, with no `unsafe` and no
+hardware access), and the toolchain reads them with the crate's default features off
+([below](#the-toolchains-facts)).
 
 **R6: layers meet only in composition roots.** Generated `consortium.gen.rs`,
 `consortium-runtime-app`, `consortium-runtime-mcu`, and the user's application and
@@ -262,20 +264,30 @@ The kernel's vocabulary still says "NVIC" in one place: `Line::Nvic(n)` and
 `Line::nvic()`. Renaming them to an architecture-neutral spelling touches every generated
 peripheral map, so it waits for the first non-Cortex-M HAL.
 
-## Where the code departs
+## The toolchain's facts
 
-Known departures from the rules, each with its resolution. They are tracked as
-`CLN-F2` in [Simplify](roadmap/simplify.md).
+The toolchain depends on two layer crates, each only through a `facts` module, and on no
+layer crate's runtime side (`CLN-F2`, done 2026-12-19):
 
-| Edge                                                 | Why it exists                                                                                                           | Resolution                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `consortium-cfg` → `consortium-ipc-transport-memory` | Slot layout (`slot_offset`, `slot_stride`, `CHANNEL_NUM_MAX`) for window sizing; `ConnectError` named in generated code | A host-buildable facts surface the transport exports, or the CIPC layout moved next to core's descriptor header |
-| `consortium-cfg` → `consortium-pmi-cmse`             | The stage's grant rows and `encode_pad`, which generated code must agree with                                           | The same facts surface                                                                                          |
-| `consortium-builder` → `consortium-tee`              | One constant, `TEE_UUID_ENV`                                                                                            | Build-environment names belong to the toolchain's output contract                                               |
+| Edge                                                 | Facts                                                                                                                                 | Why the toolchain needs them                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `consortium-cfg` → `consortium-ipc-transport-memory` | `facts`: `CHANNEL_NUM_MAX`, `DESCRIPTOR_LENGTH`, `SLOT_ALIGNMENT`, `SLOT_HEADER`, `slot_stride`, `slot_offset`, `required_region_len` | Sizing and validating each `[[ipc.channel]]` window against the CIPC layout    |
+| `consortium-cfg` → `consortium-pmi-cmse`             | `facts`: the table records (`Op`, `Clock`, `Pad`), `ABI_VERSION` and `version`                                                        | Emitting the version the non-secure `Cmse` expects from the generated `stage!` |
+
+Both dependencies have default features off, so neither the transport's `std`/UIO side
+nor the `mimx93` claim backend is compiled into the toolchain. Names generated code
+calls (`impl_channel!`, `install`, `ConnectError`, `stage!`, `Cmse`) are not
+dependencies: they are the toolchain's output contract (see [Toolchain](#toolchain)).
+
+Build-environment names belong to that contract too. `consortium_cfg::config` defines
+`CSTI_MANIFEST_PATH_ENV`, `CSTI_MCU_PATH_ENV` and `TEE_UUID_ENV`; `consortium-tee`
+keeps its own `TEE_UUID_ENV` for TA build scripts, and `consortium-builder`'s tests,
+with `consortium-tee` as a dev-dependency, check that the two agree.
 
 Edges that look like departures but are allowed: `consortium-data`'s dev-dependency on
-`consortium-pmi-scmi` (R1, tests), the runtimes' dependencies on every layer (R6), and
-every crate's dependency on the kernel.
+`consortium-pmi-scmi` and `consortium-cfg`'s on the chip HALs, the runtime sides of its
+`facts` crates and `consortium-runtime-app` (R1, tests), the runtimes' dependencies on
+every layer (R6), and every crate's dependency on the kernel.
 
 ## Checking a change
 
@@ -283,7 +295,9 @@ every crate's dependency on the kernel.
   must meet all four kernel properties) or a composition root.
 - **New dependency between workspace crates.** Allowed if it points into the kernel, stays
   within a layer, starts at a composition root, or is a dev-dependency. Otherwise move the
-  shared part into the kernel (R2, R4) or the wiring into a composition root (R6).
+  shared part into the kernel (R2, R4) or the wiring into a composition root (R6). From
+  the toolchain, a dependency on a layer crate reads that crate's `facts` module only,
+  with default features off (R5).
 - **New seam a chip HAL implements.** Put the traits in `consortium-hal` (firmware-only)
   or `consortium-core` (also needed on Linux or the host).
 - **New generated call.** It names a layer crate's public API, so that API is now part of
