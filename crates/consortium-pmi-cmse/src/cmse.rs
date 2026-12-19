@@ -346,7 +346,7 @@ mod tests {
     fn set_rate_is_unsupported() {
         // SAFETY: The host stub has no secure side to call.
         let mut cmse = unsafe { Cmse::new() };
-        assert_eq!(cmse.version().abi, 1);
+        assert_eq!(u32::from(cmse.version().abi), crate::__stage::ABI_VERSION);
         let future = ClockProvider::set_rate(&mut cmse, ClockId(0x8a00), 24_000_000);
         let waker = core::task::Waker::noop();
         let mut context = core::task::Context::from_waker(waker);

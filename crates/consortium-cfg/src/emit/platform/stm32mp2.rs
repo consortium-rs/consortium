@@ -302,12 +302,7 @@ impl Plan {
                         self.entry(&bank, pin, entry);
                     }
                 }
-                ResourceKey::ExtiLine(line) if !application => {
-                    // The CM0+ only reaches EXTI2.
-                    let controller = match core {
-                        VisibleCore::Mcore(McoreName::Cm0p) => 2,
-                        _ => 1,
-                    };
+                ResourceKey::ExtiLine { controller, line } if !application => {
                     let entry = entry(
                         format!("RIF_EXTI{controller}_RESOURCE({line})"),
                         false,

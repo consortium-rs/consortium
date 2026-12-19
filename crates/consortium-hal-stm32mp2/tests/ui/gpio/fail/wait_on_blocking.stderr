@@ -1,0 +1,7 @@
+error[E0599]: no method named `wait` found for struct `Input<'_>` in the current scope
+  --> tests/ui/gpio/fail/wait_on_blocking.rs:13:11
+   |
+13 |     input.wait().await;
+   |           ^^^^ method not found in `Input<'_>`
+   |
+   = note: the method was found for `Input<'d, Async>`

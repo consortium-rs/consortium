@@ -144,7 +144,10 @@ macro_rules! __consortium_secure_stage {
         gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc : [0x00000000, 0x00000000]
         }, { pad : 0x00000010, mux : 0x00000010, daisy : 0x00000000, ctl : 0x00000000,
         ctl_offset : 0x000001c0, ctl_mask : 0x00000000, gpio : [0x53810010, 0x00000001,
-        0x00000001], gpio_trdc : [0x52470580, 0x00000008] }, { pad : 0x00000170, mux :
+        0x00000001], gpio_trdc : [0x52470580, 0x00000008] }, { pad : 0x00000014, mux :
+        0x00000010, daisy : 0x00000000, ctl : 0x00000000, ctl_offset : 0x000001c4,
+        ctl_mask : 0x00000000, gpio : [0x53810010, 0x00000002, 0x00000002], gpio_trdc :
+        [0x52470580, 0x00000008], icns : 0x00000002 }, { pad : 0x00000170, mux :
         0x00000010, daisy : 0x00000000, ctl : 0x000018be, ctl_offset : 0x00000320,
         ctl_mask : 0x000019fe, gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc :
         [0x00000000, 0x00000000] }, { pad : 0x00000174, mux : 0x00000010, daisy :
@@ -191,6 +194,11 @@ mod __consortium_vectors {
 }
 #[cfg(target_arch = "arm")]
 const _: () = ::core::assert!(
+    ::consortium_hal_imx9::Interrupt::GPIO2_1 as u16 == 58u16,
+    "GPIO2_1 is interrupt 58 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+);
+#[cfg(target_arch = "arm")]
+const _: () = ::core::assert!(
     ::consortium_hal_imx9::Interrupt::I3C2 as u16 == 61u16,
     "I3C2 is interrupt 61 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
 );
@@ -203,7 +211,9 @@ const _: () = ::core::assert!(
 ::consortium_hal_imx9::bind_interrupts!(
     #[doc = r" Interrupt bindings for this endpoint's manifest-owned"] #[doc =
     r" peripherals. Pass `Irqs` to each driver's async constructor."] pub struct Irqs {
-    I3C2 => ::consortium_hal_imx9::i3c::InterruptHandler <
+    GPIO2_1 => ::consortium_hal_imx9::gpio::InterruptHandler <
+    ::consortium_hal_imx9::peripherals::GPIO2 >; I3C2 =>
+    ::consortium_hal_imx9::i3c::InterruptHandler <
     ::consortium_hal_imx9::peripherals::I3C2 >; LPI2C1 =>
     ::consortium_hal_imx9::i2c::InterruptHandler <
     ::consortium_hal_imx9::peripherals::LPI2C1 >; }
@@ -242,7 +252,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 26693870u32,
+        (u32::from(version.abi) << 24) | version.table, 42058029u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);
@@ -357,6 +367,14 @@ fn init(config: Config) -> (Peripherals, Channels) {
                 0x80u8,
             )
         };
+        // SAFETY: no driver has enabled the line yet, so no
+        // priority-based critical section depends on it.
+        unsafe {
+            ::consortium_hal_imx9::hal::nvic::set_priority(
+                ::consortium_hal_imx9::Interrupt::GPIO2_1,
+                0x80u8,
+            )
+        };
     }
     ::consortium_runtime_mcu::log::trace!("before chip init");
     let __p = ::consortium_hal_imx9::init();
@@ -467,6 +485,18 @@ fn init(config: Config) -> (Peripherals, Channels) {
             ::consortium_hal_imx9::gpio::prepare_output(&pin);
             pin
         },
+        WAKE_BUTTON: {
+            // SAFETY: The manifest assigns this pad, its GPIO access, its edge line and its electrical settings.
+            let assigned = unsafe {
+                ::consortium_hal_imx9::gpio::assign_interrupt(
+                    __p.GPIO_IO01,
+                    ::consortium_hal_imx9::gpio::Polarity::ActiveHigh,
+                    ::consortium_hal_imx9::gpio::Edge::Falling,
+                    const { &[] },
+                )
+            };
+            assigned.unwrap_or_else(|error| error.panic_for("gpio.GPIO_IO01"))
+        },
         PLATFORM: __platform,
     };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
@@ -503,6 +533,12 @@ pub struct Peripherals {
     pub STATUS_HEARTBEAT: ::consortium_hal_imx9::gpio::Assigned<
         'static,
         ::consortium_hal_imx9::gpio::OutputMode,
+    >,
+    pub WAKE_BUTTON: ::consortium_hal_imx9::gpio::Assigned<
+        'static,
+        ::consortium_hal_imx9::gpio::InterruptMode<
+            ::consortium_hal_imx9::peripherals::GPIO_IO01,
+        >,
     >,
     pub PLATFORM: ::consortium_pmi_cmse::Cmse,
 }

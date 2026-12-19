@@ -63,6 +63,7 @@ struct Pad {
     ctl_mask: u32,
     gpio: Op,
     gpio_trdc: [u32; 2],
+    icns: u32,
 }
 
 pub(crate) fn plan(
@@ -120,6 +121,16 @@ pub(crate) fn plan(
     let mut gpio_pads = BTreeMap::new();
     let mut force_input = BTreeSet::new();
     let mut pad_ids = Vec::new();
+    // GPIO pins whose edges interrupt this core, through their port's
+    // interrupt 1 (SUP-D1).
+    let edge_pins: BTreeSet<ResourceId> = ir
+        .functions()
+        .iter()
+        .filter_map(|function| match function {
+            Function::Gpio(gpio) if gpio.interrupt.is_some() => Some(gpio.pin),
+            _ => None,
+        })
+        .collect();
 
     for function in ir.functions() {
         match function {
@@ -236,6 +247,20 @@ pub(crate) fn plan(
                     return Err(err_for(resource, "GPIO bank must map to one TRDC block"));
                 };
                 let [word, mask, _] = bank.op(*block, None);
+                // ICNS.NSE1 gives interrupt 1 to non-secure code, which the
+                // pin's `ICR.IRQS` selects for an edge (SUP-D1); its NVIC line
+                // is routed non-secure with it.
+                let icns = if edge_pins.contains(&ResourceId(index)) {
+                    let line = entry
+                        .irqs
+                        .iter()
+                        .find(|line| line.signal.as_deref() == Some("1"))
+                        .ok_or_else(|| err_for(resource, "GPIO port has no interrupt 1"))?;
+                    irqs.insert(nvic_line(map, &line.irq));
+                    1 << 1
+                } else {
+                    0
+                };
                 gpio_pads.insert(
                     *pad,
                     (
@@ -245,6 +270,7 @@ pub(crate) fn plan(
                             1 << line,
                         ],
                         [word, mask],
+                        icns,
                     ),
                 );
             }
@@ -485,7 +511,7 @@ impl Pad {
     fn new(
         ir: &SystemIr,
         id: ResourceId,
-        gpio: Option<(Op, [u32; 2])>,
+        gpio: Option<(Op, [u32; 2], u32)>,
         sion: bool,
     ) -> Result<Self, CfgError> {
         let resource = &ir[id];
@@ -517,7 +543,7 @@ impl Pad {
             None => 0,
         };
         let (ctl_mask, ctl) = pad_control(electrical);
-        let (gpio, gpio_trdc) = gpio.unwrap_or(([0; 3], [0; 2]));
+        let (gpio, gpio_trdc, icns) = gpio.unwrap_or(([0; 3], [0; 2], 0));
         Ok(Self {
             mux_offset: offset(mux_register)?,
             mux: u32::from(mux_mode) | (u32::from(sion) << 4),
@@ -527,6 +553,7 @@ impl Pad {
             ctl_mask,
             gpio,
             gpio_trdc,
+            icns,
         })
     }
 }
@@ -589,6 +616,7 @@ impl Plan {
                 ctl_mask: pad.ctl_mask,
                 gpio: pad.gpio,
                 gpio_trdc: pad.gpio_trdc,
+                icns: pad.icns,
             })
             .collect();
         version(
@@ -630,8 +658,12 @@ impl Plan {
             .map(hex);
             let gpio = op_tokens(pad.gpio);
             let [word, mask] = pad.gpio_trdc.map(hex);
+            let icns = (pad.icns != 0).then(|| {
+                let icns = hex(pad.icns);
+                quote! { , icns: #icns }
+            });
             quote! { { pad: #key, mux: #mux, daisy: #daisy, ctl: #ctl,
-            ctl_offset: #ctl_offset, ctl_mask: #ctl_mask, gpio: #gpio, gpio_trdc: [#word, #mask] } }
+            ctl_offset: #ctl_offset, ctl_mask: #ctl_mask, gpio: #gpio, gpio_trdc: [#word, #mask] #icns } }
         });
         quote! {
             #[allow(unused_macros)]

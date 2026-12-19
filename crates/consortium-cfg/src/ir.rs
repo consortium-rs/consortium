@@ -46,12 +46,23 @@ pub enum ResourceKey {
     Peripheral(String),
     DmaChannel(String),
     Pad(String),
-    DoorbellChannel { block: String, chan: u32 },
-    DoorbellWindow { block: String, side: WindowSide },
+    DoorbellChannel {
+        block: String,
+        chan: u32,
+    },
+    DoorbellWindow {
+        block: String,
+        side: WindowSide,
+    },
     Memory(String),
     GpioPin(String),
     GpioPort(String),
-    ExtiLine(u8),
+    /// An EXTI line on controller `controller` (1 or 2): the CM0+ reaches
+    /// only EXTI2, every other core EXTI1, so the two never collide.
+    ExtiLine {
+        controller: u8,
+        line: u8,
+    },
     Clock(String),
 }
 
@@ -66,7 +77,7 @@ impl fmt::Display for ResourceKey {
             Self::Memory(name) => f.write_str(name),
             Self::GpioPin(pad) => write!(f, "GPIO pin {pad}"),
             Self::GpioPort(port) => write!(f, "GPIO port {port}"),
-            Self::ExtiLine(line) => write!(f, "EXTI line {line}"),
+            Self::ExtiLine { controller, line } => write!(f, "EXTI{controller} line {line}"),
             Self::Clock(node) => write!(f, "clock {node}"),
         }
     }

@@ -41,6 +41,9 @@ pub struct Pad {
     pub gpio: Op,
     /// TRDC word and NSE mask of the bank, for temporary secure PCNS access.
     pub gpio_trdc: [u32; 2],
+    /// RGPIO `ICNS` bits to set with the PCNS operation: `NSE1` (bit 1) for a
+    /// pin that interrupts the non-secure core on interrupt 1 (SUP-D1), else 0.
+    pub icns: u32,
 }
 
 /// One LPCG gate the clock services may open: its key and its rows in `__s_rows`.
@@ -78,7 +81,7 @@ impl<const N: usize> State<N> {
 }
 
 /// The service ABI version, in the high byte of `__pmi_cmse_version()`.
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 2;
 
 /// Statuses the services return in `r0`.
 pub mod status {
@@ -280,6 +283,7 @@ pub const fn version(
                 pad.gpio[2],
                 pad.gpio_trdc[0],
                 pad.gpio_trdc[1],
+                pad.icns,
             ],
         );
         index += 1;

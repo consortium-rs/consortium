@@ -497,7 +497,12 @@ suspend_unsupported = "allow"
         panic!("SPI chip select and mode were not resolved");
     };
     assert_eq!(ir[*cs].key, ResourceKey::GpioPin("PA1".into()));
-    let exti = ir.resource_id(&ResourceKey::ExtiLine(2)).unwrap();
+    let exti = ir
+        .resource_id(&ResourceKey::ExtiLine {
+            controller: 1,
+            line: 2,
+        })
+        .unwrap();
     assert_eq!(ir[exti].grants[0].owner, Owner::Core(VisibleCore::Ap));
     let port = ir
         .resource_id(&ResourceKey::GpioPort("GPIOA".into()))

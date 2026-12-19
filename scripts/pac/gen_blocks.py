@@ -37,6 +37,8 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-stm32mp2", "adc"): "stm32mp/adc_v1.yaml",
     ("consortium-pac-stm32mp2", "dma"): "stm32mp/dma_v1.yaml",
     ("consortium-pac-stm32mp2", "dma_channel"): "stm32mp/dma_channel_v1.yaml",
+    ("consortium-pac-stm32mp2", "exti"): "stm32mp/exti_v1.yaml",
+    ("consortium-pac-stm32mp2", "exti_core"): "stm32mp/exti_core_v1.yaml",
     ("consortium-pac-stm32mp2", "fdcan"): "stm32mp/fdcan_v1.yaml",
     ("consortium-pac-stm32mp2", "gpio"): "stm32mp/gpio_v1.yaml",
     ("consortium-pac-stm32mp2", "hsem"): "stm32mp/hsem_v1.yaml",

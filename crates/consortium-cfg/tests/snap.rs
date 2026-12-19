@@ -276,13 +276,16 @@ fn controller_pins_lower_through_the_imx95_family_scmi_backend() {
     use std::path::Path;
 
     // The fixtures assign the M7 a driver's pins; a GPIO goes through the same
-    // pad applier (SUP-C3.2).
+    // pad applier (SUP-C3.2), and an edge pin takes its port's interrupt 1
+    // (SUP-D1).
     for fixture in [
         include_str!("configs/imx95/Consortium.toml"),
         include_str!("configs/imx952/Consortium.toml"),
     ] {
-        let gpio_pin =
-            format!("{fixture}\n[gpio]\nGPIO_IO00 = {{ owner = \"cm7\", mode = \"output\" }}");
+        let gpio_pin = format!(
+            "{fixture}\n[gpio]\nGPIO_IO00 = {{ owner = \"cm7\", mode = \"output\" }}\n\
+             GPIO_IO10 = {{ owner = \"cm7\", interrupt = \"rising\" }}"
+        );
         for source in [fixture.to_owned(), gpio_pin] {
             let frozen =
                 consortium_cfg::compile_with_diagnostics(&source, Path::new("Consortium.toml"))

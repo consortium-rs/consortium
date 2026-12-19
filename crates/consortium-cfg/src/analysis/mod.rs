@@ -18,6 +18,7 @@
 
 use std::collections::HashMap;
 
+use consortium_data::config::pin::Edge;
 use consortium_data::config::{GpioMode, Initial, Party, VisibleCore};
 use consortium_data::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
 
@@ -481,7 +482,16 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                 };
                 let pad = gpio_pad(ir, gpio.pin)?;
                 let site = format!("gpio.{}", pad.name);
-                let mode = gpio.mode.unwrap_or(GpioMode::Flex);
+                let interrupt = gpio
+                    .interrupt
+                    .map(|edge| gpio_interrupt(ir, gpio.pin, owner, &pad, edge, &site))
+                    .transpose()?;
+                let default_mode = if interrupt.is_some() {
+                    GpioMode::Input
+                } else {
+                    GpioMode::Flex
+                };
+                let mode = gpio.mode.unwrap_or(default_mode);
                 if mode == GpioMode::Analog && target.family != Family::Stm32mp2 {
                     return Err(CfgError::GpioRule(format!(
                         "{site}: analog mode is unavailable on this chip"
@@ -495,6 +505,7 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
                     mode,
                     active: gpio.active,
                     initial: gpio.initial.unwrap_or(Initial::Inactive),
+                    interrupt,
                 });
                 continue;
             }
@@ -925,6 +936,38 @@ fn peripheral_interrupts(
 }
 
 /// A driver binds the CPU vector and its constructor enables the actual source.
+/// The edge and line of a controller-core GPIO with `interrupt`: the pin's
+/// EXTI1 line on STM32MP2, its port's interrupt 1 on i.MX (decided 2026-12-19,
+/// SUP-D1). The resolver has already rejected the CM0+.
+fn gpio_interrupt(
+    ir: &SystemIr,
+    pin: ResourceId,
+    owner: VisibleCore,
+    pad: &Pad,
+    edge: Edge,
+    site: &str,
+) -> Result<(Edge, PeripheralInterrupt), CfgError> {
+    let ResourceInfo::GpioPin { ref port, line, .. } = ir[pin].info else {
+        unreachable!("validated GPIO pin")
+    };
+    let target = ir.target();
+    let (irq, handler) = if target.family == Family::Stm32mp2 {
+        (format!("EXTI1_{line}"), pad.name.clone())
+    } else {
+        (format!("{port}_1"), port.clone())
+    };
+    let map = target
+        .chipmap(owner)?
+        .ok_or_else(|| CfgError::GpioRule(format!("{site}: {owner} has no chip map")))?;
+    let entry = map
+        .irq(&irq)
+        .ok_or_else(|| CfgError::GpioRule(format!("{site}: {owner} does not receive {irq}")))?;
+    Ok((
+        edge,
+        driver_interrupt(map, entry, PeripheralHandler::Gpio(handler)),
+    ))
+}
+
 fn driver_interrupt(
     map: &crate::chipmap::ChipMap,
     irq: &crate::chipmap::IrqEntry,

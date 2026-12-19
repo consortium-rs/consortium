@@ -40,3 +40,11 @@ fn can_typed_interrupts_trybuild() {
     t.pass("tests/ui/can/pass/*.rs");
     t.compile_fail("tests/ui/can/fail/*.rs");
 }
+
+#[cfg(feature = "stm32mp25x")]
+#[test]
+fn gpio_typed_interrupts_trybuild() {
+    let t = trybuild::TestCases::new();
+    t.pass("tests/ui/gpio/pass/*.rs");
+    t.compile_fail("tests/ui/gpio/fail/*.rs");
+}

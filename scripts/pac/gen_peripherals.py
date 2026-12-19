@@ -576,7 +576,24 @@ def dma_lines(
     return impls
 
 
-def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
+#: `EXTICR` port selection values per STM32MP2 die, in port order: MP23 and MP25
+#: (one die) number A-K then Z (`0x0B`), MP21 has no J or K and numbers Z `0x09`.
+#: RM0457 Rev 5 §34.7.22; STM32CubeMP2 `EXTI_GPIOx` (SUP-D1).
+EXTI_PORTS = {
+    "stm32mp25": "ABCDEFGHIJKZ",
+    "stm32mp23": "ABCDEFGHIJKZ",
+    "stm32mp21": "ABCDEFGHIZ",
+}
+
+#: The EXTI controller a core takes GPIO edges through. The CM33 uses EXTI1 for
+#: every port, as Linux does (`st,syscfg = <&exti1 0x60 0xff>`); the CM0+ reaches
+#: only EXTI2 and has no generated map.
+EXTI_CONTROLLER = {"cm33": "EXTI1"}
+
+
+def pin_lines(
+    signals: dict, peripherals: list[dict], family: str, chip: dict
+) -> list[str]:
     """Pad identities, typed signal routes, and GPIO matches from the databases."""
     banks = {
         p["name"]: hex_literal(p["base_address"])
@@ -585,6 +602,7 @@ def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
     }
     instances = {p["name"] for p in peripherals}
     stm32 = family.startswith("stm32")
+    irq_names = {irq["name"] for irq in usable_irqs(chip)}
     routes = []
     gpio = []
     markers = set()
@@ -638,7 +656,14 @@ def pin_lines(signals: dict, peripherals: list[dict], family: str) -> list[str]:
             port = f"GPIO{name[1]}"
             pin = int(name[2:])
             bank = f"Some(({banks[port]}, {pin}))"
-            gpio.append(f"    crate::gpio::impl_gpio_pin!({name}, {port}, {pin});")
+            exti = EXTI_CONTROLLER[chip["core"].lower()]
+            line = f"{exti}_{pin}"
+            if line not in irq_names:
+                raise SystemExit(f"{name}: {chip['name']} has no {line} line")
+            selection = EXTI_PORTS[family].index(name[1])
+            gpio.append(
+                f"    crate::gpio::impl_gpio_pin!({name}, {port}, {pin}, {line}, {selection:#04x});"
+            )
         out.append(f"    ::consortium_hal::__pad!(crate; {name}, {bank});")
     out.extend(routes)
     out.extend(gpio)
@@ -789,7 +814,7 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     out.append("}")
     out.append("")
     if signals is not None:
-        out.extend(pin_lines(signals, peripherals, family))
+        out.extend(pin_lines(signals, peripherals, family, chip))
     out.append(
         "/// One type per line of the chip PAC's interrupt table, re-exported as"
     )
@@ -863,6 +888,13 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.append("")
 
     if family.startswith("stm32"):
+        exti = EXTI_CONTROLLER[core.lower()]
+        (base,) = (
+            hex_literal(p["base_address"]) for p in peripherals if p["name"] == exti
+        )
+        out.append(f"/// {exti}, through which this core takes GPIO edges (SUP-D1).")
+        out.append(f"pub(crate) const EXTI: usize = {base};")
+        out.append("")
         out.extend(rcc_lines(peripherals, target))
         out.extend(rif_lines(peripherals))
 

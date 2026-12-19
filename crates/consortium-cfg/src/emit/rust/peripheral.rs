@@ -49,6 +49,9 @@ pub(crate) enum PeripheralHandler {
     Driver(&'static str),
     BufferedUart,
     DmaError(String),
+    /// A GPIO edge handler, typed on the pad (STM32MP2 EXTI) or the port
+    /// (i.MX RGPIO). Pins of one i.MX port share one binding.
+    Gpio(String),
 }
 
 /// One owned peripheral instance to bring up on its core.
@@ -91,9 +94,10 @@ impl Peripherals {
         let hal: TokenStream = self.hal_crate.parse().expect("valid HAL crate path");
         let mut vectors = BTreeMap::new();
         let mut dma_errors = BTreeSet::new();
-        for instance in self.instances.iter().filter(|p| p.owner == core) {
-            let singleton = ident(&instance.singleton);
-            for irq in &instance.interrupts {
+        let mut gpio_handlers = BTreeSet::new();
+        for instance in self.interrupt_owners(core) {
+            let singleton = ident(instance.0);
+            for irq in instance.1 {
                 let Some(variant) = &irq.line.variant else {
                     continue;
                 };
@@ -112,6 +116,13 @@ impl Peripherals {
                             continue;
                         }
                         quote! { <#hal::peripherals::#singleton as #hal::dma::Instance>::ErrorHandler }
+                    }
+                    PeripheralHandler::Gpio(target) => {
+                        if !gpio_handlers.insert(target) {
+                            continue;
+                        }
+                        let target = ident(target);
+                        quote! { #hal::gpio::InterruptHandler<#hal::peripherals::#target> }
                     }
                 };
                 let (_, handlers): &mut (_, Vec<_>) = vectors
@@ -158,6 +169,28 @@ impl Peripherals {
         }
     }
 
+    /// Each of `core`'s peripheral singletons and GPIO pads with the lines its
+    /// handlers take.
+    fn interrupt_owners(
+        &self,
+        core: VisibleCore,
+    ) -> impl Iterator<Item = (&str, &[PeripheralInterrupt])> {
+        let instances = self
+            .instances
+            .iter()
+            .filter(move |instance| instance.owner == core)
+            .map(|instance| (instance.singleton.as_str(), instance.interrupts.as_slice()));
+        let gpios = self
+            .gpios
+            .iter()
+            .filter(move |gpio| gpio.owner == core)
+            .filter_map(|gpio| {
+                let (_, interrupt) = gpio.interrupt.as_ref()?;
+                Some((gpio.pad.name.as_str(), core::slice::from_ref(interrupt)))
+            });
+        instances.chain(gpios)
+    }
+
     /// NVIC statements for the lines of `core`'s owned peripherals.
     ///
     /// A line [`bindings`](Self::bindings) binds only gets its priority: the
@@ -171,10 +204,8 @@ impl Peripherals {
             .expect("hal crate path is a valid token stream");
         let mut seen = BTreeSet::new();
         let statements = self
-            .instances
-            .iter()
-            .filter(|instance| instance.owner == core)
-            .flat_map(|instance| &instance.interrupts)
+            .interrupt_owners(core)
+            .flat_map(|(_, interrupts)| interrupts)
             .filter_map(|interrupt| {
                 let irq = &interrupt.line;
                 if !seen.insert(irq.number) {

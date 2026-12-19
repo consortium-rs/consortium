@@ -206,7 +206,8 @@ class NXPPeripheralParser:
         """Return the address span occupied by a register item."""
         array = item.get("array")
         if isinstance(array, dict):
-            return (int(array.get("len", 1)) - 1) * int(array.get("stride", 4)) + 4
+            stride = int(array.get("stride", 4))
+            return (int(array.get("len", 1)) - 1) * stride + min(stride, 4)
         return 4
 
     @classmethod

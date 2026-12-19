@@ -1,6 +1,8 @@
 pub mod adc;
 pub mod dma;
 pub mod dma_channel;
+pub mod exti;
+pub mod exti_core;
 pub mod fdcan;
 pub mod gpio;
 pub mod hsem;

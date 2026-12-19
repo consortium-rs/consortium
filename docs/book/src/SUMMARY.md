@@ -43,6 +43,7 @@
     - [SUP-C1 STM32MP2](dev/support/hal/sup-c1-stm32mp2.md)
     - [SUP-C2 i.MX 93](dev/support/hal/sup-c2-imx93.md)
     - [SUP-C3 i.MX 95/952](dev/support/hal/sup-c3-imx95.md)
+    - [SUP-D1 GPIO Edges](dev/support/hal/sup-d1-gpio-edges.md)
     - [Chip Database](dev/support/chip-database/index.md)
       - [Product Requirements](dev/support/chip-database/prd.md)
       - [Data Roadmap](dev/support/chip-database/data-roadmap.md)

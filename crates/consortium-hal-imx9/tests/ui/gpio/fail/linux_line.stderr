@@ -1,0 +1,55 @@
+error[E0271]: type mismatch resolving `<GPIO3 as InterruptSignal<int1>>::Interrupt == GPIO3_0`
+ --> tests/ui/gpio/fail/linux_line.rs:7:1
+  |
+7 | / bind_interrupts!(struct Irqs {
+8 | |     GPIO3_0 => gpio::InterruptHandler<GPIO3>;
+9 | | });
+  | |__^ expected `GPIO3_0`, found `GPIO3_1`
+  |
+note: required by a bound in `Binding`
+ --> $WORKSPACE/crates/consortium-hal/src/interrupt.rs
+  |
+  |     pub unsafe trait Binding<I: Interrupt, H: Handler<I>> {}
+  |                                               ^^^^^^^^^^ required by this bound in `Binding`
+  = note: this error originates in the macro `$crate::hal::bind_interrupts` which comes from the expansion of the macro `bind_interrupts` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0271]: type mismatch resolving `<GPIO3 as InterruptSignal<int1>>::Interrupt == GPIO3_0`
+ --> tests/ui/gpio/fail/linux_line.rs:8:16
+  |
+8 |     GPIO3_0 => gpio::InterruptHandler<GPIO3>;
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `GPIO3_0`, found `GPIO3_1`
+
+error[E0277]: `Irqs` does not bind interrupt line `consortium_hal_imx9::interrupt::typelevel::GPIO3_1` to `consortium_hal_imx9::gpio::InterruptHandler<GPIO3>`
+  --> tests/ui/gpio/fail/linux_line.rs:13:29
+   |
+13 |     let _ = Input::new(pin, Irqs);
+   |             ----------      ^^^^ no `bind_interrupts!` entry for this line and handler
+   |             |
+   |             required by a bound introduced by this call
+   |
+   = note: add `<LINE> => <Handler>;` to the `bind_interrupts!` that defines `Irqs`, or use the generated `Irqs`, which binds every manifest-owned async driver
+   = note: the handler must match the driver: for example, a `BufferedUart` needs `uart::BufferedInterruptHandler`, the other async UART drivers `uart::InterruptHandler`
+help: the trait `Binding<consortium_hal_imx9::interrupt::typelevel::GPIO3_1, InterruptHandler<GPIO3>>` is not implemented for `Irqs`
+      but trait `Binding<consortium_hal_imx9::interrupt::typelevel::GPIO3_0, InterruptHandler<GPIO3>>` is implemented for it
+  --> tests/ui/gpio/fail/linux_line.rs:7:1
+   |
+ 7 | / bind_interrupts!(struct Irqs {
+ 8 | |     GPIO3_0 => gpio::InterruptHandler<GPIO3>;
+ 9 | | });
+   | |__^
+   = help: for that trait implementation, expected `consortium_hal_imx9::interrupt::typelevel::GPIO3_0`, found `consortium_hal_imx9::interrupt::typelevel::GPIO3_1`
+note: required by a bound in `Input::<'d, Async>::new`
+  --> $WORKSPACE/crates/consortium-hal/src/gpio.rs
+   |
+   |         impl<'d> Input<'d, $crate::mode::Async> {
+...
+   |             pub fn new<P: EdgePin>(
+...
+   |                 _irq: impl $crate::interrupt::typelevel::Binding<P::Interrupt, P::Handler>,
+   |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Input::<'d, Async>::new`
+   |
+  ::: src/gpio.rs
+   |
+   | consortium_hal::__gpio_modes!(crate);
+   | ------------------------------------ in this macro invocation
+   = note: this error originates in the macro `$crate::hal::bind_interrupts` which comes from the expansion of the macro `consortium_hal::__gpio_modes` (in Nightly builds, run with -Z macro-backtrace for more info)

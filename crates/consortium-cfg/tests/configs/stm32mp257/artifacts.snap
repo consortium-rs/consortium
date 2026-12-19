@@ -568,6 +568,11 @@ fn _generated() {
     }
     #[cfg(target_arch = "arm")]
     const _: () = ::core::assert!(
+        ::consortium_hal_stm32mp2::Interrupt::EXTI1_7 as u16 == 275u16,
+        "EXTI1_7 is interrupt 275 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+    );
+    #[cfg(target_arch = "arm")]
+    const _: () = ::core::assert!(
         ::consortium_hal_stm32mp2::Interrupt::I2C2 as u16 == 110u16,
         "I2C2 is interrupt 110 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
@@ -585,7 +590,9 @@ fn _generated() {
     ::consortium_hal_stm32mp2::bind_interrupts!(
         #[doc = r" Interrupt bindings for this endpoint's manifest-owned"] #[doc =
         r" peripherals. Pass `Irqs` to each driver's async constructor."] pub struct Irqs
-        { I2C2 => ::consortium_hal_stm32mp2::i2c::InterruptHandler <
+        { EXTI1_7 => ::consortium_hal_stm32mp2::gpio::InterruptHandler <
+        ::consortium_hal_stm32mp2::peripherals::PG7 >; I2C2 =>
+        ::consortium_hal_stm32mp2::i2c::InterruptHandler <
         ::consortium_hal_stm32mp2::peripherals::I2C2 >; SPI1 =>
         ::consortium_hal_stm32mp2::spi::InterruptHandler <
         ::consortium_hal_stm32mp2::peripherals::SPI1 >; USART2 =>
@@ -698,6 +705,14 @@ fn _generated() {
             unsafe {
                 ::consortium_hal_stm32mp2::hal::nvic::set_priority(
                     ::consortium_hal_stm32mp2::Interrupt::USART2,
+                    0x80u8,
+                )
+            };
+            // SAFETY: no driver has enabled the line yet, so no
+            // priority-based critical section depends on it.
+            unsafe {
+                ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+                    ::consortium_hal_stm32mp2::Interrupt::EXTI1_7,
                     0x80u8,
                 )
             };
@@ -936,6 +951,18 @@ fn _generated() {
                 ::consortium_hal_stm32mp2::gpio::prepare_output(&pin);
                 pin
             },
+            WAKE_BUTTON: {
+                // SAFETY: The manifest assigns this pad, its GPIO access, its edge line and its electrical settings.
+                let assigned = unsafe {
+                    ::consortium_hal_stm32mp2::gpio::assign_interrupt(
+                        __p.PG7,
+                        ::consortium_hal_stm32mp2::gpio::Polarity::ActiveHigh,
+                        ::consortium_hal_stm32mp2::gpio::Edge::Both,
+                        const { &[] },
+                    )
+                };
+                assigned.unwrap_or_else(|error| error.panic_for("gpio.PG7"))
+            },
         };
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: resources ready"
@@ -988,6 +1015,12 @@ fn _generated() {
         pub STATUS_LED: ::consortium_hal_stm32mp2::gpio::Assigned<
             'static,
             ::consortium_hal_stm32mp2::gpio::OutputMode,
+        >,
+        pub WAKE_BUTTON: ::consortium_hal_stm32mp2::gpio::Assigned<
+            'static,
+            ::consortium_hal_stm32mp2::gpio::InterruptMode<
+                ::consortium_hal_stm32mp2::peripherals::PG7,
+            >,
         >,
     }
 }

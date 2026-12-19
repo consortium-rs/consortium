@@ -204,10 +204,11 @@ instance.
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
       _Done (2026-12-05, SUP-A4)._ Safe constructors take `Assigned<'d, T>`, which reborrows with
       its `HwConfig`; a bare `Peri<'d, T>` goes through the `unsafe` `*_raw` constructors.
-- [ ] **SUP-D1 EXTI / GPIO edge interrupts.** Both `gpio.rs` have an unwired `State`. MP2
-      needs an EXTI driver (no PAC block yet) and `ExtiInput`; i.MX 9 needs the RGPIO
-      `ICR`/`ISFR` path on `GPIOn_0/1`. Implement `embedded_hal_async::digital::Wait`.
-      Reference: `embassy-stm32/src/exti`, `embassy-nxp/src/gpio/rt1xxx.rs`.
+- [ ] **SUP-D1 EXTI / GPIO edge interrupts.** Code landed 2026-12-19: `Input<'d, Async>`
+      with `embedded_hal_async::digital::Wait` over an EXTI driver on MP2 (no
+      `ExtiInput`: the pad's line is a type parameter of its assignment) and RGPIO
+      interrupt 1 on i.MX 9. Open until the board runs (`SUP-D1.8`). Plan:
+      [GPIO Edges](sup-d1-gpio-edges.md).
 - [x] **SUP-A6 GPIO modes.** MP2 lacked pull, speed, open-drain, alternate-function and
       analog; i.MX 9 lacked IOMUXC pad control (mux, pull, drive, `SION`, input select).
       _Done (2026-12-05, SUP-A6)._ Open-drain is pad config, alternate functions are applied by

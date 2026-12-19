@@ -80,6 +80,11 @@ impl RGPIO {
         unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x60usize + n * 1usize) as _) }
     }
     #[inline(always)]
+    pub const fn ICR(self, n: usize) -> crate::common::Reg<RGPIO_ICR, crate::common::RW> {
+        assert!(n < 32usize);
+        unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x80usize + n * 4usize) as _) }
+    }
+    #[inline(always)]
     pub const fn GICLR(self) -> crate::common::Reg<RGPIO_GICLR, crate::common::RW> {
         unsafe { crate::common::Reg::from_ptr(self.ptr.wrapping_add(0x0100usize) as _) }
     }
