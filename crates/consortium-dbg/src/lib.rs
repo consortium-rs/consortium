@@ -5,6 +5,14 @@
 //!
 //! [`global_logger`]: https://docs.rs/defmt/latest/defmt/attr.global_logger.html
 //!
+//! # Place in the architecture
+//!
+//! **Communication.** The CDBG protocol on the kernel's region mechanism, through the
+//! non-waiting transport pair. It depends only on `consortium-core` and names no chip;
+//! generated `init()` hands it the ring's base and length.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # The problem
 //!
 //! A coprocessor on a Consortium SoC usually has no UART of its own to log

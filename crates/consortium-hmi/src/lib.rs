@@ -27,6 +27,15 @@
 //!   coordinates and the pull-based [`InputSource`](input::InputSource) contract.
 //!   Events derive `IpcSafe`, so a real-time core can forward them over IPC; firmware
 //!   depends on this crate with `default-features = false`.
+//!
+//! # Place in the architecture
+//!
+//! **Expansion.** It depends only on `consortium-core`: input events derive `IpcSafe`, so a
+//! real-time core can forward them over any IPC transport without this crate depending on
+//! one. The rendering adapters (`consortium-hmi-webkit`, `consortium-hmi-pocket`) are in
+//! the same layer and depend on it.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 #[cfg(feature = "std")]
 pub mod bridge;

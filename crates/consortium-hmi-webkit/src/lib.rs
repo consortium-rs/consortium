@@ -20,6 +20,14 @@
 //! It is built on `cog`, a small safe wrapper over `cogcore-sys` (Cog, GLib/GIO,
 //! WPE and WebKit). Both are Linux-only; elsewhere the crate exports only the
 //! re-exported [`Bridge`].
+//!
+//! # Place in the architecture
+//!
+//! **Expansion.** It depends on `consortium-hmi` and `cogcore-sys`, both in the same layer,
+//! and on no kernel or other layer crate: the bridge is the whole interface an application
+//! sees.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 pub use consortium_hmi::Bridge;
 

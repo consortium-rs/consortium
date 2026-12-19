@@ -18,6 +18,13 @@
 //! Every item is `cfg(target_os = "linux")`, and the crate-wide lint allows exist because
 //! bindgen output does not follow Rust naming conventions and not every declaration is
 //! referenced in every build.
+//!
+//! # Place in the architecture
+//!
+//! **Expansion**, beneath `consortium-hmi-webkit`, which is its only user. It depends on no
+//! workspace crate.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 #![allow(non_upper_case_globals)]
 #![allow(non_camel_case_types)]

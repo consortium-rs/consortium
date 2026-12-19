@@ -7,8 +7,8 @@ include!("support/mini_hal.rs");
 use core::sync::atomic::Ordering;
 
 use consortium_hal::interrupt::typelevel::{Interrupt, InterruptSignal};
+use consortium_hal::line::Irq;
 use consortium_hal::line::Line;
-use consortium_hal::nvic::Irq;
 
 consortium_hal::bind_interrupts!(crate; struct Irqs {
     LPI2C1 => i2c::InterruptHandler<peripherals::LPI2C1>;
@@ -23,6 +23,14 @@ fn calls() -> [u32; 4] {
 fn line_types_carry_the_pac_numbers() {
     assert_eq!(interrupt::typelevel::LPI2C1::IRQ, Irq(23));
     assert_eq!(interrupt::typelevel::IRQSTEER_3::IRQ, Irq(227));
+}
+
+#[test]
+fn line_types_reach_the_hal_controller() {
+    // SAFETY: the stand-in controller only records the number.
+    unsafe { interrupt::typelevel::LPI2C1::enable() };
+    assert!(interrupt::typelevel::LPI2C1::is_enabled());
+    assert!(!interrupt::typelevel::IRQSTEER_3::is_enabled());
 }
 
 #[test]

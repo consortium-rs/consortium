@@ -16,20 +16,44 @@ mod pac {
         LPI2C2 = 24,
         IRQSTEER_3 = 227,
     }
-
-    // SAFETY: test-only enum; the numbers are never handed to an NVIC.
-    unsafe impl cortex_m::interrupt::InterruptNumber for Interrupt {
-        fn number(self) -> u16 {
-            self as u16
-        }
-    }
 }
 
 consortium_hal::peripherals!(LPI2C1, LPI2C2, LPI2C3, LPSPI9, LPSPI10);
 
 #[allow(dead_code)]
 mod interrupt {
+    use core::sync::atomic::{AtomicU16, Ordering};
+
+    use consortium_hal::interrupt::InterruptController;
+    use consortium_hal::line::Irq;
+
     pub use crate::pac::Interrupt;
+
+    /// The last line the stand-in controller was asked to enable.
+    pub static ENABLED: AtomicU16 = AtomicU16::new(u16::MAX);
+
+    /// A stand-in controller: it records enables and answers nothing else.
+    pub struct Controller;
+
+    // SAFETY: test-only; it touches no hardware.
+    unsafe impl InterruptController for Controller {
+        unsafe fn enable(irq: Irq) {
+            ENABLED.store(irq.0, Ordering::Relaxed);
+        }
+        fn disable(_: Irq) {}
+        fn is_enabled(irq: Irq) -> bool {
+            ENABLED.load(Ordering::Relaxed) == irq.0
+        }
+        fn pend(_: Irq) {}
+        fn unpend(_: Irq) {}
+        fn is_pending(_: Irq) -> bool {
+            false
+        }
+        unsafe fn set_priority(_: Irq, _: u8) {}
+        fn priority(_: Irq) -> u8 {
+            0
+        }
+    }
 
     pub mod typelevel {
         consortium_hal::typelevel_interrupts!(crate; LPI2C1, LPI2C2, IRQSTEER_3);

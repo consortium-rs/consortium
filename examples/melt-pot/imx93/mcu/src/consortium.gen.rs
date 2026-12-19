@@ -180,18 +180,18 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::hal::nvic::unpend(
+        ::consortium_hal_imx9::nvic::unpend(
             ::consortium_hal_imx9::Interrupt::MU1_B,
         );
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::MU1_B,
                 0x80u8,
             );
-            ::consortium_hal_imx9::hal::nvic::enable(
+            ::consortium_hal_imx9::nvic::enable(
                 ::consortium_hal_imx9::Interrupt::MU1_B,
             );
         }

@@ -1,5 +1,5 @@
 [package]
-description            = "Shared HAL traits for Consortium chip support crates"
+description            = "Contract-kernel HAL seams for Consortium: peripheral singletons, interrupt lines and controllers, bus seams, claims and platform-management traits"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-hal"
@@ -12,8 +12,16 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
+# Consortium-defined interfaces are always compiled. Items defined in terms of an
+# external crate's traits are opt-in, so a dependent compiles only the seams it uses.
 default = []
 defmt   = ["consortium-core/defmt", "dep:defmt"]
+# `bus::can`: the CAN frame seam, keyed on `embedded_can::{Frame, Id}`.
+can = ["dep:embedded-can"]
+# `bus::i2c` and `bus::spi` (shared-bus devices implementing `embedded-hal`'s and
+# `embedded-hal-async`'s bus traits) and `gpio::Error`'s `embedded_hal` error impl,
+# which the `gpio` driver macro's `embedded-hal` impls rely on.
+embedded-hal = ["dep:embedded-hal", "dep:embedded-hal-async"]
 # Provider futures must be `Send` (`pmi::MaybeSend` requires it).
 std = ["consortium-core/std"]
 
@@ -21,13 +29,13 @@ std = ["consortium-core/std"]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
 consortium-core      = { default-features = false, path = "../consortium-core", version = "0.7.0" }
-cortex-m             = { version = "0.7" }
 defmt                = { optional = true, version = "1" }
 critical-section     = { version = "1.2.0" }
 embassy-hal-internal = { version = "0.5.0" }
 embassy-sync         = { version = "0.9.0" }
-embedded-hal         = { workspace = true }
-embedded-hal-async   = { version = "1.0" }
+embedded-can         = { optional = true, version = "0.4.1" }
+embedded-hal         = { optional = true, workspace = true }
+embedded-hal-async   = { optional = true, version = "1.0" }
 
 [dev-dependencies]
 # A host `critical_section` for the stand-in HAL's `Peripherals::take`.

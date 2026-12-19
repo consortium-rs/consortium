@@ -47,7 +47,7 @@ mimx95 = ["consortium-core/mimx95", "mimx9x"]
 mimx952 = ["consortium-core/mimx952", "mimx9x"]
 mimx9x = []
 # Wired FDCAN transport (segmented over CAN frames), an alternative to shared
-# memory. Chip glue is behind the transport's own chip features.
+# memory. It names no chip: pass it a chip HAL's split `Can` halves.
 ipc-fdcan = ["dep:consortium-ipc-transport-fdcan"]
 ipc-shm   = ["dep:consortium-ipc-transport-memory"]
 # Wired UART transport (COBS/CRC-framed), an alternative to shared memory.

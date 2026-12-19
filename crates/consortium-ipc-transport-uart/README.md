@@ -9,6 +9,16 @@ arrival _is_ the notification. That makes it the transport of choice for two chi
 on one board, a debug link to a host, or any pairing with no shared address space
 at all.
 
+## Place in the architecture
+
+**Communication.** It depends only on `consortium-core` and names no chip. The seam is
+`embedded-io-async` (or Tokio IO under `std`), which both chip HALs implement on their
+`uart` drivers, so the composition root (the firmware, or generated `init()` once
+`COM-B3` lands) passes a chip HAL's halves straight in. The chip HALs appear only as
+dev-dependencies, in `tests/loopback_embedded.rs`, which checks that their halves fit.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Wire format
 
 ```text
@@ -74,10 +84,10 @@ caller.
 The transport is written once, against this crate's `UartRead`/`UartWrite` seam.
 The `std` feature only picks which IO traits that seam is blanket-implemented for:
 
-| Build    | IO traits                                 | Supplied by                                       |
-| -------- | ----------------------------------------- | ------------------------------------------------- |
-| no `std` | `embedded_io_async::Read` / `Write` (0.7) | chip feature → `imx9` / `stm32mp2` `BufferedUart` |
-| `std`    | Tokio `AsyncRead` / `AsyncWrite`          | `unix` feature → `unix::open` / `unix::pty_pair`  |
+| Build    | IO traits                                 | Supplied by                                           |
+| -------- | ----------------------------------------- | ----------------------------------------------------- |
+| no `std` | `embedded_io_async::Read` / `Write` (0.7) | a chip HAL's `uart::BufferedUart`, or any such driver |
+| `std`    | Tokio `AsyncRead` / `AsyncWrite`          | `unix` feature → `unix::open` / `unix::pty_pair`      |
 
 The seam is not cosmetic. Under `std`, transport futures must be `Send` (see
 `consortium_core::ipc::MaybeSend`, which Tokio's multi-threaded executor requires), and
@@ -126,15 +136,12 @@ let transport = UartTransport::new(chan, rx_wire, tx_wire, rx_buf, tx_buf, MTU)?
 - `unix::pty_pair()` returns two connected pseudo-terminals, each split into
   `(rx, tx)`: a crossed UART cable with no hardware.
 
-### Firmware: interrupt-buffered `BufferedUart` (chip features)
+### Firmware: interrupt-buffered `BufferedUart`
 
-| Feature                                  | Re-exports                      | As         |
-| ---------------------------------------- | ------------------------------- | ---------- |
-| `mimx93`, `mimx95`, `mimx952`            | `consortium_hal_imx9::uart`     | `imx9`     |
-| `stm32mp21x`, `stm32mp23x`, `stm32mp25x` | `consortium_hal_stm32mp2::uart` | `stm32mp2` |
-
-Pick at most one, with `default-features = false`; the HAL rejects several at once.
-With none, use any driver implementing the `embedded-io-async` traits.
+This crate has no chip code and no chip features. Both chip HALs' `uart` drivers
+implement the `embedded-io-async` traits, so take `BufferedUart` from the chip HAL
+(`consortium_hal_imx9::uart`, `consortium_hal_stm32mp2::uart`) and pass its halves in.
+Any other driver implementing those traits works the same way.
 
 A lost UART byte can cost a full COBS frame. `BufferedUart` drains the FIFO into
 a ring between polls of `recv`, so size the ring for the worst-case burst.
@@ -143,7 +150,7 @@ feature for the PAC vector table.
 
 ```rust,ignore
 use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
-use consortium_ipc_transport_uart::stm32mp2::{BufferedInterruptHandler, BufferedUart, Config, HwConfig};
+use consortium_hal_stm32mp2::uart::{BufferedInterruptHandler, BufferedUart, Config, HwConfig};
 
 bind_interrupts!(struct Irqs {
     USART2 => BufferedInterruptHandler<USART2>;
@@ -157,7 +164,7 @@ let (tx_wire, rx_wire) = uart.split();
 let transport = UartTransport::new(chan, rx_wire, tx_wire, rx_buf, tx_buf, MTU)?;
 ```
 
-On i.MX9, use `imx9::BufferedUart` and bind the selected `LPUARTn` vector.
+On i.MX9, use `consortium_hal_imx9::uart::BufferedUart` and bind the selected `LPUARTn` vector.
 For a borrowed receive ring, use `BufferedUart::with_buffer` and construct
 and use the transport inside its callback.
 `consortium-runtime-mcu` re-exports this crate behind its `ipc-uart` feature.
@@ -177,14 +184,12 @@ and use the transport inside its callback.
 
 Defaults to `std`. Firmware builds want `default-features = false`.
 
-| Feature                                    | Effect                                                              |
-| ------------------------------------------ | ------------------------------------------------------------------- |
-| `std`                                      | `alloc`, Tokio IO bounds, `Send` futures, `tracing` diagnostics.    |
-| `alloc`                                    | Capability marker for allocating callers.                           |
-| `defmt`                                    | Route diagnostics to `defmt`; derive `defmt::Format` on `Error`.    |
-| `unix`                                     | Implies `std`; `unix::open` / `unix::pty_pair` over `tokio-serial`. |
-| `mimx93` / `mimx95` / `mimx952`            | Select i.MX 9; re-export its UART driver as `imx9`.                 |
-| `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | Select STM32MP2; re-export its driver as `stm32mp2`.                |
+| Feature | Effect                                                              |
+| ------- | ------------------------------------------------------------------- |
+| `std`   | `alloc`, Tokio IO bounds, `Send` futures, `tracing` diagnostics.    |
+| `alloc` | Capability marker for allocating callers.                           |
+| `defmt` | Route diagnostics to `defmt`; derive `defmt::Format` on `Error`.    |
+| `unix`  | Implies `std`; `unix::open` / `unix::pty_pair` over `tokio-serial`. |
 
 ## Testing
 

@@ -91,19 +91,19 @@ fn init(config: Config) -> (Peripherals, Channels) {
     );
     if config.mpu {}
     if config.nvic {
-        ::consortium_hal_stm32mp2::hal::nvic::unpend(
-            ::consortium_hal_stm32mp2::hal::nvic::Irq(13u16),
+        ::consortium_hal_stm32mp2::nvic::unpend(
+            ::consortium_hal_stm32mp2::nvic::Irq(13u16),
         );
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_stm32mp2::hal::nvic::set_priority(
-                ::consortium_hal_stm32mp2::hal::nvic::Irq(13u16),
+            ::consortium_hal_stm32mp2::nvic::set_priority(
+                ::consortium_hal_stm32mp2::nvic::Irq(13u16),
                 0x80u8,
             );
-            ::consortium_hal_stm32mp2::hal::nvic::enable(
-                ::consortium_hal_stm32mp2::hal::nvic::Irq(13u16),
+            ::consortium_hal_stm32mp2::nvic::enable(
+                ::consortium_hal_stm32mp2::nvic::Irq(13u16),
             );
         }
         ::consortium_runtime_mcu::log::trace!(

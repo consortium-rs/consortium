@@ -485,9 +485,9 @@ pub fn bringup(lpit1: Peri<'static, crate::peripherals::LPIT1>) {
 
     // SAFETY: `irq` is LPIT1's vector from the chip database; the handler
     // forwarding to the time driver is installed by the generated code.
-    unsafe { crate::hal::nvic::set_priority(irq, 0x80) };
+    unsafe { crate::nvic::set_priority(irq, 0x80) };
     // SAFETY: see above; enabling the same reserved LPIT1 vector.
-    unsafe { crate::hal::nvic::enable(irq) };
+    unsafe { crate::nvic::enable(irq) };
 }
 
 #[cfg(test)]

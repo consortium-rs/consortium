@@ -19,6 +19,13 @@ DrawList rasterizer). No GPU stack and no `pocket3d` are involved.
 > version in your own HMI project. **MSRV is 1.93**, above the workspace's, because the
 > PocketJS crates require it.
 
+## Place in the architecture
+
+**Expansion.** It depends on `consortium-hmi`, in the same layer, and on the published
+PocketJS crates; nothing else in the workspace.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Usage
 
 ```rust,ignore

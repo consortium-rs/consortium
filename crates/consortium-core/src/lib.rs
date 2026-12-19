@@ -56,6 +56,20 @@
 //! link exposes to application and firmware code: `Sender`, `Receiver`,
 //! `Transceiver`, `Protocol` and `IpcSafe`.
 //!
+//! # Place in the architecture
+//!
+//! **Contract kernel**, with `consortium-hal` and `consortium-macros`. This crate holds the
+//! mechanisms every layer shares (regions, doorbells, transport traits, `wait`) and the
+//! vocabulary they all speak (`codec`, `log`, `ipc`). It depends on no workspace crate but
+//! `consortium-macros`, every layer depends on it, and it never names a protocol: CIPC,
+//! SCMI and CDBG are built on its pieces by the layers that own them.
+//!
+//! Two kinds of target-specific code live here by exception: the Type-A bell register
+//! models (behind chip features, because the Linux runtime drives them over UIO without a
+//! chip HAL) and `CachedRegion`'s cache maintenance (gated on the target architecture).
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Regions and coherency
 //!
 //! On a heterogeneous SoC, cache maintenance follows the mapping attributes,

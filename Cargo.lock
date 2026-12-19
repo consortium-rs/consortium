@@ -671,11 +671,11 @@ name = "consortium-hal"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
- "cortex-m",
  "critical-section",
  "defmt",
  "embassy-hal-internal 0.5.0",
  "embassy-sync 0.9.0",
+ "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
  "trybuild",
@@ -688,6 +688,7 @@ dependencies = [
  "consortium-core",
  "consortium-hal",
  "consortium-pac-imx9",
+ "cortex-m",
  "cortex-m-rt",
  "critical-section",
  "embassy-embedded-hal",
@@ -712,6 +713,7 @@ dependencies = [
  "consortium-core",
  "consortium-hal",
  "consortium-pac-stm32mp2",
+ "cortex-m",
  "cortex-m-rt",
  "critical-section",
  "defmt",
@@ -776,6 +778,7 @@ name = "consortium-ipc-transport-fdcan"
 version = "0.7.0"
 dependencies = [
  "consortium-core",
+ "consortium-hal",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
  "defmt",

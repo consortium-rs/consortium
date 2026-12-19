@@ -24,6 +24,16 @@
 //! parsed [`database::ChipDatabase`], a per-core [`chipmap::ChipMap`], or a
 //! per-family [`signal::SignalMap`].
 //!
+//! # Place in the architecture
+//!
+//! **Toolchain.** The manifest schema and the facts the rest of the toolchain resolves a
+//! manifest against. It runs on the build host and links into no target, and it depends
+//! on no workspace crate (its dev-dependency on `consortium-pmi-scmi` is a test that checks
+//! the SCMI shared-memory records against the agent's minimum window). Its interface with the other layers is its output:
+//! the schema users write and the tables generated code is lowered from.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Why it is embedded rather than read from disk
 //!
 //! `csti` is installed as a binary and run from a user's project directory, which

@@ -3,6 +3,49 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## Dec 19, 2026
+
+- **CLN-F1.** _Done._ The workspace is described as four layers (Toolchain, Support,
+  Communication, Expansion) over a contract kernel (`consortium-core`, `consortium-hal`,
+  `consortium-macros`), with composition roots above them; [Architecture](../architecture.md)
+  is the normative page. Two code changes bring the kernel and the wired transports in
+  line with it.
+
+  | Before                                                                      | After                                                                                              |
+  | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+  | `consortium_hal::nvic` over `cortex-m`; `consortium-hal` depends on it      | `<hal>::nvic` in each chip HAL; `consortium-hal` has no architecture dependency                    |
+  | `typelevel::Interrupt` calls the NVIC directly                              | `typelevel::Interrupt::Controller: InterruptController`, exposed as `<hal>::interrupt::Controller` |
+  | `consortium_hal::nvic::Irq`                                                 | `consortium_hal::line::Irq`, re-exported as `<hal>::nvic::Irq`                                     |
+  | `consortium_hal::interrupt::InterruptExt` over `cortex_m::InterruptNumber`  | `<hal>::nvic::InterruptExt` over the HAL's `IrqNumber` (the PAC `Interrupt` enum and `Irq`)        |
+  | FDCAN's own `CanFrame`/`CanTx`/`CanRx`, chip newtypes `CanBusTx`/`CanBusRx` | `consortium_hal::bus::can`, implemented by each chip HAL on `can::CanTx`/`CanRx<'_, Async>`        |
+  | UART and FDCAN chip features, re-exports and optional chip-HAL dependencies | None: both transports depend only on the kernel                                                    |
+
+  Generated code calls `<hal>::nvic::…` instead of `<hal>::hal::nvic::…`; the committed
+  melt-pot `consortium.gen.rs` files, the `consortium-cfg` snapshots and UI crates were
+  regenerated. Under `std` the seam's futures must be `Send`, so STM32MP2's CAN halves
+  now keep the `CAN_SRAM` base as an address rather than a `*mut u8`. Each transport's
+  tests compile both chip HALs' halves into it as dev-dependencies, and the thumb
+  `check-ipc-m7`/`-m8` recipes check the chip HALs directly where they used to reach
+  them through the transports' chip features. This reverses the FDCAN part of `CLN-B`.
+
+  Checked: `cargo test` for `consortium-hal`, both chip HALs (every chip feature), both
+  wired transports (every feature set) and `consortium-cfg` (UI crates included; the
+  `sm` test needs the `imx-sm` submodule, which this checkout lacks); `cargo clippy
+--all-targets -D warnings` on the touched crates; every `check-ipc-m7`/`-m8` line on
+  thumbv7em and thumbv8m; `cargo check` of the four melt-pot firmware crates.
+  `CLN-F2` (the toolchain's facts edges) and `CLN-F3` (architecture-neutral `Line`
+  naming) stay open.
+
+  Follow-up the same day: kernel crates compile Consortium-defined interfaces
+  unconditionally and gate items defined over an external crate's traits.
+  `consortium-hal`'s `embedded-can` dependency is behind a `can` feature (`bus::can`),
+  and `embedded-hal`/`-async` behind an `embedded-hal` feature (`bus::i2c`, `bus::spi`,
+  `gpio::Error`'s impl); both chip HALs enable both, the FDCAN transport `can`. Core
+  already gated its `gpio` doorbell and codecs. `thiserror`, `embassy-sync` (needed on
+  the CM0+) and the macros' `heck` stay as they are. Every crate's README and crate
+  documentation gained a "Place in the architecture" section, and stale passages about
+  transport chip features, the time-driver feature and interrupt vectors were corrected.
+
 ## Dec 18, 2026
 
 - **CLN-C.** _Done._ Fewer type parameters on the typed IPC layer, and the features

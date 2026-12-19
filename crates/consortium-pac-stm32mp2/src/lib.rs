@@ -15,6 +15,13 @@
 //!
 //! [`consortium-hal-stm32mp2`]: https://docs.rs/consortium-hal-stm32mp2
 //!
+//! # Place in the architecture
+//!
+//! **Support.** Generated register access for one chip family. It depends on no workspace
+//! crate; only `consortium-hal-stm32mp2` builds on it, and other layers never name it.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Modules
 //!
 //! | Module          | Contents                                                     |

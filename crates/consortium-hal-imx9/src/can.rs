@@ -978,6 +978,33 @@ impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
     }
 }
 
+// The kernel's frame-link seam, implemented on the halves directly so a wired
+// transport (`consortium-ipc-transport-fdcan`) takes them with no adapter.
+
+impl crate::hal::bus::can::CanErrorType for CanTx<'_, Async> {
+    type Error = Error;
+}
+
+impl crate::hal::bus::can::CanTx for CanTx<'_, Async> {
+    type Frame = Frame;
+
+    async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+        CanTx::transmit(self, frame).await
+    }
+}
+
+impl crate::hal::bus::can::CanErrorType for CanRx<'_, Async> {
+    type Error = Error;
+}
+
+impl crate::hal::bus::can::CanRx for CanRx<'_, Async> {
+    type Frame = Frame;
+
+    async fn receive(&mut self) -> Result<Frame, Error> {
+        CanRx::receive(self).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{ConfigError, decode_id, encode_id, presdiv};

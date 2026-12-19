@@ -31,6 +31,22 @@
 //!
 //! The builder drives the backends and handles compilation, staging, and packaging.
 //!
+//! # Place in the architecture
+//!
+//! **Toolchain.** Validation, lowering and the emitters. Its interface with the other
+//! layers is what it emits: the names generated code calls in a layer crate
+//! (`impl_channel!`, `bind_interrupts!`, `<hal>::nvic::…`, `claim::install`, `stage!`)
+//! are part of that crate's public API, so a rename there is a change here too. It links
+//! into no target.
+//!
+//! It may depend on a layer crate only for host-buildable facts. Two departures are
+//! tracked as `CLN-F2`: `consortium-ipc-transport-memory` (slot layout and `ConnectError`)
+//! and `consortium-pmi-cmse` (the stage's grant rows and `encode_pad`). Its
+//! dev-dependencies on the chip HALs and `consortium-runtime-app` are tests that compile
+//! generated code, which is allowed.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Generated code
 //!
 //! The output is `src/consortium.gen.rs` in each endpoint crate, which the crate

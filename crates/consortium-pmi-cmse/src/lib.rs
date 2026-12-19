@@ -24,6 +24,16 @@
 //!
 //! With the `mimx93` feature, [`Cmse`] is the non-secure side: the
 //! `consortium_hal::claim` backend that calls those entry points.
+//!
+//! # Place in the architecture
+//!
+//! **Support**: the platform-management backend for an Armv8-M core whose controller
+//! registers are secure. The secure stage depends on `core` alone; the non-secure `Cmse`
+//! implements the kernel's `claim::ClaimBackend` and depends only on `consortium-hal`.
+//! `consortium-cfg` depends on this crate for the stage's grant rows and `encode_pad`, a
+//! known departure tracked as `CLN-F2`.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 
 #![no_std]
 

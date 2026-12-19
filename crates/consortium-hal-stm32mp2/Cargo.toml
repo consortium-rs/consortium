@@ -1,5 +1,5 @@
 [package]
-description            = "Consortium HAL for STM32MP2 family devices"
+description            = "Consortium chip HAL for STM32MP2 family devices: drivers, NVIC and kernel seam implementations"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-hal-stm32mp2"
@@ -34,12 +34,18 @@ rt    = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
 defmt = ["consortium-core/log-defmt", "dep:defmt"]
 
 [dependencies]
-consortium-core         = { default-features = false, path = "../consortium-core", version = "0.7.0" }
-consortium-hal          = { path = "../consortium-hal", version = "0.7.0" }
+consortium-core = { default-features = false, path = "../consortium-core", version = "0.7.0" }
+consortium-hal = { features = [
+  "can",
+  "embedded-hal",
+], path = "../consortium-hal", version = "0.7.0" }
 consortium-pac-stm32mp2 = { default-features = false, path = "../consortium-pac-stm32mp2", version = "0.7.0" }
 # Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
 # re-export would also bring its `interrupt` type alias, which `mod interrupt`
 # replaces.
+# The NVIC is this HAL's interrupt controller (`nvic`); the kernel crate names
+# lines but drives no controller.
+cortex-m                 = { version = "0.7" }
 cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
 embassy-embedded-hal     = { default-features = false, version = "0.6.0" }

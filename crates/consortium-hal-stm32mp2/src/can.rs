@@ -472,7 +472,9 @@ impl<T: Instance + InterruptSignal<signal::it0>> Handler<T::Interrupt> for Inter
 pub struct CanTx<'d, M: Mode> {
     regs: FDCAN,
     state: &'static State,
-    msg_ram: *mut u8,
+    /// `CAN_SRAM` base, as an address: like `regs`, a plain integer keeps the
+    /// half `Send`/`Sync`, so its futures satisfy `MaybeSend` under `std`.
+    msg_ram: usize,
     ram_offset: usize,
     /// This half's reference to the shared FDCAN gate, released after [`Drop`].
     _claim: crate::claim::Claim,
@@ -485,7 +487,9 @@ pub struct CanTx<'d, M: Mode> {
 pub struct CanRx<'d, M: Mode> {
     regs: FDCAN,
     state: &'static State,
-    msg_ram: *mut u8,
+    /// `CAN_SRAM` base, as an address: like `regs`, a plain integer keeps the
+    /// half `Send`/`Sync`, so its futures satisfy `MaybeSend` under `std`.
+    msg_ram: usize,
     ram_offset: usize,
     /// This half's reference to the shared FDCAN gate, released after [`Drop`].
     _claim: crate::claim::Claim,
@@ -629,7 +633,7 @@ impl<'d, M: Mode> Can<'d, M> {
             tx: CanTx {
                 regs: r,
                 state,
-                msg_ram: msg_ram_base as *mut u8,
+                msg_ram: msg_ram_base as usize,
                 ram_offset: msg_ram_offset,
                 _claim: claim.duplicate(),
                 _phantom: PhantomData,
@@ -637,7 +641,7 @@ impl<'d, M: Mode> Can<'d, M> {
             rx: CanRx {
                 regs: r,
                 state,
-                msg_ram: msg_ram_base as *mut u8,
+                msg_ram: msg_ram_base as usize,
                 ram_offset: msg_ram_offset,
                 _claim: claim,
                 _phantom: PhantomData,
@@ -916,10 +920,9 @@ impl CanRx<'_, Async> {
 /// Pointer to a 32-bit word at `byte_off` inside an instance's message-RAM
 /// region.
 ///
-/// `wrapping_add` keeps this safe; the resulting pointer is only dereferenced
-/// through the volatile accessors in the halves, which carry their own
-/// reasoning.
-fn ram_word(msg_ram: *mut u8, ram_offset: usize, byte_off: usize) -> *mut u32 {
+/// Building the pointer is safe; it is only dereferenced through the volatile
+/// accessors in the halves, which carry their own reasoning.
+fn ram_word(msg_ram: usize, ram_offset: usize, byte_off: usize) -> *mut u32 {
     msg_ram.wrapping_add(ram_offset + byte_off) as *mut u32
 }
 
@@ -1022,6 +1025,33 @@ impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
         let frame = self.rx.drain_rx().map_err(nb::Error::Other)?;
         self.rx.regs.IR().write_value(ir_rf0n());
         Ok(frame)
+    }
+}
+
+// The kernel's frame-link seam, implemented on the halves directly so a wired
+// transport (`consortium-ipc-transport-fdcan`) takes them with no adapter.
+
+impl crate::hal::bus::can::CanErrorType for CanTx<'_, Async> {
+    type Error = Error;
+}
+
+impl crate::hal::bus::can::CanTx for CanTx<'_, Async> {
+    type Frame = Frame;
+
+    async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+        CanTx::transmit(self, frame).await
+    }
+}
+
+impl crate::hal::bus::can::CanErrorType for CanRx<'_, Async> {
+    type Error = Error;
+}
+
+impl crate::hal::bus::can::CanRx for CanRx<'_, Async> {
+    type Frame = Frame;
+
+    async fn receive(&mut self) -> Result<Frame, Error> {
+        CanRx::receive(self).await
     }
 }
 

@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description            = "Configuration subsystem support for the Consortium project."
+description            = "Validation, lowering and code generation for Consortium.toml manifests"
 edition.workspace      = true
 license.workspace      = true
 name                   = "consortium-cfg"

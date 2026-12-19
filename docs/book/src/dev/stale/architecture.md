@@ -1,6 +1,6 @@
 # Consortium Architecture
 
-> **Stale.** Written 2026-04-09, moved here 2026-12-16. The April vision of the whole framework. The current shape is the User Guide's [System Architecture](../../content/guide/architecture.md) and the [roadmap](../roadmap/index.md).
+> **Stale.** Written 2026-04-09, moved here 2026-12-16. The April vision of the whole framework. The current shape is [Architecture](../architecture.md), summarized in the User Guide's [System Architecture](../../content/guide/architecture.md).
 
 The Consortium is a asymmetric multiprocessing framework that cooperates non-secure Linux, secure OP-TEE, non-secure RTOS, and secure RTOS. The architecture of the Consortium is designed to provide a secure and efficient communication channel between the different components while maintaining the security and isolation of each component.
 

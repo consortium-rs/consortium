@@ -16,13 +16,34 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Shared HAL vocabulary for Consortium chip support crates: the peripheral
-//! singleton machinery, a handful of narrow traits, and NVIC helpers.
+//! singleton machinery, interrupt lines and bindings, and a handful of narrow
+//! traits. It is part of Consortium's contract kernel: chip-agnostic and
+//! architecture-neutral, with every register access in a chip HAL.
 //!
 //! This crate is deliberately small. It holds only what the chip HALs
 //! (`consortium-hal-imx9`, `consortium-hal-stm32mp2`) and their generated code need
 //! to *agree* on. Every register layout, clock tree, and driver lives in a chip HAL,
 //! because that is where the differences are and a shared trait that tried to
 //! abstract them would either leak or lie.
+//!
+//! # Place in the architecture
+//!
+//! **Contract kernel**, the firmware-side part of it. The crate declares the seams a chip
+//! HAL implements for another layer's sake (`InterruptController`, `bus::can`, `claim`,
+//! the `pmi` provider traits) and the singleton and binding machinery every chip HAL
+//! shares. It depends only on `consortium-core`.
+//!
+//! | Who                                       | Uses it to                                                  |
+//! | ----------------------------------------- | ----------------------------------------------------------- |
+//! | Chip HALs (`-hal-imx9`, `-hal-stm32mp2`)  | implement the seams on their own types, with no newtypes    |
+//! | PMI backends (`-pmi-scmi`, `-pmi-cmse`)   | implement `claim::ClaimBackend` and the `pmi` providers     |
+//! | `consortium-ipc-transport-fdcan`          | take any chip's CAN halves through `bus::can`               |
+//! | Generated `consortium.gen.rs`, firmware   | install the claim backend and bind interrupts               |
+//!
+//! Nothing here touches a register or names an architecture: the NVIC is each chip HAL's
+//! `nvic` module.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
 //!
 //! # Peripherals are owned, not addressed
 //!
@@ -61,14 +82,16 @@
 //!
 //! [`MonotonicTimer`] is what a chip HAL's Embassy time driver is built on
 //! (STM32MP2 TIM2, i.MX9 LPIT1); `consortium-cfg` emits its bring-up into the
-//! generated `init()` unless `[profile] time_driver = false`.
+//! generated `init()` of every controller core with a supported timer.
 //!
-//! The [`nvic`] module adds interrupt masking for lines known only at runtime, which
-//! typed PAC `Interrupt` enums cannot express. The [`line`] module says how a source
-//! reaches the core: its own NVIC line, or an IRQSTEER input on the i.MX 95/952 CM7.
-//! The [`interrupt`] module holds the typed bindings ([`bind_interrupts!`],
-//! `Binding`, `Handler`) that let an async driver require its interrupt to be
-//! forwarded, and [`mode`] the `Blocking`/`Async` typestate that goes with them.
+//! The [`line`](mod@line) module says how a source reaches the core: its own CPU line
+//! ([`line::Irq`]), or an IRQSTEER input on the i.MX 95/952 CM7. The [`interrupt`]
+//! module holds the typed bindings ([`bind_interrupts!`], `Binding`, `Handler`)
+//! that let an async driver require its interrupt to be forwarded, and the
+//! [`InterruptController`](interrupt::InterruptController) seam through which they
+//! mask and enable lines; each chip HAL implements it for its CPU (the NVIC on
+//! Cortex-M, in the chip HAL's `nvic` module). [`mode`] is the `Blocking`/`Async`
+//! typestate that goes with them.
 //! The [`claim`] module is the clock and pad claim seam: a backend slot each chip
 //! HAL holds, with per-key reference counts, that gates and ungates but never
 //! changes a rate. The [`timeout`] module bounds the
@@ -76,10 +99,18 @@
 //! module holds the platform-management provider traits (clock, pin control,
 //! power, reset) that user code calls on a backend such as `consortium-pmi-scmi`.
 //!
+//! # Features
+//!
+//! Interfaces this crate defines are always compiled; items defined in terms of
+//! another crate's traits are opt-in. `can` adds `bus::can` (over `embedded-can`),
+//! and `embedded-hal` adds `bus::i2c`, `bus::spi` and `gpio::Error`'s
+//! `embedded_hal` impl (over `embedded-hal` and `embedded-hal-async`). Both chip
+//! HALs enable both; `consortium-ipc-transport-fdcan` enables `can`.
+//!
 //! # `Peri` and `PeripheralType`
 //!
 //! Both are re-exported from `embassy_hal_internal`, so chip HALs and their
-//! dependents (the doorbell crates, the UART transport glue) can name a singleton
+//! dependents (the PMI backends, generated code) can name a singleton
 //! handle without taking an Embassy dependency of their own.
 //!
 //! `no_std`. Features: `defmt` derives `defmt::Format` on the shared types, and
@@ -93,7 +124,6 @@ pub mod gpio;
 pub mod interrupt;
 pub mod line;
 pub mod mode;
-pub mod nvic;
 pub mod pinctrl;
 pub mod pmi;
 pub mod timeout;

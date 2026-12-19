@@ -5,6 +5,13 @@ definitions, and the `cortex-m-rt` vector table.
 
 `no_std`. **Generated — not hand-written.**
 
+## Place in the architecture
+
+**Support.** Generated register access for one chip family. It depends on no workspace
+crate; only `consortium-hal-stm32mp2` builds on it, and other layers never name it.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## You probably want the HAL instead
 
 Depend on [`consortium-hal-stm32mp2`](../consortium-hal-stm32mp2) unless you

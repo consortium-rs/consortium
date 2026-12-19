@@ -61,7 +61,7 @@ impl InterruptLine {
                 let variant = Ident::new(variant, Span::call_site());
                 (quote! { #hal::Interrupt::#variant }, variant.to_string())
             }
-            None => (quote! { #hal::hal::nvic::Irq(#number) }, number.to_string()),
+            None => (quote! { #hal::nvic::Irq(#number) }, number.to_string()),
         })
     }
 
@@ -120,7 +120,7 @@ mod tests {
 
         assert_eq!(
             tokens.to_string(),
-            ":: consortium_hal_stm32mp2 :: hal :: nvic :: Irq (13u16)"
+            ":: consortium_hal_stm32mp2 :: nvic :: Irq (13u16)"
         );
         assert_eq!(label, "13");
     }

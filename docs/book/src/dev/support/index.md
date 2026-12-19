@@ -1,11 +1,16 @@
 # Support Layer
 
-The support layer is everything below the communication layer that lets a controller core
-own hardware: the generated PACs and chip data (`consortium-data`), the chip HALs
-(`consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`), platform management
-(`consortium-hal::{claim, pmi}`, `consortium-pmi-scmi`, `consortium-pmi-cmse`), and the
-configuration pipeline that lowers a manifest into generated `init()` code, device trees
-and boot-firmware snippets (`consortium-cfg`).
+The support layer is every implementation that names a chip: the generated PACs, the chip
+HALs (`consortium-hal-imx9`, `consortium-hal-stm32mp2`) with their drivers and interrupt
+controllers, and the platform-management backends (`consortium-pmi-scmi`,
+`consortium-pmi-cmse`). The interfaces they implement (`consortium-hal`'s singletons,
+interrupt bindings, bus seams, `claim` and `pmi`) are in the contract kernel, not here;
+see [Architecture](../architecture.md).
+
+This section also holds the **toolchain** layer's notes: the chip data
+(`consortium-data`) and the configuration pipeline that lowers a manifest into generated
+`init()` code, device trees and boot-firmware snippets (`consortium-cfg`). Their work is
+ordered by the Support track, because owning peripherals is its critical path.
 
 Work is ordered in the [Support roadmap](../roadmap/support.md); what finished items
 delivered is in the [Support changelog](../changelog/support.md).

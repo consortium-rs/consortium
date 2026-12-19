@@ -1,7 +1,9 @@
 # Expansion Layer
 
-The expansion layer is what Consortium builds on top of the support and communication
-layers: the TEE shim, the HMI, and later ORT, CMSE secure firmware and boot integration.
+The expansion layer is the services an application uses on top of the platform: the TEE
+shim, the HMI, and later ORT, TF-M-style secure firmware (`EXP-D`, "CMSE secure
+firmware") and boot integration. Like every layer, it depends only on the contract kernel
+and meets the others in composition roots; see [Architecture](../architecture.md).
 Work is ordered in the [Expansion roadmap](../roadmap/expansion.md); finished items are in
 the [Expansion changelog](../changelog/expansion.md).
 

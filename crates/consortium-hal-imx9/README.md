@@ -3,11 +3,31 @@
 Consortium HAL for the NXP i.MX 9 family: peripheral drivers over
 [`consortium-pac-imx9`](../consortium-pac-imx9), with owned peripheral singletons.
 
+## Place in the architecture
+
+**Support.** Every driver for one chip family, over its PAC. It depends on the kernel
+(`consortium-core`, `consortium-hal`) and its own PAC, and implements the kernel's seams
+on its own types so other layers can take its drivers without naming the chip:
+
+| Kernel seam                        | Implemented here by                                 |
+| ---------------------------------- | --------------------------------------------------- |
+| `interrupt::InterruptController`   | `nvic::Nvic`, exposed as `interrupt::Controller`    |
+| `bus::can::{CanTx, CanRx}`         | `can::CanTx<'_, Async>`, `can::CanRx<'_, Async>`    |
+| `embedded-io-async` `Read`/`Write` | `uart::Uart`, `uart::BufferedUart` and their halves |
+
+Its constructors claim their clock gates through the kernel's `claim` seam, whose backend
+(a PMI backend, or this crate's own register path) generated `init()` installs.
+
+No transport, PMI backend or expansion crate depends on it. They meet it only in a
+composition root (generated `init()`, the firmware crate), which passes its drivers in.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## Layering
 
 ```text
-consortium-hal              Peri, PeripheralType, peripherals!, narrow traits
-  └── consortium-hal-imx9      (this crate) drivers + generated singletons
+consortium-core, consortium-hal   kernel: Peri, peripherals!, Line, Irq, seams
+  └── consortium-hal-imx9          (this crate) drivers, nvic, generated singletons
         └── consortium-pac-imx9    register blocks, Interrupt, vector table
 ```
 
@@ -41,8 +61,8 @@ carries the exclusivity obligation the safe path discharges.
 
 ## Drivers
 
-Every driver is always compiled, as in Embassy; only the time driver is behind a
-feature (on by default).
+Every driver is always compiled, as in Embassy, the time driver included: a binary pays
+only for what it constructs, and generated `init()` installs the time driver.
 
 | Module           | Covers                                                          |
 | ---------------- | --------------------------------------------------------------- |
@@ -60,8 +80,10 @@ feature (on by default).
 | `watchdog`       | WDOG1–5                                                         |
 
 `timer_driver` is what `consortium-cfg` brings up in the generated `init()` when the core
-has a supported timer. `uart`'s `BufferedUart` is what
-`consortium-ipc-transport-uart`'s chip features bind to.
+has a supported timer. The wired transports take these drivers through kernel seams,
+with no chip code of their own: `uart`'s `Uart`, `BufferedUart` and their halves implement
+`embedded-io-async` for `consortium-ipc-transport-uart`, and `can`'s async halves
+implement `consortium_hal::bus::can` for `consortium-ipc-transport-fdcan`.
 
 ## Chip selection
 
@@ -90,10 +112,19 @@ consumes the MU7 side-B singleton and returns a core `MuDoorbell<Secondary, 7>`.
 The constructor checks the window and instance against the singleton. On i.MX93
 it also opens the window's LPCG gate before register access.
 
+## Interrupt controller
+
+`nvic` drives the Cortex-M NVIC: free functions (`enable`, `set_priority`, `pend`, …)
+over any `IrqNumber` (the PAC's `Interrupt` enum or the kernel's `Irq`), and `nvic::Nvic`,
+this crate's implementation of the kernel's `InterruptController`. `interrupt::Controller`
+names it for every generated line type, so a binding's `enable()` and `set_priority()`
+reach the NVIC without the kernel naming it. Generated code calls `<hal>::nvic::…`.
+
 ## Interrupts are the application's
 
-The application owns the vector table. CAN, I2C, I3C, SPI and UART use typed bindings,
-which define the vector and let the async constructor enable its line.
+The application owns the vector table. Every driver with an async path (ADC, CAN, DMA,
+GPIO edges, I2C, I3C, LPTMR, SPI and UART) uses typed bindings, which define the vector
+and let the async constructor enable its line.
 
 ```rust,ignore
 consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
@@ -117,7 +148,7 @@ same `consortium-data` chip dumps that feed `gen_interrupts.py`, and mounted by
 `lib.rs` as the private `chip` module.
 
 It declares the singletons (`consortium_hal::peripherals!`) and invokes each driver's
-`impl_<driver>!` macro with that instance's base and NVIC line. **The generated file is
+`impl_<driver>!` macro with that instance's base and interrupt lines. **The generated file is
 data only** — the driver module owns the macro and therefore the logic. Re-run the
 generator after changing a chip dump; do not hand-edit.
 
@@ -129,16 +160,13 @@ channels directly, so its HAL needs no equivalent.)
 
 ```bash
 cargo clippy -p consortium-hal-imx9 --all-targets -- -D warnings
+just test hal host   # every chip feature, with the trybuild suites
 just check-ipc-m8    # thumbv8m.main-none-eabihf, the CM33 target
 ```
 
 Keep this crate firmware-friendly: `no_std`, narrow `unsafe` blocks each explaining the
 hardware or aliasing invariant, and chip-specific detail here rather than pushed up into
 `consortium-hal`'s shared traits.
-
-## License
-
-Apache-2.0. See [LICENSE](../../LICENSE).
 
 ## Watchdog
 
@@ -170,3 +198,7 @@ implementation that masks local interrupts. A watchdog locked by a previous owne
 rejects reconfiguration with `Error::Locked` but can still be fed.
 
 Register sequencing follows [NXP's RTWDOG driver](https://github.com/nxp-mcuxpresso/mcux-sdk/blob/main/drivers/rtwdog/fsl_rtwdog.c).
+
+## License
+
+Apache-2.0. See [LICENSE](../../LICENSE).

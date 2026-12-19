@@ -29,19 +29,25 @@ rejected at the system boundary rather than discovered during board bring-up.
 
 ## Layers
 
-| Layer         | Main crates                                                                          | Responsibility                                                    |
-| ------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| Contracts     | `consortium_core::codec`, `consortium_core::ipc`, `consortium-tee`, `consortium-hmi` | Portable types and traits shared by runtimes                      |
-| Mechanisms    | `consortium-ipc-transport-*`                                                         | Byte movement and framing                                         |
-| Core          | `consortium-core`                                                                    | Shared-memory regions, cache visibility, and doorbell signaling   |
-| Hardware      | `consortium-hal-*`, `consortium-pac-*`                                               | Peripheral ownership and chip-specific register access            |
-| Configuration | `consortium-data`, `consortium-cfg`, `consortium-data`                               | Schema, chip databases, validation, lowering, and code generation |
-| Runtime       | `consortium-runtime-app`, `consortium-runtime-mcu`                                   | Linux and firmware integration around generated code              |
-| Build         | `consortium-builder`, `csti`                                                         | Compile, post-process, stage, and hand off artifacts              |
+Consortium's crates sit in four layers above a shared contract kernel. The layers never
+depend on one another; they meet only in generated code and the runtime crates.
 
-The core IPC and codec crates are `no_std` by default. Linux-only concerns such as UIO,
-remoteproc, and host-side debug decoding stay in `consortium-runtime-app`; firmware
-keeps a small runtime surface suitable for Embassy and bare-metal targets.
+| Part              | Crates                                                                                                             | Responsibility                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract kernel   | `consortium-core`, `consortium-hal`, `consortium-macros`                                                           | Regions, doorbells, transport traits, codecs, logging; peripheral singletons, interrupt bindings, bus and platform-management interfaces |
+| Toolchain         | `consortium-data`, `consortium-cfg`, `consortium-builder`, `csti`                                                  | Schema, chip databases, validation, lowering, code generation, builds                                                                    |
+| Support           | `consortium-pac-*`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse` | Chip-specific registers, drivers, interrupt controllers, platform-management backends                                                    |
+| Communication     | `consortium-ipc-transport-*`, `consortium-dbg`                                                                     | Moving typed messages and debug logs between cores and chips                                                                             |
+| Expansion         | `consortium-tee`, `consortium-hmi`, `consortium-hmi-webkit`, `consortium-hmi-pocket`                               | Application services: trusted execution and user interfaces                                                                              |
+| Composition roots | generated `consortium.gen.rs`, `consortium-runtime-app`, `consortium-runtime-mcu`                                  | Wiring the layers together on Linux and on firmware                                                                                      |
+
+A transport never names a chip: a UART or FDCAN link takes the chip HAL's driver
+directly, because the interfaces it needs (`embedded-io-async`, the kernel's CAN frame
+seam) are implemented by the chip HAL itself. The kernel crates and IPC transports are
+`no_std` by default. Linux-only concerns such as UIO, remoteproc, and host-side debug
+decoding stay in `consortium-runtime-app`; firmware keeps a small runtime surface
+suitable for Embassy and bare-metal targets. The maintainers' description of the rules
+is in the development notes' [Architecture](../../dev/architecture.md).
 
 ## The IPC composition model
 

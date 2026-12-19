@@ -35,12 +35,32 @@
 //! peripheral through `peripherals::<NAME>::steal()`, which carries the
 //! exclusivity obligation the safe path discharges.
 //!
+//! # Place in the architecture
+//!
+//! **Support.** Every driver for one chip family, over its PAC. It depends on the kernel
+//! (`consortium-core`, `consortium-hal`) and its own PAC, and implements the kernel's seams
+//! on its own types so other layers can take its drivers without naming the chip:
+//!
+//! | Kernel seam                               | Implemented here by                                     |
+//! | ----------------------------------------- | ------------------------------------------------------- |
+//! | `interrupt::InterruptController`          | `nvic::Nvic`, exposed as `interrupt::Controller`        |
+//! | `bus::can::{CanTx, CanRx}`                | `can::CanTx<'_, Async>`, `can::CanRx<'_, Async>`        |
+//! | `embedded-io-async` `Read`/`Write`        | `uart::Uart`, `uart::BufferedUart` and their halves     |
+//!
+//! Its constructors claim their clock gates through the kernel's `claim` seam, whose backend
+//! (a PMI backend, or this crate's own register path) generated `init()` installs.
+//!
+//! No transport, PMI backend or expansion crate depends on it. They meet it only in a
+//! composition root (generated `init()`, the firmware crate), which passes its drivers in.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Layering
 //!
 //! ```text
-//! consortium-hal          Peri, PeripheralType, peripherals!, narrow traits
-//!   └── consortium-hal-imx9  (this crate) drivers + generated singletons
-//!         └── consortium-pac-imx9   register blocks, Interrupt, vector table
+//! consortium-core, consortium-hal   kernel: Peri, peripherals!, Line, Irq, seams
+//!   └── consortium-hal-imx9          (this crate) drivers, nvic, generated singletons
+//!         └── consortium-pac-imx9    register blocks, Interrupt, vector table
 //! ```
 //!
 //! Both are re-exported ([`hal`], [`pac`]), so a firmware crate needs one dependency.
@@ -52,8 +72,7 @@
 //! `adc`, `can`, `dma`, `gpio`, `i2c`, `i3c`, `irqsteer`, `lptmr`, `spi`,
 //! `timer`, `uart`, and `watchdog` are always compiled, as in Embassy: a binary
 //! pays only for the drivers it constructs, and which core owns a peripheral is
-//! the manifest's and the singletons' business, not the feature set's. Only
-//! `timer_driver` is behind a feature.
+//! the manifest's and the singletons' business, not the feature set's.
 //!
 //! `irqsteer` exists on i.MX 95/952 only: it routes the CM7's steered sources
 //! (a driver `Instance`'s `Line::Steered` lines) through the IRQSTEER combiner.
@@ -69,7 +88,7 @@
 //!
 //! Default is `mimx95`. **A dependent selecting `mimx93` or `mimx952` must set
 //! `default-features = false`**, or `mimx95` comes along too and the PAC's `Interrupt`
-//! enum becomes ambiguous. The doorbell and UART-transport crates all do this.
+//! enum becomes ambiguous.
 //!
 //! `mimx952` is a separate die, not an i.MX 95 variant: it has its own singleton
 //! map and interrupt table, because its WAKEUP-domain instances sit at other
@@ -84,8 +103,10 @@
 //!
 //! The application owns the vector table. Every driver with an async path (ADC,
 //! CAN, DMA, I2C, I3C, the low-power timer, SPI and UART) uses typed bindings,
-//! which define the vector and let the async constructor enable its line. GPIO
-//! edges are not wired yet.
+//! which define the vector and let the async constructor enable its line, and so
+//! do GPIO edges. The lines reach the NVIC through [`nvic::Nvic`], this crate's
+//! implementation of the kernel's `InterruptController`, which
+//! [`interrupt::Controller`] names for every generated line type.
 //!
 //! ```rust,ignore
 //! consortium_hal_imx9::bind_interrupts!(struct UartIrqs {
@@ -189,6 +210,7 @@ pub use pac::interrupts::Interrupt;
 pub use cortex_m_rt::interrupt;
 
 pub mod interrupt;
+pub mod nvic;
 
 /// Bind interrupt lines to driver handlers and emit their vectors.
 ///

@@ -364,19 +364,18 @@ test-tee-a32:
 # ── M-core (thumbv8 / bare-metal) ───────────────────────────────────────────
 
 # thumbv8m serves two families: the STM32MP2 CM33 and the i.MX 93 CM33. The MU
-# doorbell and the chip-glue transports must name `mimx93` explicitly — their
-# default is `mimx95`, whose CM7 is a thumbv7 part, so a defaulted build here
-# compiles the wrong chip map for this target.
+# doorbell must name `mimx93` explicitly — the i.MX default is `mimx95`, whose
+# CM7 is a thumbv7 part, so a defaulted build here compiles the wrong chip map
+# for this target. The wired transports carry no chip code; the chip HALs'
+# CAN and UART halves that feed them are checked with the HALs.
 check-ipc-m8:
     cargo check -p consortium-core --target {{ m8_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ m8_target }} --no-default-features
     cargo check -p consortium-core --target {{ m8_target }} --features mimx93
     cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features --features stm32mp25x
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features --features mimx93
     cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features --features stm32mp25x
-    cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features --features mimx93
+    cargo check -p consortium-hal-stm32mp2 --target {{ m8_target }} --no-default-features --features stm32mp25x
+    cargo check -p consortium-hal-imx9 --target {{ m8_target }} --no-default-features --features mimx93
     cargo check -p consortium-runtime-mcu --target {{ m8_target }}
     cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-shm,mimx93
     cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-uart
@@ -388,11 +387,9 @@ build-ipc-m8:
     cargo build -p consortium-ipc-transport-memory --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-core --release --target {{ m8_target }} --features mimx93
     cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features --features stm32mp25x
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features --features mimx93
     cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features --features stm32mp25x
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features --features mimx93
+    cargo build -p consortium-hal-stm32mp2 --release --target {{ m8_target }} --no-default-features --features stm32mp25x
+    cargo build -p consortium-hal-imx9 --release --target {{ m8_target }} --no-default-features --features mimx93
     cargo build -p consortium-runtime-mcu --release --target {{ m8_target }}
     cargo build -p consortium-core --release --target {{ m8_target }} --features stm32mp25x
 
@@ -405,35 +402,29 @@ check-ipc-m7:
     cargo check -p consortium-core --target {{ m7_target }}
     cargo check -p consortium-ipc-transport-memory --target {{ m7_target }} --no-default-features
     cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx95
+    cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-runtime-mcu --target {{ m7_target }}
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-uart
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-fdcan
     cargo check -p consortium-core --target {{ m7_target }} --features stm32mp25x
     cargo check -p consortium-core --target {{ m7_target }} --features mimx95
-    # i.MX 952: the MU doorbell and runtime, the chip-glue transports, plus every
-    # HAL driver, since no transport pulls in the ADC/DMA/timer/watchdog modules.
+    # i.MX 952: the MU doorbell and runtime, plus every HAL driver (including the
+    # CAN and UART halves the wired transports take).
     cargo check -p consortium-core --target {{ m7_target }} --features mimx952
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-shm,mimx952
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features --features mimx952
-    cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features --features mimx952
     cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx952,rt
 
 build-ipc-m7:
     cargo build -p consortium-core --release --target {{ m7_target }}
     cargo build -p consortium-ipc-transport-memory --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features --features mimx95
+    cargo build -p consortium-hal-imx9 --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-runtime-mcu --release --target {{ m7_target }}
     cargo build -p consortium-core --release --target {{ m7_target }} --features stm32mp25x
     cargo build -p consortium-core --release --target {{ m7_target }} --features mimx95
     cargo build -p consortium-core --release --target {{ m7_target }} --features mimx952
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features --features mimx952
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features --features mimx952
 
 # Compile M-core IPC crates for thumbv7. Unit tests are not runnable on the host.
 test-ipc-m7: check-ipc-m7

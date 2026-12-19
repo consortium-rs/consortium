@@ -78,6 +78,7 @@ pub enum Error {
     EdgeNotEnabled,
 }
 
+#[cfg(feature = "embedded-hal")]
 impl embedded_hal::digital::Error for Error {
     fn kind(&self) -> embedded_hal::digital::ErrorKind {
         embedded_hal::digital::ErrorKind::Other

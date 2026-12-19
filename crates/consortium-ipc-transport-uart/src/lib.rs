@@ -27,6 +27,16 @@
 //! COBS( chan: u8 | payload[0..=MTU] | crc32: u32 LE )  0x00
 //! ```
 //!
+//! # Place in the architecture
+//!
+//! **Communication.** It depends only on `consortium-core` and names no chip. The seam is
+//! `embedded-io-async` (or Tokio IO under `std`), which both chip HALs implement on their
+//! `uart` drivers, so the composition root (the firmware, or generated `init()` once
+//! `COM-B3` lands) passes a chip HAL's halves straight in. The chip HALs appear only as
+//! dev-dependencies, in `tests/loopback_embedded.rs`, which checks that their halves fit.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Why the framing looks like this
 //!
 //! A UART hands over bytes, not messages, and it will happily hand over the wrong
@@ -95,11 +105,11 @@
 //! the seam, as the FDCAN transport does with `CanTx`/`CanRx`, keeps one transport
 //! impl for both; only the two small adapters in [`io`] differ.
 //!
-//! Optional modules supply the concrete IO: `unix` (`unix` feature) opens
-//! `/dev/tty*` devices for the Tokio family, and `imx9` / `stm32mp2` (chip
-//! features) re-export a chip HAL's interrupt-buffered driver for the
-//! `embedded-io-async` family. With no chip feature, any driver implementing the
-//! `embedded-io-async` traits works directly.
+//! The `unix` module (`unix` feature) opens `/dev/tty*` devices for the Tokio
+//! family. On firmware, any driver implementing the `embedded-io-async` traits
+//! works directly, including both chip HALs' `uart` drivers: this crate has no
+//! chip code and no chip features, so the application (or generated `init()`)
+//! names the chip HAL itself.
 //!
 //! # Firmware: interrupt-buffered receive
 //!
@@ -109,12 +119,12 @@
 //! the PAC vector table.
 //!
 //! ```ignore
-//! // `stm32mp25x` feature, plus `consortium-hal-stm32mp2/rt`.
+//! // `consortium-hal-stm32mp2` with `stm32mp25x` and `rt`.
+//! use consortium_hal_stm32mp2::uart::{BufferedInterruptHandler, BufferedUart, Config, HwConfig};
 //! use consortium_hal_stm32mp2::{bind_interrupts, peripherals::USART2};
 //! use consortium_core::ipc::Chan;
 //! use consortium_ipc_transport_uart::{
 //!     UartTransport, rx_buf_len, tx_buf_len,
-//!     stm32mp2::{BufferedInterruptHandler, BufferedUart, Config, HwConfig},
 //! };
 //! use consortium_runtime_mcu::static_buf;
 //!
@@ -147,7 +157,7 @@
 //! let (tx, rx) = transport.split();
 //! ```
 //!
-//! On i.MX9, use `imx9::BufferedUart` and bind the selected `LPUARTn` vector.
+//! On i.MX9, use `consortium_hal_imx9::uart::BufferedUart` and bind the selected `LPUARTn` vector.
 //! For a borrowed receive ring, use `BufferedUart::with_buffer` and construct
 //! and use the transport inside its callback.
 //!
@@ -171,13 +181,9 @@
 //!
 //! - `std` — `alloc`, Tokio IO bounds, `Send` futures, `tracing` diagnostics.
 //! - `alloc` — capability marker for allocating callers.
-//! - `defmt` — route diagnostics to `defmt` and derive `defmt::Format` on [`Error`]
-//!   (and forward `defmt` to a selected chip HAL).
+//! - `defmt` — route diagnostics to `defmt` and derive `defmt::Format` on [`Error`].
 //! - `unix` — implies `std`; adds the `unix` module (`open`, `pty_pair`) over
 //!   `tokio-serial`.
-//! - `mimx93` / `mimx95` / `mimx952` — re-export `consortium_hal_imx9::uart` as `imx9`.
-//! - `stm32mp21x` / `stm32mp23x` / `stm32mp25x` — re-export
-//!   `consortium_hal_stm32mp2::uart` as `stm32mp2`.
 //!
 //! # Testing
 //!
@@ -209,15 +215,3 @@ pub use {
     io::{UartRead, UartWrite},
     transport::{UartTransport, UartTransportRx, UartTransportTx},
 };
-
-/// i.MX9 LPUART driver, including the interrupt-buffered `BufferedUart`.
-#[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
-pub mod imx9 {
-    pub use consortium_hal_imx9::uart::*;
-}
-
-/// STM32MP2 USART driver, including the interrupt-buffered `BufferedUart`.
-#[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
-pub mod stm32mp2 {
-    pub use consortium_hal_stm32mp2::uart::*;
-}

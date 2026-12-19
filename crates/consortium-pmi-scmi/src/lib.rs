@@ -25,6 +25,17 @@
 //! `consortium_hal::pmi`'s [`ClockProvider`], [`PinctrlProvider`], [`PowerProvider`]
 //! and [`ResetProvider`] on top of it.
 //!
+//! # Place in the architecture
+//!
+//! **Support**: a platform-management backend selected by mechanism, not by chip. It
+//! implements the kernel's `claim::ClaimBackend` and `pmi` provider traits over the kernel's
+//! `Region` and `Doorbell`, and depends on nothing else in the workspace. SCMI and CIPC are
+//! two protocols on the same mailbox mechanism and do not depend on each other. It speaks
+//! the SCMI specification, not "the System Manager": chip data reaches it as clock ids and
+//! pad layouts from the chip HAL and tables from `consortium-cfg`.
+//!
+//! The development notes' Architecture page describes the layers and their rules.
+//!
 //! # Transport
 //!
 //! The transport is the Shared Memory Transport ([`smt`]): a mailbox window the

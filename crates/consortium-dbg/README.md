@@ -3,6 +3,14 @@
 `defmt` logging over shared memory: the `CDBG` ring, its firmware-side
 `global_logger`, its host-side reader and decoder, and an optional panic handler.
 
+## Place in the architecture
+
+**Communication.** The CDBG protocol on the kernel's region mechanism, through the
+non-waiting transport pair. It depends only on `consortium-core` and names no chip;
+generated `init()` hands it the ring's base and length.
+
+See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+
 ## The problem
 
 A coprocessor on a Consortium SoC usually has no UART of its own to log through,
