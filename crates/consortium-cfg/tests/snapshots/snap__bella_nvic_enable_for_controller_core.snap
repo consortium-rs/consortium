@@ -3,18 +3,18 @@ source: crates/consortium-cfg/tests/snap.rs
 expression: stmts(tokens)
 ---
 fn _generated() {
-    ::consortium_hal_stm32mp2::hal::nvic::unpend(
+    ::consortium_hal_stm32mp2::nvic::unpend(
         ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
     );
     // SAFETY: the interrupt comes from the validated Consortium
     // hardware database for this visible core, and the application
     // owns the matching vector.
     unsafe {
-        ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+        ::consortium_hal_stm32mp2::nvic::set_priority(
             ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
             0x80u8,
         );
-        ::consortium_hal_stm32mp2::hal::nvic::enable(
+        ::consortium_hal_stm32mp2::nvic::enable(
             ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
         );
     }
@@ -22,18 +22,18 @@ fn _generated() {
         "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
         "IPCC1_RX", 171u32
     );
-    ::consortium_hal_stm32mp2::hal::nvic::unpend(
+    ::consortium_hal_stm32mp2::nvic::unpend(
         ::consortium_hal_stm32mp2::Interrupt::IPCC2_RX,
     );
     // SAFETY: the interrupt comes from the validated Consortium
     // hardware database for this visible core, and the application
     // owns the matching vector.
     unsafe {
-        ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+        ::consortium_hal_stm32mp2::nvic::set_priority(
             ::consortium_hal_stm32mp2::Interrupt::IPCC2_RX,
             0x80u8,
         );
-        ::consortium_hal_stm32mp2::hal::nvic::enable(
+        ::consortium_hal_stm32mp2::nvic::enable(
             ::consortium_hal_stm32mp2::Interrupt::IPCC2_RX,
         );
     }
