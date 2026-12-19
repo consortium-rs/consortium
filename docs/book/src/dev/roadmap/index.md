@@ -101,6 +101,21 @@ None open. New questions go here until they are decided.
 
 ## Decisions
 
+- **GPIO edges follow the manifest, and i.MX routes and locks them** (2026-12-19, `SUP-D1`;
+  to revisit after the first implementation). Checked against `linux-imx` `lf-6.18.y`, the
+  supported kernel, RM0457 and STM32CubeMP2; the evidence is in the
+  [plan](../support/hal/sup-d1-gpio-edges.md#checked-facts).
+  - The manifest's `interrupt` edge is the hardware edge on both families, programmed once
+    by `Input::new`. `"both"` serves every `Wait` method; a single edge serves its own edge
+    and the matching level wait, and the others return `gpio::Error::EdgeNotEnabled`.
+  - A wait completes on an edge its handler recorded, never on a mask bit going clear.
+  - i.MX: controller pins select the port's second interrupt output (`ICR.IRQS = 1`),
+    since `gpio-vf610` uses only the first, and set `ICR.LK` so the driver's probe, which
+    zeroes every `ICR` on the port, cannot disarm them. If the board shows `LK` does not
+    freeze `IRQC`, ports with controller interrupt pins are kept from Linux instead.
+  - STM32MP2: the CM33 takes every port's edges through EXTI1, as Linux does, and the
+    CM0+ through EXTI2. Read-modify-writes of the shared EXTI registers rely on the
+    line's RIF CID filtering (RM0457 §34.6.3), so its RIF entry must be applied.
 - **Boot-firmware inputs are staged, not built** (2026-12-11). Generated configuration for
   other projects (OP-TEE's RIF trees, the System Manager configuration) goes into `dist/`;
   rebuilding the boot firmware stays with the BSP until `EXP-E`.

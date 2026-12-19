@@ -770,7 +770,8 @@ argument, not a `Config` field) and CAN (`Can<'d, M>`) follow the same shape in 
 HALs, all erased; STM32MP2 CAN's constructors stay `unsafe` for the message-RAM window.
 UART and CAN keep their line and half count in `State` because their halves split, and
 their handlers do nothing unless an async driver is live. DMA, ADC, LPTMR/LPTIM and the
-timer DMA paths are migrated too; only GPIO keeps a public `on_interrupt` (until SUP-D1).
+timer DMA paths are migrated too, and GPIO edges (SUP-D1, below); no driver keeps a
+public `on_interrupt`.
 The mode parameter has no default on any driver: `new` is defined only on the `Async`
 type and `new_blocking` only on the `Blocking` one, so either infers its mode with no
 annotation, while a signature naming the type spells it (`DmaChannel<'_, D, Async>`).
@@ -785,6 +786,22 @@ compile time against the `Line`. `lines!` emits those `signal` markers. Each HAL
 and accepts several handlers per line. `<hal>::interrupt::{enable_line, disable_line}`
 act on a `Line`. Under `rt` the HAL root re-exports `cortex_m_rt::interrupt` (the
 attribute only), since the `interrupt` name in the type namespace is now that module.
+
+**GPIO edges (SUP-D1).** A `[gpio]` pin with `interrupt` on a controller core is assigned
+with `gpio::assign_interrupt` as `Assigned<'static, gpio::InterruptMode<peripherals::PAD>>`,
+and `Input::new(pin, Irqs)` builds `Input<'_, Async>` (`Wait`, plus `wait()` for the
+manifest edge and polarity-aware `wait_for_active`/`_inactive`). The manifest edge is the
+hardware edge, programmed once; a wait for an edge it does not cover is
+`gpio::Error::EdgeNotEnabled`. Handlers clear flags and `EdgeSlot::record()`; a wait
+completes only on a recorded edge after it armed, never on a mask bit, because Linux can
+change those. STM32MP2 takes each pad on its `EXTI1_n` line (`InterruptHandler<PAD>`,
+the CM33's `C2IMR1`; shared-register read-modify-writes rely on the line's RIF entry).
+i.MX pins select the port's interrupt 1 (`ICR.IRQS`, bound as `GPIOn_1 =>
+InterruptHandler<GPIOn>`), leaving interrupt 0 and `ISFR[0]` to `gpio-vf610`, and set
+`ICR.LK` so Linux's probe cannot zero them; a locked pin's edge stays armed until reset.
+On i.MX 93 the secure stage's pad claim also sets `ICNS.NSE1` (stage ABI 2). The CM0+
+has no typed binding, so `interrupt` on its pins is `CFG0108`. Plan:
+`docs/book/src/dev/support/hal/sup-d1-gpio-edges.md`.
 
 GPIO, watchdogs, and the general-purpose timers take `Peri<'d, T>` through
 their existing `new` constructors. GPIO pins keep the port singleton's lifetime

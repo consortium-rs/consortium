@@ -95,7 +95,7 @@ CM33.
 
 | Stage | Passes when                                                                                                                                                                                            |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P1    | `CPUID` reads non-zero and its `SCB_NS` alias zero (the core is non-secure), and `__pmi_cmse_version()` answers ABI 1; the table hash is logged                                                        |
+| P1    | `CPUID` reads non-zero and its `SCB_NS` alias zero (the core is non-secure), and `__pmi_cmse_version()` answers ABI 2 (1 before SUP-D1.6); the table hash is logged                                    |
 | P2    | LPUART2 and LPI2C2 read back `VERID` under a claim; LPI2C1 bus-faults; `I2c::new_blocking_raw` on LPI2C1 is `NotGranted`; a change to LPUART2's CCM root divider does not take; an IOMUXC write faults |
 | P3    | `r1`–`r3` and `r12` are zero after a CMSE entry returns; with no claim held LPUART2's `VERID` bus-faults, and reads again under a new claim; `set_rate` is `Unsupported`                               |
 | P4    | LPIT1 reads 400/3 MHz, and LPUART2's snapshot rate equals what the CMSE provider reads live                                                                                                            |

@@ -968,3 +968,26 @@ changed. The work landed in data, platform plumbing and new chips:
   mode offers `start_and_read` to wait for a new epoch when starting remoteproc.
   Host tests cover wraparound and recovery with unread data. The SUP-R0 survival
   measurements and SUP-R5 board evidence remain outstanding.
+
+### Dec 19, 2026
+
+- **SUP-D1.1–D1.7.** _Progress._ Async GPIO edges in both chip HALs and the generated
+  code; the board runs (`SUP-D1.8`) are open, so `SUP-D1` is not done.
+  - `consortium-hal::gpio`: `InterruptMode<P>`, `Edge`, `EdgeSlot`, and
+    `Input<'d, Async>` with `embedded_hal_async::digital::Wait`. The manifest edge is
+    programmed once; a wait completes on an edge its handler recorded after it armed.
+  - STM32MP2: generated `exti`/`exti_core` PAC blocks; each pad's `EXTI1_n` line and
+    `EXTICR` value from `gen_peripherals.py`; a private EXTI driver on the CM33's
+    `C2IMR1`. i.MX: pins select `ICR.IRQS` (interrupt 1) and set `ICR.LK`; the
+    `GPIOn_1` handler reads and clears `ISFR[1]` only. The RGPIO `ICR` accessor was
+    missing from the PAC because `parse_nxp.py` sized the byte-stride `PDR` array as
+    four bytes per element; fixed, and `just pac-regen` reproduces the outputs.
+  - Both public GPIO `on_interrupt` functions are gone.
+  - `consortium-cfg`: `ExtiLine { controller, line }`, so CM0+ (EXTI2) and CM33/AP
+    (EXTI1) lines no longer collide; `CFG0108` for `interrupt` on a CM0+ or flex
+    controller pin; generated `assign_interrupt` and `Irqs` entries.
+  - i.MX 93 secure stage: the pad record gains `icns` (48 bytes, stage ABI 2), and the
+    pad claim sets `ICNS.NSE1` with `PCNS`. Not run on hardware.
+  - Evidence: `EdgeSlot`, EXTI and RGPIO fake-register tests; trybuild in both HALs
+    (wrong line, Linux's `GPIOn_0`, wait on a blocking input); the stage's host model
+    and ELF tests; cfg snapshots, generated-code trybuild and diag cases.

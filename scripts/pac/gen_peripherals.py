@@ -889,7 +889,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
 
     if family.startswith("stm32"):
         exti = EXTI_CONTROLLER[core.lower()]
-        (base,) = (hex_literal(p["base_address"]) for p in peripherals if p["name"] == exti)
+        (base,) = (
+            hex_literal(p["base_address"]) for p in peripherals if p["name"] == exti
+        )
         out.append(f"/// {exti}, through which this core takes GPIO edges (SUP-D1).")
         out.append(f"pub(crate) const EXTI: usize = {base};")
         out.append("")

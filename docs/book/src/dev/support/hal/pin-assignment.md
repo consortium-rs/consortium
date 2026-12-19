@@ -365,14 +365,18 @@ PG4 = { owner = "ap", name = "modem_reset" }
 - **`mode`** is `"input"`, `"output"`, `"flex"` or `"analog"`. **`active`** (`"high"`,
   the default, or `"low"`) sets polarity, and **`initial`** (`"active"`/`"inactive"`)
   sets an output's level, in active terms, before the pin is handed out. A
-  controller GPIO with no mode is a flex pin that starts as an input.
+  controller GPIO with no mode is a flex pin that starts as an input, or an input if
+  it sets `interrupt`.
 - **Pad config** uses the [fields above](#pad-config).
 - **`interrupt`** is `"rising"`, `"falling"` or `"both"`; absent means none. The HAL picks
   the mechanism (STM32MP2 EXTI, i.MX RGPIO's own interrupt logic), so neither the
   manifest nor generated code names EXTI. A pin with no `interrupt` claims no EXTI
   line. On STM32MP2, EXTI line _n_ serves one port's pin _n_ at a time, so two pins
   with the same number (PA1 and PC1) cannot both set `interrupt`; the resolver rejects it,
-  and the line's owner joins the [access-control IR](#access-control-ir).
+  and the line's owner joins the [access-control IR](#access-control-ir). The CM0+ uses
+  EXTI2 and every other core EXTI1, so their lines do not collide. The edge is the
+  hardware edge (SUP-D1): a controller pin waits only for edges it covers. `interrupt`
+  is refused on a controller `"flex"` pin and on the CM0+, which has no typed binding.
 - **`use`** names the pin's Linux consumer, as a table with exactly one key: the
   consumer kind, whose value holds that kind's settings. `use.key = { code, debounce }`
   (a Linux input event code, and ms) lowers an `ap` pin to a `gpio-keys` node; a later
@@ -705,8 +709,9 @@ SUP-B2 (the i.MX 95 binding) is the i.MX 95 applier's prerequisite.
 ### SUP-D1: edges
 
 12. **`Input<'d, Async>` with SUP-D1:** the STM32MP2 EXTI PAC block, RGPIO edges on i.MX,
-    and generated `Irqs` entries for pins with `interrupt`. **Board run** on each family:
-    one edge per press, no re-entry.
+    and generated `Irqs` entries for pins with `interrupt`; landed 2026-12-19 (see the
+    [plan](sup-d1-gpio-edges.md)). **Board run** on each family: one edge per press, no
+    re-entry.
 
 The timer split by function lands with SUP-E1.6 timer parity; item 5 already accepts and
 validates `function`.
