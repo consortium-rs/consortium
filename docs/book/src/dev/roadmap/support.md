@@ -162,7 +162,7 @@ About 4–5 weeks.
 
 | ID       | Item                                                                                                       | Estimate  | Plan                                                                           |
 | -------- | ---------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
-| `SUP-D1` | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | 4–6 days  |                                                                                |
+| `SUP-D1` | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | 5–7 days  | [GPIO Edges](../support/hal/sup-d1-gpio-edges.md)                              |
 | `SUP-D2` | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | 2–3 days  |                                                                                |
 | `SUP-D3` | Low power, once there is a suspend story                                                                   | By demand |                                                                                |
 | `SUP-D4` | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks | [Pipeline, SUP-D4](../support/cfg/pipeline.md#sup-d4-complete-generated-trees) |
