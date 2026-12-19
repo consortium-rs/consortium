@@ -253,6 +253,7 @@ pub use pac::interrupts::Interrupt;
 pub use cortex_m_rt::interrupt;
 
 pub mod interrupt;
+pub mod nvic;
 
 /// Bind interrupt lines to driver handlers and emit their vectors.
 ///

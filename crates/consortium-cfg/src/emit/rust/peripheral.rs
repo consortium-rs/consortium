@@ -216,15 +216,15 @@ impl Peripherals {
                     quote! {
                         /// SAFETY: no driver has enabled the line yet, so no
                         /// priority-based critical section depends on it.
-                        unsafe { #hal::hal::nvic::set_priority(#line, 0x80u8) };
+                        unsafe { #hal::nvic::set_priority(#line, 0x80u8) };
                     }
                 } else {
                     quote! {
                         /// SAFETY: the interrupt comes from the validated chip map,
                         /// and the firmware installs its vector by hand.
                         unsafe {
-                            #hal::hal::nvic::set_priority(#line, 0x80u8);
-                            #hal::hal::nvic::enable(#line);
+                            #hal::nvic::set_priority(#line, 0x80u8);
+                            #hal::nvic::enable(#line);
                         }
                     }
                 })
@@ -373,7 +373,7 @@ mod tests {
         assert!(ir.bindings(cm0p()).is_empty());
         // The NVIC enable still happens, through the raw-number carrier.
         let nvic = ir.nvic(cm0p()).to_string();
-        assert!(nvic.contains("hal :: nvic :: enable"), "{nvic}");
+        assert!(nvic.contains(":: nvic :: enable"), "{nvic}");
         assert!(nvic.contains("Irq (15u16)"), "{nvic}");
         assert!(!nvic.contains("Interrupt ::"), "{nvic}");
     }

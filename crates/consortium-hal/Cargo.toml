@@ -21,13 +21,14 @@ std = ["consortium-core/std"]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
 consortium-core      = { default-features = false, path = "../consortium-core", version = "0.7.0" }
-cortex-m             = { version = "0.7" }
 defmt                = { optional = true, version = "1" }
 critical-section     = { version = "1.2.0" }
 embassy-hal-internal = { version = "0.5.0" }
 embassy-sync         = { version = "0.9.0" }
-embedded-hal         = { workspace = true }
-embedded-hal-async   = { version = "1.0" }
+# `bus::can` keys its frame seam on `embedded_can::{Frame, Id}`.
+embedded-can       = { version = "0.4.1" }
+embedded-hal       = { workspace = true }
+embedded-hal-async = { version = "1.0" }
 
 [dev-dependencies]
 # A host `critical_section` for the stand-in HAL's `Peripherals::take`.

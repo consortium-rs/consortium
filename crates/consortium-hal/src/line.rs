@@ -29,7 +29,17 @@
 //! IRQSTEER registers live in `consortium-hal-imx9`'s `irqsteer` module, since
 //! their layout differs between dies.
 
-use crate::nvic::Irq;
+/// A CPU interrupt line, by its external interrupt number: on Cortex-M, the
+/// NVIC exception number minus 16.
+///
+/// This is data only. Masking, pending and priority belong to the chip HAL's
+/// interrupt controller (its `nvic` module on Cortex-M), reached through
+/// [`InterruptController`](crate::interrupt::InterruptController). Prefer the
+/// chip PAC's `Interrupt` enum where a line is known statically; this is the
+/// form for numbers carried as data, such as a driver's [`Line`] constants.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Irq(pub u16);
 
 /// One interrupt source, as the running core receives it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -190,8 +200,7 @@ macro_rules! lines_value {
 
 #[cfg(test)]
 mod tests {
-    use super::{Line, Steered};
-    use crate::nvic::Irq;
+    use super::{Irq, Line, Steered};
 
     #[test]
     fn direct_line_is_its_own_cpu_line() {

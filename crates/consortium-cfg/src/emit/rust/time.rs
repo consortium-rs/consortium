@@ -80,8 +80,8 @@ pub fn time_driver_codegen(
             },
             quote! {
                 let __timer_irq = #hal::Interrupt::#timer;
-                #hal::hal::nvic::disable(__timer_irq);
-                #hal::hal::nvic::unpend(__timer_irq);
+                #hal::nvic::disable(__timer_irq);
+                #hal::nvic::unpend(__timer_irq);
                 #hal::claim::check::<#hal::peripherals::#timer>()
                     .expect("time driver timer is not owned by this core");
                 let __timer_claim = #hal::claim::enable::<#hal::peripherals::#timer>()
@@ -97,9 +97,9 @@ pub fn time_driver_codegen(
                 }
                 /// SAFETY: the reserved vector is masked during startup, before
                 /// any priority-based critical section depends on this line.
-                unsafe { #hal::hal::nvic::set_priority(__timer_irq, 0x80) };
+                unsafe { #hal::nvic::set_priority(__timer_irq, 0x80) };
                 /// SAFETY: the generated vector forwards to the installed timer driver.
-                unsafe { #hal::hal::nvic::enable(__timer_irq) };
+                unsafe { #hal::nvic::enable(__timer_irq) };
             },
             quote! { super::__CONSORTIUM_TIME_DRIVER.on_interrupt(); },
         )

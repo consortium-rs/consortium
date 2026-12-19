@@ -120,13 +120,13 @@ impl BellA {
             // The PAC's `Interrupt` is a fieldless enum and `nvic::Irq` is
             // `Copy`, so the same expression can be spelled once per call.
             quote! {
-                #hal::hal::nvic::unpend(#line);
+                #hal::nvic::unpend(#line);
                 /// SAFETY: the interrupt comes from the validated Consortium
                 /// hardware database for this visible core, and the application
                 /// owns the matching vector.
                 unsafe {
-                    #hal::hal::nvic::set_priority(#line, 0x80u8);
-                    #hal::hal::nvic::enable(#line);
+                    #hal::nvic::set_priority(#line, 0x80u8);
+                    #hal::nvic::enable(#line);
                 }
                 ::consortium_runtime_mcu::log::trace!(
                     "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
@@ -208,7 +208,7 @@ mod tests {
         assert!(tokens.contains(":: consortium_hal_stm32mp2 :: Interrupt :: IPCC1_RX"));
         assert!(tokens.contains(":: consortium_hal_stm32mp2 :: Interrupt :: IPCC2_RX"));
         assert!(tokens.contains(
-            ":: hal :: nvic :: set_priority (:: consortium_hal_stm32mp2 :: Interrupt :: IPCC1_RX , \
+            ":: consortium_hal_stm32mp2 :: nvic :: set_priority (:: consortium_hal_stm32mp2 :: Interrupt :: IPCC1_RX , \
              0x80u8)"
         ));
     }
@@ -354,7 +354,7 @@ mod tests {
 
         assert!(!tokens.contains("Interrupt ::"));
         assert!(tokens.contains(
-            ":: hal :: nvic :: enable (:: consortium_hal_stm32mp2 :: hal :: nvic :: Irq (13u16))"
+            ":: consortium_hal_stm32mp2 :: nvic :: enable (:: consortium_hal_stm32mp2 :: nvic :: Irq (13u16))"
         ));
     }
 

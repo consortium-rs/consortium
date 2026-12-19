@@ -71,7 +71,7 @@
 //! (`IRQSTEER_M7 OWNER`).
 
 use crate::hal::line::Steered;
-use crate::hal::nvic::{self, Irq};
+use crate::nvic::{self, Irq};
 use crate::pac::peripherals::irqsteer::IRQSTEER;
 
 /// Mask, force and status words, one bit per input.

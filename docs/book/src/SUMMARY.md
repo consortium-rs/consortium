@@ -19,6 +19,7 @@
   - [Build and Deployment](content/glossary/build-and-deployment.md)
   - [Services and Debugging](content/glossary/services-and-debugging.md)
 - [Development Notes](dev/index.md)
+  - [Architecture](dev/architecture.md)
   - [Roadmap](dev/roadmap/index.md)
     - [Support](dev/roadmap/support.md)
     - [Communication](dev/roadmap/communication.md)

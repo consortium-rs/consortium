@@ -11,7 +11,10 @@
 //!
 //! # The pieces
 //!
-//! - [`typelevel::Interrupt`]: one type per NVIC line, carrying its number.
+//! - [`InterruptController`]: masking, pending and priority, implemented by
+//!   each chip HAL for its CPU's controller (the NVIC on Cortex-M).
+//! - [`typelevel::Interrupt`]: one type per CPU line, carrying its number and
+//!   its controller.
 //! - [`typelevel::Handler<I>`]: a driver's interrupt entry for line `I`.
 //! - [`typelevel::Binding<I, H>`]: proof that line `I`'s vector calls `H`. Only
 //!   [`bind_interrupts!`](crate::bind_interrupts) implements it, alongside the
@@ -32,9 +35,58 @@
 //! `bind_interrupts!` accepts a list of handlers per line and calls each in
 //! order, so every handler must ignore the flags it did not enable.
 
-use cortex_m::interrupt::InterruptNumber;
+use crate::line::Irq;
 
-use crate::nvic;
+/// The CPU's interrupt controller, as each chip HAL drives it.
+///
+/// The kernel names lines ([`Irq`]) and binds them to handlers, but it never
+/// touches a controller: masking, pending and priority are architecture
+/// registers, so they live in the chip HAL (its `nvic` module on Cortex-M, a
+/// PLIC or CLIC on a future RISC-V HAL). Each chip HAL exposes its
+/// implementation as `interrupt::Controller`, which
+/// [`typelevel_interrupts!`](crate::typelevel_interrupts) names for every line
+/// type, so [`typelevel::Interrupt`]'s methods reach it without this crate
+/// depending on any architecture.
+///
+/// # Safety
+///
+/// Each method must act on exactly the line it is given, and only on the
+/// running core's controller.
+pub unsafe trait InterruptController {
+    /// Enable (unmask) a line.
+    ///
+    /// # Safety
+    ///
+    /// The line's handler must be installed in the active vector table, and
+    /// enabling it may break mask-based critical sections.
+    unsafe fn enable(irq: Irq);
+
+    /// Disable (mask) a line.
+    fn disable(irq: Irq);
+
+    /// Whether a line is enabled.
+    fn is_enabled(irq: Irq) -> bool;
+
+    /// Set a line pending in software.
+    fn pend(irq: Irq);
+
+    /// Clear a line's pending state.
+    fn unpend(irq: Irq);
+
+    /// Whether a line is pending.
+    fn is_pending(irq: Irq) -> bool;
+
+    /// Set a line's raw priority: lower is more urgent, and only the bits the
+    /// controller implements are kept.
+    ///
+    /// # Safety
+    ///
+    /// Changing priorities may break priority-based critical sections.
+    unsafe fn set_priority(irq: Irq, priority: u8);
+
+    /// A line's raw priority.
+    fn priority(irq: Irq) -> u8;
+}
 
 /// Type-level interrupt infrastructure.
 ///
@@ -42,11 +94,11 @@ use crate::nvic;
 /// does. Each chip HAL's `interrupt::typelevel` module re-exports it beside the
 /// chip's own line types.
 pub mod typelevel {
+    use super::InterruptController;
     use crate::PeripheralType;
-    use crate::line::Line;
-    use crate::nvic::{self, Irq};
+    use crate::line::{Irq, Line};
 
-    /// A type-level NVIC line.
+    /// A type-level CPU interrupt line.
     ///
     /// Implemented by the zero-sized types [`typelevel_interrupts!`](crate::typelevel_interrupts)
     /// declares, one per line in the chip PAC's interrupt table.
@@ -55,54 +107,58 @@ pub mod typelevel {
     ///
     /// [`IRQ`](Self::IRQ) must be the external interrupt number of the vector
     /// whose symbol is the implementing type's name, since
-    /// [`bind_interrupts!`](crate::bind_interrupts) defines that symbol.
+    /// [`bind_interrupts!`](crate::bind_interrupts) defines that symbol, and
+    /// [`Controller`](Self::Controller) must be the running core's controller.
     pub unsafe trait Interrupt: 'static {
         /// The line's external interrupt number.
         const IRQ: Irq;
+
+        /// The interrupt controller that owns the line.
+        type Controller: InterruptController;
 
         /// Enable (unmask) the line.
         ///
         /// # Safety
         ///
-        /// As for [`nvic::enable`]: the line's handler must be installed, and
-        /// enabling it may break mask-based critical sections.
+        /// As for [`InterruptController::enable`]: the line's handler must be
+        /// installed, and enabling it may break mask-based critical sections.
         #[inline]
         unsafe fn enable() {
             // SAFETY: forwarded to the caller.
-            unsafe { nvic::enable(Self::IRQ) }
+            unsafe { Self::Controller::enable(Self::IRQ) }
         }
 
         /// Disable (mask) the line.
         #[inline]
         fn disable() {
-            nvic::disable(Self::IRQ);
+            Self::Controller::disable(Self::IRQ);
         }
 
         /// Whether the line is enabled.
         #[inline]
         fn is_enabled() -> bool {
-            nvic::is_enabled(Self::IRQ)
+            Self::Controller::is_enabled(Self::IRQ)
         }
 
         /// Set the line pending in software.
         #[inline]
         fn pend() {
-            nvic::pend(Self::IRQ);
+            Self::Controller::pend(Self::IRQ);
         }
 
         /// Clear the line's pending state.
         #[inline]
         fn unpend() {
-            nvic::unpend(Self::IRQ);
+            Self::Controller::unpend(Self::IRQ);
         }
 
         /// Whether the line is pending.
         #[inline]
         fn is_pending() -> bool {
-            nvic::is_pending(Self::IRQ)
+            Self::Controller::is_pending(Self::IRQ)
         }
 
-        /// Set the line's raw 8-bit priority (see [`nvic::set_priority`]).
+        /// Set the line's raw priority (see [`InterruptController::set_priority`]).
         ///
         /// # Safety
         ///
@@ -110,13 +166,13 @@ pub mod typelevel {
         #[inline]
         unsafe fn set_priority(priority: u8) {
             // SAFETY: forwarded to the caller.
-            unsafe { nvic::set_priority(Self::IRQ, priority) }
+            unsafe { Self::Controller::set_priority(Self::IRQ, priority) }
         }
 
-        /// The line's raw 8-bit priority.
+        /// The line's raw priority.
         #[inline]
         fn priority() -> u8 {
-            nvic::priority(Self::IRQ)
+            Self::Controller::priority(Self::IRQ)
         }
     }
 
@@ -167,80 +223,13 @@ pub mod typelevel {
     /// `Self::Interrupt::IRQ` must be `LINE.cpu_line()`. `impl_signals!`
     /// checks the second at compile time.
     pub unsafe trait InterruptSignal<S>: PeripheralType {
-        /// The NVIC line that delivers the signal: the source's own, or for a
+        /// The CPU line that delivers the signal: the source's own, or for a
         /// steered source the IRQSTEER output's.
         type Interrupt: Interrupt;
         /// How the signal reaches the core, as [`Line`] data.
         const LINE: Line;
     }
 }
-
-/// NVIC operations on a value-level interrupt, such as a variant of the chip
-/// PAC's `Interrupt` enum: `interrupt::LPI2C1.set_priority(0x80)`.
-///
-/// Implemented for every [`InterruptNumber`]. These are the [`nvic`] helpers as
-/// methods.
-pub trait InterruptExt: InterruptNumber + Copy {
-    /// Enable (unmask) the interrupt.
-    ///
-    /// # Safety
-    ///
-    /// As for [`nvic::enable`].
-    #[inline]
-    unsafe fn enable(self) {
-        // SAFETY: forwarded to the caller.
-        unsafe { nvic::enable(self) }
-    }
-
-    /// Disable (mask) the interrupt.
-    #[inline]
-    fn disable(self) {
-        nvic::disable(self);
-    }
-
-    /// Whether the interrupt is enabled.
-    #[inline]
-    fn is_enabled(self) -> bool {
-        nvic::is_enabled(self)
-    }
-
-    /// Set the interrupt pending in software.
-    #[inline]
-    fn pend(self) {
-        nvic::pend(self);
-    }
-
-    /// Clear the interrupt's pending state.
-    #[inline]
-    fn unpend(self) {
-        nvic::unpend(self);
-    }
-
-    /// Whether the interrupt is pending.
-    #[inline]
-    fn is_pending(self) -> bool {
-        nvic::is_pending(self)
-    }
-
-    /// Set the raw 8-bit priority (see [`nvic::set_priority`]).
-    ///
-    /// # Safety
-    ///
-    /// Changing priorities may break priority-based critical sections.
-    #[inline]
-    unsafe fn set_priority(self, priority: u8) {
-        // SAFETY: forwarded to the caller.
-        unsafe { nvic::set_priority(self, priority) }
-    }
-
-    /// The raw 8-bit priority.
-    #[inline]
-    fn priority(self) -> u8 {
-        nvic::priority(self)
-    }
-}
-
-impl<T: InterruptNumber + Copy> InterruptExt for T {}
 
 /// Declare a chip's type-level interrupts: one uninhabited type per line,
 /// implementing [`typelevel::Interrupt`].
@@ -249,7 +238,8 @@ impl<T: InterruptNumber + Copy> InterruptExt for T {}
 /// `peripherals/<chip>.rs`, listing every line of the chip PAC's `Interrupt`
 /// enum. The first argument is the HAL's `crate` token, which the expansion uses
 /// to reach that enum as `crate::interrupt::Interrupt`, so the number of each
-/// type is the PAC's own and cannot drift from it.
+/// type is the PAC's own and cannot drift from it, and the HAL's controller as
+/// `crate::interrupt::Controller`.
 #[macro_export]
 macro_rules! typelevel_interrupts {
     ($hal:tt; $($irq:ident),* $(,)?) => {
@@ -262,8 +252,9 @@ macro_rules! typelevel_interrupts {
             // SAFETY: the number is the chip PAC's own variant of the same name,
             // and the vector table's symbol for it is that name.
             unsafe impl $crate::interrupt::typelevel::Interrupt for $irq {
-                const IRQ: $crate::nvic::Irq =
-                    $crate::nvic::Irq($hal::interrupt::Interrupt::$irq as u16);
+                const IRQ: $crate::line::Irq =
+                    $crate::line::Irq($hal::interrupt::Interrupt::$irq as u16);
+                type Controller = $hal::interrupt::Controller;
             }
         )*
     };

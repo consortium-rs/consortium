@@ -148,18 +148,18 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::hal::nvic::unpend(
+        ::consortium_hal_imx9::nvic::unpend(
             ::consortium_hal_imx9::Interrupt::MU5_A,
         );
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::MU5_A,
                 0x80u8,
             );
-            ::consortium_hal_imx9::hal::nvic::enable(
+            ::consortium_hal_imx9::nvic::enable(
                 ::consortium_hal_imx9::Interrupt::MU5_A,
             );
         }
@@ -167,18 +167,18 @@ fn init(config: Config) -> (Peripherals, Channels) {
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
             "MU5_A", 205u32
         );
-        ::consortium_hal_imx9::hal::nvic::unpend(
+        ::consortium_hal_imx9::nvic::unpend(
             ::consortium_hal_imx9::Interrupt::MU7_B,
         );
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::MU7_B,
                 0x80u8,
             );
-            ::consortium_hal_imx9::hal::nvic::enable(
+            ::consortium_hal_imx9::nvic::enable(
                 ::consortium_hal_imx9::Interrupt::MU7_B,
             );
         }

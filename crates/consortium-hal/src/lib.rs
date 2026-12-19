@@ -16,7 +16,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Shared HAL vocabulary for Consortium chip support crates: the peripheral
-//! singleton machinery, a handful of narrow traits, and NVIC helpers.
+//! singleton machinery, interrupt lines and bindings, and a handful of narrow
+//! traits. It is part of Consortium's contract kernel: chip-agnostic and
+//! architecture-neutral, with every register access in a chip HAL.
 //!
 //! This crate is deliberately small. It holds only what the chip HALs
 //! (`consortium-hal-imx9`, `consortium-hal-stm32mp2`) and their generated code need
@@ -63,12 +65,14 @@
 //! (STM32MP2 TIM2, i.MX9 LPIT1); `consortium-cfg` emits its bring-up into the
 //! generated `init()` unless `[profile] time_driver = false`.
 //!
-//! The [`nvic`] module adds interrupt masking for lines known only at runtime, which
-//! typed PAC `Interrupt` enums cannot express. The [`line`] module says how a source
-//! reaches the core: its own NVIC line, or an IRQSTEER input on the i.MX 95/952 CM7.
-//! The [`interrupt`] module holds the typed bindings ([`bind_interrupts!`],
-//! `Binding`, `Handler`) that let an async driver require its interrupt to be
-//! forwarded, and [`mode`] the `Blocking`/`Async` typestate that goes with them.
+//! The [`line`] module says how a source reaches the core: its own CPU line
+//! ([`line::Irq`]), or an IRQSTEER input on the i.MX 95/952 CM7. The [`interrupt`]
+//! module holds the typed bindings ([`bind_interrupts!`], `Binding`, `Handler`)
+//! that let an async driver require its interrupt to be forwarded, and the
+//! [`InterruptController`](interrupt::InterruptController) seam through which they
+//! mask and enable lines; each chip HAL implements it for its CPU (the NVIC on
+//! Cortex-M, in the chip HAL's `nvic` module). [`mode`] is the `Blocking`/`Async`
+//! typestate that goes with them.
 //! The [`claim`] module is the clock and pad claim seam: a backend slot each chip
 //! HAL holds, with per-key reference counts, that gates and ungates but never
 //! changes a rate. The [`timeout`] module bounds the
@@ -79,7 +83,7 @@
 //! # `Peri` and `PeripheralType`
 //!
 //! Both are re-exported from `embassy_hal_internal`, so chip HALs and their
-//! dependents (the doorbell crates, the UART transport glue) can name a singleton
+//! dependents (the PMI backends, generated code) can name a singleton
 //! handle without taking an Embassy dependency of their own.
 //!
 //! `no_std`. Features: `defmt` derives `defmt::Format` on the shared types, and
@@ -93,7 +97,6 @@ pub mod gpio;
 pub mod interrupt;
 pub mod line;
 pub mod mode;
-pub mod nvic;
 pub mod pinctrl;
 pub mod pmi;
 pub mod timeout;

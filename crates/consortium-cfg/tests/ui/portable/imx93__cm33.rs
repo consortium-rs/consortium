@@ -313,39 +313,31 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::hal::nvic::unpend(
-            ::consortium_hal_imx9::Interrupt::MU1_B,
-        );
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_B);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::MU1_B,
                 0x80u8,
             );
-            ::consortium_hal_imx9::hal::nvic::enable(
-                ::consortium_hal_imx9::Interrupt::MU1_B,
-            );
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_B);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
             "MU1_B", 22u32
         );
-        ::consortium_hal_imx9::hal::nvic::unpend(
-            ::consortium_hal_imx9::Interrupt::MU2_B,
-        );
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU2_B);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::MU2_B,
                 0x80u8,
             );
-            ::consortium_hal_imx9::hal::nvic::enable(
-                ::consortium_hal_imx9::Interrupt::MU2_B,
-            );
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU2_B);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
@@ -354,7 +346,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         // SAFETY: no driver has enabled the line yet, so no
         // priority-based critical section depends on it.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::I3C2,
                 0x80u8,
             )
@@ -362,7 +354,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         // SAFETY: no driver has enabled the line yet, so no
         // priority-based critical section depends on it.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::LPI2C1,
                 0x80u8,
             )
@@ -370,7 +362,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         // SAFETY: no driver has enabled the line yet, so no
         // priority-based critical section depends on it.
         unsafe {
-            ::consortium_hal_imx9::hal::nvic::set_priority(
+            ::consortium_hal_imx9::nvic::set_priority(
                 ::consortium_hal_imx9::Interrupt::GPIO2_1,
                 0x80u8,
             )

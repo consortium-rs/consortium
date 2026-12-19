@@ -25,7 +25,7 @@
 //!
 //! That is the point, and the difference from the UART transport, which needs a
 //! separate `loopback_embedded.rs` for its second impl family. Here the
-//! `CanTx`/`CanRx` seam belongs to the crate, so one set of transport impls
+//! `CanTx`/`CanRx` seam declares its futures `MaybeSend`, so one set of transport impls
 //! serves firmware and host alike — and the `std` run additionally proves the
 //! futures are `Send`, since `MaybeSend` requires it there.
 

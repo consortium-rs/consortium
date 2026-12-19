@@ -5,39 +5,70 @@ SoCs that pair a Linux-capable A-core with Cortex-M, Cortex-R, or RISC-V real-ti
 cores. The repository is early-stage and moving quickly. Prefer reading the current
 crate sources and manifests over relying on older docs, examples, or design notes.
 
-The current implementation centers on explicit cross-core contracts:
+## Architecture
 
-- `consortium-core` owns the primitives below every subsystem: shared-memory regions,
-  the descriptor header, doorbells (the `Doorbell` trait, `Chan`, `Side`, the
-  Type-A bells, and the GPIO doorbell), the transport traits (async, non-blocking
-  `Try*`, `Connect`, `AckSendTransport`), and the `wait` helpers over them. Beside
-  those it holds the vocabulary every layer shares: `codec` (codec families used by
-  IPC and TEE parameter conversion), `log` (the common `defmt`/`tracing` facade used
-  by generated and cross-platform code), and `ipc` (typed channels, transceivers and
-  `IpcSafe`, re-exporting the doorbell and transport vocabulary).
-  - `consortium-ipc-transport-memory` owns the descriptor/slot shared-memory transport.
-  - `consortium-ipc-transport-uart` provides COBS/CRC-framed wired IPC for embedded and Unix
-    serial backends.
-  - `consortium-ipc-transport-fdcan` provides segmented wired IPC over CAN frames, with
-    chip glue behind its chip features.
-- `consortium-macros` is the single `proc-macro` facade (one feature per family:
-  `ipc`, `log`, `runtime`, `tee`); `consortium-macros-impl` holds every
-  expansion and its snapshot tests.
-- `consortium-data` owns the current `Consortium.toml` schema (`config`) and the chip
-  databases; `consortium-cfg` owns validation, lowering, and the DTS/UIO-oriented
-  transpilers (its `dts` module is the DTS language tooling).
-- `consortium-hal`, chip HAL crates, and generated PAC crates provide early
-  firmware-side peripheral access for i.MX9 and STM32MP2 targets.
-- `consortium-hal::pmi` defines platform-management provider traits (clock, pin
-  control, power, reset) for resources a core does not own; `consortium-pmi-scmi`
-  implements them as an SCMI agent over core's region and doorbell primitives.
-- `consortium-dbg` implements shared-memory `defmt` logging and an optional panic
-  handler.
-- `consortium-tee` handles the trusted execution environment contracts.
-- `consortium-hmi` owns the backend-neutral HMI command bridge;
-  `consortium-hmi-webkit` adapts it to Cog/WPE WebKit, and
-  `consortium-hmi-pocket` provides the native PocketJS prototype.
-  `consortium_hmi::input` is the shared `no_std`, `IpcSafe` input-event model.
+The workspace is four **layers** over a **contract kernel**, with **composition
+roots** above them. `docs/book/src/dev/architecture.md` is the normative description
+(decided 2026-12-19, `CLN-F`); read it before adding a crate or a dependency between
+workspace crates.
+
+- **Contract kernel** — the only interfaces two layers share. Chip-agnostic,
+  architecture-neutral, protocol-free, and depending only on other kernel crates.
+  - `consortium-core` owns the primitives below every subsystem: shared-memory regions,
+    the descriptor header, doorbells (the `Doorbell` trait, `Chan`, `Side`, the Type-A
+    bells, and the GPIO doorbell), the transport traits (async, non-blocking `Try*`,
+    `Connect`, `Split`, `AckSendTransport`), and the `wait` helpers over them. Beside
+    those it holds the vocabulary every layer shares: `codec` (codec families used by
+    IPC and TEE parameter conversion), `log` (the common `defmt`/`tracing` facade used by
+    generated and cross-platform code), and `ipc` (typed channels, transceivers and
+    `IpcSafe`, re-exporting the doorbell and transport vocabulary).
+  - `consortium-hal` is the firmware-side kernel: peripheral singletons, interrupt lines
+    (`Line`, `Irq`) and typed bindings over the `InterruptController` seam, `mode`, `bus`
+    (including the CAN frame seam `bus::can`), the `claim` seam and the `pmi` provider
+    traits (clock, pin control, power, reset).
+  - `consortium-macros` is the single `proc-macro` facade (one feature per family: `ipc`,
+    `log`, `runtime`, `tee`); `consortium-macros-impl` holds every expansion and its
+    snapshot tests.
+- **Toolchain** — `consortium-data` owns the current `Consortium.toml` schema (`config`)
+  and the chip databases; `consortium-cfg` owns validation, lowering, and the
+  DTS/UIO-oriented transpilers (its `dts` module is the DTS language tooling);
+  `consortium-builder` and `csti` build and stage. Its interface with the other layers is
+  its output: the manifest schema, the names generated code calls, and the build
+  environment it injects.
+- **Support** — every implementation that names a chip: generated PAC crates, the chip
+  HALs for i.MX9 and STM32MP2 (drivers, and the NVIC as each HAL's interrupt
+  controller), and the PMI backends `consortium-pmi-scmi` (an SCMI agent over core's
+  region and doorbell primitives) and `consortium-pmi-cmse`.
+- **Communication** — `consortium-ipc-transport-memory` (the descriptor/slot
+  shared-memory transport), `consortium-ipc-transport-uart` (COBS/CRC-framed wired IPC
+  for embedded and Unix serial backends), `consortium-ipc-transport-fdcan` (segmented
+  wired IPC over CAN frames), and `consortium-dbg` (shared-memory `defmt` logging and an
+  optional panic handler). No transport names a chip.
+- **Expansion** — `consortium-tee` (trusted execution environment contracts) and the
+  HMI: `consortium-hmi` owns the backend-neutral command bridge,
+  `consortium-hmi-webkit` adapts it to Cog/WPE WebKit, and `consortium-hmi-pocket`
+  provides the native PocketJS prototype; `consortium_hmi::input` is the shared
+  `no_std`, `IpcSafe` input-event model. Later: ORT and TF-M (`EXP-D`).
+- **Composition roots** — generated `consortium.gen.rs`, `consortium-runtime-app`,
+  `consortium-runtime-mcu`, and application/firmware crates. The only places two layers
+  meet.
+
+Rules, in short:
+
+1. A layer crate's published dependencies are the kernel, its own layer and external
+   crates. Dev-dependencies may cross layers (tests check one layer against another);
+   runtimes may depend on anything; nothing depends on a runtime.
+2. Mechanisms (how bytes or calls cross a boundary) are kernel; protocols (what they
+   mean) belong to a layer. SCMI and CIPC are two protocols on the same region-plus-
+   doorbell mechanism and do not depend on each other.
+3. A seam a chip HAL implements for another layer's sake lives in the kernel, so the HAL
+   implements it on its own types with no newtypes: `bus::can` for FDCAN,
+   `embedded-io-async` for UART, `InterruptController` for interrupts.
+4. A binding speaks a specification, never a peer implementation (SCMI, not "the System
+   Manager").
+5. The toolchain may depend on a layer crate only for host-buildable facts (constants,
+   `const fn` layouts, encoders). The current departures are `CLN-F2`.
+6. Hardware verification is a practice (`BRD`, HIL), not a layer.
 
 ## Commands
 
@@ -106,19 +137,15 @@ A-core, TEE, HMI, UIO, Cog, WebKit, and Yocto/OpenSTLinux flows are Linux/SDK or
 
 ## Workspace Shape
 
-| Area           | Crates                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Core           | `consortium-core` (regions, descriptor header, doorbells, transport traits, `wait`, and the `codec`, `log` and `ipc` modules) |
-| Transports     | `consortium-ipc-transport-memory`, `consortium-ipc-transport-uart`, `consortium-ipc-transport-fdcan`                          |
-| Macros         | `consortium-macros`, `consortium-macros-impl`                                                                                 |
-| Configuration  | `consortium-data` (schema and databases), `consortium-cfg` (validation, lowering, emitters, `dts`)                            |
-| Platform mgmt  | `consortium-pmi-scmi`, `consortium-pmi-cmse`                                                                                  |
-| HAL/PAC        | `consortium-hal`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pac-imx9`, `consortium-pac-stm32mp2`          |
-| Runtimes/build | `consortium-runtime-app`, `consortium-runtime-mcu`, `consortium-builder`, `csti` (in `crates/consortium-cli/`)                |
-| Debug          | `consortium-dbg`                                                                                                              |
-| TEE            | `consortium-tee`                                                                                                              |
-| HMI/Cog        | `consortium-hmi` (bridge, `input`), `consortium-hmi-webkit` (with the `cog` wrapper), `consortium-hmi-pocket`, `cogcore-sys`  |
-| Examples       | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                      |
+| Layer         | Crates                                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kernel        | `consortium-core` (regions, descriptor header, doorbells, transport traits, `wait`, `codec`, `log`, `ipc`), `consortium-hal`, `consortium-macros` (+ `-impl`)  |
+| Toolchain     | `consortium-data` (schema and databases), `consortium-cfg` (validation, lowering, emitters, `dts`), `consortium-builder`, `csti` (in `crates/consortium-cli/`) |
+| Support       | `consortium-pac-imx9`, `consortium-pac-stm32mp2`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse`               |
+| Communication | `consortium-ipc-transport-memory`, `consortium-ipc-transport-uart`, `consortium-ipc-transport-fdcan`, `consortium-dbg`                                         |
+| Expansion     | `consortium-tee`, `consortium-hmi` (bridge, `input`), `consortium-hmi-webkit` (with the `cog` wrapper), `consortium-hmi-pocket`, `cogcore-sys`                 |
+| Composition   | `consortium-runtime-app`, `consortium-runtime-mcu`, generated `consortium.gen.rs`                                                                              |
+| Examples      | `examples/melt-pot/*` for i.MX93, i.MX95, and STM32MP25 app/MCU/TA/shared message crates                                                                       |
 
 The root workspace includes `crates/*` and `examples/melt-pot/shared`. Per-endpoint
 example crates under `examples/melt-pot/{imx95,stm32mp25}/{app,mcu,ta}` (and
@@ -234,11 +261,12 @@ blanket impl backs it: Tokio `AsyncRead`/`AsyncWrite` (`Unpin + Send`) under `st
 `embedded-io-async` (0.7) without. The two blankets cannot coexist, hence the feature.
 Both backends live in the same crate: the `unix` feature (implies `std`) adds a `unix`
 module that opens raw 8N1 `/dev/tty*` devices with `tokio-serial` and provides
-pseudo-terminal pairs for tests, and a chip feature (`mimx93`/`mimx95`/`mimx952` or
-`stm32mp21x`/`stm32mp23x`/`stm32mp25x`, used with `default-features = false`) re-exports
-that chip HAL's interrupt-buffered UART driver (`BufferedUart`, in `imx9`/`stm32mp2`
-submodules); with no chip feature it stays chip-agnostic over any `embedded-io-async`
-driver. The
+pseudo-terminal pairs for tests. On firmware it takes any `embedded-io-async` driver.
+The crate has no chip code and no chip features: both chip HALs implement
+`embedded-io-async` on their `uart` drivers, so the application (or generated `init()`)
+takes `BufferedUart` from the chip HAL and passes its halves in;
+`tests/loopback_embedded.rs` compiles both HALs' halves into the transport as
+dev-dependencies. The
 `BufferedUart` RX path is IRQ-buffered: the application binds the UART line to
 `uart::BufferedInterruptHandler<T>` with the HAL's `bind_interrupts!` macro and passes
 the binding to the constructor. The handler drains the FIFO into a ring between
@@ -252,15 +280,20 @@ The FDCAN family is the second wired, Type-B transport, and differs from UART in
 ways worth knowing before touching it.
 
 First, **there is no `embedded-io-async` seam**: `embedded-can` 0.4 is blocking/`nb` only,
-and a bus carries frames rather than bytes. `consortium-ipc-transport-fdcan` therefore
-declares its own `CanTx`/`CanRx`/`CanErrorType` traits, with `CanFrame` blanket-implemented
-for every `embedded_can::Frame` so both chip HAL frame types work unadapted.
+and a bus carries frames rather than bytes. The kernel therefore declares the
+`CanTx`/`CanRx`/`CanErrorType`/`CanFrame` seam in `consortium_hal::bus::can` (with
+`CanFrame` blanket-implemented for every `embedded_can::Frame`), each chip HAL implements
+it on its own `can::CanTx<'_, Async>`/`can::CanRx<'_, Async>`, and
+`consortium-ipc-transport-fdcan` re-exports the traits. The seam is in the kernel, not
+the transport, so the chip HALs need no newtypes (architecture rule 3).
 
 Second, **there is one impl family, not two**. `embedded_io_async`'s futures cannot be
 proven `Send` generically, so a transport generic over a foreign IO trait would need
-parallel `std`/`no_std` impls; because this crate owns its seam, the `MaybeSend` bounds
-live on `CanTx`/`CanRx` and one set of transport impls serves both (UART does the same
-with `UartRead`/`UartWrite`). `tests/loopback.rs` runs unchanged under
+parallel `std`/`no_std` impls; because the seam's futures are declared `MaybeSend`, the
+bounds live on `CanTx`/`CanRx` and one set of transport impls serves both (UART does the
+same with `UartRead`/`UartWrite`). Under `std` a chip HAL's halves must therefore be
+`Send`, which is why STM32MP2's keep the `CAN_SRAM` base as an address, not a pointer;
+`tests/chip_halves.rs` checks both HALs. `tests/loopback.rs` runs unchanged under
 `--no-default-features`, which is the evidence for that claim — keep it that way.
 
 Third, **there is nothing to frame or checksum**: the controller already delimits frames and
@@ -287,11 +320,8 @@ to close it.
 Only the receive half takes a buffer (`rx_buf_len`); frames are fixed-size, so the transmit
 path stages each one on the stack. There is no `tx_buf_len`.
 
-The chip glue is the crate's `imx9` and `stm32mp2` modules, behind its chip features
-(`mimx93`/`mimx95`/`mimx952`, `stm32mp21x`/`23x`/`25x`, with `default-features = false`).
-Because the HAL halves are foreign, the orphan rule forces local newtypes: `imx9::CanBusTx`/
-`CanBusRx` and `stm32mp2::CanBusTx`/`CanBusRx`, reached through each module's `split()`, which takes the HAL's
-`Can<'d, Async>`. It installs no `#[interrupt]` handlers: the application binds the line
+The crate has no chip code and no chip features: split the chip HAL's `Can<'d, Async>`
+and pass both halves to `FdcanTransport::new`. It installs no `#[interrupt]` handlers: the application binds the line
 (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler<T>` and passes
 the binding to `Can::new`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
 
@@ -618,8 +648,17 @@ without it — lint the `defmt` configuration with `--lib`.
 
 ## HAL and PAC
 
-`consortium-hal` is a small `no_std` trait crate for generated chip metadata and drivers:
-`Peripheral`, `ClockControl`, `InterruptSource`, `MonotonicTimer`, and `nvic::Irq`.
+`consortium-hal` is the firmware-side kernel crate: `no_std`, chip-agnostic and
+architecture-neutral (no `cortex-m` dependency). It holds the singleton machinery, the
+traits generated chip metadata and drivers agree on (`Peripheral`, `ClockControl`,
+`InterruptSource`, `MonotonicTimer`), interrupt lines (`line::{Line, Irq}`) and typed
+bindings, the `bus` seams, `claim` and `pmi`. Register access of any kind, the interrupt
+controller included, lives in a chip HAL. Each chip HAL's `nvic` module drives the
+Cortex-M NVIC (`enable`, `set_priority`, …, over `IrqNumber`: the PAC `Interrupt` enum or
+an `Irq`), implements the kernel's `interrupt::InterruptController` as `nvic::Nvic`, and
+exposes it as `interrupt::Controller`, which `typelevel_interrupts!` names for every line
+type; `InterruptExt` is `nvic`'s too, re-exported from `interrupt`. Generated code calls
+`<hal>::nvic::…`. A RISC-V HAL would put its PLIC/CLIC in the same place.
 
 `consortium-pac-imx9` and `consortium-pac-stm32mp2` are generated `no_std` PAC crates.
 Their chip features are `mimx93`/`mimx95`/`mimx952` (default `mimx95`) and
@@ -776,7 +815,8 @@ The mode parameter has no default on any driver: `new` is defined only on the `A
 type and `new_blocking` only on the `Blocking` one, so either infers its mode with no
 annotation, while a signature naming the type spells it (`DmaChannel<'_, D, Async>`).
 `consortium_hal::interrupt` holds the traits:
-`typelevel::{Interrupt, Handler, Binding, InterruptSignal}` and `InterruptExt`. Each
+`InterruptController` and `typelevel::{Interrupt, Handler, Binding, InterruptSignal}`;
+`typelevel::Interrupt` carries `IRQ` and `type Controller`. Each
 generated map declares one type per PAC line (`typelevel_interrupts!`). Each
 `impl_<driver>!` line entry is `field: Line::… => TYPE`, where `TYPE` is the line the
 core takes the source on (a steered source's IRQSTEER output), and
@@ -1366,14 +1406,19 @@ current workspace. The mdBook lives under `docs/book/`. Its user-facing pages ar
 `docs/book/src/content/`; everything for maintainers is the Development Notes part under
 `docs/book/src/dev/`, laid out by roadmap track:
 
+- `architecture.md` — the contract kernel, the four layers, the dependency rules and
+  their known departures. Normative: update it with any change to a crate's layer or to
+  a dependency between workspace crates.
 - `roadmap/` — `index.md` (IDs, rules, horizons, decisions, old ID map) and one
   sub-roadmap per track: `support.md`, `communication.md`, `expansion.md`, `boards.md`,
   `simplify.md`.
 - `changelog/` — `index.md` (the project-wide timeline) and one changelog per layer:
   `support.md` (`SUP`), `communication.md` (`COM`), `expansion.md` (`EXP`), `boards.md`
   (`BRD`), `maintenance.md` (`CLN`).
-- `support/`, `communication/`, `expansion/` — the three project layers' designs, plans
-  and decisions (`support/hal/`, `support/pmi/`, `support/cfg/`, `expansion/tee/`, …).
+- `support/`, `communication/`, `expansion/` — the layers' designs, plans and decisions
+  (`support/hal/`, `support/pmi/`, `expansion/tee/`, …). The toolchain layer's notes are
+  under `support/cfg/` and `support/chip-database/`, since the Support track orders its
+  work.
 - `verification/` — the HIL procedure and plans, vendor errata, and the dated
   engineering logs (`verification/log/`).
 - `maintenance/` — the clean-out track and how these notes are kept.

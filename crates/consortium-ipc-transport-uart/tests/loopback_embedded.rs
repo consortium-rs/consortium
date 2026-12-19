@@ -30,23 +30,17 @@ use serde::{Deserialize, Serialize};
 
 const MTU: usize = 96;
 
-#[cfg(any(
-    feature = "mimx93",
-    feature = "mimx95",
-    feature = "mimx952",
-    feature = "stm32mp21x",
-    feature = "stm32mp23x",
-    feature = "stm32mp25x"
-))]
+fn assert_transport<T: SendTransport + RecvTransport>() {}
+
 #[test]
-fn buffered_hal_halves_fit_the_transport() {
-    #[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
-    use consortium_ipc_transport_uart::imx9::{BufferedUartRx, UartTx};
-    #[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
-    use consortium_ipc_transport_uart::stm32mp2::{BufferedUartRx, UartTx};
+fn imx9_buffered_halves_fit_the_transport() {
+    use consortium_hal_imx9::uart::{BufferedUartRx, UartTx};
+    assert_transport::<UartTransport<BufferedUartRx<'_>, UartTx<'_, _>>>();
+}
 
-    fn assert_transport<T: SendTransport + RecvTransport>() {}
-
+#[test]
+fn stm32mp2_buffered_halves_fit_the_transport() {
+    use consortium_hal_stm32mp2::uart::{BufferedUartRx, UartTx};
     assert_transport::<UartTransport<BufferedUartRx<'_>, UartTx<'_, _>>>();
 }
 

@@ -1,9 +1,11 @@
 # consortium-hal
 
 Shared HAL vocabulary for Consortium chip support crates: the peripheral singleton
-machinery, a handful of narrow traits, and NVIC helpers.
+machinery, interrupt lines and bindings, bus seams, and a handful of narrow traits.
 
-`no_std`, no features, no hardware access of its own.
+`no_std`, no hardware access of its own, and no architecture dependency. It is part of
+Consortium's contract kernel (see the development notes' Architecture page): the chip
+HALs implement its interfaces, and other layers consume them.
 
 ## Scope
 
@@ -72,16 +74,26 @@ removals are load-bearing:
 i.MX9 LPIT1). `consortium-cfg` emits its bring-up into the generated `init()` when
 the core has a supported timer.
 
-The `nvic` module adds masking, pending, and enable for lines identified by **raw
-external interrupt number** (exception number minus 16, as the reference manuals and
-chip databases use them). That exists because a typed PAC `Interrupt` enum cannot name
-a line chosen at runtime, which generated bring-up code and runtime-configured drivers
-both need.
+## Interrupt controllers
+
+The kernel names lines (`line::Line`, `line::Irq`) and binds them to handlers
+(`interrupt::typelevel`), but drives no controller. Each type-level line carries
+`type Controller: interrupt::InterruptController`, and each chip HAL provides that
+controller as `interrupt::Controller`: on Cortex-M, the chip HAL's `nvic` module, which
+also offers masking, pending and priority for lines known only as runtime numbers. A
+RISC-V HAL would provide its PLIC or CLIC in the same place.
+
+## Bus seams
+
+`bus` holds what a device handle or a wired transport needs from a bus driver. `bus::can`
+is the frame-link seam (`CanFrame`, `CanTx`, `CanRx`) that `consortium-ipc-transport-fdcan`
+takes: each chip HAL implements it on its own async CAN halves, so they reach the
+transport with no adapter.
 
 ## `Peri` and `PeripheralType`
 
 Both are re-exported from `embassy_hal_internal`, so chip HALs and their dependents —
-the doorbell crates, the UART transport glue — can name a singleton handle without
+the PMI backends, generated code — can name a singleton handle without
 taking an Embassy dependency of their own.
 
 ## Implementing a chip HAL
@@ -97,7 +109,11 @@ taking an Embassy dependency of their own.
    driver keeps the logic. Re-run the generator rather than editing it after a chip
    dump changes.
 4. Expose `init() -> Peripherals` that calls `Peripherals::take()` once.
-5. Keep chip-specific detail in the chip HAL; add to this crate only what two chip
+5. Provide the CPU's interrupt controller as `interrupt::Controller` (an
+   `InterruptController` implementation), which `typelevel_interrupts!` names.
+6. Implement this crate's seams on your drivers where other layers take them, such as
+   `bus::can` on the async CAN halves.
+7. Keep chip-specific detail in the chip HAL; add to this crate only what two chip
    HALs must agree on.
 
 ## License

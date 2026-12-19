@@ -107,11 +107,11 @@
 //!
 //! # Backends
 //!
-//! | Feature | Controller |
-//! | ------- | ---------- |
-//! | `mimx93`/`mimx95`/`mimx952` | i.MX 9 FlexCAN through `consortium-hal-imx9` (`imx9`) |
-//! | `stm32mp21x`/`stm32mp23x`/`stm32mp25x` | STM32MP2 FDCAN through `consortium-hal-stm32mp2` (`stm32mp2`) |
-//! | none | Any type implementing [`CanTx`]/[`CanRx`] |
+//! | Driver | Halves |
+//! | ------ | ------ |
+//! | `consortium-hal-imx9` FlexCAN | `can::CanTx<'_, Async>` / `can::CanRx<'_, Async>` |
+//! | `consortium-hal-stm32mp2` FDCAN | `can::CanTx<'_, Async>` / `can::CanRx<'_, Async>` |
+//! | anything else | Any type implementing [`CanTx`]/[`CanRx`] |
 //!
 //! # Limitations
 //!
@@ -133,21 +133,18 @@
 //! | `std`   | Default. Widens `MaybeSend` to `Send` and routes logging to `tracing`. |
 //! | `alloc` | Implied by `std`; a capability marker for allocating callers. |
 //! | `defmt` | Routes logging to `defmt` and derives `Format` on [`Error`]. |
-//! | `mimx93` / `mimx95` / `mimx952` | The `imx9` chip glue over `consortium-hal-imx9`'s CAN driver. |
-//! | `stm32mp21x` / `stm32mp23x` / `stm32mp25x` | The `stm32mp2` chip glue over `consortium-hal-stm32mp2`'s FDCAN driver. |
 //!
-//! `std` does not select a second set of impls: the
-//! [`CanTx`]/[`CanRx`] seam belongs to this crate, so its futures are declared
-//! `MaybeSend` once and one impl family serves both firmware and host.
+//! `std` does not select a second set of impls: the [`CanTx`]/[`CanRx`] seam
+//! declares its futures `MaybeSend` once, so one impl family serves both
+//! firmware and host.
 //!
-//! # Chip glue
+//! # Drivers
 //!
-//! With a chip feature selected (and `default-features = false`, as firmware
-//! builds it), the `imx9` or `stm32mp2` module adapts that chip HAL's CAN driver:
-//! its `split` takes the HAL's `Can<'d, Async>` and returns local `CanBusTx`/
-//! `CanBusRx` newtypes (the orphan rule forbids implementing this crate's traits
-//! on the HAL's halves directly). With no chip feature the transport works with
-//! any driver implementing [`CanTx`]/[`CanRx`].
+//! The seam is the kernel's `consortium_hal::bus::can`, re-exported here. Each
+//! chip HAL implements it on its own split halves, so this crate has no chip
+//! code and no chip features: split the HAL's `Can<'d, Async>` and pass the
+//! halves in. Any other driver implementing [`CanTx`]/[`CanRx`] works the same
+//! way.
 //!
 //! No `#[interrupt]` handler is installed. The application binds the line
 //! (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler` with
@@ -155,9 +152,10 @@
 //! muxing and the bit rate are `consortium-cfg`'s job via `[peripheral.*]`.
 //!
 //! ```ignore
-//! use consortium_ipc_transport_fdcan::{FdcanTransport, embedded_can::{Id, StandardId}, stm32mp2};
+//! use consortium_hal_stm32mp2::can::Can;
+//! use consortium_ipc_transport_fdcan::{FdcanTransport, embedded_can::{Id, StandardId}};
 //!
-//! let (tx, rx) = stm32mp2::split(can);
+//! let (tx, rx) = can.split(); // `Can<'_, Async>` from the chip HAL
 //! let mut transport = FdcanTransport::new(
 //!     chan,
 //!     Id::Standard(StandardId::new(0x101).unwrap()), // we transmit here
@@ -184,11 +182,6 @@ pub(crate) mod can;
 pub(crate) mod error;
 pub(crate) mod frame;
 pub(crate) mod transport;
-
-#[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
-pub mod imx9;
-#[cfg(any(feature = "stm32mp21x", feature = "stm32mp23x", feature = "stm32mp25x"))]
-pub mod stm32mp2;
 
 /// Re-exported so callers can name [`Id`](embedded_can::Id) — which every
 /// constructor here takes — without adding their own dependency and risking a

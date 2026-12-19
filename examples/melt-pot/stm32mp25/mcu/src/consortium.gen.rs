@@ -129,18 +129,18 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_stm32mp2::hal::nvic::unpend(
+        ::consortium_hal_stm32mp2::nvic::unpend(
             ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
         );
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
-            ::consortium_hal_stm32mp2::hal::nvic::set_priority(
+            ::consortium_hal_stm32mp2::nvic::set_priority(
                 ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
                 0x80u8,
             );
-            ::consortium_hal_stm32mp2::hal::nvic::enable(
+            ::consortium_hal_stm32mp2::nvic::enable(
                 ::consortium_hal_stm32mp2::Interrupt::IPCC1_RX,
             );
         }
@@ -181,8 +181,8 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     let __timer_irq = ::consortium_hal_stm32mp2::Interrupt::TIM2;
-    ::consortium_hal_stm32mp2::hal::nvic::disable(__timer_irq);
-    ::consortium_hal_stm32mp2::hal::nvic::unpend(__timer_irq);
+    ::consortium_hal_stm32mp2::nvic::disable(__timer_irq);
+    ::consortium_hal_stm32mp2::nvic::unpend(__timer_irq);
     ::consortium_hal_stm32mp2::claim::check::<
         ::consortium_hal_stm32mp2::peripherals::TIM2,
     >()
@@ -203,9 +203,9 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     // SAFETY: the reserved vector is masked during startup, before
     // any priority-based critical section depends on this line.
-    unsafe { ::consortium_hal_stm32mp2::hal::nvic::set_priority(__timer_irq, 0x80) };
+    unsafe { ::consortium_hal_stm32mp2::nvic::set_priority(__timer_irq, 0x80) };
     // SAFETY: the generated vector forwards to the installed timer driver.
-    unsafe { ::consortium_hal_stm32mp2::hal::nvic::enable(__timer_irq) };
+    unsafe { ::consortium_hal_stm32mp2::nvic::enable(__timer_irq) };
     ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
     __consortium_install_channels(__p.IPCC1);
     let channels = Channels::take();

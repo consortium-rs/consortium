@@ -11,9 +11,9 @@
 //!   CM7 an IRQSTEER input.
 
 use crate::hal::line::{Line, Steered};
-use crate::hal::nvic::{self, Irq};
+use crate::nvic::{self, Irq};
 
-pub use crate::hal::interrupt::InterruptExt;
+pub use crate::nvic::{InterruptExt, Nvic as Controller};
 pub use crate::pac::interrupts::Interrupt::{self, *};
 
 /// Type-level interrupts and the traits that bind them.

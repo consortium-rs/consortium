@@ -34,6 +34,9 @@ consortium-pac-imx9 = { default-features = false, path = "../consortium-pac-imx9
 # Its `#[interrupt]` attribute is re-exported alone under `rt`; the PAC's
 # re-export would also bring its `interrupt` type alias, which `mod interrupt`
 # replaces.
+# The NVIC is this HAL's interrupt controller (`nvic`); the kernel crate names
+# lines but drives no controller.
+cortex-m                 = { version = "0.7" }
 cortex-m-rt              = { optional = true, version = "0.7.7" }
 critical-section         = { version = "1.2.0" }
 embassy-embedded-hal     = { default-features = false, version = "0.6.0" }

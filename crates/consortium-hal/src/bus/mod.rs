@@ -1,5 +1,7 @@
-//! Building blocks for device handles over an exclusively owned bus.
+//! Building blocks for device handles over an exclusively owned bus, and the
+//! frame-link seam ([`can`]) that wired transports take a controller through.
 
+pub mod can;
 pub mod i2c;
 pub mod i3c;
 pub mod spi;

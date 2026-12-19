@@ -263,3 +263,6 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-18** **Core/IPC/HAL.** `CLN-C` `Sender`/`Receiver`, `Transceiver<P, Tr>` over
   `Protocol` and `Split`, and unused features removed
   ([detail](maintenance.md#dec-18-2026)).
+- **2026-12-19** **Core/IPC/HAL.** `CLN-F1` [four layers over a contract kernel](../architecture.md):
+  NVIC access into the chip HALs, the CAN frame seam into `consortium-hal`, and no chip
+  code in the wired transports ([detail](maintenance.md#dec-19-2026)).
