@@ -79,7 +79,7 @@ cache maintenance in it at all, rather than branching per operation at runtime.
 
 - **AArch64** uses `dc cvac` for `flush` and EL0-legal `dc civac` for
   `invalidate`, sweeping each 64-byte line and ending with `dsb sy`. Plain `dc
-  ivac` is EL1-only and would trap from an AP userspace mapping.
+ivac` is EL1-only and would trap from an AP userspace mapping.
 - **ARMv7-M** uses the Cortex-M `SCB` clean and clean-invalidate-by-address
   helpers, which derive the Cortex-M7 line size from `CTR.DminLine`.
 - **ARMv8-M is intentionally a no-op.** Although the API compiles there,

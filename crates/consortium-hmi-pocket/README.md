@@ -110,11 +110,11 @@ focuses the hit node from `touches()` has already moved focus by the time the
 `CIRCLE` edge fires `onPress` in the same frame:
 
 ```js
-import { touches, hitFocusable, focusNode } from "@pocketjs/framework/input";
+import { touches, hitFocusable, focusNode } from '@pocketjs/framework/input'
 onFrame(() => {
-  const [c] = touches();
-  if (c) focusNode(hitFocusable(c.x, c.y));
-});
+  const [c] = touches()
+  if (c) focusNode(hitFocusable(c.x, c.y))
+})
 ```
 
 Pass a `null` hit straight through, as above. Guarding the call — `if (node)

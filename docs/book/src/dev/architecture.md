@@ -225,7 +225,7 @@ Now neither names a chip:
   `consortium_hal::bus::can`. Each chip HAL implements it on its own
   `can::CanTx<'_, Async>`/`can::CanRx<'_, Async>`, and the transport re-exports the
   traits. The halves go straight in: `FdcanTransport::new(chan, tx_id, rx_id, tx, rx,
-  rx_buf)`.
+rx_buf)`.
 
 The composition root now does the wiring: the application today, and generated `init()`
 once `COM-B3` puts wired links in the manifest.

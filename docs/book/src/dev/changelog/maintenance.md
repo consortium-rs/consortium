@@ -31,7 +31,7 @@ What each finished `CLN` item changed and how it was checked. The
   Checked: `cargo test` for `consortium-hal`, both chip HALs (every chip feature), both
   wired transports (every feature set) and `consortium-cfg` (UI crates included; the
   `sm` test needs the `imx-sm` submodule, which this checkout lacks); `cargo clippy
-  --all-targets -D warnings` on the touched crates; every `check-ipc-m7`/`-m8` line on
+--all-targets -D warnings` on the touched crates; every `check-ipc-m7`/`-m8` line on
   thumbv7em and thumbv8m; `cargo check` of the four melt-pot firmware crates.
   `CLN-F2` (the toolchain's facts edges) and `CLN-F3` (architecture-neutral `Line`
   naming) stay open.
