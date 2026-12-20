@@ -223,6 +223,9 @@ instance.
 
 ## SUP-E Breadth
 
+The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
+[SUP-E2 Missing Peripherals](sup-e2-peripherals.md).
+
 ### Per-driver feature parity (SUP-E1)
 
 | ID       | Driver | Missing versus Embassy                                                                                                                                                                                                                                                                 |

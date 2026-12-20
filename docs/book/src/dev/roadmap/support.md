@@ -172,19 +172,22 @@ About 4–5 weeks.
 
 ## SUP-E HAL breadth
 
-By demand.
+By demand. Plans: [Driver Parity](../support/hal/sup-e1-driver-parity.md) (`SUP-E1`)
+and [Missing Peripherals](../support/hal/sup-e2-peripherals.md) (`SUP-E2`), written
+2026-12-20. When demand allows a choice, take `SUP-E1.5` (the i.MX 9 RX FIFO, which the
+FDCAN IPC transport needs) and `SUP-E1.6` (the generated STM32MP2 TIM PAC) first.
 
-| ID         | Item                                                                                                 |
-| ---------- | ---------------------------------------------------------------------------------------------------- |
-| `SUP-E1`   | Per-driver parity with Embassy                                                                       |
-| `SUP-E1.1` | UART: frame formats, flow control, RS-485, DMA and ring-buffered receive                             |
-| `SUP-E1.2` | SPI: word sizes, DMA, target mode, half-duplex, hardware NSS, I2S on MP2                             |
-| `SUP-E1.3` | I2C: target mode, 10-bit addressing, async DMA, timing                                               |
-| `SUP-E1.4` | DMA: MP2 LPDMA, scatter-gather, priority, RIF CID                                                    |
-| `SUP-E1.5` | CAN: FD frames, acceptance filters, more TX buffers, i.MX 9 RX FIFO                                  |
-| `SUP-E1.6` | Timers: async MP2 capture, the MP2 TIM PAC, QEI and one-pulse on i.MX 9                              |
-| `SUP-E1.7` | HSEM mutexes (low priority; HSEM is frozen in favour of IPCC)                                        |
-| `SUP-E2`   | Missing peripherals: STM32MP2 PWR/SYSCFG/RTC/CRC/RNG/SAI/OCTOSPI and others, i.MX SAI/FlexSPI/FlexIO |
+| ID         | Item                                                                                                 | Estimate  |
+| ---------- | ---------------------------------------------------------------------------------------------------- | --------- |
+| `SUP-E1`   | Per-driver parity with Embassy                                                                       |           |
+| `SUP-E1.1` | UART: frame formats, flow control, RS-485, DMA and ring-buffered receive                             | 6–8 days  |
+| `SUP-E1.2` | SPI: word sizes, DMA, target mode, half-duplex, hardware NSS, I2S on MP2                             | 8–10 days |
+| `SUP-E1.3` | I2C: target mode, 10-bit addressing, async DMA, timing                                               | 6–8 days  |
+| `SUP-E1.4` | DMA: MP2 LPDMA, scatter-gather, priority, RIF CID                                                    | 5–7 days  |
+| `SUP-E1.5` | CAN: FD frames, acceptance filters, more TX buffers, i.MX 9 RX FIFO                                  | 7–9 days  |
+| `SUP-E1.6` | Timers: async MP2 capture, the MP2 TIM PAC, QEI and one-pulse on i.MX 9                              | 6–8 days  |
+| `SUP-E1.7` | HSEM mutexes (low priority; HSEM is frozen in favor of IPCC)                                         | 2 days    |
+| `SUP-E2`   | Missing peripherals: STM32MP2 PWR/SYSCFG/RTC/CRC/RNG/SAI/OCTOSPI and others, i.MX SAI/FlexSPI/FlexIO | By block  |
 
 The per-item detail is in the [gap analysis](../support/hal/embassy-gap.md#sup-e-breadth).
 

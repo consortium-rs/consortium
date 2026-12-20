@@ -45,6 +45,8 @@
     - [SUP-C2 i.MX 93](dev/support/hal/sup-c2-imx93.md)
     - [SUP-C3 i.MX 95/952](dev/support/hal/sup-c3-imx95.md)
     - [SUP-D1 GPIO Edges](dev/support/hal/sup-d1-gpio-edges.md)
+    - [SUP-E1 Driver Parity](dev/support/hal/sup-e1-driver-parity.md)
+    - [SUP-E2 Missing Peripherals](dev/support/hal/sup-e2-peripherals.md)
     - [SUP-F Configurator](dev/support/cfg/sup-f-configurator.md)
     - [SUP-G KiCad](dev/support/cfg/sup-g-kicad.md)
     - [Chip Database](dev/support/chip-database/index.md)
