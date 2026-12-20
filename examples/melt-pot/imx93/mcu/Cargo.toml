@@ -67,6 +67,7 @@ cortex-m-rt = "0.7"
 defmt = "1.2.0"
 embassy-embedded-hal = { default-features = false, version = "0.6.0" }
 embassy-executor = { default-features = false, features = [
+  "executor-interrupt",
   "executor-thread",
   "platform-cortex-m",
 ], version = "0.10.0" }

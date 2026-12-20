@@ -2,6 +2,7 @@
 
 This section holds how Consortium is checked on hardware: the hardware-in-the-loop
 procedure below and its plans ([Stage-C Platform Runs](platform-runs.md),
+[SUP-D Runtime Runs](runtime-runs.md),
 [Re-runs Without a Cold Reset](rerun-state.md) and its [SUP-R plan](sup-r-rerun-plan.md)),
 the dated [engineering logs](log/index.md), and the [vendor errata](vendor-errata.md)
 found along the way. New boards are ordered in the [Boards roadmap](../roadmap/boards.md).
@@ -216,6 +217,14 @@ Each board's `Consortium.platform.toml` closes SUP-C for its family: graded `HIL
 stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
 measurement. Build it to `dist-platform` and follow
 [Stage-C Platform Runs](platform-runs.md).
+
+## Runtime Runs (SUP-D)
+
+Each of the DK's and the FRDM-i.MX93's `Consortium.runtime.toml` puts the controller
+core's time driver on SysTick and adds an interrupt executor and a jumpered pair of
+GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor, the STM32MP2 unique
+ID and the SysTick time base, plus `HIL R1`. Build it to `dist-runtime` and follow
+[SUP-D Runtime Runs](runtime-runs.md).
 
 ## Board Setup Notes
 

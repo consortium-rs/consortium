@@ -32,6 +32,14 @@
 # stops and restarts the firmware once without a reset (`HIL P7`).
 # docs/book/src/dev/verification/platform-runs.md is the runbook.
 #
+# A firmware that reports `HIL D1` (`dist-runtime/`, from
+# `Consortium.runtime.toml` on STM32MP25 and i.MX 93) is a SUP-D runtime run:
+# GPIO edges through a jumper (D1), an interrupt executor (D2), the unique ID
+# (D3, STM32MP25: compared here with /proc/device-tree/serial-number) and the
+# SysTick time driver (D4). `HIL R1` is graded too, since it measures the
+# SysTick rate on Linux's clock.
+# docs/book/src/dev/verification/runtime-runs.md is the runbook.
+#
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
 # mx95evkrpmsg.cfg on the EVK): the stock one gives Linux no right
@@ -53,12 +61,14 @@ RIGHTS=0
 grep -q "HIL S2 " "$DIST/firmware/"*.elf 2>/dev/null && RIGHTS=1
 PLATFORM=0
 grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
+RUNTIME=0
+grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
 REFUSAL=0
 grep -q "HIL P5 LPI2C1" "$DIST/firmware/"*.elf 2>/dev/null && REFUSAL=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
 # R1 needs ten send periods after the handshake.
 if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"
-elif [ "$PLATFORM" = 1 ]; then DURATION="${DURATION:-25}"
+elif [ "$PLATFORM" = 1 ] || [ "$RUNTIME" = 1 ]; then DURATION="${DURATION:-25}"
 else DURATION="${DURATION:-15}"; fi
 # `[profile] deploy_root` in every melt-pot manifest; the HMI paths are baked
 # into the application beneath it.
@@ -215,6 +225,17 @@ P4 yes async LPUART3 from generated Irqs, SetConfig round trip" ;;
     STAGES="$STAGES
 P5 yes LPI2C1 (not granted) refused as NotGranted(Denied)"
   fi
+fi
+if [ "$RUNTIME" = 1 ]; then
+  STAGES="$STAGES
+D1 yes GPIO edges: 100 through the jumper, none spurious, cancel-safe
+D2 yes interrupt executor keeps its period while thread mode spins"
+  [ "$BOARD" = stm32mp25 ] && STAGES="$STAGES
+D3 yes unique ID matches Linux's serial-number"
+  STAGES="$STAGES
+D4 yes SysTick time base: lap arithmetic and alarms"
+fi
+if [ "$PLATFORM" = 1 ] || [ "$RUNTIME" = 1 ]; then
   STAGES="$STAGES
 R1 yes firmware's 1 s send period on Linux's clock, within 2%"
 fi
@@ -261,12 +282,24 @@ P7 yes restart without a reset: P1-P6 pass again"
 fi
 
 # R1 carries a measurement, not a verdict: grade it here.
-if [ "$PLATFORM" = 1 ]; then
+if [ "$PLATFORM" = 1 ] || [ "$RUNTIME" = 1 ]; then
   mean="$(sed -n 's/.*HIL R1 interval mean_us=\([0-9]*\).*/\1/p' "$LOG" | head -n 1)"
   if [ -n "$mean" ] && [ "$mean" -ge 980000 ] && [ "$mean" -le 1020000 ]; then
     echo "HIL R1 PASS mean period ${mean} us" >> "$LOG"
   elif [ -n "$mean" ]; then
     echo "HIL R1 FAIL mean period ${mean} us, not 1 s +- 2%" >> "$LOG"
+  fi
+fi
+
+# D3 carries a value: U-Boot sets the serial-number property from the same OTP
+# words, in the same format (three words as uppercase hex).
+if [ "$RUNTIME" = 1 ] && [ "$BOARD" = stm32mp25 ]; then
+  fw="$(sed -n 's/.*HIL D3 uid serial=\([0-9A-F]*\).*/\1/p' "$LOG" | head -n 1)"
+  linux="$(tr -d '\000' < /proc/device-tree/serial-number 2>/dev/null)"
+  if [ -n "$fw" ] && [ "$fw" = "$linux" ]; then
+    echo "HIL D3 PASS uid serial $fw matches /proc/device-tree/serial-number" >> "$LOG"
+  elif [ -n "$fw" ]; then
+    echo "HIL D3 FAIL uid serial $fw, Linux has '${linux:-nothing}'" >> "$LOG"
   fi
 fi
 

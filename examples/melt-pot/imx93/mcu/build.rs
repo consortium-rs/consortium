@@ -12,6 +12,9 @@ fn main() {
     // give the CM33 LPI2C2, so both run the SUP-A4 I2C check (`i2c_check`).
     println!("cargo:rustc-check-cfg=cfg(platform_check)");
     println!("cargo:rustc-check-cfg=cfg(i2c_check)");
+    // `Consortium.runtime.toml` declares the `edge_sense` GPIO; only that build
+    // runs the SUP-D runtime run (`src/runtime_check.rs`).
+    println!("cargo:rustc-check-cfg=cfg(runtime_check)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
     if generated.contains("pub TPM1:") {
@@ -22,5 +25,8 @@ fn main() {
     }
     if generated.contains("pub LPI2C2:") {
         println!("cargo:rustc-cfg=i2c_check");
+    }
+    if generated.contains("pub EDGE_SENSE:") {
+        println!("cargo:rustc-cfg=runtime_check");
     }
 }
