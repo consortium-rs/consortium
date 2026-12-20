@@ -24,6 +24,9 @@ in place, adding three optional keys per peripheral:
 
     `shared` is true when another peripheral of the same map uses the same gate,
     so whoever enables it must count users before disabling it.
+  * `core_clock` (i.MX 95/952, on the chip, not a peripheral): the System
+    Manager clock `id` and `root` of the core itself (`M7`), which SysTick
+    counts. Its rate is read, never gated (SUP-D5.1).
   * `rifsc` (STM32MP2): the RIFSC entry that decides which core may use the
     peripheral, as the `id` ST's device-tree bindings name it and its `index` in
     the RISUP table. Read from ST's ResourcesManager header.
@@ -438,6 +441,11 @@ SCMI_ALIASES = {
 SCMI_BUS_ROOTS = {"BUSAON", "BUSWAKEUP"}
 
 
+# i.MX 95/952: the System Manager root clocking each core, read by SysTick's
+# `CLKSOURCE = 1` (SUP-D5.1). `M7SYSTICK` is the external reference, not used.
+SCMI_CORE_ROOTS = {"cm7": "M7"}
+
+
 def scmi_roots(header: Path) -> dict[str, int]:
     """Root name to SM clock id, from imx-sm `devices/<SoC>/drivers/fsl_clock.h`."""
     text = header.read_text()
@@ -465,6 +473,7 @@ def annotate_clocks(chip: dict, stem: str) -> None:
     names = {p["name"] for p in peripherals}
     for p in peripherals:
         p.pop("clock", None)
+    chip.pop("core_clock", None)
     if stem.startswith("stm32mp2"):
         if "RCC" not in names:
             return  # The STM32MP25 CM0+ reaches no RCC.
@@ -501,6 +510,10 @@ def annotate_clocks(chip: dict, stem: str) -> None:
             clock = p.get("clock")
             if clock and clock["root"] in SCMI_BUS_ROOTS:
                 clock["shared"] = True
+        core = SCMI_CORE_ROOTS.get(stem.split("_")[-1])
+        if core is not None:
+            # Read for its rate only: the core's own root is never gated.
+            chip["core_clock"] = {"kind": "scmi", "id": roots[core], "root": core}
 
 
 def annotate_rifsc(chip: dict, stem: str) -> None:

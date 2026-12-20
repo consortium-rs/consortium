@@ -1113,8 +1113,10 @@ its own SysTick:
   register model. The rate is read live by the HAL's `systick::core_frequency()`, not
   from the clock IR, as the STM32MP2 TIM2 path reads its kernel clock;
 - nothing else in Consortium uses SysTick, so the claim cannot conflict;
-- on i.MX 95/952 it is `CFG0901` until the chip data carries the M7 core clock's
-  System Manager id (`SUP-D5.1`).
+- on i.MX 95/952 the M7 cannot read its own clock, so generated `init()` reads the
+  System Manager's `M7` root (clock id 95, the chip dump's `core_clock` record) over
+  SCMI into the rate snapshot, and `systick::core_frequency()` serves it from there
+  (`SUP-D5.1`).
 
 ### Stages
 

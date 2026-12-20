@@ -6133,5 +6133,10 @@
     "syspll1_vco",
     "videopll1",
     "videopll1_vco"
-  ]
+  ],
+  "core_clock": {
+    "kind": "scmi",
+    "id": 95,
+    "root": "M7"
+  }
 }

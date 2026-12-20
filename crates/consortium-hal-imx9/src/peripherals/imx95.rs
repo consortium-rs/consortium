@@ -2334,6 +2334,10 @@ crate::claim::scmi_keys! {
     USDHC3 => 160,
 }
 
+/// System Manager clock id of this core's own root (`M7`),
+/// from the chip dump's `core_clock` record.
+pub(crate) const SCMI_CORE_CLOCK: u32 = 95;
+
 mod dma_requests {
     crate::dma::dma_trait_impl!(can::RxDma, CAN1, Dma3, DMA3_CH1, 1);
     crate::dma::dma_trait_impl!(lptmr::Dma, LPTMR1, Dma3, DMA3_CH2, 2);

@@ -943,7 +943,8 @@ Current top-level schema:
   i.MX 9 LPIT1), and every controller core gets one. `true` and `false` are rejected;
   a timer other than the default is `CFG0901` until SUP-C takes its rate from the
   clock IR. `"systick"` (SUP-D5) backs every controller core with its own SysTick,
-  claiming nothing (`CFG0901` on i.MX 95/952 until `SUP-D5.1`), and a core with no
+  claiming nothing (on i.MX 95/952 the M7 root's rate is read over SCMI into the
+  snapshot, `SUP-D5.1`), and a core with no
   supported timer (the STM32MP25 CM0+) falls back to it with a note. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted

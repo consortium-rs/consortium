@@ -1030,6 +1030,19 @@ changed. The work landed in data, platform plumbing and new chips:
 
 ### Dec 20, 2026
 
+- **`SUP-D5.1` SysTick on the i.MX 95/952 M7.** `annotate_chips.py` records each
+  M7 dump's own System Manager root as a chip-level `core_clock` (`M7`, id 95 =
+  `CLOCK_ROOT_M7` 54 + `CLOCK_NUM_SRC` 41 in imx-sm's `fsl_clock.h`, on both dies),
+  `consortium_data::chipmap::ChipMap::core_clock` reads it, and `gen_peripherals.py`
+  emits `SCMI_CORE_CLOCK`. The HAL's `clock::Clocks` snapshot keeps that rate
+  beside the singletons' (`clock::CORE_CLOCK`, `clock::core_frequency`), and
+  `systick::core_frequency()` serves it on i.MX 95/952 as it reads `m33_root` on
+  i.MX 93. `consortium-cfg` no longer refuses `time_driver = "systick"` there: the
+  SCMI snapshot reads the core clock whenever SysTick backs the core, and a map
+  without the record is `CFG0901`. Only the two i.MX 95/952 chip dumps and
+  singleton maps were regenerated (the annotation and generator steps of
+  `pac-regen`, the rest reproduced byte for byte). Not run on hardware.
+
 - **SUP-D5.** SysTick time driver.
   - `consortium_hal::time` (feature `time-driver`) holds `ReloadTimeDriver<C>`, an
     Embassy driver over any down-counting reload timer (`unsafe trait ReloadCounter`).

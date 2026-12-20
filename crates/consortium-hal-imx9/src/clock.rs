@@ -119,7 +119,7 @@ pub use imx93::{Clocks, core_frequency, live_lpcg_rate, root_frequency, source_f
 #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
 mod scmi;
 #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
-pub use scmi::{Clocks, clock_id, rate};
+pub use scmi::{CORE_CLOCK, Clocks, clock_id, core_frequency, rate};
 
 #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
 pub(crate) use gate::{GateState, open_gate};

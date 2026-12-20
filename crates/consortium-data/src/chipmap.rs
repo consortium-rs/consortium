@@ -131,6 +131,8 @@ struct RawChip {
     peripherals: Vec<RawPeripheral>,
     #[serde(default)]
     clock_nodes: Vec<String>,
+    #[serde(default)]
+    core_clock: Option<CoreClock>,
 }
 
 #[derive(serde::Deserialize)]
@@ -254,6 +256,20 @@ pub enum ClockGate {
     },
 }
 
+/// The clock of the core itself, as `scripts/pac/annotate_chips.py` records it:
+/// what SysTick counts. Read for its rate, never gated (SUP-D5.1).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum CoreClock {
+    /// An i.MX 95/952 System Manager root, reached over SCMI.
+    Scmi {
+        /// SCMI clock id of the root, e.g. 95 for the M7.
+        id: u32,
+        /// System Manager root name, e.g. `M7`.
+        root: String,
+    },
+}
+
 impl ClockGate {
     /// Whether another peripheral of the same map uses this gate, so enabling
     /// code must count users before disabling it.
@@ -330,6 +346,7 @@ pub struct ChipMap {
     /// Whether the chip PAC's `Interrupt` enum describes *this* core.
     pac_interrupts: bool,
     clock_nodes: Vec<String>,
+    core_clock: Option<CoreClock>,
     /// IRQSTEER numbering, on a core that has one.
     steer: Option<Steer>,
 }
@@ -337,6 +354,12 @@ pub struct ChipMap {
 impl ChipMap {
     pub fn clock_nodes(&self) -> &[String] {
         &self.clock_nodes
+    }
+
+    /// The clock the core runs from, where the chip data records one: on the
+    /// i.MX 95/952 M7, the System Manager root a controller reads for SysTick.
+    pub fn core_clock(&self) -> Option<&CoreClock> {
+        self.core_clock.as_ref()
     }
 
     pub fn peripheral_entries(&self) -> impl Iterator<Item = &PeripheralEntry> {
@@ -559,6 +582,7 @@ pub fn load(chip: &str, core: &str) -> Result<ChipMap, DataError> {
         irqs,
         pac_interrupts: entry.pac,
         clock_nodes: raw.clock_nodes,
+        core_clock: raw.core_clock,
         steer,
     })
 }
@@ -847,6 +871,23 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[test]
+    fn the_imx95_m7_records_its_own_root_for_systick() {
+        // imx-sm `CLOCK_ROOT_M7` (54) + `CLOCK_NUM_SRC` (41), on both dies.
+        for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+            let map = load(chip, "cm7").unwrap();
+            assert_eq!(
+                map.core_clock(),
+                Some(&CoreClock::Scmi {
+                    id: 95,
+                    root: "M7".into(),
+                })
+            );
+        }
+        assert_eq!(load("mimx9352", "cm33").unwrap().core_clock(), None);
+        assert_eq!(load("stm32mp257fak3", "cm33").unwrap().core_clock(), None);
     }
 
     fn mp_clock(chip: &str, name: &str) -> ClockGate {

@@ -976,6 +976,17 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.extend(f"    {n} => {i}," for n, i, sh in clocks if not sh)
         out.extend(["}", ""])
 
+    # The core's own System Manager root (SUP-D5.1): the rate SysTick counts,
+    # read into the snapshot and never gated.
+    core = chip.get("core_clock")
+    if core is not None and core["kind"] == "scmi":
+        out.append(
+            f"/// System Manager clock id of this core's own root (`{core['root']}`),"
+        )
+        out.append("/// from the chip dump's `core_clock` record.")
+        out.append(f"pub(crate) const SCMI_CORE_CLOCK: u32 = {core['id']};")
+        out.append("")
+
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}
         singletons = set(singleton_names(peripherals, target))

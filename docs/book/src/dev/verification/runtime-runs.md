@@ -103,10 +103,9 @@ D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
 
 ## Gaps
 
-- **FRDM-i.MX95.** SysTick refuses the M7 until its clock's System Manager id is in the
-  chip data (`SUP-D5.1`), and the M7's GPIO grants under `mx95frdmrpmsg.cfg` have not
-  been checked against a pair of free pads. A `Consortium.runtime.toml` for it waits
-  for both. Its D1.8 facts (the reset value of `ICNS`, whether the M7 reaches
+- **FRDM-i.MX95.** SysTick now backs the M7 (`SUP-D5.1`), but the run is not written
+  yet: the M7's GPIO grants under `mx95frdmrpmsg.cfg` have not been checked against a
+  pair of free pads. Its D1.8 facts (the reset value of `ICNS`, whether the M7 reaches
   `ICR`/`ISFR[1]` as reset leaves them) stay open.
 - **`ICR.LK` against a Linux probe.** Linux probes the GPIO port at boot, before
   remoteproc loads the firmware, so these runs never show that `LK` keeps an armed pin

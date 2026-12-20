@@ -18,7 +18,11 @@ use core::cell::RefCell;
 use critical_section::Mutex;
 
 use super::Frequency;
-use crate::chip::SCMI_CLOCKS;
+use crate::chip::{SCMI_CLOCKS, SCMI_CORE_CLOCK};
+
+/// The System Manager clock id of this core's own root (the M7's, 95 on both
+/// dies), which SysTick counts (SUP-D5.1). Read into the snapshot, never gated.
+pub const CORE_CLOCK: u32 = SCMI_CORE_CLOCK;
 
 /// The System Manager clock id behind singleton `name`, shared or not.
 pub const fn clock_id(name: &str) -> Option<u32> {
@@ -65,13 +69,14 @@ const fn eq(a: &[u8], b: &[u8]) -> bool {
 /// Rates read from the System Manager, keyed by clock id.
 ///
 /// Generated `init()` builds one with [`new`](Self::new), [`set`](Self::set)s
-/// every clock its manifest uses (each owned peripheral's, and BUSAON for the
-/// LPIT1 time driver), checks them against the manifest's `expect`s, and
+/// every clock its manifest uses (each owned peripheral's, BUSAON for the
+/// LPIT1 time driver, and [`CORE_CLOCK`] for SysTick), checks them against the manifest's `expect`s, and
 /// [`install`](Self::install)s it before the time driver and any driver.
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Clocks {
     rates: [Option<u64>; SCMI_CLOCKS.len()],
+    core: Option<u64>,
 }
 
 static SNAPSHOT: Mutex<RefCell<Option<Clocks>>> = Mutex::new(RefCell::new(None));
@@ -87,12 +92,16 @@ impl Clocks {
     pub const fn new() -> Self {
         Self {
             rates: [None; SCMI_CLOCKS.len()],
+            core: None,
         }
     }
 
-    /// Record clock `id`'s rate, for every singleton it feeds. An id no
-    /// singleton in the chip map uses is ignored.
+    /// Record clock `id`'s rate, for every singleton it feeds, or as the core's
+    /// for [`CORE_CLOCK`]. Any other id is ignored.
     pub fn set(&mut self, id: u32, hz: u64) {
+        if id == CORE_CLOCK {
+            self.core = Some(hz);
+        }
         for (rate, &(_, clock, _)) in self.rates.iter_mut().zip(SCMI_CLOCKS) {
             if clock == id {
                 *rate = Some(hz);
@@ -102,6 +111,9 @@ impl Clocks {
 
     /// Clock `id`'s recorded rate in hertz.
     pub fn get(&self, id: u32) -> Option<u64> {
+        if id == CORE_CLOCK {
+            return self.core;
+        }
         SCMI_CLOCKS
             .iter()
             .zip(&self.rates)
@@ -119,6 +131,11 @@ impl Clocks {
 /// Clock `id`'s rate in hertz from the installed snapshot.
 pub fn rate(id: u32) -> Option<u64> {
     critical_section::with(|cs| SNAPSHOT.borrow_ref(cs).as_ref()?.get(id))
+}
+
+/// The core clock's rate from the installed snapshot: what SysTick counts.
+pub fn core_frequency() -> Option<Frequency> {
+    rate(CORE_CLOCK).map(Frequency::from_hz)
 }
 
 /// Singleton `instance`'s functional rate from the installed snapshot.
@@ -154,5 +171,17 @@ mod tests {
         assert_eq!(frequency("LPIT1"), Some(Frequency::from_hz(133_333_333)));
         assert_eq!(frequency("CAN1"), None);
         assert_eq!(rate(0xffff), None);
+    }
+
+    #[test]
+    fn the_core_clock_is_kept_although_no_singleton_uses_it() {
+        assert_eq!(CORE_CLOCK, 95);
+        assert!(SCMI_CLOCKS.iter().all(|&(_, id, _)| id != CORE_CLOCK));
+        let mut clocks = Clocks::new();
+        assert_eq!(clocks.get(CORE_CLOCK), None);
+        clocks.set(CORE_CLOCK, 800_000_000);
+        assert_eq!(clocks.get(CORE_CLOCK), Some(800_000_000));
+        clocks.install();
+        assert_eq!(core_frequency(), Some(Frequency::from_hz(800_000_000)));
     }
 }

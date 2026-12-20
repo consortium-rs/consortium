@@ -1,8 +1,0 @@
-[profile]
-chip        = "mimx9596xvt"
-shared      = "./shared"
-deploy_root = "/opt/consortium"
-time_driver = "systick"
-
-[peripheral.lpuart3]
-owner = "cm7"

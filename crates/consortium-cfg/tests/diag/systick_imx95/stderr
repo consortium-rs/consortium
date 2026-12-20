@@ -1,5 +1,0 @@
-error[CFG0901]: SysTick cannot back the i.MX 95/952 time driver until the M7 core clock's System Manager id is in the chip data (SUP-D5.1)
-  ┌─ systick_imx95/Consortium.toml:5:15
-  │
-5 │ time_driver = "systick"
-  │               ^^^^^^^^^

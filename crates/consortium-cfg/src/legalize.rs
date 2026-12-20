@@ -43,11 +43,6 @@ pub(crate) fn apply(
     let at = path("profile").key("time_driver");
     let diagnostic = |message| Diagnostic::error(Code::TIME_DRIVER, message).at(at.clone());
     let systick = timer_name == "SYSTICK";
-    if systick && family == Family::Imx95 {
-        return Err(dcx.emit_error(diagnostic(
-            "SysTick cannot back the i.MX 95/952 time driver until the M7 core clock's System Manager id is in the chip data (SUP-D5.1)".into(),
-        )));
-    }
     let width = timer_width(family, &timer_name);
     if width.is_none() && !systick {
         return Err(dcx.emit_error(diagnostic(format!(
@@ -84,7 +79,36 @@ pub(crate) fn apply(
                 clock: None,
             });
         };
+        // On i.MX 95/952 SysTick's rate is the core's System Manager root, read
+        // over SCMI at boot (SUP-D5.1), so the chip data must name that root.
+        let systick_rate_known = |ir: &IrBuilder| {
+            family != Family::Imx95
+                || ir
+                    .0
+                    .target
+                    .chipmap(core)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|map| map.core_clock().is_some())
+        };
         if systick {
+            if !systick_rate_known(ir) {
+                // As for a timer: a core with no chip map gets a note, a map
+                // without the core's root an error.
+                let mapped = matches!(ir.0.target.chipmap(core), Ok(Some(_)));
+                let mut notice = diagnostic(if mapped {
+                    format!(
+                        "SysTick cannot back the {core} time driver: the chip data names no System Manager clock for the core"
+                    )
+                } else {
+                    format!("{core} has no chip map to read its SysTick rate from")
+                });
+                if !mapped {
+                    notice.level = Level::Note;
+                }
+                dcx.emit(notice);
+                continue;
+            }
             systick_driver(ir);
             continue;
         }
@@ -112,13 +136,13 @@ pub(crate) fn apply(
                 // The STM32MP25 CM0+ reaches no TIM2-5/12/15: it falls back to its
                 // SysTick, so every controller core keeps a time driver.
                 notice.level = Level::Note;
-                if family == Family::Imx95 {
-                    notice.message = format!("{core} has no supported time-driver timer");
-                } else {
+                if systick_rate_known(ir) {
                     notice.message = format!(
                         "{core} has no supported time-driver timer, so its SysTick backs the time driver"
                     );
                     systick_driver(ir);
+                } else {
+                    notice.message = format!("{core} has no supported time-driver timer");
                 }
             }
             dcx.emit(notice);

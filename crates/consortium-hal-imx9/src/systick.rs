@@ -22,10 +22,11 @@
 //! calls `on_interrupt`. The time base and alarm logic are
 //! `consortium_hal::time::ReloadTimeDriver`'s; this module is the register model.
 //!
-//! SysTick counts the processor clock. On the i.MX 93 CM33 that is `m33_root`, read
-//! by `core_frequency`. The i.MX 95/952 M7's clock is a System Manager root whose
-//! id the chip data does not carry yet, so `consortium-cfg` refuses `"systick"`
-//! there (SUP-D5.1) and this HAL offers no `core_frequency` for it.
+//! SysTick counts the processor clock, which `core_frequency` reads. On the
+//! i.MX 93 CM33 that is `m33_root`, sampled live from the CCM. On the i.MX 95/952
+//! M7 it is the System Manager's `M7` root ([`clock::CORE_CLOCK`](crate::clock),
+//! SUP-D5.1), which the M7 cannot read itself: generated `init()` reads it over
+//! SCMI into the rate snapshot before the driver starts.
 
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 use consortium_hal::time::ReloadCounter;
@@ -110,21 +111,18 @@ unsafe impl ReloadCounter for SysTick {
     }
 }
 
-/// The rate SysTick counts: the CM33's `m33_root`, read live from the CCM.
+/// The rate SysTick counts: on i.MX 93 the CM33's `m33_root`, read live from
+/// the CCM; on i.MX 95/952 the M7 root from the installed rate snapshot.
 ///
 /// # Panics
 ///
-/// If the root is off or its parent cannot be read.
-#[cfg(all(
-    target_arch = "arm",
-    target_os = "none",
-    feature = "mimx93",
-    not(feature = "mimx95")
-))]
+/// On i.MX 93, if the root is off or its parent cannot be read; on i.MX 95/952,
+/// if no snapshot holding the core clock is installed.
+#[cfg(all(target_arch = "arm", target_os = "none"))]
 pub fn core_frequency() -> u32 {
     let rate = consortium_core::log::unwrap!(
         crate::clock::core_frequency(),
-        "the CM33 clock root is unreadable"
+        "the core clock is unknown (i.MX 95/952: not in the rate snapshot)"
     );
     consortium_core::log::unwrap!(u32::try_from(rate.whole_hz()).ok(), "core clock")
 }
