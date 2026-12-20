@@ -66,7 +66,7 @@ Driver(Driver { name: "lpuart2", instance: ResourceId(2), pins: [("rx", Resource
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(12), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(9), data: ResourceId(7), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(10), data: ResourceId(8), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(11), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(18), ResourceId(13), ResourceId(17), ResourceId(14)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(1), clock: Some(ResourceId(25)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(25)) }
 Gpio(Gpio { name: "probe_in", pin: ResourceId(20), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })
 Gpio(Gpio { name: "probe_out", pin: ResourceId(19), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
 SecureStage { core: Mcore(Cm33), regions: [ResourceId(15), ResourceId(16)] }

@@ -137,14 +137,46 @@ pub struct LpitTimeDriver {
     queue: Mutex<RefCell<Queue>>,
 }
 
-embassy_time_driver::time_driver_impl!(static DRIVER: LpitTimeDriver = LpitTimeDriver {
+static DRIVER: LpitTimeDriver = LpitTimeDriver {
     base: AtomicPtr::new(core::ptr::null_mut()),
     period: AtomicU32::new(0),
     scale_tick: AtomicU32::new(1),
     scale_count: AtomicU32::new(1),
     alarm: Mutex::new(AlarmState::new()),
     queue: Mutex::new(RefCell::new(Queue::new())),
-});
+};
+
+/// The registered face of the LPIT driver: [`time_driver!`](crate::time_driver)
+/// installs one as the global Embassy driver, and it forwards to the HAL's own
+/// LPIT state. Registration is the firmware's (its generated code), as on
+/// STM32MP2, so a core on its SysTick (SUP-D5) links no LPIT driver.
+#[doc(hidden)]
+pub struct Registered;
+
+impl Driver for Registered {
+    fn now(&self) -> u64 {
+        DRIVER.now()
+    }
+
+    fn schedule_wake(&self, at: u64, waker: &core::task::Waker) {
+        DRIVER.schedule_wake(at, waker);
+    }
+}
+
+#[doc(hidden)]
+pub use embassy_time_driver::time_driver_impl as __time_driver_impl;
+
+/// Install the LPIT time driver as the global Embassy time driver.
+///
+/// Generated `init()` emits this beside [`bringup`] and the timer vector.
+#[macro_export]
+macro_rules! time_driver {
+    ($driver:ident) => {
+        $crate::timer_driver::__time_driver_impl!(
+            static $driver: $crate::timer_driver::Registered = $crate::timer_driver::Registered
+        );
+    };
+}
 
 fn lpit() -> Option<LPIT> {
     let ptr = DRIVER.base.load(Ordering::Acquire);

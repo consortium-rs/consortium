@@ -29,7 +29,7 @@ pub struct CoreSetup {
     pub peripherals: Peripherals,
     pub(crate) core_peripherals: HashMap<VisibleCore, Vec<String>>,
     pub(crate) controllers: HashMap<VisibleCore, ControllerSetup>,
-    pub(crate) time_drivers: HashMap<VisibleCore, String>,
+    pub(crate) time_drivers: HashMap<VisibleCore, crate::emit::rust::time::TimeBase>,
     /// Each controller core's `[executor.*]` entries, in name order (SUP-D2).
     pub(crate) executors: HashMap<VisibleCore, Vec<crate::emit::rust::executor::Executor>>,
 }

@@ -114,7 +114,7 @@ pub const fn lpcg(name: &str) -> Option<u32> {
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
 pub(crate) mod imx93;
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-pub use imx93::{Clocks, live_lpcg_rate, root_frequency, source_frequency};
+pub use imx93::{Clocks, core_frequency, live_lpcg_rate, root_frequency, source_frequency};
 
 #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
 mod scmi;

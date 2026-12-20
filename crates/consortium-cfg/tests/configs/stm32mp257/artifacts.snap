@@ -406,6 +406,19 @@ fn _generated() {
             }
         });
     }
+    #[cfg(target_arch = "arm")]
+    ::consortium_hal_stm32mp2::systick_time_driver!(__CONSORTIUM_TIME_DRIVER);
+    /// Interrupt vectors for this endpoint's generated bring-up.
+    #[cfg(target_arch = "arm")]
+    mod __consortium_vectors {
+        #[allow(unused_imports)]
+        use ::consortium_hal_stm32mp2::interrupt;
+        #[unsafe(no_mangle)]
+        #[allow(non_snake_case)]
+        extern "C" fn SysTick() {
+            super::__CONSORTIUM_TIME_DRIVER.on_interrupt();
+        }
+    }
     /// Runtime bring-up policy. Enabled manifest steps default on.
     #[cfg(target_arch = "arm")]
     #[non_exhaustive]
@@ -457,6 +470,19 @@ fn _generated() {
         ::consortium_runtime_mcu::log::trace!("before chip init");
         let __p = ::consortium_hal_stm32mp2::init();
         ::consortium_runtime_mcu::log::trace!("after chip init");
+        let __core_hz = ::consortium_hal_stm32mp2::systick::core_frequency();
+        // SAFETY: generated `init` runs once, and nothing else in the
+        // firmware's generated code uses SysTick.
+        unsafe {
+            ::consortium_hal_stm32mp2::systick::start(
+                &__CONSORTIUM_TIME_DRIVER,
+                __core_hz,
+                0x80,
+            )
+        };
+        ::consortium_runtime_mcu::log::trace!(
+            "consortium controller init: time driver up"
+        );
         __consortium_install_channels(__p.IPCC2);
         let channels = Channels::take();
         let peripherals = Peripherals {};
@@ -545,6 +571,7 @@ fn _generated() {
     /// Interrupt vectors for this endpoint's generated bring-up.
     #[cfg(target_arch = "arm")]
     mod __consortium_vectors {
+        #[allow(unused_imports)]
         use ::consortium_hal_stm32mp2::interrupt;
         #[::consortium_hal_stm32mp2::interrupt]
         fn TIM2() {

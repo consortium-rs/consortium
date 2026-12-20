@@ -56,5 +56,5 @@ Driver(Driver { name: "tpm1", instance: ResourceId(2), pins: [], hw: HwConfig { 
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(10), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(7), data: ResourceId(5), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(8), data: ResourceId(6), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(9), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(16), ResourceId(11), ResourceId(15), ResourceId(12)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(1), clock: Some(ResourceId(20)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(20)) }
 SecureStage { core: Mcore(Cm33), regions: [ResourceId(13), ResourceId(14)] }

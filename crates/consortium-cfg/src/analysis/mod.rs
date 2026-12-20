@@ -33,6 +33,7 @@ use crate::emit::rust::peripheral::{
     PeripheralHandler, PeripheralInstance, PeripheralInterrupt, Peripherals,
 };
 use crate::emit::rust::region::Region;
+use crate::emit::rust::time::TimeBase;
 use uio_layout::SharedWindow;
 use uio_layout::ToUio;
 use vector_table::{BellA, HardwareDoorbell};
@@ -418,8 +419,17 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
                 .functions()
                 .iter()
                 .filter_map(|function| match function {
-                    Function::TimeDriver { core, timer, .. } => match &ir[*timer].info {
-                        ResourceInfo::Peripheral { singleton } => Some((*core, singleton.clone())),
+                    Function::TimeDriver {
+                        core, timer: None, ..
+                    } => Some((*core, TimeBase::SysTick)),
+                    Function::TimeDriver {
+                        core,
+                        timer: Some(timer),
+                        ..
+                    } => match &ir[*timer].info {
+                        ResourceInfo::Peripheral { singleton } => {
+                            Some((*core, TimeBase::Timer(singleton.clone())))
+                        }
                         _ => None,
                     },
                     _ => None,

@@ -167,7 +167,8 @@ About 4–5 weeks.
 | `SUP-D2.1` | i.MX 9 `uid`, read from the EdgeLock Enclave's `GET_INFO`                                                  | 2–3 days          |                                                                                |
 | `SUP-D3`   | Low power, once there is a suspend story                                                                   | By demand         |                                                                                |
 | `SUP-D4`   | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks         | [Pipeline, SUP-D4](../support/cfg/pipeline.md#sup-d4-complete-generated-trees) |
-| `SUP-D5`   | SysTick time driver                                                                                        | 2–3 days          | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
+| `SUP-D5`   | SysTick time driver                                                                                        | Done (2026-12-20) | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
+| `SUP-D5.1` | SysTick on the i.MX 95/952 M7, once the chip data carries its System Manager clock id                      | 1 day             |                                                                                |
 
 ## SUP-E HAL breadth
 

@@ -63,5 +63,5 @@ Driver(Driver { name: "lpuart3", instance: ResourceId(2), pins: [("rx", Resource
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(14), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(11), data: ResourceId(8), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(12), data: ResourceId(9), ack: None, message: "SensorReading" }], instance: Some(7), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(13), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(21), ResourceId(18), ResourceId(20), ResourceId(19)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(1), clock: Some(ResourceId(22)) }
+TimeDriver { core: Mcore(Cm7), timer: Some(ResourceId(1)), clock: Some(ResourceId(22)) }
 ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(10), channels: [(ResourceId(5), ResourceId(15)), (ResourceId(6), ResourceId(16)), (ResourceId(7), ResourceId(17))] }

@@ -256,6 +256,8 @@ pub mod lptmr;
 
 pub mod spi;
 
+pub mod systick;
+
 pub mod timer_driver;
 
 pub mod timer;

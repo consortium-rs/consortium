@@ -126,6 +126,8 @@ pub mod line;
 pub mod mode;
 pub mod pinctrl;
 pub mod pmi;
+#[cfg(feature = "time-driver")]
+pub mod time;
 pub mod timeout;
 
 /// Ownership handle and marker trait for peripheral singletons, re-exported so

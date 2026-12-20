@@ -387,7 +387,9 @@ pub enum Function {
     },
     TimeDriver {
         core: VisibleCore,
-        timer: ResourceId,
+        /// The timer peripheral, or `None` for the core's own SysTick, which is
+        /// no chip resource (SUP-D5).
+        timer: Option<ResourceId>,
         clock: Option<ResourceId>,
     },
     SecureStage {
@@ -461,7 +463,7 @@ impl Function {
                 }
             }
             Self::TimeDriver { timer, clock, .. } => {
-                *timer = map(*timer);
+                *timer = timer.map(&map);
                 *clock = clock.map(&map);
             }
             Self::ScmiAgent {

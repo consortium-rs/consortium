@@ -39,5 +39,5 @@ functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(4), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(5), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(12), ResourceId(7), ResourceId(11), ResourceId(8)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(0), clock: Some(ResourceId(14)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(0)), clock: Some(ResourceId(14)) }
 SecureStage { core: Mcore(Cm33), regions: [ResourceId(9), ResourceId(10)] }

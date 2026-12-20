@@ -483,9 +483,12 @@ fn _generated() {
         "{=u32}", { use ::core::sync::atomic:: { AtomicU32, Ordering }; static COUNT :
         AtomicU32 = AtomicU32::new(0); COUNT.fetch_add(1, Ordering::Relaxed) }
     );
+    #[cfg(target_arch = "arm")]
+    ::consortium_hal_imx9::time_driver!(__CONSORTIUM_TIME_DRIVER);
     /// Interrupt vectors for this endpoint's generated bring-up.
     #[cfg(target_arch = "arm")]
     mod __consortium_vectors {
+        #[allow(unused_imports)]
         use ::consortium_hal_imx9::interrupt;
         #[::consortium_hal_imx9::interrupt]
         fn LPIT1() {

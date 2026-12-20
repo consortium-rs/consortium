@@ -271,3 +271,5 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-19** **HAL/cfg.** `SUP-D2` `[executor.<name>]` interrupt executors, the STM32MP2
   `uid`, the `consortium_core::log` panic/assert/`unwrap!` shim, and `defmt::Format` on
   the HALs' public types ([detail](support.md#dec-19-2026)).
+- **2026-12-20** **HAL/cfg.** `SUP-D5` the SysTick time driver: `time_driver = "systick"`,
+  and the STM32MP25 CM0+ falls back to it ([detail](support.md#dec-20-2026)).

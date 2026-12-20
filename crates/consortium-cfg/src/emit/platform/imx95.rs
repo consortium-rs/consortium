@@ -703,7 +703,7 @@ fn owner(ir: &SystemIr, id: ResourceId) -> Option<(Machine, ManifestPath)> {
             Owner::Core(core) => core,
             Owner::Platform(PlatformUser::TimeDriver) => {
                 ir.functions().iter().find_map(|function| match function {
-                    Function::TimeDriver { core, timer, .. } if *timer == id => Some(*core),
+                    Function::TimeDriver { core, timer, .. } if *timer == Some(id) => Some(*core),
                     _ => None,
                 })?
             }

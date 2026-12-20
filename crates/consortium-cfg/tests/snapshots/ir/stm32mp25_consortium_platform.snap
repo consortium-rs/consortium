@@ -78,6 +78,6 @@ Driver(Driver { name: "uart5", instance: ResourceId(2), pins: [("rx", ResourceId
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(13), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(11), data: ResourceId(9), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(11), data: ResourceId(10), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(12), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(17), ResourceId(14), ResourceId(16), ResourceId(15)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(1), clock: Some(ResourceId(28)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(28)) }
 Gpio(Gpio { name: "orange_led", pin: ResourceId(19), exti: None, mode: Some(Output), active: Low, initial: Some(Inactive), interrupt: None, use_: None })
 Gpio(Gpio { name: "user2", pin: ResourceId(18), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })

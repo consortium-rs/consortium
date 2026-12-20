@@ -942,8 +942,9 @@ Current top-level schema:
   vector, and `defmt::timestamp!`: omitted means the family default (STM32MP2 TIM2,
   i.MX 9 LPIT1), and every controller core gets one. `true` and `false` are rejected;
   a timer other than the default is `CFG0901` until SUP-C takes its rate from the
-  clock IR, and `"systick"` comes in SUP-D5. A core with no supported timer (the
-  STM32MP25 CM0+) gets a note and no driver. `workspace` (`nested`, the default, or
+  clock IR. `"systick"` (SUP-D5) backs every controller core with its own SysTick,
+  claiming nothing (`CFG0901` on i.MX 95/952 until `SUP-D5.1`), and a core with no
+  supported timer (the STM32MP25 CM0+) falls back to it with a note. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a
@@ -1204,7 +1205,11 @@ carries no lifetime bookkeeping.
 
 Controller init still resets a configured CDBG ring, configures MPU/NVIC, enables CM7
 data cache for cached windows, and brings up the Embassy time driver (STM32MP2 TIM2 /
-i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
+i.MX9 LPIT1, or SysTick), emitting its registration (`<hal>::time_driver!` or
+`<hal>::systick_time_driver!`; no HAL registers a driver itself), the matching vector
+and `defmt::timestamp!`. The SysTick path is `consortium_hal::time::ReloadTimeDriver`
+(feature `time-driver`, which both chip HALs enable) over each HAL's `systick`
+register model, at the processor clock its `systick::core_frequency()` reads live. See
 `consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
 time driver takes TIM2's kernel rate from `peripherals::TIM2::frequency()` (the
 generated rate snapshot, else a live RCC read). On the DK that rate is 200 MHz: the

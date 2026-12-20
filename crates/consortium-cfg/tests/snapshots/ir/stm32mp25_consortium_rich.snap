@@ -186,6 +186,6 @@ IpcChannel(IpcChannel { name: "control", declaration: 1, memory: ResourceId(35),
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(34), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(32), data: ResourceId(26), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(32), data: ResourceId(27), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(33), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(39), ResourceId(36), ResourceId(38), ResourceId(37)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(11), clock: Some(ResourceId(69)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(11)), clock: Some(ResourceId(69)) }
 Gpio(Gpio { name: "orange_led", pin: ResourceId(41), exti: None, mode: Some(Output), active: Low, initial: Some(Inactive), interrupt: None, use_: None })
 Gpio(Gpio { name: "user2", pin: ResourceId(40), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })

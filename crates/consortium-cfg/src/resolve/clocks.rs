@@ -119,6 +119,10 @@ pub(crate) fn resolve(
                 }
             }
             Function::TimeDriver { core, timer, clock } => {
+                // SysTick is in the core and has no gate.
+                let Some(timer) = timer else {
+                    continue;
+                };
                 // The peripheral verifier reports a declaration of the reserved
                 // time driver timer, with both origins.
                 if ir.0[*timer].grants.len() > 1 {

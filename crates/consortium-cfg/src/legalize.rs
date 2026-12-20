@@ -42,14 +42,18 @@ pub(crate) fn apply(
     let timer_name = selection.unwrap_or(default).to_ascii_uppercase();
     let at = path("profile").key("time_driver");
     let diagnostic = |message| Diagnostic::error(Code::TIME_DRIVER, message).at(at.clone());
-    let Some(width) = timer_width(family, &timer_name) else {
-        let message = if timer_name == "SYSTICK" {
-            "SysTick time-driver support is planned for SUP-D5".into()
-        } else {
-            format!("{timer_name} is unsupported by the {family:?} time driver")
-        };
-        return Err(dcx.emit_error(diagnostic(message)));
-    };
+    let systick = timer_name == "SYSTICK";
+    if systick && family == Family::Imx95 {
+        return Err(dcx.emit_error(diagnostic(
+            "SysTick cannot back the i.MX 95/952 time driver until the M7 core clock's System Manager id is in the chip data (SUP-D5.1)".into(),
+        )));
+    }
+    let width = timer_width(family, &timer_name);
+    if width.is_none() && !systick {
+        return Err(dcx.emit_error(diagnostic(format!(
+            "{timer_name} is unsupported by the {family:?} time driver"
+        ))));
+    }
 
     let errors = dcx.error_count();
     let mut cores = BTreeSet::new();
@@ -72,6 +76,18 @@ pub(crate) fn apply(
     let mut narrow = false;
     for core in cores {
         let core: VisibleCore = core.parse().expect("core name round-trips");
+        // SysTick is in the core: it claims nothing and needs no chip map (SUP-D5).
+        let systick_driver = |ir: &mut IrBuilder| {
+            ir.0.functions.push(Function::TimeDriver {
+                core,
+                timer: None,
+                clock: None,
+            });
+        };
+        if systick {
+            systick_driver(ir);
+            continue;
+        }
         let map = ir.0.target.chipmap(core).map_err(|error| {
             dcx.emit_error(Diagnostic::from_cfg_error(&error.into()).at(at.clone()))
         })?;
@@ -93,10 +109,17 @@ pub(crate) fn apply(
                 .peripheral_entries()
                 .any(|entry| timer_width(family, &entry.name).is_some())
             {
+                // The STM32MP25 CM0+ reaches no TIM2-5/12/15: it falls back to its
+                // SysTick, so every controller core keeps a time driver.
                 notice.level = Level::Note;
-                notice.message = format!(
-                    "{core} has no supported time-driver timer. SysTick support is planned for SUP-D5"
-                );
+                if family == Family::Imx95 {
+                    notice.message = format!("{core} has no supported time-driver timer");
+                } else {
+                    notice.message = format!(
+                        "{core} has no supported time-driver timer, so its SysTick backs the time driver"
+                    );
+                    systick_driver(ir);
+                }
             }
             dcx.emit(notice);
             continue;
@@ -112,7 +135,7 @@ pub(crate) fn apply(
             )));
             continue;
         }
-        narrow |= width == 16;
+        narrow |= width == Some(16);
         let info = ResourceInfo::Peripheral {
             singleton: timer.name.clone(),
         };
@@ -132,11 +155,11 @@ pub(crate) fn apply(
         );
         ir.0.functions.push(Function::TimeDriver {
             core,
-            timer,
+            timer: Some(timer),
             clock: None,
         });
     }
-    if timer_name != default {
+    if timer_name != default && !systick {
         let message = match family {
             Family::Stm32mp2 => format!(
                 "only TIM2 can back the STM32MP2 time driver until {timer_name} is validated on hardware in SUP-C1.8"

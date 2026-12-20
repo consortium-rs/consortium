@@ -118,6 +118,25 @@ pub fn live_lpcg_rate(key: u32) -> Option<u64> {
     Some(root_rate(root, read)?.whole_hz())
 }
 
+/// The CM33's own clock root, `m33_root` (CCM root 3, Linux's `clk-imx93.c`), with
+/// its `LOW_SPEED_IO_SEL` parents. It feeds no peripheral, so it is not in the
+/// generated `CLOCK_ROOTS`.
+const M33_ROOT: Root = Root {
+    instance: "CM33",
+    index: 3,
+    parents: [
+        "osc_24m",
+        "sys_pll_pfd0_div2",
+        "sys_pll_pfd1_div2",
+        "video_pll",
+    ],
+};
+
+/// Read the CM33's processor clock live, which SysTick counts (SUP-D5).
+pub fn core_frequency() -> Option<Frequency> {
+    root_rate(&M33_ROOT, read)
+}
+
 fn read(address: u32) -> Option<u32> {
     #[cfg(all(target_arch = "arm", target_os = "none"))]
     {
