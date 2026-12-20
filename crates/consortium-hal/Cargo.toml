@@ -31,16 +31,16 @@ std = ["consortium-core/std"]
 [dependencies]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
-consortium-core      = { default-features = false, path = "../consortium-core", version = "0.7.0" }
-defmt                = { optional = true, version = "1" }
-critical-section     = { version = "1.2.0" }
-embassy-hal-internal = { version = "0.5.0" }
-embassy-sync         = { version = "0.9.0" }
-embassy-time-driver  = { optional = true, version = "0.2.3" }
+consortium-core          = { default-features = false, path = "../consortium-core", version = "0.7.0" }
+defmt                    = { optional = true, version = "1" }
+critical-section         = { version = "1.2.0" }
+embassy-hal-internal     = { version = "0.5.0" }
+embassy-sync             = { version = "0.9.0" }
+embassy-time-driver      = { optional = true, version = "0.2.3" }
 embassy-time-queue-utils = { optional = true, version = "0.3.2" }
-embedded-can         = { optional = true, version = "0.4.1" }
-embedded-hal         = { optional = true, workspace = true }
-embedded-hal-async   = { optional = true, version = "1.0" }
+embedded-can             = { optional = true, version = "0.4.1" }
+embedded-hal             = { optional = true, workspace = true }
+embedded-hal-async       = { optional = true, version = "1.0" }
 
 [dev-dependencies]
 # A host `critical_section` for the stand-in HAL's `Peripherals::take`.
