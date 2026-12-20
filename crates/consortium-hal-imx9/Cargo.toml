@@ -29,9 +29,9 @@ rt = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
 defmt = [
   "consortium-core/defmt",
   "consortium-hal/defmt",
-  "embedded-hal/defmt-03",
   "consortium-pac-imx9/defmt",
   "dep:defmt",
+  "embedded-hal/defmt-03",
 ]
 
 [dependencies]

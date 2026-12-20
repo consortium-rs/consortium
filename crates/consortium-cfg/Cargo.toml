@@ -28,8 +28,8 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-codespan-reporting              = { default-features = false, features = ["std"], version = "0.13.1" }
-consortium-data                 = { path = "../consortium-data", version = "0.7.0" }
+codespan-reporting = { default-features = false, features = ["std"], version = "0.13.1" }
+consortium-data    = { path = "../consortium-data", version = "0.7.0" }
 # Host-buildable facts only (architecture rule R5): the CIPC window geometry
 # (`consortium_ipc_transport_memory::facts`) and the secure stage's table format and
 # version hash (`consortium_pmi_cmse::facts`). Default features stay off so neither

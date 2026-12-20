@@ -128,7 +128,10 @@ unsafe fn read(base: *const u32) -> Result<Uid, Error> {
     for (index, word) in words.iter_mut().enumerate() {
         let otp = FIRST_WORD + index;
         // SAFETY: the caller guarantees the block covers `OTPVLDRx` for `otp`.
-        let valid = unsafe { base.wrapping_add((OTPVLDR + 4 * (otp / 32)) / 4).read_volatile() };
+        let valid = unsafe {
+            base.wrapping_add((OTPVLDR + 4 * (otp / 32)) / 4)
+                .read_volatile()
+        };
         if valid & (1 << (otp % 32)) == 0 {
             return Err(Error::NotShadowed(otp));
         }
