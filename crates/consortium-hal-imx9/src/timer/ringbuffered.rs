@@ -22,6 +22,7 @@ use crate::hal::mode::Async;
 
 /// Input-capture edge selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CaptureEdge {
     Rising,
     Falling,
@@ -185,11 +186,9 @@ pub struct PwmTransfer<'a> {
 impl PwmTransfer<'_> {
     /// Busy-wait for completion.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
-        let result = self
-            .transfer
-            .take()
-            .expect("transfer already consumed")
-            .wait_blocking();
+        let result =
+            consortium_core::log::unwrap!(self.transfer.take(), "transfer already consumed")
+                .wait_blocking();
         self.disable_request();
         result
     }
@@ -206,11 +205,10 @@ impl Future for PwmTransfer<'_> {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let result = Pin::new(
-            this.transfer
-                .as_mut()
-                .expect("transfer polled after completion"),
-        )
+        let result = Pin::new(consortium_core::log::unwrap!(
+            this.transfer.as_mut(),
+            "transfer polled after completion"
+        ))
         .poll(cx);
         if result.is_ready() {
             drop(this.transfer.take());
@@ -237,11 +235,9 @@ pub struct CaptureTransfer<'a> {
 impl CaptureTransfer<'_> {
     /// Busy-wait for all timestamps.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
-        let result = self
-            .transfer
-            .take()
-            .expect("transfer already consumed")
-            .wait_blocking();
+        let result =
+            consortium_core::log::unwrap!(self.transfer.take(), "transfer already consumed")
+                .wait_blocking();
         self.disable_request();
         result
     }
@@ -258,11 +254,10 @@ impl Future for CaptureTransfer<'_> {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let result = Pin::new(
-            this.transfer
-                .as_mut()
-                .expect("transfer polled after completion"),
-        )
+        let result = Pin::new(consortium_core::log::unwrap!(
+            this.transfer.as_mut(),
+            "transfer polled after completion"
+        ))
         .poll(cx);
         if result.is_ready() {
             drop(this.transfer.take());
@@ -351,7 +346,7 @@ impl<'a, 'd, T> RingBufferedPwm<'a, 'd, T> {
     }
 
     fn ring_mut(&mut self) -> &mut WritableRingBuffer<'a, u32> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 
     fn disable_request(&self) {
@@ -445,7 +440,7 @@ impl<'a, 'd, T> RingBufferedCapture<'a, 'd, T> {
     }
 
     fn ring_mut(&mut self) -> &mut ReadableRingBuffer<'a, u32> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 
     fn disable_request(&self) {

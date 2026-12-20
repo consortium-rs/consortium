@@ -50,6 +50,7 @@ pub use ringbuffered::{
 
 /// A timer capture/compare channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Channel {
     /// Channel 1.
     Ch1,
@@ -98,6 +99,7 @@ timer_channels!(Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3, Ch4 => Ch4);
 
 /// Output polarity of a timer channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Polarity {
     /// Output is high while the channel is active.
     ActiveHigh,
@@ -107,6 +109,7 @@ pub enum Polarity {
 
 /// Width of a timer's counter and auto-reload register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum TimerWidth {
     /// 16-bit timer.
     Bits16,
@@ -116,6 +119,7 @@ pub enum TimerWidth {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that

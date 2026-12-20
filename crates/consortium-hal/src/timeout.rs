@@ -36,6 +36,7 @@
 /// budget bounds one wait step (one byte, one FIFO slot, one idle flag), not
 /// the whole transaction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Timeout {
     polls: u32,
 }
@@ -87,6 +88,7 @@ impl Default for Timeout {
 
 /// One wait in progress; see [`Timeout::start`].
 #[derive(Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Deadline {
     remaining: u32,
 }
@@ -107,6 +109,7 @@ impl Deadline {
 /// A bounded wait ran out of polls. Drivers map it to their own
 /// `Error::Timeout`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct TimedOut;
 
 #[cfg(test)]

@@ -307,21 +307,61 @@ fn explicit_default_reserves_the_timer_for_the_core_that_can_reach_it() {
         .functions()
         .iter()
         .filter_map(|function| match function {
-            Function::TimeDriver { core, timer, .. } => Some((*core, *timer)),
+            Function::TimeDriver { core, timer, .. } => Some((core.to_string(), *timer)),
             _ => None,
         })
         .collect();
-    let [(core, timer)] = timers.as_slice() else {
-        panic!("expected one timer claim, got {timers:?}");
+    let [(systick, None), (core, Some(timer))] = timers.as_slice() else {
+        panic!("expected a timer claim and a SysTick driver, got {timers:?}");
     };
-    assert_eq!(core.to_string(), "cm33");
+    assert_eq!(core, "cm33");
     assert_eq!(
         frozen.ir()[*timer].key,
         ResourceKey::Peripheral("TIM2".into())
     );
+    // The CM0+ reaches no supported timer and falls back to its SysTick (SUP-D5).
+    assert_eq!(systick, "cm0p");
     assert!(dcx.diagnostics().iter().any(|diagnostic| {
-        diagnostic.level == Level::Note && diagnostic.message.contains("cm0p has no supported")
+        diagnostic.level == Level::Note
+            && diagnostic
+                .message
+                .contains("cm0p has no supported time-driver timer, so its SysTick")
     }));
+}
+
+#[test]
+fn systick_backs_every_controller_core_and_claims_nothing() {
+    let manifest = include_str!("configs/stm32mp257/Consortium.toml")
+        .replace("[profile]", "[profile]\ntime_driver = \"systick\"");
+    let mut dcx = DiagCtxt::default();
+    let frozen = compile(&manifest, Path::new("Consortium.toml"), &mut dcx).unwrap();
+    let drivers: Vec<_> = frozen
+        .ir()
+        .functions()
+        .iter()
+        .filter_map(|function| match function {
+            Function::TimeDriver { core, timer, .. } => Some((core.to_string(), *timer)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        drivers,
+        [("cm0p".to_string(), None), ("cm33".to_string(), None)]
+    );
+    assert!(
+        !frozen
+            .ir()
+            .resources()
+            .iter()
+            .any(|resource| { resource.key == ResourceKey::Peripheral("TIM2".into()) })
+    );
+    assert!(
+        dcx.diagnostics()
+            .iter()
+            .all(|diagnostic| diagnostic.code.as_str() != "CFG0901"),
+        "{:?}",
+        dcx.diagnostics()
+    );
 }
 
 #[test]

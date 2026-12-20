@@ -51,4 +51,4 @@ Driver(Driver { name: "tim3", instance: ResourceId(2), pins: [], hw: HwConfig { 
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(7), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(5), data: ResourceId(3), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(5), data: ResourceId(4), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(6), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(11), ResourceId(8), ResourceId(10), ResourceId(9)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(1), clock: Some(ResourceId(15)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(15)) }

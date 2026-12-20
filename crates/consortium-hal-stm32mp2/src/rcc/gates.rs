@@ -18,10 +18,10 @@ impl GateState {
     pub(super) const NEW: Self = Self { users: 0, found: 0 };
 
     pub(super) fn enable(&mut self, reg: Reg<u32, RW>, gate: Gate) {
-        let users = self
-            .users
-            .checked_add(1)
-            .expect("RCC gate reference count overflow");
+        let users = consortium_core::log::unwrap!(
+            self.users.checked_add(1),
+            "RCC gate reference count overflow"
+        );
         if self.users == 0 {
             let mask = mask(gate);
             let old = reg.read();
@@ -36,10 +36,10 @@ impl GateState {
     }
 
     pub(super) fn disable(&mut self, reg: Reg<u32, RW>, gate: Gate) {
-        self.users = self
-            .users
-            .checked_sub(1)
-            .expect("RCC gate reference count underflow");
+        self.users = consortium_core::log::unwrap!(
+            self.users.checked_sub(1),
+            "RCC gate reference count underflow"
+        );
         let opened = mask(gate) & !self.found;
         if self.users == 0 && opened != 0 {
             reg.modify(|value| *value &= !opened);

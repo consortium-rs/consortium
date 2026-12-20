@@ -23,7 +23,7 @@ Verification and Maintenance keep the layers honest and small.
 
 | Section                                       | Holds                                                                                         | Roadmap track |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------- |
-| [Architecture](architecture.md)               | The kernel, the four layers, the dependency rules and their known departures                  | all           |
+| [Architecture](architecture.md)               | The kernel, the four layers, the dependency rules and the toolchain's facts                   | all           |
 | [Roadmap](roadmap/index.md)                   | The only place that orders work and records its state, with one sub-roadmap per track         | all           |
 | [Changelog](changelog/index.md)               | The project-wide timeline, with one changelog per layer for what each finished item delivered | all           |
 | [Support Layer](support/index.md)             | HAL, PAC and chip data, platform management, and the toolchain's configuration pipeline       | `SUP`         |

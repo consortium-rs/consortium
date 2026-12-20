@@ -24,6 +24,7 @@ use crate::pac;
 
 /// Conversion resolution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Resolution {
     /// 12-bit conversion.
     #[default]
@@ -49,10 +50,12 @@ impl Resolution {
 
 /// The shared ADC clock is configured by the platform.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// ADC setup for single regular conversions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     /// Output resolution.
     pub resolution: Resolution,
@@ -74,6 +77,7 @@ impl Default for Config {
 
 /// ADC operation error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     /// The STM32MP2 regular sequencer accepts channels 0-19.
     InvalidChannel,
@@ -449,7 +453,8 @@ impl<T> Adc<'_, T, Async> {
     /// Start one regular conversion and wait for its result.
     pub async fn read(&mut self, channel: u8) -> Result<u16, Error> {
         self.start_conversion(channel)?;
-        let (state, _) = self.irq.expect("async ADC has an interrupt binding");
+        let (state, _) =
+            consortium_core::log::unwrap!(self.irq, "async ADC has an interrupt binding");
         let conversion = Conversion { adc: self, state };
         state.waiting.store(true, Ordering::Release);
         conversion.adc.adc.IER().modify(|w| w.set_EOCIE(true));
@@ -499,6 +504,7 @@ mod dma_support {
 
     /// ADC regular trigger configuration.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
     pub enum Trigger {
         /// Run scans continuously after a software start.
         SoftwareContinuous,
@@ -513,6 +519,7 @@ mod dma_support {
 
     /// External trigger edge.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
     #[repr(u8)]
     pub enum TriggerEdge {
         Rising = 1,
@@ -522,6 +529,7 @@ mod dma_support {
 
     /// Finite ADC DMA error.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[cfg_attr(feature = "defmt", derive(defmt::Format))]
     pub enum DmaError {
         Adc(Error),
         Transfer(TransferError),

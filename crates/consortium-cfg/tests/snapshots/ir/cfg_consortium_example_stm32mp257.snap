@@ -80,4 +80,5 @@ IpcChannel(IpcChannel { name: "lp", declaration: 1, memory: ResourceId(16), endp
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(15), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(12), data: ResourceId(8), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(12), data: ResourceId(9), ack: None, message: "MotionControl" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(14), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(20), ResourceId(17), ResourceId(19), ResourceId(18)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(2), clock: Some(ResourceId(28)) }
+TimeDriver { core: Mcore(Cm0p), timer: None, clock: None }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(2)), clock: Some(ResourceId(28)) }

@@ -2,6 +2,7 @@
 
 /// The physical level that represents an active GPIO.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Polarity {
     #[default]
     ActiveHigh,
@@ -17,6 +18,7 @@ impl Polarity {
 
 /// The initial state of a manifest-assigned output.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Initial {
     Active,
     #[default]
@@ -48,6 +50,7 @@ pub struct InterruptMode<P>(core::marker::PhantomData<P>, core::convert::Infalli
 /// The hardware is armed for these edges once, when `Input::new` builds the
 /// driver, and they stay fixed for its life (decided 2026-12-19, SUP-D1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Edge {
     /// Low to high.
     Rising,
@@ -71,6 +74,7 @@ impl Edge {
 
 /// The error of an async input's waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The wait needs an edge the manifest's `interrupt` does not enable, such

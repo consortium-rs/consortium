@@ -98,7 +98,7 @@ pub(crate) fn apply(port: GPIO, pin: u8, mux: Mux, config: &[PinConfig]) -> Resu
             Mux::Analog => set_mode(port, pin, 3),
             Mux::Gpio => set_mode(port, pin, 0),
             Mux::Additional => {}
-            Mux::Iomuxc { .. } => unreachable!(),
+            Mux::Iomuxc { .. } => consortium_core::log::unreachable!(),
         }
     });
     Ok(())

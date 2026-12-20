@@ -150,6 +150,8 @@ mod hil;
 mod i2c_check;
 #[cfg(platform_check)]
 mod platform_check;
+#[cfg(runtime_check)]
+mod runtime_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -172,6 +174,9 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     // SUP-A4 typed-interrupt check, in both of those builds.
     #[cfg(i2c_check)]
     i2c_check::run(_p.LPI2C2).await;
+    // SUP-D runtime run, only in the `Consortium.runtime.toml` build.
+    #[cfg(runtime_check)]
+    runtime_check::run(_p.EDGE_DRIVE, _p.EDGE_SENSE).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

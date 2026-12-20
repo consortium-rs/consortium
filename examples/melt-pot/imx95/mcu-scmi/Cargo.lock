@@ -122,7 +122,7 @@ dependencies = [
  "consortium-macros",
  "cortex-m",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "postcard",
  "serde",
  "thiserror",
@@ -134,7 +134,7 @@ version = "0.7.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
- "defmt",
+ "defmt 1.2.0",
  "thiserror",
 ]
 
@@ -144,9 +144,11 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embassy-hal-internal 0.5.0",
  "embassy-sync 0.9.0",
+ "embassy-time-driver",
+ "embassy-time-queue-utils",
  "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -182,7 +184,7 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
- "defmt",
+ "defmt 1.2.0",
  "embedded-can",
  "thiserror",
 ]
@@ -194,7 +196,7 @@ dependencies = [
  "consortium-core",
  "crc32fast",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embassy-hal-internal 0.5.0",
  "num_enum",
  "thiserror",
@@ -207,7 +209,7 @@ dependencies = [
  "cobs 0.5.1",
  "consortium-core",
  "crc32fast",
- "defmt",
+ "defmt 1.2.0",
  "embedded-io-async",
  "thiserror",
 ]
@@ -244,7 +246,7 @@ dependencies = [
  "consortium-core",
  "consortium-hal",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -257,7 +259,7 @@ dependencies = [
  "consortium-ipc-transport-uart",
  "consortium-macros",
  "cortex-m",
- "defmt",
+ "defmt 1.2.0",
  "portable-atomic",
  "static_cell",
 ]
@@ -366,6 +368,15 @@ dependencies = [
  "darling_core",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "defmt"
+version = "0.3.101"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4deef977660e373c458df605a913d4ab121db0ccd18d1ad6976dff7d37cddb53"
+dependencies = [
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -567,6 +578,9 @@ name = "embedded-hal"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "361a90feb7004eca4019fb28352a9465666b24f840f5c3cddf0ff13920590b89"
+dependencies = [
+ "defmt 0.3.101",
+]
 
 [[package]]
 name = "embedded-hal-async"
@@ -768,7 +782,7 @@ dependencies = [
  "consortium-runtime-mcu",
  "cortex-m",
  "cortex-m-rt",
- "defmt",
+ "defmt 1.2.0",
  "embassy-executor",
  "embassy-time",
  "melt-pot-shared",
@@ -876,7 +890,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431b3dcfdf6d1985c87d11f267a171c0dec0a8cd544c6727b747d36365f1fca"
 dependencies = [
  "cobs 0.3.0",
- "defmt",
+ "defmt 1.2.0",
  "heapless 0.7.17",
  "serde",
 ]

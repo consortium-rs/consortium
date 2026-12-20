@@ -37,6 +37,7 @@ impl Code {
     pub(crate) const MANIFEST: Self = Self("CFG0001");
     pub(crate) const UNKNOWN_RESOURCE: Self = Self("CFG0004");
     pub(crate) const TIME_DRIVER: Self = Self("CFG0901");
+    pub(crate) const EXECUTOR: Self = Self("CFG1001");
 
     pub fn as_str(self) -> &'static str {
         self.0

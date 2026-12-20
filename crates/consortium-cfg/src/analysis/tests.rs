@@ -737,3 +737,15 @@ fn analyze(source: &str) -> Analyses {
     let frozen = compile_with_diagnostics(source, Path::new("Consortium.toml")).unwrap();
     compute(&frozen).unwrap()
 }
+
+#[test]
+fn imx95_systick_reads_the_m7_root_and_frees_lpit1() {
+    let source = include_str!("../../tests/configs/imx95/Consortium.toml")
+        .replace("[profile]", "[profile]\ntime_driver = \"systick\"");
+    let analyses = analyze(&source);
+    let clocks = &analyses.scmi_clocks[&cm7()];
+    // imx-sm `CLOCK_ROOT_M7` + `CLOCK_NUM_SRC` (SUP-D5.1).
+    assert_eq!(clocks.reads.get(&95).map(String::as_str), Some("m7"));
+    // LPIT1's BUSAON root is read only for the LPIT1 time driver.
+    assert!(!clocks.reads.contains_key(&43), "{:?}", clocks.reads);
+}

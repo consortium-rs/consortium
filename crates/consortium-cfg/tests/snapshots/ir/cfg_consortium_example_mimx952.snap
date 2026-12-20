@@ -98,6 +98,6 @@ IpcChannel(IpcChannel { name: "lp", declaration: 0, memory: ResourceId(26), endp
 IpcChannel(IpcChannel { name: "sensor", declaration: 1, memory: ResourceId(27), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(21), data: ResourceId(14), ack: None, message: "SensorData" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(22), data: ResourceId(15), ack: None, message: "MotionControl" }], instance: Some(7), mtu: 128, codec: Postcard, cached: true })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(25), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(34), ResourceId(31), ResourceId(33), ResourceId(32)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(2), clock: Some(ResourceId(37)) }
+TimeDriver { core: Mcore(Cm7), timer: Some(ResourceId(2)), clock: Some(ResourceId(37)) }
 Gpio(Gpio { name: "status_heartbeat", pin: ResourceId(35), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
 ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(20), channels: [(ResourceId(11), ResourceId(28)), (ResourceId(12), ResourceId(29)), (ResourceId(13), ResourceId(30))] }

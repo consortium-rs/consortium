@@ -69,4 +69,4 @@ Driver(Driver { name: "spi1", instance: ResourceId(1), pins: [("miso", ResourceI
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(12), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(10), data: ResourceId(8), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(10), data: ResourceId(9), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(11), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(16), ResourceId(13), ResourceId(15), ResourceId(14)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(2), clock: Some(ResourceId(24)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(2)), clock: Some(ResourceId(24)) }

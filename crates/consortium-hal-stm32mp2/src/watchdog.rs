@@ -21,6 +21,7 @@ const SYNC_POLLS: usize = 1_000_000;
 
 /// Divider applied to the LSI clock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum Prescaler {
     Divide4 = 0,
@@ -36,12 +37,14 @@ pub enum Prescaler {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub reload: u16,
 }
 
 /// Independent watchdog timeout. Window and early-warning modes are disabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     pub prescaler: Prescaler,
     /// Twelve-bit reload value (`0..=4095`). Nominal timeout is
@@ -60,6 +63,7 @@ impl Default for Config {
 
 /// Startup failure. The watchdog may already be active and still needs feeding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     InvalidReload,
     /// Register synchronization exceeded one million status reads. This is a

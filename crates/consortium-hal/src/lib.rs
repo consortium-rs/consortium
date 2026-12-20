@@ -126,6 +126,8 @@ pub mod line;
 pub mod mode;
 pub mod pinctrl;
 pub mod pmi;
+#[cfg(feature = "time-driver")]
+pub mod time;
 pub mod timeout;
 
 /// Ownership handle and marker trait for peripheral singletons, re-exported so
@@ -259,6 +261,7 @@ pub trait Peripheral {
 
 /// How generated initialization handles a live clock outside the expected range.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ClockCheck {
     Panic,
     Log,

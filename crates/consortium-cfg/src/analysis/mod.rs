@@ -33,6 +33,7 @@ use crate::emit::rust::peripheral::{
     PeripheralHandler, PeripheralInstance, PeripheralInterrupt, Peripherals,
 };
 use crate::emit::rust::region::Region;
+use crate::emit::rust::time::TimeBase;
 use uio_layout::SharedWindow;
 use uio_layout::ToUio;
 use vector_table::{BellA, HardwareDoorbell};
@@ -418,16 +419,52 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
                 .functions()
                 .iter()
                 .filter_map(|function| match function {
-                    Function::TimeDriver { core, timer, .. } => match &ir[*timer].info {
-                        ResourceInfo::Peripheral { singleton } => Some((*core, singleton.clone())),
+                    Function::TimeDriver {
+                        core, timer: None, ..
+                    } => Some((*core, TimeBase::SysTick)),
+                    Function::TimeDriver {
+                        core,
+                        timer: Some(timer),
+                        ..
+                    } => match &ir[*timer].info {
+                        ResourceInfo::Peripheral { singleton } => {
+                            Some((*core, TimeBase::Timer(singleton.clone())))
+                        }
                         _ => None,
                     },
                     _ => None,
                 })
                 .collect(),
+            executors: executors(frozen)?,
         },
         vectors,
     })
+}
+
+/// Each core's `[executor.*]` entries with the PAC variant of their line, as
+/// `resolve::executor` checked them.
+fn executors(
+    frozen: &Frozen,
+) -> Result<HashMap<VisibleCore, Vec<crate::emit::rust::executor::Executor>>, CfgError> {
+    let target = frozen.ir().target();
+    let mut by_core = HashMap::<_, Vec<_>>::new();
+    for (name, executor) in &frozen.manifest().executor {
+        let Some(irq) = target
+            .chipmap(executor.core)?
+            .and_then(|map| map.irq(&executor.interrupt))
+        else {
+            continue;
+        };
+        by_core
+            .entry(executor.core)
+            .or_default()
+            .push(crate::emit::rust::executor::Executor {
+                name: name.clone(),
+                interrupt: irq.name.clone(),
+                priority: executor.priority,
+            });
+    }
+    Ok(by_core)
 }
 
 /// The peripheral instance names each controller core's bundled chip map

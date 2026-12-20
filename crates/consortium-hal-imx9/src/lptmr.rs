@@ -29,6 +29,7 @@ use crate::dma::{DmaChannel, RingError, Transfer, WritableRingBuffer};
 
 /// Prescaler clock source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum ClockSource {
     Source0 = 0,
@@ -39,6 +40,7 @@ pub enum ClockSource {
 
 /// Pulse-counter input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum PulseInput {
     Input0 = 0,
@@ -49,6 +51,7 @@ pub enum PulseInput {
 
 /// Pulse-counter edge polarity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum PulsePolarity {
     Rising,
     Falling,
@@ -56,6 +59,7 @@ pub enum PulsePolarity {
 
 /// LPTMR operating configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     /// Timer-clock source.
     pub clock_source: ClockSource,
@@ -114,6 +118,7 @@ impl State {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
 
 /// Crate-internal half of [`Instance`]: visible to the generated bindings that
@@ -539,11 +544,10 @@ impl<T, M> Future for CompareDmaTransfer<'_, '_, T, M, Async> {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let result = Pin::new(
-            this.transfer
-                .as_mut()
-                .expect("transfer polled after completion"),
-        )
+        let result = Pin::new(consortium_core::log::unwrap!(
+            this.transfer.as_mut(),
+            "transfer polled after completion"
+        ))
         .poll(cx);
         if result.is_ready() {
             drop(this.transfer.take());
@@ -556,11 +560,9 @@ impl<T, M> Future for CompareDmaTransfer<'_, '_, T, M, Async> {
 impl<T, M, DM> CompareDmaTransfer<'_, '_, T, M, DM> {
     /// Busy-wait for the final compare update.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
-        let result = self
-            .transfer
-            .take()
-            .expect("transfer already consumed")
-            .wait_blocking();
+        let result =
+            consortium_core::log::unwrap!(self.transfer.take(), "transfer already consumed")
+                .wait_blocking();
         self.timer.disable_dma();
         result
     }
@@ -611,23 +613,17 @@ impl<'a, 'd, T, M> RingBufferedCompare<'a, 'd, T, M> {
 
     /// Number of queued compare values.
     pub fn len(&self) -> Result<usize, RingError> {
-        self.ring.as_ref().expect("ring has been released").len()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").len()
     }
 
     /// Whether no compare values are queued.
     pub fn is_empty(&self) -> Result<bool, RingError> {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_empty()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_empty()
     }
 
     /// Ring capacity in compare values.
     pub fn capacity(&self) -> usize {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .capacity()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").capacity()
     }
 
     /// Pause DMA requests.
@@ -642,10 +638,7 @@ impl<'a, 'd, T, M> RingBufferedCompare<'a, 'd, T, M> {
 
     /// Whether the DMA channel is active.
     pub fn is_running(&self) -> bool {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_running()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_running()
     }
 
     /// Stop DMA and disable compare requests.
@@ -656,7 +649,7 @@ impl<'a, 'd, T, M> RingBufferedCompare<'a, 'd, T, M> {
     }
 
     fn ring_mut(&mut self) -> &mut WritableRingBuffer<'a, u32> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 }
 

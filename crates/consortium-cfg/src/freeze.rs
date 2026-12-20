@@ -482,7 +482,7 @@ impl SystemIr {
                 .all(|region| has(*region, Owner::Core(*core), memory)),
             Function::TimeDriver { timer, clock, .. } => {
                 let owner = Owner::Platform(PlatformUser::TimeDriver);
-                has(*timer, owner, peripheral)
+                timer.is_none_or(|timer| has(timer, owner, peripheral))
                     && clock
                         .is_none_or(|id| has(id, owner, |key| matches!(key, ResourceKey::Clock(_))))
             }

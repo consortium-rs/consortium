@@ -40,4 +40,4 @@ functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(5), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(3), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(4), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(9), ResourceId(6), ResourceId(8), ResourceId(7)] }
-TimeDriver { core: Mcore(Cm33), timer: ResourceId(0), clock: Some(ResourceId(11)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(0)), clock: Some(ResourceId(11)) }

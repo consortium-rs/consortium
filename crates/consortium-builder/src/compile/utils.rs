@@ -578,8 +578,7 @@ mod tests {
     /// build script all agree on one value.
     #[test]
     fn toml_tee_section_round_trips_to_injected_uuid() {
-        use consortium_cfg::config::Tee;
-        use consortium_tee::TEE_UUID_ENV;
+        use consortium_cfg::config::{TEE_UUID_ENV, Tee};
 
         #[derive(serde::Deserialize)]
         struct Doc {
@@ -598,6 +597,17 @@ mod tests {
             Some("12345678-1234-1234-1234-123456789012")
         );
         assert_eq!(TEE_UUID_ENV, "CONSORTIUM_TEE_UUID");
+    }
+
+    /// The builder injects the variable `consortium-tee` tells TA build scripts to
+    /// read. The toolchain owns the name (`CLN-F2`); the dev-dependency only checks
+    /// that the two crates still agree.
+    #[test]
+    fn tee_uuid_env_matches_consortium_tee() {
+        assert_eq!(
+            consortium_cfg::config::TEE_UUID_ENV,
+            consortium_tee::TEE_UUID_ENV
+        );
     }
 
     // ── HMI build command resolution ─────────────────────────────────────────

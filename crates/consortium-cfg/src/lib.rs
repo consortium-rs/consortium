@@ -39,11 +39,13 @@
 //! are part of that crate's public API, so a rename there is a change here too. It links
 //! into no target.
 //!
-//! It may depend on a layer crate only for host-buildable facts. Two departures are
-//! tracked as `CLN-F2`: `consortium-ipc-transport-memory` (slot layout and `ConnectError`)
-//! and `consortium-pmi-cmse` (the stage's grant rows and `encode_pad`). Its
-//! dev-dependencies on the chip HALs and `consortium-runtime-app` are tests that compile
-//! generated code, which is allowed.
+//! It depends on a layer crate only for host-buildable facts, each through that crate's
+//! `facts` module with default features off: `consortium_ipc_transport_memory::facts` (the
+//! CIPC window geometry that sizes and validates channel windows) and
+//! `consortium_pmi_cmse::facts` (the secure stage's table records and version hash). Its
+//! dev-dependencies on the chip HALs, both `facts` crates' runtime sides and
+//! `consortium-runtime-app` are tests that compile or check generated code, which is
+//! allowed.
 //!
 //! The development notes' Architecture page describes the layers and their rules.
 //!

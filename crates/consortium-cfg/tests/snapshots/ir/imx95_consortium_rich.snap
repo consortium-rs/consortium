@@ -190,7 +190,7 @@ IpcChannel(IpcChannel { name: "control", declaration: 1, memory: ResourceId(50),
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(49), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(44), data: ResourceId(37), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(45), data: ResourceId(38), ack: None, message: "SensorReading" }], instance: Some(7), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(48), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(58), ResourceId(55), ResourceId(57), ResourceId(56)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(7), clock: Some(ResourceId(62)) }
+TimeDriver { core: Mcore(Cm7), timer: Some(ResourceId(7)), clock: Some(ResourceId(62)) }
 Gpio(Gpio { name: "probe_in", pin: ResourceId(60), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })
 Gpio(Gpio { name: "probe_out", pin: ResourceId(59), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
 ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(43), channels: [(ResourceId(32), ResourceId(52)), (ResourceId(33), ResourceId(53)), (ResourceId(34), ResourceId(54))] }

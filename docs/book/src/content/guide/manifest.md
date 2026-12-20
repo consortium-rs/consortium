@@ -51,14 +51,16 @@ the Linux/A-core as primary and the firmware core as secondary.
 | `devkit`        | no       | Full board DTS stem in the `--linux` checkout; falls back to the generic SoC tree          |
 | `sysroot`       | no       | Linux target sysroot; overrides SDK environment variables                                  |
 | `kernel_recipe` | no       | Yocto kernel recipe name used to generate a `.bbappend`                                    |
-| `time_driver`   | no       | Timer instance for the firmware Embassy time driver                                        |
+| `time_driver`   | no       | Timer instance, or `systick`, for the firmware Embassy time driver                         |
 | `workspace`     | no       | `nested` (default): each endpoint has its own `target/`; `unified`: one Cargo workspace    |
 
 Omit `time_driver` to use the family default (TIM2 on STM32MP2 or LPIT1 on i.MX9).
 The current implementation also accepts the default by name, such as
-`time_driver = "tim2"`. Other timers require clock-derived rates. A controller
-core with no supported timer emits a note and skips time-driver setup. `true` and `false`
-are rejected: every controller core with a supported timer gets a time driver.
+`time_driver = "tim2"`. Other timers require clock-derived rates.
+`time_driver = "systick"` backs every controller core's driver with its own SysTick,
+which needs no peripheral (not yet on i.MX 95/952). A controller core with no supported
+timer, such as the STM32MP25 CM0+, uses its SysTick and emits a note. `true` and
+`false` are rejected: every controller core gets a time driver.
 
 With `workspace = "unified"`, every endpoint crate is a member of one Cargo workspace
 rooted beside `Consortium.toml`, which must then hold a root `Cargo.toml` with a
@@ -220,6 +222,38 @@ with no consumer contributes its name to Linux’s `gpio-line-names`. On STM32MP
 debounce interval in milliseconds. `use.led = {}` creates a GPIO LED using the
 pin’s name and polarity. Set `mode = "output"` and `initial = "active"` to
 turn it on at probe. The default is off.
+
+### `[executor.<name>]`
+
+Each entry runs an Embassy `InterruptExecutor` on a controller core. Its tasks run
+from the vector of `interrupt`, which the executor pends in software, so they preempt
+the thread-mode executor and every vector of lower priority.
+
+```toml
+[executor.fast]
+core      = "cm33"
+interrupt = "SPI8"
+priority  = 0x40
+```
+
+| Field       | Meaning                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| `core`      | Controller core that runs the executor                                  |
+| `interrupt` | The core's interrupt, named as the chip HAL's `Interrupt` enum names it |
+| `priority`  | NVIC priority byte; lower is more urgent. Generated vectors use `0x80`  |
+
+Pick the line of a peripheral that no core, doorbell, GPIO edge or the time driver
+uses, and that is not steered through IRQSTEER; anything else is `CFG1001`. Generated
+code owns the vector and sets the priority in `init()`. The firmware starts the
+executor and spawns onto the returned `SendSpawner`:
+
+```rust
+let spawner = executors::fast();
+spawner.spawn(control_loop().unwrap());
+```
+
+The firmware crate enables `embassy-executor`'s `executor-interrupt` feature. Tasks
+spawned on it must be `Send`.
 
 ### `[lints]`
 

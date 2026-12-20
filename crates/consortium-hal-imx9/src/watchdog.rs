@@ -21,6 +21,7 @@ const SYNC_POLLS: usize = 1_000_000;
 
 /// SoC-specific watchdog clock selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[repr(u8)]
 pub enum ClockSource {
     Source0 = 0,
@@ -31,12 +32,14 @@ pub enum ClockSource {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub timeout_ticks: u16,
 }
 
 /// Reset watchdog configuration. No window or interrupt is enabled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     /// Timeout in selected-clock ticks after prescaling; must be at least 3.
     pub timeout_ticks: Option<u16>,
@@ -63,6 +66,7 @@ impl Default for Config {
 
 /// Failure to configure the watchdog. The handle remains available to feed it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     InvalidTimeout,
     /// A previous owner disabled register updates until reset.

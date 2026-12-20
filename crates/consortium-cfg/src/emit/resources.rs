@@ -452,7 +452,9 @@ impl Details {
                     }
                 }
                 Function::TimeDriver { core, timer, .. } => {
-                    note(*timer, format!("time driver of {core}"))
+                    if let Some(timer) = timer {
+                        note(*timer, format!("time driver of {core}"));
+                    }
                 }
             }
         }

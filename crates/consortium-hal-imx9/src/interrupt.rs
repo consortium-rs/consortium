@@ -90,7 +90,7 @@ fn disable_steered(steered: Steered) {
 #[cfg(not(any(feature = "mimx95", feature = "mimx952")))]
 #[cold]
 fn no_irqsteer(steered: Steered) -> ! {
-    panic!(
+    consortium_core::log::panic!(
         "IRQSTEER input {} is steered, but this chip has no IRQSTEER",
         steered.input
     )

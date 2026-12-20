@@ -26,6 +26,7 @@ pub use ringbuffered::{
 
 /// A TPM channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Channel {
     /// Channel 0.
     Ch0,
@@ -78,6 +79,7 @@ timer_channels!(Ch0 => Ch0, Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3);
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub clock_hz: u32,
 }
@@ -150,6 +152,7 @@ crate::dma::dma_trait!(
 
 /// Output polarity of a timer channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Polarity {
     /// Active-high output.
     ActiveHigh,

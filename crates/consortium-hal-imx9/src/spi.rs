@@ -70,6 +70,7 @@ type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The receive FIFO overflowed (a returned word was dropped).
@@ -91,6 +92,7 @@ impl embedded_hal::spi::Error for Error {
 
 /// Platform clock and chip-select routing for the controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub clock_hz: u32,
     /// Unrouted hardware PCS used while a GPIO controls chip select.
@@ -102,6 +104,7 @@ pub struct HwConfig {
 /// SPI master configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// Target SCK frequency in Hz.
@@ -131,6 +134,7 @@ impl Default for Config {
 
 /// A [`Config`] the instance cannot run at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// Platform clock claim refused.

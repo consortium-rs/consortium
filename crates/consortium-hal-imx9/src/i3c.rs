@@ -57,6 +57,7 @@ const MAX_READ_CHUNK: usize = 256;
 
 /// Protocol used for a private transfer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum BusMode {
     /// I3C single-data-rate transfer to a dynamic address.
     #[default]
@@ -84,6 +85,7 @@ pub enum Operation<'a> {
 
 /// Information returned by dynamic address assignment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct DeviceInfo {
     /// 15-bit MIPI manufacturer identifier.
     pub manufacturer_id: u16,
@@ -112,6 +114,7 @@ consortium_hal::__i3c_device!();
 
 /// I3C setup error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// Platform clock claim refused.
@@ -122,6 +125,7 @@ pub enum ConfigError {
 
 /// I3C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// A target did not acknowledge.
@@ -145,6 +149,7 @@ pub enum Error {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub clock_hz: u32,
     pub push_pull_hz: u32,
@@ -154,6 +159,7 @@ pub struct HwConfig {
 /// Controller bus configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// I3C open-drain SCL frequency.

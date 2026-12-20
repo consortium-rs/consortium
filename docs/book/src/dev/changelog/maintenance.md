@@ -5,6 +5,30 @@ What each finished `CLN` item changed and how it was checked. The
 
 ## Dec 19, 2026
 
+- **CLN-F2.** _Done._ The toolchain's dependencies on layer crates are facts only (rule
+  R5), each through a `facts` module of pure data and `const fn`s.
+
+  | Before                                                                                                      | After                                                                                                               |
+  | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+  | `consortium-cfg` → `consortium-ipc-transport-memory` with default features (`std`, UIO, `tracing`)          | `default-features = false`; reads only `facts` (`CHANNEL_NUM_MAX`, `SLOT_HEADER`, `slot_offset`, `slot_stride`, …)  |
+  | Slot geometry spread over `descriptor.rs` and `slot.rs`                                                     | `consortium_ipc_transport_memory::facts`, re-exported at the crate root as before                                   |
+  | `consortium-cfg` reads `consortium_pmi_cmse::__stage::{Clock, Pad, version}` (the macro's hidden internals) | `consortium_pmi_cmse::facts::{Clock, Pad, Op, ABI_VERSION, version}`; `__stage` re-exports them for `stage!`        |
+  | `consortium-builder` → `consortium-tee` for `TEE_UUID_ENV`                                                  | `consortium_cfg::config::TEE_UUID_ENV` beside `CSTI_*_ENV`; `consortium-tee` is a dev-dependency checking agreement |
+
+  Generated code is unchanged: `ConnectError`, `impl_channel!`, `install` and `stage!`
+  were never dependencies but names in the toolchain's output contract, which
+  [Architecture](../architecture.md#the-toolchains-facts) now states. `consortium_tee::TEE_UUID_ENV`
+  stays for TA build scripts. `encode_pad` is used only by `consortium-cfg`'s tests,
+  through the existing `mimx93` dev-dependency, as are `__stage::{gate_count, rows}`.
+
+  Checked: `cargo test` for `consortium-ipc-transport-memory` (also its
+  `--no-default-features` `async_atomic_waker_test`), `consortium-pmi-cmse` (with and
+  without `mimx93`), `consortium-data`, `consortium-builder` and `consortium-cfg` with
+  `CI=1 INSTA_UPDATE=no` (UI crates included; the `sm` test still needs the `imx-sm`
+  submodule this checkout lacks); `cargo clippy --all-targets -D warnings` on the touched
+  crates; `consortium-pmi-cmse --features mimx93` on thumbv8m and the memory transport
+  `--no-default-features` on thumbv7em and thumbv8m (with `defmt`).
+
 - **CLN-F1.** _Done._ The workspace is described as four layers (Toolchain, Support,
   Communication, Expansion) over a contract kernel (`consortium-core`, `consortium-hal`,
   `consortium-macros`), with composition roots above them; [Architecture](../architecture.md)

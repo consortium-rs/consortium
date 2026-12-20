@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use consortium_data::chipmap::{ClockGate, ClockRoot};
+use consortium_data::chipmap::{ClockGate, ClockRoot, CoreClock};
 use consortium_data::config::VisibleCore;
 
 use crate::{
@@ -270,6 +270,23 @@ pub(crate) fn imx95(ir: &SystemIr, core: VisibleCore) -> ScmiClocks {
                 .checks
                 .insert((name.clone(), scmi, expectation.min, expectation.max));
         }
+    }
+    // SysTick counts the core's own root, which no clock node stands for
+    // (SUP-D5.1): read it so `systick::core_frequency()` finds it.
+    let systick = ir.functions().iter().any(|function| {
+        matches!(
+            function,
+            Function::TimeDriver { core: owner, timer: None, .. } if *owner == core
+        )
+    });
+    if systick
+        && let Ok(Some(map)) = ir.target().chipmap(core)
+        && let Some(CoreClock::Scmi { id, root }) = map.core_clock()
+    {
+        clocks
+            .reads
+            .entry(*id)
+            .or_insert_with(|| root.to_ascii_lowercase());
     }
     clocks
 }

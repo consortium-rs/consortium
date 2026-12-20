@@ -120,7 +120,6 @@ instance.
       `RccPeripheral` (`RCC_INFO` with refcounts for shared enable bits) for MP2 `RCC_xxxCFGR`
       and i.MX 9 LPCG/`CLOCK_ROOT`, and call it from every constructor. Respect ownership:
       on MP2 the A35 may own RCC, so make it an opt-in `Config` knob, not a silent write.
-
   - The M33 **never writes the clock tree.** PLLs, flexgen channels (`XBARxCFGR`,
     `FINDIVxCFGR`, `PREDIVxCFGR`) and kernel muxes are RCC _local_ resources. The
     reference RIF config gives every one behind the M33's own peripherals to CID1,
@@ -218,10 +217,14 @@ instance.
       `embassy-mcxa/src/clocks`.
 - [ ] **SUP-D3 Low power.** No stop-mode refcounts, RTC wakeup, or `low-power` executor
       (`embassy-stm32/src/low_power.rs`, `embassy-mcxa/src/clocks/sleep.rs`).
-- [ ] **SUP-D2 Executors and utilities.** `InterruptExecutor` support, `uid`, a `fmt.rs`
-      shim, and `defmt::Format` on public config/error types.
+- [x] **SUP-D2 Executors and utilities.** `InterruptExecutor` support, `uid`, a `fmt.rs`
+      shim, and `defmt::Format` on public config/error types. _Done (2026-12-19)._ The
+      i.MX 9 `uid` is `SUP-D2.1`: the ID comes from the EdgeLock Enclave, not a register.
 
 ## SUP-E Breadth
+
+The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
+[SUP-E2 Missing Peripherals](sup-e2-peripherals.md).
 
 ### Per-driver feature parity (SUP-E1)
 

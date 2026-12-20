@@ -1094,21 +1094,29 @@ In `legalize`:
   i.MX 9 still accepts only LPIT1 while its HAL bring-up uses a fixed rate.
 
 A core whose family driver supports none of its timers (the STM32MP25 CM0+, which
-cannot reach TIM2) gets no time driver and a note, until SysTick.
+cannot reach TIM2) falls back to its SysTick, with a note.
 
 ### SysTick (SUP-D5)
 
-`time_driver = "systick"` backs the driver with the core's own SysTick:
+Done (2026-12-20). `time_driver = "systick"` backs every controller core's driver with
+its own SysTick:
 
 - it is part of the core, so it needs no peripheral, no RIF or TRDC grant and no NVIC
-  line (it is an exception), and claims nothing in the IR. `TimeDriver.timer` becomes
-  `Peripheral(ResourceId) | SysTick`;
+  line (it is an exception), and claims nothing in the IR: `TimeDriver.timer` is
+  `Option<ResourceId>`, `None` for SysTick;
 - it gives a time driver to cores that have no supported timer, such as the STM32MP25
-  CM0+, where the core implements it (SysTick is optional on Cortex-M0+);
-- its counter is 24 bits at the core clock (or its external reference), so it wraps
-  in about 42 ms at 400 MHz and 21 ms at 800 MHz. The driver extends it in software
-  and wakes on every wrap, and its rate comes from the clock IR's core clock;
-- nothing else in Consortium uses SysTick, so the claim cannot conflict.
+  CM0+, which falls back to it even without `"systick"` (SysTick is optional on
+  Cortex-M0+; the CM0+'s is assumed present until a board run);
+- its counter is 24 bits at the core clock, so an idle core wakes about every 42 ms at
+  400 MHz and 21 ms at 800 MHz. `consortium_hal::time::ReloadTimeDriver` extends it in
+  software and turns alarms into lap lengths; the chip HAL's `systick` module is the
+  register model. The rate is read live by the HAL's `systick::core_frequency()`, not
+  from the clock IR, as the STM32MP2 TIM2 path reads its kernel clock;
+- nothing else in Consortium uses SysTick, so the claim cannot conflict;
+- on i.MX 95/952 the M7 cannot read its own clock, so generated `init()` reads the
+  System Manager's `M7` root (clock id 95, the chip dump's `core_clock` record) over
+  SCMI into the rate snapshot, and `systick::core_frequency()` serves it from there
+  (`SUP-D5.1`).
 
 ### Stages
 
@@ -1122,7 +1130,8 @@ cannot reach TIM2) gets no time driver and a note, until SysTick.
 - **SUP-C:** STM32MP2 implements clock-backed initialization and generated driver
   registration in SUP-C1.4. Other instances open as each passes board validation.
   i.MX 9 moves registration and rate resolution in its family stages.
-- **SUP-D5:** `"systick"` ([roadmap](../../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
+- **SUP-D5: implemented (2026-12-20).** `"systick"`, and the CM0+ fallback
+  ([roadmap](../../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
 
 ## Diagnostics
 

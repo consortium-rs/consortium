@@ -33,8 +33,9 @@
 //!
 //! **Expansion.** It depends only on the kernel: `consortium-core` for `codec` (parameter
 //! conversion is generic over the same codec families as IPC channels) and
-//! `consortium-macros` for its macros. `consortium-builder` reads its `TEE_UUID_ENV`
-//! constant, a known departure tracked as `CLN-F2`.
+//! `consortium-macros` for its macros. `TEE_UUID_ENV` names the variable the toolchain
+//! injects; the toolchain owns that name, and `consortium-builder`'s tests check that the
+//! two agree.
 //!
 //! The development notes' Architecture page describes the layers and their rules.
 //!
@@ -145,7 +146,9 @@ extern crate alloc;
 /// Compile-time environment variable carrying the OP-TEE TA UUID.
 ///
 /// `csti`'s OP-TEE compiler sets this before `cargo build`, and each TA's
-/// `build.rs` reads it back, so both sides must name the same variable.
+/// `build.rs` reads it back, so both sides must name the same variable. The name
+/// belongs to the toolchain (`consortium_cfg::config::TEE_UUID_ENV`); this copy is
+/// for TA build scripts, and `consortium-builder`'s tests keep the two equal.
 pub const TEE_UUID_ENV: &str = "CONSORTIUM_TEE_UUID";
 
 pub mod inout;

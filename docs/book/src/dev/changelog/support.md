@@ -991,3 +991,87 @@ changed. The work landed in data, platform plumbing and new chips:
   - Evidence: `EdgeSlot`, EXTI and RGPIO fake-register tests; trybuild in both HALs
     (wrong line, Linux's `GPIOn_0`, wait on a blocking input); the stage's host model
     and ELF tests; cfg snapshots, generated-code trybuild and diag cases.
+- **SUP-D2.** Executors and utilities.
+  - `[executor.<name>]` (`core`, `interrupt`, `priority`) runs an Embassy
+    `InterruptExecutor` from a controller core's interrupt. Generated code owns the
+    `static`, the vector in `__consortium_vectors` and the priority (set in `init()`
+    under `Config::nvic`). `executors::<name>()` starts the executor and returns its
+    `SendSpawner`. `CFG1001` rejects the following: a core with no generated interrupt
+    table, an unknown or IRQSTEER-steered line, two executors on one line, and a line
+    raised by a peripheral, doorbell, DMA channel, GPIO port, EXTI line or time-driver
+    timer that something already claims. The firmware enables `embassy-executor`'s
+    `executor-interrupt` feature.
+  - `consortium_core::log` gains Embassy's `fmt.rs` shim: `panic!`, `unreachable!`,
+    `todo!`, the `assert*`/`debug_assert*` family and `unwrap!`. They forward to
+    `core` without `log-defmt` and to `defmt::panic!` with it, so a firmware panic
+    message costs an interned string, not `core::fmt`. The chip HALs' runtime
+    `.expect`, `panic!` and `unreachable!` calls use it.
+  - `defmt::Format` derives on every public non-generic config, error and enum
+    type in `consortium-hal`, `consortium-hal-imx9` and `consortium-hal-stm32mp2`,
+    behind each crate's `defmt` feature. CAN `Frame` formats by hand, because
+    `embedded_can::Id` has no `Format`. Each HAL's `defmt` now also enables
+    `consortium-hal/defmt` and `embedded-hal/defmt-03`. Without that, the
+    `log-defmt` backend could be selected while the HAL's types still lacked
+    `Format`.
+  - `consortium_hal_stm32mp2::uid::uid()` reads OTP words 5–7 from the BSEC shadow
+    registers (U-Boot's `BSEC_OTP_SERIAL`). It checks each word's `OTPVLDR` flag and
+    holds the BSEC clock claim for the read. `Uid::serial` prints the words as U-Boot's
+    `serial#` does. `gen_peripherals.py` emits `BSEC_BASE` in the generated chip maps.
+    The read depends on the boot firmware leaving the BSEC readable from the CM33, and
+    has not been run on hardware. The i.MX 9 ID comes from the EdgeLock Enclave's
+    `GET_INFO`, not a register, and is `SUP-D2.1`.
+  - Evidence:
+    - the shim's host tests;
+    - BSEC register-image tests;
+    - `cargo check` of both HALs for every chip with `defmt,rt` on thumbv8m;
+    - the executor emitter's unit tests, the `cfg1001` diag case and the `stm32mp257`
+      snapshot and generated-code trybuild;
+    - a thumbv8m check of the emitted executor code against `embassy-executor` 0.10.
+
+### Dec 20, 2026
+
+- **`SUP-D5.1` SysTick on the i.MX 95/952 M7.** `annotate_chips.py` records each
+  M7 dump's own System Manager root as a chip-level `core_clock` (`M7`, id 95 =
+  `CLOCK_ROOT_M7` 54 + `CLOCK_NUM_SRC` 41 in imx-sm's `fsl_clock.h`, on both dies),
+  `consortium_data::chipmap::ChipMap::core_clock` reads it, and `gen_peripherals.py`
+  emits `SCMI_CORE_CLOCK`. The HAL's `clock::Clocks` snapshot keeps that rate
+  beside the singletons' (`clock::CORE_CLOCK`, `clock::core_frequency`), and
+  `systick::core_frequency()` serves it on i.MX 95/952 as it reads `m33_root` on
+  i.MX 93. `consortium-cfg` no longer refuses `time_driver = "systick"` there: the
+  SCMI snapshot reads the core clock whenever SysTick backs the core, and a map
+  without the record is `CFG0901`. Only the two i.MX 95/952 chip dumps and
+  singleton maps were regenerated (the annotation and generator steps of
+  `pac-regen`, the rest reproduced byte for byte). Not run on hardware.
+
+- **SUP-D5.** SysTick time driver.
+  - `consortium_hal::time` (feature `time-driver`) holds `ReloadTimeDriver<C>`, an
+    Embassy driver over any down-counting reload timer (`unsafe trait ReloadCounter`).
+    Time is the counter extended in software, one lap per count to zero. An alarm past
+    the current lap sets the next lap's reload, so time stays exact. An alarm inside it
+    restarts the lap, losing the cycles between the read and the restart, as Zephyr's
+    tickless `cortex_m_systick` does. Laps are never shorter than 50 µs, and idle laps
+    are the full 2^24 cycles.
+  - Each chip HAL's `systick` module implements the counter on SYST, `start` sets the
+    exception priority and starts the driver, and `systick_time_driver!` installs it.
+    `core_frequency()` reads the processor clock live: `ck_icn_hs_mcu` on the STM32MP2
+    CM33, `ck_icn_ls_mcu` on the CM0+ (not yet confirmed on hardware), and `m33_root`
+    (CCM root 3) on the i.MX 93.
+  - `consortium-cfg`: `time_driver = "systick"` backs every controller core with its
+    SysTick, which claims nothing (`TimeDriver.timer` is `None`). A core with no
+    supported timer, the STM32MP25 CM0+, now falls back to its SysTick rather than
+    getting no driver. Generated code installs the driver, calls `systick::start` at
+    priority `0x80`, and defines the `SysTick` exception as a plain `extern "C"`
+    symbol. On i.MX 95/952 `"systick"` is `CFG0901`: the M7's clock is a System
+    Manager root whose id the chip data lacks yet (`SUP-D5.1`).
+  - The i.MX 9 LPIT driver no longer registers itself: generated code emits
+    `time_driver!(__CONSORTIUM_TIME_DRIVER)`, as on STM32MP2, so a SysTick core links
+    one driver. The committed melt-pot firmware modules carry the new line.
+  - Evidence:
+    - ten host tests of `ReloadTimeDriver` against a cycle-level SysTick model: time
+      across laps and cycle by cycle around a wrap, exact next-lap alarms, restarts,
+      the shortest lap, the reload guard, idle laps and queued wakers;
+    - the emitter's unit tests, the `systick_imx95` diag case, two IR tests, and the
+      `stm32mp257` snapshot and generated-code trybuild (the CM0+ module);
+    - thumbv8m links of the generated SysTick code against both HALs, with one
+      `SysTick` symbol and no duplicate driver.
+  - Not run on hardware.

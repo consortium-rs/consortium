@@ -19,6 +19,7 @@
 
 /// A functional rate in hertz, retaining fractional root dividers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Frequency {
     pub numerator: u64,
     pub denominator: u64,
@@ -113,12 +114,12 @@ pub const fn lpcg(name: &str) -> Option<u32> {
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
 pub(crate) mod imx93;
 #[cfg(all(feature = "mimx93", not(feature = "mimx95")))]
-pub use imx93::{Clocks, live_lpcg_rate, root_frequency, source_frequency};
+pub use imx93::{Clocks, core_frequency, live_lpcg_rate, root_frequency, source_frequency};
 
 #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
 mod scmi;
 #[cfg(not(all(feature = "mimx93", not(feature = "mimx95"))))]
-pub use scmi::{Clocks, clock_id, rate};
+pub use scmi::{CORE_CLOCK, Clocks, clock_id, core_frequency, rate};
 
 #[cfg(all(feature = "mimx93", target_arch = "arm", target_os = "none"))]
 pub(crate) use gate::{GateState, open_gate};

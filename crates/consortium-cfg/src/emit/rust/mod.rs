@@ -28,6 +28,7 @@ pub(crate) mod assignment;
 mod clocks;
 pub mod debug;
 pub mod doorbell;
+pub mod executor;
 pub mod interrupt;
 pub mod ipc;
 pub mod memory_x;
@@ -418,7 +419,7 @@ fn controller_init(
     // Embassy registration, timer initialization and vector, and the logger's timestamp.
     let time = crate::emit::rust::time::time_driver_codegen(
         &analyses.cores.peripherals.hal_crate,
-        analyses.cores.time_drivers.get(&core).map(String::as_str),
+        analyses.cores.time_drivers.get(&core),
         dbg_present,
     );
     let crate::emit::rust::time::TimeDriverCodegen {
@@ -426,6 +427,7 @@ fn controller_init(
         timestamp,
         isr: time_isr,
         bringup: time_bringup,
+        takes_singleton: time_takes_singleton,
     } = time;
 
     // The chip HAL's singletons are taken once and then moved out field by
@@ -466,7 +468,7 @@ fn controller_init(
         };
     let hal_peripherals = if has_peripherals
         || !doorbell_arguments.is_empty()
-        || !time_bringup.is_empty()
+        || time_takes_singleton
         || scmi_agent.is_some()
     {
         quote! {
@@ -492,6 +494,16 @@ fn controller_init(
     if !time_isr.is_empty() {
         vectors.insert(0, time_isr);
     }
+    let executors = analyses
+        .cores
+        .executors
+        .get(&core)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let hal_tokens = quote! { #hal };
+    vectors.extend(executor::vectors(executors, &hal_tokens));
+    let executor_module = executor::module(executors, &hal_tokens);
+    let executor_nvic = executor::nvic(executors, &hal_tokens);
     let vectors = if vectors.is_empty() {
         quote! {}
     } else {
@@ -499,6 +511,8 @@ fn controller_init(
             /// Interrupt vectors for this endpoint's generated bring-up.
             #[cfg(target_arch = "arm")]
             mod __consortium_vectors {
+                // Unused when the only vector is the SysTick exception.
+                #[allow(unused_imports)]
                 use #hal::interrupt;
 
                 #(#vectors)*
@@ -554,6 +568,7 @@ fn controller_init(
         #timestamp
         #time_registration
         #vectors
+        #executor_module
         #peripheral_bindings
         #clock_policy
         #scmi_alias
@@ -588,6 +603,7 @@ fn controller_init(
             if config.nvic {
                 #nvic
                 #peripheral_nvic
+                #executor_nvic
             }
             #hal_peripherals
             #scmi_init

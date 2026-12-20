@@ -779,6 +779,15 @@ def rif_lines(peripherals: list[dict]) -> list[str]:
         '#[cfg(all(target_arch = "arm", target_os = "none"))]',
         f"pub(crate) const RIFSC_BASE: usize = {hex_literal(rifsc['base_address'])};",
         "",
+    ]
+    # `uid` reads the device ID from the BSEC fuse value registers (SUP-D2).
+    if bsec := next((p for p in peripherals if p["name"] == "BSEC"), None):
+        out += [
+            '#[cfg(all(target_arch = "arm", target_os = "none"))]',
+            f"pub(crate) const BSEC_BASE: usize = {hex_literal(bsec['base_address'])};",
+            "",
+        ]
+    out += [
         "mod rif_bindings {",
         "    use super::peripherals::*;",
         "",
@@ -966,6 +975,17 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.append("crate::claim::scmi_keys! {")
         out.extend(f"    {n} => {i}," for n, i, sh in clocks if not sh)
         out.extend(["}", ""])
+
+    # The core's own System Manager root (SUP-D5.1): the rate SysTick counts,
+    # read into the snapshot and never gated.
+    core = chip.get("core_clock")
+    if core is not None and core["kind"] == "scmi":
+        out.append(
+            f"/// System Manager clock id of this core's own root (`{core['root']}`),"
+        )
+        out.append("/// from the chip dump's `core_clock` record.")
+        out.append(f"pub(crate) const SCMI_CORE_CLOCK: u32 = {core['id']};")
+        out.append("")
 
     if target.dma is not None and signals is not None:
         kinds = {p["name"]: p["block"].split("/")[0] for p in peripherals}

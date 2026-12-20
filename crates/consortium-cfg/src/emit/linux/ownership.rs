@@ -142,7 +142,11 @@ impl Ownership {
         }
         for function in ir.functions() {
             match function {
-                Function::TimeDriver { core, timer, .. } => {
+                Function::TimeDriver {
+                    core,
+                    timer: Some(timer),
+                    ..
+                } => {
                     if let ResourceKey::Peripheral(name) = &ir[*timer].key {
                         out.disabled.extend(address(*core, name));
                     }

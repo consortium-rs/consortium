@@ -97,6 +97,7 @@ pub fn hsem<S: Side, const N: usize>(
 }
 
 fn claim_forever<T: crate::rcc::Gated>() {
-    let claim = crate::claim::enable::<T>().expect("doorbell clock claim refused");
+    let claim =
+        consortium_core::log::unwrap!(crate::claim::enable::<T>(), "doorbell clock claim refused");
     core::mem::forget(claim);
 }

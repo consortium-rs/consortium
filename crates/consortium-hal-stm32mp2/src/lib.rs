@@ -320,10 +320,14 @@ pub mod rif;
 
 pub mod spi;
 
+pub mod systick;
+
 pub mod timer_driver;
 
 pub mod timer;
 
 pub mod uart;
+
+pub mod uid;
 
 pub mod watchdog;

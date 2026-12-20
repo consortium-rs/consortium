@@ -42,6 +42,7 @@ pub(crate) use impl_peripheral;
 
 /// The live compartment filter for a peripheral or DMA channel.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum CidFilter {
     /// Compartment filtering is disabled.
     Disabled,

@@ -627,7 +627,7 @@ dependencies = [
  "consortium-macros",
  "cortex-m",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embedded-hal 1.0.0",
  "futures",
  "postcard",
@@ -658,7 +658,7 @@ dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
  "cortex-m",
- "defmt",
+ "defmt 1.2.0",
  "defmt-decoder",
  "defmt-parser",
  "hex",
@@ -672,9 +672,11 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embassy-hal-internal 0.5.0",
  "embassy-sync 0.9.0",
+ "embassy-time-driver",
+ "embassy-time-queue-utils",
  "embedded-can",
  "embedded-hal 1.0.0",
  "embedded-hal-async",
@@ -691,6 +693,7 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "critical-section",
+ "defmt 1.2.0",
  "embassy-embedded-hal",
  "embassy-hal-internal 0.5.0",
  "embassy-sync 0.9.0",
@@ -716,7 +719,7 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embassy-embedded-hal",
  "embassy-hal-internal 0.5.0",
  "embassy-sync 0.9.0",
@@ -781,7 +784,7 @@ dependencies = [
  "consortium-hal",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
- "defmt",
+ "defmt 1.2.0",
  "embedded-can",
  "futures",
  "serde",
@@ -796,7 +799,7 @@ dependencies = [
  "consortium-core",
  "crc32fast",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
  "embassy-executor",
  "embassy-futures",
  "embassy-hal-internal 0.5.0",
@@ -822,7 +825,7 @@ dependencies = [
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
  "crc32fast",
- "defmt",
+ "defmt 1.2.0",
  "embedded-io-async",
  "futures",
  "serde",
@@ -856,7 +859,7 @@ version = "0.7.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
- "defmt",
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -865,7 +868,7 @@ version = "0.7.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
- "defmt",
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -873,7 +876,7 @@ name = "consortium-pmi-cmse"
 version = "0.7.0"
 dependencies = [
  "consortium-hal",
- "defmt",
+ "defmt 1.2.0",
  "object 0.41.1",
 ]
 
@@ -885,7 +888,7 @@ dependencies = [
  "consortium-hal",
  "crc32fast",
  "critical-section",
- "defmt",
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -916,7 +919,7 @@ dependencies = [
  "consortium-ipc-transport-uart",
  "consortium-macros",
  "cortex-m",
- "defmt",
+ "defmt 1.2.0",
  "portable-atomic",
  "static_cell",
 ]
@@ -927,7 +930,7 @@ version = "0.7.0"
 dependencies = [
  "consortium-core",
  "consortium-macros",
- "defmt",
+ "defmt 1.2.0",
  "optee-teec",
  "thiserror 2.0.21",
  "tokio",
@@ -1152,6 +1155,15 @@ checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "defmt"
+version = "0.3.101"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4deef977660e373c458df605a913d4ab121db0ccd18d1ad6976dff7d37cddb53"
+dependencies = [
+ "defmt 1.2.0",
 ]
 
 [[package]]
@@ -1493,6 +1505,9 @@ name = "embedded-hal"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "361a90feb7004eca4019fb28352a9465666b24f840f5c3cddf0ff13920590b89"
+dependencies = [
+ "defmt 0.3.101",
+]
 
 [[package]]
 name = "embedded-hal-async"
@@ -3068,7 +3083,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431b3dcfdf6d1985c87d11f267a171c0dec0a8cd544c6727b747d36365f1fca"
 dependencies = [
  "cobs 0.3.0",
- "defmt",
+ "defmt 1.2.0",
  "heapless 0.7.17",
  "serde",
 ]

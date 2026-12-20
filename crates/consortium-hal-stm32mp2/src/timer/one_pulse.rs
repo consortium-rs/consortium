@@ -23,7 +23,10 @@ impl<'d, T> OnePulse<'d, T> {
         assert!(pulse > 0);
         timer.stop();
         timer.set_prescaler(prescaler);
-        timer.set_auto_reload(delay.checked_add(pulse).expect("one-pulse period overflow") - 1);
+        timer.set_auto_reload(
+            consortium_core::log::unwrap!(delay.checked_add(pulse), "one-pulse period overflow")
+                - 1,
+        );
         timer.configure_output(
             channel,
             super::low_level::OutputCompareMode::PwmMode2,
@@ -53,7 +56,7 @@ impl<'d, T> OnePulse<'d, T> {
             Channel::Ch1 => TriggerSource::Ti1Filtered,
             Channel::Ch2 => TriggerSource::Ti2Filtered,
             Channel::Ch3 | Channel::Ch4 => {
-                panic!("only channels 1 and 2 can trigger one-pulse mode")
+                consortium_core::log::panic!("only channels 1 and 2 can trigger one-pulse mode")
             }
         };
         self.timer.set_slave_mode(SlaveMode::Trigger, trigger);

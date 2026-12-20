@@ -15,31 +15,38 @@ rust-version.workspace = true
 # Consortium-defined interfaces are always compiled. Items defined in terms of an
 # external crate's traits are opt-in, so a dependent compiles only the seams it uses.
 default = []
-defmt   = ["consortium-core/defmt", "dep:defmt"]
+defmt   = ["consortium-core/defmt", "dep:defmt", "embedded-hal?/defmt-03"]
 # `bus::can`: the CAN frame seam, keyed on `embedded_can::{Frame, Id}`.
 can = ["dep:embedded-can"]
 # `bus::i2c` and `bus::spi` (shared-bus devices implementing `embedded-hal`'s and
 # `embedded-hal-async`'s bus traits) and `gpio::Error`'s `embedded_hal` error impl,
 # which the `gpio` driver macro's `embedded-hal` impls rely on.
 embedded-hal = ["dep:embedded-hal", "dep:embedded-hal-async"]
+# `time`: an Embassy time driver over a reload counter such as SysTick (SUP-D5),
+# implementing `embassy_time_driver::Driver`.
+time-driver = ["dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
 # Provider futures must be `Send` (`pmi::MaybeSend` requires it).
 std = ["consortium-core/std"]
 
 [dependencies]
 # `peripherals!` expands to `Peri`/`PeripheralType` and a `critical_section`
 # guard, and re-exports both so chip HALs need not name Embassy directly.
-consortium-core      = { default-features = false, path = "../consortium-core", version = "0.7.0" }
-defmt                = { optional = true, version = "1" }
-critical-section     = { version = "1.2.0" }
-embassy-hal-internal = { version = "0.5.0" }
-embassy-sync         = { version = "0.9.0" }
-embedded-can         = { optional = true, version = "0.4.1" }
-embedded-hal         = { optional = true, workspace = true }
-embedded-hal-async   = { optional = true, version = "1.0" }
+consortium-core          = { default-features = false, path = "../consortium-core", version = "0.7.0" }
+defmt                    = { optional = true, version = "1" }
+critical-section         = { version = "1.2.0" }
+embassy-hal-internal     = { version = "0.5.0" }
+embassy-sync             = { version = "0.9.0" }
+embassy-time-driver      = { optional = true, version = "0.2.3" }
+embassy-time-queue-utils = { optional = true, version = "0.3.2" }
+embedded-can             = { optional = true, version = "0.4.1" }
+embedded-hal             = { optional = true, workspace = true }
+embedded-hal-async       = { optional = true, version = "1.0" }
 
 [dev-dependencies]
 # A host `critical_section` for the stand-in HAL's `Peripherals::take`.
 critical-section = { features = ["std"], version = "1.2.0" }
+# `time`'s host tests queue wakers without an executor, so they take the generic queue.
+embassy-time-queue-utils = { features = ["generic-queue-8"], version = "0.3.2" }
 # Compile-fail checks for missing and mismatched interrupt bindings.
 trybuild = "1"
 

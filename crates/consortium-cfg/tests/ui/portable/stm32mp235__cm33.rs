@@ -65,6 +65,7 @@ defmt::timestamp!(
 /// Interrupt vectors for this endpoint's generated bring-up.
 #[cfg(target_arch = "arm")]
 mod __consortium_vectors {
+    #[allow(unused_imports)]
     use ::consortium_hal_stm32mp2::interrupt;
     #[::consortium_hal_stm32mp2::interrupt]
     fn TIM2() {

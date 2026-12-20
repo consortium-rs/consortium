@@ -72,7 +72,10 @@ Rules, in short:
 4. A binding speaks a specification, never a peer implementation (SCMI, not "the System
    Manager").
 5. The toolchain may depend on a layer crate only for host-buildable facts (constants,
-   `const fn` layouts, encoders). The current departures are `CLN-F2`.
+   `const fn` layouts, encoders), read from that crate's `facts` module with default
+   features off: `consortium_ipc_transport_memory::facts` and
+   `consortium_pmi_cmse::facts` today (`CLN-F2`). Build-environment names
+   (`CSTI_*_ENV`, `TEE_UUID_ENV`) are the toolchain's, in `consortium_cfg::config`.
 6. Hardware verification is a practice (`BRD`, HIL), not a layer.
 
 ## Commands
@@ -895,6 +898,16 @@ peripheral borrow until drop. `just pac-test` checks every generated impl
 against its signal row, and `tests/dma_trybuild.rs` in each HAL covers request
 mismatches.
 
+Each chip HAL's `defmt` feature enables `consortium-hal/defmt`, `consortium-core/defmt`
+and `embedded-hal/defmt-03`, and every public non-generic config, error and enum type
+derives `defmt::Format` behind it (`#[cfg_attr(feature = "defmt", derive(defmt::Format))]`;
+CAN `Frame` formats by hand). Give new public types the same derive.
+
+`consortium_hal_stm32mp2::uid::uid()` (SUP-D2) reads the 96-bit ID from OTP words 5–7
+through the BSEC shadow registers (`BSEC_BASE` in the generated chip map), checking
+`OTPVLDR` and claiming the BSEC clock; `Uid::serial` matches U-Boot's `serial#`. Not
+run on hardware. The i.MX 9 ID comes from the ELE `GET_INFO` call (`SUP-D2.1`).
+
 STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
 cut 1.
@@ -929,8 +942,10 @@ Current top-level schema:
   vector, and `defmt::timestamp!`: omitted means the family default (STM32MP2 TIM2,
   i.MX 9 LPIT1), and every controller core gets one. `true` and `false` are rejected;
   a timer other than the default is `CFG0901` until SUP-C takes its rate from the
-  clock IR, and `"systick"` comes in SUP-D5. A core with no supported timer (the
-  STM32MP25 CM0+) gets a note and no driver. `workspace` (`nested`, the default, or
+  clock IR. `"systick"` (SUP-D5) backs every controller core with its own SysTick,
+  claiming nothing (on i.MX 95/952 the M7 root's rate is read over SCMI into the
+  snapshot, `SUP-D5.1`), and a core with no
+  supported timer (the STM32MP25 CM0+) falls back to it with a note. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a
@@ -981,6 +996,16 @@ Current top-level schema:
   (no DRM shell yet). `[hmi.logical]` contains `width` and `height` for the
   logical UI viewport and defaults to `480` × `272`; the builder passes these
   dimensions to the Pocket runtime.
+- `[executor.<name>]` (SUP-D2) contains `core`, `interrupt` (the PAC `Interrupt` name
+  on that core) and `priority` (the NVIC priority byte; generated vectors use `0x80`).
+  Generated code emits a `static` `embassy_executor::InterruptExecutor`, its vector in
+  `__consortium_vectors`, the priority in `init()` under `config.nvic`, and
+  `executors::<name>()`, which starts it and returns its `SendSpawner`; the firmware
+  enables `embassy-executor`'s `executor-interrupt`. `CFG1001` rejects a core without a
+  PAC interrupt table, an unknown or IRQSTEER-steered line, a line two executors share,
+  and a line raised by anything already claimed (peripheral, doorbell, DMA channel, GPIO
+  port, EXTI line, time-driver timer). It is checked in `resolve::executor` after every
+  other claim and emitted from the manifest by `emit::rust::executor`.
 - `[peripheral.<name>]` contains `owner`, `secure`, optional `frequency`, optional
   `clock`, and optional `pin.<signal> = "<pad>"` declarations. `clock = <Hz>` requests
   a kernel-clock rate; from SUP-C every family's controller core rejects it as
@@ -1181,7 +1206,11 @@ carries no lifetime bookkeeping.
 
 Controller init still resets a configured CDBG ring, configures MPU/NVIC, enables CM7
 data cache for cached windows, and brings up the Embassy time driver (STM32MP2 TIM2 /
-i.MX9 LPIT1), emitting the matching timer vector and `defmt::timestamp!`. See
+i.MX9 LPIT1, or SysTick), emitting its registration (`<hal>::time_driver!` or
+`<hal>::systick_time_driver!`; no HAL registers a driver itself), the matching vector
+and `defmt::timestamp!`. The SysTick path is `consortium_hal::time::ReloadTimeDriver`
+(feature `time-driver`, which both chip HALs enable) over each HAL's `systick`
+register model, at the processor clock its `systick::core_frequency()` reads live. See
 `consortium-cfg`'s `components/time.rs` and the melt-pot MCU examples. STM32MP2's
 time driver takes TIM2's kernel rate from `peripherals::TIM2::frequency()` (the
 generated rate snapshot, else a live RCC read). On the DK that rate is 200 MHz: the
@@ -1230,7 +1259,11 @@ signatures follow the real typed API; keep the two in step when `optee_utee` cha
 
 `consortium_core::log` is a `no_std` macro facade with optional `defmt` and `tracing`
 backends (core's `log-defmt` / `log-tracing` features, implied by its `defmt` / `std`).
-The macros are exported at core's root and re-exported from `log`. Both may be enabled, or neither (no-op). Use the portable format-string plus
+The macros are exported at core's root and re-exported from `log`. Both may be enabled, or neither (no-op). `log` also carries Embassy's `fmt.rs` shim
+(SUP-D2): `log::{panic, unreachable, todo, assert, assert_eq, assert_ne, debug_assert*,
+unwrap}` forward to `core` without `log-defmt` and to `defmt::panic!` with it, naming
+the expression rather than formatting values; firmware-side code (the chip HALs) uses
+them instead of `.expect`/`panic!`. Use the portable format-string plus
 positional-arguments subset in shared code; backend-specific `defmt` hints and
 `tracing` fields are only safe when that backend is exclusively enabled. Arguments must
 not have side effects because disabled log calls do not evaluate them.

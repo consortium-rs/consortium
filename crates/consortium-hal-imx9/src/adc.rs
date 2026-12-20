@@ -34,12 +34,14 @@ use core::task::{Context, Poll};
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub full_speed_clock: bool,
 }
 
 /// ADC configuration shared by i.MX93 and i.MX95.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
     /// Sampling-time selector (`0..=3`).
     pub sample_time: u8,
@@ -51,6 +53,7 @@ pub struct Config {
 
 /// ADC operation error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {
     /// Only precision channels 0-7 and internal channels 32-39 are available.
     InvalidChannel,
@@ -62,6 +65,7 @@ pub enum Error {
 
 /// Normal-conversion trigger used by DMA sampling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum DmaTrigger {
     /// Start immediately and scan continuously.
     SoftwareContinuous,
@@ -493,7 +497,8 @@ impl<T> Adc<'_, T, Async> {
     /// Start one regular conversion and wait for its result.
     pub async fn read(&mut self, channel: u8) -> Result<u16, Error> {
         self.start_conversion(channel)?;
-        let (state, _) = self.irq.expect("async ADC has an interrupt binding");
+        let (state, _) =
+            consortium_core::log::unwrap!(self.irq, "async ADC has an interrupt binding");
         let conversion = Conversion { adc: self, state };
         state.waiting.store(true, Ordering::Release);
         conversion.adc.adc.IMR().modify(|w| w.set_MSKECH(true));
@@ -550,11 +555,9 @@ pub struct AdcDmaTransfer<'a, 'd, T, M, DM> {
 impl<T, M, DM> AdcDmaTransfer<'_, '_, T, M, DM> {
     /// Busy-wait for every sample.
     pub fn wait_blocking(mut self) -> Result<(), crate::dma::Error> {
-        let result = self
-            .transfer
-            .take()
-            .expect("transfer already consumed")
-            .wait_blocking();
+        let result =
+            consortium_core::log::unwrap!(self.transfer.take(), "transfer already consumed")
+                .wait_blocking();
         self.adc.stop_dma();
         result
     }
@@ -570,11 +573,10 @@ impl<T, M> Future for AdcDmaTransfer<'_, '_, T, M, Async> {
 
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
-        let result = Pin::new(
-            this.transfer
-                .as_mut()
-                .expect("transfer polled after completion"),
-        )
+        let result = Pin::new(consortium_core::log::unwrap!(
+            this.transfer.as_mut(),
+            "transfer polled after completion"
+        ))
         .poll(cx);
         if result.is_ready() {
             drop(this.transfer.take());
@@ -628,15 +630,12 @@ impl<'a, 'd, T, M> RingBufferedAdc<'a, 'd, T, M> {
 
     /// Number of unread samples.
     pub fn len(&self) -> Result<usize, RingError> {
-        self.ring.as_ref().expect("ring has been released").len()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").len()
     }
 
     /// Whether no samples are available.
     pub fn is_empty(&self) -> Result<bool, RingError> {
-        self.ring
-            .as_ref()
-            .expect("ring has been released")
-            .is_empty()
+        consortium_core::log::unwrap!(self.ring.as_ref(), "ring has been released").is_empty()
     }
 
     /// Pause eDMA requests.
@@ -657,7 +656,7 @@ impl<'a, 'd, T, M> RingBufferedAdc<'a, 'd, T, M> {
     }
 
     fn ring_mut(&mut self) -> &mut ReadableRingBuffer<'a, u16> {
-        self.ring.as_mut().expect("ring has been released")
+        consortium_core::log::unwrap!(self.ring.as_mut(), "ring has been released")
     }
 }
 

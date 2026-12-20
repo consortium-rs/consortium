@@ -49,5 +49,5 @@ functions
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(10), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(7), data: ResourceId(4), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm7, index: None, secure: false }, window: ResourceId(8), data: ResourceId(5), ack: None, message: "SensorReading" }], instance: Some(7), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm7), memory: ResourceId(9), mtu: 64 }
 Remoteproc { core: Mcore(Cm7), regions: [ResourceId(17), ResourceId(14), ResourceId(16), ResourceId(15)] }
-TimeDriver { core: Mcore(Cm7), timer: ResourceId(0), clock: Some(ResourceId(18)) }
+TimeDriver { core: Mcore(Cm7), timer: Some(ResourceId(0)), clock: Some(ResourceId(18)) }
 ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(6), channels: [(ResourceId(1), ResourceId(11)), (ResourceId(2), ResourceId(12)), (ResourceId(3), ResourceId(13))] }

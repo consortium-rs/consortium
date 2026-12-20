@@ -112,6 +112,7 @@ pub use consortium_hal::bus::{DeviceError, SharedBus};
 
 /// I2C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum Error {
     /// The address does not fit the selected address mode.
@@ -142,6 +143,7 @@ impl embedded_hal::i2c::Error for Error {
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig {
     pub clock_hz: u32,
     pub frequency: u32,
@@ -150,6 +152,7 @@ pub struct HwConfig {
 /// Bus configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub struct Config {
     /// Bound on every blocking wait: one FIFO slot, one byte, the STOP.
@@ -167,6 +170,7 @@ impl Default for Config {
 
 /// A [`Config`] the instance cannot run at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
 pub enum ConfigError {
     /// Platform clock claim refused.

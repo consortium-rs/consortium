@@ -16,6 +16,7 @@ pub type Hertz = u32;
 
 /// A node in the RCC clock tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Clock {
     Hsi,
     Hse,
@@ -46,6 +47,7 @@ pub enum Clock {
 
 /// Board-specific inputs that cannot be inferred from the RCC registers.
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Inputs {
     /// Fitted HSE crystal or bypass rate, or zero when unknown.
     pub hse: Hertz,
@@ -75,6 +77,7 @@ impl Default for Inputs {
 
 /// An active STM32MP2 PLL's source and programmed divisors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct PllConfig {
     pub source: Clock,
     pub frefdiv: u8,
@@ -417,6 +420,7 @@ pub trait Clocked: Gated {
 
 /// The RCC gate shared by all singletons at the same RCC register offset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Gate {
     index: usize,
     offset: u16,

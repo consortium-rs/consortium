@@ -3240,6 +3240,9 @@ pub(crate) fn gpio_gate(base: usize) -> Option<crate::rcc::Gate> {
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub(crate) const RIFSC_BASE: usize = 0x4208_0000;
 
+#[cfg(all(target_arch = "arm", target_os = "none"))]
+pub(crate) const BSEC_BASE: usize = 0x4400_0000;
+
 mod rif_bindings {
     use super::peripherals::*;
 

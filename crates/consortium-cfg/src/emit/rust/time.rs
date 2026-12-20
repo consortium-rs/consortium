@@ -16,8 +16,11 @@
 
 //! Sealed Embassy time-driver code generation for controller cores.
 //!
-//! The generated module installs the STM32MP2 driver, takes its timer claim,
-//! and wires its platform interrupt. i.MX bring-up still delegates to its HAL.
+//! The generated module installs the chip HAL's driver, and on STM32MP2 takes its
+//! timer claim and wires its platform interrupt; i.MX bring-up delegates those to
+//! its HAL.
+//! A core on its SysTick (SUP-D5) installs the chip HAL's `systick` driver and
+//! defines the `SysTick` exception vector.
 //!
 //! Legalization checks and reserves the timer for each controller core.
 
@@ -25,11 +28,20 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse_str;
 
+/// What backs a controller core's time driver.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TimeBase {
+    /// A timer peripheral, by its singleton name.
+    Timer(String),
+    /// The core's own SysTick, which is no chip resource (SUP-D5).
+    SysTick,
+}
+
 /// The module-scope fragments the sealed time driver contributes to one
 /// controller core's generated module. All are empty when the driver is
 /// absent on the core.
 pub struct TimeDriverCodegen {
-    /// Embassy driver registration on STM32MP2.
+    /// Embassy driver registration.
     pub registration: TokenStream,
     /// `defmt::timestamp!` source. Empty unless a `[dbg.<core>]` logger makes
     /// `defmt` present on this core.
@@ -42,6 +54,8 @@ pub struct TimeDriverCodegen {
     pub isr: TokenStream,
     /// The `init`-body code that starts the time base and enables its interrupt.
     pub bringup: TokenStream,
+    /// Whether `bringup` moves a singleton out of the chip HAL's `__p`.
+    pub takes_singleton: bool,
 }
 
 impl TimeDriverCodegen {
@@ -52,6 +66,7 @@ impl TimeDriverCodegen {
             timestamp: quote! {},
             isr: quote! {},
             bringup: quote! {},
+            takes_singleton: false,
         }
     }
 }
@@ -59,17 +74,22 @@ impl TimeDriverCodegen {
 /// Build the sealed time-driver fragments for one controller core.
 ///
 /// * `hal_crate` — the chip HAL crate path (`::consortium_hal_*`).
-/// * `timer` — the timer reserved in the IR, if the core has one.
+/// * `base` — what backs the time driver, if the core has one.
 /// * `dbg_present` — whether this core has a logger and needs a timestamp source.
 pub fn time_driver_codegen(
     hal_crate: &str,
-    timer: Option<&str>,
+    base: Option<&TimeBase>,
     dbg_present: bool,
 ) -> TimeDriverCodegen {
-    let Some(timer) = timer else {
+    let Some(base) = base else {
         return TimeDriverCodegen::empty();
     };
     let hal: syn::Path = parse_str(hal_crate).expect("hal_crate must be a valid path");
+    let timestamp = timestamp(dbg_present);
+    let timer = match base {
+        TimeBase::Timer(timer) => timer,
+        TimeBase::SysTick => return systick(&hal, timestamp),
+    };
 
     let timer = quote::format_ident!("{timer}");
     let (registration, init, handler) = if hal_crate == "::consortium_hal_stm32mp2" {
@@ -105,7 +125,10 @@ pub fn time_driver_codegen(
         )
     } else {
         (
-            quote! {},
+            quote! {
+                #[cfg(target_arch = "arm")]
+                #hal::time_driver!(__CONSORTIUM_TIME_DRIVER);
+            },
             quote! { #hal::timer_driver::bringup(__p.#timer); },
             quote! { #hal::timer_driver::on_timer_interrupt(); },
         )
@@ -123,10 +146,49 @@ pub fn time_driver_codegen(
         }
     };
 
-    // `defmt` requires exactly one timestamp source per binary. Emit it only
-    // when `defmt` is actually linked (a `[dbg.<core>]` logger is present) and
-    // only for bare-metal builds, so the host harness stays `defmt`-free.
-    let timestamp = if dbg_present {
+    TimeDriverCodegen {
+        registration,
+        timestamp,
+        isr,
+        bringup,
+        takes_singleton: true,
+    }
+}
+
+/// The fragments for a core whose SysTick backs the time driver: the chip HAL's
+/// `systick` driver at the core clock, and the `SysTick` exception vector. The
+/// exception is not an NVIC line, so the vector is a plain `extern "C"` symbol, the
+/// name cortex-m-rt's vector table links, as `bind_interrupts!` defines its vectors.
+fn systick(hal: &syn::Path, timestamp: TokenStream) -> TimeDriverCodegen {
+    TimeDriverCodegen {
+        registration: quote! {
+            #[cfg(target_arch = "arm")]
+            #hal::systick_time_driver!(__CONSORTIUM_TIME_DRIVER);
+        },
+        timestamp,
+        isr: quote! {
+            #[unsafe(no_mangle)]
+            #[allow(non_snake_case)]
+            extern "C" fn SysTick() {
+                super::__CONSORTIUM_TIME_DRIVER.on_interrupt();
+            }
+        },
+        bringup: quote! {
+            let __core_hz = #hal::systick::core_frequency();
+            /// SAFETY: generated `init` runs once, and nothing else in the
+            /// firmware's generated code uses SysTick.
+            unsafe { #hal::systick::start(&__CONSORTIUM_TIME_DRIVER, __core_hz, 0x80) };
+            ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
+        },
+        takes_singleton: false,
+    }
+}
+
+/// `defmt` requires exactly one timestamp source per binary. Emit it only when
+/// `defmt` is actually linked (a `[dbg.<core>]` logger is present) and only for
+/// bare-metal builds, so the host harness stays `defmt`-free.
+fn timestamp(dbg_present: bool) -> TokenStream {
+    if dbg_present {
         quote! {
             #[cfg(target_arch = "arm")]
             defmt::timestamp!("{=u32}", {
@@ -137,13 +199,6 @@ pub fn time_driver_codegen(
         }
     } else {
         quote! {}
-    };
-
-    TimeDriverCodegen {
-        registration,
-        timestamp,
-        isr,
-        bringup,
     }
 }
 
@@ -153,7 +208,11 @@ mod tests {
 
     #[test]
     fn emits_the_reserved_timer() {
-        let time = time_driver_codegen("::consortium_hal_stm32mp2", Some("TIM2"), true);
+        let time = time_driver_codegen(
+            "::consortium_hal_stm32mp2",
+            Some(&TimeBase::Timer("TIM2".into())),
+            true,
+        );
         assert!(time.registration.to_string().contains("time_driver !"));
         let init = time.bringup.to_string();
         let check = init.find("claim :: check").unwrap();
@@ -169,6 +228,27 @@ mod tests {
                 .contains("__CONSORTIUM_TIME_DRIVER . on_interrupt ()")
         );
         assert!(!time.timestamp.is_empty());
+    }
+
+    #[test]
+    fn emits_the_systick_driver() {
+        for hal in ["::consortium_hal_stm32mp2", "::consortium_hal_imx9"] {
+            let time = time_driver_codegen(hal, Some(&TimeBase::SysTick), false);
+            assert!(
+                time.registration
+                    .to_string()
+                    .contains("systick_time_driver !")
+            );
+            let init = time.bringup.to_string();
+            let clock = init.find("systick :: core_frequency ()").unwrap();
+            let start = init.find("systick :: start").unwrap();
+            assert!(clock < start);
+            assert!(!time.takes_singleton);
+            let isr = time.isr.to_string();
+            assert!(isr.contains("extern \"C\" fn SysTick ()"));
+            assert!(isr.contains("__CONSORTIUM_TIME_DRIVER . on_interrupt ()"));
+            assert!(time.timestamp.is_empty());
+        }
     }
 
     #[test]
