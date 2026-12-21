@@ -2,7 +2,7 @@
 
 Done (2026-12-18).
 
-The baseline still ships CIPC v1. SUP-R2 depends on the SUP-R1 session exchange, so
+When this was planned, the baseline shipped CIPC v1. SUP-R2 depends on the SUP-R1 session exchange, so
 implement that prerequisite in the same wire revision as COM-A2. Deploy both peers
 together. Keep the descriptor and slot boundaries fixed.
 

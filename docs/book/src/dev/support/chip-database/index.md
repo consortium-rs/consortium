@@ -12,4 +12,6 @@ CLI, build-system, and Model Context Protocol consumers.
 
 See the [Product Requirements Document](prd.md) for the proposed scope,
 architecture, requirements, delivery phases, and acceptance criteria, and the
-[Data Roadmap](data-roadmap.md) for what the current data still lacks.
+[Data Roadmap](data-roadmap.md) for what the current data still lacks. To add a
+package's body, ball and land from its datasheet, follow
+[Package Dimensions](package-dimensions.md).

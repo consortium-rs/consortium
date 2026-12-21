@@ -21,18 +21,21 @@ remoteproc and NXP's TF-A, as before.
 
 ## Open Items
 
-1. **Generate the op table.** It is hand-written in `mcu/src/secure.rs`;
+Status on 2026-12-22: 1, 2 and 4 are done, 3 and 5 are open.
+
+1. **Generate the op table.** _Done: `SUP-C2.4`, and `mcu/src/secure.rs` is gone._ It is hand-written in `mcu/src/secure.rs`;
    `consortium-cfg` should emit it from the manifest (the i.MX 93 renderer of the
    access-control IR), with the block arithmetic from the
    [TRDC table](../../support/hal/hal-decisions.md#trdc-from-the-cm33).
-2. **Make CCM read-only for user code.** The prototype grants user code the whole CCM
+2. **Make CCM read-only for user code.** _Done: `SUP-C2.5`/`C2.6`._ The prototype grants user code the whole CCM
    because HAL drivers still open their LPCG gates at runtime. The generated stage
    should open the gates itself and grant CCM read-only (Step 10), so `frequency()` can
    read the roots; the HAL's i.MX 93 `ungate` calls go away.
-3. **Survive suspend.** TF-A rewrites `TRDC_N` (OCRAM) and `TRDC_W` when NICMIX or
+3. **Survive suspend.** _Open: suspend is unsupported._ TF-A rewrites `TRDC_N` (OCRAM) and `TRDC_W` when NICMIX or
    WAKEUPMIX powers back up, which would take OCRAM back from a running non-secure
    firmware. Needs TF-A's table, or shared memory moved to system TCM (`TRDC_A`).
-4. **Strip the diagnostics.** The `HWCHK6` and `HWCHK7` checks were removed from the
+4. **Strip the diagnostics.** _Done: the generated stage replaced the prototype. The
+   firmware's HardFault breadcrumb and the stage's own breadcrumbs are kept on purpose._ The `HWCHK6` and `HWCHK7` checks were removed from the
    firmware on 2026-12-03 (HWCHK7's probe, stage ops and copy loop are in commit
    `9ca2671` if it needs re-running). The stage's breadcrumbs and probes, the
    firmware's HardFault breadcrumb and the `pre_init` marker remain as bring-up aids;

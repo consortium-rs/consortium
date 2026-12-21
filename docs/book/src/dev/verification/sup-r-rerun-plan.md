@@ -8,11 +8,11 @@
 Decided on 2026-12-05: warm `reboot` is not supported and is not a SUP-R event;
 firmware recovers from a restarted peer by reconnecting through `unsplit`; i.MX 95 is
 measured on the FRDM's TCM layout only, until SUP-C3.5 emits a System Manager configuration
-that grants Linux the M7's DDR. No open questions.
+that grants Linux the M7's DDR. `SUP-R0`, `R5` and `R6` remain.
 **Scope:** the whole of SUP-R. The problem statement is
 [Re-runs Without a Cold Reset](rerun-state.md). This page turns its "Direction" into
 steps, adds the memory-placement work it did not cover, and says what counts as done.
-**Not in scope:** the i.MX 93 secure stage's revoke-first step (Issue 2), which lands in
+**Not in scope:** the i.MX 93 secure stage's revoke-first step (Issue 2), which landed in
 SUP-C with the generated stage; re-granting on resume (Issue 3), which is SUP-D; and
 warm `reboot` (below).
 

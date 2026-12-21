@@ -1,6 +1,8 @@
 # SUP-D Runtime Runs (Runbook)
 
 **Date:** 2026-12-20
+**Status:** passed on the STM32MP257F-DK (2026-12-21) and the FRDM-i.MX93 (2026-12-22);
+see the [log](log/dec-21-platform-runs.md). The FRDM-i.MX95 has no runtime run.
 **Covers:** the board checks for the work that landed after the last engineering log
 ([Dec 7, SCMI on the FRDM-i.MX95](log/dec-7-imx95-scmi.md)) and that the
 [Stage-C Platform Runs](platform-runs.md) and the [SUP-R re-run plan](sup-r-rerun-plan.md)
@@ -31,8 +33,8 @@ Use `opt-level = 2` in the MCU's `[profile.dev]` even for debug builds when
 the image fits. SysTick reload and wake latency depend on compiler optimization.
 Record the MCU profile with the hardware log. The DK's December 21 traces used
 a 500 µs D2 period, 90% of periods and a 150 µs D4 limit. Keep those verdicts with
-the limits they ran under. The current limits (2 ms period, half of the periods, 1 ms
-lateness) need a new run on each board.
+the limits they ran under. The current limits are a 2 ms period, half of the periods
+and 1 ms lateness. Both boards passed under them.
 
 The STM32MP25 runtime firmware also prints ungraded `HIL DWT` measurements.
 At 400 MHz, divide cycles by 400 for µs. The trace records alarm programming,
@@ -84,7 +86,7 @@ What each stage tells apart:
   wait leaves its slot armed (the unarmed edge would complete the next wait) or if
   re-arming loses an edge. On i.MX 93 it also shows that `ISFR[1]` flags the pin whose
   `IRQS` is set, and that the secure stage's `ICNS.NSE1` lets the non-secure CM33 take
-  it, both open facts in the plan.
+  it. Both were open facts in the plan, and both held on 2026-12-22.
 - **D2** fails, with about zero periods, if the executor does not preempt thread mode:
   the interrupt was never pended, its priority is not above thread mode's, or the
   vector is missing. A count above 51 exceeds the one-period allowance.
@@ -132,25 +134,17 @@ D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
   remoteproc loads the firmware, so these runs never show that `LK` keeps an armed pin
   through a probe. Checking it means rebinding `gpio-vf610` while a pin is armed, which
   needs the check to run past the IPC stages.
-- **SysTick under WFI.** SysTick stops while the core sleeps if its clock is gated in
-  sleep. D4's alarms and R1 both sleep between wakes, so a stopped SysTick shows as late
-  alarms and a long R1 period; neither run tells which clock stopped. On the
-  FRDM-i.MX93 the 1 s period took 3.4–6 s and D4 alarms woke up to 42 ms late
-  (2026-12-21). The result depends on the build: images with the same configuration
-  passed and failed from a power-on reset, so the cause is open. The suspects are the
-  driver's uneven 3/25 ratio and a wake lost in sleep. Both are cleared: a 1 MHz tick
-  fails, and the GPC shows the CM33 never leaving RUN
-  ([Run 13](log/dec-21-platform-runs.md#run-13-the-gpc-says-the-cm33-never-left-run)).
-  The suspect is the driver's reload reprogramming.
-  Run 14's DWT trace settled it: SysTick stops, or wakes late, while the CM33 sleeps.
-  Since `SUP-D5.2`, a SysTick core never sleeps on any family, so D4 and R1 exercise
-  SysTick awake. **Power-cycle before every runtime run.**
+- **SysTick across sleep.** On the FRDM-i.MX93 SysTick stops, or its exception comes late,
+  while the core sleeps
+  ([Run 14](log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
+  Since `SUP-D5.2` a SysTick core never sleeps on any family, so these runs exercise
+  SysTick awake. D4 times its alarms on SysTick and cannot see it stop; R1 can.
+  **Power-cycle before every runtime run.**
+- **The DK's never-sleep image** has not run. Its passing run slept between wakes.
 
 ## After a run
 
-When every stage passes on a board, mark `SUP-D1.8` `Done (YYYY-MM-DD)` in the
-[Support roadmap](../roadmap/support.md) and the SUP-D1 plan if both boards have passed,
-describe the run in the [Support changelog](../changelog/support.md) under that date,
+`SUP-D1.8` is done. For a later run (a new board, or changed firmware), describe the run in the [Support changelog](../changelog/support.md) under that date,
 add one line to the [project changelog](../changelog/index.md), and write the dated log
 entry under [Engineering Logs](log/index.md) with the stage table and the `HIL D` lines.
 A failing stage goes into the log with its trace, and the item stays open.

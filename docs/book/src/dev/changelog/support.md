@@ -1163,3 +1163,9 @@ changed. The work landed in data, platform plumbing and new chips:
   ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
   100 toggles over a GPIO_IO05→GPIO_IO06 jumper, alternating, at most 32 µs from edge to
   wake, with the timeout, cancel and level-wait checks. This closes `SUP-D1`.
+- **SUP-F1.2.** _Progress._ Package dimensions have their own hand-filled files,
+  `database/packages/mechanical/<package>.yaml` (`consortium_data::package::PackageMechanical`),
+  instead of optional fields in the coordinate JSON. `drawing` and `land.source` each cite
+  a document, revision and page. `tests/packages.rs` refuses values that cannot fit the
+  package. No package is filled in yet; see
+  [Package Dimensions](../support/chip-database/package-dimensions.md).

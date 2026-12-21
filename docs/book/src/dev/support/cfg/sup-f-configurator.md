@@ -144,7 +144,11 @@ package (not only the two boards in use):
 - `ball-maps/<part>.json`: 20 parts (`STM32MP25xxAK`, `MIMX93xxxVT`, …). Each maps every
   ball to the vendor's pad or net name.
 
-The schema is `consortium_data::package` (`PackageGeometry`, `BallMap`), and
+Body, ball and land dimensions go in a third directory, `mechanical/<package>.yaml`,
+filled in by hand from the datasheets ([how](../chip-database/package-dimensions.md)).
+
+The schema is `consortium_data::package` (`PackageGeometry`, `BallMap`,
+`PackageMechanical`), and
 `consortium-data/tests/packages.rs` checks each file against it. The test also checks
 that:
 
@@ -176,18 +180,18 @@ Differences from the plan:
 
 What is still missing, in order of who needs it:
 
-| Field (`PackageGeometry`)                                       | Needed by                      | State                                         |
+| Field                                                           | Needed by                      | State                                         |
 | --------------------------------------------------------------- | ------------------------------ | --------------------------------------------- |
 | `body` width, length, max height                                | `SUP-F1.5` outline, `SUP-G2.2` | Absent; the name gives only whole millimetres |
 | `land` diameter (pad radius), NSMD/SMD, mask and paste openings | `SUP-G2.2`                     | Absent; a footprint must fail without it      |
 | `ball` diameter                                                 | `SUP-G2.2` check, 3D           | Absent                                        |
-| `mechanical` drawing reference                                  | every physical field           | Only the i.MX 93 grids cite a page            |
+| `drawing` and `land.source` references                          | every physical field           | Required in each `mechanical/` file           |
 | Calculated grids checked against a drawing                      | `SUP-G2`                       | i.MX 93's "centred square grid" is assumed    |
 | NXP pads' `packages` in the signal database                     | `CFG0105` on NXP               | Still empty; derivable from the ball maps now |
 | Part-letter → package for NXP (`package_of`)                    | `SUP-F1.5`                     | Not started                                   |
 
-The schema already has the physical fields as optional, so filling them is data work
-alone. `None` means unknown, never a default.
+The schema for the physical fields is `PackageMechanical`, so filling them is data work
+alone. A missing file or `land` means unknown, never a default.
 
 ### SUP-F1.1 Ball maps
 
@@ -201,8 +205,8 @@ The data is present for every family (above). What remains:
 
 The coordinates are present. What remains:
 
-- the physical fields in the table above, from the package drawing in each datasheet,
-  with the drawing in `mechanical`;
+- the physical fields in the table above, one `mechanical/<package>.yaml` each
+  ([Package Dimensions](../chip-database/package-dimensions.md));
 - a local script that compares positions with KiCad's footprints where one exists.
   KiCad's coordinates are a cross-check only and are never copied, because the library
   has its own licence.

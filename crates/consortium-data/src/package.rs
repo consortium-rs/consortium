@@ -1,6 +1,6 @@
 //! Package geometry and ball maps (`database/packages/`), the physical side of a part.
 //!
-//! Two kinds of file, joined on the package name:
+//! Three kinds of file, joined on the package name:
 //!
 //! - **Coordinates** (`database/packages/coordinates/<package>.json`, [`PackageGeometry`]):
 //!   where each ball sits, one file per package outline, shared by every part in it.
@@ -8,29 +8,23 @@
 //!   carries on one ordering part (`STM32MP25xxAK`, `MIMX93xxxVT`). The value is the pad
 //!   or net name. A name the family's [`signal`](crate::signal) database lists is a
 //!   general pad; anything else (supplies, ground, DDR, PHYs, boot pins) is special.
+//! - **Mechanical data** (`database/packages/mechanical/<package>.yaml`,
+//!   [`PackageMechanical`]): body, ball and recommended land, copied by hand from the
+//!   vendor's documents. A package without a file has no known dimensions.
 //!
 //! The consumers are `SUP-F1` (the configurator's pinout) and `SUP-G1`/`G2` (KiCad
 //! symbols and footprints). Neither exists yet, so the files are not embedded in
 //! `csti`; `tests/packages.rs` loads every file against these types and checks that
 //! each ball map's balls are exactly its package's.
 //!
-//! # What is not in the data yet
-//!
-//! Coordinates are enough for a pinout. A footprint needs the physical fields below,
-//! which every file leaves out today, so each is optional and `None` means unknown:
-//!
-//! - [`PackageGeometry::body`]: outline width, length and maximum height. The package
-//!   name carries a rounded width and length (`14x14`), not data.
-//! - [`PackageGeometry::ball`]: nominal ball diameter.
-//! - [`PackageGeometry::land`]: the recommended PCB land, its diameter (the pad radius
-//!   a footprint draws), whether it is solder-mask or copper defined, and the mask and
-//!   paste openings.
-//! - [`PackageGeometry::mechanical`]: the drawing these come from. Today only the
-//!   calculated i.MX 93 grids cite a datasheet page.
+//! # Units
 //!
 //! Lengths are micrometres (`_um`). Drawing dimensions are integers. Coordinates are
 //! `f64`, because a staggered array is not on an integer grid: `FCBGA716-19x19`'s rows
 //! are 606.218 µm apart (a 700 µm pitch at 60°).
+//!
+//! What to read in a datasheet for each mechanical field is in the book, under Chip
+//! Database, Package Dimensions.
 
 use std::collections::BTreeMap;
 
@@ -38,7 +32,7 @@ use std::collections::BTreeMap;
 /// another frame fails to load rather than being drawn mirrored.
 pub const FRAME: &str = "Package center at (0, 0), X right, Y up, A1 upper left.";
 
-/// One package outline: ball positions plus the physical data a footprint needs.
+/// One package outline's ball positions.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageGeometry {
@@ -53,18 +47,6 @@ pub struct PackageGeometry {
     /// Ball name to `[x, y]` centre, in micrometres from the package centre. Only
     /// populated balls appear: depopulation is the absence of a name.
     pub xy_um: BTreeMap<String, [f64; 2]>,
-    /// Package body outline. Not yet in any file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub body: Option<Body>,
-    /// Solder ball. Not yet in any file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ball: Option<Ball>,
-    /// Recommended PCB land pattern. Not yet in any file.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub land: Option<Land>,
-    /// The mechanical drawing the physical fields come from.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mechanical: Option<Reference>,
 }
 
 /// Provenance of the coordinates. `method` is free text; the other fields depend on it.
@@ -99,6 +81,21 @@ pub struct Workbook {
     pub sha256: String,
 }
 
+/// The physical dimensions of one package, from the vendor's documents.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackageMechanical {
+    /// The [`PackageGeometry::package`] described; also the file's stem.
+    pub package: String,
+    /// The mechanical drawing `body` and `ball` come from.
+    pub drawing: Reference,
+    pub body: Body,
+    pub ball: Ball,
+    /// Recommended PCB land pattern; absent when the vendor publishes none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub land: Option<Land>,
+}
+
 /// Package body outline.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -109,12 +106,12 @@ pub struct Body {
     pub length_um: u32,
     /// Maximum mounted height, balls included (`A` max on the drawing).
     pub height_max_um: u32,
-    /// Ball standoff (`A1`), if the drawing gives it.
+    /// Minimum ball standoff (`A1` min), if the drawing gives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub standoff_um: Option<u32>,
 }
 
-/// Solder ball, as drawn (`b` on the drawing).
+/// Solder ball, nominal (`b` on the drawing).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ball {
@@ -134,6 +131,8 @@ pub struct Land {
     /// Stencil (paste) opening.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paste_diameter_um: Option<u32>,
+    /// Where the land pattern is published, often not the package drawing's document.
+    pub source: Reference,
 }
 
 /// What defines the land's soldered area.
@@ -150,9 +149,12 @@ pub enum LandDefinition {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reference {
+    /// Document number, e.g. `DS14284`.
     pub document: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<u32>,
+    /// Revision as printed, e.g. `Rev 5`.
+    pub revision: String,
+    /// Page of the PDF.
+    pub page: u32,
 }
 
 /// What every ball of one ordering part carries.

@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use consortium_data::package::{BallMap, FRAME, PackageGeometry};
+use consortium_data::package::{
+    BallMap, FRAME, LandDefinition, PackageGeometry, PackageMechanical, Reference,
+};
 
 fn files(kind: &str) -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -99,16 +101,6 @@ fn ball_count_and_body_follow_the_package_name() {
                 geometry.package
             );
         }
-        // Where the body is given, it agrees with the name to the nearest millimetre.
-        if let Some(body) = &geometry.body {
-            assert_eq!((body.width_um + 500) / 1000, width, "{}", geometry.package);
-            assert_eq!(
-                (body.length_um + 500) / 1000,
-                length,
-                "{}",
-                geometry.package
-            );
-        }
     }
 }
 
@@ -118,4 +110,183 @@ fn ball_a1_is_upper_left() {
         let [x, y] = geometry.xy_um["A1"];
         assert!(x < 0.0 && y > 0.0, "{}: A1 at ({x}, {y})", geometry.package);
     }
+}
+
+/// The smallest distance between two ball centres.
+fn pitch_um(geometry: &PackageGeometry) -> f64 {
+    let balls: Vec<_> = geometry.xy_um.values().collect();
+    let mut pitch = f64::INFINITY;
+    for (index, [x, y]) in balls.iter().enumerate() {
+        for [other_x, other_y] in &balls[index + 1..] {
+            pitch = pitch.min((x - other_x).hypot(y - other_y));
+        }
+    }
+    pitch
+}
+
+/// Whether hand-entered dimensions can describe this package. Catches transcription
+/// mistakes (a radius for a diameter, a swapped column), not a wrong datasheet.
+fn check(geometry: &PackageGeometry, mechanical: &PackageMechanical) -> Result<(), String> {
+    fn cited(reference: &Reference, what: &str) -> Result<(), String> {
+        let given = !reference.document.trim().is_empty()
+            && !reference.revision.trim().is_empty()
+            && reference.page > 0;
+        ensure(given, format!("{what} needs a document, revision and page"))
+    }
+    fn ensure(holds: bool, message: String) -> Result<(), String> {
+        if holds { Ok(()) } else { Err(message) }
+    }
+
+    let body = &mechanical.body;
+    let ball = mechanical.ball.diameter_um;
+    let pitch = pitch_um(geometry);
+    cited(&mechanical.drawing, "drawing")?;
+    ensure(
+        ball > 0 && f64::from(ball) < pitch,
+        format!("ball {ball} does not fit the {pitch} um pitch"),
+    )?;
+
+    let (_, size) = geometry.package.split_once('-').unwrap();
+    let (width, length) = size.split_once('x').unwrap();
+    for (name, value, nominal) in [
+        ("width_um", body.width_um, width),
+        ("length_um", body.length_um, length),
+    ] {
+        ensure(
+            (value + 500) / 1000 == nominal.parse::<u32>().unwrap(),
+            format!("body {name} {value} is not {nominal} mm"),
+        )?;
+    }
+    ensure(
+        body.height_max_um > ball / 2 && body.height_max_um < body.width_um.min(body.length_um),
+        format!("body height {} is implausible", body.height_max_um),
+    )?;
+    if let Some(standoff) = body.standoff_um {
+        ensure(
+            standoff > 0 && standoff < body.height_max_um,
+            format!("standoff {standoff} is not below the body height"),
+        )?;
+    }
+
+    for (name, [x, y]) in &geometry.xy_um {
+        let radius = f64::from(ball) / 2.0;
+        ensure(
+            x.abs() + radius <= f64::from(body.width_um) / 2.0
+                && y.abs() + radius <= f64::from(body.length_um) / 2.0,
+            format!("ball {name} overhangs the body"),
+        )?;
+    }
+
+    let Some(land) = &mechanical.land else {
+        return Ok(());
+    };
+    cited(&land.source, "land source")?;
+    for (name, value) in [
+        ("land", Some(land.diameter_um)),
+        ("mask", land.mask_diameter_um),
+        ("paste", land.paste_diameter_um),
+    ] {
+        if let Some(value) = value {
+            ensure(
+                value > 0 && f64::from(value) < pitch,
+                format!("{name} {value} does not fit the {pitch} um pitch"),
+            )?;
+        }
+    }
+    ensure(
+        land.diameter_um * 2 > ball,
+        format!(
+            "land {} is at most half the ball {ball}: a radius?",
+            land.diameter_um
+        ),
+    )?;
+    if let Some(mask) = land.mask_diameter_um {
+        let agrees = match land.definition {
+            LandDefinition::Nsmd => mask > land.diameter_um,
+            LandDefinition::Smd => mask < land.diameter_um,
+        };
+        ensure(
+            agrees,
+            format!(
+                "mask {mask} and copper {} contradict {:?}",
+                land.diameter_um, land.definition
+            ),
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn mechanical_data_fits_its_package() {
+    let geometries = geometries();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("database/packages/mechanical");
+    // Filled in by hand, package by package; none is required.
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return;
+    };
+    for path in entries.map(|entry| entry.unwrap().path()) {
+        assert!(
+            path.extension().is_some_and(|ext| ext == "yaml"),
+            "{} should be <package>.yaml",
+            path.display()
+        );
+        let text = fs::read_to_string(&path).unwrap();
+        let mechanical: PackageMechanical = serde_yaml::from_str(&text)
+            .unwrap_or_else(|err| panic!("{} should match the schema: {err}", path.display()));
+        assert_eq!(mechanical.package, stem(&path), "{}", path.display());
+        let geometry = geometries
+            .get(&mechanical.package)
+            .unwrap_or_else(|| panic!("{}: no such package", path.display()));
+        check(geometry, &mechanical).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    }
+}
+
+/// The book's template, with invented numbers.
+const SAMPLE: &str = "
+package: VFBGA424-14x14
+drawing: { document: EXAMPLE, revision: Rev 1, page: 1 }
+body: { width_um: 14000, length_um: 14000, height_max_um: 1000, standoff_um: 150 }
+ball: { diameter_um: 300 }
+land:
+  diameter_um: 250
+  definition: nsmd
+  mask_diameter_um: 350
+  paste_diameter_um: 250
+  source: { document: EXAMPLE, revision: Rev 1, page: 2 }
+";
+
+#[test]
+fn transcription_mistakes_are_refused() {
+    let geometries = geometries();
+    let geometry = &geometries["VFBGA424-14x14"];
+    let verdict = |text: &str| check(geometry, &serde_yaml::from_str(text).unwrap());
+    assert_eq!(verdict(SAMPLE), Ok(()));
+    for (from, to, message) in [
+        ("width_um: 14000", "width_um: 1400", "is not 14 mm"),
+        ("  diameter_um: 250", "  diameter_um: 125", "a radius?"),
+        ("  diameter_um: 250", "  diameter_um: 500", "does not fit"),
+        ("definition: nsmd", "definition: smd", "contradict"),
+        (
+            "ball: { diameter_um: 300 }",
+            "ball: { diameter_um: 3000 }",
+            "does not fit",
+        ),
+        ("standoff_um: 150", "standoff_um: 1500", "standoff"),
+        ("page: 2", "page: 0", "land source needs"),
+    ] {
+        assert!(SAMPLE.contains(from), "{from}");
+        let error = verdict(&SAMPLE.replacen(from, to, 1)).expect_err(to);
+        assert!(error.contains(message), "{to}: {error}");
+    }
+}
+
+#[test]
+fn a_land_without_its_source_is_refused() {
+    let text = SAMPLE.replace(
+        "  source: { document: EXAMPLE, revision: Rev 1, page: 2 }\n",
+        "",
+    );
+    assert_ne!(text, SAMPLE);
+    let error = serde_yaml::from_str::<PackageMechanical>(&text).unwrap_err();
+    assert!(error.to_string().contains("source"), "{error}");
 }

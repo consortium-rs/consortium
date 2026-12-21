@@ -7,13 +7,19 @@ and schema fingerprint, GPIO edges, the interrupt executor and the SysTick time 
 The [Stage-C Platform Runs](../platform-runs.md) and [SUP-D Runtime Runs](../runtime-runs.md)
 runbooks list what each run grades.
 
-| Board          | Runs | Result                                                                |
-| -------------- | ---- | --------------------------------------------------------------------- |
-| STM32MP257F-DK | 8    | SUP-C1.8 done; the runtime run passes (D1, D2, D4, R1)                |
-| FRDM-i.MX93    | 8    | P1–P7, IPC and R1 pass (P7 in P7-09); the runtime run passes in Run 8 |
-| FRDM-i.MX95    | 3    | SUP-C3.6 done: P1–P5 and R1 pass                                      |
+| Board          | Runs | Result                                                                 |
+| -------------- | ---- | ---------------------------------------------------------------------- |
+| STM32MP257F-DK | 8    | SUP-C1.8 done; the runtime run passes (D1, D2, D4, R1)                 |
+| FRDM-i.MX93    | 15   | P1–P7, IPC and R1 pass (P7 in P7-09); the runtime run passes in Run 15 |
+| FRDM-i.MX95    | 3    | SUP-C3.6 done: P1–P5 and R1 pass                                       |
 
 Each board's section lists its runs in order; the open items for all three are at the end.
+
+Everything here reached `main` in `43a30d32`
+([#123](https://github.com/consortium-rs/consortium/pull/123)), released as v0.8.0. That
+was a squash merge, so the commits named below (`8dde49ae`, `73eb02eb`, `bf38addd`,
+`a72e8575`) are not in `main`'s history. Statements in a run describe that run; where a
+later run settled them, a note says so.
 
 ## STM32MP257F-DK
 
@@ -54,7 +60,7 @@ The replacement is PF13/PF14, USART6's TX and RX on AF3, at header pins 8 and 10
   PF13/PF14 on AF3.
 - The HAL's generated pin table has `PF13, USART6, TX, Af(3)` and `PF14, USART6, RX, Af(3)`.
 
-Changed (not yet committed):
+Changed:
 
 - `Consortium.platform.toml`: `[peripheral.usart6]` on PF13/PF14 replaces
   `[peripheral.uart5]`. `platform_check.rs`'s P4 now reads GPIOF (`0x44290000`,
@@ -283,7 +289,8 @@ Two findings besides the pass:
   byte at 100 kHz; that is not explained yet either.
 - **No late M5 failure this time.** The CIPC v2 confirmation edge from Run 2 depends on
   a race: here the M33 parked before the AP wrote `CONFIRM`, so it took the second
-  ring. That fits the analysis above; the bug stays open.
+  ring. That fits the analysis above. (Fixed after this run by `8dde49ae`; see
+  [Run 6](#run-6-the-runtime-run-on-systick).)
 
 ### Run 4: the I2C probe ends in a STOP without a NACK
 
@@ -378,8 +385,8 @@ HIL R1 FAIL mean period 1039068 us, not 1 s +- 2%
 
 D1 (GPIO edges through the jumper) and D4's 200 ms spin against the cycle counter
 are not among the failures, and IPC ran 20/20 with no gaps and no late M5 failure. That
-is the CIPC v2 fix (`8dde49ae`) on the board. Their own lines are still to be copied
-from the log.
+is the CIPC v2 fix (`8dde49ae`) on the board. Their own lines were not copied from this
+log; [Run 8](#run-8-the-runtime-run-passes) has the passing ones.
 
 #### M2 graded the wrong timer
 
@@ -529,7 +536,7 @@ on the first pass and 6,329 at best. The corresponding loads took 19,886 and
 The cost warrants an ICACHE and DCACHE investigation. These measurements alone
 do not establish how much caching would recover.
 
-**Adopted in `a72e8575`, pending a hardware rerun.** D2 now exercises a 2 ms
+**Adopted in `a72e8575`**, then loosened again below before a rerun. D2 now exercises a 2 ms
 period for 100 ms and accepts 45–51 ticks. D4 allows up to 250 µs of lateness
 and rejects early wakes. The spin, R1 and dedicated-timer limits are unchanged.
 All six SYST-05 alarms fall inside the revised window. The 500 µs measurements
@@ -544,7 +551,8 @@ timer, so the runtime run no longer grades its latency. D2 passes at half of its
 50 periods (25–51), and D4's alarms may wake up to 1 ms late, but never early and
 never a lap (42 ms or more) late. The D4 spin (0.5% against DWT) and R1 (±2%) are
 unchanged. All six SYST-05 alarms pass the new D4 bound. Unoptimized Run 6 would pass
-five of six (its 500 µs alarm was 1,201 µs late). D2 at 2 ms has not run yet.
+five of six (its 500 µs alarm was 1,201 µs late). D2 at 2 ms first ran in
+[Run 8](#run-8-the-runtime-run-passes) and passed with 46 of 50 periods.
 
 ### Run 8: the runtime run passes
 
@@ -566,8 +574,9 @@ The alarms are 188–227 µs late, close to SYST-05's 167–189 µs, so the exac
 driver did not change the DK's timing; only the looser bound turned them into passes. The fast path keeps 400 MHz under 1 MHz
 ticks on a plain division. The DWT probes match SYST-05. They show `extra_irqs=0` on
 every sample, a SysTick entry lag of 1,571–1,660 cycles (about 4 µs) in thread mode,
-and a negative `tail_to_poll` on D2 where SPI8 preempts. SUP-D1.8 also needs the
-FRDM-i.MX93's runtime run.
+and a negative `tail_to_poll` on D2 where SPI8 preempts. SUP-D1.8 also needed the
+FRDM-i.MX93's runtime run, which passed in
+[Run 15](#run-15-the-never-sleep-image-passes).
 
 ## FRDM-i.MX93
 
@@ -575,7 +584,8 @@ FRDM-i.MX93's runtime run.
 stopped the first boots: a linker placement that moved `__ebss` below `__sbss`, and a
 CCM root Linux had turned off. After those, every first-boot stage passes (P1–P6, IPC,
 R1). The [P7 investigation](#p7-warm-restart-investigation) closed the warm restart
-check with two changes to the secure stage’s grants.
+check with two changes to the secure stage’s grants. The runtime run passes since a
+SysTick core never sleeps ([Run 15](#run-15-the-never-sleep-image-passes)).
 
 ### Run 1: the generated secure stage's first boot faults in `Reset`
 
@@ -666,7 +676,8 @@ Linux's `imx93_clk_composite_gate_endisable` does. No release sets `OFF` again: 
 root is shared with Linux, and Linux may enable a root while the CM33 holds it. The
 HAL's CCM rate read now ignores `OFF`, so generated `init()` reads the rate the root
 will run at (24 MHz here) before any claim. The table hash covers the roots, and the
-host model has a test for the new step. The assembly has not run on hardware yet.
+host model has a test for the new step. The assembly first ran on hardware in
+Run 3, below.
 Rebuilt: `dist-platform` `55212a3488de676aacd774773269e9b4`, `dist-runtime`
 `856b29e430a641e618912467726ae0d7`.
 
@@ -703,8 +714,8 @@ HWCHK-I2C done pass=true
 P2's CCM write from the non-secure side still faults: the root-on step goes through
 the secure service, and the CM33's own CCM grant stays read-only. The LPI2C2 I2C check
 passes with a clean NACK. **P6:** the output side works (`PDOR` follows), but
-GPIO_IO06 reads low where its pull-up should read high. Not explained yet; see the
-open items.
+GPIO_IO06 reads low where its pull-up should read high. Run 4 senses the pad
+through the jumper instead and passes. Why the bare pull-up read low was not explained.
 
 #### The restart (P7) leaves no fresh breadcrumb
 
@@ -778,7 +789,7 @@ driver has never had the restriction: it converts with an exact reduced ratio
 manifest. The host tests and `csti check` could not catch it, because the rate is read
 live on the board.
 
-**Fixed in `consortium-hal`, pending a rerun.** `ReloadTimeDriver` now converts with
+**Fixed in `consortium-hal`** (run in Run 6, below). `ReloadTimeDriver` now converts with
 the exact ratio `tick_hz / clock_hz`, reduced once at start, as the LPIT1 driver does.
 Ticks come from the total cycle count (rounded down), and alarm deadlines round up to
 a cycle, so no alarm fires early. A ratio that reduces to whole cycles per tick (the
@@ -847,7 +858,8 @@ Directions:
 - The 60 µs and 500 µs alarms (+85, +242 µs) and the 30 ms one may share this cause.
   Rerun D4 once the clock is known to keep running.
 
-**Fixes after Run 6 (generator; not yet run).**
+**Fixes after Run 6 (generator).** Run 7 confirms the first. The second was dropped
+after Run 14, because the GPC never left RUN.
 
 - **D2.** `emit::platform::imx93::plan` now takes the analysed executors and adds each
   `[executor.*]` line on the stage's core to the `NVIC_ITNS` set. Test:
@@ -916,6 +928,9 @@ Directions:
 
 ### Run 8: every stage passes; the cause is open
 
+_The cause was found in [Run 14](#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep):
+SysTick loses time while the core sleeps._
+
 FRDM-i.MX93, `dist-runtime` (`cm33.elf` `123cc435…`), GPIO_IO05–IO06 jumper,
 `/tmp/hil-imx93-20261221-150400.log`. **`RESULT: PASS`**: A1–A12, M1–M8, D1, D2, D4 and
 R1 (A6 sampled, not seen).
@@ -968,8 +983,8 @@ P7 TCM and CCM findings as warm-restart work, which now lies outside Horizon 1
 
 FRDM-i.MX93, `dist-runtime` (`cm33.elf` `c1d1aa38…`): no GPC write and no `HIL GPC`
 probes. **`RESULT: FAIL`**, repeatedly, from a power-on reset. `dist-runtime-nogpc`
-(`9c0bea46…`) passes every time on the same board. The failing stages are not yet
-recorded here.
+(`9c0bea46…`) passes every time on the same board. The failing stages were not
+recorded.
 
 The four images run today, all from a power-on reset:
 
@@ -1622,52 +1637,45 @@ with no gaps and no send errors, and R1 is `mean_us=1000035` over 10 periods
 
 ## Still open
 
-- **Copy the repo's `scripts/hil/run.sh` to the board**; its stage labels are stale.
+Updated 2026-12-22, after v0.8.0. The platform runs (`SUP-C1.8`, `SUP-C2.9`,
+`SUP-C3.6`) and the runtime run (`SUP-D1.8`, `SUP-D5.2`) are done.
+
+### All boards
+
+- **D4 cannot see a stopped SysTick**, because it times its alarms on SysTick. Only R1 and
+  A13 catch one. Timing the alarms on the DWT cycle counter as well would.
 
 ### STM32MP257F-DK
 
 - **I2C1's bus outcome (Run 7):** probes end `Err(Bus)` (STOP without NACK) on an
-  empty bus. Try an external pull-up or a real device, and log `ISR` on that error. The
-  i.MX driver may still have the STOP gap that `73eb02eb` closed on STM32MP2.
-- **CIPC v2's confirmation edge:** fixed on `main` by `8dde49ae` ("consume latched
-  notifications after CIPC handshake checks", with a Tokio connect test); not yet
-  confirmed on the board. The monitor's late `HIL M5 FAIL` should no longer appear.
-- **The runtime run passed** ([Run 8](#run-8-the-runtime-run-passes)). Nothing open
-  from it on the DK.
-- Any later illegal access will look like the DK's Run 1: a silent reset after `echo start`, and
-  an IAC ID on the console.
+  empty bus. Try an external pull-up or a real device, and log `ISR` on that error.
+- **The never-sleep runtime image** (`2b85aa52…`) is built but not run. The passing Run 8
+  slept between wakes.
 
 ### FRDM-i.MX93
 
-- **Header orientation:** pin 1 of the expansion header is top-left with
-  EXPI on its right. The user manual doesn't say, and NXP's layout file
-  `LAY-94611_B2.brd` confirms it. Recorded in
-  [vendor errata](../vendor-errata.md#frdm-imx93-expansion-header-pin-1).
-- **The runtime run passes** ([Run 8](#run-8-every-stage-passes-the-cause-is-open)), but what fixed
-  Run 7's late wakes came from leftover board state: Run 7's image passes from a
-  power-on reset too. The control without the GPC RUN write passed as well, so the
-  write was dropped, but the image without the write and without the probes
-  (`c1d1aa38…`) fails every run from a power-on reset
-  ([Run 9](#run-9-the-image-of-record-fails-from-a-power-on-reset), Schrödinger's cat).
-  The write is restored, but the rebuilt image (`e94d5cbc…`) failed too
-  ([Run 10](#run-10-the-write-restored-and-the-cat-is-out-again)): same
-  configuration as a passing image, opposite result. The suspect is now timing in
-  `ReloadTimeDriver`'s uneven-ratio path (3/25, only on i.MX 93) or a wake lost in
-  WFI. [Run 11](#run-11-the-1-mhz-tick-fails-never-sleeping-passes) settled it: the
-  1 MHz tick fails and never sleeping passes, so SysTick does not wake the M33 from
-  `WFE`. [Run 12](#run-12-the-sleep-configuration-is-clean) found `SLEEPDEEP`,
-  priorities and masks all clean, so the wake is lost in the i.MX 93 platform's sleep
-  handshake. SysTick on i.MX 93 works only on a core that never sleeps. Next:
-  `dist-runtime-gpcread` (`09014467…`), which reads the GPC from non-secure code at
-  runtime. [Run 13](#run-13-the-gpc-says-the-cm33-never-left-run): the CM33 never left
-  RUN, so the GPC is out. The suspect is the driver losing an alarm when it
-  reprograms the reload. [Run 14](#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep),
-  traced: SysTick stops while the core sleeps, and its exception is sometimes taken
-  late, while the cycle counter keeps time. SysTick is not a time base across sleep on
-  the i.MX 93 CM33. Since `SUP-D5.2`, a SysTick core never sleeps, and that image
-  passes from a power-on reset ([Run 15](#run-15-the-never-sleep-image-passes)).
-  Nothing open from the runtime run. Why SysTick stops in sleep (which clock gate) is
-  not investigated: SysTick is a fallback.
+- **Why SysTick loses time in sleep** is not known, and is not being investigated:
+  SysTick is a fallback, and a SysTick core never sleeps
+  ([Run 15](#run-15-the-never-sleep-image-passes)).
+- **The i.MX I2C driver** may have the STOP gap that `73eb02eb` closed on STM32MP2. The
+  LPI2C2 check passes with a clean NACK, so nothing here shows it.
+
+### FRDM-i.MX95
+
+- **No runtime run.** It needs a manifest and a free pair of GPIO pads the System
+  Manager grants the M7 ([Gaps](../runtime-runs.md#gaps)).
 - **Debug builds** no longer fit the CM7's 256 KiB code TCM (`.data` over by
-  36 bytes for platform, `.rodata` by 2860 for refusal); both runs used release
-  builds (`csti build --release`, `lto = true`).
+  36 bytes for platform, `.rodata` by 2860 for refusal). Use release builds
+  (`csti build --release`, `lto = true`), as both runs did.
+
+### Closed since
+
+- **CIPC v2's confirmation edge** (DK Run 2): fixed by `8dde49ae`. Run 6 ran with the fix
+  and showed no late `HIL M5 FAIL`. Run 3 showed the failure can also be absent by
+  chance, so the Tokio connect test is the stronger evidence.
+- **FRDM-i.MX93 header orientation:** pin 1 is top-left with EXPI on its right, from
+  NXP's `LAY-94611_B2.brd` ([vendor errata](../vendor-errata.md#frdm-imx93-expansion-header-pin-1)).
+
+For later runs: copy the repo's `scripts/hil/run.sh` with each `dist-*` tree, since an
+older copy prints stale stage labels. On the DK, an illegal access looks like Run 1: a
+silent reset after `echo start`, and an IAC ID on the console.
