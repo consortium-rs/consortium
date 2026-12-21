@@ -35,6 +35,17 @@ use critical_section::{CriticalSection, Mutex};
 use embassy_time_driver::Driver;
 use embassy_time_queue_utils::Queue;
 
+// Only diagnostic binaries opt into these hooks. They must be bounded,
+// nonblocking and must never re-enter the time driver or log.
+#[cfg(all(feature = "time-trace", target_os = "none"))]
+unsafe extern "Rust" {
+    safe fn __consortium_reload_irq();
+    safe fn __consortium_queue_done();
+    safe fn __consortium_rearm_done();
+    safe fn __consortium_irq_tail();
+    safe fn __consortium_alarm_programmed(waker: &core::task::Waker);
+}
+
 /// The shortest lap the driver programs, in microseconds.
 pub const MIN_LAP_US: u32 = 50;
 
@@ -212,7 +223,14 @@ impl<C: ReloadCounter> Inner<C> {
                 return at > origin;
             }
             if value != 0 && value >= GUARD {
-                let next = self.clamp(at - end);
+                // The current lap already fires at an exact boundary.
+                // Preload the idle lap while we dispatch that wake. Clamping
+                // zero to min_lap here would retrigger during a slow ISR.
+                let next = if at == end {
+                    C::MAX_LAP
+                } else {
+                    self.clamp(at - end)
+                };
                 if next == self.laps.next {
                     return true;
                 }
@@ -240,6 +258,8 @@ impl<C: ReloadCounter> Inner<C> {
         loop {
             let now = self.now_ticks();
             let next = self.queue.next_expiration(now);
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_queue_done();
             if self.program(next) {
                 return;
             }
@@ -249,6 +269,10 @@ impl<C: ReloadCounter> Inner<C> {
     fn schedule_wake(&mut self, at: u64, waker: &core::task::Waker) {
         if self.queue.schedule_wake(at, waker) {
             self.on_wrap();
+            // Still under the scheduling critical section, before an IRQ can
+            // preempt us. This also covers keeping an existing lap.
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_alarm_programmed(waker);
         }
     }
 }
@@ -287,7 +311,16 @@ impl<C: ReloadCounter> ReloadTimeDriver<C> {
 
     /// Handle the counter's wrap interrupt.
     pub fn on_interrupt(&self) {
-        critical_section::with(|cs| self.with(cs, Inner::on_wrap));
+        #[cfg(all(feature = "time-trace", target_os = "none"))]
+        __consortium_reload_irq();
+        critical_section::with(|cs| {
+            self.with(cs, Inner::on_wrap);
+            // SPI8 can preempt immediately on release. Record rearm first.
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_rearm_done();
+        });
+        #[cfg(all(feature = "time-trace", target_os = "none"))]
+        __consortium_irq_tail();
     }
 
     fn with<R>(&self, cs: CriticalSection<'_>, f: impl FnOnce(&mut Inner<C>) -> R) -> R {
@@ -525,11 +558,38 @@ mod tests {
     }
 
     #[test]
+    fn boundary_alarm_does_not_trigger_extra_interrupts_during_dispatch() {
+        let (mut inner, model) = driver();
+        let first = u64::from(Fake::MAX_LAP);
+        let deadline = first + 5_000 * 64;
+        model.tick(100);
+        inner.schedule_wake(deadline / 64, core::task::Waker::noop());
+
+        // An intermediate interrupt starts the final 5 ms lap. At the
+        // deadline the DK spends over 50 us waking the task before rearming.
+        model.tick(first + 20 - model.cycles.get());
+        inner.on_wrap();
+        model.tick(deadline + 20 - model.cycles.get());
+        let now = inner.now_ticks();
+        assert_eq!(now, deadline / 64);
+        let next = inner.queue.next_expiration(now);
+        assert_eq!(next, u64::MAX);
+        model.tick(60 * 64);
+        assert!(inner.program(next));
+        model.tick(60 * 64);
+        assert_eq!(&*model.wraps.borrow(), &[first, deadline]);
+    }
+
+    #[test]
     fn a_restart_clearing_a_pending_interrupt_reports_the_due_alarm() {
         for ticks_before_end in [0, 1] {
             let (mut inner, model) = driver();
             let end = u64::from(Fake::MAX_LAP);
-            model.tick(end - u64::from(GUARD) - 1);
+            // Start with a non-idle reload so a boundary deadline still
+            // needs a write, which can race the wrap under test.
+            model.tick(100);
+            assert!(inner.program(end / 64 + 500));
+            model.tick(end - u64::from(GUARD) - 1 - model.cycles.get());
             model.write_cost.set(GUARD + 8);
             let deadline = end / 64 - ticks_before_end;
             assert!(!inner.program(deadline));

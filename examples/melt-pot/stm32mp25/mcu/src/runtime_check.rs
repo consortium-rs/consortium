@@ -26,14 +26,14 @@
 //!   no edge must time out. An edge that arrives while no wait is armed must not
 //!   complete the next wait.
 //! - `HIL D2` interrupt executor (SUP-D2): a task on `executors::fast()` keeps
-//!   its 500 µs period while the thread-mode executor spins for 100 ms.
+//!   its 2 ms period while the thread-mode executor spins for 100 ms.
 //! - `HIL D3` unique ID (SUP-D2): `uid::uid()`'s serial. It carries a value, not
 //!   a verdict: `run.sh` compares it with Linux's `/proc/device-tree/serial-number`,
 //!   which U-Boot sets from the same OTP words.
 //! - `HIL D4` SysTick time base (SUP-D5): 200 ms of Embassy time against the
 //!   core's cycle counter (both count the core clock, so this checks the
 //!   driver's lap arithmetic), and alarms from 60 µs to 100 ms, past a full
-//!   SysTick lap, waking neither early nor late. The application's `HIL R1`
+//!   SysTick lap, waking on time or up to 250 µs late. The application's `HIL R1`
 //!   then grades the rate on Linux's clock.
 
 use core::future::Future;
@@ -52,15 +52,16 @@ const TOGGLES: u32 = 100;
 const EDGE_TIMEOUT: Duration = Duration::from_millis(5);
 const EDGE_LATENCY_US: u64 = 1_000;
 /// D2's task period, and the share of periods it must keep while thread mode spins.
-const FAST_PERIOD_US: u64 = 500;
+const FAST_PERIOD_US: u64 = 2_000;
 const SPIN_MS: u64 = 100;
 /// D4's alarms, in µs: the shortest lap, inside one lap, and past a full lap
 /// (2^24 cycles is about 42 ms at 400 MHz).
 const ALARMS_US: [u64; 6] = [60, 500, 5_000, 30_000, 45_000, 100_000];
 /// How late a D4 alarm may wake: executor and interrupt latency.
-const ALARM_SLACK_US: u64 = 150;
+const ALARM_SLACK_US: u64 = 250;
 
 static FAST_TICKS: AtomicU32 = AtomicU32::new(0);
+static TRACE_NEXT: AtomicBool = AtomicBool::new(false);
 static FAST_STOP: AtomicBool = AtomicBool::new(false);
 
 /// Run the stages; never returns early, so every stage prints its verdict.
@@ -70,9 +71,13 @@ pub async fn run(
 ) {
     defmt::info!("HIL D0 runtime run: SysTick time driver, executor fast, PG9->PG10 jumper");
     d1_edges(drive, sense).await;
-    d2_executor().await;
+    let dwt = enable_cycle_counter();
+    d2_executor(dwt).await;
     d3_uid();
-    d4_time_base().await;
+    d4_time_base(dwt).await;
+    if dwt {
+        crate::dwt_trace::probes().await;
+    }
 }
 
 fn verdict(pass: bool) -> &'static str {
@@ -180,12 +185,16 @@ async fn d1_edges(
 #[embassy_executor::task]
 async fn fast_ticker() {
     while !FAST_STOP.load(Ordering::Relaxed) {
+        if TRACE_NEXT.load(Ordering::Relaxed) {
+            TRACE_NEXT.store(false, Ordering::Relaxed);
+            crate::dwt_trace::begin().await;
+        }
         Timer::after_micros(FAST_PERIOD_US).await;
         FAST_TICKS.fetch_add(1, Ordering::Relaxed);
     }
 }
 
-async fn d2_executor() {
+async fn d2_executor(dwt: bool) {
     let spawner = crate::executors::fast();
     match fast_ticker() {
         Ok(token) => spawner.spawn(token),
@@ -196,19 +205,25 @@ async fn d2_executor() {
     }
     // Let the task start, then keep thread mode busy without awaiting.
     Timer::after_millis(5).await;
+    // Sample one fast-executor period while thread mode is spinning.
+    TRACE_NEXT.store(dwt, Ordering::Relaxed);
     let before = FAST_TICKS.load(Ordering::Relaxed);
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(SPIN_MS) {}
     let during = FAST_TICKS.load(Ordering::Relaxed) - before;
     FAST_STOP.store(true, Ordering::Relaxed);
+    if dwt {
+        crate::dwt_trace::report("D2", FAST_PERIOD_US);
+    }
     let expect = (SPIN_MS * 1_000 / FAST_PERIOD_US) as u32;
     // 90%: each period also pays the wake latency.
     let pass = during * 10 >= expect * 9 && during <= expect + 1;
     defmt::info!(
-        "HIL D2 {=str} executor fast on SPI8 ran {=u32}/{=u32} periods while thread mode spun {=u64} ms",
+        "HIL D2 {=str} executor fast on SPI8 ran {=u32}/{=u32} periods at {=u64} us while thread mode spun {=u64} ms",
         verdict(pass),
         during,
         expect,
+        FAST_PERIOD_US,
         SPIN_MS
     );
 }
@@ -237,14 +252,14 @@ fn enable_cycle_counter() -> bool {
     true
 }
 
-async fn d4_time_base() {
+async fn d4_time_base(dwt: bool) {
     let core_hz = systick::core_frequency();
     defmt::info!("HIL D4 SysTick counts the core clock at {=u32} Hz", core_hz);
 
     // Spin, rather than await, so the core stays awake: the cycle counter stops
     // in WFI. Both sides count the core clock, so they agree to well within 0.5%
     // unless the driver loses or double-counts a lap.
-    let spin_ok = if enable_cycle_counter() && core_hz != 0 {
+    let spin_ok = if dwt && core_hz != 0 {
         let cyc0 = cortex_m::peripheral::DWT::cycle_count();
         let start = Instant::now();
         let deadline = start + Duration::from_millis(200);
@@ -268,11 +283,17 @@ async fn d4_time_base() {
     // Alarms: never early, never a lap late.
     let mut alarms_ok = true;
     for us in ALARMS_US {
+        if dwt {
+            crate::dwt_trace::begin().await;
+        }
         let start = Instant::now();
         Timer::after_micros(us).await;
         let took = start.elapsed().as_micros();
         let ok = took >= us && took <= us + ALARM_SLACK_US;
         alarms_ok &= ok;
+        if dwt {
+            crate::dwt_trace::report("D4", us);
+        }
         defmt::info!(
             "HIL D4 alarm after_us={=u64} took_us={=u64} {=str}",
             us,

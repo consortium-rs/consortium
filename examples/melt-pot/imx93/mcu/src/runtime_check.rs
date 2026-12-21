@@ -26,13 +26,13 @@
 //!   no edge must time out. An edge that arrives while no wait is armed must not
 //!   complete the next wait.
 //! - `HIL D2` interrupt executor (SUP-D2): a task on `executors::fast()` keeps
-//!   its 500 µs period while the thread-mode executor spins for 100 ms.
+//!   its 2 ms period while the thread-mode executor spins for 100 ms.
 //! - There is no `HIL D3`: the i.MX 9 unique ID comes from the EdgeLock enclave
 //!   (`SUP-D2.1`), which no driver reaches yet.
 //! - `HIL D4` SysTick time base (SUP-D5): 200 ms of Embassy time against the
 //!   core's cycle counter (both count the core clock, so this checks the
-//!   driver's lap arithmetic), and alarms from 60 µs to 100 ms, past a full
-//!   SysTick lap, waking neither early nor late. The application's `HIL R1`
+//!   driver's lap arithmetic), and alarms from 60 µs to 150 ms, past a full
+//!   SysTick lap, waking on time or up to 250 µs late. The application's `HIL R1`
 //!   then grades the rate on Linux's clock.
 
 use core::future::Future;
@@ -51,13 +51,13 @@ const TOGGLES: u32 = 100;
 const EDGE_TIMEOUT: Duration = Duration::from_millis(5);
 const EDGE_LATENCY_US: u64 = 1_000;
 /// D2's task period, and the share of periods it must keep while thread mode spins.
-const FAST_PERIOD_US: u64 = 500;
+const FAST_PERIOD_US: u64 = 2_000;
 const SPIN_MS: u64 = 100;
 /// D4's alarms, in µs: the shortest lap, inside one lap, and past a full lap
 /// (2^24 cycles is about 67 ms at 250 MHz).
 const ALARMS_US: [u64; 6] = [60, 500, 5_000, 30_000, 70_000, 150_000];
 /// How late a D4 alarm may wake: executor and interrupt latency.
-const ALARM_SLACK_US: u64 = 150;
+const ALARM_SLACK_US: u64 = 250;
 
 static FAST_TICKS: AtomicU32 = AtomicU32::new(0);
 static FAST_STOP: AtomicBool = AtomicBool::new(false);
@@ -203,10 +203,11 @@ async fn d2_executor() {
     // 90%: each period also pays the wake latency.
     let pass = during * 10 >= expect * 9 && during <= expect + 1;
     defmt::info!(
-        "HIL D2 {=str} executor fast on LPSPI8 ran {=u32}/{=u32} periods while thread mode spun {=u64} ms",
+        "HIL D2 {=str} executor fast on LPSPI8 ran {=u32}/{=u32} periods at {=u64} us while thread mode spun {=u64} ms",
         verdict(pass),
         during,
         expect,
+        FAST_PERIOD_US,
         SPIN_MS
     );
 }

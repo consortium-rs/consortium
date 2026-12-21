@@ -77,8 +77,8 @@ embassy-time = { default-features = false, features = ["tick-hz-24_000_000"], ve
 
 [profile.dev]
 # The CM33 runs from 128 KiB of TCM; an unoptimized build with the HIL
-# narration no longer fits. "s" keeps debug info and debug assertions.
-opt-level = "s"
+# narration no longer fits. Level 2 also reduces SysTick wake latency.
+opt-level = 2
 panic     = "abort"
 
 [profile.release]

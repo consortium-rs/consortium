@@ -62,6 +62,21 @@ which needs no peripheral (not yet on i.MX 95/952). A controller core with no su
 timer, such as the STM32MP25 CM0+, uses its SysTick and emits a note. `true` and
 `false` are rejected: every controller core gets a time driver.
 
+For SysTick, **use optimization level 2 even in debug builds** when the image
+fits. The driver accounts for elapsed cycles and programs the next reload in
+software. Compiler optimization affects how long that work takes and how soon
+the executor can poll a woken task. On the STM32MP257F-DK, enabling level 2
+reduced the measured 1 s period from 1.039068 s to 1.006701 s with the same
+driver. Measure latency on the target before relying on a deadline.
+
+Set this in the firmware's Cargo workspace root. Debug information and debug
+assertions remain enabled by default.
+
+```toml
+[profile.dev]
+opt-level = 2
+```
+
 With `workspace = "unified"`, every endpoint crate is a member of one Cargo workspace
 rooted beside `Consortium.toml`, which must then hold a root `Cargo.toml` with a
 `[workspace]` table. The melt-pot examples use `nested`.

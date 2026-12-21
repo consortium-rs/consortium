@@ -25,6 +25,8 @@ embedded-hal = ["dep:embedded-hal", "dep:embedded-hal-async"]
 # `time`: an Embassy time driver over a reload counter such as SysTick (SUP-D5),
 # implementing `embassy_time_driver::Driver`.
 time-driver = ["dep:embassy-time-driver", "dep:embassy-time-queue-utils"]
+# Diagnostic firmware supplies both timestamp hooks declared in time.rs.
+time-trace = ["time-driver"]
 # Provider futures must be `Send` (`pmi::MaybeSend` requires it).
 std = ["consortium-core/std"]
 

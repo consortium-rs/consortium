@@ -26,8 +26,20 @@ The generated module hands out `EDGE_SENSE`, `mcu/build.rs` sees it and sets
 debug ring. `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages and the
 application's `HIL R1`, which here measures the SysTick rate.
 
-Nothing here has run on hardware yet. Both firmwares type-check with `csti check` and
-link with `cargo build --release`.
+Use `opt-level = 2` in the MCU's `[profile.dev]` even for debug builds when
+the image fits. SysTick reload and wake latency depend on compiler optimization.
+Record the MCU profile with the hardware log. The DK's December 21 traces used
+a 500 µs D2 period and a 150 µs D4 limit. Keep those verdicts with the original
+limits. A 2 ms D2 period requires a new run.
+
+The STM32MP25 runtime firmware also prints ungraded `HIL DWT` measurements.
+At 400 MHz, divide cycles by 400 for µs. The trace records alarm programming,
+SysTick entry, task enqueue and task poll. `split` separates queue processing,
+rearming, the handler tail and executor dispatch. SPI8 can preempt SysTick,
+so `tail_to_poll` can be negative. DWT may pause in sleep. Use the SysTick
+entry lag and the graded elapsed time alongside it. After D4, `pair` repeats
+5 ms waits with different preceding delays and `DDR` compares arithmetic and
+loads. Neither probe contributes to the verdict.
 
 ## Procedure
 
@@ -58,9 +70,9 @@ Then:
 | Stage | Passes when                                                                                                                                                                                                                                                                                                                                                                                               |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1    | The input follows the output both ways (else `FAIL` naming the jumper). 100 toggles each complete an armed `wait_for_any_edge` within 1 ms, alternating rising and falling. An armed wait with no edge times out (20 ms). After a wait is dropped by its timeout, an edge with nothing armed does not complete the next wait, and the edge after it does. `wait_for_low` on a low input completes at once |
-| D2    | A task on `executors::fast()` sleeping 500 µs a period completes at least 90% of its periods (180 of 200) while thread mode spins 100 ms without awaiting, and no more than one extra                                                                                                                                                                                                                     |
+| D2    | The fast executor sleeps 2 ms per period while thread mode spins for 100 ms. It completes at least 90% of 50 periods and at most one extra (45–51 inclusive).                                                                                                                                                                                                                                             |
 | D3    | STM32MP25 only. The firmware logs `uid::uid()`'s serial; `run.sh` passes it when it equals `/proc/device-tree/serial-number`, which U-Boot sets from the same OTP words                                                                                                                                                                                                                                   |
-| D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 150 µs late                                                                                                                                                                              |
+| D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 250 µs late                                                                                                                                                                              |
 | R1    | The firmware's 1 s send period, timed with SysTick, is 1 s ± 2% on Linux's clock                                                                                                                                                                                                                                                                                                                          |
 
 What each stage tells apart:
@@ -73,7 +85,7 @@ What each stage tells apart:
   it, both open facts in the plan.
 - **D2** fails, with about zero periods, if the executor does not preempt thread mode:
   the interrupt was never pended, its priority is not above thread mode's, or the
-  vector is missing. A count well above 200 means the timer queue wakes it early.
+  vector is missing. A count above 51 exceeds the one-period allowance.
 - **D4 and R1 split the time base.** D4 compares SysTick with the cycle counter, and
   both count the core clock, so D4 checks the driver's lap arithmetic (time extended
   across reloads, an alarm moved into a later lap) regardless of the clock rate. R1

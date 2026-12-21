@@ -41,6 +41,7 @@ include!("consortium.gen.rs");
 
 #[cfg(dma_check)]
 mod dma_check;
+mod dwt_trace;
 mod hil;
 #[cfg(i2c_check)]
 mod i2c_check;
