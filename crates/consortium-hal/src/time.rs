@@ -14,7 +14,9 @@
 //!   keeps time exact. An alarm inside the current lap cannot wait for it: the driver
 //!   restarts the lap there and then, losing the few cycles between reading the counter
 //!   and restarting it. That is the trade Zephyr's tickless `cortex_m_systick` driver
-//!   makes too.
+//!   makes too. If zero races a reload write, the active reload is unknown.
+//!   Restarting from the observed boundary loses the cycles since that boundary
+//!   but keeps subsequent samples on a known lap.
 //! - **Idle**, the laps are as long as the counter allows, so the core wakes once per
 //!   full lap: about every 42 ms for SysTick's 24 bits at 400 MHz.
 //!
@@ -37,7 +39,7 @@ use embassy_time_queue_utils::Queue;
 pub const MIN_LAP_US: u32 = 50;
 
 /// Cycles of the current lap within which the driver does not write the reload value,
-/// so the write cannot race the reload.
+/// to reduce the chance of racing a reload. A delayed write can still cross zero.
 const GUARD: u32 = 64;
 
 /// A down-counting reload timer such as the Cortex-M SysTick.
@@ -188,17 +190,45 @@ impl<C: ReloadCounter> Inner<C> {
                 // The current lap runs past the alarm: end it now.
                 let lap = self.clamp(at - now);
                 counter.set_reload(lap - 1);
+                // Computing and writing the reload can be expensive when
+                // executing from DDR. Charge that time to the outgoing lap.
+                // If zero intervened, the alarm is due and the active reload
+                // is ambiguous. Restart from the known boundary in that case.
+                let remaining = counter.value();
+                let wrapped = counter.take_wrap();
                 counter.restart();
+                let origin = if wrapped {
+                    end
+                } else if remaining == 0 {
+                    self.laps.origin
+                } else {
+                    end - u64::from(remaining)
+                };
                 self.laps = Laps {
-                    origin: now,
+                    origin,
                     lap,
                     next: lap,
                 };
-                return true;
+                return at > origin;
             }
             if value != 0 && value >= GUARD {
                 let next = self.clamp(at - end);
+                if next == self.laps.next {
+                    return true;
+                }
                 counter.set_reload(next - 1);
+                if counter.take_wrap() {
+                    // Zero raced the write. We cannot tell which reload the
+                    // counter latched. Start a known lap at the boundary and
+                    // recheck a deadline there: restart clears the pending IRQ.
+                    counter.restart();
+                    self.laps = Laps {
+                        origin: end,
+                        lap: next,
+                        next,
+                    };
+                    return at > end;
+                }
                 self.laps.next = next;
                 return true;
             }
@@ -304,6 +334,8 @@ mod tests {
         wraps: std::cell::RefCell<Vec<u64>>,
         /// Cycles each `value` read costs, so samples move time along.
         read_cost: Cell<u32>,
+        /// Time spent computing and issuing the next reload write.
+        write_cost: Cell<u32>,
     }
 
     impl Model {
@@ -345,6 +377,7 @@ mod tests {
         }
 
         fn set_reload(&self, reload: u32) {
+            self.0.tick(u64::from(self.0.write_cost.get()));
             assert!(reload < Self::MAX_LAP);
             self.0.reload.set(reload);
         }
@@ -472,6 +505,45 @@ mod tests {
         assert_eq!(model.wraps.borrow().len(), 1);
         run(&mut inner, &model, 2 * u64::from(Fake::MAX_LAP), 0);
         assert_eq!(model.wraps.borrow()[1], at_ticks * 64);
+    }
+
+    #[test]
+    fn wrap_during_reload_write_does_not_invent_a_short_lap() {
+        let (mut inner, model) = driver();
+        let end = u64::from(Fake::MAX_LAP);
+        model.tick(end - u64::from(GUARD) - 1);
+        model.write_cost.set(GUARD + 8);
+        let deadline = end / 64 + 100;
+        assert!(inner.program(deadline));
+        // The old reload was latched before the write. Interpreting its
+        // large current value against the new short lap corrupts time.
+        assert_eq!(inner.now_ticks(), end / 64);
+        run(&mut inner, &model, 6_500, 0);
+        let wraps = model.wraps.borrow();
+        assert_eq!(wraps.len(), 2);
+        assert!((deadline * 64..deadline * 64 + 64).contains(&wraps[1]));
+    }
+
+    #[test]
+    fn a_restart_clearing_a_pending_interrupt_reports_the_due_alarm() {
+        for ticks_before_end in [0, 1] {
+            let (mut inner, model) = driver();
+            let end = u64::from(Fake::MAX_LAP);
+            model.tick(end - u64::from(GUARD) - 1);
+            model.write_cost.set(GUARD + 8);
+            let deadline = end / 64 - ticks_before_end;
+            assert!(!inner.program(deadline));
+            assert_eq!(inner.now_ticks(), end / 64);
+        }
+    }
+
+    #[test]
+    fn restart_accounts_for_time_spent_programming_the_reload() {
+        let (mut inner, model) = driver();
+        model.tick(64_000);
+        model.write_cost.set(640);
+        assert!(inner.program(2_000));
+        assert_eq!(inner.now_ticks(), model.cycles.get() / 64);
     }
 
     #[test]
