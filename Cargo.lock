@@ -516,7 +516,7 @@ dependencies = [
 
 [[package]]
 name = "cogcore-sys"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bindgen",
  "cc",
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-builder"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-cfg",
  "consortium-core",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-cfg"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "codespan-reporting",
  "consortium-core",
@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-data"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-pmi-scmi",
  "serde",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-dbg"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "critical-section",
@@ -669,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal-imx9"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal-stm32mp2"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hmi"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "postcard",
@@ -732,7 +732,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hmi-pocket"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-hmi",
  "pocket-guest-rquickjs",
@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hmi-webkit"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cogcore-sys",
  "consortium-hmi",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-fdcan"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-memory"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "atomic-waker",
  "consortium-core",
@@ -802,7 +802,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-ipc-transport-uart"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cobs 0.5.1",
  "consortium-core",
@@ -820,14 +820,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-macros-impl",
 ]
 
 [[package]]
 name = "consortium-macros-impl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "insta",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pac-imx9"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pac-stm32mp2"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pmi-cmse"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-hal",
  "defmt 1.2.0",
@@ -866,7 +866,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pmi-scmi"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -877,7 +877,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-mcu"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-tee"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-macros",
@@ -1056,7 +1056,7 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "csti"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "clap",
  "consortium-builder",
@@ -2248,7 +2248,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-shared"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "serde",

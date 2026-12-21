@@ -37,11 +37,11 @@ default = ["ca"]
 ta      = []
 
 [dependencies]
-consortium-macros = { features = ["tee"], path = "../consortium-macros", version = "0.7.0" }
+consortium-macros = { features = ["tee"], path = "../consortium-macros", version = "0.8.0" }
 defmt             = { optional = true, version = "1.2.0" }
 thiserror         = "2.0.21"
 tokio             = { default-features = false, features = ["rt"], optional = true, version = "1" }
-consortium-core   = { path = "../consortium-core", version = "0.7.0" }
+consortium-core   = { path = "../consortium-core", version = "0.8.0" }
 
 [dev-dependencies]
 # The tests and trybuild fixtures implement `CodecFor`; the library itself names no

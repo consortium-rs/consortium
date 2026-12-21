@@ -38,7 +38,7 @@ defmt = ["consortium-core/defmt", "consortium-core/log-defmt", "dep:defmt"]
 std   = ["alloc", "consortium-core/log-tracing", "consortium-core/std", "dep:uio"]
 
 [dependencies]
-consortium-core      = { path = "../consortium-core", version = "0.7.0" }
+consortium-core      = { path = "../consortium-core", version = "0.8.0" }
 critical-section     = "1.2.0"
 crc32fast            = { default-features = false, version = "1.5.6" }
 defmt                = { optional = true, version = "1.2.0" }

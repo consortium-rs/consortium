@@ -28,7 +28,7 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [dependencies]
-consortium-cfg  = { path = "../consortium-cfg", version = "0.7.0" }
+consortium-cfg  = { path = "../consortium-cfg", version = "0.8.0" }
 object          = "0.41"
 serde           = { features = ["derive"], version = "1.0.230" }
 syn             = "3.0"
@@ -36,7 +36,7 @@ thiserror       = "2.0.21"
 tokio           = { features = ["full"], version = "1.55.0" }
 toml            = "1.2.3"
 uuid            = "1.26.1"
-consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
+consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
 
 [dev-dependencies]
 # Checks that the injected `CONSORTIUM_TEE_UUID` name matches the one TA build scripts read.

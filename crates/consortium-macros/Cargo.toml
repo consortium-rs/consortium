@@ -25,4 +25,4 @@ runtime = ["dep:consortium-macros-impl"]
 tee     = ["dep:consortium-macros-impl"]
 
 [dependencies]
-consortium-macros-impl = { optional = true, path = "../consortium-macros-impl", version = "0.7.0" }
+consortium-macros-impl = { optional = true, path = "../consortium-macros-impl", version = "0.8.0" }

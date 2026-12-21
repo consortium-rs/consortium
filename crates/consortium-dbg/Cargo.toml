@@ -22,7 +22,7 @@ panic-handler = ["logger"]
 
 [dependencies]
 bitflags        = "2.13.2"
-consortium-core = { path = "../consortium-core", version = "0.7.0" }
+consortium-core = { path = "../consortium-core", version = "0.8.0" }
 cortex-m        = { optional = true, version = "0.7" }
 defmt           = "1.2.0"
 defmt-decoder   = { optional = true, version = "1.2" }

@@ -32,7 +32,7 @@ workspace = true
 
 [dependencies]
 # The non-secure claim backend only; the secure side depends on `core` alone.
-consortium-hal = { optional = true, path = "../consortium-hal", version = "0.7.0" }
+consortium-hal = { optional = true, path = "../consortium-hal", version = "0.8.0" }
 defmt          = { optional = true, version = "1" }
 
 [features]

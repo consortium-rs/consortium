@@ -5,13 +5,13 @@
 edition = "2024"
 name    = "consortium-pmi-cmse-fixture"
 publish = false
-version = "0.0.0"
+version = "0.8.0"
 
 [workspace]
 
 [dependencies]
-consortium-hal      = { path = "../../../consortium-hal" }
-consortium-pmi-cmse = { features = ["mimx93"], path = "../.." }
+consortium-hal      = { path = "../../../consortium-hal", version = "0.8.0" }
+consortium-pmi-cmse = { features = ["mimx93"], path = "../..", version = "0.8.0" }
 
 [profile.release]
 codegen-units = 1

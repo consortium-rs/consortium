@@ -57,20 +57,20 @@ tee        = ["consortium-tee"]
 [target.'cfg(unix)'.dependencies]
 libc            = "0.2"
 tokio           = { features = ["io-util", "net", "rt", "sync", "time"], version = "1.55" }
-consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
+consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 consortium-dbg = { default-features = false, features = [
   "decode",
-], optional = true, path = "../consortium-dbg", version = "0.7.0" }
+], optional = true, path = "../consortium-dbg", version = "0.8.0" }
 consortium-ipc-transport-memory = { features = [
   "std",
-], optional = true, path = "../consortium-ipc-transport-memory", version = "0.7.0" }
-consortium-core = { features = ["std"], path = "../consortium-core", version = "0.7.0" }
+], optional = true, path = "../consortium-ipc-transport-memory", version = "0.8.0" }
+consortium-core = { features = ["std"], path = "../consortium-core", version = "0.8.0" }
 consortium-macros = { features = [
   "runtime",
-], optional = true, path = "../consortium-macros", version = "0.7.0" }
-consortium-tee = { optional = true, path = "../consortium-tee", version = "0.7.0" }
+], optional = true, path = "../consortium-macros", version = "0.8.0" }
+consortium-tee = { optional = true, path = "../consortium-tee", version = "0.8.0" }
 thiserror = { version = "2.0" }
 tracing = { version = "0.1" }
 tracing-subscriber = { features = ["env-filter"], version = "0.3" }

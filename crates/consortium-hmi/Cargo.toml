@@ -33,7 +33,7 @@ default = ["std"]
 std = ["dep:serde_json", "serde/std"]
 
 [dependencies]
-consortium-core = { path = "../consortium-core", version = "0.7.0" }
+consortium-core = { path = "../consortium-core", version = "0.8.0" }
 serde           = { default-features = false, features = ["derive"], version = "1" }
 serde_json      = { optional = true, version = "1" }
 
