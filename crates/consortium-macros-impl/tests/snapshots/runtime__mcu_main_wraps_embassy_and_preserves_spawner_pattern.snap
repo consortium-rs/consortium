@@ -2,8 +2,24 @@
 source: crates/consortium-macros-impl/tests/runtime.rs
 expression: render(output)
 ---
+/// Wakes itself on every poll, so the thread executor's pender
+/// raises `SEV` and its `WFE` never sleeps. Spawned only when the
+/// build says the core must stay awake.
+#[::embassy_executor::task]
+async fn __consortium_keep_awake() {
+    ::core::future::poll_fn(|cx: &mut ::core::task::Context<'_>| {
+            cx.waker().wake_by_ref();
+            ::core::task::Poll::<()>::Pending
+        })
+        .await
+}
 #[::embassy_executor::main]
 async fn main(__consortium_spawner: Spawner) {
+    if ::core::option_env!("CONSORTIUM_NEVER_SLEEP").is_some() {
+        if let ::core::result::Result::Ok(token) = __consortium_keep_awake() {
+            __consortium_spawner.spawn(token);
+        }
+    }
     async fn __consortium_main(_spawner: Spawner) {
         let (_p, _c) = init(Config::default());
     }

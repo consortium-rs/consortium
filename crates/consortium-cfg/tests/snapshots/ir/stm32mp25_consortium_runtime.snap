@@ -1,10 +1,10 @@
 stm32mp257fak3 Stm32mp2
 
 resources
-0: Pad("PG10") Pad { mux: Additional, electrical: PadConfig { bias: Some(PullDown), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw gpio.PG10 Declared
-1: Pad("PG9") Pad { mux: Additional, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw gpio.PG9 Declared
+0: Pad("PF13") Pad { mux: Additional, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw gpio.PF13 Declared
+1: Pad("PF14") Pad { mux: Additional, electrical: PadConfig { bias: Some(PullDown), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw gpio.PF14 Declared
 2: DoorbellChannel { block: "IPCC1", chan: 0 } Doorbell { database_index: 1 }
   Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
 3: DoorbellChannel { block: "IPCC1", chan: 1 } Doorbell { database_index: 1 }
@@ -26,15 +26,15 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 10: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-11: GpioPin("PG10") GpioPin { pad: ResourceId(0), port: "GPIOG", line: 10 }
-  Core(Mcore(Cm33)) Rw gpio.PG10 Declared
-12: GpioPin("PG9") GpioPin { pad: ResourceId(1), port: "GPIOG", line: 9 }
-  Core(Mcore(Cm33)) Rw gpio.PG9 Declared
-13: GpioPort("GPIOG") Intrinsic
-  Core(Mcore(Cm33)) Rw gpio.PG10 Implied { by: Pad("PG10") }
-  Core(Mcore(Cm33)) Rw gpio.PG9 Implied { by: Pad("PG9") }
-14: ExtiLine { controller: 1, line: 10 } Intrinsic
-  Core(Mcore(Cm33)) Rw gpio.PG10.interrupt Declared
+11: GpioPin("PF13") GpioPin { pad: ResourceId(0), port: "GPIOF", line: 13 }
+  Core(Mcore(Cm33)) Rw gpio.PF13 Declared
+12: GpioPin("PF14") GpioPin { pad: ResourceId(1), port: "GPIOF", line: 14 }
+  Core(Mcore(Cm33)) Rw gpio.PF14 Declared
+13: GpioPort("GPIOF") Intrinsic
+  Core(Mcore(Cm33)) Rw gpio.PF13 Implied { by: Pad("PF13") }
+  Core(Mcore(Cm33)) Rw gpio.PF14 Implied { by: Pad("PF14") }
+14: ExtiLine { controller: 1, line: 14 } Intrinsic
+  Core(Mcore(Cm33)) Rw gpio.PF14.interrupt Declared
 15: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(Some(Crystal)), rate: Fixed(40000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("hse")])), check: true, expectations: [], requests: [] })
 16: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 17: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
@@ -46,5 +46,5 @@ IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), e
 DebugRing { core: Mcore(Cm33), memory: ResourceId(5), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(10), ResourceId(7), ResourceId(9), ResourceId(8)] }
 TimeDriver { core: Mcore(Cm33), timer: None, clock: None }
-Gpio(Gpio { name: "edge_drive", pin: ResourceId(12), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
-Gpio(Gpio { name: "edge_sense", pin: ResourceId(11), exti: Some(ResourceId(14)), mode: None, active: High, initial: None, interrupt: Some(Both), use_: None })
+Gpio(Gpio { name: "edge_drive", pin: ResourceId(11), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })
+Gpio(Gpio { name: "edge_sense", pin: ResourceId(12), exti: Some(ResourceId(14)), mode: None, active: High, initial: None, interrupt: Some(Both), use_: None })

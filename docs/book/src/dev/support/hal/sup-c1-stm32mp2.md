@@ -151,7 +151,7 @@ Checked against `9d5bdd9`:
 | SUP-C1.5  | **Done (2026-12-11).** Bank claims, pad refusals (a); pin lowering, GPIO, `Assigned` (b)      | HAL host tests; generated-module snapshots; melt-pot builds          | 2.5 days   |
 | SUP-C1.6  | **Done (2026-12-12).** `emit::platform::stm32mp2`: RIF plan, RIF snippet, report              | snapshot tests; diff against the DK reference `-rif.dtsi`            | 2–3 days   |
 | SUP-C1.7  | **Done (2026-12-12).** SUP-C0.4: disabled nodes, `pinctrl`, GPIO names, DMA masks             | snapshot tests; `dtc` compile of the wrapper in the container        | 1.5–2 days |
-| SUP-C1.8  | Board run on the STM32MP257F-DK (`HIL P<n>`)                                                  | dated log entry                                                      | 1–1.5 days |
+| SUP-C1.8  | **Done (2026-12-21).** Board run on the STM32MP257F-DK (`HIL P<n>`)                           | dated log entry                                                      | 1–1.5 days |
 | **Total** |                                                                                               |                                                                      | **~3 wks** |
 
 SUP-C1.0 established the dependency graph for the remaining steps.
@@ -366,23 +366,23 @@ stages after `init()` and before the IPC stages, and `run.sh` learns to grade th
 resources are chosen from what the running RIF gives CID2, read by `HIL P1`.
 
 - **`HIL P1` ownership.** For each owned resource, log its RIFSC CID, and check that the
-  generated `init()` CID check passed. Also try to read SYSCFG's M33 secure vector register and log the result,
-  or that it is not readable from non-secure state. This confirms (or not) that a boot
-  firmware image owns the M33's secure side, which the reserved secure backend assumes. Then build one driver on an instance the reference
-  configuration gives to CID1 (TIM4) through `*_raw`, and expect `NotOwned` (or
-  `NotGranted` from its claim), not a fault. The HAL accepts an entry whose CID filter is
-  off, and ST's stock OP-TEE leaves it off on TIM2 and TIM3, so log TIM4's entry
-  first and pick another CID1 instance if its filter is off.
+  generated `init()` CID check passed. Do not read SYSCFG's M33 secure vector register:
+  it is in the CA35 subsystem, and the M33's access makes OP-TEE panic and reset the
+  board (2026-12-21). Then check an instance the board's OP-TEE gives to CID1 (LPTIM1;
+  TIM4 in the CubeMX configuration, but unfiltered on the board image), and expect
+  `NotOwned` (or `NotGranted` from its claim), not a fault. The HAL accepts an entry whose CID filter is
+  off, and the board's OP-TEE leaves it off on most peripherals, so log the entry first
+  and pick another CID1 instance if its filter is off.
 - **`HIL P2` clocks.** The runtime check passes, and each owned node's snapshot and live
   rate are logged. TIM2's measured rate is logged too, which settles the 3× question with
   a number.
 - **`HIL P3` time base.** The application timestamps ten sensor frames on Linux's clock.
   `run.sh` grades the mean interval at 1.00 s ± 2%. Today it would read 0.33 s and fail.
   Repeat with `time_driver = "<16-bit timer>"` if P1 shows one owned, as a second build.
-- **`HIL P4` pins.** UART5 on PG9/PG10 from `[peripheral.uart5] pin.tx/pin.rx`: the
+- **`HIL P4` pins.** USART6 on PF13/PF14 from `[peripheral.usart6] pin.tx/pin.rx`: the
   firmware reads back `MODER`/`AFRH` for both pads and checks they match the `PinFor`
-  mux. It then sends 64 bytes and waits for `TC`. With a jumper from PG9 to PG10 on the
-  expansion header, it also compares the received bytes; without one, that sub-check is
+  mux. It then sends 64 bytes and waits for `TC`. With a jumper across pins 8 and 10 of
+  the 40-pin expansion header (PF13 to PF14; PG9/PG10 are not on it), it also compares the received bytes; without one, that sub-check is
   skipped and says so.
 - **`HIL P5` GPIO.** The orange LED (PH6) as a named active-low `Output`: logical `high`
   must read `ODR` bit 6 low, and the LED is visible. A named `Input` with a pull-up reads

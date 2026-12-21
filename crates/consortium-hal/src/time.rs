@@ -6,8 +6,12 @@
 //! HAL implements [`ReloadCounter`] on it, and [`ReloadTimeDriver`] does the rest once:
 //!
 //! - **Time** is the counter extended in software. Each lap (the cycles from one
-//!   zero to the next) adds its length to a 64-bit cycle count, and the driver divides
-//!   that by the cycles per tick. A lap starts as the counter reaches zero, so a counter
+//!   zero to the next) adds its length to a 64-bit cycle count, and the driver converts
+//!   that to ticks with the exact ratio `tick_hz / clock_hz`, reduced once at start.
+//!   Ticks always come from the total count, so rounding never accumulates, and an
+//!   alarm's deadline rounds up to a cycle, so it never fires early. The counter clock
+//!   need not be a multiple of the tick rate (the i.MX 93 M33 runs at a rate 24 MHz
+//!   ticks do not divide, FRDM-i.MX93, 2026-12-21). A lap starts as the counter reaches zero, so a counter
 //!   value `v` in a lap of `n` cycles has run `(n - v) % n` cycles of it.
 //! - **Alarms** are lap boundaries. The reload value only takes effect at the next
 //!   reload, so an alarm after the current lap sets the length of the next one, which
@@ -22,9 +26,7 @@
 //!
 //! Two limits follow from a counter that flags only one pending wrap. The wrap interrupt
 //! must run before a second lap ends, so critical sections must stay shorter than the
-//! shortest lap, which the driver keeps at 50 µs or longer ([`MIN_LAP_US`]). And the
-//! counter clock must be an integer multiple of the tick rate, as for the chip HALs'
-//! timer drivers.
+//! shortest lap, which the driver keeps at 50 µs or longer ([`MIN_LAP_US`]).
 //!
 //! Everything here is behind the `time-driver` feature, because it implements
 //! `embassy_time_driver::Driver`.
@@ -96,11 +98,70 @@ struct Laps {
     next: u32,
 }
 
+/// The exact ratio between counter cycles and ticks, `tick_hz / clock_hz` reduced by
+/// their greatest common divisor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Scale {
+    /// Ticks per `cycles` counter cycles.
+    ticks: u64,
+    cycles: u64,
+}
+
+impl Scale {
+    const IDENTITY: Self = Self {
+        ticks: 1,
+        cycles: 1,
+    };
+
+    fn new(tick_hz: u64, clock_hz: u64) -> Self {
+        let g = gcd(tick_hz, clock_hz);
+        Self {
+            ticks: tick_hz / g,
+            cycles: clock_hz / g,
+        }
+    }
+
+    /// Whole ticks elapsed after `cycles` cycles (rounds down).
+    fn ticks(self, cycles: u64) -> u64 {
+        if self.ticks == 1 {
+            return cycles / self.cycles;
+        }
+        match cycles.checked_mul(self.ticks) {
+            Some(n) => n / self.cycles,
+            None => saturate(u128::from(cycles) * u128::from(self.ticks) / u128::from(self.cycles)),
+        }
+    }
+
+    /// The first cycle at which `ticks` ticks have elapsed (rounds up), saturating.
+    fn cycles(self, ticks: u64) -> u64 {
+        if self.ticks == 1 {
+            return ticks.saturating_mul(self.cycles);
+        }
+        match ticks.checked_mul(self.cycles) {
+            Some(n) => n.div_ceil(self.ticks),
+            None => saturate(
+                (u128::from(ticks) * u128::from(self.cycles)).div_ceil(u128::from(self.ticks)),
+            ),
+        }
+    }
+}
+
+fn saturate(n: u128) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
+}
+
+const fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 struct Inner<C> {
     counter: Option<C>,
     laps: Laps,
-    /// Counter cycles per tick.
-    divider: u32,
+    /// Cycles to ticks.
+    scale: Scale,
     /// Shortest lap the driver programs, in cycles.
     min_lap: u32,
     queue: Queue,
@@ -115,7 +176,7 @@ impl<C: ReloadCounter> Inner<C> {
                 lap: C::MAX_LAP,
                 next: C::MAX_LAP,
             },
-            divider: 1,
+            scale: Scale::IDENTITY,
             min_lap: 1,
             queue: Queue::new(),
         }
@@ -126,12 +187,9 @@ impl<C: ReloadCounter> Inner<C> {
             clock_hz > 0,
             "time-driver counter clock is unknown or stopped"
         );
-        assert!(
-            tick_hz > 0 && u64::from(clock_hz).is_multiple_of(tick_hz),
-            "time-driver counter clock must be an integer multiple of the tick rate"
-        );
+        assert!(tick_hz > 0, "time-driver tick rate is zero");
         assert!(self.counter.is_none(), "time driver initialized twice");
-        self.divider = (u64::from(clock_hz) / tick_hz) as u32;
+        self.scale = Scale::new(tick_hz, u64::from(clock_hz));
         self.min_lap = (clock_hz / (1_000_000 / MIN_LAP_US))
             .max(4 * GUARD)
             .min(C::MAX_LAP);
@@ -176,7 +234,7 @@ impl<C: ReloadCounter> Inner<C> {
     }
 
     fn now_ticks(&mut self) -> u64 {
-        self.sample().0 / u64::from(self.divider)
+        self.scale.ticks(self.sample().0)
     }
 
     fn clamp(&self, cycles: u64) -> u32 {
@@ -189,7 +247,7 @@ impl<C: ReloadCounter> Inner<C> {
         if self.counter.is_none() {
             return false;
         }
-        let at = at.saturating_mul(u64::from(self.divider));
+        let at = self.scale.cycles(at);
         loop {
             let (now, value) = self.sample();
             if at <= now {
@@ -299,8 +357,7 @@ impl<C: ReloadCounter> ReloadTimeDriver<C> {
     ///
     /// # Panics
     ///
-    /// If `clock_hz` is zero or not an integer multiple of
-    /// `embassy_time_driver::TICK_HZ`, or the driver was already started.
+    /// If `clock_hz` is zero, or the driver was already started.
     pub fn start(&self, counter: C, clock_hz: u32) {
         critical_section::with(|cs| {
             self.inner
@@ -652,10 +709,66 @@ mod tests {
         }
     }
 
+    /// The FRDM-i.MX93's M33 at 250 MHz under 24 MHz ticks: 12 ticks per 125 cycles,
+    /// a ratio no integer divider expresses (2026-12-21).
+    fn uneven() -> (Inner<Fake>, Rc<Model>) {
+        let fake = Fake::default();
+        let model = fake.0.clone();
+        model.read_cost.set(1);
+        let mut inner = Inner::new();
+        inner.begin(fake, 250_000_000, 24_000_000);
+        (inner, model)
+    }
+
     #[test]
-    #[should_panic(expected = "integer multiple")]
-    fn the_clock_must_divide_into_ticks() {
-        let mut inner = Inner::<Fake>::new();
-        inner.begin(Fake::default(), 64_000_001, 1_000_000);
+    fn an_uneven_clock_reduces_to_an_exact_ratio() {
+        let (inner, _) = uneven();
+        assert_eq!((inner.scale.ticks, inner.scale.cycles), (12, 125));
+        let (inner, _) = driver();
+        assert_eq!((inner.scale.ticks, inner.scale.cycles), (1, 64));
+    }
+
+    #[test]
+    fn an_uneven_clock_keeps_time_without_drift() {
+        let (mut inner, model) = uneven();
+        for _ in 0..3 {
+            run(&mut inner, &model, u64::from(Fake::MAX_LAP) + 7_777, 40);
+            let cycles = model.cycles.get();
+            assert_eq!(inner.now_ticks(), cycles * 12 / 125, "at {cycles} cycles");
+        }
+    }
+
+    #[test]
+    fn an_uneven_alarm_never_wakes_early() {
+        // 1 ms and its next three ticks (each a different remainder of 125 / 12),
+        // inside the first lap, then one past several full laps.
+        for at_ticks in [24_000u64, 24_001, 24_002, 24_003, 1_000_007] {
+            let (mut inner, model) = uneven();
+            model.tick(100);
+            assert!(inner.program(at_ticks));
+            let due = (at_ticks * 125).div_ceil(12);
+            run(&mut inner, &model, due + 2_000 - model.cycles.get(), 0);
+            // The last wrap is the alarm's; earlier ones are full idle laps. It lands
+            // on the first cycle at which `at_ticks` have elapsed, give or take the
+            // restart's read-and-write cost.
+            let wrap = *model.wraps.borrow().last().unwrap();
+            assert!(
+                (due..due + 8).contains(&wrap),
+                "{at_ticks}: due {due}, woke {wrap}"
+            );
+            assert!(wrap * 12 / 125 >= at_ticks);
+        }
+    }
+
+    #[test]
+    fn the_scale_saturates_instead_of_overflowing() {
+        let scale = super::Scale::new(24_000_000, 250_000_000);
+        assert_eq!(scale.cycles(u64::MAX), u64::MAX);
+        assert_eq!(
+            u128::from(scale.ticks(u64::MAX)),
+            u128::from(u64::MAX) * 12 / 125
+        );
+        let identity = super::Scale::new(1_000_000, 64_000_000);
+        assert_eq!(identity.cycles(u64::MAX), u64::MAX);
     }
 }

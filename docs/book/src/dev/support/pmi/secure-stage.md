@@ -15,7 +15,8 @@ firmware non-secure on an FRDM-i.MX93
 
 This is roadmap SUP-C2, built in [SUP-C2](../hal/sup-c2-imx93.md). The reset stage,
 the grant table, the services and generated `init()`'s use of them exist
-(SUP-C2.1–C2.6); nothing has run on a board yet (SUP-C2.9).
+(SUP-C2.1–C2.6). On the FRDM-i.MX93 the first boot and a `remoteproc` restart pass
+every graded stage (SUP-C2.9, [Dec 21 log](../../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
@@ -125,7 +126,10 @@ Decided on 2026-12-02, revised where marked:
    change would race Linux's clock framework or rewrite OP-TEE's configuration; and the services stay
    plain read-modify-writes with no `BUSY` polling. The words are `enable`/`disable`,
    as in `ClockProvider` and STM32MP2's `rcc::enable`. On i.MX 93, `enable` opens the
-   peripheral's LPCG ("ungate") and `disable` closes it.
+   peripheral's LPCG ("ungate") and `disable` closes it. The first `enable` of a gate
+   also clears its CCM root's `OFF` bit: an on/off gate, not a rate, and Linux's
+   `clk_disable_unused` sets it on every root no Linux driver holds (FRDM-i.MX93,
+   2026-12-21). That write waits for the root's `BUSY`, as Linux's does.
 
 10. **Stable Rust only** _(2026-12-08)_. Rust's `cmse-nonsecure-entry` and
     `cmse-nonsecure-call` ABIs are not used. The crate does by hand, in assembly,
@@ -156,10 +160,11 @@ blocks 0–1, which stay secure):
 2. **Read user code's vector table** (initial stack, reset handler) into registers.
    After its TCM is granted, secure reads of it are refused.
 3. **Apply the reset part of the table:**
-   - the read-only policy (a free MBC0 `GLBAC` slot, `NP(R) | NU(R)`), then CCM's block
-     under it with `NSE`;
+   - CCM's policy (a free MBC0 `GLBAC` slot, `0x6644`: secure read/write, non-secure
+     read-only), then CCM's and ANATOP's blocks under it with `NSE`;
    - TRDC grants (`NSE` set for DID 2) for user code's TCM blocks, through TRDC's
-     secure alias (`0x5…`);
+     secure alias (`0x5…`): code TCM blocks 2–31, and system TCM blocks 3–14 and
+     20–28 only (see [the restart rules](#rules-the-prototype-paid-for));
    - the SAU's non-secure regions and the non-secure-callable (NSC) region that holds
      the entry points, then `SAU_CTRL.ENABLE`;
    - `MSPLIM_S` at the base of the services' secure stack, `NSACR` (FPU to non-secure)
@@ -181,12 +186,12 @@ The entry points `Cmse` calls after the handover, on behalf of the HAL's claims 
 user code's `ClockProvider`. Each takes
 at most four 32-bit scalars in `r0`–`r3` and returns a status in `r0`:
 
-| Entry point                                  | Arguments                                              | Does                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `__pmi_cmse_version()`                       | none                                                   | returns the ABI version (bits 31:24) and 24 bits of the grant table's FNV-1a hash        |
-| `__pmi_cmse_clock_enable(key)`               | the instance's LPCG offset (its HAL `ClockKey`)        | if an entry has that key: the first reference opens the LPCG, then grants the TRDC block |
-| `__pmi_cmse_clock_disable(key)`              | the same                                               | the last reference revokes the TRDC block, then closes the LPCG                          |
-| `__pmi_cmse_pad_claim(pad, mux, daisy, ctl)` | mux offset; mux word; daisy offset and value; CTL mask | writes `SW_PAD_CTL`, `SELECT_INPUT` and `SW_MUX_CTL` if the tuple matches an entry       |
+| Entry point                                  | Arguments                                              | Does                                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `__pmi_cmse_version()`                       | none                                                   | returns the ABI version (bits 31:24) and 24 bits of the grant table's FNV-1a hash                                  |
+| `__pmi_cmse_clock_enable(key)`               | the instance's LPCG offset (its HAL `ClockKey`)        | if an entry has that key: the first reference turns its CCM root on and opens the LPCG, then grants the TRDC block |
+| `__pmi_cmse_clock_disable(key)`              | the same                                               | the last reference revokes the TRDC block, then closes the LPCG                                                    |
+| `__pmi_cmse_pad_claim(pad, mux, daisy, ctl)` | mux offset; mux word; daisy offset and value; CTL mask | writes `SW_PAD_CTL`, `SELECT_INPUT` and `SW_MUX_CTL` if the tuple matches an entry                                 |
 
 Statuses:
 
@@ -212,6 +217,15 @@ How they behave:
   block, because two CM33 peripherals may share a 64 KiB block (two _owners_ may not;
   see `Session` below). As on STM32MP2, the gate count records whether the gate was
   open before the first reference and restores that state on the last.
+- **The root comes on first, and stays on.** Each gate's entry names the functional
+  root above it (`CLOCK_ROOTn_CONTROL`, from the chip dump's `clock_root`). The first
+  reference clears that root's `OFF` bit if it is set, before the LPCG write, and
+  waits a bounded time for `STATUS0.BUSY`, as Linux's
+  `imx93_clk_composite_gate_endisable` does. No release sets `OFF` again: a bus root
+  is shared with Linux, and Linux may enable a root while the CM33 holds it, so turning
+  it off would stop Linux's clock. The cost is the root's idle power after the last
+  release. The HAL's rate read (`clock::imx93`) ignores `OFF` for the same reason, so
+  generated `init()` can read a rate before any claim.
 - **The LPCG write follows Linux's `imx93_clk_gate_do_hardware`:** through `LPM_CUR`
   when `AUTHEN.CPULPM_EN` is set, otherwise through `DIRECT.ON`. The branch is code in
   the service, decided at runtime, as in today's `clock::ungate`.
@@ -349,8 +363,10 @@ SYSCFG holds. In the DK's A35-TD configuration that secure side already belongs 
 boot firmware. The Linux tree reserves `tfm-code@80000000` and `tfm-data@80900000` next
 to `cm33-cube-fw@80100000`, and the `m33` remoteproc node programs only
 `st,syscfg-nsvtor`. So a secure image Consortium does not build hands over to our
-non-secure one. That is an inference from the tree. SUP-C's `HIL P1` on the DK reads
-SYSCFG's secure vector register and the code it points to, to confirm it.
+non-secure one. That is an inference from the tree, and the M33 cannot confirm it
+itself: its read of `CA35SYSCFG`'s `M33_INITSVTOR_CR` on the DK is an illegal access to
+the CA35 subsystem (CA35SS: IAC ID 157, RCC ID 106), which OP-TEE turns into a panic
+and a system reset (2026-12-21). Confirming it needs a read from the A35 side.
 
 Even with a secure side of its own, the M33 is CID2, not the trusted-domain CID, so it
 could not write RIFSC, RISAF, RISAB or RCC's RIF configuration. RIF already gives CID2
@@ -453,7 +469,11 @@ output section and reserves its last 32 bytes for the four CMSE veneers in
 `.nsc`. The linker pads the slot with zeros. `S_RAM` keeps
 system TCM block 0, below user code's RAM: the services' `.s_state` (NOLOAD) at its
 base, then the secure stack, whose limit `__s_stack_base` is the state's end. The
-script asserts that at least 512 bytes of stack remain.
+script asserts that at least 512 bytes of stack remain. User code's `RAM` is system TCM
+blocks 3–14 (48 KiB, which holds the stack) and `RAM2` blocks 20–28 (36 KiB), unless the
+manifest partitions that bank itself. Block 30 keeps Linux's resource table and is
+`Owner::Bsp`, not granted. `Session` refuses a custom system TCM region outside the two
+ranges.
 
 **`csti` post-processing.** The rename rule is already in place: when the firmware links
 the boot-vector section itself, `.vector_table` keeps its name
@@ -490,6 +510,15 @@ The generator, `Session` and the services enforce these:
   breadcrumbs exist because two of the three are silent.
 - **Grants outlive the firmware.** `TRDC_A` keeps them until the SoC resets, which is
   why the stage revokes first.
+- **A restart needs some TCM blocks secure, and CCM writable from secure state.**
+  With the grants left in place across a `remoteproc` stop/start, granting system TCM
+  block 15, 16–19, 29 or 30 to non-secure code stopped the next start (no entry, or an
+  `M33_REQ` SoC reset), while blocks 3–14 and 20–28 passed one at a time and together.
+  CCM's policy must also keep secure write access: `0x0044` (read-only for every world)
+  reset the board on restart, `0x6644` passed, with `NSE` set either way. Why the boot
+  path needs these is not known; the evidence is the
+  [P7 investigation](../../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)
+  (FRDM-i.MX93, 2026-12-21).
 
 ## Later Services
 

@@ -1116,7 +1116,19 @@ its own SysTick:
 - on i.MX 95/952 the M7 cannot read its own clock, so generated `init()` reads the
   System Manager's `M7` root (clock id 95, the chip dump's `core_clock` record) over
   SCMI into the rate snapshot, and `systick::core_frequency()` serves it from there
-  (`SUP-D5.1`).
+  (`SUP-D5.1`);
+- **a SysTick core never sleeps** (`SUP-D5.2`, decided 2026-12-22). On the FRDM-i.MX93,
+  SysTick stopped, or its exception was taken late, while the CM33 slept in `WFE`, even
+  in GPC RUN with `SLEEPDEEP` clear. The DWT cycle counter kept running
+  ([log](../../verification/log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
+  Rather than rule per family, every SysTick core is kept awake:
+  - `csti` sets `CONSORTIUM_NEVER_SLEEP` (`consortium_data::config::NEVER_SLEEP_ENV`) on
+    that firmware's `cargo build` and `cargo check`;
+  - when it is set at compile time, `#[consortium_runtime_mcu::main]` spawns a task that
+    wakes itself on every poll, so the thread executor's `WFE` never sleeps;
+  - `CFG0901`'s `systick_never_sleeps` lint, a warning by default, says so per core and
+    points to the family timer. SysTick is a fallback, and a core that should sleep
+    takes the family timer.
 
 ### Stages
 
@@ -1132,6 +1144,7 @@ its own SysTick:
   i.MX 9 moves registration and rate resolution in its family stages.
 - **SUP-D5: implemented (2026-12-20).** `"systick"`, and the CM0+ fallback
   ([roadmap](../../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
+- **SUP-D5.2: Done (2026-12-22).**
 
 ## Diagnostics
 
@@ -1154,7 +1167,7 @@ pub struct Diagnostic {
 - **Lints.** Warnings that a project may reasonably silence get a lint name and a
   default level, set by an optional `[lints]` table (`suspend_unsupported = "allow"`,
   `unchecked_clock = "allow"`, `imprecise_clock = "allow"`,
-  `narrow_time_driver = "allow"`).
+  `narrow_time_driver = "allow"`, `systick_never_sleeps = "allow"`).
   Errors are never lints.
 - `consortium-builder`'s `PipelineError::Cfg` carries the rendered diagnostics instead
   of one `CfgError`.

@@ -519,7 +519,10 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
   driver in WFI) and restores the bits it found. A refusal is each driver's
   `ConfigError::NotGranted(ClaimError)` or a `ClaimError`, so raw constructors are
   fallible. `assign_pins!` goes through the installed backend. GPIO pins claim their
-  bank's clock first (SUP-C1.5a). On i.MX 93 every constructor claims its LPCG
+  bank's clock first (SUP-C1.5a). On i.MX 93 the CMSE clock claim also clears the
+  gate's CCM root `OFF` bit, which Linux's `clk_disable_unused` sets on every root
+  no Linux driver holds, and never sets it again; the HAL's CCM rate read ignores
+  `OFF`. On i.MX 93 every constructor claims its LPCG
   through the seam (MU and LPIT1 for good), with no built-in fallback
   (`ClaimError::NoBackend`): generated `init()` installs `consortium-pmi-cmse`'s
   `Cmse`, or `hal-imx9::claim::Registers` for the all-secure opt-out (SUP-C2.6).
@@ -530,7 +533,11 @@ must ask over SCMI; RISC-V platforms may answer RPMI. The design note is
 - **The backends** depend on `consortium-hal`, never the reverse:
   - STM32MP2: built-in registers (the RIFSC CID check, then `rcc::enable`);
   - i.MX 93: `consortium-pmi-cmse`, the generated secure stage plus CMSE services,
-    written by hand in assembly because the CMSE ABIs are not stable Rust;
+    written by hand in assembly because the CMSE ABIs are not stable Rust. For a
+    `remoteproc` restart to work, the stage grants non-secure code only system TCM
+    blocks 3–14 (`RAM`) and 20–28 (`RAM2`), and CCM/ANATOP's MBC policy keeps secure
+    write access (`0x6644`); other blocks or `0x0044` reset the SoC on the next start
+    (FRDM P7, 2026-12-21, cause unknown). Don't widen either without a P7 rerun;
   - i.MX 95/952: `consortium-pmi-scmi`, sharing one client with user code's provider.
 - **Rate requests** (extended 2026-12-10). A `clock = <Hz>` request or pinned `source`
   on a controller-core peripheral is `CFG0811` on every family, i.MX 95/952 included:
@@ -905,8 +912,12 @@ CAN `Frame` formats by hand). Give new public types the same derive.
 
 `consortium_hal_stm32mp2::uid::uid()` (SUP-D2) reads the 96-bit ID from OTP words 5–7
 through the BSEC shadow registers (`BSEC_BASE` in the generated chip map), checking
-`OTPVLDR` and claiming the BSEC clock; `Uid::serial` matches U-Boot's `serial#`. Not
-run on hardware. The i.MX 9 ID comes from the ELE `GET_INFO` call (`SUP-D2.1`).
+`OTPVLDR` and claiming the BSEC clock; `Uid::serial` matches U-Boot's `serial#`. On the
+STM32MP257F-DK's OpenSTLinux image the M33 is denied BSEC: the read is an illegal access
+(IAC ID 177) that OP-TEE turns into a panic and SoC reset (2026-12-21), so the DK's
+runtime run leaves D3 out. On STM32MP2 any RIF-denied access resets the board this way
+rather than faulting the core; the serial console shows the IAC ID. The i.MX 9 ID comes
+from the ELE `GET_INFO` call (`SUP-D2.1`).
 
 STM32MP2 support is cut 2 only. On STM32MP23/25, `init()` reads `DBGMCU_IDCODE` on the
 M33 and panics on cut 1 (`REV_ID` `0x1000`). The CM0+ skips the check, and MP21 has no
@@ -945,7 +956,11 @@ Current top-level schema:
   clock IR. `"systick"` (SUP-D5) backs every controller core with its own SysTick,
   claiming nothing (on i.MX 95/952 the M7 root's rate is read over SCMI into the
   snapshot, `SUP-D5.1`), and a core with no
-  supported timer (the STM32MP25 CM0+) falls back to it with a note. `workspace` (`nested`, the default, or
+  supported timer (the STM32MP25 CM0+) falls back to it with a note. A SysTick core
+  never sleeps (`SUP-D5.2`): SysTick lost time across `WFE` on the i.MX 93 CM33
+  (2026-12-21), so `csti` sets `CONSORTIUM_NEVER_SLEEP` on that firmware's `cargo` run,
+  `#[consortium_runtime_mcu::main]` then spawns a self-waking task, and the
+  `systick_never_sleeps` lint (`CFG0901`, warn) says so. `workspace` (`nested`, the default, or
   `unified`) says where endpoint crates put `target/`: `nested` means each crate has its
   own, and `unified` means every endpoint is a member of one Cargo workspace rooted
   beside `Consortium.toml`, which must then contain a root `Cargo.toml` with a

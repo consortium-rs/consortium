@@ -391,7 +391,8 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         None
     };
     let vectors = VectorTable { doorbells: bella };
-    let imx93_stage = crate::emit::platform::imx93::plan(ir, &vectors)?;
+    let executors = executors(frozen)?;
+    let imx93_stage = crate::emit::platform::imx93::plan(ir, &vectors, &executors)?;
     Ok(Analyses {
         imx93_stage,
         imx93_clocks: clocks::imx93(ir),
@@ -435,7 +436,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
                     _ => None,
                 })
                 .collect(),
-            executors: executors(frozen)?,
+            executors,
         },
         vectors,
     })

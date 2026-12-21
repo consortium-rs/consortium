@@ -70,6 +70,7 @@
     - [Vendor Errata](dev/verification/vendor-errata.md)
     - [Clock Checks Against the RMs](dev/verification/clock-rm-checks.md)
     - [Engineering Logs](dev/verification/log/index.md)
+      - [Dec 21 (Platform runs: STM32MP257F-DK, FRDM-i.MX93, FRDM-i.MX95)](dev/verification/log/dec-21-platform-runs.md)
       - [i.MX 95 Dec 7 (SCMI BASE and agent rights)](dev/verification/log/dec-7-imx95-scmi.md)
       - [MP25 and i.MX 9 Dec 5 (Typed interrupts on hardware)](dev/verification/log/dec-5-typed-interrupts.md)
       - [MP25 and i.MX 9 Dec 3 (DMA and IRQ on hardware)](dev/verification/log/dec-3-dma-irq.md)

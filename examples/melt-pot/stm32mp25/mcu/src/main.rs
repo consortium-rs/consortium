@@ -59,7 +59,7 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     dma_check::run(_p.TIM3).await;
     // SUP-C1.8 board run, only in the `Consortium.platform.toml` build.
     #[cfg(platform_check)]
-    platform_check::run(_p.UART5, _p.ORANGE_LED, _p.USER2).await;
+    platform_check::run(_p.USART6, _p.ORANGE_LED, _p.USER2).await;
     // SUP-A4 typed-interrupt check, in both of those builds.
     #[cfg(i2c_check)]
     i2c_check::run(_p.I2C1).await;

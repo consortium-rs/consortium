@@ -94,7 +94,7 @@ __s_reset:
     ldr     r7, [r6]
     ldr     r8, [r6, #4]
 
-    ldr     r0, =__s_policy          @ read-only GLBAC before applying the CCM grant
+    ldr     r0, =__s_policy          @ CCM's GLBAC (NS read-only) before its grant
     bl      .Lapply_ops
     ldr     r0, =__s_grants          @ CCM, then TCM
     bl      .Lapply_ops

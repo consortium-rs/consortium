@@ -137,7 +137,7 @@ pub fn core_frequency() -> u32 {
 ///
 /// # Panics
 ///
-/// If `clock_hz` is not an integer multiple of the Embassy tick rate.
+/// If `clock_hz` is zero.
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 pub unsafe fn start(driver: &'static SysTickTimeDriver, clock_hz: u32, priority: u8) {
     // SAFETY: the SCB handle is used for this one write; the caller excludes every

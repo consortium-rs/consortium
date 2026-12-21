@@ -26,6 +26,7 @@ use std::path::PathBuf;
 use consortium_cfg::Frozen;
 use consortium_cfg::config::{Party, VisibleCore};
 use consortium_cfg::database::{ChipDatabase, Coprocessor, CoprocessorVariant};
+use consortium_cfg::ir::Function;
 
 use super::{CargoOptions, PipelineError, core_rust_triple, visible_core_of};
 use crate::compile::env::CstiWorkspace;
@@ -119,6 +120,9 @@ pub fn plan_firmware_builds(
                 remoteproc: analyses.linux.memory.remoteproc.get(&core).cloned(),
                 strict_remoteproc: true,
                 workspace: Some(workspace.clone()),
+                never_sleep: frozen.ir().functions().iter().any(|function| {
+                    matches!(function, Function::TimeDriver { core: c, timer: None, .. } if *c == core)
+                }),
             },
             generated,
         });
@@ -161,6 +165,23 @@ mod tests {
         assert!(!remote.iter().any(|n| n == "cm0p"));
     }
 
+    /// A SysTick time driver keeps the core awake: the plan sets
+    /// `CONSORTIUM_NEVER_SLEEP` for that firmware's `cargo` run.
+    #[test]
+    fn a_systick_core_never_sleeps() {
+        let manifest = STM32.replacen("[profile]", "[profile]\ntime_driver = \"systick\"", 1);
+        let frozen = crate::pipeline::compile_manifest(&manifest).expect("manifest loads");
+        let ty_crate: syn::Path = syn::parse_str("::shared").unwrap();
+        let cargo = CargoOptions {
+            release: true,
+            offline: false,
+        };
+        let workspace = crate::pipeline::resolve_workspace(&frozen, Path::new("/proj"))
+            .expect("nested workspace");
+        let plans = plan_firmware_builds(&frozen, &workspace, cargo, &ty_crate).expect("plans");
+        assert!(plans.iter().all(|plan| plan.config.never_sleep));
+    }
+
     #[test]
     fn plans_one_build_per_remote_endpoint() {
         let frozen = frozen();
@@ -187,6 +208,8 @@ mod tests {
         assert!(plan.config.release);
         // The shared cargo flags reach every firmware plan.
         assert!(plan.config.offline);
+        // TIM2 backs cm33's time driver, so the core may sleep.
+        assert!(!plan.config.never_sleep);
         // cm33 declares `[dbg.cm33]`, so its generated init hands the ring to the
         // logger; no `CONSORTIUM_DBG_*` variable is involved.
         assert!(plan.generated.contains("ConsortiumLogger::init("));

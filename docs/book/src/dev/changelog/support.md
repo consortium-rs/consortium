@@ -1075,3 +1075,91 @@ changed. The work landed in data, platform plumbing and new chips:
     - thumbv8m links of the generated SysTick code against both HALs, with one
       `SysTick` symbol and no duplicate driver.
   - Not run on hardware.
+
+### Dec 21, 2026
+
+- **SUP-C1.8.** The STM32MP257F-DK board run passed every graded stage on the third run
+  (A1–A12, M1–M8, P1–P5, R1; [log](../verification/log/dec-21-platform-runs.md)).
+  - The first run of SUP-C's claim seam, live clock reads and pin lowering on the DK,
+    and of CIPC v2 (session nonce, schema fingerprint) on any board.
+  - The time base is right: TIM2 measures 199.97 MHz against the core's cycle counter,
+    200 ms of Embassy time takes 200.2 ms of core cycles, and the 1 s period is 1.006 s
+    on Linux's clock. The ~3× fast time base of Dec 5 is gone.
+  - USART6 on PF13/PF14 (header pins 8 and 10) replaces UART5 on PG9/PG10, which are not
+    on the 40-pin header; the runtime run's edge pair moved to the same pads.
+  - The `HIL P1 svtor` probe is removed: reading `CA35SYSCFG` from the M33 is an illegal
+    access to CA35SS (IAC ID 157), and OP-TEE panics and resets the board.
+  - The board's OP-TEE leaves CID filtering off for most peripherals (Linux's RIFSC
+    dump agrees with the M33's reads), so P1 refuses LPTIM1, secure and CID1, instead
+    of TIM4.
+  - Open from the run: the SUP-A4 I2C reborrow probe timed out once, and CIPC v2 can
+    leave the primary's confirmation doorbell pending on the secondary.
+- **SUP-C3.6.** The FRDM-i.MX95 board run passed every graded stage
+  ([log](../verification/log/dec-21-platform-runs.md#runs-1-and-2-platform-and-refusal-pass)).
+  - `dist-platform`: A1–A13, M1–M9, P1–P4 and R1 (1.000035 s). Generated `init()` hands
+    the SCMI agent to user code, and an async, doorbell-completed `CLOCK_RATE_GET`
+    matches its snapshot (P1). LPUART3 is at its 24 MHz `expect`, LPIT1's BUSAON root
+    at 400/3 MHz, and CAN1 at 24 MHz (P2). LPUART3 on SCMI-routed GPIO_IO14/15 loops
+    64/64 bytes back (P3). The async LPUART3 from the generated `Irqs` masks, enables
+    and re-masks its line and round-trips at 115200 and 230400 baud (P4).
+  - `dist-refusal`: P5, LPI2C1's clock claim is refused as `NotGranted(Denied(-3))`
+    (SCMI `DENIED`), since the System Manager keeps LPI2C1 for its PMIC bus.
+  - Both are release builds: the debug builds no longer fit the CM7's 256 KiB code TCM.
+- **SUP-C2.9.** The FRDM-i.MX93 board run passed every graded stage, the
+  `remoteproc` restart included ([log](../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)).
+  - The first board run of the generated secure stage. First boot: A1–A12, M1–M8,
+    P1–P6 and R1 (0.999945 s); P1 reads CMSE ABI 2. `RESTART=1` (P7): fresh P1–P6 on
+    the second start.
+  - Linker: `.s_state` is inserted after `.got`, not `.bss`, which had moved `__ebss`
+    below `__sbss`. `csti` now checks that `Reset`'s `.bss` and `.data` ranges run
+    forwards and stay out of the stage's blocks.
+  - Clocks: the first claim of a gate clears its CCM root's `OFF` bit, which Linux's
+    `clk_disable_unused` had set, and the HAL's rate read ignores `OFF`.
+  - Restart: the stage grants non-secure code only system TCM blocks 3–14 (`RAM`, with
+    the stack) and 20–28 (`RAM2`). Blocks 15–19, 29 and 30 stay secure: granting any of
+    them stopped the next start or reset the SoC. Block 30 (Linux's resource table) is
+    `Owner::Bsp`, and `Session` refuses a custom region outside the two ranges. CCM's and
+    ANATOP's MBC policy is `0x6644` (secure read/write, non-secure read-only), not
+    `0x0044`, which reset the SoC on restart.
+  - The prototype (`mcu/src/secure.rs`, `secure.s`) is deleted.
+  - Not measured: decision 3's early start from U-Boot. It stays a proposal.
+
+- **Package data for `SUP-F1`/`SUP-G2` (no item finished).**
+  - `database/packages/` gains coordinates for 13 ST and NXP packages and ball maps
+    for 20 parts. They cover every package, not only the two NXP boards in use.
+  - The schema is `consortium_data::package`, and `tests/packages.rs` checks each map
+    against its package.
+  - Coordinates are `f64` micrometres, because FCBGA716-19x19 is a staggered array.
+  - The physical fields a footprint needs (body, ball, land and drawing) are in the
+    schema as optional, and no file fills them yet. The
+    [SUP-F plan](../support/cfg/sup-f-configurator.md#package-data-as-it-landed-2026-12-21)
+    lists what remains.
+
+### Dec 22, 2026
+
+- **SUP-D5.2.** _Done._ A SysTick core never sleeps, on every family:
+  - `csti` sets `CONSORTIUM_NEVER_SLEEP` (`consortium_data::config::NEVER_SLEEP_ENV`)
+    on the `cargo build` and `cargo check` of a firmware whose time driver is SysTick;
+  - `#[consortium_runtime_mcu::main]` then spawns a task that wakes itself on every
+    poll, so the thread executor's `WFE` never sleeps;
+  - `CFG0901`'s new `systick_never_sleeps` lint, a warning by default, says so per
+    core and names the family timer.
+
+  Cause: on the FRDM-i.MX93 CM33, SysTick stopped, or its exception was taken late,
+  while the core slept in `WFE`, even in GPC RUN with `SLEEPDEEP` clear. The DWT cycle
+  counter kept time
+  ([Runs 9–14](../verification/log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
+  SysTick is a fallback for a core whose timers are all taken, so the gate is not
+  investigated. The secure stage's GPC RUN write, tried on Dec 21, is removed: the GPC
+  never left RUN. Verified on the FRDM-i.MX93 from a power-on reset
+  ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
+  D4's alarms are 31–33 µs late, and the 1 s period is 1,000,188 µs on Linux's clock.
+  The DK's never-sleep image is built but not run (its sleeping run passed), and the
+  i.MX 95 has no runtime run yet.
+
+- **SUP-D1.8.** _Done._ GPIO edge interrupts pass on both boards: the STM32MP257F-DK
+  ([Run 8](../verification/log/dec-21-platform-runs.md#run-8-the-runtime-run-passes))
+  and the FRDM-i.MX93
+  ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
+  100 toggles over a GPIO_IO05→GPIO_IO06 jumper, alternating, at most 32 µs from edge to
+  wake, with the timeout, cancel and level-wait checks. This closes `SUP-D1`.

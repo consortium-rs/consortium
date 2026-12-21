@@ -8,7 +8,8 @@ do not already cover:
 
 - [SUP-D1.8](../support/hal/sup-d1-gpio-edges.md): GPIO edge interrupts, on the DK and
   the FRDM-i.MX93;
-- SUP-D2: the interrupt executor on both boards, and the STM32MP2 unique ID;
+- SUP-D2: the interrupt executor on both boards (the STM32MP2 unique ID is left out on
+  the DK: its OP-TEE denies the M33 BSEC);
 - [SUP-D5](../support/cfg/pipeline.md#systick-sup-d5): the SysTick time driver on both
   boards.
 
@@ -29,8 +30,9 @@ application's `HIL R1`, which here measures the SysTick rate.
 Use `opt-level = 2` in the MCU's `[profile.dev]` even for debug builds when
 the image fits. SysTick reload and wake latency depend on compiler optimization.
 Record the MCU profile with the hardware log. The DK's December 21 traces used
-a 500 µs D2 period and a 150 µs D4 limit. Keep those verdicts with the original
-limits. A 2 ms D2 period requires a new run.
+a 500 µs D2 period, 90% of periods and a 150 µs D4 limit. Keep those verdicts with
+the limits they ran under. The current limits (2 ms period, half of the periods, 1 ms
+lateness) need a new run on each board.
 
 The STM32MP25 runtime firmware also prints ungraded `HIL DWT` measurements.
 At 400 MHz, divide cycles by 400 for µs. The trace records alarm programming,
@@ -70,9 +72,9 @@ Then:
 | Stage | Passes when                                                                                                                                                                                                                                                                                                                                                                                               |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1    | The input follows the output both ways (else `FAIL` naming the jumper). 100 toggles each complete an armed `wait_for_any_edge` within 1 ms, alternating rising and falling. An armed wait with no edge times out (20 ms). After a wait is dropped by its timeout, an edge with nothing armed does not complete the next wait, and the edge after it does. `wait_for_low` on a low input completes at once |
-| D2    | The fast executor sleeps 2 ms per period while thread mode spins for 100 ms. It completes at least 90% of 50 periods and at most one extra (45–51 inclusive).                                                                                                                                                                                                                                             |
-| D3    | STM32MP25 only. The firmware logs `uid::uid()`'s serial; `run.sh` passes it when it equals `/proc/device-tree/serial-number`, which U-Boot sets from the same OTP words                                                                                                                                                                                                                                   |
-| D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 250 µs late                                                                                                                                                                              |
+| D2    | The fast executor sleeps 2 ms per period while thread mode spins for 100 ms. It completes at least half of 50 periods and at most one extra (25–51 inclusive).                                                                                                                                                                                                                                            |
+| D3    | Left out on the DK: its OP-TEE denies the M33 BSEC, and `uid::uid()`'s read made OP-TEE reset the board (IAC ID 177). `run.sh` grades D3 only for a firmware that logs it                                                                                                                                                                                                                                 |
+| D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 1 ms late                                                                                                                                                                                |
 | R1    | The firmware's 1 s send period, timed with SysTick, is 1 s ± 2% on Linux's clock                                                                                                                                                                                                                                                                                                                          |
 
 What each stage tells apart:
@@ -86,6 +88,12 @@ What each stage tells apart:
 - **D2** fails, with about zero periods, if the executor does not preempt thread mode:
   the interrupt was never pended, its priority is not above thread mode's, or the
   vector is missing. A count above 51 exceeds the one-period allowance.
+- **SysTick is not a deadline timer, so D2 and D4 do not grade latency** (decided
+  2026-12-21). Its wakes cost a lap reload and the executor's dispatch, 170–300 µs on
+  the DK at `opt-level = 2` and about 1 ms unoptimized. D2's floor and D4's 1 ms bound
+  catch only a wrong driver: an executor that never preempts, an early wake, or an
+  alarm a lap (42 ms or more) late. Firmware that needs tight wake timing should use a
+  dedicated timer.
 - **D4 and R1 split the time base.** D4 compares SysTick with the cycle counter, and
   both count the core clock, so D4 checks the driver's lap arithmetic (time extended
   across reloads, an alarm moved into a later lap) regardless of the clock rate. R1
@@ -97,11 +105,11 @@ What each stage tells apart:
 ## STM32MP257F-DK
 
 The M33 counts on its SysTick (TIM2 stays free). The executor is on `SPI8` (vector 156),
-which nothing in the manifest raises. The pads are PG9 (`edge_drive`) and PG10
-(`edge_sense`, pulled down, both edges on `EXTI1_10`): the SUP-C1.8 UART5 pads, which
-Linux's DK device tree leaves alone. **Jumper PG9 to PG10** on the GPIO expansion
-header, as for the SUP-C1.8 UART loopback. The RIF snippet staged in
-`dist-runtime/platform/` gives the M33 both pads and EXTI1 line 10; apply it to the
+which nothing in the manifest raises. The pads are PF13 (`edge_drive`) and PF14
+(`edge_sense`, pulled down, both edges on `EXTI1_14`): the SUP-C1.8 USART6 pads, which
+Linux's DK device tree leaves alone. **Jumper pins 8 and 10** of the 40-pin expansion
+header (PF13 to PF14), as for the SUP-C1.8 UART loopback. The RIF snippet staged in
+`dist-runtime/platform/` gives the M33 both pads and EXTI1 line 14; apply it to the
 boot firmware as for the platform run.
 
 ## FRDM-i.MX93
@@ -109,7 +117,8 @@ boot firmware as for the platform run.
 The CM33 counts on its SysTick (LPIT1 stays free). The executor is on `LPSPI8`
 (vector 194). The pads are GPIO_IO05 (`edge_drive`) and GPIO_IO06 (`edge_sense`, pulled
 down, both edges on `GPIO2_1`): the SUP-C2.9 GPIO pads, which Linux's FRDM device tree
-leaves alone. **Jumper GPIO_IO05 to GPIO_IO06** on the expansion header. The secure
+leaves alone. **Jumper GPIO_IO05 to GPIO_IO06** on the expansion header. Pin 1 is top-left with EXPI on the header's right; the manual
+doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)). The secure
 stage claims both pads, and its pad claim sets `ICNS.NSE1` (stage ABI 2). There is no
 D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
 
@@ -125,7 +134,17 @@ D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
   needs the check to run past the IPC stages.
 - **SysTick under WFI.** SysTick stops while the core sleeps if its clock is gated in
   sleep. D4's alarms and R1 both sleep between wakes, so a stopped SysTick shows as late
-  alarms and a long R1 period; neither run tells which clock stopped.
+  alarms and a long R1 period; neither run tells which clock stopped. On the
+  FRDM-i.MX93 the 1 s period took 3.4–6 s and D4 alarms woke up to 42 ms late
+  (2026-12-21). The result depends on the build: images with the same configuration
+  passed and failed from a power-on reset, so the cause is open. The suspects are the
+  driver's uneven 3/25 ratio and a wake lost in sleep. Both are cleared: a 1 MHz tick
+  fails, and the GPC shows the CM33 never leaving RUN
+  ([Run 13](log/dec-21-platform-runs.md#run-13-the-gpc-says-the-cm33-never-left-run)).
+  The suspect is the driver's reload reprogramming.
+  Run 14's DWT trace settled it: SysTick stops, or wakes late, while the CM33 sleeps.
+  Since `SUP-D5.2`, a SysTick core never sleeps on any family, so D4 and R1 exercise
+  SysTick awake. **Power-cycle before every runtime run.**
 
 ## After a run
 

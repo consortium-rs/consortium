@@ -17,8 +17,10 @@ debug ring, so `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages.
 application adds one measurement, `HIL R1`: the firmware's 1 s send period on Linux's
 clock, which `run.sh` grades at 1 s ± 2%.
 
-Nothing here has run on hardware yet. Every firmware type-checks with `csti check`, and
-the i.MX 93 one also links (its CMSE probe names a secure-stage symbol).
+All three boards passed on 2026-12-21 ([log](log/dec-21-platform-runs.md)), the
+FRDM-i.MX93 including the P7 restart; build the i.MX 95 trees with
+`csti build --release`, since the debug builds no longer fit the CM7's code TCM. Every firmware type-checks with `csti check`,
+and the i.MX 93 one also links (its CMSE probe names a secure-stage symbol).
 
 ## Procedure
 
@@ -49,21 +51,22 @@ restart stage below, which is what it tests.
 ## STM32MP257F-DK (SUP-C1.8)
 
 Resources, chosen from what the DK's reference configuration gives the M33
-(`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): UART5 on PG9/PG10,
-I2C1 on PG13/PI1 (the carried SUP-A4 check), the orange LED (LED3, PH6, active low) and
+(`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): USART6 on PF13/PF14
+(pins 8 and 10 of the 40-pin expansion header; Linux's DK device tree leaves `usart6`
+disabled), I2C1 on PG13/PI1 (the carried SUP-A4 check), the orange LED (LED3, PH6, active low) and
 the USER2 button (PC11, pulled up on the board).
 
-| Stage | Passes when                                                                                                                                                     |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1    | TIM2, UART5 and I2C1 have a static CID2 (or disabled) RIFSC filter, and TIM4 (CID1 in the reference configuration) is refused by `claim::check` as `NotGranted` |
-| P2    | HSE reads 40 MHz live, and the UART5, I2C1 and TIM2 snapshot rates equal the live tree; TIM2's measured rate is logged                                          |
-| P3    | 200 ms of Embassy time, spun on so the core stays awake, takes 200 ms ± 2% in core cycles                                                                       |
-| P4    | PG9/PG10 read back alternate function 5, 64 bytes leave UART5 and `TC` sets; with a jumper from PG9 to PG10 all 64 also come back                               |
-| P5    | LED3 driven active reads `ODR` bit 6 low (and the LED stays lit), inactive reads it high; USER2 reads high while not pressed                                    |
-| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                  |
+| Stage | Passes when                                                                                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1    | TIM2, USART6 and I2C1 have a static CID2 (or disabled) RIFSC filter, and LPTIM1 (secure, CID1 on the board's OP-TEE) is refused by `claim::check` as `NotGranted` |
+| P2    | HSE reads 40 MHz live, and the USART6, I2C1 and TIM2 snapshot rates equal the live tree; TIM2's measured rate is logged                                           |
+| P3    | 200 ms of Embassy time, spun on so the core stays awake, takes 200 ms ± 2% in core cycles                                                                         |
+| P4    | PF13/PF14 read back alternate function 3, 64 bytes leave USART6 and `TC` sets; with a jumper across header pins 8 and 10 all 64 also come back                    |
+| P5    | LED3 driven active reads `ODR` bit 6 low (and the LED stays lit), inactive reads it high; USER2 reads high while not pressed                                      |
+| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                    |
 
-Optional: a jumper from PG9 to PG10 on the expansion header turns P4's send into a
-loopback. Without it, P4 says `loopback skipped`.
+Optional: a jumper across pins 8 and 10 of the expansion header (PF13 to PF14) turns
+P4's send into a loopback. Without it, P4 says `loopback skipped`.
 
 What to look for:
 
@@ -72,13 +75,18 @@ What to look for:
   counter and take the core clock to be flexgen channel 0 (`ck_icn_hs_mcu`). If P2's
   measurement and P3 fail while R1 passes, that assumption is wrong, not the time base:
   the logged `flexgen0_hz` and `ls_mcu_hz` say which node the core runs from.
-- **P1 TIM4.** If the line warns that TIM4 is not another compartment's, the running
-  OP-TEE leaves its filter off; pick another CID1 instance from P1's log and change
-  the check.
-- **The `HIL P1 svtor` line** runs last, after P5, and reads `CA35SYSCFG`'s
-  `M33_INITSVTOR_CR` (`0x488020A4`) from non-secure state. It is informational: it
-  records whether a boot firmware image owns the M33's secure side. A fault there ends
-  the run after every stage has printed; a zero may be read-as-zero.
+- **P1 LPTIM1.** The board's OP-TEE leaves CID filtering off for most peripherals,
+  TIM4 included, which ST's CubeMX configuration gives CID1
+  ([Dec 21 log](log/dec-21-platform-runs.md#p1-every-rifsc-filter-reads-disabled)).
+  If the line warns that LPTIM1 is not another compartment's either, run
+  `cat /sys/kernel/debug/stm32_firewall/rifsc` on the board, pick an entry with
+  filtering enabled and a CID other than 2, and change the check.
+- **A board reset right after `echo start`** is OP-TEE's answer to an access RIF does
+  not allow: the console shows `stm32_iac_itr` with an `IAC exception ID`, then
+  `Forced system reset: Panic` (`CFG_STM32_PANIC_ON_IAC_EVENT`). Nothing reaches the
+  ring, so read the ID on the serial console. ID 157 is the CA35 subsystem (CA35SS,
+  RCC ID 106): the first attempt (2026-12-21) read `CA35SYSCFG`'s `M33_INITSVTOR_CR`
+  from the M33, and the probe has been removed.
 - **`HWCHK-I2C`** lines follow the P stages: the SUP-A4 check, now with its pads muxed
   and no hand-written RCC write. Expect `done pass=true`.
 
@@ -91,7 +99,8 @@ Resources Linux's FRDM device tree leaves alone: LPUART2 (disabled there) on
 UART2_TXD/RXD, LPI2C2 (the carried SUP-A4 check, pads unmuxed), GPIO_IO05 as a releasable
 output and GPIO_IO06 as a pulled-up input (no pinctrl group uses either pad; both are on
 the expansion header). The secure stage's generated grant table gives each to the
-CM33.
+CM33. Pin 1 of that header is top-left with EXPI on its right, which the
+manual doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)).
 
 | Stage | Passes when                                                                                                                                                                                            |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -141,8 +150,6 @@ What to look for:
 - Not automated, from the plan: decision 3's measurement (start the CM33 from U-Boot
   before Linux's late cleanup, and record whether LPUART2's gate survives). Do it once
   by hand and note it in the log entry.
-- The plan's "done" also deletes the prototype `mcu/src/secure.rs` and `secure.s`;
-  delete them once P1–P7 pass.
 
 ## FRDM-i.MX95 (SUP-C3.6)
 

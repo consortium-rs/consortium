@@ -22,8 +22,8 @@
 //! backend:
 //!
 //! - `HIL P1` handover: `CPUID` reads non-zero while its `SCB_NS` alias reads
-//!   as zero (the core runs non-secure), and `__pmi_cmse_version()` answers ABI
-//!   1 with the table hash. The AP's breadcrumb decoder reports the stage only
+//!   as zero (the core runs non-secure), and `__pmi_cmse_version()` answers the
+//!   crate's `facts::ABI_VERSION` (2) with the table hash. The AP's breadcrumb decoder reports the stage only
 //!   when it stops short, so reaching this line is the "stage complete".
 //! - `HIL P2` ownership: LPUART2 and LPI2C2 read back `VERID` under a claim;
 //!   LPI2C1 (Linux's, not in the table) bus-faults on a read; a `*_raw`
@@ -56,7 +56,10 @@ use consortium_hal_imx9::pac::peripherals::lpuart::LPUART;
 use consortium_hal_imx9::peripherals::{LPI2C1, LPI2C2, LPUART2};
 use consortium_hal_imx9::uart::{self, Uart};
 use consortium_hal_imx9::{Assigned, clock};
+use consortium_pmi_cmse::facts::ABI_VERSION;
 use consortium_pmi_cmse::{Cmse, Error as CmseError};
+
+use crate::hil::{ignoring_bus_faults, probe_read};
 use embassy_time::{Duration, Instant, Timer};
 use embedded_io::{Read as _, ReadReady as _, Write as _};
 
@@ -110,51 +113,6 @@ fn read(addr: usize) -> u32 {
     unsafe { (addr as *const u32).read_volatile() }
 }
 
-const CCR: *mut u32 = 0xE000_ED14 as *mut u32;
-const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
-const BFAR: *const u32 = 0xE000_ED38 as *const u32;
-const BFHFNMIGN: u32 = 1 << 8;
-const BFSR: u32 = 0xFF00;
-
-/// Run `access` at priority −1 with data bus faults recorded, not taken.
-/// Returns `Err((CFSR, BFAR))` if the access bus-faulted.
-fn ignoring_bus_faults<T>(access: impl FnOnce() -> T) -> Result<T, (u32, u32)> {
-    // SAFETY: CCR, CFSR and BFAR are architected System Control Space
-    // registers (ARMv8-M ARM B3.2); the BFSR bits are write-one-to-clear. With
-    // BFHFNMINS set by the secure stage, `cpsid f` raises this code to −1, where
-    // BFHFNMIGN makes a bus error on `access` set BFSR instead of faulting.
-    // The `dsb` before `cpsie f` makes a buffered write complete (and record
-    // its error) while that still holds. CCR is restored right after.
-    unsafe {
-        CFSR.write_volatile(BFSR);
-        let ccr = CCR.read_volatile();
-        CCR.write_volatile(ccr | BFHFNMIGN);
-        cortex_m::asm::dsb();
-        cortex_m::asm::isb();
-        asm!("cpsid f", options(nostack, preserves_flags));
-        let value = access();
-        cortex_m::asm::dsb();
-        asm!("cpsie f", options(nostack, preserves_flags));
-        CCR.write_volatile(ccr);
-        cortex_m::asm::dsb();
-        cortex_m::asm::isb();
-        let cfsr = CFSR.read_volatile();
-        if cfsr & BFSR == 0 {
-            Ok(value)
-        } else {
-            let bfar = BFAR.read_volatile();
-            CFSR.write_volatile(cfsr & BFSR);
-            Err((cfsr, bfar))
-        }
-    }
-}
-
-/// Read a word that may bus-fault.
-fn probe_read(addr: usize) -> Result<u32, (u32, u32)> {
-    // SAFETY: a word-aligned register whose read has no side effect.
-    ignoring_bus_faults(|| unsafe { (addr as *const u32).read_volatile() })
-}
-
 /// Write `value` to a word that may bus-fault.
 fn probe_write(addr: usize, value: u32) -> Result<(), (u32, u32)> {
     // SAFETY: callers write either the value just read, which changes
@@ -174,10 +132,13 @@ fn p1_handover(platform: &Cmse) {
         version.abi,
         version.table
     );
-    let pass = cpuid != 0 && alias == 0 && version.abi == 1;
+    // The ABI this crate's `Cmse` speaks: 2 since SUP-D1.6 (the pad claim's
+    // `ICNS`). The check said 1 until the 2026-12-21 run failed P1 on it.
+    let pass = cpuid != 0 && alias == 0 && u32::from(version.abi) == ABI_VERSION;
     defmt::info!(
-        "HIL P1 {=str} non-secure after the stage's handover, CMSE ABI 1",
-        verdict(pass)
+        "HIL P1 {=str} non-secure after the stage's handover, CMSE ABI {=u32}",
+        verdict(pass),
+        ABI_VERSION
     );
 }
 

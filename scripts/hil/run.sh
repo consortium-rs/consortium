@@ -35,7 +35,8 @@
 # A firmware that reports `HIL D1` (`dist-runtime/`, from
 # `Consortium.runtime.toml` on STM32MP25 and i.MX 93) is a SUP-D runtime run:
 # GPIO edges through a jumper (D1), an interrupt executor (D2), the unique ID
-# (D3, STM32MP25: compared here with /proc/device-tree/serial-number) and the
+# (D3, only when the firmware prints it: compared with /proc/device-tree/serial-number;
+# the DK's OP-TEE does not grant the M33 BSEC, so its runtime firmware leaves D3 out) and the
 # SysTick time driver (D4). `HIL R1` is graded too, since it measures the
 # SysTick rate on Linux's clock.
 # docs/book/src/dev/verification/runtime-runs.md is the runbook.
@@ -63,6 +64,8 @@ PLATFORM=0
 grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
 RUNTIME=0
 grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
+SERIAL=0
+grep -q "HIL D3 " "$DIST/firmware/"*.elf 2>/dev/null && SERIAL=1
 REFUSAL=0
 grep -q "HIL P5 LPI2C1" "$DIST/firmware/"*.elf 2>/dev/null && REFUSAL=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
@@ -150,7 +153,7 @@ prepare_load
 echo "== Load $DIST/firmware/$FW.elf on $(basename "$RPROC") ($CORE)"
 [ -r "$DIST/firmware/$FW.elf" ] || die "$DIST/firmware/$FW.elf not found"
 cp "$DIST/firmware/$FW.elf" "/lib/firmware/$FW_NAME" || die "copy to /lib/firmware failed"
-echo "$FW_NAME" > "$RPROC/firmware"
+echo "$FW_NAME" > "$RPROC/firmware" || die "cannot select firmware"
 mark="$(dmesg | wc -l)"
 echo start > "$RPROC/state"
 sleep 1
@@ -227,10 +230,10 @@ fi
 if [ "$PLATFORM" = 1 ]; then
   case "$BOARD" in
     stm32mp25) STAGES="$STAGES
-P1 yes ownership: RIF CID check, secure vector probe, a CID1 timer refused
+P1 yes ownership: RIF CID check, LPTIM1 (CID1) refused
 P2 yes clocks: runtime check, snapshot and live rates, TIM2 measured
 P3 yes time base: 200 ms of Embassy time in core cycles
-P4 yes pins: UART5 on PG9/PG10, mux read back, 64 bytes sent
+P4 yes pins: USART6 on PF13/PF14, mux read back, 64 bytes sent
 P5 yes GPIO: named output and input" ;;
     imx93) STAGES="$STAGES
 P1 yes handover: non-secure CPUID, stage complete, CMSE table version
@@ -254,7 +257,7 @@ if [ "$RUNTIME" = 1 ]; then
   STAGES="$STAGES
 D1 yes GPIO edges: 100 through the jumper, none spurious, cancel-safe
 D2 yes interrupt executor keeps its period while thread mode spins"
-  [ "$BOARD" = stm32mp25 ] && STAGES="$STAGES
+  [ "$SERIAL" = 1 ] && STAGES="$STAGES
 D3 yes unique ID matches Linux's serial-number"
   STAGES="$STAGES
 D4 yes SysTick time base: lap arithmetic and alarms"
@@ -324,7 +327,7 @@ fi
 
 # D3 carries a value: U-Boot sets the serial-number property from the same OTP
 # words, in the same format (three words as uppercase hex).
-if [ "$RUNTIME" = 1 ] && [ "$BOARD" = stm32mp25 ]; then
+if [ "$RUNTIME" = 1 ] && [ "$SERIAL" = 1 ]; then
   fw="$(sed -n 's/.*HIL D3 uid serial=\([0-9A-F]*\).*/\1/p' "$LOG" | head -n 1)"
   linux="$(tr -d '\000' < /proc/device-tree/serial-number 2>/dev/null)"
   if [ -n "$fw" ] && [ "$fw" = "$linux" ]; then

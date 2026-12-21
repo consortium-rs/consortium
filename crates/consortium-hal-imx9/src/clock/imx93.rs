@@ -19,7 +19,6 @@ const CCM_STAT_OFFSET: u32 = 4;
 const CCM_DIV_WIDTH: u32 = 8;
 const CCM_MUX_SHIFT: u32 = 8;
 const CCM_MUX_MASK: u32 = 3;
-const CCM_OFF_SHIFT: u32 = 24;
 const CCM_BUSY_SHIFT: u32 = 28;
 const PLL_NUMERATOR: u32 = 0x40;
 const PLL_DENOMINATOR: u32 = 0x50;
@@ -161,9 +160,11 @@ fn root_rate(root: &Root, read: impl Fn(u32) -> Option<u32>) -> Option<Frequency
         {
             continue;
         }
-        if control & (1 << CCM_OFF_SHIFT) != 0 {
-            return None; // CLOCK_ROOT.OFF
-        }
+        // `CLOCK_ROOT.OFF` is a gate, not a rate: Linux's `clk_disable_unused`
+        // sets it on every root no Linux driver holds, including every root a
+        // CM33 peripheral uses, and the secure stage's clock claim clears it
+        // before the driver runs (FRDM-i.MX93, 2026-12-21). Report the rate the
+        // root runs at once it is on.
         let mux = ((control >> CCM_MUX_SHIFT) & CCM_MUX_MASK) as usize;
         let divisor = (control & ((1 << CCM_DIV_WIDTH) - 1)) + 1;
         let parent = source_rate(root.parents[mux], &read)?;
@@ -304,10 +305,23 @@ mod tests {
         assert_eq!(rate.map(Frequency::whole_hz), Some(146_000_000));
     }
 
+    /// Linux leaves the CM33's roots `OFF`; the rate is the one they run at once
+    /// the secure stage's claim turns them on (FRDM-i.MX93, 2026-12-21).
+    #[test]
+    fn an_off_root_reports_its_configured_rate() {
+        let rate = root_rate(root("LPI2C2"), |address| {
+            Some(if address == CCM + 34 * 0x80 {
+                1 << 24
+            } else {
+                0
+            })
+        });
+        assert_eq!(rate.map(Frequency::whole_hz), Some(24_000_000));
+    }
+
     #[test]
     fn busy_or_external_root_cannot_be_read() {
         assert!(root_rate(root("LPIT1"), |_| Some(1 << 28)).is_none());
-        assert!(root_rate(root("LPIT1"), |_| Some(1 << 24)).is_none());
         assert!(
             root_rate(root("TPM2"), |address| Some(if address == CCM + 0x880 {
                 0x300

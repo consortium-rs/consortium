@@ -78,7 +78,7 @@ Proposed here; the first two change the roadmap's wording.
    chip at a time. At 470 KB for everything, that adds a loader and a version-mismatch
    failure to save little. All families stay embedded, as in `csti`.
 2. **The geometry file belongs to SUP-F1, not SUP-G2.** The pinout needs it first. SUP-G2
-   reads it.
+   reads it, and adds the physical fields a footprint needs to the same record.
 3. **JSON comes from view types, not from `Serialize` on the IR.** A view is a small
    struct built from `&SystemIr`. The text, DOT and JSON renderers share it. The IR can
    then change without breaking consumers.
@@ -132,66 +132,93 @@ at the three rich manifests in a browser. DOT stays, because the book's SVGs use
 
 ## SUP-F1: pinout and ownership grid
 
-### SUP-F1.1 ST ball maps
+### Package data as it landed (2026-12-21)
 
-_Files:_ `scripts/pac/{parse_signals_stm32,signal_db,test_output}.py`,
-`consortium-data/database/package/<family>.json`, `consortium-data/src/package.rs`.
+The ball maps and coordinates arrived before the parsers this plan describes, and in a
+different shape. `consortium-data/database/packages/` holds, for every ST and NXP
+package (not only the two boards in use):
 
-Each package lists its parts and balls:
+- `coordinates/<package>.json`: 13 packages. Each lists its parts and gives every
+  populated ball's centre as `xy_um`, in micrometres from the package centre, X right,
+  Y up, A1 upper left. Depopulated balls are absent.
+- `ball-maps/<part>.json`: 20 parts (`STM32MP25xxAK`, `MIMX93xxxVT`, …). Each maps every
+  ball to the vendor's pad or net name.
 
-```json
-{ "ball": "1F10", "name": "VSS", "kind": "power", "pad": null }
-```
+The schema is `consortium_data::package` (`PackageGeometry`, `BallMap`), and
+`consortium-data/tests/packages.rs` checks each file against it. The test also checks
+that:
 
-- `name` is the vendor's, verbatim (`PC14-OSC32_IN`). `pad` is the signal map's name, or
-  `null` for a ball that is not muxable. `kind` covers I/O, dedicated I/O, power, boot,
-  reset and not-connected.
-- The parser must read self-closing `<Pin .../>` elements, which are the balls it skips
-  today. It fails if two parts of one package disagree.
+- each ball map has exactly its package's balls;
+- each part is listed by its package;
+- the ball count matches the package name;
+- A1 is upper left;
+- every ball lies inside the nominal body.
 
-_Evidence:_ `just pac-verify`. `just pac-test` checks that ball names are unique, that the
-count equals the number in the package name, and that each pad bonded out in the signal
-map appears exactly once in that package.
+Differences from the plan:
+
+- **Coordinates are explicit, not grids.** The ST and i.MX 93 files were calculated from
+  the pitch and a centred grid. The source records the pitch, the grid sizes per name
+  prefix (VFBGA424's and VFBGA273's `1…` inner grids) and, for i.MX 93, the datasheet
+  page. The i.MX 95/952 files are read from NXP's ball-map workbooks, named with sheet
+  and SHA-256 (the workbooks are not redistributed).
+- **Coordinates are fractional.** FCBGA716-19x19 is a staggered array, with columns
+  350 µm apart and rows 606.218 µm apart (a 700 µm pitch at 60°). A position computed
+  from a ball's name alone could not describe it.
+- **A ball carries a name, not a `kind` or `pad`.** A name that the family's signal
+  database lists is a general pad. Everything else is special (supplies, DDR, PHYs,
+  boot pins). That join replaces the planned `kind` field. It holds on every family:
+  for example, the i.MX 95 15×15 map lacks exactly `GPIO_IO35`–`37`.
+- **No generator in `scripts/pac` yet.** The files were produced outside the
+  repository, so `just pac-verify` does not cover them. The ST calculation can move into
+  `parse_signals_stm32.py` beside the CubeMX read it depends on.
+- **MIMX937** maps (i.MX 952's two packages and balls) are present, though no workspace
+  feature names that family.
+
+What is still missing, in order of who needs it:
+
+| Field (`PackageGeometry`)                                       | Needed by                      | State                                         |
+| --------------------------------------------------------------- | ------------------------------ | --------------------------------------------- |
+| `body` width, length, max height                                | `SUP-F1.5` outline, `SUP-G2.2` | Absent; the name gives only whole millimetres |
+| `land` diameter (pad radius), NSMD/SMD, mask and paste openings | `SUP-G2.2`                     | Absent; a footprint must fail without it      |
+| `ball` diameter                                                 | `SUP-G2.2` check, 3D           | Absent                                        |
+| `mechanical` drawing reference                                  | every physical field           | Only the i.MX 93 grids cite a page            |
+| Calculated grids checked against a drawing                      | `SUP-G2`                       | i.MX 93's "centred square grid" is assumed    |
+| NXP pads' `packages` in the signal database                     | `CFG0105` on NXP               | Still empty; derivable from the ball maps now |
+| Part-letter → package for NXP (`package_of`)                    | `SUP-F1.5`                     | Not started                                   |
+
+The schema already has the physical fields as optional, so filling them is data work
+alone. `None` means unknown, never a default.
+
+### SUP-F1.1 Ball maps
+
+The data is present for every family (above). What remains:
+
+- generate the ST maps in `scripts/pac` so that `just pac-verify` covers them;
+- add a `pac-test` check that every pad bonded out in the signal map appears exactly
+  once.
 
 ### SUP-F1.2 Package geometry
 
-_Files:_ `scripts/pac/packages/<package>.json` (written by hand), merged into the
-database file from SUP-F1.1.
+The coordinates are present. What remains:
 
-A record holds body size, ball pitch and one or more grids. Each grid has a name prefix
-(`""` or `"1"`), its row letters, column count and origin. A ball's position is computed
-from its name.
-
-- The source is the package drawing in the ST datasheet, with document, revision and page
-  in the record.
-- KiCad's own footprints are a cross-check only (see
-  [SUP-G](sup-g-kicad.md#measured-kicad)). Coordinates are not copied from them, because
-  the library has its own licence.
-
-_Evidence:_ every ball resolves to one position, no two share a position, and all lie
-inside the body. A local script compares the positions with KiCad's footprints where one
-exists.
+- the physical fields in the table above, from the package drawing in each datasheet,
+  with the drawing in `mechanical`;
+- a local script that compares positions with KiCad's footprints where one exists.
+  KiCad's coordinates are a cross-check only and are never copied, because the library
+  has its own licence.
 
 ### SUP-F1.3 NXP packages
 
-This is `DB-8` of the [data roadmap](../chip-database/data-roadmap.md), and the part of
-SUP-F1 whose cost is reading rather than code. NXP publishes no machine-readable ball map
-among our sources.
+`DB-8` of the [data roadmap](../chip-database/data-roadmap.md). The ball maps no longer
+need transcribing. They came from NXP's workbooks and datasheet tables. What remains:
 
-1. Transcribe the datasheet tables into `scripts/pac/packages/<family>-<package>.csv`
-   (`ball,name`). Start with the two boards in use: the 11×11 FCBGA306 (FRDM-i.MX93) and
-   the 15×15 FCBGA548 (FRDM-i.MX95). The 14×14 FCBGA306 and 19×19 FCBGA716 follow. i.MX
-   952 and the 9×9 i.MX 93 wait for a board.
-2. Map the package letters in a full part number to a package (`VT`, `VV`, `VZ`), so
-   `package_of` works for NXP. A short name such as `mimx9352`, which the i.MX 93 rich
-   manifest uses today, still skips the check and cannot select a pinout.
-3. Fill each pad's `packages`. This turns `CFG0105` on for NXP, so a manifest that names
-   a full part number and an unbonded pad starts to fail.
+1. Map the package letters in a full part number to a package (`VT`, `VV`, `VZ`), so
+   `package_of` works for NXP. A short name such as `mimx9352` still skips the check.
+2. Fill each NXP pad's `packages` from the ball maps. This turns `CFG0105` on for NXP.
 
-_Evidence:_ the checks from SUP-F1.1; the 15×15 i.MX 95 map lacks exactly `GPIO_IO35` to
-`GPIO_IO37` among the muxable pads
-([package variants](../hal/hal-decisions.md#package-and-revision-variants)); and the five
-balls in the FRDM-i.MX95 pin configuration match (`T28`, `T29`, `H28`, `H29`, `Y29`).
+_Evidence:_ the FRDM-i.MX95 pin configuration's balls give `T28`/`T29` `GPIO_IO14`/`15`,
+`H28`/`H29` `PDM_BIT_STREAM0`/`PDM_CLK` and `Y29` `GPIO_IO27`; compare them with the board
+files when step 2 lands.
 
 ### SUP-F1.4 Inspecting a manifest with errors
 

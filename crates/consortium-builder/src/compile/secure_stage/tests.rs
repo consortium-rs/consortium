@@ -252,6 +252,27 @@ fn user_data_does_not_load_into_the_secure_blocks() {
     image.fails(".data (runs at 0x20003000, loads at 0xffe1000) falls in 'S_CODE'");
 }
 
+/// cortex-m-rt's `Reset` zeroes `__sbss..__ebss`. With `.s_state` inserted after
+/// `.bss`, `__ebss` became the end of `.s_state` in `S_RAM`, below `__sbss`, and the
+/// FRDM-i.MX93 bus-faulted in that loop (2026-12-21).
+#[test]
+fn startup_ranges_run_forwards_outside_the_stage() {
+    let mut image = Fixture::secure();
+    image.symbols.push(("__sbss", RAM + 0x10, 0));
+    image.symbols.push(("__ebss", RAM + 0x20, 0));
+    check(&image.elf(), &layout()).unwrap();
+
+    let mut image = Fixture::secure();
+    image.symbols.push(("__sbss", RAM + 0x10, 0));
+    image.symbols.push(("__ebss", STATE + 0x18, 0));
+    image.fails("__sbss..__ebss runs backwards (0x20003010..0x20000018)");
+
+    let mut image = Fixture::secure();
+    image.symbols.push(("__sdata", STATE, 0));
+    image.symbols.push(("__edata", RAM, 0));
+    image.fails("__sdata..__edata (0x20000000..0x20003000) reaches 'S_RAM'");
+}
+
 #[test]
 fn nsc_region_is_aligned() {
     let mut image = Fixture::secure();

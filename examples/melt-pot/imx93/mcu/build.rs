@@ -15,6 +15,9 @@ fn main() {
     // `Consortium.runtime.toml` declares the `edge_sense` GPIO; only that build
     // runs the SUP-D runtime run (`src/runtime_check.rs`).
     println!("cargo:rustc-check-cfg=cfg(runtime_check)");
+    // `time_driver = "systick"` (the runtime manifest) leaves LPIT1 unused, so
+    // `HIL M2` grades the SysTick exception instead (`src/hil.rs`).
+    println!("cargo:rustc-check-cfg=cfg(systick_time_driver)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
     if generated.contains("pub TPM1:") {
@@ -28,5 +31,8 @@ fn main() {
     }
     if generated.contains("pub EDGE_SENSE:") {
         println!("cargo:rustc-cfg=runtime_check");
+    }
+    if generated.contains("systick_time_driver!") {
+        println!("cargo:rustc-cfg=systick_time_driver");
     }
 }

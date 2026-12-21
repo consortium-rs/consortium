@@ -35,6 +35,7 @@ use crate::compile::utils::{
     elf_path, inject_csti, resolve_cargo, resolve_rustc, run_command, verify_elf,
 };
 use crate::progress::BuildReporter;
+use consortium_cfg::config::NEVER_SLEEP_ENV;
 
 /// Error type for firmware compilation.
 #[derive(Error, Debug)]
@@ -288,6 +289,9 @@ pub struct FirmwareConfiguration {
     /// layout locating `target/`. `None` injects nothing and uses the crate's
     /// own `target/`.
     pub workspace: Option<CstiWorkspace>,
+    /// The core's time driver is SysTick: inject `CONSORTIUM_NEVER_SLEEP`, so the
+    /// runtime's `main` keeps the core from sleeping.
+    pub never_sleep: bool,
 }
 
 /// Compiler for bare-metal Cortex-M firmware.
@@ -363,6 +367,9 @@ impl FirmwareCompiler {
             .env("RUSTC", &rustc);
 
         inject_csti(&mut cmd, config.workspace.as_ref());
+        if config.never_sleep {
+            cmd.env(NEVER_SLEEP_ENV, "1");
+        }
 
         if config.release {
             cmd.arg("--release");
@@ -429,6 +436,7 @@ impl FirmwareBuilder {
             remoteproc: None,
             strict_remoteproc: true,
             workspace: None,
+            never_sleep: false,
         })
         .await
         .map(|artifacts| artifacts.deploy)
@@ -445,6 +453,7 @@ impl FirmwareBuilder {
             remoteproc: None,
             strict_remoteproc: true,
             workspace: None,
+            never_sleep: false,
         })
         .await
         .map_err(|e| e.to_string())

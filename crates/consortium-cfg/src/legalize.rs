@@ -72,12 +72,23 @@ pub(crate) fn apply(
     for core in cores {
         let core: VisibleCore = core.parse().expect("core name round-trips");
         // SysTick is in the core: it claims nothing and needs no chip map (SUP-D5).
-        let systick_driver = |ir: &mut IrBuilder| {
+        let systick_driver = |ir: &mut IrBuilder, dcx: &mut DiagCtxt| {
             ir.0.functions.push(Function::TimeDriver {
                 core,
                 timer: None,
                 clock: None,
             });
+            // SysTick stops, or wakes late, while the i.MX 93 CM33 sleeps
+            // (2026-12-21), so every SysTick core is kept awake.
+            if !matches!(config.lints.systick_never_sleeps, LintLevel::Allow) {
+                let mut notice = diagnostic(format!(
+                    "SysTick backs the {core} time driver, so {core} never sleeps: its executor stays busy at full power. Use {default} for a core that sleeps (systick_never_sleeps)"
+                ));
+                if matches!(config.lints.systick_never_sleeps, LintLevel::Warn) {
+                    notice.level = Level::Warning;
+                }
+                dcx.emit(notice);
+            }
         };
         // On i.MX 95/952 SysTick's rate is the core's System Manager root, read
         // over SCMI at boot (SUP-D5.1), so the chip data must name that root.
@@ -109,7 +120,7 @@ pub(crate) fn apply(
                 dcx.emit(notice);
                 continue;
             }
-            systick_driver(ir);
+            systick_driver(ir, dcx);
             continue;
         }
         let map = ir.0.target.chipmap(core).map_err(|error| {
@@ -140,10 +151,13 @@ pub(crate) fn apply(
                     notice.message = format!(
                         "{core} has no supported time-driver timer, so its SysTick backs the time driver"
                     );
-                    systick_driver(ir);
-                } else {
-                    notice.message = format!("{core} has no supported time-driver timer");
+                    // The note says why SysTick was chosen, before the lint says
+                    // what that costs.
+                    dcx.emit(notice);
+                    systick_driver(ir, dcx);
+                    continue;
                 }
+                notice.message = format!("{core} has no supported time-driver timer");
             }
             dcx.emit(notice);
             continue;
