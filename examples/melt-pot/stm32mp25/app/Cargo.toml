@@ -64,4 +64,4 @@ tokio      = { features = ["macros", "rt-multi-thread", "sync"], version = "1" }
 # The tracing subscriber is installed by the `#[consortium_runtime_app::main]`
 # glue (see `consortium_runtime_app::__rt::init_tracing`), so the app only needs
 # the `tracing` facade for its own log macros.
-tracing = "0.1.44"
+tracing = "0.1.45"

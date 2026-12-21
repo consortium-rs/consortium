@@ -44,7 +44,7 @@ serde                           = { features = ["derive"], version = "1.0.230" }
 syn                             = "3.0"
 thiserror                       = "2.0.21"
 toml                            = "1.2.3"
-toml_edit                       = { default-features = false, features = ["parse"], version = "0.25.21" }
+toml_edit                       = { default-features = false, features = ["parse"], version = "0.25.22" }
 consortium-core                 = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
 
 [dev-dependencies]

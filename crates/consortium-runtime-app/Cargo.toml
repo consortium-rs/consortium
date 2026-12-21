@@ -56,7 +56,7 @@ tee        = ["consortium-tee"]
 # below. `net` gates Tokio's `AsyncFd` and the IO-driver `enable_io()`.
 [target.'cfg(unix)'.dependencies]
 libc            = "0.2"
-tokio           = { features = ["io-util", "net", "rt", "sync", "time"], version = "1.54" }
+tokio           = { features = ["io-util", "net", "rt", "sync", "time"], version = "1.55" }
 consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.7.0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
