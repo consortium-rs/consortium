@@ -88,7 +88,7 @@ shows one owned (`CFG0901` gates the others until then).
 ## FRDM-i.MX93 (SUP-C2.9)
 
 Resources Linux's FRDM device tree leaves alone: LPUART2 (disabled there) on
-UART2_TXD/RXD, LPI2C2 (the carried SUP-A4 check, pads unmuxed), GPIO_IO05 as a named
+UART2_TXD/RXD, LPI2C2 (the carried SUP-A4 check, pads unmuxed), GPIO_IO05 as a releasable
 output and GPIO_IO06 as a pulled-up input (no pinctrl group uses either pad; both are on
 the expansion header). The secure stage's generated grant table gives each to the
 CM33.
@@ -100,16 +100,30 @@ CM33.
 | P3    | `r1`–`r3` and `r12` are zero after a CMSE entry returns; with no claim held LPUART2's `VERID` bus-faults, and reads again under a new claim; `set_rate` is `Unsupported`                               |
 | P4    | LPIT1 reads 400/3 MHz, and LPUART2's snapshot rate equals what the CMSE provider reads live                                                                                                            |
 | P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                                   |
-| P6    | GPIO_IO05 driven high and low follows in `PDOR`; GPIO_IO06 reads high with nothing attached                                                                                                            |
+| P6    | GPIO_IO05 follows high and low in `PDOR`. GPIO_IO06 reads high while driven high and after release                                                                                                     |
 | P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                                |
 | R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                         |
 
-Run P7 as `RESTART=1 sh run.sh imx93 dist-platform`. After the first run `run.sh` stops
-and restarts the firmware, runs the application again into
-`/tmp/hil-imx93-<timestamp>-restart.log`, and passes P7 if that log has all six `PASS`
-lines. IPC is not graded on the restart. Without the secure stage's revoke-first step,
-its secure read of TCM is refused on the restart (the [Dec 2 failure](log/dec-2-imx93-trustzone.md)),
-which shows up as a missing P1 and a breadcrumb in the `HIL trace` lines.
+P6 accepts either wiring. With the runtime jumper fitted, expect GPIO_IO06
+to read `true/false/true` as GPIO_IO05 drives high, drives low and then switches
+to input. Without it, expect `true/true/true`. The middle sample reports whether
+the input followed the low drive. Only the released sample tests the pull-up.
+A high middle sample with a jumper fitted calls for a wiring check even if P6 passes.
+
+Run P7 as `RESTART=1 sh run.sh imx93 dist-platform`. With remoteproc offline,
+the script clears the 256-byte CIPC descriptor and 16-byte CDBG header before
+both starts. P7 requires fresh P1–P6 passes in
+`/tmp/hil-imx93-<timestamp>-restart.log`. It prints the kernel messages from
+stop through start and saves them beside the log as `*-restart-dmesg.log`.
+IPC is graded on the first run only.
+
+If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
+means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
+also finished initializing secure state, before reading the non-secure TCM
+vectors ([Dec 2 failure](log/dec-2-imx93-trustzone.md)). A fault marker
+`0x5ec0f0nn` retains the last step. A zero word leaves both a failed start and
+a failure before the first OCRAM write possible. Check the kernel messages,
+TCM reload and reset vector before attributing it to either.
 
 What to look for:
 

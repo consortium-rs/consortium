@@ -147,7 +147,9 @@ Decided on 2026-12-02, revised where marked:
 At reset, in secure state, from the CM33's boot address (code TCM `0x0FFE0000`, TRDC
 blocks 0–1, which stay secure):
 
-1. **Revoke first.** Walk the grant table and apply each grant entry's `clear` only. This
+1. **Revoke first.** When breadcrumbs are enabled, reclaim both OCRAM ports
+   before writing step 0 through the secure alias. Walk the full grant table
+   and apply each grant entry's `clear` only, including OCRAM again. This
    clears `NSE` for DID 2 on every block the table can grant, including blocks that
    only services grant. On a cold boot it is a no-op. On a `remoteproc` restart it takes
    back the previous run's grants, so the next step's secure reads succeed.

@@ -39,7 +39,7 @@
 //!   non-secure reads of IOMUXC (otherwise logged and skipped), then 64 bytes
 //!   round-trip through LPUART2's internal loopback (`CTRL.LOOPS`).
 //! - `HIL P6` GPIO: GPIO_IO05 driven high and low reads back in `PDOR`, and
-//!   GPIO_IO06, pulled up with nothing attached, reads high.
+//!   GPIO_IO06 reads high after GPIO_IO05 releases the line.
 //!
 //! Every probe that may fault runs through [`probe_read`]/[`probe_write`],
 //! which record a bus error in `BFSR` instead of taking it. That needs the
@@ -49,7 +49,7 @@
 use core::arch::asm;
 
 use consortium_hal_imx9::claim::ClaimError;
-use consortium_hal_imx9::gpio::{self, Input, InputMode, Output, OutputMode};
+use consortium_hal_imx9::gpio::{self, Flex, FlexMode, Input, InputMode};
 use consortium_hal_imx9::hal::pmi::{ClockId, ClockProvider};
 use consortium_hal_imx9::i2c::{self, ConfigError, I2c};
 use consortium_hal_imx9::pac::peripherals::lpuart::LPUART;
@@ -57,7 +57,7 @@ use consortium_hal_imx9::peripherals::{LPI2C1, LPI2C2, LPUART2};
 use consortium_hal_imx9::uart::{self, Uart};
 use consortium_hal_imx9::{Assigned, clock};
 use consortium_pmi_cmse::{Cmse, Error as CmseError};
-use embassy_time::{Duration, Instant};
+use embassy_time::{Duration, Instant, Timer};
 use embedded_io::{Read as _, ReadReady as _, Write as _};
 
 const CPUID: usize = 0xE000_ED00;
@@ -88,7 +88,7 @@ unsafe extern "C" {
 pub async fn run(
     lpuart2: &mut Assigned<'static, LPUART2>,
     lpi2c2: &mut Assigned<'static, LPI2C2>,
-    out: gpio::Assigned<'static, OutputMode>,
+    out: gpio::Assigned<'static, FlexMode>,
     input: gpio::Assigned<'static, InputMode>,
     mut platform: Cmse,
 ) {
@@ -97,7 +97,7 @@ pub async fn run(
     p3_cmse(lpuart2, &mut platform).await;
     p4_clocks(&mut platform).await;
     p5_pins(lpuart2);
-    p6_gpio(out, input);
+    p6_gpio(out, input).await;
 }
 
 fn verdict(pass: bool) -> &'static str {
@@ -464,26 +464,41 @@ fn p5_pins(lpuart2: &mut Assigned<'static, LPUART2>) {
     );
 }
 
-fn p6_gpio(out: gpio::Assigned<'static, OutputMode>, input: gpio::Assigned<'static, InputMode>) {
-    let mut out = Output::new(out);
+async fn p6_gpio(
+    out: gpio::Assigned<'static, FlexMode>,
+    input: gpio::Assigned<'static, InputMode>,
+) {
+    let input = Input::new_blocking(input);
+    let mut out = Flex::new(out);
     out.set_high();
+    out.set_as_output();
+    Timer::after_micros(100).await;
     let high = read(GPIO2_PDOR) & (1 << 5) != 0 && out.is_set_high();
+    let sense_high = input.is_high();
     out.set_low();
+    Timer::after_micros(100).await;
     let low = read(GPIO2_PDOR) & (1 << 5) == 0 && !out.is_set_high();
+    let sense_low = input.is_high();
+
+    // The runtime jumper may still be fitted. Release IO05 before testing
+    // IO06's weak pull-up, giving the line time to rise from a driven low.
+    out.set_as_input();
+    Timer::after_millis(1).await;
+    let pulled = input.is_high();
     defmt::info!(
         "HIL P6 GPIO_IO05 PDOR follows high={=bool} low={=bool}",
         high,
         low
     );
-
-    let input = Input::new_blocking(input);
-    let pulled = input.is_high();
     defmt::info!(
-        "HIL P6 GPIO_IO06 reads high={=bool} (pull-up, nothing attached)",
-        pulled
+        "HIL P6 GPIO_IO06 PDIR high/low/released={=bool}/{=bool}/{=bool} follows jumper={=bool}",
+        sense_high,
+        sense_low,
+        pulled,
+        sense_high && !sense_low
     );
     defmt::info!(
-        "HIL P6 {=str} named output and input through the claimed port",
-        verdict(high && low && pulled)
+        "HIL P6 {=str} named output and pulled-up input through the claimed port",
+        verdict(high && low && sense_high && pulled)
     );
 }

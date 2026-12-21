@@ -104,6 +104,7 @@ impl fmt::Display for Breadcrumb {
             (step, _) => {
                 write!(f, "secure stage stopped after step {step}")?;
                 f.write_str(match step {
+                    0 => " (entered, revoke or state initialization pending)",
                     1 => " (entered, grants revoked)",
                     2 => " (reset configuration applied)",
                     HANDOVER => " (granting OCRAM and handing over)",

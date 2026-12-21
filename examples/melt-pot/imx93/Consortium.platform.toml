@@ -81,5 +81,5 @@ frequency = 100_000
 
 # HIL P6: a named output and a pulled-up input on the expansion header.
 [gpio]
-GPIO_IO05 = { initial = "inactive", mode = "output", name = "probe_out", owner = "cm33" }
+GPIO_IO05 = { mode = "flex", name = "probe_out", owner = "cm33" }
 GPIO_IO06 = { bias = "pull-up", mode = "input", name = "probe_in", owner = "cm33" }

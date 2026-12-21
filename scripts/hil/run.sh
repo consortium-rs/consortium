@@ -96,32 +96,56 @@ for r in /sys/class/remoteproc/remoteproc*; do
   for c in $CORES; do [ "$name" = "$c" ] && RPROC="$r" && CORE="$c"; done
 done
 [ -n "$RPROC" ] || die "no remoteproc named any of '$CORES' (is the tailored DTB booted?)"
-[ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
-
-# The M-core never clears the IPC window: a descriptor left by the previous run
-# would let it skip this run's handshake. The application zeroes the window
-# again when it maps it.
-echo "== Clear the stale IPC descriptor at $IPC_BASE"
-if command -v devmem2 >/dev/null; then
-  devmem2 "$IPC_BASE" w 0 >/dev/null
-elif command -v devmem >/dev/null; then
-  devmem "$IPC_BASE" 32 0
-elif command -v memtool >/dev/null; then
-  memtool -32 "$IPC_BASE=0" >/dev/null
-elif IPC_UIO="$(for u in /sys/class/uio/uio*; do
-    [ "$(cat "$u/maps/map0/addr" 2>/dev/null)" = "$(printf '0x%016x' "$((IPC_BASE))")" ] && basename "$u"
-  done | head -n 1)" && [ -n "$IPC_UIO" ] && command -v python3 >/dev/null; then
-  # NXP's i.MX images ship python3 but no devmem tool, and `dd` on /dev/mem
-  # cannot reach a no-map reserved region; the window's own UIO device can.
-  python3 -c 'import mmap, os, sys
+# Invalidate a descriptor only while remoteproc is offline. Prefer the
+# reserved window's UIO mapping on NXP images without /dev/mem access.
+clear_region() {
+  base="$1"
+  size="$2"
+  echo "== Clear $size bytes at $base"
+  if command -v python3 >/dev/null; then
+    for u in /sys/class/uio/uio*; do
+      addr="$(cat "$u/maps/map0/addr" 2>/dev/null)" || continue
+      [ "$((addr))" = "$((base))" ] || continue
+      python3 -c 'import mmap, os, sys
 fd = os.open(sys.argv[1], os.O_RDWR | os.O_SYNC)
-m = mmap.mmap(fd, mmap.PAGESIZE)
-m[0:4] = bytes(4)
-m.close()' "/dev/$IPC_UIO" || die "clearing the descriptor through /dev/$IPC_UIO failed"
-  echo "   cleared through /dev/$IPC_UIO"
-else
-  echo "   no devmem2/devmem/memtool: skipped (a stale descriptor can make M6 fail)"
-fi
+size = int(sys.argv[2])
+with mmap.mmap(fd, mmap.PAGESIZE) as m:
+    m[:size] = bytes(size)
+    if any(m[:size]):
+        sys.exit("cleared header did not read back as zero")' "/dev/${u##*/}" "$size"
+      return $?
+    done
+  fi
+  offset=0
+  while [ "$offset" -lt "$size" ]; do
+    word="$(printf '0x%x' "$((base + offset))")"
+    if command -v devmem2 >/dev/null; then
+      devmem2 "$word" w 0 >/dev/null || return 1
+    elif command -v devmem >/dev/null; then
+      devmem "$word" 32 0 || return 1
+    elif command -v memtool >/dev/null; then
+      memtool -32 "$word=0" >/dev/null || return 1
+    else
+      return 1
+    fi
+    offset=$((offset + 4))
+  done
+}
+
+prepare_load() {
+  [ "$(cat "$RPROC/state")" = offline ] || die "refusing to clear live firmware memory"
+  if [ "$BOARD" = imx93 ] && [ "$PLATFORM" = 1 ]; then
+    # Consortium.platform.toml: CIPC v2 including sessions, then the CDBG
+    # header in the next OCRAM window. Never grade a previous run's ring.
+    clear_region "$IPC_BASE" 256 || die "cannot clear the IPC descriptor"
+    clear_region 0x20484000 16 || die "cannot clear the debug header"
+  else
+    clear_region "$IPC_BASE" 4 || echo "   skipped (a stale descriptor can make M6 fail)"
+  fi
+}
+
+[ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
+prepare_load
 
 echo "== Load $DIST/firmware/$FW.elf on $(basename "$RPROC") ($CORE)"
 [ -r "$DIST/firmware/$FW.elf" ] || die "$DIST/firmware/$FW.elf not found"
@@ -258,14 +282,21 @@ P7 yes restart without a reset: P1-P6 pass again"
   LOG2="${LOG%.log}-restart.log"
   echo
   echo "== Restart the firmware without a reset (log: $LOG2)"
-  echo stop > "$RPROC/state"
-  sleep 1
   mark="$(dmesg | wc -l)"
-  echo start > "$RPROC/state"
-  sleep 1
-  dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
-  if [ "$(cat "$RPROC/state")" = running ]; then
+  started=0
+  if echo stop > "$RPROC/state"; then
+    sleep 1
+    prepare_load
+    echo start > "$RPROC/state" && started=1
+    sleep 1
+  fi
+  echo "== Restart kernel messages"
+  dmesg | tail -n +"$((mark + 1))" | tee "${LOG2%.log}-dmesg.log"
+  if [ "$started" != 1 ]; then
+    echo "HIL P7 FAIL remoteproc stop/start failed (see ${LOG2%.log}-dmesg.log)" >> "$LOG"
+  elif [ "$(cat "$RPROC/state")" = running ]; then
     RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" > "$LOG2" 2>&1
+    grep -E "HIL (P6 |A4 |trace)|[Ss]ecure stage|[Bb]readcrumb" "$LOG2" | head -n 20
     again=0
     for n in 1 2 3 4 5 6; do
       grep -q "HIL P$n PASS" "$LOG2" && again=$((again + 1))
@@ -274,7 +305,7 @@ P7 yes restart without a reset: P1-P6 pass again"
       echo "HIL P7 PASS P1-P6 passed again after a restart without a reset" >> "$LOG"
     else
       echo "HIL P7 FAIL only $again of P1-P6 passed after the restart (see $LOG2)" >> "$LOG"
-      grep -E "HIL P[1-6] |HIL trace" "$LOG2" | head -n 20
+      grep -E "HIL P[1-5] " "$LOG2" | head -n 20
     fi
   else
     echo "HIL P7 FAIL remoteproc state is '$(cat "$RPROC/state")' after the restart" >> "$LOG"
