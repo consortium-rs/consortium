@@ -12,7 +12,7 @@ expression: dts.fragment
 
 &iomuxc {
     consortium_lpi2c3_iomuxc: consortium-lpi2c3-0 {
-        fsl,pins = <132 564 992 1 1 1073744574>, <128 560 996 1 1 3221225472>;
+        fsl,pins = <132 564 992 1 1 1073744574>, <128 560 996 1 1 1073744158>;
     };
 };
 

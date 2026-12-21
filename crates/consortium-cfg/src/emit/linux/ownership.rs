@@ -522,16 +522,13 @@ impl SignalGroup {
             let controller = if port == 'Z' { "pinctrl_z" } else { "pinctrl" };
             let mut pins = Node::new(format!("pins-{}", pad.to_ascii_lowercase()))
                 .property(numbers("pinmux", [mux]));
-            let mut electrical = *electrical;
+            let electrical = *electrical;
             if let Some(settings) = stm32_board_pad(board, pad) {
                 for property in &settings.properties {
                     if !is_overridden(&property.name, &electrical) {
                         pins = pins.property(property.clone());
                     }
                 }
-            } else if name.starts_with("i2c") {
-                // The I2C block does not make its pads open-drain itself.
-                electrical.drive.get_or_insert(Drive::OpenDrain);
             }
             groups
                 .entry(controller)

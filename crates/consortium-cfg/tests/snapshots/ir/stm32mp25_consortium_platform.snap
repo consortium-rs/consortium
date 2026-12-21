@@ -11,13 +11,13 @@ resources
   Core(Mcore(Cm33)) Rw gpio.PC11 Declared
 4: Pad("PG10") Pad { mux: Af(5), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.uart5.pin.rx Declared
-5: Pad("PG13") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+5: Pad("PG13") Pad { mux: Af(9), electrical: PadConfig { bias: Some(PullUp), drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.scl Declared
 6: Pad("PG9") Pad { mux: Af(5), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.uart5.pin.tx Declared
 7: Pad("PH6") Pad { mux: Additional, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw gpio.PH6 Declared
-8: Pad("PI1") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+8: Pad("PI1") Pad { mux: Af(9), electrical: PadConfig { bias: Some(PullUp), drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.sda Declared
 9: DoorbellChannel { block: "IPCC1", chan: 0 } Doorbell { database_index: 1 }
   Core(Ap) Rw ipc.channel[0].party.linux.chan Declared

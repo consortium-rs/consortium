@@ -19,7 +19,7 @@
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use consortium_data::{
-    config::{Config, MemoryRegion, Party, VisibleCore},
+    config::{Config, MemoryRegion, Party, VisibleCore, pin::Drive},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
 };
 
@@ -427,9 +427,16 @@ impl Resolver<'_> {
                     } else {
                         ResourceInfo::Unknown
                     };
+                    let mut electrical = pin.config();
+                    if matches!(kind, Some("i2c" | "lpi2c"))
+                        && (signal.eq_ignore_ascii_case("scl")
+                            || signal.eq_ignore_ascii_case("sda"))
+                    {
+                        electrical.drive.get_or_insert(Drive::OpenDrain);
+                    }
                     let info = route.map_or(unknown, |route| ResourceInfo::Pad {
                         mux: route.mux,
-                        electrical: pin.config(),
+                        electrical,
                     });
                     let id = ir.claim(
                         ResourceKey::Pad(pad.to_ascii_uppercase()),

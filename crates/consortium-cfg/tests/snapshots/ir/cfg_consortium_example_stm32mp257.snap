@@ -7,9 +7,9 @@ resources
   Core(Mcore(Cm33)) Rw peripheral.spi1.owner Declared
 2: Peripheral("TIM2") Peripheral { singleton: "TIM2" }
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-3: Pad("PA2") Pad { mux: Af(10), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+3: Pad("PA2") Pad { mux: Af(10), electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Ap) Rw peripheral.i2c1.pin.sda Declared
-4: Pad("PA3") Pad { mux: Af(10), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+4: Pad("PA3") Pad { mux: Af(10), electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Ap) Rw peripheral.i2c1.pin.scl Declared
 5: Pad("PD1") Pad { mux: Af(2), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.spi1.pin.miso Declared

@@ -7,9 +7,9 @@ resources
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 2: Peripheral("LPSPI2") Peripheral { singleton: "LPSPI2" }
   Core(Mcore(Cm7)) Rw peripheral.lpspi2.owner Declared
-3: Pad("I2C2_SCL") Pad { mux: Iomuxc { mux_register: 1144783304, mux_mode: 0, input: None, config_register: 1144783820 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+3: Pad("I2C2_SCL") Pad { mux: Iomuxc { mux_register: 1144783304, mux_mode: 0, input: None, config_register: 1144783820 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Ap) Rw peripheral.lpi2c2.pin.scl Declared
-4: Pad("I2C2_SDA") Pad { mux: Iomuxc { mux_register: 1144783308, mux_mode: 0, input: None, config_register: 1144783824 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+4: Pad("I2C2_SDA") Pad { mux: Iomuxc { mux_register: 1144783308, mux_mode: 0, input: None, config_register: 1144783824 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Ap) Rw peripheral.lpi2c2.pin.sda Declared
 5: Pad("UART1_RXD") Pad { mux: Iomuxc { mux_register: 1144783312, mux_mode: 2, input: None, config_register: 1144783828 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.lpspi2.pin.sin Declared

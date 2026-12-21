@@ -155,6 +155,11 @@ pad can carry `<INSTANCE>_<SIGNAL>`, that it is bonded out in the package your
 chip name skips this check), and that no pad is assigned twice. The error for a pad
 that cannot carry the signal lists the pads that can.
 
+I2C and LPI2C `scl` and `sda` pads default to `drive = "open-drain"` for both
+bare pad names and pin tables. An explicit `drive` takes precedence. Pull-ups
+depend on the board. Set `bias = "pull-up"` on each line that needs an internal
+pull-up.
+
 A pin table can also select `speed` (`low`, `medium`, `high`, or `very-high`),
 `schmitt`, and family-specific `vendor.dse`. The resolver checks which settings
 the chip supports. With `--linux`, enabled BSP pinctrl consumers also reserve

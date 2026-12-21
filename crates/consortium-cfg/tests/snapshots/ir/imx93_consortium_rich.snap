@@ -41,9 +41,9 @@ resources
   Core(Mcore(Cm33)) Rw peripheral.dma3_ch22.owner Declared
 19: DmaChannel("DMA3_CH23") Peripheral { singleton: "DMA3_CH23" }
   Core(Mcore(Cm33)) Rw peripheral.dma3_ch23.owner Declared
-20: Pad("GPIO_IO02") Pad { mux: Iomuxc { mux_register: 1413218328, mux_mode: 1, input: None, config_register: 1413218760 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+20: Pad("GPIO_IO02") Pad { mux: Iomuxc { mux_register: 1413218328, mux_mode: 1, input: None, config_register: 1413218760 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpi2c4.pin.sda Declared
-21: Pad("GPIO_IO03") Pad { mux: Iomuxc { mux_register: 1413218332, mux_mode: 1, input: None, config_register: 1413218764 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+21: Pad("GPIO_IO03") Pad { mux: Iomuxc { mux_register: 1413218332, mux_mode: 1, input: None, config_register: 1413218764 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpi2c4.pin.scl Declared
 22: Pad("GPIO_IO04") Pad { mux: Iomuxc { mux_register: 1413218336, mux_mode: 1, input: None, config_register: 1413218768 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.tpm3.pin.ch0 Declared

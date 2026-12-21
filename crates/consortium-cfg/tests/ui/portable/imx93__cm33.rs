@@ -151,7 +151,7 @@ macro_rules! __consortium_secure_stage {
         0x00000010, daisy : 0x00000000, ctl : 0x000018be, ctl_offset : 0x00000320,
         ctl_mask : 0x000019fe, gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc :
         [0x00000000, 0x00000000] }, { pad : 0x00000174, mux : 0x00000010, daisy :
-        0x00000000, ctl : 0x00000000, ctl_offset : 0x00000324, ctl_mask : 0x00000000,
+        0x00000000, ctl : 0x00000800, ctl_offset : 0x00000324, ctl_mask : 0x00000800,
         gpio : [0x00000000, 0x00000000, 0x00000000], gpio_trdc : [0x00000000, 0x00000000]
         }], }
     };
@@ -255,7 +255,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 42058029u32,
+        (u32::from(version.abi) << 24) | version.table, 39225213u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);
@@ -386,7 +386,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         ::consortium_hal_imx9::pinctrl::speed(::consortium_hal_imx9::pinctrl::Speed::Medium)
         [1], ::consortium_hal_imx9::pinctrl::PinConfig::InputSchmitt(true),
         ::consortium_hal_imx9::pinctrl::PinConfig::DriveStrength(5u32)], SDA : __p
-        .I2C1_SDA => [], }
+        .I2C1_SDA => [::consortium_hal_imx9::pinctrl::PinConfig::OpenDrain], }
     )
         .unwrap_or_else(|error| error.panic_for("peripheral.lpi2c1"));
     ::consortium_hal_imx9::clock::Clocks::snapshot().install();

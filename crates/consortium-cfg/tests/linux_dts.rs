@@ -674,12 +674,19 @@ pin.sda = "PB4"
     assert!(fragment.contains("pinctrl-1 = <&consortium_i2c2_pinctrl>;"));
     assert_eq!(
         pins(&fragment, "pb5"),
-        "pinmux = <5386>;drive-open-drain;slew-rate = <0>;bias-pull-up;"
+        "pinmux = <5386>;slew-rate = <0>;bias-pull-up;drive-open-drain;"
     );
     assert_eq!(
         pins(&fragment, "pb4"),
-        "pinmux = <5130>;bias-disable;drive-open-drain;slew-rate = <0>;"
+        "pinmux = <5130>;bias-disable;slew-rate = <0>;drive-open-drain;"
     );
+
+    // Only an omitted drive gets the bus default.
+    let explicit = manifest.replace(r#"bias = "pull-up""#, r#"drive = "push-pull""#);
+    let fragment = render_board("stm32-drive", "st", BOARD, &explicit);
+    assert!(pins(&fragment, "pb5").contains("drive-push-pull;"));
+    assert!(!pins(&fragment, "pb5").contains("drive-open-drain;"));
+    assert!(pins(&fragment, "pb4").contains("drive-open-drain;"));
 
     // A board that does not route the pads: I2C still needs open-drain.
     let unrouted = BOARD.replace("pinctrl-1 = <&i2c2_pins>;", "pinctrl-1 = <&i2c2_sleep>;");
@@ -744,11 +751,10 @@ pin.sda = "GPIO_IO28"
     // `bias = "disable"` clears the pull-up (0x200) and nothing else.
     assert_eq!(controls(&fragment), [0x4000_099e, 0x4000_0b9e]);
 
-    // Without a board value, a partly configured pad still has a drive strength,
-    // and an unconfigured one keeps its register.
+    // Without board settings both pads get open-drain and a usable drive strength.
     let unrouted = BOARD.replace("pinctrl-0 = <&lpi2c3_pins>;", "");
     let fragment = render_board("imx93-unrouted", "freescale", &unrouted, manifest);
-    assert_eq!(controls(&fragment), [0x4000_011e, 0xc000_0000]);
+    assert_eq!(controls(&fragment), [0x4000_091e, 0x4000_091e]);
 }
 
 fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
