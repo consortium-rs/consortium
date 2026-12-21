@@ -61,7 +61,7 @@ use embassy_sync::waitqueue::AtomicWaker;
 use embedded_hal::i2c::{
     ErrorKind, ErrorType, NoAcknowledgeSource, Operation, SevenBitAddress, TenBitAddress,
 };
-use pac::peripherals::i2c::{I2C, I2C_TXDR};
+use pac::peripherals::i2c::{I2C, I2C_CR1, I2C_ISR, I2C_TXDR};
 
 use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::hal::line::Line;
@@ -108,6 +108,57 @@ impl embedded_hal::i2c::Error for Error {
             Error::Dma(_) => ErrorKind::Other,
         }
     }
+}
+
+/// AUTOEND is off. Only the explicit STOP at the end of a transfer
+/// may complete successfully with STOPF set.
+#[derive(Clone, Copy)]
+enum Event {
+    Tx,
+    Rx,
+    Complete,
+    Reload,
+    Stop,
+}
+
+impl Event {
+    fn arm(self, cr1: &mut I2C_CR1) {
+        cr1.set_NACKIE(true);
+        cr1.set_ERRIE(true);
+        cr1.set_STOPIE(true);
+        match self {
+            Self::Tx => cr1.set_TXIE(true),
+            Self::Rx => cr1.set_RXIE(true),
+            Self::Complete | Self::Reload => cr1.set_TCIE(true),
+            Self::Stop => {}
+        }
+    }
+
+    fn ready(self, isr: I2C_ISR) -> Result<bool, Error> {
+        check_error(isr, matches!(self, Self::Stop))?;
+        Ok(match self {
+            Self::Tx => isr.TXIS(),
+            Self::Rx => isr.RXNE(),
+            Self::Complete => isr.TC(),
+            Self::Reload => isr.TCR(),
+            Self::Stop => isr.STOPF(),
+        })
+    }
+}
+
+// Leave flags for RecoverGuard. In particular a NACK generates a STOP of
+// its own, so the more specific errors take precedence over STOPF.
+fn check_error(isr: I2C_ISR, expect_stop: bool) -> Result<(), Error> {
+    if isr.NACKF() {
+        return Err(Error::Nack);
+    }
+    if isr.ARLO() {
+        return Err(Error::ArbitrationLoss);
+    }
+    if isr.BERR() || (isr.STOPF() && !expect_stop) {
+        return Err(Error::Bus);
+    }
+    Ok(())
 }
 
 /// Platform-owned hardware configuration.
@@ -486,24 +537,6 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
         })
     }
 
-    /// Translate the current error flags into an [`Error`].
-    fn check_error(&self) -> Result<(), Error> {
-        // Flags are left set: the transfer's `RecoverGuard` clears them, and a
-        // still-set `NACKF` tells `recover` the hardware is already sending
-        // the STOP.
-        let isr = self.regs.ISR().read();
-        if isr.NACKF() {
-            return Err(Error::Nack);
-        }
-        if isr.ARLO() {
-            return Err(Error::ArbitrationLoss);
-        }
-        if isr.BERR() {
-            return Err(Error::Bus);
-        }
-        Ok(())
-    }
-
     /// Program `CR2` to start (or reload) a transfer chunk.
     fn setup(&self, address: Address, read: bool, nbytes: u8, reload: bool, restart: bool) {
         self.regs.CR2().write_value({
@@ -529,16 +562,23 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
 
     // --- blocking primitives ------------------------------------------------
 
-    /// Spin until `ready` holds, surfacing any error flag first.
-    fn wait_blocking(&self, ready: impl Fn(&I2C) -> bool) -> Result<(), Error> {
+    fn bus_free(&self) -> Result<bool, Error> {
+        let start = self.regs.CR2().read().START();
+        let isr = self.regs.ISR().read();
+        check_error(isr, false)?;
+        Ok(!start && !isr.BUSY())
+    }
+
+    fn wait_blocking(&self, ready: impl Fn() -> Result<bool, Error>) -> Result<(), Error> {
         let mut deadline = self.timeout.start();
-        loop {
-            self.check_error()?;
-            if ready(&self.regs) {
-                return Ok(());
-            }
+        while !ready()? {
             deadline.tick().map_err(|_| Error::Timeout)?;
         }
+        Ok(())
+    }
+
+    fn wait_event(&self, event: Event) -> Result<(), Error> {
+        self.wait_blocking(|| event.ready(self.regs.ISR().read()))
     }
 
     /// Run one segment: a START (or repeated START) addressing `address`, then
@@ -557,9 +597,9 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
         mut byte: impl FnMut(&Self) -> Result<(), Error>,
     ) -> Result<(), Error> {
         if restart {
-            self.wait_blocking(|r| r.ISR().read().TC())?;
+            self.wait_event(Event::Complete)?;
         } else {
-            self.wait_blocking(|r| !r.CR2().read().START() && !r.ISR().read().BUSY())?;
+            self.wait_blocking(|| self.bus_free())?;
         }
         let mut remaining = total;
         let mut chunk = remaining.min(MAX_NBYTES);
@@ -572,7 +612,7 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
             if remaining == 0 {
                 return Ok(());
             }
-            self.wait_blocking(|r| r.ISR().read().TCR())?;
+            self.wait_event(Event::Reload)?;
             chunk = remaining.min(MAX_NBYTES);
             self.regs.CR2().modify(|w| {
                 w.set_NBYTES(chunk as u8);
@@ -583,9 +623,9 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
 
     /// Wait for the last segment to complete, then generate a STOP.
     fn finish_blocking(&self) -> Result<(), Error> {
-        self.wait_blocking(|r| r.ISR().read().TC())?;
+        self.wait_event(Event::Complete)?;
         self.regs.CR2().modify(|w| w.set_STOP(true));
-        self.wait_blocking(|r| r.ISR().read().STOPF())?;
+        self.wait_event(Event::Stop)?;
         self.regs.ICR().write(|w| w.set_STOPCF(true));
         Ok(())
     }
@@ -611,14 +651,14 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
             if is_read(&group[0]) {
                 let mut bytes = read_bytes(group);
                 self.segment_blocking(address, true, total, restart, |s| {
-                    s.wait_blocking(|r| r.ISR().read().RXNE())?;
+                    s.wait_event(Event::Rx)?;
                     *consortium_core::log::unwrap!(bytes.next()) = s.regs.RXDR().read().RXDATA();
                     Ok(())
                 })?;
             } else {
                 let mut bytes = write_bytes(group);
                 self.segment_blocking(address, false, total, restart, |s| {
-                    s.wait_blocking(|r| r.ISR().read().TXIS())?;
+                    s.wait_event(Event::Tx)?;
                     let b = *consortium_core::log::unwrap!(bytes.next());
                     s.regs.TXDR().write_value(I2C_TXDR(u32::from(b)));
                     Ok(())
@@ -634,62 +674,20 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
 
 /// Async primitives: only an [`Async`] driver's line reaches the waker.
 impl<T: Instance> I2c<'_, T, Async> {
-    /// Wait until `ready` holds, parking on the instance interrupt in between.
-    ///
-    /// `enable` arms the interrupt that signals `ready`; the error interrupts
-    /// are armed alongside it so a NACK or bus fault also wakes the task.
-    async fn wait_async(&self, enable: fn(&I2C), ready: fn(&I2C) -> bool) -> Result<(), Error> {
+    /// Check the same ISR snapshot for faults and readiness on both sides
+    /// of registration so a STOP during arming cannot strand the waiter.
+    async fn wait_async(&self, event: Event) -> Result<(), Error> {
         poll_fn(|cx| {
-            self.check_error()?;
-            if ready(&self.regs) {
+            if event.ready(self.regs.ISR().read())? {
                 return Poll::Ready(Ok(()));
             }
             self.state.waker.register(cx.waker());
-            critical_section::with(|_| {
-                self.regs.CR1().modify(|w| {
-                    w.set_NACKIE(true);
-                    w.set_ERRIE(true);
-                });
-                enable(&self.regs);
-            });
-            self.check_error()?;
-            if ready(&self.regs) {
+            critical_section::with(|_| self.regs.CR1().modify(|w| event.arm(w)));
+            if event.ready(self.regs.ISR().read())? {
                 return Poll::Ready(Ok(()));
             }
             Poll::Pending
         })
-        .await
-    }
-
-    async fn wait_txis_async(&self) -> Result<(), Error> {
-        self.wait_async(
-            |r| r.CR1().modify(|w| w.set_TXIE(true)),
-            |r| r.ISR().read().TXIS(),
-        )
-        .await
-    }
-
-    async fn wait_rxne_async(&self) -> Result<(), Error> {
-        self.wait_async(
-            |r| r.CR1().modify(|w| w.set_RXIE(true)),
-            |r| r.ISR().read().RXNE(),
-        )
-        .await
-    }
-
-    async fn wait_tc_async(&self) -> Result<(), Error> {
-        self.wait_async(
-            |r| r.CR1().modify(|w| w.set_TCIE(true)),
-            |r| r.ISR().read().TC(),
-        )
-        .await
-    }
-
-    async fn wait_tcr_async(&self) -> Result<(), Error> {
-        self.wait_async(
-            |r| r.CR1().modify(|w| w.set_TCIE(true)),
-            |r| r.ISR().read().TCR(),
-        )
         .await
     }
 
@@ -698,11 +696,10 @@ impl<T: Instance> I2c<'_, T, Async> {
     /// polls instead.
     async fn begin_segment_async(&self, restart: bool) -> Result<(), Error> {
         if restart {
-            self.wait_tc_async().await
+            self.wait_async(Event::Complete).await
         } else {
             poll_fn(|cx| {
-                self.check_error()?;
-                if !self.regs.CR2().read().START() && !self.regs.ISR().read().BUSY() {
+                if self.bus_free()? {
                     return Poll::Ready(Ok(()));
                 }
                 cx.waker().wake_by_ref();
@@ -715,7 +712,7 @@ impl<T: Instance> I2c<'_, T, Async> {
     /// Reload `NBYTES` for the next chunk of a segment longer than
     /// [`MAX_NBYTES`], once the hardware has drained the previous one.
     async fn reload_async(&self, remaining: usize) -> Result<usize, Error> {
-        self.wait_tcr_async().await?;
+        self.wait_async(Event::Reload).await?;
         let chunk = remaining.min(MAX_NBYTES);
         self.regs.CR2().modify(|w| {
             w.set_NBYTES(chunk as u8);
@@ -725,13 +722,9 @@ impl<T: Instance> I2c<'_, T, Async> {
     }
 
     async fn finish_async(&self) -> Result<(), Error> {
-        self.wait_tc_async().await?;
+        self.wait_async(Event::Complete).await?;
         self.regs.CR2().modify(|w| w.set_STOP(true));
-        self.wait_async(
-            |r| r.CR1().modify(|w| w.set_STOPIE(true)),
-            |r| r.ISR().read().STOPF(),
-        )
-        .await?;
+        self.wait_async(Event::Stop).await?;
         self.regs.ICR().write(|w| w.set_STOPCF(true));
         Ok(())
     }
@@ -769,7 +762,7 @@ impl<T: Instance> I2c<'_, T, Async> {
                 let mut bytes = read_bytes(group);
                 loop {
                     for _ in 0..chunk {
-                        self.wait_rxne_async().await?;
+                        self.wait_async(Event::Rx).await?;
                         *consortium_core::log::unwrap!(bytes.next()) =
                             self.regs.RXDR().read().RXDATA();
                     }
@@ -783,7 +776,7 @@ impl<T: Instance> I2c<'_, T, Async> {
                 let mut bytes = write_bytes(group);
                 loop {
                     for _ in 0..chunk {
-                        self.wait_txis_async().await?;
+                        self.wait_async(Event::Tx).await?;
                         let b = *consortium_core::log::unwrap!(bytes.next());
                         self.regs.TXDR().write_value(I2C_TXDR(u32::from(b)));
                     }
@@ -875,7 +868,7 @@ fn recover(r: I2C) {
         })
     });
     let isr = r.ISR().read();
-    if isr.BUSY() && !isr.ARLO() && !isr.BERR() {
+    if isr.BUSY() && !isr.STOPF() && !isr.ARLO() && !isr.BERR() {
         let mut spins = RECOVERY_SPINS;
         if !isr.NACKF() && !r.CR2().read().STOP() {
             r.CR2().modify(|w| w.set_STOP(true));
@@ -938,7 +931,7 @@ impl<T: Instance, M: Mode> I2c<'_, T, M> {
     fn wait_dma<DM>(&self, transfer: &crate::dma::Transfer<'_, DM>) -> Result<(), Error> {
         let mut deadline = self.timeout.start();
         loop {
-            self.check_error()?;
+            check_error(self.regs.ISR().read(), false)?;
             if let Some(result) = transfer.status() {
                 return result.map_err(Error::Dma);
             }
@@ -961,7 +954,7 @@ impl<T: Instance, M: Mode> I2c<'_, T, M> {
     ) -> Result<(), Error> {
         assert!(!bytes.is_empty() && bytes.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);
-        self.wait_blocking(|r| !r.CR2().read().START() && !r.ISR().read().BUSY())?;
+        self.wait_blocking(|| self.bus_free())?;
         self.setup(
             Address::Seven(address),
             false,
@@ -1000,7 +993,7 @@ impl<T: Instance, M: Mode> I2c<'_, T, M> {
     ) -> Result<(), Error> {
         assert!(!buffer.is_empty() && buffer.len() <= MAX_NBYTES);
         let guard = RecoverGuard::new(self.regs);
-        self.wait_blocking(|r| !r.CR2().read().START() && !r.ISR().read().BUSY())?;
+        self.wait_blocking(|| self.bus_free())?;
         self.setup(
             Address::Seven(address),
             true,
@@ -1102,6 +1095,42 @@ mod tests {
     use embedded_hal::i2c::Operation;
 
     use super::{ConfigError, group_end, group_len, read_bytes, timing, write_bytes};
+
+    #[test]
+    fn unexpected_stop_wakes_every_transfer_wait() {
+        use super::{Error, Event, I2C_CR1, I2C_ISR};
+
+        // STM32MP25 DK Run 4: TXE and STOPF, with no NACK or bus fault.
+        let mut isr = I2C_ISR(0x21);
+        for event in [
+            Event::Tx,
+            Event::Rx,
+            Event::Complete,
+            Event::Reload,
+            Event::Stop,
+        ] {
+            let mut cr1 = I2C_CR1(0);
+            event.arm(&mut cr1);
+            assert!(cr1.STOPIE() && cr1.NACKIE() && cr1.ERRIE());
+            assert_eq!(event.ready(I2C_ISR(0)), Ok(false));
+            assert_eq!(
+                event.ready(isr),
+                if matches!(event, Event::Stop) {
+                    Ok(true)
+                } else {
+                    Err(Error::Bus)
+                }
+            );
+        }
+        isr.set_TXIS(true);
+        assert_eq!(Event::Tx.ready(isr), Err(Error::Bus));
+        isr.set_ARLO(true);
+        assert_eq!(Event::Tx.ready(isr), Err(Error::ArbitrationLoss));
+        isr.set_ARLO(false);
+        isr.set_NACKF(true);
+        assert_eq!(Event::Tx.ready(isr), Err(Error::Nack));
+        assert_eq!(Event::Stop.ready(isr), Err(Error::Nack));
+    }
 
     #[test]
     fn timing_standard_mode_fits() {

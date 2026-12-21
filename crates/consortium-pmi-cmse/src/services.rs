@@ -305,12 +305,32 @@ __s_services:
 8:  movs    r0, #3
 9:  pop     {{pc}}
 
-    @ In: r0 key. Out: r1 the gate bits found, bit 7 set for LPM_CUR.
-    @ Follows Linux's imx93_clk_gate_do_hardware. Preserves r0, r4, r6.
+    @ In: r0 key, r6 gate index. Out: r1 the gate bits found, bit 7 set for
+    @ LPM_CUR. Turns the gate's CCM root on first (Linux clears the same OFF
+    @ bit in imx93_clk_composite_gate_endisable and waits for BUSY), then
+    @ follows Linux's imx93_clk_gate_do_hardware for the LPCG.
+    @ Preserves r0, r4, r6. Clobbers r5, r7, r8.
 .Lgate_open:
     push    {{lr}}
     bl      .Lccm_unlock
-    ldr     r3, =CCM_S
+    ldr     r7, =__s_roots + 4
+    ldr     r7, [r7, r6, lsl #2]
+    adds    r8, r7, #1              @ NO_ROOT is all ones
+    beq     4f
+    ldr     r8, =CCM_S
+    add     r7, r7, r8              @ CLOCK_ROOTn_CONTROL
+    ldr     r8, [r7]
+    tst     r8, #0x01000000         @ OFF
+    beq     4f
+    bic     r8, r8, #0x01000000
+    str     r8, [r7]
+    movw    r8, #0xffff             @ bounded: Linux gives BUSY 500 us
+3:  ldr     r5, [r7, #4]            @ STATUS0
+    tst     r5, #0x10000000         @ BUSY
+    beq     4f
+    subs    r8, r8, #1
+    bne     3b
+4:  ldr     r3, =CCM_S
     add     r3, r3, r0
     ldr     r2, [r3, #0x30]         @ AUTHEN
     tst     r2, #4                  @ CPULPM_EN
@@ -388,13 +408,16 @@ mod tests {
 
     use std::{collections::BTreeMap, vec::Vec};
 
-    use crate::__stage::{Clock, Gate, Op, Pad, Row, Table, ccm, gate_count, gates, rows, status};
+    use crate::__stage::{
+        Clock, Gate, NO_ROOT, Op, Pad, Row, Table, ccm, gate_count, gates, roots, rows, status,
+    };
 
     const CCM_S: u32 = 0x5445_0000;
     const IOMUXC_S: u32 = 0x543c_0000;
     const DIRECT: u32 = 0x00;
     const LPM_CUR: u32 = 0x1c;
     const AUTHEN: u32 = 0x30;
+    const ROOT_OFF: u32 = 1 << 24;
 
     /// Every register access, in order, so the tests can check sequencing.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -406,6 +429,7 @@ mod tests {
         regs: BTreeMap<u32, u32>,
         log: Vec<Access>,
         gates: &'a Table<Gate, G>,
+        roots: &'a Table<u32, G>,
         rows: &'a Table<Row, R>,
         pads: &'a [Pad],
         ccm: Op,
@@ -416,6 +440,7 @@ mod tests {
     impl<'a, const G: usize, const R: usize> Model<'a, G, R> {
         fn new(
             gates: &'a Table<Gate, G>,
+            roots: &'a Table<u32, G>,
             rows: &'a Table<Row, R>,
             pads: &'a [Pad],
             ccm: Op,
@@ -430,6 +455,7 @@ mod tests {
                 regs: BTreeMap::new(),
                 log: Vec::new(),
                 gates,
+                roots,
                 rows,
                 pads,
                 ccm,
@@ -494,8 +520,15 @@ mod tests {
             result
         }
 
-        fn gate_open(&mut self, key: u32) -> u32 {
+        fn gate_open(&mut self, key: u32, index: usize) -> u32 {
+            let root = self.roots.entries[index];
             self.with_ccm(|model| {
+                if root != NO_ROOT {
+                    let control = model.read(CCM_S + root);
+                    if control & ROOT_OFF != 0 {
+                        model.write(CCM_S + root, control & !ROOT_OFF);
+                    }
+                }
                 let gate = CCM_S + key;
                 if model.read(gate + AUTHEN) & 4 == 0 {
                     let word = model.read(gate + DIRECT);
@@ -536,7 +569,7 @@ mod tests {
                 return result;
             }
             let state = if state & 0xff == 0 {
-                self.gate_open(key) << 8
+                self.gate_open(key, gate) << 8
             } else {
                 state
             };
@@ -613,29 +646,37 @@ mod tests {
     const LPI2C2: u32 = 0x8f40;
     // MU1 and MU2 share one gate across two TRDC instances. LPI2C1 and LPI2C2
     // are given one shared block here to exercise the block counts.
+    // lpi2c2_root, CCM root 34.
+    const LPI2C2_ROOT: u32 = 34 * 0x80;
     const CLOCKS: &[Clock] = &[
         Clock {
             lpcg: MU,
+            root: NO_ROOT,
             grant: [0x5247_0460, 0x0008_0000, 0x0008_0000],
         },
         Clock {
             lpcg: MU,
+            root: NO_ROOT,
             grant: [0x5428_0450, 0x0000_8000, 0x0000_8000],
         },
         Clock {
             lpcg: LPIT1,
+            root: NO_ROOT,
             grant: [0x5428_0454, 0x8000_0000, 0x8000_0000],
         },
         Clock {
             lpcg: LPI2C1,
+            root: NO_ROOT,
             grant: [0x5428_0458, 0x0008_0000, 0x0008_0000],
         },
         Clock {
             lpcg: LPI2C2,
+            root: LPI2C2_ROOT,
             grant: [0x5428_0458, 0x0088_0000, 0x0088_0000],
         },
     ];
     const GATES: Table<Gate, { gate_count(CLOCKS) }> = gates(CLOCKS);
+    const ROOTS: Table<u32, { gate_count(CLOCKS) }> = roots(CLOCKS);
     const ROWS: Table<Row, 5> = rows(CLOCKS);
     const PADS: &[Pad] = &[
         Pad {
@@ -663,7 +704,7 @@ mod tests {
     ];
 
     fn model() -> Model<'static, 4, 5> {
-        Model::new(&GATES, &ROWS, PADS, ccm(&[CCM_GRANT], CLOCKS))
+        Model::new(&GATES, &ROOTS, &ROWS, PADS, ccm(&[CCM_GRANT], CLOCKS))
     }
 
     #[test]
@@ -748,6 +789,35 @@ mod tests {
         assert_eq!(model.read(0x5247_0460), 0);
         assert_eq!(model.read(0x5428_0450), 0);
         assert_eq!(model.clock_disable(MU), status::COUNT);
+    }
+
+    /// Linux's `clk_disable_unused` leaves an unused root `OFF` (FRDM-i.MX93,
+    /// 2026-12-21). The first claim turns it on before the LPCG opens, and the
+    /// last release leaves it on, since Linux may hold the same root by then.
+    #[test]
+    fn the_first_claim_turns_the_root_on_and_the_last_release_leaves_it() {
+        let mut model = model();
+        let root = CCM_S + LPI2C2_ROOT;
+        model.regs.insert(CCM_GRANT[0], 0x0090_0000);
+        model.regs.insert(root, ROOT_OFF | 0x0001);
+        assert_eq!(model.clock_enable(LPI2C2), status::OK);
+        assert_eq!(
+            model.log[..3],
+            [
+                Access::Write(CCM_GRANT[0], 0),
+                Access::Write(root, 0x0001),
+                Access::Write(CCM_S + LPI2C2 + DIRECT, 1),
+            ]
+        );
+        assert_eq!(model.clock_enable(LPI2C2), status::OK);
+        assert_eq!(model.clock_disable(LPI2C2), status::OK);
+        assert_eq!(model.clock_disable(LPI2C2), status::OK);
+        assert_eq!(model.read(root), 0x0001);
+
+        // A root already on is not written.
+        model.log.clear();
+        assert_eq!(model.clock_enable(LPI2C2), status::OK);
+        assert!(!model.log.iter().any(|&Access::Write(addr, _)| addr == root));
     }
 
     #[test]

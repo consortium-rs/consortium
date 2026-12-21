@@ -126,7 +126,7 @@ Checked against `9d5bdd9`:
 | SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
 | SUP-C2.7  | **Done (2026-12-12).** Clock check over CCM and `MX93_PAD_*` encoding                                             | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
 | SUP-C2.8  | **Done (2026-12-12).** `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                 | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
-| SUP-C2.9  | Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                                                      | dated log entry                                                | 2 days       |
+| SUP-C2.9  | **Done (2026-12-21).** Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                               | dated log entry                                                | 2 days       |
 | **Total** |                                                                                                                   |                                                                | **~3.5 wks** |
 
 SUP-C2.1 and SUP-C2.2 are independent. SUP-C2.4 needs both, plus SUP-C2.3. SUP-C2.5 needs SUP-C2.1's table
@@ -327,6 +327,8 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.9: the board run
 
+**Done (2026-12-21).** See the [changelog](../../changelog/support.md#dec-21-2026).
+
 `examples/melt-pot/imx93/Consortium.platform.toml`, built to `dist-platform`, owning an
 LPUART and a GPIO pin that Linux's device tree leaves alone. The firmware prints `HIL P<n>`
 after `init()`, and `run.sh` grades them.
@@ -371,9 +373,8 @@ Done when P1–P7 pass, the prototype files are deleted, and the run is logged.
 
 On this family nothing outside the firmware needs rebuilding: the grant is TRDC, and the
 secure side writes it, at reset or in a claim. This section is the register model the
-SUP-C2.4 table follows, so a grant can be added by hand to the prototype today and read back
-on the board. It is taken from the prototype (`examples/melt-pot/imx93/mcu/src/secure.rs`)
-and the [Dec 2 log](../../verification/log/dec-2-imx93-trustzone.md), all measured on the
+SUP-C2.4 table follows. It was taken from the prototype (`examples/melt-pot/imx93/mcu/src/secure.rs`,
+deleted in SUP-C2.9) and the [Dec 2 log](../../verification/log/dec-2-imx93-trustzone.md), all measured on the
 FRDM-i.MX93.
 
 **Who may write TRDC.** TF-A lets only secure, privileged accesses reach TRDC's
@@ -434,13 +435,11 @@ write was a precise BusFault. CCM goes under that policy at reset.
   cannot start until the board reboots. SUP-C2.1's revoke-first step fixes this for
   restarts of the generated stage.
 
-**Adding a grant by hand today.** Append an op `[word, clear, set]` to `S_OPS` in
-`secure.rs`, before the SAU entries, as the `cfg(dma_check)` entries do. Then disable
-the peripheral's node in `references/dts/imx93-11x11-frdm.dts`, so Linux neither probes
-it nor, through `clk_disable_unused`, gates its clock. Check it from user code with a
-`VERID` read; a missing grant is a precise BusFault with `BFAR` at the register. After
-SUP-C2.4, the manifest's `owner = "cm33"` produces a clock entry instead, and the driver's
-claim applies it.
+**Adding a grant.** Declare the peripheral with `owner = "cm33"`: the generated table
+gets a clock entry, and the driver's claim applies it. Disable the peripheral's node in
+`references/dts/imx93-11x11-frdm.dts`, so Linux does not probe it. Check it from user
+code with a `VERID` read; a missing grant is a precise BusFault with `BFAR` at the
+register.
 
 **The alternative not taken:** granting in TF-A's own table (`trdc_config.h`) and
 rebuilding `imx-boot`. That would grant from boot, but per board image rather than per

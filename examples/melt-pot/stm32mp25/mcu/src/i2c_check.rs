@@ -32,26 +32,36 @@
 //!    moves it to a different poll budget, and its probe also resolves; dropping it masks the
 //!    line.
 //!
-//! A timeout logs `ISR`, which separates a stalled bus (`BUSY`) from a missing
-//! interrupt. `I2c::new` checks I2C1's RIF grant and opens its RCC gate
+//! A timeout logs `ISR`, `CR1`, `CR2` and the line's NVIC state while the
+//! transfer is still pending: dropping it runs the driver's `recover()`, which
+//! resets the controller and clears every flag, so a read after
+//! `with_timeout` always looks idle (2026-12-21). `BUSY` or `NACKF` with the
+//! interrupt pending or masked separates a stalled bus from a lost wake, and
+//! `START` still set in `CR2` means the transfer never began. `I2c::new` checks I2C1's RIF grant and opens its RCC gate
 //! through the claim seam (SUP-C1.3a), so the check writes no RCC register;
 //! the kernel rate is the one the HAL reads from flexgen. The platform build
 //! (`../Consortium.platform.toml`, SUP-C1.8) re-runs it with the pads muxed on
 //! PG13/PI1; a NACK is still the expected result there.
+
+use core::future::{Future, poll_fn};
+use core::pin::pin;
+use core::task::Poll;
 
 use consortium_hal_stm32mp2::Assigned;
 use consortium_hal_stm32mp2::i2c::{self, I2c};
 use consortium_hal_stm32mp2::interrupt::typelevel::{I2C1 as Line, Interrupt};
 use consortium_hal_stm32mp2::peripherals::I2C1;
 use embassy_embedded_hal::SetConfig;
-use embassy_time::{Duration, Instant, with_timeout};
+use embassy_time::{Duration, Instant, Timer};
 use embedded_hal_async::i2c::I2c as _;
 
 /// A 7-bit address nothing answers on an unwired bus.
 const PROBE_ADDRESS: u8 = 0x3F;
 /// Far longer than one address byte at 100 kHz (about 0.1 ms).
 const DEADLINE: Duration = Duration::from_millis(50);
-/// I2C1's `ISR`, read raw when a probe times out.
+/// I2C1's `CR1`, `CR2` and `ISR`, read raw when a probe times out.
+const CR1: usize = 0x4012_0000;
+const CR2: usize = 0x4012_0004;
 const ISR: usize = 0x4012_0018;
 
 /// Run after the DMA check, before the IPC bring-up.
@@ -106,13 +116,49 @@ pub async fn run(mut peri: Assigned<'static, I2C1>) {
     defmt::info!("HWCHK-I2C done pass={=bool}", first && second);
 }
 
+/// The controller and its line, read while a timed-out transfer is still pending.
+struct Stuck {
+    cr1: u32,
+    cr2: u32,
+    isr: u32,
+    pending: bool,
+    enabled: bool,
+}
+
+fn snapshot() -> Stuck {
+    // SAFETY: I2C1's own registers, owned by this check; reads have no side
+    // effect on these three.
+    let read = |addr: usize| unsafe { core::ptr::read_volatile(addr as *const u32) };
+    Stuck {
+        cr1: read(CR1),
+        cr2: read(CR2),
+        isr: read(ISR),
+        pending: Line::is_pending(),
+        enabled: Line::is_enabled(),
+    }
+}
+
 /// One probe write; true if it resolved before the deadline.
+///
+/// The deadline is raced by hand rather than with `with_timeout`, so that the
+/// registers are read before the transfer is dropped (see the module docs).
 async fn probe(
     i2c: &mut I2c<'_, I2C1, consortium_hal_stm32mp2::hal::mode::Async>,
     step: &str,
 ) -> bool {
     let start = Instant::now();
-    let outcome = with_timeout(DEADLINE, i2c.write(PROBE_ADDRESS, &[0])).await;
+    let mut write = pin!(i2c.write(PROBE_ADDRESS, &[0]));
+    let mut timer = pin!(Timer::after(DEADLINE));
+    let outcome = poll_fn(|cx| {
+        if let Poll::Ready(result) = write.as_mut().poll(cx) {
+            return Poll::Ready(Ok(result));
+        }
+        if timer.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Err(snapshot()));
+        }
+        Poll::Pending
+    })
+    .await;
     let elapsed = start.elapsed().as_micros();
     match outcome {
         Ok(result) => {
@@ -125,15 +171,16 @@ async fn probe(
             );
             true
         }
-        Err(_) => {
-            // SAFETY: I2C1's status register, owned by this check; a read
-            // has no side effect.
-            let isr = unsafe { core::ptr::read_volatile(ISR as *const u32) };
+        Err(stuck) => {
             defmt::error!(
-                "HWCHK-I2C {=str} FAIL no result after {=u64} us ISR={=u32:#010x}",
+                "HWCHK-I2C {=str} FAIL no result after {=u64} us, transfer still pending: ISR={=u32:#010x} CR1={=u32:#010x} CR2={=u32:#010x} nvic_pending={=bool} nvic_enabled={=bool}",
                 step,
                 elapsed,
-                isr
+                stuck.isr,
+                stuck.cr1,
+                stuck.cr2,
+                stuck.pending,
+                stuck.enabled
             );
             false
         }

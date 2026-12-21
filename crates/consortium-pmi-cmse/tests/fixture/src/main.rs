@@ -34,7 +34,7 @@ consortium_pmi_cmse::stage! {
     clocks: [
         { lpcg: 0x8500, grant: [0x5247_0460, 0x0008_0000, 0x0008_0000] },
         { lpcg: 0x8500, grant: [0x5428_0450, 0x0000_8000, 0x0000_8000] },
-        { lpcg: 0x8a00, grant: [0x5428_0454, 0x8000_0000, 0x8000_0000] },
+        { lpcg: 0x8a00, root: 0x300, grant: [0x5428_0454, 0x8000_0000, 0x8000_0000] },
     ],
     pads: [
         { pad: 0x98, mux: 0x12, daisy: 0x03cc_0000, ctl: 0, ctl_offset: 0x248, ctl_mask: 0,

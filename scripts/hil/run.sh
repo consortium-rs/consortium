@@ -35,7 +35,8 @@
 # A firmware that reports `HIL D1` (`dist-runtime/`, from
 # `Consortium.runtime.toml` on STM32MP25 and i.MX 93) is a SUP-D runtime run:
 # GPIO edges through a jumper (D1), an interrupt executor (D2), the unique ID
-# (D3, STM32MP25: compared here with /proc/device-tree/serial-number) and the
+# (D3, only when the firmware prints it: compared with /proc/device-tree/serial-number;
+# the DK's OP-TEE does not grant the M33 BSEC, so its runtime firmware leaves D3 out) and the
 # SysTick time driver (D4). `HIL R1` is graded too, since it measures the
 # SysTick rate on Linux's clock.
 # docs/book/src/dev/verification/runtime-runs.md is the runbook.
@@ -63,6 +64,8 @@ PLATFORM=0
 grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
 RUNTIME=0
 grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
+SERIAL=0
+grep -q "HIL D3 " "$DIST/firmware/"*.elf 2>/dev/null && SERIAL=1
 REFUSAL=0
 grep -q "HIL P5 LPI2C1" "$DIST/firmware/"*.elf 2>/dev/null && REFUSAL=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
@@ -96,37 +99,61 @@ for r in /sys/class/remoteproc/remoteproc*; do
   for c in $CORES; do [ "$name" = "$c" ] && RPROC="$r" && CORE="$c"; done
 done
 [ -n "$RPROC" ] || die "no remoteproc named any of '$CORES' (is the tailored DTB booted?)"
-[ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
-
-# The M-core never clears the IPC window: a descriptor left by the previous run
-# would let it skip this run's handshake. The application zeroes the window
-# again when it maps it.
-echo "== Clear the stale IPC descriptor at $IPC_BASE"
-if command -v devmem2 >/dev/null; then
-  devmem2 "$IPC_BASE" w 0 >/dev/null
-elif command -v devmem >/dev/null; then
-  devmem "$IPC_BASE" 32 0
-elif command -v memtool >/dev/null; then
-  memtool -32 "$IPC_BASE=0" >/dev/null
-elif IPC_UIO="$(for u in /sys/class/uio/uio*; do
-    [ "$(cat "$u/maps/map0/addr" 2>/dev/null)" = "$(printf '0x%016x' "$((IPC_BASE))")" ] && basename "$u"
-  done | head -n 1)" && [ -n "$IPC_UIO" ] && command -v python3 >/dev/null; then
-  # NXP's i.MX images ship python3 but no devmem tool, and `dd` on /dev/mem
-  # cannot reach a no-map reserved region; the window's own UIO device can.
-  python3 -c 'import mmap, os, sys
+# Invalidate a descriptor only while remoteproc is offline. Prefer the
+# reserved window's UIO mapping on NXP images without /dev/mem access.
+clear_region() {
+  base="$1"
+  size="$2"
+  echo "== Clear $size bytes at $base"
+  if command -v python3 >/dev/null; then
+    for u in /sys/class/uio/uio*; do
+      addr="$(cat "$u/maps/map0/addr" 2>/dev/null)" || continue
+      [ "$((addr))" = "$((base))" ] || continue
+      python3 -c 'import mmap, os, sys
 fd = os.open(sys.argv[1], os.O_RDWR | os.O_SYNC)
-m = mmap.mmap(fd, mmap.PAGESIZE)
-m[0:4] = bytes(4)
-m.close()' "/dev/$IPC_UIO" || die "clearing the descriptor through /dev/$IPC_UIO failed"
-  echo "   cleared through /dev/$IPC_UIO"
-else
-  echo "   no devmem2/devmem/memtool: skipped (a stale descriptor can make M6 fail)"
-fi
+size = int(sys.argv[2])
+with mmap.mmap(fd, mmap.PAGESIZE) as m:
+    m[:size] = bytes(size)
+    if any(m[:size]):
+        sys.exit("cleared header did not read back as zero")' "/dev/${u##*/}" "$size"
+      return $?
+    done
+  fi
+  offset=0
+  while [ "$offset" -lt "$size" ]; do
+    word="$(printf '0x%x' "$((base + offset))")"
+    if command -v devmem2 >/dev/null; then
+      devmem2 "$word" w 0 >/dev/null || return 1
+    elif command -v devmem >/dev/null; then
+      devmem "$word" 32 0 || return 1
+    elif command -v memtool >/dev/null; then
+      memtool -32 "$word=0" >/dev/null || return 1
+    else
+      return 1
+    fi
+    offset=$((offset + 4))
+  done
+}
+
+prepare_load() {
+  [ "$(cat "$RPROC/state")" = offline ] || die "refusing to clear live firmware memory"
+  if [ "$BOARD" = imx93 ] && [ "$PLATFORM" = 1 ]; then
+    # Consortium.platform.toml: CIPC v2 including sessions, then the CDBG
+    # header in the next OCRAM window. Never grade a previous run's ring.
+    clear_region "$IPC_BASE" 256 || die "cannot clear the IPC descriptor"
+    clear_region 0x20484000 16 || die "cannot clear the debug header"
+  else
+    clear_region "$IPC_BASE" 4 || echo "   skipped (a stale descriptor can make M6 fail)"
+  fi
+}
+
+[ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
+prepare_load
 
 echo "== Load $DIST/firmware/$FW.elf on $(basename "$RPROC") ($CORE)"
 [ -r "$DIST/firmware/$FW.elf" ] || die "$DIST/firmware/$FW.elf not found"
 cp "$DIST/firmware/$FW.elf" "/lib/firmware/$FW_NAME" || die "copy to /lib/firmware failed"
-echo "$FW_NAME" > "$RPROC/firmware"
+echo "$FW_NAME" > "$RPROC/firmware" || die "cannot select firmware"
 mark="$(dmesg | wc -l)"
 echo start > "$RPROC/state"
 sleep 1
@@ -203,10 +230,10 @@ fi
 if [ "$PLATFORM" = 1 ]; then
   case "$BOARD" in
     stm32mp25) STAGES="$STAGES
-P1 yes ownership: RIF CID check, secure vector probe, a CID1 timer refused
+P1 yes ownership: RIF CID check, LPTIM1 (CID1) refused
 P2 yes clocks: runtime check, snapshot and live rates, TIM2 measured
 P3 yes time base: 200 ms of Embassy time in core cycles
-P4 yes pins: UART5 on PG9/PG10, mux read back, 64 bytes sent
+P4 yes pins: USART6 on PF13/PF14, mux read back, 64 bytes sent
 P5 yes GPIO: named output and input" ;;
     imx93) STAGES="$STAGES
 P1 yes handover: non-secure CPUID, stage complete, CMSE table version
@@ -230,7 +257,7 @@ if [ "$RUNTIME" = 1 ]; then
   STAGES="$STAGES
 D1 yes GPIO edges: 100 through the jumper, none spurious, cancel-safe
 D2 yes interrupt executor keeps its period while thread mode spins"
-  [ "$BOARD" = stm32mp25 ] && STAGES="$STAGES
+  [ "$SERIAL" = 1 ] && STAGES="$STAGES
 D3 yes unique ID matches Linux's serial-number"
   STAGES="$STAGES
 D4 yes SysTick time base: lap arithmetic and alarms"
@@ -258,14 +285,21 @@ P7 yes restart without a reset: P1-P6 pass again"
   LOG2="${LOG%.log}-restart.log"
   echo
   echo "== Restart the firmware without a reset (log: $LOG2)"
-  echo stop > "$RPROC/state"
-  sleep 1
   mark="$(dmesg | wc -l)"
-  echo start > "$RPROC/state"
-  sleep 1
-  dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
-  if [ "$(cat "$RPROC/state")" = running ]; then
+  started=0
+  if echo stop > "$RPROC/state"; then
+    sleep 1
+    prepare_load
+    echo start > "$RPROC/state" && started=1
+    sleep 1
+  fi
+  echo "== Restart kernel messages"
+  dmesg | tail -n +"$((mark + 1))" | tee "${LOG2%.log}-dmesg.log"
+  if [ "$started" != 1 ]; then
+    echo "HIL P7 FAIL remoteproc stop/start failed (see ${LOG2%.log}-dmesg.log)" >> "$LOG"
+  elif [ "$(cat "$RPROC/state")" = running ]; then
     RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" > "$LOG2" 2>&1
+    grep -E "HIL (P6 |A4 |trace)|[Ss]ecure stage|[Bb]readcrumb" "$LOG2" | head -n 20
     again=0
     for n in 1 2 3 4 5 6; do
       grep -q "HIL P$n PASS" "$LOG2" && again=$((again + 1))
@@ -274,7 +308,7 @@ P7 yes restart without a reset: P1-P6 pass again"
       echo "HIL P7 PASS P1-P6 passed again after a restart without a reset" >> "$LOG"
     else
       echo "HIL P7 FAIL only $again of P1-P6 passed after the restart (see $LOG2)" >> "$LOG"
-      grep -E "HIL P[1-6] |HIL trace" "$LOG2" | head -n 20
+      grep -E "HIL P[1-5] " "$LOG2" | head -n 20
     fi
   else
     echo "HIL P7 FAIL remoteproc state is '$(cat "$RPROC/state")' after the restart" >> "$LOG"
@@ -293,7 +327,7 @@ fi
 
 # D3 carries a value: U-Boot sets the serial-number property from the same OTP
 # words, in the same format (three words as uppercase hex).
-if [ "$RUNTIME" = 1 ] && [ "$BOARD" = stm32mp25 ]; then
+if [ "$RUNTIME" = 1 ] && [ "$SERIAL" = 1 ]; then
   fw="$(sed -n 's/.*HIL D3 uid serial=\([0-9A-F]*\).*/\1/p' "$LOG" | head -n 1)"
   linux="$(tr -d '\000' < /proc/device-tree/serial-number 2>/dev/null)"
   if [ -n "$fw" ] && [ "$fw" = "$linux" ]; then

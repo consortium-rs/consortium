@@ -26,9 +26,10 @@ default = ["stm32mp25x"]
 # STM32MP25 share one interrupt/peripheral layout, so both map to the PAC's
 # `stm32mp257` chip. Dependents that select a different chip must set
 # `default-features = false` so the default `stm32mp25x` is not also pulled in.
-stm32mp21x = ["consortium-core/stm32mp21x", "consortium-pac-stm32mp2/stm32mp21"]
-stm32mp23x = ["consortium-core/stm32mp23x", "consortium-pac-stm32mp2/stm32mp257"]
-stm32mp25x = ["consortium-core/stm32mp25x", "consortium-pac-stm32mp2/stm32mp257"]
+stm32mp21x    = ["consortium-core/stm32mp21x", "consortium-pac-stm32mp2/stm32mp21"]
+stm32mp23x    = ["consortium-core/stm32mp23x", "consortium-pac-stm32mp2/stm32mp257"]
+stm32mp25x    = ["consortium-core/stm32mp25x", "consortium-pac-stm32mp2/stm32mp257"]
+systick-trace = ["consortium-hal/time-trace"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt = ["consortium-pac-stm32mp2/rt", "dep:cortex-m-rt"]
 # Derive `defmt::Format` on the public config, error and value types (SUP-D2), and

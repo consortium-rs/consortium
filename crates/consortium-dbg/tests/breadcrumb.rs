@@ -39,6 +39,23 @@ fn stopped(region: &mut [u8]) -> Breadcrumb {
 }
 
 #[test]
+fn reports_entry_and_fault_before_revoke_completes() {
+    let mut header = region(0x5ec0_0000);
+    let entry = stopped(&mut header);
+    assert_eq!(entry.step, 0);
+    assert!(!entry.is_complete());
+    assert!(
+        entry
+            .to_string()
+            .contains("revoke or state initialization pending")
+    );
+    fault(&mut header, 0, 0x8200, 0);
+    let early = stopped(&mut header);
+    assert_eq!(early.step, 0);
+    assert_eq!(early.fault.unwrap().cfsr, 0x8200);
+}
+
+#[test]
 fn reports_the_last_step() {
     let breadcrumb = stopped(&mut region(0x5ec0_0002));
     assert_eq!(

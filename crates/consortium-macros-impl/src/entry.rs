@@ -21,6 +21,11 @@ use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
 use syn::{FnArg, ItemFn, ReturnType, spanned::Spanned};
 
+/// Set by `csti` on the `cargo` run of a firmware whose time driver is SysTick
+/// (`consortium_data::config::NEVER_SLEEP_ENV`). SysTick does not keep time across
+/// sleep on every part (i.MX 93, 2026-12-21), so such a core must never sleep.
+const NEVER_SLEEP_ENV: &str = "CONSORTIUM_NEVER_SLEEP";
+
 #[derive(Clone, Copy)]
 enum Runtime {
     Mcu,
@@ -93,9 +98,26 @@ fn main_impl(runtime: Runtime, attr: TokenStream2, item: TokenStream2) -> TokenS
             };
             let spawner_ty = &input_typed.ty;
             quote! {
+                /// Wakes itself on every poll, so the thread executor's pender
+                /// raises `SEV` and its `WFE` never sleeps. Spawned only when the
+                /// build says the core must stay awake.
+                #[::embassy_executor::task]
+                async fn __consortium_keep_awake() {
+                    ::core::future::poll_fn(|cx: &mut ::core::task::Context<'_>| {
+                        cx.waker().wake_by_ref();
+                        ::core::task::Poll::<()>::Pending
+                    })
+                    .await
+                }
+
                 #(#attrs)*
                 #executor
                 #vis async fn #name(__consortium_spawner: #spawner_ty) {
+                    if ::core::option_env!(#NEVER_SLEEP_ENV).is_some() {
+                        if let ::core::result::Result::Ok(token) = __consortium_keep_awake() {
+                            __consortium_spawner.spawn(token);
+                        }
+                    }
                     async fn __consortium_main(#input) #output #body
                     #rt::__rt::MainOutcome::__consortium_report(
                         __consortium_main(__consortium_spawner).await,

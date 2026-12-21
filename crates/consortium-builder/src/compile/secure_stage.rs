@@ -71,6 +71,7 @@ pub(super) fn check(bytes: &[u8], layout: &RemoteprocMemoryLayout) -> Result<(),
         ));
     }
     image.check_stage_blocks(&[code, ram])?;
+    image.check_startup_ranges(&[code, ram])?;
     image.check_nsc(&nsc)?;
     image.check_stack(&boot, &window(ram))
 }
@@ -172,6 +173,37 @@ impl<'a> Image<'a> {
                         run.start, load.start, region.name
                     ));
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// The ranges cortex-m-rt's `Reset` writes before `main`, `.bss` zeroed from
+    /// `__sbss` to `__ebss` and `.data` copied from `__sdata` to `__edata`, run
+    /// forwards and stay out of the stage's blocks. A section inserted into the
+    /// linker script between `.bss` and `__ebss = .;` moves `__ebss` into the
+    /// stage's RAM, and the zeroing loop then runs to the end of the address space.
+    /// An image without these symbols (not cortex-m-rt) is not checked.
+    fn check_startup_ranges(&self, regions: &[&RemoteprocNamedRegion]) -> Result<(), String> {
+        for (start, end) in [("__sbss", "__ebss"), ("__sdata", "__edata")] {
+            let (Ok((from, _)), Ok((to, _))) = (self.symbol(start), self.symbol(end)) else {
+                continue;
+            };
+            if to < from {
+                return Err(format!(
+                    "{start}..{end} runs backwards ({from:#x}..{to:#x}): a section inserted \
+                     before `{end} = .;` moved it, and `Reset` would write past the end of RAM"
+                ));
+            }
+            let range = from..to;
+            if let Some(region) = regions
+                .iter()
+                .find(|region| overlap(&range, &window(region)))
+            {
+                return Err(format!(
+                    "{start}..{end} ({from:#x}..{to:#x}) reaches '{}', which stays secure",
+                    region.name
+                ));
             }
         }
         Ok(())

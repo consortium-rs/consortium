@@ -54,7 +54,8 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 /// consortium_pmi_cmse::stage! {
 ///     breadcrumbs: 0x2048_4000, // Optional debug ring base in the OCRAM NS alias.
 ///     reset: [
-///         policy: [[0x5428_0024, 0xffff_ffff, 0x44]], // Read-only GLBAC1.
+///         // GLBAC1: secure read/write, non-secure read-only.
+///         policy: [[0x5428_0024, 0xffff_ffff, 0x6644]],
 ///         grants: [
 ///             [0x5428_0460, 0x00f0_0000, 0x0090_0000], // CCM.
 ///             // Code and system TCM grants follow.
@@ -63,7 +64,7 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 ///         core: [/* NSACR, SHCSR and NVIC_ITNS */],
 ///         ocram: [[0x5902_6580, 0x8888_8888, 0x8888_8888]],
 ///     ],
-///     clocks: [{ lpcg: 0x8a00, grant: [0x5428_0454, 0x8000_0000, 0x8000_0000] }],
+///     clocks: [{ lpcg: 0x8f40, root: 0x1100, grant: [0x5428_0458, 0x0008_0000, 0x0008_0000] }],
 ///     pads: [{ pad: 0x10, mux: 0x10, daisy: 0, ctl: 0x021e,
 ///              ctl_offset: 0x1c0, ctl_mask: 0x67e, gpio: [0x5381_0010, 1, 0] }],
 /// }
@@ -74,7 +75,11 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 /// that block to its boot state (secure, GLBAC0) while they write an LPCG,
 /// because a block granted to non-secure code refuses secure accesses.
 /// Clock `grant` entries set NSE bits only, with `clear == set`. Their rows of
-/// one LPCG key must be adjacent.
+/// one LPCG key must be adjacent and name the same `root`. A clock's optional
+/// `root` is the CCM-relative offset of the functional root feeding its gate
+/// (`CLOCK_ROOTn_CONTROL`). The gate's first claim clears that root's `OFF`
+/// bit before it opens the LPCG, and no release sets it again (Linux may hold
+/// the same root by then).
 /// Only `grants`, `ocram`, and clock `grant` entries are replayed with `set = 0`
 /// at reset, before the stage reads the non-secure vectors. Keep only DID 2
 /// TRDC block words in these lists, using their secure addresses. The clear
@@ -106,7 +111,7 @@ macro_rules! stage {
             core: [$($core:expr),* $(,)?],
             ocram: [$($ocram:expr),* $(,)?] $(,)?
         ],
-        clocks: [$({ lpcg: $lpcg:expr, grant: $clock_grant:expr }),* $(,)?],
+        clocks: [$({ lpcg: $lpcg:expr $(, root: $root:expr)?, grant: $clock_grant:expr }),* $(,)?],
         pads: [$({ pad: $pad:expr, mux: $mux:expr, daisy: $daisy:expr, ctl: $ctl:expr
                   $(, ctl_offset: $ctl_offset:expr, ctl_mask: $ctl_mask:expr, gpio: $gpio:expr $(, gpio_trdc: $gpio_trdc:expr $(, icns: $icns:expr)? )? )?
                 }),* $(,)?]
@@ -115,7 +120,7 @@ macro_rules! stage {
         const _: () = {
             use $crate::__stage::{
                 Clock, Gate, Op, Pad, Row, State, Table, ccm, gate_count, gates, revoke_ops,
-                rows, version, word_count,
+                roots, rows, version, word_count,
             };
 
             const BREADCRUMBS: u32 = $crate::stage!(@breadcrumbs $($breadcrumbs)?);
@@ -124,7 +129,11 @@ macro_rules! stage {
             const SAU: &[Op] = &[$($sau),*];
             const CORE: &[Op] = &[$($core),*];
             const OCRAM: &[Op] = &[$($ocram),*];
-            const CLOCKS: &[Clock] = &[$(Clock { lpcg: $lpcg, grant: $clock_grant }),*];
+            const CLOCKS: &[Clock] = &[$(Clock {
+                lpcg: $lpcg,
+                root: $crate::stage!(@root $($root)?),
+                grant: $clock_grant,
+            }),*];
             const PADS: &[Pad] = &[$(
                 $crate::stage!(@pad $pad, $mux, $daisy, $ctl $(, $ctl_offset, $ctl_mask, $gpio $(, $gpio_trdc $(, $icns)? )? )?)
             ),*];
@@ -150,6 +159,11 @@ macro_rules! stage {
             #[unsafe(link_section = ".s2_ops")]
             #[used]
             static __s_gates: Table<Gate, GATES> = gates(CLOCKS);
+
+            #[unsafe(no_mangle)]
+            #[unsafe(link_section = ".s2_ops")]
+            #[used]
+            static __s_roots: Table<u32, GATES> = roots(CLOCKS);
 
             #[unsafe(no_mangle)]
             #[unsafe(link_section = ".s2_ops")]
@@ -201,6 +215,8 @@ macro_rules! stage {
             icns: $icns,
         }
     };
+    (@root) => { $crate::__stage::NO_ROOT };
+    (@root $root:expr) => { $root };
     (@breadcrumbs) => { 0 };
     (@breadcrumbs $addr:expr) => { $addr };
     (@table $name:ident, $entry:ty, $entries:ident) => {

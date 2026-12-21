@@ -24,9 +24,10 @@
 # (`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): USART6,
 # ADC3, TIM6, HPDMA3, IWDG3 and the LED and button GPIOs. SPI3, FDCAN1, LPTIM3
 # and I3C2 go beyond it, so the RIF snippet differs from the DK's reference
-# there. It avoids TIM3, UART5 and I2C1, whose singletons switch the melt-pot
-# firmware's HIL checks on (`mcu/build.rs`): built, this is the bring-up
-# firmware with the extra peripherals handed out and unused.
+# there. It avoids TIM3 and I2C1, whose singletons switch the melt-pot
+# firmware's HIL checks on (`mcu/build.rs`; USART6 switches the platform check
+# only together with I2C1): built, this is the bring-up firmware with the extra
+# peripherals handed out and unused.
 
 [profile]
 chip          = "stm32mp257fak3"

@@ -885,6 +885,24 @@ impl<S: Side, D: Doorbell, R: RegionSharedMemoryTransportable> TryRecvTransport
     }
 }
 
+/// A handshake word can be ready before `park_until` polls its wait. Give a
+/// latched notification one chance to clear before handing the line to the
+/// next phase. Never wait for an edge: it may already have been consumed or
+/// coalesced. A concurrent first message remains visible in its slot and
+/// receive always scans before parking.
+async fn consume_pending<D: Doorbell>(doorbell: &mut D, ch: Chan) -> Result<(), Error<D>> {
+    use core::task::Poll;
+
+    let mut wait = core::pin::pin!(doorbell.wait(ch));
+    core::future::poll_fn(|cx| {
+        Poll::Ready(match wait.as_mut().poll(cx) {
+            Poll::Ready(Err(error)) => Err(Error::Doorbell(error)),
+            Poll::Ready(Ok(_)) | Poll::Pending => Ok(()),
+        })
+    })
+    .await
+}
+
 /// The primary end of the descriptor handshake: publish the layout, ring, and
 /// wait for the secondary's ack.
 ///
@@ -941,6 +959,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
             })
         })
         .await?;
+        consume_pending(&mut link.doorbell, self.rx.ch).await?;
         link.put(CONFIRM, s);
         link.region.flush();
         link.doorbell
@@ -995,6 +1014,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
                 }
             })
             .await?;
+            consume_pending(&mut link.doorbell, self.rx.ch).await?;
             // Echo our identity even on a schema disagreement. This wakes a
             // waiting primary and lets a live primary notice a firmware reload.
             if let Ok(desc) = &result {
@@ -1026,6 +1046,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
             })
             .await?;
             if confirmed {
+                consume_pending(&mut link.doorbell, self.rx.ch).await?;
                 link.sessions = Some((p, s));
                 break;
             }

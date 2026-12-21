@@ -4,8 +4,8 @@
 # interrupt executor (SUP-D2) and a pair of GPIO pads wired to each other for the
 # edge interrupts (SUP-D1). The firmware sees `pub EDGE_SENSE:` in the generated
 # module and runs `mcu/src/runtime_check.rs`, which prints graded `HIL D1`..`HIL D4`
-# lines before the IPC stages. Fit a jumper from PG9 to PG10 on the expansion
-# header (the SUP-C1.8 loopback jumper). Build with
+# lines before the IPC stages. Fit a jumper across pins 8 and 10 of the 40-pin
+# expansion header (PF13 to PF14, the SUP-C1.8 loopback jumper). Build with
 # `csti build --manifest Consortium.runtime.toml --dist dist-runtime`; the runbook
 # is `docs/book/src/dev/verification/runtime-runs.md`.
 
@@ -82,8 +82,8 @@ core      = "cm33"
 interrupt = "SPI8"
 priority  = 0x40
 
-# HIL D1: PG9 drives PG10 through the jumper. PG10 takes both edges on its EXTI1
-# line; PG9 is a plain output.
+# HIL D1: PF13 drives PF14 through the jumper. PF14 takes both edges on its EXTI1
+# line; PF13 is a plain output.
 [gpio]
-PG9  = { initial = "inactive", mode = "output", name = "edge_drive", owner = "cm33" }
-PG10 = { bias = "pull-down", interrupt = "both", name = "edge_sense", owner = "cm33" }
+PF13 = { initial = "inactive", mode = "output", name = "edge_drive", owner = "cm33" }
+PF14 = { bias = "pull-down", interrupt = "both", name = "edge_sense", owner = "cm33" }

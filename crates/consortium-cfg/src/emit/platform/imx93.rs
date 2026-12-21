@@ -10,7 +10,7 @@
 
 //! Lowers the resolved CM33 resources into the secure reset stage's ABI.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use consortium_data::{
     chipmap::{ChipMap, ClockGate, IrqEntry, PeripheralEntry},
@@ -29,6 +29,7 @@ use quote::quote;
 use crate::{
     CfgError,
     analysis::{VectorTable, memory_layout::IMX93_NSC_BYTES},
+    emit::rust::executor::Executor,
     ir::{
         Function, Owner, PlatformUser, Resource, ResourceId, ResourceInfo, ResourceKey, SystemIr,
     },
@@ -40,6 +41,8 @@ type Ops = BTreeMap<u32, (u32, u32)>;
 
 const SECURE_ALIAS_OFFSET: u32 = 0x1000_0000;
 const NVIC_ITNS: u32 = 0xe000_e380;
+/// `CLOCK_ROOTn_CONTROL` stride in CCM.
+const CCM_ROOT_STRIDE: u32 = 0x80;
 
 #[derive(Debug)]
 pub(crate) struct Plan {
@@ -50,6 +53,9 @@ pub(crate) struct Plan {
     core: Vec<Op>,
     ocram: Vec<Op>,
     clocks: Vec<(u32, Op)>,
+    /// Each LPCG key's CCM root (`CLOCK_ROOTn_CONTROL` offset), for the keys
+    /// whose peripheral has one in the chip dump. The first claim turns it on.
+    roots: BTreeMap<u32, u32>,
     pads: Vec<Pad>,
 }
 
@@ -69,6 +75,7 @@ struct Pad {
 pub(crate) fn plan(
     ir: &SystemIr,
     vectors: &VectorTable,
+    executors: &HashMap<VisibleCore, Vec<Executor>>,
 ) -> Result<Option<(VisibleCore, Plan)>, CfgError> {
     let Some((core, stage)) = ir.functions().iter().find_map(|function| match function {
         Function::SecureStage { core, regions } => Some((*core, regions)),
@@ -94,7 +101,9 @@ pub(crate) fn plan(
     let policy = [
         ccm.mbc_base() + 0x20 + 4 * u32::from(ro_policy),
         u32::MAX,
-        0x44,
+        // Keep secure RW across warm restart. Non-secure CCM and
+        // ANATOP clients retain read-only access in both privilege levels.
+        0x6644,
     ];
     let ccm_grant = ccm.op(*block, Some(ro_policy));
 
@@ -117,7 +126,7 @@ pub(crate) fn plan(
     let mut ocram = Ops::new();
     let mut breadcrumbs = None;
     let mut irqs = BTreeSet::new();
-    let mut clocks = BTreeMap::<u32, Ops>::new();
+    let mut clocks = BTreeMap::<u32, (Option<u32>, Ops)>::new();
     let mut gpio_pads = BTreeMap::new();
     let mut force_input = BTreeSet::new();
     let mut pad_ids = Vec::new();
@@ -201,6 +210,17 @@ pub(crate) fn plan(
             .get(&core)
             .and_then(|line| u16::try_from(line.number).ok())
     }));
+
+    // An `[executor.*]` line is raised by nothing but the executor's own pend, so
+    // no resource routes it. Left secure, the non-secure firmware's enable, priority
+    // and pend writes to it are ignored and the executor never runs (FRDM-i.MX93,
+    // 2026-12-21). `resolve::executor` already refused steered lines.
+    for executor in executors.get(&core).into_iter().flatten() {
+        let irq = map
+            .irq(&executor.interrupt)
+            .expect("resolve::executor checked the executor's line");
+        irqs.insert(nvic_line(map, irq));
+    }
 
     for (index, resource) in ir.resources().iter().enumerate() {
         if !resource.grants.iter().any(|grant| {
@@ -319,9 +339,13 @@ pub(crate) fn plan(
             sau,
             core: core_ops,
             ocram: ops(ocram).collect(),
+            roots: clocks
+                .iter()
+                .filter_map(|(&key, &(root, _))| Some((key, root?)))
+                .collect(),
             clocks: clocks
                 .into_iter()
-                .flat_map(|(key, grants)| ops(grants).map(move |op| (key, op)))
+                .flat_map(|(key, (_, grants))| ops(grants).map(move |op| (key, op)))
                 .collect(),
             pads,
         },
@@ -441,7 +465,7 @@ fn add_clock(
     resource: &Resource,
     entry: &PeripheralEntry,
     window: (u32, u32),
-    clocks: &mut BTreeMap<u32, Ops>,
+    clocks: &mut BTreeMap<u32, (Option<u32>, Ops)>,
 ) -> Result<(), CfgError> {
     let Some(ClockGate::Lpcg { offset, .. }) = entry.clock else {
         return Err(err_for(resource, "no LPCG key in the CM33 chip map"));
@@ -450,30 +474,43 @@ fn add_clock(
     if blocks.is_empty() {
         return Err(err_for(resource, "the register window has no TRDC block"));
     }
+    // The functional root above the gate. Linux's `clk_disable_unused` leaves
+    // every root no Linux driver holds `OFF`, so the claim turns it on
+    // (FRDM-i.MX93, 2026-12-21).
+    let root = entry
+        .clock_root
+        .as_ref()
+        .and_then(|root| root.index)
+        .map(|index| u32::from(index) * CCM_ROOT_STRIDE);
+    let (known, ops) = clocks.entry(offset).or_insert((root, Ops::new()));
+    if *known != root {
+        return Err(err_for(
+            resource,
+            "two resources on one LPCG gate name different CCM roots",
+        ));
+    }
     for (bank, block) in blocks {
-        merge(clocks.entry(offset).or_default(), bank.op(block, None));
+        merge(ops, bank.op(block, None));
     }
     Ok(())
 }
 
 fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Vec<Op>, CfgError> {
     let database = &ir.target().database;
-    let mut regions = Vec::new();
-    let mut nsc_limit = 0;
-    for (id, name) in stage.iter().zip(["code_tcm", "system_tcm"]) {
-        let ResourceInfo::RemoteprocMemory { origin, length, .. } = ir[*id].info else {
-            unreachable!("secure-stage TCM is a resolved remoteproc resource");
-        };
-        let memory = banks(database)
-            .find(|bank| bank.memory.name == name)
-            .expect("i.MX 93 TRDC geometry covers both TCM windows")
-            .memory;
-        let limit = u32::try_from(origin + length).expect("secure-stage TCM is 32-bit");
-        let end = memory.base + memory.block_size * u32::from(memory.block_count);
-        regions.push((limit, end, false));
-        if name == "code_tcm" {
-            nsc_limit = limit;
-        }
+    let ResourceInfo::RemoteprocMemory { origin, length, .. } = ir[stage[0]].info else {
+        unreachable!("secure-stage code is a resolved remoteproc resource");
+    };
+    let code = banks(database)
+        .find(|bank| bank.memory.name == "code_tcm")
+        .expect("i.MX 93 TRDC geometry covers code TCM")
+        .memory;
+    let nsc_limit = u32::try_from(origin + length).expect("secure-stage TCM is 32-bit");
+    let code_end = code.base + code.block_size * u32::from(code.block_count);
+    let mut regions = vec![(nsc_limit, code_end, false)];
+    for bank in secure_stage::system_ram(database) {
+        let base = u32::try_from(bank.origin).expect("system TCM is 32-bit");
+        let length = u32::try_from(bank.length).expect("system TCM is 32-bit");
+        regions.push((base, base + length, false));
     }
     if has_ocram {
         // Use the reachable OCRAM window from the core map. TRDC controls
@@ -598,11 +635,15 @@ pub(crate) fn pad_control(config: PadConfig) -> (u32, u32) {
 
 impl Plan {
     pub(crate) fn expected_version(&self) -> u32 {
-        use consortium_pmi_cmse::facts::{Clock, Pad, version};
+        use consortium_pmi_cmse::facts::{Clock, NO_ROOT, Pad, version};
         let clocks: Vec<_> = self
             .clocks
             .iter()
-            .map(|&(lpcg, grant)| Clock { lpcg, grant })
+            .map(|&(lpcg, grant)| Clock {
+                lpcg,
+                root: self.roots.get(&lpcg).copied().unwrap_or(NO_ROOT),
+                grant,
+            })
             .collect();
         let pads: Vec<_> = self
             .pads
@@ -644,7 +685,11 @@ impl Plan {
         let clocks = self.clocks.iter().map(|&(key, op)| {
             let lpcg = hex(key);
             let grant = op_tokens(op);
-            quote! { { lpcg: #lpcg, grant: #grant } }
+            let root = self.roots.get(&key).map(|&root| {
+                let root = hex(root);
+                quote! { root: #root, }
+            });
+            quote! { { lpcg: #lpcg, #root grant: #grant } }
         });
         let pads = self.pads.iter().map(|pad| {
             let [key, mux, daisy, ctl, ctl_offset, ctl_mask] = [
@@ -748,9 +793,34 @@ bias = "pull-down"
         let (core, stage) = analyses.imx93_stage.as_ref().unwrap();
 
         assert_eq!(stage.breadcrumbs, Some(0x2048_4000));
-        assert_eq!(stage.policy, [0x5428_0024, u32::MAX, 0x44]);
+        assert_eq!(stage.policy, [0x5428_0024, u32::MAX, 0x6644]);
+        assert_eq!(stage.grants[1], [0x5428_0464, 15, 9]);
+        // Exact masks exclude the Linux table and every failing P7 block.
+        assert_eq!(
+            stage.grants[2..],
+            [
+                [0x5428_2440, 0x8888_8800, 0x8888_8800],
+                [0x5428_2444, 0x8888_8888, 0x8888_8888],
+                [0x5428_2448, 0x8888_8888, 0x8888_8888],
+                [0x5428_244c, 0x8888_8888, 0x8888_8888],
+                [0x5428_2580, 0x8888_8000, 0x8888_8000],
+                [0x5428_2584, 0x0888_8888, 0x0888_8888],
+                [0x5428_2588, 0x8888_0000, 0x8888_0000],
+                [0x5428_258c, 0x0008_8888, 0x0008_8888],
+            ]
+        );
+        assert_eq!(
+            stage.sau[4..10],
+            [
+                [0xe000_edd8, u32::MAX, 1],
+                [0xe000_eddc, u32::MAX, 0x2000_3000],
+                [0xe000_ede0, u32::MAX, 0x2000_efe1],
+                [0xe000_edd8, u32::MAX, 2],
+                [0xe000_eddc, u32::MAX, 0x2001_4000],
+                [0xe000_ede0, u32::MAX, 0x2001_cfe1],
+            ]
+        );
         assert_eq!(stage.grants[0], [0x5428_0460, 0x00f0_0000, 0x0090_0000]);
-        assert_eq!(stage.grants[2], [0x5428_2440, 0x8888_8800, 0x8888_8800]);
         assert_eq!(
             stage.ocram,
             [[0x5902_6440, 0x8088, 0x8088], [0x5902_6580, 0x8088, 0x8088]]
@@ -767,6 +837,8 @@ bias = "pull-down"
         );
         assert!(stage.clocks.contains(&(0x8540, [0x5428_044c, 0x88, 0x88])));
         assert!(stage.clocks.contains(&(0x88c0, [0x5247_0580, 8, 8])));
+        // LPIT1 (LPCG 0x8a00) runs from bus_aon_root, CCM root 6.
+        assert_eq!(stage.roots.get(&0x8a00), Some(&(6 * 0x80)));
         assert!(stage.core.iter().any(|&[addr, _, set]| {
             addr == NVIC_ITNS
                 && set & ((1 << 15) | (1 << 22) | (1 << 24)) == (1 << 15) | (1 << 22) | (1 << 24)
@@ -781,7 +853,15 @@ bias = "pull-down"
         let clocks: Vec<_> = stage
             .clocks
             .iter()
-            .map(|&(lpcg, grant)| consortium_pmi_cmse::facts::Clock { lpcg, grant })
+            .map(|&(lpcg, grant)| consortium_pmi_cmse::facts::Clock {
+                lpcg,
+                root: stage
+                    .roots
+                    .get(&lpcg)
+                    .copied()
+                    .unwrap_or(consortium_pmi_cmse::facts::NO_ROOT),
+                grant,
+            })
             .collect();
         assert!(consortium_pmi_cmse::__stage::gate_count(&clocks) > 0);
         for clock in &clocks {
@@ -971,6 +1051,30 @@ cm33 = "./mcu"
             stage.clocks,
             [(0x8a00, [0x5428_0454, 0x8000_0000, 0x8000_0000])]
         );
+    }
+
+    /// The executor's line reaches non-secure firmware, and is not routed without it.
+    #[test]
+    fn executor_line_is_routed_non_secure() {
+        let itns_bit = |source: &str| {
+            let frozen = frozen(source);
+            let (core, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+            let map = frozen.ir().target().chipmap(*core).unwrap().unwrap();
+            let irq = map.irq("LPSPI8").unwrap().number;
+            let word = NVIC_ITNS + 4 * u32::from(irq / 32);
+            let [_, _, set] = stage
+                .core
+                .iter()
+                .copied()
+                .find(|&[addr, _, _]| addr == word)
+                .expect("every implemented ITNS word is written");
+            set & (1 << (irq % 32)) != 0
+        };
+        assert!(!itns_bit(MELT_POT));
+        let with_executor = format!(
+            "{MELT_POT}\n[executor.fast]\ncore = \"cm33\"\ninterrupt = \"LPSPI8\"\npriority = 0x40\n"
+        );
+        assert!(itns_bit(&with_executor));
     }
 
     #[test]

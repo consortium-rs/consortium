@@ -62,6 +62,21 @@ which needs no peripheral (not yet on i.MX 95/952). A controller core with no su
 timer, such as the STM32MP25 CM0+, uses its SysTick and emits a note. `true` and
 `false` are rejected: every controller core gets a time driver.
 
+For SysTick, **use optimization level 2 even in debug builds** when the image
+fits. The driver accounts for elapsed cycles and programs the next reload in
+software. Compiler optimization affects how long that work takes and how soon
+the executor can poll a woken task. On the STM32MP257F-DK, enabling level 2
+reduced the measured 1 s period from 1.039068 s to 1.006701 s with the same
+driver. Measure latency on the target before relying on a deadline.
+
+Set this in the firmware's Cargo workspace root. Debug information and debug
+assertions remain enabled by default.
+
+```toml
+[profile.dev]
+opt-level = 2
+```
+
 With `workspace = "unified"`, every endpoint crate is a member of one Cargo workspace
 rooted beside `Consortium.toml`, which must then hold a root `Cargo.toml` with a
 `[workspace]` table. The melt-pot examples use `nested`.
@@ -154,6 +169,11 @@ pad can carry `<INSTANCE>_<SIGNAL>`, that it is bonded out in the package your
 `[profile] chip` part number implies (`stm32mp257fak3` is the VFBGA424 part; a shorter
 chip name skips this check), and that no pad is assigned twice. The error for a pad
 that cannot carry the signal lists the pads that can.
+
+I2C and LPI2C `scl` and `sda` pads default to `drive = "open-drain"` for both
+bare pad names and pin tables. An explicit `drive` takes precedence. Pull-ups
+depend on the board. Set `bias = "pull-up"` on each line that needs an internal
+pull-up.
 
 A pin table can also select `speed` (`low`, `medium`, `high`, or `very-high`),
 `schmitt`, and family-specific `vendor.dse`. The resolver checks which settings

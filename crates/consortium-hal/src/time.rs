@@ -6,23 +6,27 @@
 //! HAL implements [`ReloadCounter`] on it, and [`ReloadTimeDriver`] does the rest once:
 //!
 //! - **Time** is the counter extended in software. Each lap (the cycles from one
-//!   zero to the next) adds its length to a 64-bit cycle count, and the driver divides
-//!   that by the cycles per tick. A lap starts as the counter reaches zero, so a counter
+//!   zero to the next) adds its length to a 64-bit cycle count, and the driver converts
+//!   that to ticks with the exact ratio `tick_hz / clock_hz`, reduced once at start.
+//!   Ticks always come from the total count, so rounding never accumulates, and an
+//!   alarm's deadline rounds up to a cycle, so it never fires early. The counter clock
+//!   need not be a multiple of the tick rate (the i.MX 93 M33 runs at a rate 24 MHz
+//!   ticks do not divide, FRDM-i.MX93, 2026-12-21). A lap starts as the counter reaches zero, so a counter
 //!   value `v` in a lap of `n` cycles has run `(n - v) % n` cycles of it.
 //! - **Alarms** are lap boundaries. The reload value only takes effect at the next
 //!   reload, so an alarm after the current lap sets the length of the next one, which
 //!   keeps time exact. An alarm inside the current lap cannot wait for it: the driver
 //!   restarts the lap there and then, losing the few cycles between reading the counter
 //!   and restarting it. That is the trade Zephyr's tickless `cortex_m_systick` driver
-//!   makes too.
+//!   makes too. If zero races a reload write, the active reload is unknown.
+//!   Restarting from the observed boundary loses the cycles since that boundary
+//!   but keeps subsequent samples on a known lap.
 //! - **Idle**, the laps are as long as the counter allows, so the core wakes once per
 //!   full lap: about every 42 ms for SysTick's 24 bits at 400 MHz.
 //!
 //! Two limits follow from a counter that flags only one pending wrap. The wrap interrupt
 //! must run before a second lap ends, so critical sections must stay shorter than the
-//! shortest lap, which the driver keeps at 50 µs or longer ([`MIN_LAP_US`]). And the
-//! counter clock must be an integer multiple of the tick rate, as for the chip HALs'
-//! timer drivers.
+//! shortest lap, which the driver keeps at 50 µs or longer ([`MIN_LAP_US`]).
 //!
 //! Everything here is behind the `time-driver` feature, because it implements
 //! `embassy_time_driver::Driver`.
@@ -33,11 +37,22 @@ use critical_section::{CriticalSection, Mutex};
 use embassy_time_driver::Driver;
 use embassy_time_queue_utils::Queue;
 
+// Only diagnostic binaries opt into these hooks. They must be bounded,
+// nonblocking and must never re-enter the time driver or log.
+#[cfg(all(feature = "time-trace", target_os = "none"))]
+unsafe extern "Rust" {
+    safe fn __consortium_reload_irq();
+    safe fn __consortium_queue_done();
+    safe fn __consortium_rearm_done();
+    safe fn __consortium_irq_tail();
+    safe fn __consortium_alarm_programmed(waker: &core::task::Waker);
+}
+
 /// The shortest lap the driver programs, in microseconds.
 pub const MIN_LAP_US: u32 = 50;
 
 /// Cycles of the current lap within which the driver does not write the reload value,
-/// so the write cannot race the reload.
+/// to reduce the chance of racing a reload. A delayed write can still cross zero.
 const GUARD: u32 = 64;
 
 /// A down-counting reload timer such as the Cortex-M SysTick.
@@ -83,11 +98,70 @@ struct Laps {
     next: u32,
 }
 
+/// The exact ratio between counter cycles and ticks, `tick_hz / clock_hz` reduced by
+/// their greatest common divisor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Scale {
+    /// Ticks per `cycles` counter cycles.
+    ticks: u64,
+    cycles: u64,
+}
+
+impl Scale {
+    const IDENTITY: Self = Self {
+        ticks: 1,
+        cycles: 1,
+    };
+
+    fn new(tick_hz: u64, clock_hz: u64) -> Self {
+        let g = gcd(tick_hz, clock_hz);
+        Self {
+            ticks: tick_hz / g,
+            cycles: clock_hz / g,
+        }
+    }
+
+    /// Whole ticks elapsed after `cycles` cycles (rounds down).
+    fn ticks(self, cycles: u64) -> u64 {
+        if self.ticks == 1 {
+            return cycles / self.cycles;
+        }
+        match cycles.checked_mul(self.ticks) {
+            Some(n) => n / self.cycles,
+            None => saturate(u128::from(cycles) * u128::from(self.ticks) / u128::from(self.cycles)),
+        }
+    }
+
+    /// The first cycle at which `ticks` ticks have elapsed (rounds up), saturating.
+    fn cycles(self, ticks: u64) -> u64 {
+        if self.ticks == 1 {
+            return ticks.saturating_mul(self.cycles);
+        }
+        match ticks.checked_mul(self.cycles) {
+            Some(n) => n.div_ceil(self.ticks),
+            None => saturate(
+                (u128::from(ticks) * u128::from(self.cycles)).div_ceil(u128::from(self.ticks)),
+            ),
+        }
+    }
+}
+
+fn saturate(n: u128) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
+}
+
+const fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+
 struct Inner<C> {
     counter: Option<C>,
     laps: Laps,
-    /// Counter cycles per tick.
-    divider: u32,
+    /// Cycles to ticks.
+    scale: Scale,
     /// Shortest lap the driver programs, in cycles.
     min_lap: u32,
     queue: Queue,
@@ -102,7 +176,7 @@ impl<C: ReloadCounter> Inner<C> {
                 lap: C::MAX_LAP,
                 next: C::MAX_LAP,
             },
-            divider: 1,
+            scale: Scale::IDENTITY,
             min_lap: 1,
             queue: Queue::new(),
         }
@@ -113,12 +187,9 @@ impl<C: ReloadCounter> Inner<C> {
             clock_hz > 0,
             "time-driver counter clock is unknown or stopped"
         );
-        assert!(
-            tick_hz > 0 && u64::from(clock_hz).is_multiple_of(tick_hz),
-            "time-driver counter clock must be an integer multiple of the tick rate"
-        );
+        assert!(tick_hz > 0, "time-driver tick rate is zero");
         assert!(self.counter.is_none(), "time driver initialized twice");
-        self.divider = (u64::from(clock_hz) / tick_hz) as u32;
+        self.scale = Scale::new(tick_hz, u64::from(clock_hz));
         self.min_lap = (clock_hz / (1_000_000 / MIN_LAP_US))
             .max(4 * GUARD)
             .min(C::MAX_LAP);
@@ -163,7 +234,7 @@ impl<C: ReloadCounter> Inner<C> {
     }
 
     fn now_ticks(&mut self) -> u64 {
-        self.sample().0 / u64::from(self.divider)
+        self.scale.ticks(self.sample().0)
     }
 
     fn clamp(&self, cycles: u64) -> u32 {
@@ -176,7 +247,7 @@ impl<C: ReloadCounter> Inner<C> {
         if self.counter.is_none() {
             return false;
         }
-        let at = at.saturating_mul(u64::from(self.divider));
+        let at = self.scale.cycles(at);
         loop {
             let (now, value) = self.sample();
             if at <= now {
@@ -188,17 +259,52 @@ impl<C: ReloadCounter> Inner<C> {
                 // The current lap runs past the alarm: end it now.
                 let lap = self.clamp(at - now);
                 counter.set_reload(lap - 1);
+                // Computing and writing the reload can be expensive when
+                // executing from DDR. Charge that time to the outgoing lap.
+                // If zero intervened, the alarm is due and the active reload
+                // is ambiguous. Restart from the known boundary in that case.
+                let remaining = counter.value();
+                let wrapped = counter.take_wrap();
                 counter.restart();
+                let origin = if wrapped {
+                    end
+                } else if remaining == 0 {
+                    self.laps.origin
+                } else {
+                    end - u64::from(remaining)
+                };
                 self.laps = Laps {
-                    origin: now,
+                    origin,
                     lap,
                     next: lap,
                 };
-                return true;
+                return at > origin;
             }
             if value != 0 && value >= GUARD {
-                let next = self.clamp(at - end);
+                // The current lap already fires at an exact boundary.
+                // Preload the idle lap while we dispatch that wake. Clamping
+                // zero to min_lap here would retrigger during a slow ISR.
+                let next = if at == end {
+                    C::MAX_LAP
+                } else {
+                    self.clamp(at - end)
+                };
+                if next == self.laps.next {
+                    return true;
+                }
                 counter.set_reload(next - 1);
+                if counter.take_wrap() {
+                    // Zero raced the write. We cannot tell which reload the
+                    // counter latched. Start a known lap at the boundary and
+                    // recheck a deadline there: restart clears the pending IRQ.
+                    counter.restart();
+                    self.laps = Laps {
+                        origin: end,
+                        lap: next,
+                        next,
+                    };
+                    return at > end;
+                }
                 self.laps.next = next;
                 return true;
             }
@@ -210,6 +316,8 @@ impl<C: ReloadCounter> Inner<C> {
         loop {
             let now = self.now_ticks();
             let next = self.queue.next_expiration(now);
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_queue_done();
             if self.program(next) {
                 return;
             }
@@ -219,6 +327,10 @@ impl<C: ReloadCounter> Inner<C> {
     fn schedule_wake(&mut self, at: u64, waker: &core::task::Waker) {
         if self.queue.schedule_wake(at, waker) {
             self.on_wrap();
+            // Still under the scheduling critical section, before an IRQ can
+            // preempt us. This also covers keeping an existing lap.
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_alarm_programmed(waker);
         }
     }
 }
@@ -245,8 +357,7 @@ impl<C: ReloadCounter> ReloadTimeDriver<C> {
     ///
     /// # Panics
     ///
-    /// If `clock_hz` is zero or not an integer multiple of
-    /// `embassy_time_driver::TICK_HZ`, or the driver was already started.
+    /// If `clock_hz` is zero, or the driver was already started.
     pub fn start(&self, counter: C, clock_hz: u32) {
         critical_section::with(|cs| {
             self.inner
@@ -257,7 +368,16 @@ impl<C: ReloadCounter> ReloadTimeDriver<C> {
 
     /// Handle the counter's wrap interrupt.
     pub fn on_interrupt(&self) {
-        critical_section::with(|cs| self.with(cs, Inner::on_wrap));
+        #[cfg(all(feature = "time-trace", target_os = "none"))]
+        __consortium_reload_irq();
+        critical_section::with(|cs| {
+            self.with(cs, Inner::on_wrap);
+            // SPI8 can preempt immediately on release. Record rearm first.
+            #[cfg(all(feature = "time-trace", target_os = "none"))]
+            __consortium_rearm_done();
+        });
+        #[cfg(all(feature = "time-trace", target_os = "none"))]
+        __consortium_irq_tail();
     }
 
     fn with<R>(&self, cs: CriticalSection<'_>, f: impl FnOnce(&mut Inner<C>) -> R) -> R {
@@ -304,6 +424,8 @@ mod tests {
         wraps: std::cell::RefCell<Vec<u64>>,
         /// Cycles each `value` read costs, so samples move time along.
         read_cost: Cell<u32>,
+        /// Time spent computing and issuing the next reload write.
+        write_cost: Cell<u32>,
     }
 
     impl Model {
@@ -345,6 +467,7 @@ mod tests {
         }
 
         fn set_reload(&self, reload: u32) {
+            self.0.tick(u64::from(self.0.write_cost.get()));
             assert!(reload < Self::MAX_LAP);
             self.0.reload.set(reload);
         }
@@ -475,6 +598,72 @@ mod tests {
     }
 
     #[test]
+    fn wrap_during_reload_write_does_not_invent_a_short_lap() {
+        let (mut inner, model) = driver();
+        let end = u64::from(Fake::MAX_LAP);
+        model.tick(end - u64::from(GUARD) - 1);
+        model.write_cost.set(GUARD + 8);
+        let deadline = end / 64 + 100;
+        assert!(inner.program(deadline));
+        // The old reload was latched before the write. Interpreting its
+        // large current value against the new short lap corrupts time.
+        assert_eq!(inner.now_ticks(), end / 64);
+        run(&mut inner, &model, 6_500, 0);
+        let wraps = model.wraps.borrow();
+        assert_eq!(wraps.len(), 2);
+        assert!((deadline * 64..deadline * 64 + 64).contains(&wraps[1]));
+    }
+
+    #[test]
+    fn boundary_alarm_does_not_trigger_extra_interrupts_during_dispatch() {
+        let (mut inner, model) = driver();
+        let first = u64::from(Fake::MAX_LAP);
+        let deadline = first + 5_000 * 64;
+        model.tick(100);
+        inner.schedule_wake(deadline / 64, core::task::Waker::noop());
+
+        // An intermediate interrupt starts the final 5 ms lap. At the
+        // deadline the DK spends over 50 us waking the task before rearming.
+        model.tick(first + 20 - model.cycles.get());
+        inner.on_wrap();
+        model.tick(deadline + 20 - model.cycles.get());
+        let now = inner.now_ticks();
+        assert_eq!(now, deadline / 64);
+        let next = inner.queue.next_expiration(now);
+        assert_eq!(next, u64::MAX);
+        model.tick(60 * 64);
+        assert!(inner.program(next));
+        model.tick(60 * 64);
+        assert_eq!(&*model.wraps.borrow(), &[first, deadline]);
+    }
+
+    #[test]
+    fn a_restart_clearing_a_pending_interrupt_reports_the_due_alarm() {
+        for ticks_before_end in [0, 1] {
+            let (mut inner, model) = driver();
+            let end = u64::from(Fake::MAX_LAP);
+            // Start with a non-idle reload so a boundary deadline still
+            // needs a write, which can race the wrap under test.
+            model.tick(100);
+            assert!(inner.program(end / 64 + 500));
+            model.tick(end - u64::from(GUARD) - 1 - model.cycles.get());
+            model.write_cost.set(GUARD + 8);
+            let deadline = end / 64 - ticks_before_end;
+            assert!(!inner.program(deadline));
+            assert_eq!(inner.now_ticks(), end / 64);
+        }
+    }
+
+    #[test]
+    fn restart_accounts_for_time_spent_programming_the_reload() {
+        let (mut inner, model) = driver();
+        model.tick(64_000);
+        model.write_cost.set(640);
+        assert!(inner.program(2_000));
+        assert_eq!(inner.now_ticks(), model.cycles.get() / 64);
+    }
+
+    #[test]
     fn idle_laps_are_full_length() {
         let (mut inner, model) = driver();
         model.tick(1_000);
@@ -520,10 +709,66 @@ mod tests {
         }
     }
 
+    /// The FRDM-i.MX93's M33 at 250 MHz under 24 MHz ticks: 12 ticks per 125 cycles,
+    /// a ratio no integer divider expresses (2026-12-21).
+    fn uneven() -> (Inner<Fake>, Rc<Model>) {
+        let fake = Fake::default();
+        let model = fake.0.clone();
+        model.read_cost.set(1);
+        let mut inner = Inner::new();
+        inner.begin(fake, 250_000_000, 24_000_000);
+        (inner, model)
+    }
+
     #[test]
-    #[should_panic(expected = "integer multiple")]
-    fn the_clock_must_divide_into_ticks() {
-        let mut inner = Inner::<Fake>::new();
-        inner.begin(Fake::default(), 64_000_001, 1_000_000);
+    fn an_uneven_clock_reduces_to_an_exact_ratio() {
+        let (inner, _) = uneven();
+        assert_eq!((inner.scale.ticks, inner.scale.cycles), (12, 125));
+        let (inner, _) = driver();
+        assert_eq!((inner.scale.ticks, inner.scale.cycles), (1, 64));
+    }
+
+    #[test]
+    fn an_uneven_clock_keeps_time_without_drift() {
+        let (mut inner, model) = uneven();
+        for _ in 0..3 {
+            run(&mut inner, &model, u64::from(Fake::MAX_LAP) + 7_777, 40);
+            let cycles = model.cycles.get();
+            assert_eq!(inner.now_ticks(), cycles * 12 / 125, "at {cycles} cycles");
+        }
+    }
+
+    #[test]
+    fn an_uneven_alarm_never_wakes_early() {
+        // 1 ms and its next three ticks (each a different remainder of 125 / 12),
+        // inside the first lap, then one past several full laps.
+        for at_ticks in [24_000u64, 24_001, 24_002, 24_003, 1_000_007] {
+            let (mut inner, model) = uneven();
+            model.tick(100);
+            assert!(inner.program(at_ticks));
+            let due = (at_ticks * 125).div_ceil(12);
+            run(&mut inner, &model, due + 2_000 - model.cycles.get(), 0);
+            // The last wrap is the alarm's; earlier ones are full idle laps. It lands
+            // on the first cycle at which `at_ticks` have elapsed, give or take the
+            // restart's read-and-write cost.
+            let wrap = *model.wraps.borrow().last().unwrap();
+            assert!(
+                (due..due + 8).contains(&wrap),
+                "{at_ticks}: due {due}, woke {wrap}"
+            );
+            assert!(wrap * 12 / 125 >= at_ticks);
+        }
+    }
+
+    #[test]
+    fn the_scale_saturates_instead_of_overflowing() {
+        let scale = super::Scale::new(24_000_000, 250_000_000);
+        assert_eq!(scale.cycles(u64::MAX), u64::MAX);
+        assert_eq!(
+            u128::from(scale.ticks(u64::MAX)),
+            u128::from(u64::MAX) * 12 / 125
+        );
+        let identity = super::Scale::new(1_000_000, 64_000_000);
+        assert_eq!(identity.cycles(u64::MAX), u64::MAX);
     }
 }

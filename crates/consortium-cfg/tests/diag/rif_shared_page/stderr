@@ -4,6 +4,12 @@ note[CFG0901]: cm0p has no supported time-driver timer, so its SysTick backs the
 3 │ [profile]
   │ ^^^^^^^^^
 
+warning[CFG0901]: SysTick backs the cm0p time driver, so cm0p never sleeps: its executor stays busy at full power. Use TIM2 for a core that sleeps (systick_never_sleeps)
+  ┌─ rif_shared_page/Consortium.toml:3:1
+  │
+3 │ [profile]
+  │ ^^^^^^^^^
+
 note[CFG0807]: clock ck_ker_tim2 needs a live rate; declare [clock.timg1] or add expect
   ┌─ rif_shared_page/Consortium.toml:3:1
   │

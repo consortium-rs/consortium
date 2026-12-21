@@ -79,6 +79,13 @@ pub const CSTI_MANIFEST_PATH_ENV: &str = "CSTI_MANIFEST_PATH";
 /// declares exactly one.
 pub const CSTI_MCU_PATH_ENV: &str = "CSTI_MCU_PATH";
 
+/// Environment variable the builder sets on the `cargo` invocation of a firmware
+/// whose time driver is SysTick. `#[consortium_runtime_mcu::main]` reads it with
+/// `option_env!` and keeps the core from sleeping, because SysTick does not keep time
+/// across sleep on every part (i.MX 93, 2026-12-21). `consortium-macros-impl` holds
+/// the same literal.
+pub const NEVER_SLEEP_ENV: &str = "CONSORTIUM_NEVER_SLEEP";
+
 /// `[profile] workspace`: the Cargo workspace layout of the endpoint crates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -65,8 +65,16 @@ __s_vectors:
     .type __s_reset, %function
     .thumb_func
 __s_reset:
-    @ TRDC survives a remoteproc stop/start. Revoke reset and runtime grants
-    @ before reading TCM or writing breadcrumbs through the secure alias.
+    @ TRDC survives stop/start. As in __s_fault, reclaim both OCRAM ports
+    @ before writing through the secure alias. The full revoke below is
+    @ idempotent and must precede any read of the non-secure TCM vectors.
+    .if CRUMB_NS
+    ldr     r9, =CRUMB_S
+    ldr     r0, =__s_ocram
+    bl      .Lclear_ops
+    dsb     sy
+    progress 0                      @ entered, starting full revoke
+    .endif
     ldr     r0, =__s_revoke
     bl      .Lapply_ops
     dsb     sy
@@ -80,16 +88,13 @@ __s_reset:
     str     r2, [r0], #4
     b       4b
 5:
-    .if CRUMB_NS
-    ldr     r9, =CRUMB_S
-    .endif
     progress 1                      @ secure stage entered, grants revoked
 
     ldr     r6, =__vector_table
     ldr     r7, [r6]
     ldr     r8, [r6, #4]
 
-    ldr     r0, =__s_policy          @ read-only GLBAC before applying the CCM grant
+    ldr     r0, =__s_policy          @ CCM's GLBAC (NS read-only) before its grant
     bl      .Lapply_ops
     ldr     r0, =__s_grants          @ CCM, then TCM
     bl      .Lapply_ops

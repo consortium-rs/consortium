@@ -4,6 +4,12 @@ note[CFG0901]: cm0p has no supported time-driver timer, so its SysTick backs the
 1 │ [profile]
   │ ^^^^^^^^^
 
+warning[CFG0901]: SysTick backs the cm0p time driver, so cm0p never sleeps: its executor stays busy at full power. Use TIM2 for a core that sleeps (systick_never_sleeps)
+  ┌─ cfg0805/Consortium.toml:1:1
+  │
+1 │ [profile]
+  │ ^^^^^^^^^
+
 error[CFG0805]: the owner cannot read clock 'ck_ker_spi8'
   ┌─ cfg0805/Consortium.toml:8:20
   │

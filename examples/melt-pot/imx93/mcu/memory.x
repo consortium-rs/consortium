@@ -3,10 +3,11 @@ MEMORY
 {
   m_interrupts (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1000
   FLASH (rx) : ORIGIN = 0x0ffe2000, LENGTH = 0x1e000
+  RAM2 (rw) : ORIGIN = 0x20014000, LENGTH = 0x9000
   S_CODE (rx) : ORIGIN = 0x0ffe0000, LENGTH = 0x2000
   S_RAM (rw) : ORIGIN = 0x20000000, LENGTH = 0x1000
   m_rsc_tbl_in_tcm (rw) : ORIGIN = 0x2001e000, LENGTH = 0x1000
-  RAM (rwx) : ORIGIN = 0x20003000, LENGTH = 0x1b000
+  RAM (rwx) : ORIGIN = 0x20003000, LENGTH = 0xc000
 }
 
 _stext = 0x0ffe3000;
@@ -45,7 +46,7 @@ SECTIONS
     . = ALIGN(8);
     __s_state_end = .;
   } > S_RAM
-} INSERT AFTER .bss;
+} INSERT AFTER .got;
 __s_stack_base = __s_state_end;
 ASSERT(__s_stack_top - __s_stack_base >= 0x200, "secure stage state leaves too little secure stack");
 

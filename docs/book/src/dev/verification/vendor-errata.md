@@ -10,16 +10,17 @@ whether a newer revision still has the problem before relying on the workaround.
 Where a fix is a patch, the patch header says the same thing in brief. This page
 collects the reasons in one place.
 
-| Entry                                                                                       | Vendor | Kind       | Reported       |
-| ------------------------------------------------------------------------------------------- | ------ | ---------- | -------------- |
-| [CMSIS comment openers and masks](#stm32mp2-cmsis-comment-openers-and-masks)                | ST     | header     | fixed upstream |
-| [RTC and TAMP `HWCFGR` fields](#stm32mp2-rtc-and-tamp-hwcfgr-fields)                        | ST     | header     | no             |
-| [MP21 LPTIM2 HPDMA requests](#stm32mp21-lptim2-hpdma-requests)                              | ST     | header     | open           |
-| [MP21 MSI frequency](#stm32mp21-msi-frequency)                                              | ST     | datasheet  | no             |
-| [eDMA5 GPIO5 requests](#imx-95952-edma5-gpio5-requests)                                     | NXP    | header     | open           |
-| [FRO accuracy](#imx-95952-fro-accuracy)                                                     | NXP    | datasheet  | no             |
-| [`imx-gpu-sdk` recipe](#imx-gpu-sdk-recipe)                                                 | NXP    | BSP recipe | no             |
-| [Family and core names across repositories](#family-and-core-names-across-nxp-repositories) | NXP    | naming     | no             |
+| Entry                                                                                       | Vendor | Kind         | Reported       |
+| ------------------------------------------------------------------------------------------- | ------ | ------------ | -------------- |
+| [CMSIS comment openers and masks](#stm32mp2-cmsis-comment-openers-and-masks)                | ST     | header       | fixed upstream |
+| [RTC and TAMP `HWCFGR` fields](#stm32mp2-rtc-and-tamp-hwcfgr-fields)                        | ST     | header       | no             |
+| [MP21 LPTIM2 HPDMA requests](#stm32mp21-lptim2-hpdma-requests)                              | ST     | header       | open           |
+| [MP21 MSI frequency](#stm32mp21-msi-frequency)                                              | ST     | datasheet    | no             |
+| [eDMA5 GPIO5 requests](#imx-95952-edma5-gpio5-requests)                                     | NXP    | header       | open           |
+| [FRO accuracy](#imx-95952-fro-accuracy)                                                     | NXP    | datasheet    | no             |
+| [`imx-gpu-sdk` recipe](#imx-gpu-sdk-recipe)                                                 | NXP    | BSP recipe   | no             |
+| [Family and core names across repositories](#family-and-core-names-across-nxp-repositories) | NXP    | naming       | no             |
+| [FRDM-i.MX93 header pin 1](#frdm-imx93-expansion-header-pin-1)                              | NXP    | board manual | no             |
 
 ## ST
 
@@ -100,6 +101,19 @@ collects the reasons in one place.
 - **What we use:** each figure at its stated frequency only. At any other trimmed rate
   the range is unknown, and an `expect` below the FRO is the `imprecise_clock` lint.
 - **Where:** [Clocks](../support/cfg/pipeline.md#oscillators).
+- **Status:** not reported.
+
+### FRDM-i.MX93 expansion header pin 1
+
+- **Found in:** the FRDM-i.MX93 board user manual, Rev. 3.0 (23 January 2026).
+- **What it says:** nothing. The manual gives the 40-pin expansion header's signals
+  by pin number, but nowhere says which corner is pin 1.
+- **What we use:** pin 1 is the **top-left** pin when the board is held with
+  **EXPI on the right** of the header. This was checked against NXP's public PCB layout
+  for the board, `LAY-94611_B2.brd`. Count from there before fitting a jumper or probe,
+  such as the runtime run's GPIO_IO05-to-GPIO_IO06 jumper.
+- **Where:** [Runtime runs, FRDM-i.MX93](runtime-runs.md#frdm-imx93) and
+  [Platform runs, FRDM-i.MX93](platform-runs.md#frdm-imx93-sup-c29).
 - **Status:** not reported.
 
 ### `imx-gpu-sdk` recipe

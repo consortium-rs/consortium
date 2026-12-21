@@ -275,3 +275,13 @@ Skeletons for each subsystem, most later rewritten.
   ([Support](support.md#dec-20-2026)).
 - **2026-12-20** **HAL/cfg.** `SUP-D5` the SysTick time driver: `time_driver = "systick"`,
   and the STM32MP25 CM0+ falls back to it ([detail](support.md#dec-20-2026)).
+- **2026-12-21** **HAL/HIL.** `SUP-C1.8` the STM32MP257F-DK platform run passes every graded
+  stage; the time base is right ([detail](support.md#dec-21-2026)).
+- **2026-12-21** **HAL/HIL.** `SUP-C3.6` the FRDM-i.MX95 platform and refusal runs pass
+  every graded stage ([detail](support.md#dec-21-2026)).
+- **2026-12-21** **PMI/HIL.** `SUP-C2.9` the FRDM-i.MX93 platform run passes every graded
+  stage, `remoteproc` restart included ([detail](support.md#dec-21-2026)).
+- **2026-12-22** **HAL/cfg.** `SUP-D5.2` a SysTick core never sleeps, with the
+  `systick_never_sleeps` lint ([detail](support.md#dec-22-2026)).
+- **2026-12-22** **HAL/HIL.** `SUP-D1.8` GPIO edge interrupts pass on the DK and the
+  FRDM-i.MX93, closing `SUP-D1` ([detail](support.md#dec-22-2026)).

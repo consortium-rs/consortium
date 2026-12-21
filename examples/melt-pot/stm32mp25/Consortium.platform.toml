@@ -3,7 +3,7 @@
 # SUP-C1.8 board run: the bring-up manifest plus resources the M33 owns, chosen
 # from what the DK's reference configuration gives CID2 (CubeMX
 # `CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`). The
-# firmware sees `pub UART5:` in the generated module and runs
+# firmware sees `pub USART6:` in the generated module and runs
 # `mcu/src/platform_check.rs`, which prints graded `HIL P1`..`HIL P5` lines
 # before the IPC stages. Build with
 # `csti build --manifest Consortium.platform.toml --dist dist-platform`; the
@@ -76,12 +76,13 @@ mtu           = 128
 [clock.hse]
 rate = 40_000_000
 
-# HIL P4: UART5 on the expansion header's PG9 (TX) and PG10 (RX). A jumper
-# between the two pads turns the transmit check into a loopback.
-[peripheral.uart5]
+# HIL P4: USART6 on the expansion header's PF13 (TX, pin 8) and PF14 (RX, pin 10),
+# which the DK reference configuration gives the M33 and Linux leaves disabled. A
+# jumper across pins 8 and 10 turns the transmit check into a loopback.
+[peripheral.usart6]
 owner  = "cm33"
-pin.tx = "PG9"
-pin.rx = "PG10"
+pin.tx = "PF13"
+pin.rx = "PF14"
 
 # Carried from SUP-A4: the I2C check, now with its pads muxed and its RCC gate
 # opened by the claim seam instead of a hand-written write. Nothing answers the
@@ -89,8 +90,8 @@ pin.rx = "PG10"
 [peripheral.i2c1]
 owner     = "cm33"
 frequency = 100_000
-pin.scl   = "PG13"
-pin.sda   = "PI1"
+pin.scl   = { bias = "pull-up", drive = "open-drain", pad = "PG13" }
+pin.sda   = { bias = "pull-up", drive = "open-drain", pad = "PI1" }
 
 # HIL P5: the orange LED (LED3) and the USER2 button, which has a pull-up on
 # the board and reads high while it is not pressed.

@@ -61,7 +61,20 @@ const RX_CHAN: u32 = 0;
 /// `party.cm33.chan`: the CM33 rings it.
 const TX_CHAN: u32 = 1;
 const DOORBELL: Interrupt = Interrupt::IPCC1_RX;
+#[cfg(not(systick_time_driver))]
 const TIMER: Interrupt = Interrupt::TIM2;
+/// SysTick's control and status register: `ENABLE` (bit 0), `TICKINT` (bit 1).
+#[cfg(systick_time_driver)]
+const SYST_CSR: usize = 0xE000_E010;
+/// SysTick is system exception 15: word 15 of the vector table.
+#[cfg(systick_time_driver)]
+const SYSTICK_EXCEPTION: usize = 15;
+
+#[cfg(systick_time_driver)]
+unsafe extern "C" {
+    /// The `SysTick` vector generated code defines for the SysTick time driver.
+    fn SysTick();
+}
 
 const SCB_ICSR: usize = 0xE000_ED04;
 const SCB_VTOR: usize = 0xE000_ED08;
@@ -95,6 +108,33 @@ fn vector(irq: Interrupt) -> (u32, u32, usize) {
     let fetched = rd((vtor & !(align - 1)) | ((16 + n) * 4));
     let linked = rd(__INTERRUPTS.as_ptr() as usize + n * 4);
     (fetched, linked, align)
+}
+
+/// M2 for a core whose time driver is its SysTick (SUP-D5): the counter and its
+/// exception are on, and the vector table's exception 15 is the generated handler.
+#[cfg(systick_time_driver)]
+fn check_systick() -> bool {
+    let csr = rd(SYST_CSR);
+    let running = csr & 0b11 == 0b11;
+    let vtor = rd(SCB_VTOR) as usize;
+    let fetched = rd(vtor + SYSTICK_EXCEPTION * 4);
+    let linked = SysTick as usize as u32;
+    let ok = running && fetched == linked;
+    if ok {
+        defmt::info!(
+            "HIL M2 PASS time driver SysTick exception 15 vector {=u32:#010x} reaches its handler, SYST_CSR={=u32:#x}",
+            fetched,
+            csr
+        );
+    } else {
+        defmt::error!(
+            "HIL M2 FAIL time driver SysTick: fetched vector {=u32:#010x}, linked handler {=u32:#010x}, SYST_CSR={=u32:#x} (ENABLE and TICKINT needed)",
+            fetched,
+            linked,
+            csr
+        );
+    }
+    ok
 }
 
 fn check_vector(irq: Interrupt, what: &str) -> bool {
@@ -136,7 +176,10 @@ pub fn launched() {
         defmt::warn!("HIL M1 VTOR does not point at this image's vector table");
     }
     let doorbell = check_vector(DOORBELL, "doorbell IPCC1_RX");
+    #[cfg(not(systick_time_driver))]
     let timer = check_vector(TIMER, "time driver TIM2");
+    #[cfg(systick_time_driver)]
+    let timer = check_systick();
     if doorbell && timer {
         defmt::info!("HIL M2 PASS interrupt routing");
     }

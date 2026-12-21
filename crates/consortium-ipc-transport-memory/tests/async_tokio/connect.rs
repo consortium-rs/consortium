@@ -178,3 +178,72 @@ fn unsplit_rejects_different_windows() {
         Err(consortium_ipc_transport_memory::Error::MismatchedHalves)
     ));
 }
+
+/// Finish the primary synchronously inside the secondary's ACK, before it
+/// can check CONFIRM or register a second wait.
+#[tokio::test]
+async fn fast_confirmation_leaves_the_first_command_line_free() {
+    use consortium_core::ipc::Doorbell;
+    use futures::{FutureExt, poll};
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    };
+
+    struct LatchedBell<'a, F> {
+        pending: &'a [AtomicBool; 2],
+        on_ring: F,
+    }
+
+    impl<F: Fn() + Sync> Doorbell for LatchedBell<'_, F> {
+        type Error = std::io::Error;
+
+        fn ring(&self, ch: Chan) -> Result<(), Self::Error> {
+            if self.pending[ch.id() as usize].swap(true, Ordering::Release) {
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            (self.on_ring)();
+            Ok(())
+        }
+
+        async fn wait(&self, ch: Chan) -> Result<Chan, Self::Error> {
+            while !self.pending[ch.id() as usize].swap(false, Ordering::Acquire) {
+                tokio::task::yield_now().await;
+            }
+            Ok(ch)
+        }
+    }
+
+    let mut backing = [0u32; REGION_LEN / 4];
+    let region = unsafe { UncachedRegion::new(backing.as_mut_ptr().cast(), REGION_LEN) };
+    let pending = &[AtomicBool::new(false), AtomicBool::new(false)];
+    let (tx, rx) = unsafe { (Chan::new_unchecked(0), Chan::new_unchecked(1)) };
+    let bell = LatchedBell {
+        pending,
+        on_ring: || {},
+    };
+    let mut primary =
+        unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, bell, region.clone()) };
+    let layout = DescriptorLayout::new(2, MTU);
+    {
+        let p = Mutex::new(Box::pin(primary.connect(layout)));
+        let bell = LatchedBell {
+            pending,
+            on_ring: || {
+                assert!(matches!(
+                    p.lock().unwrap().as_mut().now_or_never(),
+                    Some(Ok(()))
+                ));
+            },
+        };
+        let mut secondary =
+            unsafe { SharedMemoryTransport::<Secondary, _, _>::new(rx, tx, bell, region) };
+        let mut s = core::pin::pin!(secondary.connect(layout));
+        assert!(poll!(&mut s).is_pending());
+        assert!(p.lock().unwrap().as_mut().now_or_never().is_none());
+        assert!(matches!(s.now_or_never(), Some(Ok(()))));
+    }
+    assert!(!pending[0].load(Ordering::Acquire));
+    assert!(!pending[1].load(Ordering::Acquire));
+    assert!(primary.send(b"ping").await.is_ok());
+}

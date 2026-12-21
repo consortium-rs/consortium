@@ -5,19 +5,19 @@ resources
   Core(Mcore(Cm33)) Rw peripheral.i2c1.owner Declared
 1: Peripheral("TIM2") Peripheral { singleton: "TIM2" }
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-2: Peripheral("UART5") Peripheral { singleton: "UART5" }
-  Core(Mcore(Cm33)) Rw peripheral.uart5.owner Declared
+2: Peripheral("USART6") Peripheral { singleton: "USART6" }
+  Core(Mcore(Cm33)) Rw peripheral.usart6.owner Declared
 3: Pad("PC11") Pad { mux: Additional, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw gpio.PC11 Declared
-4: Pad("PG10") Pad { mux: Af(5), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.uart5.pin.rx Declared
-5: Pad("PG13") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+4: Pad("PF13") Pad { mux: Af(3), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.usart6.pin.tx Declared
+5: Pad("PF14") Pad { mux: Af(3), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.usart6.pin.rx Declared
+6: Pad("PG13") Pad { mux: Af(9), electrical: PadConfig { bias: Some(PullUp), drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.scl Declared
-6: Pad("PG9") Pad { mux: Af(5), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.uart5.pin.tx Declared
 7: Pad("PH6") Pad { mux: Additional, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw gpio.PH6 Declared
-8: Pad("PI1") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+8: Pad("PI1") Pad { mux: Af(9), electrical: PadConfig { bias: Some(PullUp), drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.sda Declared
 9: DoorbellChannel { block: "IPCC1", chan: 0 } Doorbell { database_index: 1 }
   Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
@@ -46,38 +46,39 @@ resources
   Core(Mcore(Cm33)) Rw gpio.PH6 Declared
 20: GpioPort("GPIOC") Intrinsic
   Core(Mcore(Cm33)) Rw gpio.PC11 Implied { by: Pad("PC11") }
-21: GpioPort("GPIOG") Intrinsic
+21: GpioPort("GPIOF") Intrinsic
+  Core(Mcore(Cm33)) Rw peripheral.usart6.pin.rx Implied { by: Pad("PF14") }
+  Core(Mcore(Cm33)) Rw peripheral.usart6.pin.tx Implied { by: Pad("PF13") }
+22: GpioPort("GPIOG") Intrinsic
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.scl Implied { by: Pad("PG13") }
-  Core(Mcore(Cm33)) Rw peripheral.uart5.pin.rx Implied { by: Pad("PG10") }
-  Core(Mcore(Cm33)) Rw peripheral.uart5.pin.tx Implied { by: Pad("PG9") }
-22: GpioPort("GPIOH") Intrinsic
+23: GpioPort("GPIOH") Intrinsic
   Core(Mcore(Cm33)) Rw gpio.PH6 Implied { by: Pad("PH6") }
-23: GpioPort("GPIOI") Intrinsic
+24: GpioPort("GPIOI") Intrinsic
   Core(Mcore(Cm33)) Rw peripheral.i2c1.pin.sda Implied { by: Pad("PI1") }
-24: Clock("ck_flexgen_00") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-25: Clock("ck_flexgen_09") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+25: Clock("ck_flexgen_00") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 26: Clock("ck_flexgen_12") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-27: Clock("ck_ker_i2c1") Clock(ClockInfo { parent: Some(ResourceId(26)), gate: Some(Rcc { register: "I2C1CFGR", offset: 1956, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+27: Clock("ck_flexgen_20") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+28: Clock("ck_ker_i2c1") Clock(ClockInfo { parent: Some(ResourceId(26)), gate: Some(Rcc { register: "I2C1CFGR", offset: 1956, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.i2c1 Implied { by: Peripheral("I2C1") }
-28: Clock("ck_ker_tim2") Clock(ClockInfo { parent: Some(ResourceId(37)), gate: Some(Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+29: Clock("ck_ker_tim2") Clock(ClockInfo { parent: Some(ResourceId(38)), gate: Some(Rcc { register: "TIM2CFGR", offset: 1796, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
-29: Clock("ck_ker_uart5") Clock(ClockInfo { parent: Some(ResourceId(25)), gate: Some(Rcc { register: "UART5CFGR", offset: 1932, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-  Core(Mcore(Cm33)) Rw peripheral.uart5 Implied { by: Peripheral("UART5") }
-30: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(Some(Crystal)), rate: Fixed(40000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("hse")])), check: true, expectations: [], requests: [] })
-31: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-32: Clock("icn_apb1") Clock(ClockInfo { parent: Some(ResourceId(33)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-33: Clock("icn_ls_mcu") Clock(ClockInfo { parent: Some(ResourceId(24)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-34: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-35: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-36: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-37: Clock("timg1") Clock(ClockInfo { parent: Some(ResourceId(32)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+30: Clock("ck_ker_usart6") Clock(ClockInfo { parent: Some(ResourceId(27)), gate: Some(Rcc { register: "USART6CFGR", offset: 1936, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.usart6 Implied { by: Peripheral("USART6") }
+31: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(Some(Crystal)), rate: Fixed(40000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("hse")])), check: true, expectations: [], requests: [] })
+32: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+33: Clock("icn_apb1") Clock(ClockInfo { parent: Some(ResourceId(34)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+34: Clock("icn_ls_mcu") Clock(ClockInfo { parent: Some(ResourceId(25)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+35: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+36: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+37: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+38: Clock("timg1") Clock(ClockInfo { parent: Some(ResourceId(33)), gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "i2c1", instance: ResourceId(0), pins: [("scl", ResourceId(5)), ("sda", ResourceId(8))], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(27)) })
-Driver(Driver { name: "uart5", instance: ResourceId(2), pins: [("rx", ResourceId(4)), ("tx", ResourceId(6))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(29)) })
+Driver(Driver { name: "i2c1", instance: ResourceId(0), pins: [("scl", ResourceId(6)), ("sda", ResourceId(8))], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(28)) })
+Driver(Driver { name: "usart6", instance: ResourceId(2), pins: [("rx", ResourceId(5)), ("tx", ResourceId(4))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(30)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(13), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(11), data: ResourceId(9), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(11), data: ResourceId(10), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(12), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(17), ResourceId(14), ResourceId(16), ResourceId(15)] }
-TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(28)) }
+TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(29)) }
 Gpio(Gpio { name: "orange_led", pin: ResourceId(19), exti: None, mode: Some(Output), active: Low, initial: Some(Inactive), interrupt: None, use_: None })
 Gpio(Gpio { name: "user2", pin: ResourceId(18), exti: None, mode: Some(Input), active: High, initial: None, interrupt: None, use_: None })

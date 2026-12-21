@@ -108,7 +108,7 @@ _Plan:_ [Stage C, STM32MP2](../support/hal/sup-c1-stm32mp2.md).
 | `SUP-C1.5`  | `init()` pin lowering                                           | Done (2026-12-11)                        |
 | `SUP-C1.6`  | The RIF snippet and report                                      | Done (2026-12-12)                        |
 | `SUP-C1.7`  | Linux exclusion in `consortium.dtsi`                            | Done (2026-12-12)                        |
-| `SUP-C1.8`  | The board run                                                   | Open                                     |
+| `SUP-C1.8`  | The board run                                                   | Done (2026-12-21)                        |
 | `SUP-C1.9`  | STM32MP235 board run, on the STM32MP257F-DK with an MP235 image | Open                                     |
 | `SUP-C1.10` | STM32MP215 board run                                            | Blocked (board has no on-board debugger) |
 
@@ -126,7 +126,7 @@ clocks and pads as claims through them. _Plan:_ [Stage C, i.MX 93](../support/ha
 | `SUP-C2.6` | Reading CCM, and the backends in `init()` | Done (2026-12-11) |
 | `SUP-C2.7` | Checks and the device tree                | Done (2026-12-12) |
 | `SUP-C2.8` | ELF checks and breadcrumbs                | Done (2026-12-12) |
-| `SUP-C2.9` | The board run                             | Open              |
+| `SUP-C2.9` | The board run                             | Done (2026-12-21) |
 
 **`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager
 snippet. _Plan:_ [Stage C, i.MX 95/952](../support/hal/sup-c3-imx95.md).
@@ -138,23 +138,30 @@ snippet. _Plan:_ [Stage C, i.MX 95/952](../support/hal/sup-c3-imx95.md).
 | `SUP-C3.3` | Clocks over SCMI                         | Done (2026-12-15)                   |
 | `SUP-C3.4` | `frequency()` and LPIT1                  | Done (2026-12-15)                   |
 | `SUP-C3.5` | The System Manager snippet and report    | Done (2026-12-15)                   |
-| `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Open                                |
+| `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Done (2026-12-21)                   |
 | `SUP-C3.7` | i.MX 952 board run                       | Blocked (no FRDM-i.MX952 published) |
 | `SUP-C3.8` | IRQSTEER grant for steered M7 lines      | Open (before `SUP-C3.7`)            |
 
-## SUP-R Re-runs without a cold reset
+## SUP-R Warm resets from either side
 
-About 1.5 weeks, after `SUP-C`. Until it lands, every hardware result is valid only from a power-on reset.
+After Horizon 1 (moved and widened 2026-12-21; see the [decision](index.md#decisions)).
+Until it lands, every hardware result is valid only from a power-on reset. `SUP-R1`–`R4`
+made the IPC protocol survive a restarted peer. What remains is everything else a reset
+of one core leaves behind while the other runs: grants, clocks, peripheral and core
+state. `SUP-R6` starts from the December 21 evidence: the i.MX 93 secure stage's TCM and
+CCM grants (P7), the FRDM-i.MX93 state that delays SysTick wakes after a restart, and an
+A-core reboot under a running controller core.
 _Plan:_ [SUP-R](../verification/sup-r-rerun-plan.md), background in [Re-runs Without a Cold Reset](../verification/rerun-state.md).
 
-| ID       | Item                                      | Estimate          |
-| -------- | ----------------------------------------- | ----------------- |
-| `SUP-R0` | Survival matrix by memory placement       | 1 day             |
-| `SUP-R1` | CIPC v2: a session nonce in the handshake | Done (2026-12-18) |
-| `SUP-R2` | Noticing a restarted peer; `unsplit`      | Done (2026-12-18) |
-| `SUP-R3` | The UIO interrupt re-armed on open        | Done (2026-12-18) |
-| `SUP-R4` | Debug-ring headers that name their run    | Done (2026-12-18) |
-| `SUP-R5` | `run.sh` modes and the evidence runs      | 1 day + board     |
+| ID       | Item                                                      | Estimate          |
+| -------- | --------------------------------------------------------- | ----------------- |
+| `SUP-R0` | Survival matrix by memory placement                       | 1 day             |
+| `SUP-R1` | CIPC v2: a session nonce in the handshake                 | Done (2026-12-18) |
+| `SUP-R2` | Noticing a restarted peer; `unsplit`                      | Done (2026-12-18) |
+| `SUP-R3` | The UIO interrupt re-armed on open                        | Done (2026-12-18) |
+| `SUP-R4` | Debug-ring headers that name their run                    | Done (2026-12-18) |
+| `SUP-R5` | `run.sh` modes and the evidence runs                      | 1 day + board     |
+| `SUP-R6` | Warm reset from either side: per-family reset and reclaim | Design first      |
 
 ## SUP-D Cross-cutting runtime and complete generated trees
 
@@ -162,13 +169,14 @@ About 4–5 weeks.
 
 | ID         | Item                                                                                                       | Estimate          | Plan                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------ |
-| `SUP-D1`   | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | 5–7 days          | [GPIO Edges](../support/hal/sup-d1-gpio-edges.md)                              |
+| `SUP-D1`   | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | Done (2026-12-22) | [GPIO Edges](../support/hal/sup-d1-gpio-edges.md)                              |
 | `SUP-D2`   | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | Done (2026-12-19) |                                                                                |
 | `SUP-D2.1` | i.MX 9 `uid`, read from the EdgeLock Enclave's `GET_INFO`                                                  | 2–3 days          |                                                                                |
 | `SUP-D3`   | Low power, once there is a suspend story                                                                   | By demand         |                                                                                |
 | `SUP-D4`   | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks         | [Pipeline, SUP-D4](../support/cfg/pipeline.md#sup-d4-complete-generated-trees) |
 | `SUP-D5`   | SysTick time driver                                                                                        | Done (2026-12-20) | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
 | `SUP-D5.1` | SysTick on the i.MX 95/952 M7, once the chip data carries its System Manager clock id                      | Done (2026-12-20) |                                                                                |
+| `SUP-D5.2` | A SysTick core never sleeps, with the `systick_never_sleeps` lint                                          | Done (2026-12-22) | [Pipeline, SysTick](../support/cfg/pipeline.md#systick-sup-d5)                 |
 
 ## SUP-E HAL breadth
 
@@ -197,21 +205,21 @@ A view over `Frozen`, never a second source of truth: the manifest stays canonic
 an edit made in the UI is written back with `toml_edit` so comments and layout survive.
 _Plan:_ [SUP-F](../support/cfg/sup-f-configurator.md).
 
-| ID       | Item                                                                                                                                                                                                                                      |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUP-F0` | The resolved clock tree as JSON and a read-only chart (horizon 1)                                                                                                                                                                         |
-| `SUP-F1` | The pinout, needing ball coordinates per package (ST's `open_pin_data` has them; NXP needs a table per datasheet), and an ownership grid of resources against cores whose cells are `owner =` values and whose errors are CFG diagnostics |
-| `SUP-F2` | Editing, as a static Vite+ page running `consortium-cfg` compiled to WASM, with chip databases loaded per chip; `csti ui` serving a local page is the fallback                                                                            |
+| ID       | Item                                                                                                                                                                                                                                                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUP-F0` | The resolved clock tree as JSON and a read-only chart (horizon 1)                                                                                                                                                                                                                                                             |
+| `SUP-F1` | The pinout and an ownership grid of resources against cores whose cells are `owner =` values and whose errors are CFG diagnostics. Ball maps and coordinates for every ST and NXP package are in `database/packages/` (`consortium_data::package`); NXP part letters, NXP pad `packages` and a `scripts/pac` generator remain |
+| `SUP-F2` | Editing, as a static Vite+ page running `consortium-cfg` compiled to WASM, with chip databases loaded per chip; `csti ui` serving a local page is the fallback                                                                                                                                                                |
 
 ## SUP-G EDA (KiCad)
 
 _Plan:_ [SUP-G](../support/cfg/sup-g-kicad.md).
 
-| ID       | Item                                                                                                                                                                                                                                                  |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUP-G1` | Symbols from the signal database and manifest: general pads in units by GPIO port, peripheral or core, as the user picks; special pads (supplies, DDR and so on) always in their own units; pin numbers are ball names, labels are assigned functions |
-| `SUP-G2` | Footprints from a per-package geometry file (pitch, ball map, depopulation), which also gives `SUP-F1` its coordinates; links to SamacSys and UltraLibrarian otherwise                                                                                |
-| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                                                                                              |
+| ID       | Item                                                                                                                                                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUP-G1` | Symbols from the signal database and manifest: general pads in units by GPIO port, peripheral or core, as the user picks; special pads (supplies, DDR and so on) always in their own units; pin numbers are ball names, labels are assigned functions     |
+| `SUP-G2` | Footprints from the package geometry `SUP-F1` uses; needs the body outline, ball diameter and land (pad diameter, NSMD/SMD, mask and paste) from each drawing, which the schema has and no file fills yet; links to SamacSys and UltraLibrarian otherwise |
+| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                                                                                                  |
 
 ## SUP-H Peripheral circuits
 
@@ -232,7 +240,7 @@ help; reading reference manuals and board runs do not.
 | `SUP-A` | 5–6 weeks (done)        |
 | `SUP-B` | 3.5–4.5 weeks (done)    |
 | `SUP-C` | 6.5–8 weeks             |
-| `SUP-R` | ~1.5 weeks, after C     |
+| `SUP-R` | after Horizon 1         |
 | `SUP-D` | ~4–5 weeks              |
 | **A–C** | **about 17.5–22 weeks** |
 
@@ -252,9 +260,10 @@ reference manuals (`SUP-C0.2`).
   SCMI, so the IR's first renderer, the device-tree side and `init()` pin lowering are
   built where the fewest unknowns are. i.MX 93 then adds only the stage, and i.MX 95
   only SCMI.
-- **`SUP-R` waits for `SUP-C`** (moved 2026-12-07): `SUP-C`'s closing runs take a power
-  cycle between attempts, and `SUP-R`'s survival matrix is then measured once, on the
-  layouts and the generated i.MX 93 stage that `SUP-C` produces.
+- **`SUP-R` waits for after Horizon 1** (moved 2026-12-07 after `SUP-C`, then
+  2026-12-21 after `SUP-D`). Every closing run power-cycles first. Supporting warm resets
+  from either side is larger than a re-run track, and its survival matrix is measured
+  once, on the layouts `SUP-C` and `SUP-D` leave.
 
 Out of scope for `SUP`: deployment to a live target, Yocto integration beyond the recipe
 hand-off (see `EXP-E`), RISC-V and RPMI platforms.

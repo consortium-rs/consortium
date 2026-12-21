@@ -26,8 +26,9 @@ extend-exclude = [
 
 [default]
 # 64-bit hex words, as in the kernel register dumps quoted by the engineering logs
-# (`sp : ffff800082c0ba50`), are not words.
-extend-ignore-re = ["\\b[0-9a-f]{16}\\b"]
+# (`sp : ffff800082c0ba50`), and backticked short commit ids (`bf38addd`) are not
+# words.
+extend-ignore-re = ["\\b[0-9a-f]{16}\\b", "`[0-9a-f]{7,12}`"]
 
 [default.extend-identifiers]
 # Hardware serializer/deserializer lanes.

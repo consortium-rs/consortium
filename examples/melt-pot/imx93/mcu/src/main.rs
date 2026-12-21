@@ -126,12 +126,6 @@ unsafe fn HardFault(ef: &ExceptionFrame) -> ! {
 }
 
 /// Sleeps forever with interrupts masked.
-/// SUP-C2 prototype probe: the secure stage calls this with `BLXNS` to test a
-/// non-secure instruction fetch; it only returns.
-#[unsafe(no_mangle)]
-#[inline(never)]
-extern "C" fn __ns_probe() {}
-
 fn park() -> ! {
     loop {
         cortex_m::asm::wfi();

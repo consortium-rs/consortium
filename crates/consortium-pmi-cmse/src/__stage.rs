@@ -16,7 +16,7 @@
 
 //! Data shared by the macro and the assembly walker.
 
-pub use crate::facts::{ABI_VERSION, Clock, Op, Pad, version};
+pub use crate::facts::{ABI_VERSION, Clock, NO_ROOT, Op, Pad, version};
 
 /// One LPCG gate the clock services may open: its key and its rows in `__s_rows`.
 #[repr(C)]
@@ -146,6 +146,30 @@ pub const fn gates<const N: usize>(clocks: &[Clock]) -> Table<Gate, N> {
     }
 }
 
+/// Each gate's CCM root offset, or [`NO_ROOT`], in `__s_gates` order.
+pub const fn roots<const N: usize>(clocks: &[Clock]) -> Table<u32, N> {
+    let mut entries = [NO_ROOT; N];
+    let mut gate = 0;
+    let mut index = 0;
+    while index < clocks.len() {
+        if index == 0 || clocks[index - 1].lpcg != clocks[index].lpcg {
+            entries[gate] = clocks[index].root;
+            gate += 1;
+        } else {
+            assert!(
+                clocks[index - 1].root == clocks[index].root,
+                "clock rows of one LPCG key must name the same root"
+            );
+        }
+        index += 1;
+    }
+    assert!(gate == N);
+    Table {
+        len: N as u32,
+        entries,
+    }
+}
+
 pub const fn rows<const N: usize>(clocks: &[Clock]) -> Table<Row, N> {
     assert!(N == clocks.len());
     let mut entries = [Row {
@@ -237,10 +261,12 @@ mod tests {
     const CLOCKS: &[Clock] = &[
         Clock {
             lpcg: 0x100,
+            root: NO_ROOT,
             grant: [8, 0x08, 0x08],
         },
         Clock {
             lpcg: 0x140,
+            root: 0x1100,
             grant: [8, 0x80, 0x80],
         },
     ];
@@ -280,6 +306,12 @@ mod tests {
         assert_eq!(registers, initial);
         walk(&mut registers, &REVOKE.entries);
         assert_eq!(registers, initial);
+    }
+
+    #[test]
+    fn roots_follow_gate_order() {
+        const ROOTS: Table<u32, 2> = roots(CLOCKS);
+        assert_eq!(ROOTS.entries, [NO_ROOT, 0x1100]);
     }
 
     #[test]

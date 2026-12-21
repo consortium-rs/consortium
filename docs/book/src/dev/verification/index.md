@@ -249,8 +249,9 @@ HIL results are only valid from a power-on reset. Later runs (application restar
 controller-core restarts, warm reboots, A-core suspend) hit the failures recorded in
 [Re-runs Without a Cold Reset](rerun-state.md).
 
-On the STM32MP257F-DK, firmware time runs about 3× fast: the TIM2 time driver assumes a
-64 MHz kernel clock that the board does not have
-([Dec 5 log](log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)).
-MP25 durations in `HWCHK` lines are in that time base, and the 1 s sensor period is
-about 0.33 s. The fix is SUP-C's clock work.
+On the STM32MP257F-DK, firmware built before SUP-C ran its time base about 3× fast: the
+TIM2 time driver assumed a 64 MHz kernel clock
+([Dec 5 log](log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast)),
+so MP25 durations in earlier logs are in that time base. Current firmware reads TIM2's
+200 MHz from the clock tree, and the 1 s period measured 1.006 s on Linux's clock
+([Dec 21 log](log/dec-21-platform-runs.md#the-time-base-is-right)).

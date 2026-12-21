@@ -40,9 +40,9 @@
 use core::ptr::read_volatile;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use consortium_core::bell::mu::registers::{base, offsets};
 use consortium_hal_imx9::Interrupt;
 use consortium_hal_imx9::interrupts::__INTERRUPTS;
-use consortium_core::bell::mu::registers::{base, offsets};
 use cortex_m::peripheral::NVIC;
 use embassy_time::{Duration, Instant, Timer};
 
@@ -65,7 +65,20 @@ const RX_CHAN: u32 = 2;
 /// `party.cm33.chan` 7 = transmit line 3: the CM33 rings it.
 const TX_CHAN: u32 = 3;
 const DOORBELL: Interrupt = Interrupt::MU1_B;
+#[cfg(not(systick_time_driver))]
 const TIMER: Interrupt = Interrupt::LPIT1;
+/// SysTick's control and status register: `ENABLE` (bit 0), `TICKINT` (bit 1).
+#[cfg(systick_time_driver)]
+const SYST_CSR: usize = 0xE000_E010;
+/// SysTick is system exception 15: word 15 of the vector table.
+#[cfg(systick_time_driver)]
+const SYSTICK_EXCEPTION: usize = 15;
+
+#[cfg(systick_time_driver)]
+unsafe extern "C" {
+    /// The `SysTick` vector generated code defines for the SysTick time driver.
+    fn SysTick();
+}
 
 const SCB_ICSR: usize = 0xE000_ED04;
 const SCB_VTOR: usize = 0xE000_ED08;
@@ -100,6 +113,33 @@ fn vector(irq: Interrupt) -> (u32, u32, usize) {
     let fetched = rd((vtor & !(align - 1)) | ((16 + n) * 4));
     let linked = rd(__INTERRUPTS.as_ptr() as usize + n * 4);
     (fetched, linked, align)
+}
+
+/// M2 for a core whose time driver is its SysTick (SUP-D5): the counter and its
+/// exception are on, and the vector table's exception 15 is the generated handler.
+#[cfg(systick_time_driver)]
+fn check_systick() -> bool {
+    let csr = rd(SYST_CSR);
+    let running = csr & 0b11 == 0b11;
+    let vtor = rd(SCB_VTOR) as usize;
+    let fetched = rd(vtor + SYSTICK_EXCEPTION * 4);
+    let linked = SysTick as usize as u32;
+    let ok = running && fetched == linked;
+    if ok {
+        defmt::info!(
+            "HIL M2 PASS time driver SysTick exception 15 vector {=u32:#010x} reaches its handler, SYST_CSR={=u32:#x}",
+            fetched,
+            csr
+        );
+    } else {
+        defmt::error!(
+            "HIL M2 FAIL time driver SysTick: fetched vector {=u32:#010x}, linked handler {=u32:#010x}, SYST_CSR={=u32:#x} (ENABLE and TICKINT needed)",
+            fetched,
+            linked,
+            csr
+        );
+    }
+    ok
 }
 
 fn check_vector(irq: Interrupt, what: &str) -> bool {
@@ -141,7 +181,10 @@ pub fn launched() {
         defmt::warn!("HIL M1 VTOR does not point at this image's vector table");
     }
     let doorbell = check_vector(DOORBELL, "doorbell MU1_B");
+    #[cfg(not(systick_time_driver))]
     let timer = check_vector(TIMER, "time driver LPIT1");
+    #[cfg(systick_time_driver)]
+    let timer = check_systick();
     if doorbell && timer {
         defmt::info!("HIL M2 PASS interrupt routing");
     }
@@ -164,9 +207,14 @@ pub fn connected() {
     if !PUBLISHED_SEEN.swap(true, Ordering::AcqRel) {
         let magic = rd(IPC_BASE);
         if magic == CIPC_MAGIC {
-            defmt::info!("HIL M4 PASS connection requested: the AP published the descriptor (confirmed at connect)");
+            defmt::info!(
+                "HIL M4 PASS connection requested: the AP published the descriptor (confirmed at connect)"
+            );
         } else {
-            defmt::warn!("HIL M4 descriptor magic is {=u32:#010x} after connect", magic);
+            defmt::warn!(
+                "HIL M4 descriptor magic is {=u32:#010x} after connect",
+                magic
+            );
         }
     }
     if !DOORBELL_SEEN.swap(true, Ordering::AcqRel) {
@@ -337,4 +385,49 @@ pub async fn monitor() {
 
         Timer::after_millis(1).await;
     }
+}
+
+const CCR: *mut u32 = 0xE000_ED14 as *mut u32;
+const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
+const BFAR: *const u32 = 0xE000_ED38 as *const u32;
+const BFHFNMIGN: u32 = 1 << 8;
+const BFSR: u32 = 0xFF00;
+
+/// Run `access` at priority −1 with data bus faults recorded, not taken.
+/// Returns `Err((CFSR, BFAR))` if the access bus-faulted.
+pub(crate) fn ignoring_bus_faults<T>(access: impl FnOnce() -> T) -> Result<T, (u32, u32)> {
+    // SAFETY: CCR, CFSR and BFAR are architected System Control Space
+    // registers (ARMv8-M ARM B3.2); the BFSR bits are write-one-to-clear. With
+    // BFHFNMINS set by the secure stage, `cpsid f` raises this code to −1, where
+    // BFHFNMIGN makes a bus error on `access` set BFSR instead of faulting.
+    // The `dsb` before `cpsie f` makes a buffered write complete (and record
+    // its error) while that still holds. CCR is restored right after.
+    unsafe {
+        CFSR.write_volatile(BFSR);
+        let ccr = CCR.read_volatile();
+        CCR.write_volatile(ccr | BFHFNMIGN);
+        cortex_m::asm::dsb();
+        cortex_m::asm::isb();
+        core::arch::asm!("cpsid f", options(nostack, preserves_flags));
+        let value = access();
+        cortex_m::asm::dsb();
+        core::arch::asm!("cpsie f", options(nostack, preserves_flags));
+        CCR.write_volatile(ccr);
+        cortex_m::asm::dsb();
+        cortex_m::asm::isb();
+        let cfsr = CFSR.read_volatile();
+        if cfsr & BFSR == 0 {
+            Ok(value)
+        } else {
+            let bfar = BFAR.read_volatile();
+            CFSR.write_volatile(cfsr & BFSR);
+            Err((cfsr, bfar))
+        }
+    }
+}
+
+/// Read a word that may bus-fault.
+pub(crate) fn probe_read(addr: usize) -> Result<u32, (u32, u32)> {
+    // SAFETY: a word-aligned register whose read has no side effect.
+    ignoring_bus_faults(|| unsafe { (addr as *const u32).read_volatile() })
 }

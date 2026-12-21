@@ -51,6 +51,7 @@ consortium-hal-stm32mp2 = { default-features = false, features = [
   "defmt",
   "rt",
   "stm32mp25x",
+  "systick-trace",
 ], path = "../../../../crates/consortium-hal-stm32mp2", version = "0.7.0" }
 consortium-dbg = { default-features = false, features = [
   "logger",
@@ -65,6 +66,7 @@ embassy-executor = { default-features = false, features = [
   "executor-interrupt",
   "executor-thread",
   "platform-cortex-m",
+  "trace",
 ], version = "0.10.0" }
 embedded-hal-async = "1.0.0"
 embedded-io = "0.7"
@@ -72,7 +74,8 @@ embassy-time = { default-features = false, features = ["tick-hz-1_000_000"], ver
 # panic-halt = "1.0"
 
 [profile.dev]
-# panic = "abort"
+# Keep debug checks while reducing SysTick reload and wake latency.
+opt-level = 2
 
 [profile.release]
 lto = true

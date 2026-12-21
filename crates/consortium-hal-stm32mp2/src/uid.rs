@@ -26,8 +26,10 @@
 //!
 //! The registers must be readable from this core's security state. That is the boot
 //! firmware's BSEC and RIF configuration, as for any other resource this core did not
-//! claim itself; a read this core is denied faults the bus. Not yet validated on
-//! hardware.
+//! claim itself. A denied access does not fault this core: RIF raises an illegal
+//! access (IAC) instead, and ST's OP-TEE panics on it and resets the SoC. On the
+//! STM32MP257F-DK's OpenSTLinux image the M33 is denied BSEC (IAC ID 177,
+//! 2026-12-21), so call this only on a board whose boot firmware grants it.
 
 /// First OTP word of the unique ID.
 pub const FIRST_WORD: usize = 5;

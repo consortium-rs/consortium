@@ -17,28 +17,29 @@
 //! SUP-C1.8 board run on the STM32MP257F-DK, logged as graded `HIL P<n>` lines.
 //!
 //! Built only from `../Consortium.platform.toml`, whose generated module hands
-//! out `UART5` (see `build.rs`). Runs after `init()` and before the IPC stages:
+//! out `USART6` (see `build.rs`). Runs after `init()` and before the IPC stages:
 //!
 //! - `HIL P1` ownership: the live RIFSC CID of every resource the manifest
 //!   gives the M33 (generated `init()` already refused to start on a wrong one),
-//!   and TIM4, which the DK's reference configuration gives CID1 (the A35), is
-//!   refused by the claim seam's RIF check rather than faulting.
+//!   and LPTIM1, which the DK's OP-TEE keeps secure and CID1 (the A35), is
+//!   refused by the claim seam's RIF check rather than faulting. TIM4, CID1 in
+//!   ST's CubeMX configuration, is unfiltered on the board image (2026-12-21).
 //! - `HIL P2` clocks: HSE at the manifest's 40 MHz, and each owned node's
 //!   snapshot rate equal to the live one. TIM2's counter is also measured
 //!   against the core's cycle counter and logged.
 //! - `HIL P3` time base: 200 ms of Embassy time, spun on with the core awake,
 //!   measured in core cycles. The application's `HIL R1` grades the same
 //!   thing on Linux's clock.
-//! - `HIL P4` pins: UART5's PG9/PG10 mux read back from `MODER`/`AFRH`, then 64
-//!   bytes sent and `TC` seen. With a jumper from PG9 to PG10 the bytes are also
-//!   compared; without one that sub-check is skipped and says so.
+//! - `HIL P4` pins: USART6's PF13/PF14 mux (expansion-header pins 8 and 10) read
+//!   back from `MODER`/`AFRH`, then 64 bytes sent and `TC` seen. With a jumper
+//!   across pins 8 and 10 the bytes are also compared; without one that
+//!   sub-check is skipped and says so.
 //! - `HIL P5` GPIO: the orange LED (PH6, active low) driven active must read
 //!   `ODR` bit 6 low; the USER2 button (PC11, pulled up) reads high.
 //!
-//! Last, an informational `HIL P1 svtor` line reads `CA35SYSCFG`'s
-//! `M33_INITSVTOR_CR` from non-secure state. It runs after P5 because the read
-//! may fault if the boot firmware keeps that block secure; a run that stops
-//! there has still graded every stage.
+//! Nothing here reads `CA35SYSCFG`: the M33 is not granted the CA35 subsystem
+//! (CA35SS: IAC ID 157, RCC ID 106), and OP-TEE answers that illegal access with
+//! a panic and a system reset, before Linux drains the ring (2026-12-21).
 //!
 //! P2 and P3 take the M33's clock to be flexgen channel 0 (`ck_icn_hs_mcu`,
 //! RM0457 §21). If that is wrong, both fail together while `HIL R1` passes,
@@ -47,7 +48,7 @@
 use consortium_hal_stm32mp2::Assigned;
 use consortium_hal_stm32mp2::claim;
 use consortium_hal_stm32mp2::gpio::{self, Input, InputMode, Output, OutputMode};
-use consortium_hal_stm32mp2::peripherals::{I2C1, TIM2, TIM4, UART5};
+use consortium_hal_stm32mp2::peripherals::{I2C1, LPTIM1, TIM2, USART6};
 use consortium_hal_stm32mp2::rcc::{Clock, Clocked, Clocks};
 use consortium_hal_stm32mp2::rif::{self, CidFilter, Peripheral};
 use consortium_hal_stm32mp2::uart::{self, Uart};
@@ -59,31 +60,28 @@ const HSE_HZ: u32 = 40_000_000;
 /// TIM2 (the time driver's timer): `PSC` and `CNT`.
 const TIM2_PSC: usize = 0x4000_0028;
 const TIM2_CNT: usize = 0x4000_0024;
-/// GPIOG (UART5's pads) and GPIOH (the LED): `MODER`, `ODR`, `AFRH`.
-const GPIOG: usize = 0x442a_0000;
+/// GPIOF (USART6's pads) and GPIOH (the LED): `MODER`, `ODR`, `AFRH`.
+const GPIOF: usize = 0x4429_0000;
 const GPIOH: usize = 0x442b_0000;
 const MODER: usize = 0x00;
 const ODR: usize = 0x14;
 const AFRH: usize = 0x24;
-/// UART5's `ISR`; `TC` is bit 6.
-const UART5_ISR: usize = 0x4011_001c;
-/// `CA35SYSCFG_NS` + `M33_INITSVTOR_CR` (0xA4), from `stm32mp257fxx_cm33.h`.
-const M33_INITSVTOR_CR: usize = 0x4880_2000 + 0xa4;
+/// USART6's `ISR`; `TC` is bit 6.
+const USART6_ISR: usize = 0x4022_001c;
 /// Bytes sent in P4.
 const BYTES: usize = 64;
 
 /// Run the stages; never returns early, so every stage prints its verdict.
 pub async fn run(
-    uart5: Assigned<'static, UART5>,
+    usart6: Assigned<'static, USART6>,
     led: gpio::Assigned<'static, OutputMode>,
     user2: gpio::Assigned<'static, InputMode>,
 ) {
     p1_ownership();
     p2_clocks().await;
     p3_time_base();
-    p4_pins(uart5).await;
+    p4_pins(usart6).await;
     p5_gpio(led, user2);
-    svtor_probe();
 }
 
 fn verdict(pass: bool) -> &'static str {
@@ -118,7 +116,7 @@ fn p1_ownership() {
     // silently. A disabled filter is accepted by the HAL with a warning.
     let owned = [
         ("TIM2", TIM2::RIFSC_INDEX),
-        ("UART5", UART5::RIFSC_INDEX),
+        ("USART6", USART6::RIFSC_INDEX),
         ("I2C1", I2C1::RIFSC_INDEX),
     ];
     let mut pass = true;
@@ -129,32 +127,33 @@ fn p1_ownership() {
         );
         pass &= ok;
     }
-    let checks = claim::check::<UART5>().is_ok() && claim::check::<I2C1>().is_ok();
+    let checks = claim::check::<USART6>().is_ok() && claim::check::<I2C1>().is_ok();
     pass &= checks;
 
-    // TIM4: CID1 in the reference configuration. The seam's check is what
-    // every safe constructor runs first, so a refusal here is a refusal there.
-    let tim4 = log_cid("TIM4", TIM4::RIFSC_INDEX);
-    let refused = claim::check::<TIM4>();
-    let tim4_ok = match tim4 {
+    // LPTIM1: secure and CID1 on the board's OP-TEE, which filters it. The
+    // seam's check is what every safe constructor runs first, so a refusal here
+    // is a refusal there. It reads only RIFSC, never LPTIM1 itself.
+    let foreign = log_cid("LPTIM1", LPTIM1::RIFSC_INDEX);
+    let refused = claim::check::<LPTIM1>();
+    let foreign_ok = match foreign {
         Some(CidFilter::Static(cid)) if cid != 2 => refused == Err(claim::ClaimError::NotGranted),
         Some(CidFilter::Semaphore) => refused == Err(claim::ClaimError::NotGranted),
         _ => {
             defmt::warn!(
-                "HIL P1 TIM4 is not another compartment's here; pick another CID1 instance"
+                "HIL P1 LPTIM1 is not another compartment's here; pick another CID1 instance"
             );
             false
         }
     };
     defmt::info!(
-        "HIL P1 TIM4 claim check {} (expect NotGranted)",
+        "HIL P1 LPTIM1 claim check {} (expect NotGranted)",
         defmt::Debug2Format(&refused)
     );
-    pass &= tim4_ok;
+    pass &= foreign_ok;
     defmt::info!(
-        "HIL P1 {=str} owned resources static CID2, TIM4 refused={=bool}",
+        "HIL P1 {=str} owned resources static CID2, LPTIM1 refused={=bool}",
         verdict(pass),
-        tim4_ok
+        foreign_ok
     );
 }
 
@@ -188,7 +187,7 @@ async fn p2_clocks() {
     defmt::info!("HIL P2 hse live_hz={=u32} expect={=u32}", hse, HSE_HZ);
 
     let nodes = [
-        ("UART5", UART5::frequency(), live.frequency(UART5::CLOCK)),
+        ("USART6", USART6::frequency(), live.frequency(USART6::CLOCK)),
         ("I2C1", I2C1::frequency(), live.frequency(I2C1::CLOCK)),
         ("TIM2", TIM2::frequency(), live.frequency(TIM2::CLOCK)),
     ];
@@ -259,24 +258,24 @@ fn p3_time_base() {
     );
 }
 
-async fn p4_pins(uart5: Assigned<'static, UART5>) {
-    // PG9 and PG10: MODER 0b10 (alternate) and AF5 in AFRH.
-    let moder = read(GPIOG + MODER);
-    let afrh = read(GPIOG + AFRH);
-    let mode_ok = (moder >> 18) & 0b11 == 0b10 && (moder >> 20) & 0b11 == 0b10;
-    let af_ok = (afrh >> 4) & 0xf == 5 && (afrh >> 8) & 0xf == 5;
+async fn p4_pins(usart6: Assigned<'static, USART6>) {
+    // PF13 and PF14: MODER 0b10 (alternate) and AF3 in AFRH.
+    let moder = read(GPIOF + MODER);
+    let afrh = read(GPIOF + AFRH);
+    let mode_ok = (moder >> 26) & 0b11 == 0b10 && (moder >> 28) & 0b11 == 0b10;
+    let af_ok = (afrh >> 20) & 0xf == 3 && (afrh >> 24) & 0xf == 3;
     defmt::info!(
-        "HIL P4 GPIOG MODER={=u32:#010x} AFRH={=u32:#010x} mode={=bool} af5={=bool}",
+        "HIL P4 GPIOF MODER={=u32:#010x} AFRH={=u32:#010x} mode={=bool} af3={=bool}",
         moder,
         afrh,
         mode_ok,
         af_ok
     );
 
-    let mut port = match Uart::new_blocking(uart5, uart::Config::default()) {
+    let mut port = match Uart::new_blocking(usart6, uart::Config::default()) {
         Ok(port) => port,
         Err(e) => {
-            defmt::error!("HIL P4 FAIL UART5 refused {}", defmt::Debug2Format(&e));
+            defmt::error!("HIL P4 FAIL USART6 refused {}", defmt::Debug2Format(&e));
             return;
         }
     };
@@ -320,23 +319,23 @@ async fn p4_pins(uart5: Assigned<'static, UART5>) {
     let deadline = Instant::now() + Duration::from_millis(20);
     let mut tc = false;
     while Instant::now() < deadline {
-        if read(UART5_ISR) & (1 << 6) != 0 {
+        if read(USART6_ISR) & (1 << 6) != 0 {
             tc = true;
             break;
         }
     }
     if jumper {
         defmt::info!(
-            "HIL P4 loopback PG9->PG10 echoed {=usize}/{=usize}",
+            "HIL P4 loopback PF13->PF14 echoed {=usize}/{=usize}",
             echoed,
             BYTES
         );
     } else {
-        defmt::info!("HIL P4 loopback skipped: no jumper from PG9 to PG10");
+        defmt::info!("HIL P4 loopback skipped: no jumper across header pins 8 and 10");
     }
     let pass = mode_ok && af_ok && sent == BYTES && tc && (!jumper || echoed == BYTES);
     defmt::info!(
-        "HIL P4 {=str} UART5 mux read back, sent {=usize}/{=usize} bytes tc={=bool}",
+        "HIL P4 {=str} USART6 mux read back, sent {=usize}/{=usize} bytes tc={=bool}",
         verdict(pass),
         sent,
         BYTES,
@@ -372,13 +371,4 @@ fn p5_gpio(led: gpio::Assigned<'static, OutputMode>, user2: gpio::Assigned<'stat
     );
     // The LED stays lit for the rest of the run.
     core::mem::forget(led);
-}
-
-fn svtor_probe() {
-    defmt::info!("HIL P1 svtor probe CA35SYSCFG M33_INITSVTOR_CR (a fault here ends the run)");
-    let value = read(M33_INITSVTOR_CR);
-    defmt::info!(
-        "HIL P1 svtor M33_INITSVTOR_CR={=u32:#010x} (zero may mean read-as-zero from non-secure)",
-        value
-    );
 }

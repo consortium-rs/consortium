@@ -19,7 +19,7 @@
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use consortium_data::{
-    config::{Config, MemoryRegion, Party, VisibleCore},
+    config::{Config, MemoryRegion, Party, VisibleCore, pin::Drive},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
 };
 
@@ -427,9 +427,16 @@ impl Resolver<'_> {
                     } else {
                         ResourceInfo::Unknown
                     };
+                    let mut electrical = pin.config();
+                    if matches!(kind, Some("i2c" | "lpi2c"))
+                        && (signal.eq_ignore_ascii_case("scl")
+                            || signal.eq_ignore_ascii_case("sda"))
+                    {
+                        electrical.drive.get_or_insert(Drive::OpenDrain);
+                    }
                     let info = route.map_or(unknown, |route| ResourceInfo::Pad {
                         mux: route.mux,
-                        electrical: pin.config(),
+                        electrical,
                     });
                     let id = ir.claim(
                         ResourceKey::Pad(pad.to_ascii_uppercase()),
@@ -484,17 +491,24 @@ impl Resolver<'_> {
             };
             let mut regions = Vec::new();
             let mut secure_regions = Vec::new();
-            for (region, window) in [
-                (at.clone().key("vector"), layout.vector.window),
-                (at.clone().key("flash"), layout.flash),
-                (at.clone().key("shmem"), layout.shmem.window),
-                (at.clone().key("ram"), layout.ram),
+            for (part, window) in [
+                ("vector", layout.vector.window),
+                ("flash", layout.flash),
+                ("shmem", layout.shmem.window),
+                ("ram", layout.ram),
             ] {
-                regions.push(add(
-                    region.clone(),
-                    window,
-                    declared(Owner::Core(layout.core), region),
-                ));
+                let region = at.clone().key(part);
+                // Linux loads the resource table. The i.MX 93 secure stage
+                // must leave its system TCM block out of the CM33 grants.
+                if layout.secure_stage && part == "shmem" {
+                    add(region.clone(), window, declared(Owner::Bsp, region));
+                } else {
+                    regions.push(add(
+                        region.clone(),
+                        window,
+                        declared(Owner::Core(layout.core), region),
+                    ));
+                }
             }
             for region in &layout.regions {
                 let region_path = at.clone().key("regions").key(&region.name);
@@ -1483,8 +1497,22 @@ impl Resolver<'_> {
                         .collect(),
                 })
                 .collect();
+            let mut ram_default = default.ram;
             if secure_stage {
+                let [lower, upper] = secure_stage::system_ram(&self.target.database);
+                ram_default.origin = lower.origin;
+                ram_default.length = lower.length;
                 regions.extend(secure_stage::regions(&self.target.database));
+                // Keep the stack in contiguous lower RAM. Allow a manifest
+                // to partition the upper bank into its own linker regions.
+                if !regions.iter().any(|r| upper.contains(r.window.origin, 1)) {
+                    regions.push(RemoteprocNamedRegion {
+                        name: "RAM2".into(),
+                        attributes: LinkerRegionAttributes::new(true, true, false),
+                        window: upper,
+                        sections: Vec::new(),
+                    });
+                }
             }
             let layout = RemoteprocMemoryLayout {
                 secure_stage,
@@ -1513,7 +1541,7 @@ impl Resolver<'_> {
                     window: window(default.shmem.window, overrides.map(|value| &value.shmem)),
                     sections: Vec::new(),
                 },
-                ram: window(default.ram, overrides.map(|value| &value.ram)),
+                ram: window(ram_default, overrides.map(|value| &value.ram)),
                 regions,
             };
             if let Err(error) = layout.linker_memory() {

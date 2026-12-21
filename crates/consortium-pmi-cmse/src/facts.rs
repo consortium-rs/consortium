@@ -27,11 +27,20 @@
 /// One register operation of the table: `[address, clear mask, set bits]`.
 pub type Op = [u32; 3];
 
+/// [`Clock::root`] for a gate whose CCM root the services leave alone.
+pub const NO_ROOT: u32 = u32::MAX;
+
 /// One LPCG gate the clock services may open, and the TRDC grant that goes with it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct Clock {
     pub lpcg: u32,
+    /// The CCM-relative offset of the functional root feeding the gate
+    /// (`CLOCK_ROOTn_CONTROL`, `n * 0x80`), or [`NO_ROOT`]. The first claim of
+    /// the gate clears the root's `OFF` bit: Linux's `clk_disable_unused` sets it
+    /// on every root no Linux driver holds, which includes every root a CM33
+    /// peripheral uses. Every row of one LPCG key names the same root.
+    pub root: u32,
     pub grant: Op,
 }
 
@@ -87,7 +96,7 @@ const fn fnv_ops(mut hash: u32, ops: &[Op]) -> u32 {
 /// `__pmi_cmse_version()`'s answer: [`ABI_VERSION`] in bits 31:24 and the low
 /// 24 bits of a 32-bit FNV-1a hash over the table's little-endian words, in
 /// macro order: breadcrumbs, policy, grants, sau, core, ocram, each clock's
-/// key and grant, then each pad's words.
+/// key, root and grant, then each pad's words.
 #[allow(clippy::too_many_arguments)]
 pub const fn version(
     breadcrumbs: u32,
@@ -107,7 +116,7 @@ pub const fn version(
     hash = fnv_ops(hash, ocram);
     let mut index = 0;
     while index < clocks.len() {
-        hash = fnv(hash, &[clocks[index].lpcg]);
+        hash = fnv(hash, &[clocks[index].lpcg, clocks[index].root]);
         hash = fnv(hash, &clocks[index].grant);
         index += 1;
     }

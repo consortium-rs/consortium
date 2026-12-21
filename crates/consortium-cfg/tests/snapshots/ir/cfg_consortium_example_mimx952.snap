@@ -19,9 +19,9 @@ resources
   Core(Mcore(Cm7)) Rw peripheral.can2.pin.tx Declared
 8: Pad("GPIO_IO27") Pad { mux: Iomuxc { mux_register: 1144782972, mux_mode: 2, input: Some((1144784036, 2)), config_register: 1144783532 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.can2.pin.rx Declared
-9: Pad("GPIO_IO28") Pad { mux: Iomuxc { mux_register: 1144782976, mux_mode: 1, input: Some((1144784176, 1)), config_register: 1144783536 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+9: Pad("GPIO_IO28") Pad { mux: Iomuxc { mux_register: 1144782976, mux_mode: 1, input: Some((1144784176, 1)), config_register: 1144783536 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3.pin.sda Declared
-10: Pad("GPIO_IO29") Pad { mux: Iomuxc { mux_register: 1144782980, mux_mode: 1, input: Some((1144784172, 1)), config_register: 1144783540 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+10: Pad("GPIO_IO29") Pad { mux: Iomuxc { mux_register: 1144782980, mux_mode: 1, input: Some((1144784172, 1)), config_register: 1144783540 }, electrical: PadConfig { bias: None, drive: Some(OpenDrain), speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.lpi2c3.pin.scl Declared
 11: DoorbellChannel { block: "MU5", chan: 0 } Doorbell { database_index: 4 }
   Platform(ScmiAgent) Rw platform.scmi[0].channels[0].db Generated { by: ScmiAgent }

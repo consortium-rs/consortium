@@ -22,6 +22,8 @@ default = ["mimx95"]
 mimx93  = ["consortium-core/mimx93", "consortium-pac-imx9/mimx93"]
 mimx95  = ["consortium-core/mimx95", "consortium-pac-imx9/mimx95"]
 mimx952 = ["consortium-core/mimx952", "consortium-pac-imx9/mimx952"]
+# Diagnostic hooks in the SysTick time driver, for a DWT trace in HIL firmware.
+systick-trace = ["consortium-hal/time-trace"]
 # Forward cortex-m-rt runtime support (vector table, `#[interrupt]`) to the PAC.
 rt = ["consortium-pac-imx9/rt", "dep:cortex-m-rt"]
 # Derive `defmt::Format` on the public config, error and value types (SUP-D2), and

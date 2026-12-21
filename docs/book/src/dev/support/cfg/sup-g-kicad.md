@@ -252,11 +252,16 @@ compared with ST's drawing.
 _Files:_ `consortium-cfg/src/eda/footprint.rs`.
 
 `csti eda footprint` writes a `.kicad_mod` for the packages with no match: `AJ`, `AN` and
-`AO` on ST, then the NXP packages as `SUP-F1.3` delivers their ball maps.
+`AO` on ST, then every NXP package, whose ball maps and coordinates are now present.
 
-- Ball positions come from `SUP-F1.2`. Land diameter, solder-mask and paste openings are
-  added to the same record, from the datasheet or the vendor's assembly note. A record
-  without them produces an error, never a default.
+- Ball positions come from `SUP-F1.2`. Land diameter, solder-mask and paste openings go
+  in the same record as `consortium_data::package::Land`, from the datasheet or the
+  vendor's assembly note. The body outline is `Body`, the ball is `Ball`, and the
+  drawing is `mechanical`. No file has them yet
+  ([what is missing](sup-f-configurator.md#package-data-as-it-landed-2026-12-21)). A
+  record without them produces an error, never a default.
+- Coordinates are `f64` micrometres: FCBGA716-19x19 is a staggered array, so pads are
+  placed from `xy_um` and never recomputed from a pitch.
 - Body outline, A1 mark and courtyard follow the KiCad library conventions.
 - KiCad's footprints are not copied or adapted into this repository. Their licence (CC
   BY-SA 4.0 with an exception for board designs) differs from ours.
@@ -287,8 +292,8 @@ formats. We do not download or convert their files.
 | `SUP-G2.3` | —                               | Small  |
 
 The shortest useful path is `SUP-F1.1`, then `SUP-G3`: a netlist check for STM32MP2 with
-no geometry, no frontend and no NXP tables. i.MX boards join when `SUP-F1.3` has their
-package. The whole stage is in horizon 3.
+no geometry, no frontend and no NXP tables. The ball maps it needs, for i.MX too, are in
+`database/packages/` since 2026-12-21. The whole stage is in horizon 3.
 
 ## Risks
 

@@ -56,7 +56,7 @@ pub use memory::MemoryRegion;
 pub use party::Party;
 pub use peripheral::{Peripheral, TimerFunction};
 pub use pin::{Edge, Gpio, GpioMode, GpioUse, Initial, PadConfig, Pin, Polarity};
-pub use profile::{CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, Profile, Workspace};
+pub use profile::{CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, NEVER_SLEEP_ENV, Profile, Workspace};
 pub use rcore_name::RcoreName;
 pub use remoteproc::{
     Remoteproc, RemoteprocCore, RemoteprocRegion, RemoteprocSection, RemoteprocWindowOverride,
@@ -115,6 +115,8 @@ pub struct Lints {
     pub unchecked_clock: LintLevel,
     pub imprecise_clock: LintLevel,
     pub narrow_time_driver: LintLevel,
+    /// A SysTick time driver keeps its core from ever sleeping (SUP-D5).
+    pub systick_never_sleeps: LintLevel,
 }
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]

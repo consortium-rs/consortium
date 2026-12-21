@@ -58,6 +58,17 @@ pub(super) fn code_window(database: &ChipDatabase) -> RemoteprocMemoryWindow {
     tcm_window(database, "code_tcm", 2)
 }
 
+/// FRDM P7 (2026-12-21). Grant only the two ranges that survived both the
+/// per-block scan and a full Linux stop/start. Block 30 holds Linux's table.
+pub(crate) fn system_ram(database: &ChipDatabase) -> [RemoteprocMemoryWindow; 2] {
+    let block = tcm_window(database, "system_tcm", 1);
+    [3..15, 20..29].map(|range| RemoteprocMemoryWindow {
+        origin: block.origin + range.start * block.length,
+        length: (range.end - range.start) * block.length,
+        reserve: false,
+    })
+}
+
 pub(super) fn is_stage_region(name: &str) -> bool {
     matches!(name, "S_CODE" | "S_RAM")
 }
@@ -87,8 +98,13 @@ pub(super) fn regions(database: &ChipDatabase) -> [RemoteprocNamedRegion; 2] {
             name: "S_RAM".into(),
             attributes: LinkerRegionAttributes::new(true, true, false),
             window: tcm_window(database, "system_tcm", 1),
-            // The CMSE services' counts, below the secure stack.
-            sections: vec![keep(".s_state", &[".s3_state"], ".bss")],
+            // The CMSE services' counts, below the secure stack. Inserted after
+            // `.got`, the last output section in cortex-m-rt's `link.x`: after
+            // `.data`, `.gnu.sgstubs`, `.bss` or `.uninit`, a `SYMBOL = .;` that
+            // follows would take this section's end in `S_RAM`. After `.bss` it made
+            // `__ebss` the end of `.s_state`, below `__sbss`, so `Reset`'s zeroing
+            // loop ran off the end of RAM (FRDM-i.MX93, 2026-12-21).
+            sections: vec![keep(".s_state", &[".s3_state"], ".got")],
         },
     ]
 }
@@ -111,6 +127,7 @@ pub(crate) fn check(
         .chipmap(core)?
         .expect("i.MX 93 has a CM33 chip map");
     let database = &ir.target().database;
+    let ram = system_ram(database);
     let protected_registers: Vec<_> = database
         .platform
         .trdc
@@ -148,6 +165,15 @@ pub(crate) fn check(
             else {
                 continue;
             };
+            // A custom region must not silently reopen a restart-sensitive block.
+            if memory.name == "system_tcm"
+                && current.is_some_and(|grant| grant.owner == Owner::Core(core))
+                && !ram.iter().any(|bank| {
+                    window.is_some_and(|(base, len)| bank.contains(base.into(), len.into()))
+                })
+            {
+                continue;
+            }
             // TRDC must remain secure, CCM is exposed read-only, and pad
             // access stays behind the IOMUXC service.
             if current.is_some()

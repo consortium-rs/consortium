@@ -72,13 +72,13 @@ Four rules set the order:
 
 The horizons are ordered; items within one are not, unless a dependency says so.
 
-**Horizon 1: until `SUP-D` is done.** Support finishes `SUP-C`, `SUP-R` and `SUP-D`. The
+**Horizon 1: until `SUP-D` is done.** Support finishes `SUP-C` and `SUP-D`. The
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
 | Item                                             | Why now                                                                      |
 | ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `SUP-C`, `SUP-R`, `SUP-D`                        | Critical path                                                                |
+| `SUP-C`, `SUP-D`                                 | Critical path                                                                |
 | `COM-A1` Validated rkyv decode without `alloc`   | Removes UB from the default no-`alloc` path; one file                        |
 | `COM-A2` Schema fingerprint at `Connect`         | Changes the descriptor format, which is cheapest before anyone depends on it |
 | `COM-A3` Wired transports on hardware            | UART and FDCAN have never run on a board                                     |
@@ -88,6 +88,12 @@ clean-out:
 
 **Horizon 2: the clean-out.** `CLN-D` and `CLN-E` (`CLN-B` and `CLN-C` ran early). It starts when `SUP-D` is done. Nothing
 new is added to the workspace while it runs, except fixes.
+
+**After Horizon 1: `SUP-R`, warm resets from either side** (moved 2026-12-21). It is no
+longer a re-run convenience for HIL: it is supporting a controller core or an A-core
+that resets while the other keeps running. It starts once `SUP-D` is done, beside the
+clean-out, and lands before Horizon 3 needs it. Until then every hardware result is
+valid only from a power-on reset, and every runbook power-cycles first.
 
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
 `COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest; `EXP-A2` TEE on
@@ -100,6 +106,26 @@ models and new protocols; `BRD`; `EXP-C` ORT once it has a design.
 None open. New questions go here until they are decided.
 
 ## Decisions
+
+- **A SysTick core never sleeps** (2026-12-22, `SUP-D5.2`). SysTick lost time across
+  `WFE` on the i.MX 93 CM33. Rather than rule per family, every core whose time
+  driver is SysTick is kept awake, and the `systick_never_sleeps` lint warns. SysTick is
+  the fallback, and a core that should sleep uses the family timer. The i.MX 93 secure
+  stage's GPC RUN write, tried on 2026-12-21, is dropped: the GPC never left RUN.
+
+- **Warm resets wait for after Horizon 1, and from either side** (2026-12-21, `SUP-R`).
+  The December 21 runs showed that what survives a restart is larger than the
+  protocol state `SUP-R1`–`R4` handles:
+  - the i.MX 93 secure stage's TCM and CCM grants (P7);
+  - a FRDM-i.MX93 state, not yet identified, that delays SysTick wakes after earlier
+    runs, even with the CM33's GPC sleep target kept at RUN. A power-on reset clears
+    it.
+
+  Supporting a reset of either core while the other runs (a `remoteproc` restart, a
+  controller core resetting itself, an A-core reboot with the firmware still running) is
+  a design of its own. It needs per-family reset and reclaim of grants, peripherals and
+  clocks, not only handshakes. The 2026-12-05 decision that warm `reboot` is
+  unsupported is revisited there. `SUP-C` and `SUP-D` close on power-on runs.
 
 - **Four layers over a contract kernel** (2026-12-19, `CLN-F`). Toolchain, Support,
   Communication and Expansion never depend on one another; they share only the kernel

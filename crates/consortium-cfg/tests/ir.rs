@@ -355,13 +355,46 @@ fn systick_backs_every_controller_core_and_claims_nothing() {
             .iter()
             .any(|resource| { resource.key == ResourceKey::Peripheral("TIM2".into()) })
     );
-    assert!(
-        dcx.diagnostics()
+    // Each SysTick core is kept awake, and the lint says so once per core.
+    let warned: Vec<_> = dcx
+        .diagnostics()
+        .iter()
+        .filter(|diagnostic| diagnostic.code.as_str() == "CFG0901")
+        .map(|diagnostic| (diagnostic.level, diagnostic.message.clone()))
+        .collect();
+    assert_eq!(warned.len(), 2, "{warned:?}");
+    for (core, (level, message)) in ["cm0p", "cm33"].iter().zip(&warned) {
+        assert_eq!(*level, Level::Warning);
+        assert!(
+            message.contains(&format!("{core} never sleeps")),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn systick_never_sleeps_lint_respects_the_manifest_level() {
+    let manifest = include_str!("configs/stm32mp257/Consortium.toml")
+        .replace("[profile]", "[profile]\ntime_driver = \"systick\"");
+    for (setting, level) in [
+        ("", Some(Level::Warning)),
+        ("\n[lints]\nsystick_never_sleeps = \"allow\"\n", None),
+        (
+            "\n[lints]\nsystick_never_sleeps = \"deny\"\n",
+            Some(Level::Error),
+        ),
+    ] {
+        let mut dcx = DiagCtxt::default();
+        let source = format!("{manifest}{setting}");
+        let result = compile(&source, Path::new("Consortium.toml"), &mut dcx);
+        assert_eq!(result.is_err(), level == Some(Level::Error), "{setting}");
+        let found = dcx
+            .diagnostics()
             .iter()
-            .all(|diagnostic| diagnostic.code.as_str() != "CFG0901"),
-        "{:?}",
-        dcx.diagnostics()
-    );
+            .find(|diagnostic| diagnostic.message.contains("(systick_never_sleeps)"))
+            .map(|diagnostic| diagnostic.level);
+        assert_eq!(found, level, "{setting}");
+    }
 }
 
 #[test]
