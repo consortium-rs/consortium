@@ -1,0 +1,8 @@
+[profile]
+chip        = "mimx9322dvxxm"
+shared      = "./shared"
+deploy_root = "/opt/consortium"
+
+[peripheral.lpuart4]
+owner  = "ap"
+pin.rx = "ENET2_RD0"

@@ -634,7 +634,7 @@ fn imx952_cm7_ring_needs_the_shared_ddr_window() {
         format!(
             r#"
                 [profile]
-                chip = "mimx9529avzxn"
+                chip = "mimx95294avzxn"
                 shared = "./shared"
                 deploy_root = "/opt/consortium"
 

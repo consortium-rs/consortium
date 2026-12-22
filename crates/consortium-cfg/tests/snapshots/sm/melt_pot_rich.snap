@@ -18,12 +18,12 @@ CAN_FD4             OWNER                                 # CAN4: peripheral.can
 EDMA2_CH0_1         OWNER                                 # EDMA5_2_CH0: peripheral.edma5_2_ch0.owner, peripheral.edma5_2_ch1.owner
 EDMA2_CH2_3         OWNER                                 # EDMA5_2_CH2: peripheral.edma5_2_ch2.owner, peripheral.edma5_2_ch3.owner
 EDMA2_MP            ACCESS                                # EDMA5_2_CH0's controller: peripheral.edma5_2_ch0.owner, peripheral.edma5_2_ch1.owner, peripheral.edma5_2_ch2.owner, peripheral.edma5_2_ch3.owner
-GPIO2               OWNER                                 # GPIO2: gpio.GPIO_IO12
+GPIO2               OWNER                                 # GPIO2: gpio.GPIO_IO14
 LPI2C6              OWNER                                 # LPI2C6: peripheral.lpi2c6.owner
 LPIT1               OWNER                                 # LPIT1: profile.time_driver
 LPSPI3              OWNER                                 # LPSPI3: peripheral.lpspi3.owner
 LPTPM5              OWNER                                 # TPM5: peripheral.tpm5.owner
-LPUART7             OWNER                                 # LPUART7: peripheral.lpuart7.owner
+LPUART8             OWNER                                 # LPUART8: peripheral.lpuart8.owner
 MU5_A               OWNER                                 # MU5_MUA window: platform.scmi[0].window
 MU7_B               OWNER                                 # MU7_MUB window: ipc.channel[0].party.cm7
 MU8_B               OWNER                                 # MU8_MUB window: ipc.channel[1].party.cm7
@@ -40,10 +40,10 @@ PIN_GPIO_IO08       OWNER                                 # GPIO_IO08: periphera
 PIN_GPIO_IO09       OWNER                                 # GPIO_IO09: peripheral.lpspi3.pin.sin
 PIN_GPIO_IO10       OWNER                                 # GPIO_IO10: peripheral.lpspi3.pin.sout
 PIN_GPIO_IO11       OWNER                                 # GPIO_IO11: peripheral.lpspi3.pin.sck
-PIN_GPIO_IO12       OWNER                                 # GPIO_IO12: gpio.GPIO_IO12
-PIN_GPIO_IO13       OWNER                                 # GPIO_IO13: gpio.GPIO_IO13
-PIN_GPIO_IO36       OWNER                                 # GPIO_IO36: peripheral.lpuart7.pin.tx
-PIN_GPIO_IO37       OWNER                                 # GPIO_IO37: peripheral.lpuart7.pin.rx
+PIN_GPIO_IO12       OWNER                                 # GPIO_IO12: peripheral.lpuart8.pin.tx
+PIN_GPIO_IO13       OWNER                                 # GPIO_IO13: peripheral.lpuart8.pin.rx
+PIN_GPIO_IO14       OWNER                                 # GPIO_IO14: gpio.GPIO_IO14
+PIN_GPIO_IO15       OWNER                                 # GPIO_IO15: gpio.GPIO_IO15
 
 # Memory
 
@@ -98,12 +98,12 @@ Names are those of nxp-imx/imx-sm eec232878ab7, devices/MIMX95.
 | `M7` | `EDMA2_CH0_1 OWNER` | `peripheral.edma5_2_ch0.owner`, `peripheral.edma5_2_ch1.owner` |
 | `M7` | `EDMA2_CH2_3 OWNER` | `peripheral.edma5_2_ch2.owner`, `peripheral.edma5_2_ch3.owner` |
 | `M7` | `EDMA2_MP ACCESS` | `peripheral.edma5_2_ch0.owner`, `peripheral.edma5_2_ch1.owner`, `peripheral.edma5_2_ch2.owner`, `peripheral.edma5_2_ch3.owner` |
-| `M7` | `GPIO2 OWNER` | `gpio.GPIO_IO12` |
+| `M7` | `GPIO2 OWNER` | `gpio.GPIO_IO14` |
 | `M7` | `LPI2C6 OWNER` | `peripheral.lpi2c6.owner` |
 | `M7` | `LPIT1 OWNER` | `profile.time_driver` |
 | `M7` | `LPSPI3 OWNER` | `peripheral.lpspi3.owner` |
 | `M7` | `LPTPM5 OWNER` | `peripheral.tpm5.owner` |
-| `M7` | `LPUART7 OWNER` | `peripheral.lpuart7.owner` |
+| `M7` | `LPUART8 OWNER` | `peripheral.lpuart8.owner` |
 | `M7` | `MU5_A OWNER` | `platform.scmi[0].window` |
 | `M7` | `MU7_B OWNER` | `ipc.channel[0].party.cm7` |
 | `M7` | `MU8_B OWNER` | `ipc.channel[1].party.cm7` |
@@ -117,10 +117,10 @@ Names are those of nxp-imx/imx-sm eec232878ab7, devices/MIMX95.
 | `M7` | `PIN_GPIO_IO09 OWNER` | `peripheral.lpspi3.pin.sin` |
 | `M7` | `PIN_GPIO_IO10 OWNER` | `peripheral.lpspi3.pin.sout` |
 | `M7` | `PIN_GPIO_IO11 OWNER` | `peripheral.lpspi3.pin.sck` |
-| `M7` | `PIN_GPIO_IO12 OWNER` | `gpio.GPIO_IO12` |
-| `M7` | `PIN_GPIO_IO13 OWNER` | `gpio.GPIO_IO13` |
-| `M7` | `PIN_GPIO_IO36 OWNER` | `peripheral.lpuart7.pin.tx` |
-| `M7` | `PIN_GPIO_IO37 OWNER` | `peripheral.lpuart7.pin.rx` |
+| `M7` | `PIN_GPIO_IO12 OWNER` | `peripheral.lpuart8.pin.tx` |
+| `M7` | `PIN_GPIO_IO13 OWNER` | `peripheral.lpuart8.pin.rx` |
+| `M7` | `PIN_GPIO_IO14 OWNER` | `gpio.GPIO_IO14` |
+| `M7` | `PIN_GPIO_IO15 OWNER` | `gpio.GPIO_IO15` |
 | `M7` | `DDR EXEC` `0x88220000..=0x88220fff` | `remoteproc.cm7.shmem` |
 | `M7` | `DDR DATA` `0x88300000..=0x88303fff` | `ipc.channel[0].config.memory` |
 | `M7` | `DDR DATA` `0x88304000..=0x88305fff` | `dbg.cm7.memory` |

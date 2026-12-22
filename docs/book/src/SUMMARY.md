@@ -52,6 +52,7 @@
     - [Chip Database](dev/support/chip-database/index.md)
       - [Product Requirements](dev/support/chip-database/prd.md)
       - [Data Roadmap](dev/support/chip-database/data-roadmap.md)
+      - [Package Dimensions](dev/support/chip-database/package-dimensions.md)
   - [Communication Layer](dev/communication/index.md)
     - [COM-B1 RPMsg Transport](dev/communication/com-b1-rpmsg.md)
     - [COM-C1 Zero-copy `-memory`](dev/communication/com-c1-zero-copy.md)

@@ -273,7 +273,7 @@ mod tests {
     fn resolves_imx_families_from_full_part_numbers() {
         assert_eq!(load("mimx9596xvt").unwrap().name, "MIMX95");
         assert_eq!(load("mimx9352").unwrap().name, "MIMX93");
-        assert_eq!(load("mimx9529avzxn").unwrap().name, "MIMX952");
+        assert_eq!(load("mimx95294avzxn").unwrap().name, "MIMX952");
         assert_eq!(load("imx952").unwrap().name, "MIMX952");
         assert_eq!(load("imx93").unwrap().name, "MIMX93");
     }

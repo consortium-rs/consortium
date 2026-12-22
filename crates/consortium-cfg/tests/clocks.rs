@@ -151,7 +151,7 @@ fn clock_dot_renders_topology_and_annotations() {
 
 #[test]
 fn imx_oscillator_is_fixed_and_has_no_owner() {
-    for chip in ["mimx9352avmxb", "mimx9596xvt", "mimx9529avzxn"] {
+    for chip in ["mimx9352avtxm", "mimx9596xvt", "mimx95294avzxn"] {
         let input = STM.replace("stm32mp257fak3", chip);
         let frozen = compile(&input);
         let ir = frozen.ir();
@@ -265,7 +265,7 @@ fn board_clock_matches_or_reports_both_oscillator_origins() {
 
 #[test]
 fn clock_dumps_match_snapshots() {
-    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avtxm");
     let imx95 = STM.replace("stm32mp257fak3", "mimx9596xvt");
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots/clocks");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|value| value == "1");
@@ -463,7 +463,7 @@ fn imx_rtc_crystal_and_fro_qualification_points() {
             },
         ),
         (
-            "mimx9529avzxn",
+            "mimx95294avzxn",
             256_000_000,
             Range {
                 min_hz: 240_640_000,
@@ -471,7 +471,7 @@ fn imx_rtc_crystal_and_fro_qualification_points() {
             },
         ),
         ("mimx9596xvt", 256_000_000, Unbounded),
-        ("mimx9529avzxn", 400_000_000, Unbounded),
+        ("mimx95294avzxn", 400_000_000, Unbounded),
     ] {
         fs::write(vendor.join("fro-test.dts"), format!(r#"/dts-v1/;
             / {{
@@ -505,7 +505,7 @@ tolerance = 20_000_000
             .find(|diag| diag.code.as_str() == "CFG0810");
         assert_eq!(warning.is_some(), bounds == Unbounded);
     }
-    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let imx93 = STM.replace("stm32mp257fak3", "mimx9352avtxm");
     let unsupported = format!("{imx93}\n[clock.fro]\nexpect = 400_000_000");
     assert!(
         compile_with_diagnostics(&unsupported, Path::new("Consortium.toml"))
@@ -542,7 +542,7 @@ fn clock_gate_claims_keep_their_peripheral_and_platform_origins() {
         assert!(ir[root].grants.is_empty());
     }
 
-    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+    for chip in ["mimx9596xvt", "mimx95294avzxn"] {
         let source = STM.replace("stm32mp257fak3", chip);
         let frozen = compile(&format!(
             "{source}\n[endpoints]\ncm7 = \"./mcu\"\n[peripheral.lpspi6]\nowner = \"cm7\"\n"
@@ -663,7 +663,7 @@ fn clock_check_and_snapshot_are_lowered_separately() {
 
 #[test]
 fn imx93_check_reads_the_ccm_snapshot_with_manifest_bounds() {
-    let profile = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let profile = STM.replace("stm32mp257fak3", "mimx9352avtxm");
     let frozen = compile(&format!(
         r#"{profile}
 [endpoints]
@@ -717,7 +717,7 @@ div = 1
 
 #[test]
 fn imx93_checked_expectation_requires_a_readable_clock() {
-    let profile = STM.replace("stm32mp257fak3", "mimx9352avmxb");
+    let profile = STM.replace("stm32mp257fak3", "mimx9352avtxm");
     let source = format!(
         r#"{profile}
 [endpoints]
@@ -739,7 +739,7 @@ expect = 24_000_000
 
 #[test]
 fn imx95_snapshot_reads_over_scmi_and_checks_manifest_rates() {
-    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+    for chip in ["mimx9596xvt", "mimx95294avzxn"] {
         let profile = STM.replace("stm32mp257fak3", chip);
         // No stated rate on either driver: the snapshot supplies it at boot.
         let frozen = compile(&format!(
@@ -834,9 +834,9 @@ expect = 24_000_000
 fn controller_requests_are_rejected_on_every_family() {
     for (chip, core, peripheral) in [
         ("stm32mp257fak3", "cm33", "i2c1"),
-        ("mimx9352avmxb", "cm33", "lpi2c1"),
+        ("mimx9352avtxm", "cm33", "lpi2c1"),
         ("mimx9596xvt", "cm7", "lpi2c1"),
-        ("mimx9529avzxn", "cm7", "lpi2c3"),
+        ("mimx95294avzxn", "cm7", "lpi2c3"),
     ] {
         let profile = STM.replace("stm32mp257fak3", chip);
         for clock in ["24_000_000", r#"{ expect = 24_000_000, source = "hse" }"#] {

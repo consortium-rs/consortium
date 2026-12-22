@@ -15,8 +15,12 @@ Writes `crates/consortium-data/database/signal/<family>.json` through
 `signal_db.write_signal_db`. Run after `parse_nxp.py`, whose chip dumps name the
 peripherals signals are matched against.
 
-The MCUX tables list pads per die, not per package, so every pad's `packages`
-is `null` and the family's `packages` list is empty.
+  * `devices/<device>.h` -- each variant's `fsl_device_registers.h`, whose
+    `CPU_<part>` macros list the part numbers sold.
+
+The MCUX tables list pads per die, not per package. Which pads a package bonds
+out comes from the committed ball maps (`database/packages/ball-maps/`), whose
+part patterns (`MIMX93xxxVV`) also say which package a part number comes in.
 
     python3 scripts/pac/parse_signals_nxp.py --all
 """
@@ -24,11 +28,13 @@ is `null` and the family's `packages` list is empty.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from pathlib import Path
 
 from signal_db import (
     DATA_DIR,
+    PACKAGES_DIR,
     ROOT,
     family_peripherals,
     split_function,
@@ -49,6 +55,14 @@ IOMUXC_ROW = re.compile(
 DMA_ROW = re.compile(r"^\s*k?(Dma\d+)RequestMux(\w+?)\s*=\s*(\d+)U", re.MULTILINE)
 #: `ToBusRequest` -> `To_Bus_Request`, and `ELERequest` -> `ELE_Request`.
 CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+#: `CPU_MIMX9352CVVXM_cm33` -> `MIMX9352CVV`, the part up to its package
+#: letters. MCUX writes i.MX 952's temperature characters as `xx`.
+CPU_PART = re.compile(r"\bCPU_(MIMX\w{4}\w{1,2}?V[A-Z])\w*_c[am]\d+\b")
+
+#: Parts in a package NXP publishes no ball map for. They resolve to no package.
+UNMAPPED_PARTS = {"MIMX95N6CVY"}
 
 
 def register(value: str) -> str:
@@ -82,6 +96,43 @@ def parse_pins(path: Path, peripherals: set[str]) -> tuple[set[str], list[dict]]
             }
         )
     return pads, signals
+
+
+def parse_packages(
+    family: str, devices: list[Path], pads: set[str]
+) -> tuple[list[dict], list[dict]]:
+    """The family's packages with their parts, and each pad with its packages."""
+    parts = {
+        part
+        for path in devices
+        for part in CPU_PART.findall(path.read_text(encoding="latin-1"))
+    }
+    if not parts:
+        raise SystemExit(f"{family}: no CPU_<part> macros; run prepare.sh")
+    parts -= UNMAPPED_PARTS
+
+    packages = []
+    bonded: dict[str, list[str]] = {pad: [] for pad in pads}
+    for path in sorted((PACKAGES_DIR / "ball-maps").glob("*.json")):
+        ball_map = json.loads(path.read_text())
+        if ball_map["family"] != family:
+            continue
+        # A lowercase `x` stands for any character.
+        pattern = re.compile(ball_map["part"].replace("x", "."))
+        mine = {part for part in parts if pattern.fullmatch(part)}
+        if not mine:
+            raise SystemExit(f"{path.name}: no {family} part comes in this package")
+        parts -= mine
+        name = ball_map["package"]
+        # The trailing `x` stands for the speed grade and revision.
+        packages.append({"name": name, "parts": [f"{part}x" for part in mine]})
+        for pad in pads & set(ball_map["balls"].values()):
+            bonded[pad].append(name)
+    if parts:
+        raise SystemExit(f"{family}: no ball map for {sorted(parts)}")
+    if unbonded := sorted(pad for pad, names in bonded.items() if not names):
+        raise SystemExit(f"{family}: no package bonds out {unbonded}")
+    return packages, [{"name": k, "packages": v} for k, v in bonded.items()]
 
 
 def dma_function(
@@ -150,17 +201,27 @@ def parse_family(family: str) -> Path:
         raise SystemExit(f"{iomuxc} missing; run prepare.sh")
     pads, signals = parse_pins(iomuxc, peripherals)
     dma = parse_dma([src / h for h in dma_headers], peripherals)
+    devices = sorted((src / "devices").glob("*.h"))
+    packages, bonded = parse_packages(family, devices, pads)
 
     periph_dir = device_dir.split("/")[0] + "/periph"
     dma_sources = [
         f"mcux-devices-imx/{periph_dir if h.startswith('PERI_') else device_dir + '/drivers'}/{h}"
         for h in dma_headers
     ]
+    die = device_dir.split("/")[0]
+    part_sources = [
+        f"mcux-devices-imx/{die}/{path.stem}/fsl_device_registers.h" for path in devices
+    ]
     return write_signal_db(
         family,
-        sources=[f"mcux-devices-imx/{device_dir}/drivers/fsl_iomuxc.h", *dma_sources],
-        packages=[],
-        pads=[{"name": pad, "packages": None} for pad in pads],
+        sources=[
+            f"mcux-devices-imx/{device_dir}/drivers/fsl_iomuxc.h",
+            *dma_sources,
+            *part_sources,
+        ],
+        packages=packages,
+        pads=bonded,
         signals=signals,
         dma=dma,
     )

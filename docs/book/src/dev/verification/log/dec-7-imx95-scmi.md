@@ -134,8 +134,9 @@ needs the SCMI enable or is already clocked at boot was not measured.
 
 ## Still open
 
-- **Generated calls.** Stage C (step 11) builds the agent in generated `init()` from the
+- ~~**Generated calls.** Stage C (step 11) builds the agent in generated `init()` from the
   record and lowers the manifest's clock and pin settings into these calls. These runs
-  checked the rights by hand.
+  checked the rights by hand.~~ Done as `SUP-C3.1`–`C3.4`, and run on the board on
+  [Dec 21](dec-21-platform-runs.md#frdm-imx95).
 - **i.MX 952** has no board. Its record is checked against the System Manager sources
   only.

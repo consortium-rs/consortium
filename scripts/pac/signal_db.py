@@ -20,8 +20,10 @@ Schema (every key is always present; only `mux` varies by vendor):
 `function` is always the vendor's own name, verbatim. `peripheral` is the
 chip-dump singleton name that function belongs to, or `null` when no core of the
 family can reach it (an A-core-only block such as i.MX `ENET1`); `signal` is the
-rest of the function then, and also `null`. A pad's `packages` is `null` when the
-source does not say which packages bond it out (NXP lists pads per die).
+rest of the function then, and also `null`. In a part, a lowercase `x` stands for any
+character. ST packages are named as CubeMX names them; NXP ones as their file under
+`database/packages/coordinates/`, because i.MX 93 has two `FCBGA306` sizes. A pad's
+`packages` is `null` when the source does not say which packages bond it out.
 
 `mux` is `{"kind": "af", "af": n}`, `{"kind": "additional"}` (an ST pad function
 that needs no AF, such as `RTC_OUT1` or `PWR_WKUP1`), `{"kind": "analog"}` (an
@@ -42,6 +44,7 @@ from common import write_json
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data" / "signal"
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
+PACKAGES_DIR = ROOT / "crates" / "consortium-data" / "database" / "packages"
 OUTPUT_DIR = ROOT / "crates" / "consortium-data" / "database" / "signal"
 
 #: The schema, as `test_output.py` enforces it: each record's exact keys, and

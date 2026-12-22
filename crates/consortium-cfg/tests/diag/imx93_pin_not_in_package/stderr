@@ -1,0 +1,5 @@
+error[CFG0105]: peripheral 'lpuart4' pin 'rx' = "ENET2_RD0": pad is not bonded out in chip 'mimx9322dvxxm''s FCBGA208-9x9 package
+  ┌─ imx93_pin_not_in_package/Consortium.toml:8:10
+  │
+8 │ pin.rx = "ENET2_RD0"
+  │          ^^^^^^^^^^^

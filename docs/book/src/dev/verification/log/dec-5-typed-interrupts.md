@@ -153,6 +153,10 @@ flexgen, and the time driver should take its TIM2 rate from there instead of a c
 
 ## Still open
 
-- **A steered source driving a real driver** is still not covered. The RPMsg System Manager
+Updated 2026-12-22:
+
+- **A steered source driving a real driver** is still not covered (`SUP-C3.8`). The RPMsg System Manager
   configuration grants the M7 no DMA5_3 channel.
-- **i.MX 95 I2C** and the **MP25 time base**: stage C, as above.
+- ~~**i.MX 95 I2C** and the **MP25 time base**: stage C, as above.~~ Both closed in the
+  [Dec 21 runs](dec-21-platform-runs.md): the driver reports LPI2C1 as `NotGranted`, since
+  the System Manager grants the M7 no LPI2C, and MP25's 1 s period is 1.006 s.

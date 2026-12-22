@@ -109,7 +109,7 @@ mtu           = 4096
 # by one; the System Manager configuration does not change them. HIL S2 read
 # LPUART3's, set the same way, at 24 MHz. Generated `init()` reads each over
 # SCMI at boot and checks it. Linux's roots follow below.
-[clock.lpuart7]
+[clock.lpuart8]
 source = "osc_24m"
 div    = 1
 
@@ -184,10 +184,10 @@ div    = 1
 # ── CM7 peripherals ──────────────────────────────────────────────────────────
 
 # A UART on the expansion header.
-[peripheral.lpuart7]
+[peripheral.lpuart8]
 owner  = "cm7"
-pin.tx = "GPIO_IO36"
-pin.rx = "GPIO_IO37"
+pin.tx = "GPIO_IO12"
+pin.rx = "GPIO_IO13"
 
 # A SPI controller with one chip select.
 [peripheral.lpspi3]
@@ -234,8 +234,8 @@ owner = "cm7"
 
 # A named output and a pulled-up input on the expansion header.
 [gpio]
-GPIO_IO12 = { initial = "inactive", mode = "output", name = "probe_out", owner = "cm7" }
-GPIO_IO13 = { bias = "pull-up", mode = "input", name = "probe_in", owner = "cm7" }
+GPIO_IO14 = { initial = "inactive", mode = "output", name = "probe_out", owner = "cm7" }
+GPIO_IO15 = { bias = "pull-up", mode = "input", name = "probe_in", owner = "cm7" }
 
 # ── Linux peripherals ────────────────────────────────────────────────────────
 

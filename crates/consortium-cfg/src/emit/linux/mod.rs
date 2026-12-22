@@ -1157,7 +1157,7 @@ mod tests {
             "/ { };",
         )
         .unwrap();
-        let base = resolve_kernel_base(&root, "mimx9529avzxn", None, None).unwrap();
+        let base = resolve_kernel_base(&root, "mimx95294avzxn", None, None).unwrap();
         assert_eq!(base.entry, "imx952.dtsi");
         let base = resolve_kernel_base(&root, "mimx9596xvt", None, None).unwrap();
         assert_eq!(base.entry, "imx95.dtsi");

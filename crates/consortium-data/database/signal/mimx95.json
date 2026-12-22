@@ -1,522 +1,625 @@
 {
   "family": "mimx95",
   "sources": [
+    "mcux-devices-imx/i.MX95/MIMX9506/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9534/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9536/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9546/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9554/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9556/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9574/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9576/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9586/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX9594/fsl_device_registers.h",
     "mcux-devices-imx/i.MX95/MIMX9596/drivers/fsl_edma_soc.h",
-    "mcux-devices-imx/i.MX95/MIMX9596/drivers/fsl_iomuxc.h"
+    "mcux-devices-imx/i.MX95/MIMX9596/drivers/fsl_iomuxc.h",
+    "mcux-devices-imx/i.MX95/MIMX9596/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX95N4/fsl_device_registers.h",
+    "mcux-devices-imx/i.MX95/MIMX95N6/fsl_device_registers.h"
   ],
-  "packages": [],
+  "packages": [
+    {
+      "name": "FCBGA548-15x15",
+      "parts": [
+        "MIMX9534CVTx",
+        "MIMX9534DVTx",
+        "MIMX9534XVTx",
+        "MIMX9536CVTx",
+        "MIMX9536DVTx",
+        "MIMX9536XVTx",
+        "MIMX9554AVTx",
+        "MIMX9554CVTx",
+        "MIMX9554DVTx",
+        "MIMX9554XVTx",
+        "MIMX9556CVTx",
+        "MIMX9556DVTx",
+        "MIMX9556XVTx",
+        "MIMX9574CVTx",
+        "MIMX9574DVTx",
+        "MIMX9574XVTx",
+        "MIMX9576CVTx",
+        "MIMX9576DVTx",
+        "MIMX9576XVTx",
+        "MIMX9594CVTx",
+        "MIMX9594DVTx",
+        "MIMX9594XVTx",
+        "MIMX9596CVTx",
+        "MIMX9596DVTx",
+        "MIMX9596XVTx",
+        "MIMX95N4AVTx",
+        "MIMX95N4CVTx",
+        "MIMX95N4DVTx",
+        "MIMX95N4XVTx",
+        "MIMX95N6AVTx",
+        "MIMX95N6CVTx",
+        "MIMX95N6DVTx",
+        "MIMX95N6XVTx"
+      ]
+    },
+    {
+      "name": "FCBGA716-19x19",
+      "parts": [
+        "MIMX9506AVZx",
+        "MIMX9506XVZx",
+        "MIMX9534AVZx",
+        "MIMX9534CVZx",
+        "MIMX9534DVZx",
+        "MIMX9534XVZx",
+        "MIMX9536AVZx",
+        "MIMX9536CVZx",
+        "MIMX9536DVZx",
+        "MIMX9536XVZx",
+        "MIMX9546AVZx",
+        "MIMX9546XVZx",
+        "MIMX9554AVZx",
+        "MIMX9554CVZx",
+        "MIMX9554DVZx",
+        "MIMX9554XVZx",
+        "MIMX9556AVZx",
+        "MIMX9556CVZx",
+        "MIMX9556DVZx",
+        "MIMX9556XVZx",
+        "MIMX9574AVZx",
+        "MIMX9574CVZx",
+        "MIMX9574DVZx",
+        "MIMX9574XVZx",
+        "MIMX9576AVZx",
+        "MIMX9576CVZx",
+        "MIMX9576DVZx",
+        "MIMX9576XVZx",
+        "MIMX9586AVZx",
+        "MIMX9586XVZx",
+        "MIMX9594AVZx",
+        "MIMX9594CVZx",
+        "MIMX9594DVZx",
+        "MIMX9594XVZx",
+        "MIMX9596AVZx",
+        "MIMX9596CVZx",
+        "MIMX9596DVZx",
+        "MIMX9596XVZx",
+        "MIMX95N4AVZx",
+        "MIMX95N4CVZx",
+        "MIMX95N4DVZx",
+        "MIMX95N4XVZx",
+        "MIMX95N6AVZx",
+        "MIMX95N6CVZx",
+        "MIMX95N6DVZx",
+        "MIMX95N6XVZx"
+      ]
+    }
+  ],
   "pads": [
     {
       "name": "CCM_CLKO1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "CCM_CLKO2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "CCM_CLKO3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "CCM_CLKO4",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "DAP_TCLK_SWCLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "DAP_TDI",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "DAP_TDO_TRACESWO",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "DAP_TMS_SWDIO",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_MDC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_MDIO",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RD1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RD2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RD3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RXC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_RX_CTL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TD1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TD2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TD3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TXC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET1_TX_CTL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_MDC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_MDIO",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RD1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RD2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RD3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RXC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_RX_CTL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TD1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TD2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TD3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TXC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "ENET2_TX_CTL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO00",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO01",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO02",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO03",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO04",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO05",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO06",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO07",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO08",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO09",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO10",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO11",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO12",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO13",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO14",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO15",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO16",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO17",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO18",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO19",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO20",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO21",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO22",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO23",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO24",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO25",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO26",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO27",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO28",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO29",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO30",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO31",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO32",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO33",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO34",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO35",
-      "packages": null
+      "packages": ["FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO36",
-      "packages": null
+      "packages": ["FCBGA716-19x19"]
     },
     {
       "name": "GPIO_IO37",
-      "packages": null
+      "packages": ["FCBGA716-19x19"]
     },
     {
       "name": "I2C1_SCL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "I2C1_SDA",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "I2C2_SCL",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "I2C2_SDA",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "PDM_BIT_STREAM0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "PDM_BIT_STREAM1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "PDM_CLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SAI1_RXD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SAI1_TXC",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SAI1_TXD0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SAI1_TXFS",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_CLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_CMD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA4",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA5",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA6",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_DATA7",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD1_STROBE",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_CD_B",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_CLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_CMD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_DATA0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_DATA1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_DATA2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_DATA3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_RESET_B",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD2_VSELECT",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_CLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_CMD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_DATA0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_DATA1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_DATA2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "SD3_DATA3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "UART1_RXD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "UART1_TXD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "UART2_RXD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "UART2_TXD",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "WDOG_ANY",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA0",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA1",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA2",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA3",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA4",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA5",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA6",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DATA7",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_DQS",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_SCLK",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_SS0_B",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     },
     {
       "name": "XSPI1_SS1_B",
-      "packages": null
+      "packages": ["FCBGA548-15x15", "FCBGA716-19x19"]
     }
   ],
   "signals": [

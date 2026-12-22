@@ -254,12 +254,11 @@ _Files:_ `consortium-cfg/src/eda/footprint.rs`.
 `csti eda footprint` writes a `.kicad_mod` for the packages with no match: `AJ`, `AN` and
 `AO` on ST, then every NXP package, whose ball maps and coordinates are now present.
 
-- Ball positions come from `SUP-F1.2`. Land diameter, solder-mask and paste openings go
-  in the same record as `consortium_data::package::Land`, from the datasheet or the
-  vendor's assembly note. The body outline is `Body`, the ball is `Ball`, and the
-  drawing is `mechanical`. No file has them yet
-  ([what is missing](sup-f-configurator.md#package-data-as-it-landed-2026-12-21)). A
-  record without them produces an error, never a default.
+- Ball positions come from `SUP-F1.2`. Body, ball, land, solder-mask and
+  paste openings come from the package's `mechanical/<package>.yaml`
+  (`consortium_data::package::PackageMechanical`,
+  [how it is filled](../chip-database/package-dimensions.md)). A package without that
+  file, or without its `land`, produces an error, never a default.
 - Coordinates are `f64` micrometres: FCBGA716-19x19 is a staggered array, so pads are
   placed from `xy_um` and never recomputed from a pitch.
 - Body outline, A1 mark and courtyard follow the KiCad library conventions.

@@ -6092,6 +6092,11 @@
       }
     }
   ],
+  "core_clock": {
+    "kind": "scmi",
+    "id": 95,
+    "root": "M7"
+  },
   "clock_nodes": [
     "armpll_pfd0",
     "armpll_pfd0_ungated",
@@ -6133,10 +6138,5 @@
     "syspll1_vco",
     "videopll1",
     "videopll1_vco"
-  ],
-  "core_clock": {
-    "kind": "scmi",
-    "id": 95,
-    "root": "M7"
-  }
+  ]
 }

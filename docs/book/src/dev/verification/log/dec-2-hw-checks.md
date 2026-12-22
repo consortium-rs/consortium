@@ -14,11 +14,13 @@ plain `read_volatile`/`write_volatile` of a 32-bit register.
 
 ## Open Items
 
-1. **i.MX 93 GPIO driver.** `consortium-hal-imx9`'s `gpio` never clears a pin's `PCNS`
-   bit, so on today's secure CM33 a `Pin` is silently inert (Step 4).
-2. **i.MX 93 secure stage, then non-secure user code** (roadmap P6.3). The CM33 can grant
-   its own non-secure access in TRDC (Step 6); the WAKEUPMIX and NICMIX grants revert
-   when TF-A reinitializes those domains.
+1. ~~**i.MX 93 GPIO driver.** `consortium-hal-imx9`'s `gpio` never clears a pin's `PCNS`
+   bit, so on today's secure CM33 a `Pin` is silently inert (Step 4).~~ The secure
+   stage's pad claim sets it; P6 passed in the [Dec 21 run](dec-21-platform-runs.md).
+2. ~~**i.MX 93 secure stage, then non-secure user code** (roadmap P6.3). The CM33 can grant
+   its own non-secure access in TRDC (Step 6)~~, done as `SUP-C2` (2026-12-21). The
+   WAKEUPMIX and NICMIX grants still revert when TF-A reinitializes those domains, so
+   suspend is unsupported.
 3. ~~**STM32MP2 cut 1 check in `init()`**, landing with P2.5 (Step 1).~~ Landed
    2026-12-03, M33 only; passed on this DK in the [Dec 3 run](dec-3-dma-irq.md).
 

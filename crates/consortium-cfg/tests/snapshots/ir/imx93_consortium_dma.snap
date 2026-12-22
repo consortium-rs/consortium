@@ -1,4 +1,4 @@
-mimx9352 Imx93
+mimx9352xvv Imx93
 
 resources
 0: Peripheral("LPI2C2") Peripheral { singleton: "LPI2C2" }

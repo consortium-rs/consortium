@@ -162,8 +162,9 @@ Each board needs some setup:
 - **STM32MP25:** the driver's claim checks I2C1's RIF grant and opens its RCC gate
   (SUP-C1.3a); the check writes no RCC register.
 - **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
-  LPI2C1 (a BusFault on its first register access, 2026-12-05), so the check waits for
-  SUP-C.
+  LPI2C1 (a BusFault on its first register access, 2026-12-05), or any other LPI2C. The
+  platform refusal run grades the driver's `NotGranted` there instead
+  ([P5](platform-runs.md#frdm-imx95-sup-c36), passed 2026-12-21).
 
 A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
 STM32MP25), which tells a stalled bus apart from a missing interrupt.
@@ -215,15 +216,15 @@ not the probes. Passed on 2026-12-07, all 13 graded results as configured
 
 Each board's `Consortium.platform.toml` closes SUP-C for its family: graded `HIL P<n>`
 stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
-measurement. Build it to `dist-platform` and follow
+measurement. All three passed on 2026-12-21. Build it to `dist-platform` and follow
 [Stage-C Platform Runs](platform-runs.md).
 
 ## Runtime Runs (SUP-D)
 
 Each of the DK's and the FRDM-i.MX93's `Consortium.runtime.toml` puts the controller
 core's time driver on SysTick and adds an interrupt executor and a jumpered pair of
-GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor, the STM32MP2 unique
-ID and the SysTick time base, plus `HIL R1`. Build it to `dist-runtime` and follow
+GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor and the SysTick time
+base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and follow
 [SUP-D Runtime Runs](runtime-runs.md).
 
 ## Board Setup Notes

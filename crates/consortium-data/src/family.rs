@@ -114,10 +114,10 @@ mod tests {
         for part in IMX937 {
             assert!(!matches(part, "mimx952"), "{part} matched mimx952");
         }
-        assert!(!matches("mimx9529avzxn", "mimx95"));
+        assert!(!matches("mimx95294avzxn", "mimx95"));
         assert!(!matches(&normalize("IMX952"), "mimx95"));
         assert!(matches(&normalize("IMX952"), "mimx952"));
-        assert!(matches("mimx9529avzxn", "mimx952"));
+        assert!(matches("mimx95294avzxn", "mimx952"));
         assert!(!matches("mimx9521", "mimx952"), "no i.MX 952 segment 1");
     }
 

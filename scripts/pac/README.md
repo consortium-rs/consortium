@@ -113,7 +113,7 @@ python scripts/parse_nxp.py --all                  # Parse all families
 
 Read each vendor's pin-mux and DMA-request tables and write one
 `crates/consortium-data/database/signal/<family>.json` per die family (`stm32mp21`,
-`stm32mp23`, `stm32mp25`, `mimx93`, `mimx95`). The two parsers differ only in what they
+`stm32mp23`, `stm32mp25`, `mimx93`, `mimx95`, `mimx952`). The two parsers differ only in what they
 read; both emit the schema documented in `signal_db.py`, which also holds the shared
 peripheral matching and the deterministic writer.
 
@@ -121,7 +121,7 @@ peripheral matching and the deterministic writer.
 | ------------ | -------------------------------------------------------- | ---------------------------------------------------------------- |
 | Pad → signal | `STM32_open_pin_data` MCU files (`STM32MP2*.xml`)        | `fsl_iomuxc.h`                                                   |
 | Mux          | `GPIO-<version>_Modes.xml` (AF number)                   | `fsl_iomuxc.h` (mux, daisy, and pad-config registers)            |
-| Packages     | MCU files (`Package=`; pads per package)                 | not in the source; `packages` is `null`                          |
+| Packages     | MCU files (`Package=`; pads per package)                 | part numbers in `fsl_device_registers.h`; pads in the ball maps  |
 | DMA requests | `stm32mp2xx_hal_dma.h`, `#if defined (LPDMA)` per family | `PERI_DMA.h`/`PERI_DMA4.h` (i.MX 93), `fsl_edma_soc.h` (i.MX 95) |
 
 `function` is always the vendor's name; `peripheral`/`signal` are filled only when the

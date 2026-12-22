@@ -1,4 +1,4 @@
-mimx9529avzxn Imx95
+mimx95294avzxn Imx95
 
 resources
 0: Peripheral("CAN2") Peripheral { singleton: "CAN2" }
