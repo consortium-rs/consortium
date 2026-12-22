@@ -9,7 +9,7 @@
 //!   or net name. A name the family's [`signal`](crate::signal) database lists is a
 //!   general pad; anything else (supplies, ground, DDR, PHYs, boot pins) is special.
 //! - **Mechanical data** (`database/packages/mechanical/<package>.yaml`,
-//!   [`PackageMechanical`]): body, ball and recommended land, copied by hand from the
+//!   [`PackageMechanical`]): body and ball data, copied by hand from the
 //!   vendor's documents. A `.nan` marks a value nobody has filled in
 //!   yet, and a file with one does not load as this type.
 //!
@@ -88,13 +88,10 @@ pub struct Workbook {
 pub struct PackageMechanical {
     /// The [`PackageGeometry::package`] described; also the file's stem.
     pub package: String,
-    /// The mechanical drawing `body` and `ball` come from.
-    pub drawing: Reference,
+    /// Mechanical drawings for `body` and `ball`.
+    pub drawing: Vec<Reference>,
     pub body: Body,
     pub ball: Ball,
-    /// Recommended PCB land pattern; absent when the vendor publishes none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub land: Option<Land>,
 }
 
 /// Package body outline.
@@ -112,38 +109,15 @@ pub struct Body {
     pub standoff_um: Option<u32>,
 }
 
-/// Solder ball, nominal (`b` on the drawing).
+/// Solder balls on one package.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ball {
+    /// Nominal diameter (`b` on the drawing).
     pub diameter_um: u32,
-}
-
-/// Recommended PCB land, from the vendor's land-pattern guidance.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Land {
-    /// Copper pad diameter (twice the pad radius).
-    pub diameter_um: u32,
-    pub definition: LandDefinition,
-    /// Solder-mask opening.
+    /// Whether the balls collapse during reflow, where IPC-7352 needs it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mask_diameter_um: Option<u32>,
-    /// Stencil (paste) opening.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paste_diameter_um: Option<u32>,
-    /// Where the land pattern is published, often not the package drawing's document.
-    pub source: Reference,
-}
-
-/// What defines the land's soldered area.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum LandDefinition {
-    /// Non-solder-mask defined: the copper edge, mask opening larger.
-    Nsmd,
-    /// Solder-mask defined: the mask opening, copper larger.
-    Smd,
+    pub collapsible: Option<bool>,
 }
 
 /// A document and where in it.
@@ -154,8 +128,8 @@ pub struct Reference {
     pub document: String,
     /// Revision as printed, e.g. `Rev 5`.
     pub revision: String,
-    /// Page of the PDF.
-    pub page: u32,
+    /// PDF pages and ranges, e.g. `1, 2, 3-7, 9, 11-13`.
+    pub page: String,
 }
 
 /// What every ball of one ordering part carries.

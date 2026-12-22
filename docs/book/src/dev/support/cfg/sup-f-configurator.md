@@ -36,9 +36,6 @@ Checked against `518f423e`:
   conflict, but `pipeline::collect` drops it. A grid that shows errors needs that graph.
 - **The IR holds only what is claimed.** Unclaimed peripherals and pads are in the chip
   maps and signal maps, not in the IR.
-- **Package data stops at pad names.** `parse_signals_stm32.py` reads each part's XML but
-  keeps no ball positions and skips balls that are not GPIO pads. NXP families had an
-  empty `packages` list until `SUP-F1.3`.
 - **No edit support.** `toml_edit` is built with `parse` only. `SourceMap` already maps
   manifest paths to byte spans.
 
@@ -78,7 +75,7 @@ Proposed here; the first two change the roadmap's wording.
    chip at a time. At 470 KB for everything, that adds a loader and a version-mismatch
    failure to save little. All families stay embedded, as in `csti`.
 2. **The geometry file belongs to SUP-F1, not SUP-G2.** The pinout needs it first. SUP-G2
-   reads it, and adds the physical fields a footprint needs to the same record.
+   reads the same geometry. The pinout needs neither a footprint nor a density level.
 3. **JSON comes from view types, not from `Serialize` on the IR.** A view is a small
    struct built from `&SystemIr`. The text, DOT and JSON renderers share it. The IR can
    then change without breaking consumers.
@@ -144,7 +141,7 @@ package (not only the two boards in use):
 - `ball-maps/<part>.json`: 20 parts (`STM32MP25xxAK`, `MIMX93xxxVT`, …). Each maps every
   ball to the vendor's pad or net name.
 
-Body, ball and land dimensions go in a third directory, `mechanical/<package>.yaml`,
+Body and ball dimensions go in a third directory, `mechanical/<package>.yaml`,
 filled in by hand from the datasheets ([how](../chip-database/package-dimensions.md)).
 
 The schema is `consortium_data::package` (`PackageGeometry`, `BallMap`,
@@ -172,42 +169,19 @@ Differences from the plan:
   database lists is a general pad. Everything else is special (supplies, DDR, PHYs,
   boot pins). That join replaces the planned `kind` field. It holds on every family:
   for example, the i.MX 95 15×15 map lacks exactly `GPIO_IO35`–`37`.
-- **No generator in `scripts/pac` yet.** The files were produced outside the
-  repository, so `just pac-verify` does not cover them. The ST calculation can move into
-  `parse_signals_stm32.py` beside the CubeMX read it depends on.
 - **MIMX937** maps (i.MX 952's two packages and balls) are present, though no workspace
   feature names that family.
 
-What is still missing, in order of who needs it:
-
-| Field                                                           | Needed by                      | State                                         |
-| --------------------------------------------------------------- | ------------------------------ | --------------------------------------------- |
-| `body` width, length, max height                                | `SUP-F1.5` outline, `SUP-G2.2` | Absent; the name gives only whole millimetres |
-| `land` diameter (pad radius), NSMD/SMD, mask and paste openings | `SUP-G2.2`                     | Absent; a footprint must fail without it      |
-| `ball` diameter                                                 | `SUP-G2.2` check, 3D           | Absent                                        |
-| `drawing` and `land.source` references                          | every physical field           | Required in each `mechanical/` file           |
-| Calculated grids checked against a drawing                      | `SUP-G2`                       | i.MX 93's "centred square grid" is assumed    |
-| NXP pads' `packages` in the signal database                     | `CFG0105` on NXP               | Done (2026-12-22)                             |
-| Part-letter → package for NXP (`package_of`)                    | `SUP-F1.5`                     | Done (2026-12-22)                             |
-
-The schema for the physical fields is `PackageMechanical`, so filling them is data work
-alone. A missing file or `land` means unknown, never a default.
+The calculated grids still need a second read against the drawings for `SUP-G2`.
+In particular, i.MX 93's centred square grid is assumed.
 
 ### SUP-F1.1 Ball maps
 
-The data is present for every family (above). What remains:
-
-- generate the ST maps in `scripts/pac` so that `just pac-verify` covers them.
+Done (2026-12-22).
 
 ### SUP-F1.2 Package geometry
 
-The coordinates are present. What remains:
-
-- the physical fields in the table above, one `mechanical/<package>.yaml` each
-  ([Package Dimensions](../chip-database/package-dimensions.md));
-- a local script that compares positions with KiCad's footprints where one exists.
-  KiCad's coordinates are a cross-check only and are never copied, because the library
-  has its own licence.
+Done (2026-12-22).
 
 ### SUP-F1.3 NXP packages
 
@@ -258,7 +232,8 @@ panic, and reports the same diagnostics as `compile`.
 pad, possible functions, assigned function or GPIO name, owner, the manifest path that
 assigned it, and any diagnostics. It needs a full part number, and without one the error
 lists the packages to choose from. The HTML page draws the package from the top with A1
-marked and can filter by peripheral or owner.
+marked and can filter by peripheral or owner. It draws the outline at the nominal body
+width and length and each ball at its `xy_um` centre with its nominal diameter.
 
 _Evidence:_ JSON snapshots for the three rich manifests, where each pad the manifest
 assigns appears once. All three now name their package.

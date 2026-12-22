@@ -205,21 +205,21 @@ A view over `Frozen`, never a second source of truth: the manifest stays canonic
 an edit made in the UI is written back with `toml_edit` so comments and layout survive.
 _Plan:_ [SUP-F](../support/cfg/sup-f-configurator.md).
 
-| ID       | Item                                                                                                                                                                                                                                                                                                                                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUP-F0` | The resolved clock tree as JSON and a read-only chart (horizon 1)                                                                                                                                                                                                                                                                   |
-| `SUP-F1` | The pinout and an ownership grid of resources against cores whose cells are `owner =` values and whose errors are CFG diagnostics. Ball maps and coordinates for every ST and NXP package are in `database/packages/` (`consortium_data::package`); `SUP-F1.3` Done (2026-12-22); a `scripts/pac` generator for the ST maps remains |
-| `SUP-F2` | Editing, as a static Vite+ page running `consortium-cfg` compiled to WASM, with chip databases loaded per chip; `csti ui` serving a local page is the fallback                                                                                                                                                                      |
+| ID       | Item                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUP-F0` | The resolved clock tree as JSON and a read-only chart (horizon 1)                                                                                                                           |
+| `SUP-F1` | The pinout and an ownership grid of resources against cores whose cells are `owner =` values and whose errors are CFG diagnostics. `SUP-F1.1`, `SUP-F1.2` and `SUP-F1.3` Done (2026-12-22). |
+| `SUP-F2` | Editing, as a static Vite+ page running `consortium-cfg` compiled to WASM, with chip databases loaded per chip; `csti ui` serving a local page is the fallback                              |
 
 ## SUP-G EDA (KiCad)
 
 _Plan:_ [SUP-G](../support/cfg/sup-g-kicad.md).
 
-| ID       | Item                                                                                                                                                                                                                                                      |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUP-G1` | Symbols from the signal database and manifest: general pads in units by GPIO port, peripheral or core, as the user picks; special pads (supplies, DDR and so on) always in their own units; pin numbers are ball names, labels are assigned functions     |
-| `SUP-G2` | Footprints from the package geometry `SUP-F1` uses; needs the body outline, ball diameter and land (pad diameter, NSMD/SMD, mask and paste) from each drawing, which the schema has and no file fills yet; links to SamacSys and UltraLibrarian otherwise |
-| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                                                                                                  |
+| ID       | Item                                                                                                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUP-G1` | Symbols from the signal database and manifest: general pads in units by GPIO port, peripheral or core, as the user picks; special pads (supplies, DDR and so on) always in their own units; pin numbers are ball names, labels are assigned functions |
+| `SUP-G2` | IPC-7352 footprints for every supported package from the geometry `SUP-F1` uses. Density A, B or C (default B). Export as KiCad 10 `.kicad_mod` files                                                                                                 |
+| `SUP-G3` | The netlist check: fail when nets on the SoC's balls disagree with the manifest's `pin.<signal>` entries. The most valuable of the three                                                                                                              |
 
 ## SUP-H Peripheral circuits
 

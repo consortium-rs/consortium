@@ -689,6 +689,9 @@ vendor headers, `scripts/pac/patches/ir/` for the IR and chip dumps (applied bef
 interrupt/singleton generators), and `scripts/pac/patches/generated/` for the Rust.
 Never hand-edit the outputs; add or update a patch and re-run.
 
+ST and NXP ball maps are inputs to the PAC pipeline. Keep them out of the
+generated outputs. The usual database formatting applies.
+
 After the IR patches, `scripts/pac/annotate_chips.py` adds up to three keys to each
 chip-dump peripheral, read by `consortium_data::chipmap` as `PeripheralEntry::irqs`,
 `::clock` and `::rifsc` (STM32MP2's RIFSC entry, from ST's ResourcesManager header): every
