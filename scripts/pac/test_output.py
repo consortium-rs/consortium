@@ -24,6 +24,7 @@ from signal_db import (
     DMA_KEYS,
     MUX_KINDS,
     PACKAGE_KEYS,
+    PACKAGES_DIR,
     PAD_KEYS,
     SIGNAL_KEYS,
     TOP_KEYS,
@@ -578,6 +579,39 @@ def check_signal_db(family: str, data: dict, peripherals: set[str]) -> list[str]
     return issues
 
 
+def check_ball_maps(data: dict) -> list[str]:
+    """Check each pad's `packages` against the family's ball maps.
+
+    A pad must sit on exactly one ball of every package that lists it, and on none
+    of the others.
+    """
+    issues = []
+    names = {p["name"] for p in data["packages"]}
+    mapped = set()
+    for path in sorted((PACKAGES_DIR / "ball-maps").glob("*.json")):
+        ball_map = json.loads(path.read_text())
+        if ball_map["family"] != data["family"]:
+            continue
+        # CubeMX names a package without its size.
+        package = ball_map["package"]
+        if package not in names:
+            package = package.split("-")[0]
+        if package not in names:
+            issues.append(f"  {path.name}: package {package} not declared")
+            continue
+        mapped.add(package)
+        balls = Counter(ball_map["balls"].values())
+        for pad in data["pads"]:
+            expected = int(package in (pad["packages"] or ()))
+            if balls[pad["name"]] != expected:
+                issues.append(
+                    f"  pad {pad['name']}: on {balls[pad['name']]} balls of "
+                    f"{path.name}, expected {expected}"
+                )
+    issues += [f"  package {name}: no ball map" for name in sorted(names - mapped)]
+    return issues
+
+
 def unmatched_summary(data: dict) -> str:
     """Function prefixes no chip dump names, for the report (not a failure)."""
     prefixes: Counter[str] = Counter(
@@ -616,6 +650,7 @@ def test_signal_dbs():
             continue
 
         issues = check_signal_db(family, data, peripherals)
+        issues = issues or check_ball_maps(data)
         if issues:
             print(f"❌ {rel_path}:")
             for issue in issues[:10]:

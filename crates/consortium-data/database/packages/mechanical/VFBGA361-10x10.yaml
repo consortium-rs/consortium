@@ -1,0 +1,24 @@
+# Parts: STM32MP21xxAL, STM32MP23xxAL, STM32MP25xxAL
+# Replace every .nan; lengths are whole micrometres. What to read:
+# docs/book/src/dev/support/chip-database/package-dimensions.md
+package: VFBGA361-10x10
+drawing:
+  document: .nan
+  revision: .nan
+  page: .nan
+body:
+  width_um: .nan # D, nominal
+  length_um: .nan # E, nominal
+  height_max_um: .nan # A, maximum
+  standoff_um: .nan # A1, minimum; delete the line if not given
+ball:
+  diameter_um: .nan # b, nominal
+land: # delete the whole block if the vendor publishes none
+  diameter_um: .nan # copper diameter, not radius
+  definition: .nan # nsmd or smd
+  mask_diameter_um: .nan # delete the line if not given
+  paste_diameter_um: .nan # delete the line if not given
+  source:
+    document: .nan
+    revision: .nan
+    page: .nan

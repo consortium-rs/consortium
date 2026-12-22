@@ -285,3 +285,5 @@ Skeletons for each subsystem, most later rewritten.
   `systick_never_sleeps` lint ([detail](support.md#dec-22-2026)).
 - **2026-12-22** **HAL/HIL.** `SUP-D1.8` GPIO edge interrupts pass on the DK and the
   FRDM-i.MX93, closing `SUP-D1` ([detail](support.md#dec-22-2026)).
+- **2026-12-22** **HAL/cfg.** `SUP-F1.3` NXP part numbers name their package, and `CFG0105`
+  checks i.MX pads against it ([detail](support.md#dec-22-2026)).

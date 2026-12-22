@@ -21,8 +21,8 @@ resources
   Core(Mcore(Cm7)) Rw peripheral.lpspi3.owner Declared
 9: Peripheral("LPUART1") Unknown
   Core(Ap) Rw peripheral.lpuart1.owner Declared
-10: Peripheral("LPUART7") Peripheral { singleton: "LPUART7" }
-  Core(Mcore(Cm7)) Rw peripheral.lpuart7.owner Declared
+10: Peripheral("LPUART8") Peripheral { singleton: "LPUART8" }
+  Core(Mcore(Cm7)) Rw peripheral.lpuart8.owner Declared
 11: Peripheral("TPM5") Peripheral { singleton: "TPM5" }
   Core(Mcore(Cm7)) Rw peripheral.tpm5.owner Declared
 12: Peripheral("USDHC1") Unknown
@@ -57,14 +57,14 @@ resources
   Core(Mcore(Cm7)) Rw peripheral.lpspi3.pin.sout Declared
 27: Pad("GPIO_IO11") Pad { mux: Iomuxc { mux_register: 1144782908, mux_mode: 1, input: None, config_register: 1144783424 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm7)) Rw peripheral.lpspi3.pin.sck Declared
-28: Pad("GPIO_IO12") Pad { mux: Iomuxc { mux_register: 1144782912, mux_mode: 0, input: None, config_register: 1144783428 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO12 Declared
-29: Pad("GPIO_IO13") Pad { mux: Iomuxc { mux_register: 1144782916, mux_mode: 0, input: None, config_register: 1144783432 }, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO13 Declared
-30: Pad("GPIO_IO36") Pad { mux: Iomuxc { mux_register: 1144783008, mux_mode: 2, input: Some((1144784264, 0)), config_register: 1144783524 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm7)) Rw peripheral.lpuart7.pin.tx Declared
-31: Pad("GPIO_IO37") Pad { mux: Iomuxc { mux_register: 1144783012, mux_mode: 2, input: Some((1144784260, 0)), config_register: 1144783528 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm7)) Rw peripheral.lpuart7.pin.rx Declared
+28: Pad("GPIO_IO12") Pad { mux: Iomuxc { mux_register: 1144782912, mux_mode: 5, input: None, config_register: 1144783428 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw peripheral.lpuart8.pin.tx Declared
+29: Pad("GPIO_IO13") Pad { mux: Iomuxc { mux_register: 1144782916, mux_mode: 5, input: None, config_register: 1144783432 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw peripheral.lpuart8.pin.rx Declared
+30: Pad("GPIO_IO14") Pad { mux: Iomuxc { mux_register: 1144782920, mux_mode: 0, input: None, config_register: 1144783436 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO14 Declared
+31: Pad("GPIO_IO15") Pad { mux: Iomuxc { mux_register: 1144782924, mux_mode: 0, input: None, config_register: 1144783440 }, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO15 Declared
 32: DoorbellChannel { block: "MU5", chan: 0 } Doorbell { database_index: 4 }
   Platform(ScmiAgent) Rw platform.scmi[0].channels[0].db Generated { by: ScmiAgent }
 33: DoorbellChannel { block: "MU5", chan: 1 } Doorbell { database_index: 4 }
@@ -125,13 +125,13 @@ resources
   Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
 58: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 0, length: 4096, reserved: false }
   Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
-59: GpioPin("GPIO_IO12") GpioPin { pad: ResourceId(28), port: "GPIO2", line: 12 }
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO12 Declared
-60: GpioPin("GPIO_IO13") GpioPin { pad: ResourceId(29), port: "GPIO2", line: 13 }
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO13 Declared
+59: GpioPin("GPIO_IO14") GpioPin { pad: ResourceId(30), port: "GPIO2", line: 14 }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO14 Declared
+60: GpioPin("GPIO_IO15") GpioPin { pad: ResourceId(31), port: "GPIO2", line: 15 }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO15 Declared
 61: GpioPort("GPIO2") Intrinsic
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO12 Implied { by: GpioPin("GPIO_IO12") }
-  Core(Mcore(Cm7)) Rw gpio.GPIO_IO13 Implied { by: GpioPin("GPIO_IO13") }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO14 Implied { by: GpioPin("GPIO_IO14") }
+  Core(Mcore(Cm7)) Rw gpio.GPIO_IO15 Implied { by: GpioPin("GPIO_IO15") }
 62: Clock("busaon") Clock(ClockInfo { parent: Some(ResourceId(78)), gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Root { div: 3 }, rate: Stated(133333333), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("busaon")])), check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 63: Clock("buswakeup") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 119, root: "BUSWAKEUP", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
@@ -155,8 +155,8 @@ resources
   Core(Mcore(Cm7)) Rw peripheral.lpspi3 Implied { by: Peripheral("LPSPI3") }
 73: Clock("lpuart1") Clock(ClockInfo { parent: Some(ResourceId(75)), gate: Some(Scmi { id: 52, root: "LPUART1", shared: false }), setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart1")])), check: true, expectations: [], requests: [] })
   Core(Ap) Rw peripheral.lpuart1 Implied { by: Peripheral("LPUART1") }
-74: Clock("lpuart7") Clock(ClockInfo { parent: Some(ResourceId(75)), gate: Some(Scmi { id: 146, root: "LPUART7", shared: false }), setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart7")])), check: true, expectations: [], requests: [] })
-  Core(Mcore(Cm7)) Rw peripheral.lpuart7 Implied { by: Peripheral("LPUART7") }
+74: Clock("lpuart8") Clock(ClockInfo { parent: Some(ResourceId(75)), gate: Some(Scmi { id: 147, root: "LPUART8", shared: false }), setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart8")])), check: true, expectations: [], requests: [] })
+  Core(Mcore(Cm7)) Rw peripheral.lpuart8 Implied { by: Peripheral("LPUART8") }
 75: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 76: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 77: Clock("syspll1_pfd1") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Stated(800000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("syspll1_pfd1")])), check: true, expectations: [], requests: [] })
@@ -180,7 +180,7 @@ Driver(Driver { name: "lpi2c4", instance: ResourceId(5), pins: [], hw: HwConfig 
 Driver(Driver { name: "lpi2c6", instance: ResourceId(6), pins: [("scl", ResourceId(20)), ("sda", ResourceId(19))], hw: HwConfig { frequency: Some(400000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(71)) })
 Driver(Driver { name: "lpspi3", instance: ResourceId(8), pins: [("pcs0", ResourceId(24)), ("sck", ResourceId(27)), ("sin", ResourceId(25)), ("sout", ResourceId(26))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(72)) })
 Driver(Driver { name: "lpuart1", instance: ResourceId(9), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(73)) })
-Driver(Driver { name: "lpuart7", instance: ResourceId(10), pins: [("rx", ResourceId(31)), ("tx", ResourceId(30))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(74)) })
+Driver(Driver { name: "lpuart8", instance: ResourceId(10), pins: [("rx", ResourceId(29)), ("tx", ResourceId(28))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(74)) })
 Driver(Driver { name: "tpm5", instance: ResourceId(11), pins: [("ch0", ResourceId(23))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(79)) })
 Driver(Driver { name: "usdhc1", instance: ResourceId(12), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(80)) })
 Driver(Driver { name: "wdog3", instance: ResourceId(13), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })

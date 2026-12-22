@@ -678,7 +678,7 @@ fn cached_window_does_not_leave_gap_in_mpu_region_numbers() {
 fn lowers_shared_irqsteer_outputs_and_edma_error_handlers() {
     let manifest = r#"
         [profile]
-        chip = "mimx9529avzxn"
+        chip = "mimx95294avzxn"
         shared = "./shared"
         deploy_root = "/opt/consortium"
 

@@ -126,7 +126,7 @@ mode = "input"
 
 #[test]
 fn scmi_reserves_mu5_and_nested_smt_buffers_without_ipc() {
-    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+    for chip in ["mimx9596xvt", "mimx95294avzxn"] {
         let source = format!(
             r#"
 [profile]
@@ -224,7 +224,7 @@ length = 0x1000
 /// M7 reaches MU5's SRAM at `0x44611000` non-secure and `0x54611000` secure.
 #[test]
 fn freeze_rejects_a_firmware_reservation_over_an_smt_buffer() {
-    for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+    for chip in ["mimx9596xvt", "mimx95294avzxn"] {
         for origin in [0x4461_1000, 0x5461_1000] {
             let (rejected, dcx) = freeze_with_cm7_ram(chip, origin);
             assert!(rejected, "{chip} {origin:#x}");

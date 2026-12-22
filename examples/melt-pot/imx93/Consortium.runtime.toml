@@ -22,7 +22,7 @@
 time_driver = "systick"
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM33 firmware target and CA55 application target).
-chip = "mimx9352"
+chip = "mimx9352xvv"
 # FRDM-i.MX93. Matched against the vendor DTS database by full file stem; see
 # `arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts`.
 devkit        = "imx93-11x11-frdm"

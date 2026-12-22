@@ -56,6 +56,14 @@ cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_iomuxc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX95/MIMX9596/drivers/fsl_edma_soc.h ./data/signal/mimx95/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_iomuxc.h ./data/signal/mimx952/
 cp "$MCUX"/i.MX952/MIMX9529/drivers/fsl_edma_soc.h ./data/signal/mimx952/
+# Every variant's `CPU_<part>` macros, for the part numbers of each package.
+for family in 93 95 952; do
+    mkdir -p "./data/signal/mimx$family/devices"
+    for device in "$MCUX/i.MX$family"/MIMX*/; do
+        cp "$device/fsl_device_registers.h" \
+            "./data/signal/mimx$family/devices/$(basename "$device").h"
+    done
+done
 
 # Clock-gate sources for `annotate_chips.py`: MCUX's LPCG table on i.MX 93, and
 # the System Manager's clock roots on i.MX 95/952. STM32MP2 reads each die's

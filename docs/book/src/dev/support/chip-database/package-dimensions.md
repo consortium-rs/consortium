@@ -1,15 +1,17 @@
 # Package Dimensions
 
-How to fill in a package's body, ball and PCB land from its datasheet. Write one file
-per package, named after its file in `coordinates/`:
+How to fill in a package's body, ball and PCB land from its datasheet. Each package has
+a stub, named after its file in `coordinates/`:
 
 ```text
 crates/consortium-data/database/packages/mechanical/<package>.yaml
 ```
 
+Replace every `.nan` in it, and delete the optional lines the vendor gives no value for.
+
 ## Format
 
-The numbers here are invented. Replace every one.
+A filled file looks like this. The numbers are invented.
 
 ```yaml
 package: VFBGA424-14x14
@@ -70,10 +72,11 @@ package document or an assembly note:
 ## Check
 
 ```bash
-cargo test -p consortium-data --test packages
+cargo test -p consortium-data --test packages -- --nocapture
 ```
 
-On macOS, run it through `just linux-full '…'`. It refuses unknown or missing fields, a
+On macOS, run it through `just linux-full '…'`. It lists what each stub still needs. The
+values of a file are checked only once no `.nan` is left in it. The test refuses unknown or missing fields, a
 body that contradicts the package name, balls or pads that don't fit the pitch, a land
 that looks like a radius, and an `nsmd`/`smd` that contradicts the mask opening. It
 can't tell a plausible wrong number from the right one, so compare each file with the

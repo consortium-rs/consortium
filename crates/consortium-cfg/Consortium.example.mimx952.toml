@@ -1,7 +1,7 @@
 # i.MX 952 example: a CM7 debug ring, two MU channels to Linux over the
 # WAKEUP-domain MU7/MU8, and CM7-owned peripherals.
 [profile]
-chip        = "mimx9529avzxn"
+chip        = "mimx95294avzxn"
 shared      = "./shared"
 deploy_root = "/opt/consortium"
 

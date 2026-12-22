@@ -1,4 +1,4 @@
-mimx9352 Imx93
+mimx9352xvv Imx93
 
 resources
 0: Pad("GPIO_IO05") Pad { mux: Iomuxc { mux_register: 1413218340, mux_mode: 0, input: None, config_register: 1413218772 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }

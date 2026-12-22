@@ -31,7 +31,7 @@
   peripheral CAN4                          clock can4 (24 MHz); pins rx=GPIO_IO05 tx=GPIO_IO04  <- declared peripheral.can4.owner
   peripheral LPI2C6                        clock lpi2c6 (24 MHz); bus 400 kHz; pins scl=GPIO_IO03 sda=GPIO_IO02  <- declared peripheral.lpi2c6.owner
   peripheral LPSPI3                        clock lpspi3 (24 MHz); pins pcs0=GPIO_IO08 sck=GPIO_IO11 sin=GPIO_IO09 sout=GPIO_IO10  <- declared peripheral.lpspi3.owner
-  peripheral LPUART7                       clock lpuart7 (24 MHz); pins rx=GPIO_IO37 tx=GPIO_IO36  <- declared peripheral.lpuart7.owner
+  peripheral LPUART8                       clock lpuart8 (24 MHz); pins rx=GPIO_IO13 tx=GPIO_IO12  <- declared peripheral.lpuart8.owner
   peripheral TPM5                          clock tpm5 (24 MHz); pins ch0=GPIO_IO06  <- declared peripheral.tpm5.owner
   peripheral WDOG5                         clock buswakeup (rate unknown)  <- declared peripheral.wdog5.owner
   dma        EDMA5_2_CH0                   <- declared peripheral.edma5_2_ch0.owner
@@ -47,13 +47,13 @@
   pad        GPIO_IO09                     ALT1; LPSPI3 sin  <- declared peripheral.lpspi3.pin.sin
   pad        GPIO_IO10                     ALT1; LPSPI3 sout  <- declared peripheral.lpspi3.pin.sout
   pad        GPIO_IO11                     ALT1; LPSPI3 sck  <- declared peripheral.lpspi3.pin.sck
-  pad        GPIO_IO12                     ALT0  <- declared gpio.GPIO_IO12
-  pad        GPIO_IO13                     ALT0  <- declared gpio.GPIO_IO13
-  pad        GPIO_IO36                     ALT2; LPUART7 tx  <- declared peripheral.lpuart7.pin.tx
-  pad        GPIO_IO37                     ALT2; LPUART7 rx  <- declared peripheral.lpuart7.pin.rx
-  gpio-port  GPIO2                         <- implied by gpio GPIO_IO12 gpio.GPIO_IO12 (+1 more)
-  gpio       GPIO_IO12                     "probe_out"  <- declared gpio.GPIO_IO12
-  gpio       GPIO_IO13                     "probe_in"  <- declared gpio.GPIO_IO13
+  pad        GPIO_IO12                     ALT5; LPUART8 tx  <- declared peripheral.lpuart8.pin.tx
+  pad        GPIO_IO13                     ALT5; LPUART8 rx  <- declared peripheral.lpuart8.pin.rx
+  pad        GPIO_IO14                     ALT0  <- declared gpio.GPIO_IO14
+  pad        GPIO_IO15                     ALT0  <- declared gpio.GPIO_IO15
+  gpio-port  GPIO2                         <- implied by gpio GPIO_IO14 gpio.GPIO_IO14 (+1 more)
+  gpio       GPIO_IO14                     "probe_out"  <- declared gpio.GPIO_IO14
+  gpio       GPIO_IO15                     "probe_in"  <- declared gpio.GPIO_IO15
   window     MU7:B                         <- declared ipc.channel[0].party.cm7 (+1 more)
   window     MU8:B                         <- declared ipc.channel[1].party.cm7
   doorbell   MU7:5                         <- declared ipc.channel[2].party.cm7.chan
@@ -72,7 +72,7 @@
   clock      can4                          24 MHz  <- implied by peripheral CAN4 peripheral.can4
   clock      lpi2c6                        24 MHz  <- implied by peripheral LPI2C6 peripheral.lpi2c6
   clock      lpspi3                        24 MHz  <- implied by peripheral LPSPI3 peripheral.lpspi3
-  clock      lpuart7                       24 MHz  <- implied by peripheral LPUART7 peripheral.lpuart7
+  clock      lpuart8                       24 MHz  <- implied by peripheral LPUART8 peripheral.lpuart8
   clock      tpm5                          24 MHz  <- implied by peripheral TPM5 peripheral.tpm5
 
 ## platform: time driver  (1 clock, 1 peripheral)

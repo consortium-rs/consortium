@@ -104,6 +104,25 @@ fn ball_count_and_body_follow_the_package_name() {
     }
 }
 
+/// Against NXP's pin configuration for the FRDM-i.MX95 (`pin_num` in its `pin_mux.c`).
+#[test]
+fn imx95_balls_match_the_frdm_board() {
+    let path = files("ball-maps")
+        .into_iter()
+        .find(|path| stem(path) == "MIMX95xxxVT")
+        .unwrap();
+    let map: BallMap = load(&path);
+    for (ball, pad) in [
+        ("T28", "GPIO_IO14"),
+        ("T29", "GPIO_IO15"),
+        ("H28", "PDM_BIT_STREAM0"),
+        ("H29", "PDM_CLK"),
+        ("Y29", "GPIO_IO27"),
+    ] {
+        assert_eq!(map.balls[ball], pad, "{ball}");
+    }
+}
+
 #[test]
 fn ball_a1_is_upper_left() {
     for geometry in geometries().values() {
@@ -216,6 +235,32 @@ fn check(geometry: &PackageGeometry, mechanical: &PackageMechanical) -> Result<(
     Ok(())
 }
 
+/// Replaces every `.nan` placeholder of a stub with a value of the field's type, so its
+/// structure can still be checked, and returns the fields that were unfilled.
+fn fill_placeholders(value: &mut serde_yaml::Value, path: &str) -> Vec<String> {
+    let serde_yaml::Value::Mapping(fields) = value else {
+        return Vec::new();
+    };
+    let mut unfilled = Vec::new();
+    for (key, field) in fields.iter_mut() {
+        let key = key.as_str().unwrap();
+        let path = format!("{path}{key}");
+        if field.as_f64().is_some_and(f64::is_nan) {
+            *field = match key {
+                "document" | "revision" => "unfilled".into(),
+                "definition" => "nsmd".into(),
+                _ => 1.into(),
+            };
+            unfilled.push(path);
+        } else {
+            unfilled.extend(fill_placeholders(field, &format!("{path}.")));
+        }
+    }
+    unfilled
+}
+
+/// A file with any `.nan` left is a stub: its fields are checked, its values are not.
+/// `--nocapture` lists what each stub still needs.
 #[test]
 fn mechanical_data_fits_its_package() {
     let geometries = geometries();
@@ -231,13 +276,20 @@ fn mechanical_data_fits_its_package() {
             path.display()
         );
         let text = fs::read_to_string(&path).unwrap();
-        let mechanical: PackageMechanical = serde_yaml::from_str(&text)
+        let mut value: serde_yaml::Value = serde_yaml::from_str(&text)
+            .unwrap_or_else(|err| panic!("{} should be YAML: {err}", path.display()));
+        let unfilled = fill_placeholders(&mut value, "");
+        let mechanical: PackageMechanical = serde_yaml::from_value(value)
             .unwrap_or_else(|err| panic!("{} should match the schema: {err}", path.display()));
         assert_eq!(mechanical.package, stem(&path), "{}", path.display());
         let geometry = geometries
             .get(&mechanical.package)
             .unwrap_or_else(|| panic!("{}: no such package", path.display()));
-        check(geometry, &mechanical).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+        if unfilled.is_empty() {
+            check(geometry, &mechanical).unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+        } else {
+            println!("{}: unfilled {}", mechanical.package, unfilled.join(", "));
+        }
     }
 }
 
@@ -278,6 +330,14 @@ fn transcription_mistakes_are_refused() {
         let error = verdict(&SAMPLE.replacen(from, to, 1)).expect_err(to);
         assert!(error.contains(message), "{to}: {error}");
     }
+}
+
+#[test]
+fn a_stub_is_not_loaded_as_data() {
+    let text = SAMPLE.replace("height_max_um: 1000", "height_max_um: .nan");
+    assert!(serde_yaml::from_str::<PackageMechanical>(&text).is_err());
+    let mut value = serde_yaml::from_str(&text).unwrap();
+    assert_eq!(fill_placeholders(&mut value, ""), ["body.height_max_um"]);
 }
 
 #[test]

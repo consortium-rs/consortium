@@ -10,7 +10,8 @@
 //!   general pad; anything else (supplies, ground, DDR, PHYs, boot pins) is special.
 //! - **Mechanical data** (`database/packages/mechanical/<package>.yaml`,
 //!   [`PackageMechanical`]): body, ball and recommended land, copied by hand from the
-//!   vendor's documents. A package without a file has no known dimensions.
+//!   vendor's documents. A `.nan` marks a value nobody has filled in
+//!   yet, and a file with one does not load as this type.
 //!
 //! The consumers are `SUP-F1` (the configurator's pinout) and `SUP-G1`/`G2` (KiCad
 //! symbols and footprints). Neither exists yet, so the files are not embedded in

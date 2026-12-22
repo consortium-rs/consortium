@@ -1167,5 +1167,20 @@ changed. The work landed in data, platform plumbing and new chips:
   `database/packages/mechanical/<package>.yaml` (`consortium_data::package::PackageMechanical`),
   instead of optional fields in the coordinate JSON. `drawing` and `land.source` each cite
   a document, revision and page. `tests/packages.rs` refuses values that cannot fit the
-  package. No package is filled in yet; see
+  package. All 13 packages have a stub with `.nan` for each unread value; see
   [Package Dimensions](../support/chip-database/package-dimensions.md).
+- **SUP-F1.3.** _Done._ NXP part numbers name their package, and `CFG0105` works on i.MX:
+  - `parse_signals_nxp.py` reads each variant's part numbers from MCUX's
+    `fsl_device_registers.h` and each pad's `packages` from the ball maps. i.MX packages
+    use the coordinate file's name (`FCBGA306-11x11`), since i.MX 93 has two `FCBGA306`.
+  - In a part, a lowercase `x` stands for any character (`MIMX9529xxVZx`).
+  - `just pac-test` checks, for both vendors, that a pad is on exactly one ball of every
+    package that lists it and on none of the others. This closes that part of `SUP-F1.1`.
+  - The i.MX 95 balls match NXP's FRDM-i.MX95 pin configuration.
+  - The i.MX 93 melt-pot manifests now say `mimx9352xvv` (the FRDM's 11x11 package), and
+    the i.MX 952 example part is corrected from `mimx9529avzxn` to `mimx95294avzxn`.
+  - The new check found the i.MX 95 rich manifest using `GPIO_IO36`/`37`, which the
+    FRDM's 15x15 package does not have. Its CM7 UART is now LPUART8 on `GPIO_IO12`/`13`,
+    and the two probe pins are `GPIO_IO14`/`15`.
+
+  `MIMX95N6CVY` resolves to no package, because there is no ball map for `VY`.

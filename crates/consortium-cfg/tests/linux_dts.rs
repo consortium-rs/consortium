@@ -462,7 +462,7 @@ fn stm32_ownership_wrapper_compiles_on_openstlinux() {
 
 const IMX93_OWNERSHIP_MANIFEST: &str = r#"
 [profile]
-chip = "mimx9352avmxb"
+chip = "mimx9352avtxm"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 
@@ -735,7 +735,7 @@ fn imx93_pads_keep_the_board_settings() {
     };
     let manifest = r#"
 [profile]
-chip = "mimx9352avmxb"
+chip = "mimx9352avtxm"
 shared = "./shared"
 deploy_root = "/opt/consortium"
 

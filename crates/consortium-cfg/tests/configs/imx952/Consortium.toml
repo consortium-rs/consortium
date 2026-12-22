@@ -2,7 +2,7 @@
 # channel (whose CM7 window moved to 0x42060000 on this die), peripheral
 # ownership, pin validation, and the CM7 time driver.
 [profile]
-chip        = "mimx9529avzxn"
+chip        = "mimx95294avzxn"
 shared      = "./shared"
 deploy_root = "/opt/consortium"
 

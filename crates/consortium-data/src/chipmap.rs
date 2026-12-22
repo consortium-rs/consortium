@@ -712,7 +712,7 @@ mod tests {
     /// its own map. i.MX 937 has no bundled dump at all.
     #[test]
     fn imx952_cm7_has_its_own_map() {
-        let imx952 = load("mimx9529avzxn", "cm7").expect("i.MX 952 cm7 should resolve");
+        let imx952 = load("mimx95294avzxn", "cm7").expect("i.MX 952 cm7 should resolve");
         let imx95 = load("mimx9596avzxn", "cm7").expect("i.MX 95 cm7 should resolve");
         assert_eq!(imx952.peripheral("LPUART3").unwrap().base, 0x4219_0000);
         assert_eq!(imx95.peripheral("LPUART3").unwrap().base, 0x4257_0000);
@@ -733,7 +733,7 @@ mod tests {
         ));
         // The bundled i.MX 952 dump is the CM7's; the CM33 runs the System Manager.
         assert!(matches!(
-            load("mimx9529avzxn", "cm33"),
+            load("mimx95294avzxn", "cm33"),
             Err(DataError::ChipMapUnavailable { .. })
         ));
     }
@@ -860,7 +860,7 @@ mod tests {
             assert_eq!(root.name, format!("ck_flexgen_{index}"));
             assert_eq!(root.index, Some(index));
         }
-        for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        for chip in ["mimx9596xvt", "mimx95294avzxn"] {
             let map = load(chip, "cm7").unwrap();
             assert_eq!(
                 map.peripheral("LPIT1").unwrap().clock,
@@ -876,7 +876,7 @@ mod tests {
     #[test]
     fn the_imx95_m7_records_its_own_root_for_systick() {
         // imx-sm `CLOCK_ROOT_M7` (54) + `CLOCK_NUM_SRC` (41), on both dies.
-        for chip in ["mimx9596xvt", "mimx9529avzxn"] {
+        for chip in ["mimx9596xvt", "mimx95294avzxn"] {
             let map = load(chip, "cm7").unwrap();
             assert_eq!(
                 map.core_clock(),
