@@ -14,7 +14,7 @@ When SUP-G is done:
 - `csti eda check --netlist board.net` fails, with a CFG code and both locations, when the
   schematic and the manifest disagree about a ball;
 - `csti eda symbol` writes a KiCad symbol for the chip and package in the manifest;
-- every supported package has a footprint, either KiCad's own or a generated one.
+- `csti eda footprint` writes an IPC-7352 footprint for any supported package.
 
 `csti` never runs KiCad and never edits a schematic. It reads a netlist and writes
 library files.
@@ -22,8 +22,7 @@ library files.
 ## Where things stand
 
 - The signal maps give every pad's functions, and a frozen manifest gives each assigned
-  pad, its function and its owner. Ball names are not in the database yet. `SUP-F1.1`
-  adds them for ST and `SUP-F1.3` for NXP.
+  pad, its function and its owner. The ball maps give each pad's ball for the package.
 - There is no S-expression reader or writer in the workspace. KiCad's symbols,
   footprints and netlists all use that syntax.
 - No KiCad schematic of a supported board is in the repository.
@@ -51,27 +50,7 @@ So the netlist carries the chosen function and the ball. KiCad 10 appends `_<bal
 pin gets a net of its own named `unconnected-(...)`, and a no-connect flag adds
 `+no_connect` to `pintype`.
 
-**Footprints.** KiCad already has footprints whose ball names equal ST's for 7 of the 11
-STM32MP2 packages:
-
-| Package, by part letters | MP25 | MP23 | MP21 | KiCad 10 footprint                          |
-| ------------------------ | ---- | ---- | ---- | ------------------------------------------- |
-| `AI` TFBGA436 18×18      | yes  | —    | —    | `ST_TFBGA-436_18x18mm_Layout22x22_P0.8mm`   |
-| `AJ` TFBGA361 16×16      | yes  | yes  | —    | none                                        |
-| `AK` VFBGA424 14×14      | yes  | yes  | —    | `ST_VFBGA-424_14x14mm_Layout27x27_…Stagger` |
-| `AL` VFBGA361 10×10      | yes  | yes  | yes  | `ST_VFBGA-361_10x10mm_Layout19x19_P0.5mm`   |
-| `AM` TFBGA289 14×14      | —    | —    | yes  | `LFBGA-289_14x14mm_Layout17x17_P0.8mm`      |
-| `AN` VFBGA273 11×11      | —    | —    | yes  | none                                        |
-| `AO` VFBGA225 8×8        | —    | —    | yes  | none                                        |
-
-`ST_TFBGA-361_12x12mm` is a different package with different ball names, so a match on
-package name and ball count is not enough. The `AM` row is a generic footprint: its ball
-names match, but its pads still have to be compared with the ST drawing. The bundled BGA
-library has nothing for the four i.MX packages we support.
-
 ## Decisions
-
-The first was decided on 2026-12-19. The rest are proposed here.
 
 1. **Three unit layouts, for general pads only** _(decided 2026-12-19)_. The user picks how
    general-purpose pads are split into units: by GPIO port, by peripheral function, or by
@@ -85,12 +64,15 @@ The first was decided on 2026-12-19. The rest are proposed here.
    | `core`       | owner, including Linux        | its owner changes             |
 
    The default is `port`, because only there does a pin-mux change never detach a wire. In
-   the other two a moved pin leaves its wires behind, so the tool reports every move
+   the other two a moved pin leaves its wires behind
    ([SUP-G1.3](#sup-g13-the-peripheral-and-core-layouts)).
 
 2. **The netlist check comes first,** then symbols, then footprints. The check is the most
    valuable, and it also works on a schematic drawn with someone else's symbol.
-3. **Use KiCad's footprints where the balls and pads match.** Generate only the rest.
+3. **Symbols and footprints are export-only.** `csti` neither imports nor synchronizes
+   them and does not check their geometry. We generate footprints for every package.
+   We do not bundle, look up or maintain existing KiCad footprints. Users can assign
+   their own in KiCad.
 4. **The netlist is the interface.** Reading `.kicad_sch` would mean reimplementing
    hierarchy, buses and net naming. `kicad-cli` already resolves them.
 5. **KiCad 10 formats only.** It is the only version these facts were checked on.
@@ -171,6 +153,9 @@ need KiCad.
 
 ## SUP-G1: symbols
 
+Both the generic and the project symbol go in a `.kicad_sym` file. The footprint field
+is empty. Neither symbol needs footprint data.
+
 ### SUP-G1.1 The generic symbol
 
 _Files:_ `consortium-cfg/src/eda/symbol.rs`.
@@ -188,8 +173,7 @@ One symbol per family and package:
   special, and a table per family names its unit. A pad in neither group fails the
   database test, so a new package cannot drop one silently.
 - Order is natural pad order and depends only on the database, so regenerating for a new
-  manifest moves nothing. Fields hold the part number, the package and the footprint from
-  `SUP-G2.1`.
+  manifest moves nothing. Fields hold the part number and the package.
 
 ### SUP-G1.2 The project symbol
 
@@ -221,54 +205,58 @@ assignments to group by.
   symbol, because every ball must be somewhere.
 - Pin names and special units are those of `SUP-G1.2`.
 
-KiCad stores the unit _number_ on each placed part. If units were numbered by sorted name,
-adding `I2C1` would renumber every unit after it. So the command first reads the library
-file it is about to replace: known units keep their number, known pins keep their position,
-new ones are appended, and an emptied unit keeps its number as an empty unit. Deleting the
-file starts again.
-
-It then lists each pin that changed unit, with the old and new unit, so the user knows
-which wires to redraw. `--check` prints the list and writes nothing.
+KiCad stores the unit _number_ on each placed part. Adding a peripheral can renumber
+later units, and a change of owner can move a pin to another unit. The export uses
+only the current manifest and database. After updating either layout in KiCad, check
+the wires on the affected units.
 
 The netlist check does not depend on the layout, because it works by ball and function.
 
 _Evidence:_ for every package and layout, each ball appears exactly once, and the special
-units are identical across the three layouts. Adding a peripheral leaves the other units'
-numbers and positions unchanged. Moving `PA2` from I2C1 to USART2 reports that one pin in
-the `peripheral` layout, and nothing in the other two. Moving I2C1 from Linux to the CM33
-reports its pins in the `core` layout only.
+units are identical across the three layouts. Moving `PA2` from I2C1 to USART2 changes
+its unit in the `peripheral` layout only. Moving I2C1 from Linux to the CM33 changes
+its pins' unit in the `core` layout only.
 
 ## SUP-G2: footprints
 
-### SUP-G2.1 Link KiCad's footprints
+### SUP-G2.1 IPC land pattern generation
 
-A table maps each package to a footprint name for the matching rows above, and the symbol
-uses it. A local script checks that the ball names match the installed library and that
-positions match `SUP-F1.2`'s geometry. The `AM` row is added only after its pads are
-compared with ST's drawing.
+_Files:_ `consortium-cfg/src/eda/land_pattern.rs` and `consortium-cfg/src/eda/ipc7352.rs`.
 
-### SUP-G2.2 Generate the rest
+[IPC-7352](https://www.electronics.org/TOC/IPC-7352-TOC.pdf) names land patterns and
+padstacks but leaves the file format open. `land_pattern.rs` holds our own representation,
+independent of the EDA tool. `ipc7352.rs` gives the land pattern and padstacks their
+IPC names and calculates the land dimensions and courtyard for density A, B or C.
+The default is B. Neither file needs to know about KiCad.
 
-_Files:_ `consortium-cfg/src/eda/footprint.rs`.
+- `SUP-F1.2` gives each ball's name and centre. Keep the `f64` micrometre coordinates
+  from `xy_um` even on a staggered array such as FCBGA716-19x19. Rebuilding the grid
+  from the pitch would move balls.
+- Keep the drawing reference, body dimensions and ball diameter in
+  [PackageMechanical](../chip-database/package-dimensions.md). Record whether the balls
+  collapse in `ball.collapsible` where the calculation needs it. We do not collect,
+  generate or redistribute manufacturers' recommended land patterns.
 
-`csti eda footprint` writes a `.kicad_mod` for the packages with no match: `AJ`, `AN` and
-`AO` on ST, then every NXP package, whose ball maps and coordinates are now present.
+_Evidence:_ reference cases for all three densities give the expected land dimensions
+and courtyard. Every land keeps its ball's name and centre, including on FCBGA716-19x19.
 
-- Ball positions come from `SUP-F1.2`. Body, ball, land, solder-mask and
-  paste openings come from the package's `mechanical/<package>.yaml`
-  (`consortium_data::package::PackageMechanical`,
-  [how it is filled](../chip-database/package-dimensions.md)). A package without that
-  file, or without its `land`, produces an error, never a default.
-- Coordinates are `f64` micrometres: FCBGA716-19x19 is a staggered array, so pads are
-  placed from `xy_um` and never recomputed from a pitch.
-- Body outline, A1 mark and courtyard follow the KiCad library conventions.
-- KiCad's footprints are not copied or adapted into this repository. Their licence (CC
-  BY-SA 4.0 with an exception for board designs) differs from ours.
+### SUP-G2.2 KiCad backend
 
-_Evidence:_ generate a footprint for VFBGA361 and VFBGA424, which KiCad also has, and
-compare every pad's name, position and size. VFBGA424 covers the second grid. Then
-`kicad-cli fp export svg` accepts every file. A 1:1 print against the datasheet drawing
-comes before anyone orders a board.
+_Files:_ `consortium-cfg/src/eda/kicad/footprint.rs`.
+
+```sh
+csti eda footprint --manifest Consortium.toml --density A
+csti eda footprint --manifest Consortium.toml --density B
+csti eda footprint --manifest Consortium.toml --density C
+```
+
+The command writes the manifest's package as a KiCad 10 `.kicad_mod`. The writer takes
+the land pattern from `SUP-G2.1` and follows KiCad's conventions for the fabrication
+outline, silkscreen and A1 mark.
+
+_Evidence:_ snapshot the generated files for every supported package and density.
+Omitting `--density` gives the same file as `--density B`. `kicad-cli fp export svg`
+accepts every file.
 
 ### SUP-G2.3 Other tools
 
@@ -277,18 +265,18 @@ formats. We do not download or convert their files.
 
 ## Order and size
 
-| Item       | Needs                           | Size   |
-| ---------- | ------------------------------- | ------ |
-| `SUP-G3.1` | —                               | Small  |
-| `SUP-G3.2` | G3.1, `SUP-F1.1`                | Small  |
-| `SUP-G3.3` | G3.2                            | Medium |
-| `SUP-G3.4` | G3.3; JSON needs `SUP-F1.4`     | Small  |
-| `SUP-G1.1` | G3.1, `SUP-F1.1`                | Medium |
-| `SUP-G1.2` | G1.1                            | Small  |
-| `SUP-G1.3` | G1.2                            | Medium |
-| `SUP-G2.1` | G1.1; position check `SUP-F1.2` | Small  |
-| `SUP-G2.2` | G3.1, `SUP-F1.2`                | Medium |
-| `SUP-G2.3` | —                               | Small  |
+| Item       | Needs                       | Size   |
+| ---------- | --------------------------- | ------ |
+| `SUP-G3.1` | —                           | Small  |
+| `SUP-G3.2` | G3.1, `SUP-F1.1`            | Small  |
+| `SUP-G3.3` | G3.2                        | Medium |
+| `SUP-G3.4` | G3.3; JSON needs `SUP-F1.4` | Small  |
+| `SUP-G1.1` | G3.1, `SUP-F1.1`            | Medium |
+| `SUP-G1.2` | G1.1                        | Small  |
+| `SUP-G1.3` | G1.2                        | Medium |
+| `SUP-G2.1` | `SUP-F1.2`                  | Medium |
+| `SUP-G2.2` | G3.1, G2.1                  | Medium |
+| `SUP-G2.3` | —                           | Small  |
 
 The shortest useful path is `SUP-F1.1`, then `SUP-G3`: a netlist check for STM32MP2 with
 no geometry, no frontend and no NXP tables. The ball maps it needs, for i.MX too, are in
@@ -296,9 +284,9 @@ no geometry, no frontend and no NXP tables. The ball maps it needs, for i.MX too
 
 ## Risks
 
-- **A wrong footprint costs a board spin.** Tests compare our output with our own data,
-  so they cannot find a misread datasheet. The comparison with KiCad's footprints, the
-  second read of each record and the 1:1 print are what can.
+- **A wrong footprint costs a board spin.** Reference cases check the calculation,
+  but cannot catch a misread dimension. Give each record a second read against the
+  package drawing.
 - **KiCad changes `pinfunction`.** The `_<ball>` suffix is not documented behaviour that
   we know of. The parser accepts names with and without it, and the fixture is exported
   again for each KiCad major version.

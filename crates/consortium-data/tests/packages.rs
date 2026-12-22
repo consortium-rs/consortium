@@ -1,12 +1,10 @@
-//! Every package file loads against `consortium_data::package`, and the two kinds agree.
+//! Every package file loads against `consortium_data::package`, and the files agree.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use consortium_data::package::{
-    BallMap, FRAME, LandDefinition, PackageGeometry, PackageMechanical, Reference,
-};
+use consortium_data::package::{BallMap, FRAME, PackageGeometry, PackageMechanical};
 
 fn files(kind: &str) -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -143,15 +141,19 @@ fn pitch_um(geometry: &PackageGeometry) -> f64 {
     pitch
 }
 
+fn valid_pages(pages: &str) -> bool {
+    pages.split(',').all(|entry| {
+        let (first, last) = entry.split_once('-').unwrap_or((entry, entry));
+        matches!(
+            (first.trim().parse::<u32>(), last.trim().parse::<u32>()),
+            (Ok(start), Ok(end)) if start > 0 && start <= end
+        )
+    })
+}
+
 /// Whether hand-entered dimensions can describe this package. Catches transcription
-/// mistakes (a radius for a diameter, a swapped column), not a wrong datasheet.
+/// mistakes (a misplaced digit, a swapped column), not a wrong datasheet.
 fn check(geometry: &PackageGeometry, mechanical: &PackageMechanical) -> Result<(), String> {
-    fn cited(reference: &Reference, what: &str) -> Result<(), String> {
-        let given = !reference.document.trim().is_empty()
-            && !reference.revision.trim().is_empty()
-            && reference.page > 0;
-        ensure(given, format!("{what} needs a document, revision and page"))
-    }
     fn ensure(holds: bool, message: String) -> Result<(), String> {
         if holds { Ok(()) } else { Err(message) }
     }
@@ -159,7 +161,15 @@ fn check(geometry: &PackageGeometry, mechanical: &PackageMechanical) -> Result<(
     let body = &mechanical.body;
     let ball = mechanical.ball.diameter_um;
     let pitch = pitch_um(geometry);
-    cited(&mechanical.drawing, "drawing")?;
+    ensure(!mechanical.drawing.is_empty(), "missing drawing".into())?;
+    for (index, drawing) in mechanical.drawing.iter().enumerate() {
+        ensure(
+            !drawing.document.trim().is_empty()
+                && !drawing.revision.trim().is_empty()
+                && valid_pages(&drawing.page),
+            format!("drawing[{index}] needs a document, revision and valid PDF pages"),
+        )?;
+    }
     ensure(
         ball > 0 && f64::from(ball) < pitch,
         format!("ball {ball} does not fit the {pitch} um pitch"),
@@ -196,64 +206,39 @@ fn check(geometry: &PackageGeometry, mechanical: &PackageMechanical) -> Result<(
         )?;
     }
 
-    let Some(land) = &mechanical.land else {
-        return Ok(());
-    };
-    cited(&land.source, "land source")?;
-    for (name, value) in [
-        ("land", Some(land.diameter_um)),
-        ("mask", land.mask_diameter_um),
-        ("paste", land.paste_diameter_um),
-    ] {
-        if let Some(value) = value {
-            ensure(
-                value > 0 && f64::from(value) < pitch,
-                format!("{name} {value} does not fit the {pitch} um pitch"),
-            )?;
-        }
-    }
-    ensure(
-        land.diameter_um * 2 > ball,
-        format!(
-            "land {} is at most half the ball {ball}: a radius?",
-            land.diameter_um
-        ),
-    )?;
-    if let Some(mask) = land.mask_diameter_um {
-        let agrees = match land.definition {
-            LandDefinition::Nsmd => mask > land.diameter_um,
-            LandDefinition::Smd => mask < land.diameter_um,
-        };
-        ensure(
-            agrees,
-            format!(
-                "mask {mask} and copper {} contradict {:?}",
-                land.diameter_um, land.definition
-            ),
-        )?;
-    }
     Ok(())
 }
 
 /// Replaces every `.nan` placeholder of a stub with a value of the field's type, so its
 /// structure can still be checked, and returns the fields that were unfilled.
 fn fill_placeholders(value: &mut serde_yaml::Value, path: &str) -> Vec<String> {
+    if let serde_yaml::Value::Sequence(entries) = value {
+        return entries
+            .iter_mut()
+            .enumerate()
+            .flat_map(|(index, entry)| fill_placeholders(entry, &format!("{path}[{index}]")))
+            .collect();
+    }
     let serde_yaml::Value::Mapping(fields) = value else {
         return Vec::new();
     };
     let mut unfilled = Vec::new();
     for (key, field) in fields.iter_mut() {
         let key = key.as_str().unwrap();
-        let path = format!("{path}{key}");
+        let path = if path.is_empty() {
+            key.to_owned()
+        } else {
+            format!("{path}.{key}")
+        };
         if field.as_f64().is_some_and(f64::is_nan) {
             *field = match key {
-                "document" | "revision" => "unfilled".into(),
-                "definition" => "nsmd".into(),
+                "document" | "revision" | "page" => "unfilled".into(),
+                "collapsible" => false.into(),
                 _ => 1.into(),
             };
             unfilled.push(path);
         } else {
-            unfilled.extend(fill_placeholders(field, &format!("{path}.")));
+            unfilled.extend(fill_placeholders(field, &path));
         }
     }
     unfilled
@@ -294,18 +279,14 @@ fn mechanical_data_fits_its_package() {
 }
 
 /// The book's template, with invented numbers.
-const SAMPLE: &str = "
+const SAMPLE: &str = r#"
 package: VFBGA424-14x14
-drawing: { document: EXAMPLE, revision: Rev 1, page: 1 }
+drawing:
+  - { document: EXAMPLE, revision: Rev 1, page: "1, 2, 3-7, 9, 11-13" }
+  - { document: EXAMPLE2, revision: Rev 2, page: "4" }
 body: { width_um: 14000, length_um: 14000, height_max_um: 1000, standoff_um: 150 }
-ball: { diameter_um: 300 }
-land:
-  diameter_um: 250
-  definition: nsmd
-  mask_diameter_um: 350
-  paste_diameter_um: 250
-  source: { document: EXAMPLE, revision: Rev 1, page: 2 }
-";
+ball: { diameter_um: 300, collapsible: true }
+"#;
 
 #[test]
 fn transcription_mistakes_are_refused() {
@@ -315,16 +296,12 @@ fn transcription_mistakes_are_refused() {
     assert_eq!(verdict(SAMPLE), Ok(()));
     for (from, to, message) in [
         ("width_um: 14000", "width_um: 1400", "is not 14 mm"),
-        ("  diameter_um: 250", "  diameter_um: 125", "a radius?"),
-        ("  diameter_um: 250", "  diameter_um: 500", "does not fit"),
-        ("definition: nsmd", "definition: smd", "contradict"),
-        (
-            "ball: { diameter_um: 300 }",
-            "ball: { diameter_um: 3000 }",
-            "does not fit",
-        ),
+        ("diameter_um: 300", "diameter_um: 3000", "does not fit"),
         ("standoff_um: 150", "standoff_um: 1500", "standoff"),
-        ("page: 2", "page: 0", "land source needs"),
+        ("3-7", "7-3", "drawing[0]"),
+        ("11-13", "11-", "drawing[0]"),
+        (r#"page: "4""#, r#"page: "0""#, "drawing[1]"),
+        ("Rev 2", "''", "drawing[1]"),
     ] {
         assert!(SAMPLE.contains(from), "{from}");
         let error = verdict(&SAMPLE.replacen(from, to, 1)).expect_err(to);
@@ -333,20 +310,47 @@ fn transcription_mistakes_are_refused() {
 }
 
 #[test]
-fn a_stub_is_not_loaded_as_data() {
-    let text = SAMPLE.replace("height_max_um: 1000", "height_max_um: .nan");
-    assert!(serde_yaml::from_str::<PackageMechanical>(&text).is_err());
-    let mut value = serde_yaml::from_str(&text).unwrap();
-    assert_eq!(fill_placeholders(&mut value, ""), ["body.height_max_um"]);
+fn drawings_are_required_and_keep_their_own_pages() {
+    let mut mechanical: PackageMechanical = serde_yaml::from_str(SAMPLE).unwrap();
+    assert_eq!(mechanical.drawing[0].page, "1, 2, 3-7, 9, 11-13");
+    assert_eq!(mechanical.drawing[1].page, "4");
+    let mut stub: serde_yaml::Value =
+        serde_yaml::from_str(&SAMPLE.replace(r#""4""#, ".nan")).unwrap();
+    assert_eq!(fill_placeholders(&mut stub, ""), ["drawing[1].page"]);
+    mechanical.drawing.clear();
+    assert!(check(&geometries()[&mechanical.package], &mechanical).is_err());
 }
 
 #[test]
-fn a_land_without_its_source_is_refused() {
-    let text = SAMPLE.replace(
-        "  source: { document: EXAMPLE, revision: Rev 1, page: 2 }\n",
-        "",
-    );
-    assert_ne!(text, SAMPLE);
+fn a_stub_is_not_loaded_as_data() {
+    for (field, value) in [("body.height_max_um", "1000"), ("ball.collapsible", "true")] {
+        let text = SAMPLE.replace(value, ".nan");
+        assert!(serde_yaml::from_str::<PackageMechanical>(&text).is_err());
+        let mut stub = serde_yaml::from_str(&text).unwrap();
+        assert_eq!(fill_placeholders(&mut stub, ""), [field]);
+        serde_yaml::from_value::<PackageMechanical>(stub).unwrap();
+    }
+}
+
+#[test]
+fn omitted_collapsibility_is_distinct_from_false() {
+    for (field, expected) in [
+        (", collapsible: true", Some(true)),
+        (", collapsible: false", Some(false)),
+        ("", None),
+    ] {
+        let text = SAMPLE.replace(", collapsible: true", field);
+        let mechanical: PackageMechanical = serde_yaml::from_str(&text).unwrap();
+        assert_eq!(mechanical.ball.collapsible, expected);
+    }
+}
+
+#[test]
+fn legacy_land_block_is_refused() {
+    let text = format!("{SAMPLE}land: {{}}");
     let error = serde_yaml::from_str::<PackageMechanical>(&text).unwrap_err();
-    assert!(error.to_string().contains("source"), "{error}");
+    assert!(
+        error.to_string().contains("unknown field `land`"),
+        "{error}"
+    );
 }

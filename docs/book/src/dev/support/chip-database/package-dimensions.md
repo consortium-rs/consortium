@@ -1,6 +1,6 @@
 # Package Dimensions
 
-How to fill in a package's body, ball and PCB land from its datasheet. Each package has
+How to fill in a package's body and ball dimensions from its datasheet. Each package has
 a stub, named after its file in `coordinates/`:
 
 ```text
@@ -15,19 +15,15 @@ A filled file looks like this. The numbers are invented.
 
 ```yaml
 package: VFBGA424-14x14
-drawing: { document: EXAMPLE, revision: Rev 1, page: 1 }
+drawing:
+  - { document: EXAMPLE, revision: Rev 1, page: '1, 2, 3-7, 9, 11-13' }
+  - { document: EXAMPLE2, revision: Rev 2, page: '4' }
 body:
   width_um: 14000
   length_um: 14000
   height_max_um: 1000
   standoff_um: 150 # optional
-ball: { diameter_um: 300 }
-land: # optional: leave the whole block out if the vendor publishes none
-  diameter_um: 250
-  definition: nsmd
-  mask_diameter_um: 350 # optional
-  paste_diameter_um: 250 # optional
-  source: { document: EXAMPLE, revision: Rev 1, page: 2 }
+ball: { diameter_um: 300, collapsible: true }
 ```
 
 Every length is a whole number of micrometres: the drawing's millimetres × 1000.
@@ -47,23 +43,16 @@ package information chapter:
 
 Symbols can differ between vendors, so go by the drawing if it disagrees with this table.
 
-From the **recommended land pattern**, which may be in the same chapter, a separate
-package document or an assembly note:
+Where IPC-7352 needs `ball.collapsible`, enter `true` if the balls collapse during
+reflow and `false` if they do not. Otherwise omit the line. Leave the manufacturer's
+recommended land pattern out of the file.
 
-| Field                    | Look for                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `land.diameter_um`       | Copper pad **diameter**, not radius (ST: `Dpad`)                             |
-| `land.mask_diameter_um`  | Solder-mask opening (ST: `Dsm`)                                              |
-| `land.paste_diameter_um` | Stencil opening                                                              |
-| `land.definition`        | `nsmd` if the mask opening is larger than the copper, `smd` if it is smaller |
-| `land.source`            | The document that gives the land, even when it is the same one as `drawing`  |
-
-`page` is the PDF's page, not the printed number.
+Give each drawing its own entry, even if there is only one. In `page`, quote the
+PDF page numbers and separate them with commas. Use a hyphen for a range. Count
+from the first page of the PDF, regardless of the printed numbers.
 
 ## Rules
 
-- **Never estimate.** If the vendor gives no land, leave `land` out. Don't work one out
-  from the ball or pitch.
 - **Use inch values only if there are no millimetres.**
 - **Check every part that shares the package.** The file in `coordinates/` lists them in
   `parts`. `FCBGA716-19x19`, for example, covers i.MX 95, 952 and 937. If their
@@ -77,7 +66,5 @@ cargo test -p consortium-data --test packages -- --nocapture
 
 On macOS, run it through `just linux-full '…'`. It lists what each stub still needs. The
 values of a file are checked only once no `.nan` is left in it. The test refuses unknown or missing fields, a
-body that contradicts the package name, balls or pads that don't fit the pitch, a land
-that looks like a radius, and an `nsmd`/`smd` that contradicts the mask opening. It
-can't tell a plausible wrong number from the right one, so compare each file with the
-drawing once more.
+body that contradicts the package name, and balls that don't fit the pitch. It can't tell a
+plausible wrong number from the right one, so compare each file with the drawing once more.

@@ -1163,12 +1163,14 @@ changed. The work landed in data, platform plumbing and new chips:
   ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
   100 toggles over a GPIO_IO05→GPIO_IO06 jumper, alternating, at most 32 µs from edge to
   wake, with the timeout, cancel and level-wait checks. This closes `SUP-D1`.
-- **SUP-F1.2.** _Progress._ Package dimensions have their own hand-filled files,
-  `database/packages/mechanical/<package>.yaml` (`consortium_data::package::PackageMechanical`),
-  instead of optional fields in the coordinate JSON. `drawing` and `land.source` each cite
-  a document, revision and page. `tests/packages.rs` refuses values that cannot fit the
-  package. All 13 packages have a stub with `.nan` for each unread value; see
-  [Package Dimensions](../support/chip-database/package-dimensions.md).
+- **SUP-F1.1.** _Done._ The 11 ST and 9 NXP ball maps in
+  `database/packages/ball-maps/` are inputs. `just pac-test` checks pad assignments
+  for both vendors.
+- **SUP-F1.2.** _Done._ All 13 packages have a
+  [mechanical record](../support/chip-database/package-dimensions.md) with drawing
+  references, body dimensions, ball diameter and collapsibility. `tests/packages.rs`
+  checks that the balls fit the body and pitch and that all 20 maps agree with the
+  coordinates. The check against the drawings stays with `SUP-G2`.
 - **SUP-F1.3.** _Done._ NXP part numbers name their package, and `CFG0105` works on i.MX:
   - `parse_signals_nxp.py` reads each variant's part numbers from MCUX's
     `fsl_device_registers.h` and each pad's `packages` from the ball maps. i.MX packages
