@@ -28,7 +28,7 @@ Verification and Maintenance keep the layers honest and small.
 | [Changelog](changelog/index.md)               | The project-wide timeline, with one changelog per layer for what each finished item delivered | all           |
 | [Support Layer](support/index.md)             | HAL, PAC and chip data, platform management, and the toolchain's configuration pipeline       | `SUP`         |
 | [Communication Layer](communication/index.md) | IPC transports, the debug ring, and later RPMsg and FFI                                       | `COM`         |
-| [Expansion Layer](expansion/index.md)         | TEE, HMI, and later ORT and TF-M                                                              | `EXP`         |
+| [Expansion Layer](expansion/index.md)         | TEE, HMI, and later NPU inference and Cortex-M crypto (CRY)                                   | `EXP`         |
 | [Board Verification](verification/index.md)   | Hardware-in-the-loop procedures and plans, dated engineering logs, vendor errata, new boards  | `BRD`, HIL    |
 | [Maintenance](maintenance/index.md)           | The clean-out track and how these notes are kept                                              | `CLN`         |
 | [Stale](stale/index.md)                       | Superseded notes, kept as history in the order they were written                              | none          |

@@ -146,6 +146,8 @@ mod i2c_check;
 mod platform_check;
 #[cfg(runtime_check)]
 mod runtime_check;
+#[cfg(timer_check)]
+mod timer_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -171,6 +173,8 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     // SUP-D runtime run, only in the `Consortium.runtime.toml` build.
     #[cfg(runtime_check)]
     runtime_check::run(_p.EDGE_DRIVE, _p.EDGE_SENSE).await;
+    #[cfg(timer_check)]
+    timer_check::run(_p.TPM3, _p.TIMER_PHASE_A, _p.TIMER_PHASE_B).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

@@ -233,7 +233,7 @@ driver's `on_interrupt`.
 | DMA channels (both)                | `ch`; i.MX also binds the controller's shared `error` line                       |           |             |
 | LPTIM (MP2), LPTMR (i.MX)          | `irq`                                                                            |           |             |
 | ADC (both)                         | MP2 `irq`; i.MX `eoc` for regular conversions                                    |           |             |
-| Timer and its modes (both)         | none: MP2 modes poll (SUP-E1.6), i.MX capture is DMA-backed                      | Yes       |             |
+| Timer and its modes (both)         | MP2 capture modes bind the CC or global vector, i.MX capture is DMA-backed       | Yes       |             |
 | GPIO, watchdog (both)              | none (GPIO edges are SUP-D1)                                                     | Yes       |             |
 
 ### GPIO, watchdog, and timer lifetimes

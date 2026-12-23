@@ -1,6 +1,6 @@
 ## Consortium ORT: ONNX Runtime Integration
 
-> **Stale.** Written 2026-04-09, moved here 2026-12-16. ORT has no design yet; `EXP-C` in the [Expansion roadmap](../roadmap/expansion.md) starts one.
+> **Stale.** Written 2026-04-09, moved here 2026-12-16. See [EXP-C NPU inference](../roadmap/expansion.md#exp-c-npu-inference) for the current plan.
 
 The Consortium ORT (ONNX Runtime Wrapper) provides seamless AI model inference across all components (M-core, A-core, TEE) with automatic model bundling, hardware acceleration selection, and type-safe inference.
 

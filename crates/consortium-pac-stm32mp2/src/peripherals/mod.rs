@@ -28,5 +28,7 @@ pub mod risaf;
 #[path = "risaf_stm32mp21.rs"]
 pub mod risaf;
 pub mod spi;
+// chiptool emits redundant parentheses for the split TIM field encodings.
+#[allow(unused_parens)]
 pub mod timer;
 pub mod usart;

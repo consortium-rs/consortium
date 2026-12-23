@@ -16,10 +16,14 @@ use pac::peripherals::tpm::TPM;
 
 use crate::pac;
 
+pub mod one_pulse;
 pub mod pwm;
+pub mod qei;
 pub mod ringbuffered;
 
+pub use one_pulse::OnePulse;
 pub use pwm::{Pwm, PwmChannel};
+pub use qei::Qei;
 pub use ringbuffered::{
     CaptureEdge, CaptureTransfer, InputCapture, PwmTransfer, RingBufferedCapture, RingBufferedPwm,
 };
@@ -76,6 +80,26 @@ macro_rules! timer_channels {
 }
 
 timer_channels!(Ch0 => Ch0, Ch1 => Ch1, Ch2 => Ch2, Ch3 => Ch3);
+
+/// Digital filter setting for a TPM channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct InputFilter(u8);
+
+impl InputFilter {
+    /// Bypass the input filter.
+    pub const NONE: Self = Self(0);
+
+    /// Construct a filter from its four-bit hardware encoding.
+    pub const fn new(bits: u8) -> Self {
+        assert!(bits < 16, "input filter encoding must fit four bits");
+        Self(bits)
+    }
+
+    const fn bits(self) -> u8 {
+        self.0
+    }
+}
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,12 +266,29 @@ impl<'d, T> Timer<'d, T> {
     }
 }
 
-impl<T> Drop for Timer<'_, T> {
-    fn drop(&mut self) {
+impl<T> Timer<'_, T> {
+    fn stop(&mut self) {
+        // The counter clock domain acknowledges the CMOD write before
+        // registers that require a stopped timer can be programmed.
         self.tpm.SC().modify(|w| {
             w.set_CMOD(0);
             // Writing one would acknowledge a pending overflow.
             w.set_TOF(false);
+        });
+        while self.tpm.SC().read().CMOD() != 0 {
+            core::hint::spin_loop();
+        }
+    }
+}
+
+impl<T> Drop for Timer<'_, T> {
+    fn drop(&mut self) {
+        self.stop();
+        self.tpm.QDCTRL().write_value(Default::default());
+        self.tpm.CONF().modify(|w| {
+            w.set_CSOO(false);
+            w.set_CSOT(false);
+            w.set_CROT(false);
         });
     }
 }

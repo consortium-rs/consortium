@@ -1,0 +1,12 @@
+Preserve the former public timer block name on the generated TIM view.
+
+diff --git a/crates/consortium-pac-stm32mp2/src/peripherals/timer.rs b/crates/consortium-pac-stm32mp2/src/peripherals/timer.rs
+--- a/crates/consortium-pac-stm32mp2/src/peripherals/timer.rs
++++ b/crates/consortium-pac-stm32mp2/src/peripherals/timer.rs
+@@ -3586,3 +3586,6 @@
+         )
+     }
+ }
++
++/// Compatibility name for the timer register view previously used by the HAL.
++pub use TIM as TIM_GP;

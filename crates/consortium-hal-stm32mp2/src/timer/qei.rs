@@ -40,7 +40,7 @@ impl<'d, T> Qei<'d, T> {
 
     /// `true` while the timer is counting down.
     pub fn direction_down(&self) -> bool {
-        self.timer.regs().CR1().read().0 & (1 << 4) != 0
+        self.timer.regs().CR1().read().DIR()
     }
 
     pub fn free(self) -> Timer<'d, T> {

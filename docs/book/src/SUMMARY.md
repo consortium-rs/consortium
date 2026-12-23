@@ -65,6 +65,7 @@
   - [Board Verification](dev/verification/index.md)
     - [Stage-C Platform Runs](dev/verification/platform-runs.md)
     - [SUP-D Runtime Runs](dev/verification/runtime-runs.md)
+    - [Timer Hardware Check](dev/verification/timer-runs.md)
     - [Re-runs Without a Cold Reset](dev/verification/rerun-state.md)
     - [SUP-R Re-run Plan](dev/verification/sup-r-rerun-plan.md)
     - [Restart and Schema Plan](dev/verification/restart-schema-plan.md)

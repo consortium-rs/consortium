@@ -26,7 +26,7 @@ use critical_section::{CriticalSection, Mutex};
 use embassy_hal_internal::{Peri, PeripheralType};
 use embassy_time_driver::{Driver, TICK_HZ};
 use embassy_time_queue_utils::Queue;
-use pac::peripherals::timer::{TIM_GP, TIM_SR};
+use pac::peripherals::timer::{TIM, TIM_SR};
 
 use crate::pac;
 
@@ -133,13 +133,13 @@ impl GpTimerTimeDriver {
         }
     }
 
-    fn tim(&self) -> Option<TIM_GP> {
+    fn tim(&self) -> Option<TIM> {
         let ptr = self.base.load(Ordering::Acquire);
         if ptr.is_null() {
             None
         } else {
             // SAFETY: `init_timer` installs the MMIO base for the selected TIM instance.
-            Some(unsafe { TIM_GP::from_ptr(ptr) })
+            Some(unsafe { TIM::from_ptr(ptr) })
         }
     }
 
@@ -176,7 +176,7 @@ impl GpTimerTimeDriver {
             let r = T::regs();
             r.CR1().modify(|w| w.set_CEN(false));
             r.CNT().write(|w| w.set_CNT(0));
-            r.PSC().write(|w| w.set_PSC(psc));
+            r.PSC().write(|w| w.set_PSC(psc as u16));
             r.ARR().write(|w| w.set_ARR(counter_max(T::BITS)));
             r.CCR(PERIOD_CCR)
                 .write(|w| w.set_CCR(half_period(T::BITS) as u32));
@@ -315,7 +315,7 @@ impl Driver for GpTimerTimeDriver {
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
     /// This instance's register block, at its database-resolved base.
-    fn regs() -> TIM_GP;
+    fn regs() -> TIM;
 }
 
 ::consortium_hal::lines! {
@@ -363,11 +363,11 @@ macro_rules! impl_tim_driver {
 
         impl crate::timer_driver::SealedInstance for crate::peripherals::$instance {
             #[inline]
-            fn regs() -> crate::pac::peripherals::timer::TIM_GP {
+            fn regs() -> crate::pac::peripherals::timer::TIM {
                 // SAFETY: `$base` is this instance's timer base as extracted
                 // from the chip database, and the singleton this impl is keyed
                 // to can be held by only one driver at a time.
-                unsafe { crate::pac::peripherals::timer::TIM_GP::from_ptr($base as *mut ()) }
+                unsafe { crate::pac::peripherals::timer::TIM::from_ptr($base as *mut ()) }
             }
         }
 

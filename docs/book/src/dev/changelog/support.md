@@ -542,8 +542,8 @@ changed. The work landed in data, platform plumbing and new chips:
 
 ### Dec 11, 2026
 
-- **Decisions.** Boot-firmware inputs are staged in `dist/` and built by the BSP until
-  `EXP-E`. Shared and secure STM32MP2 pins are rejected until `SUP-D4`. i.MX 93 CM33
+- **Decisions.** Boot-firmware inputs are staged in `dist/` and built by the BSP.
+  Shared and secure STM32MP2 pins are rejected until `SUP-D4`. i.MX 93 CM33
   suspend is unsupported and documented until `SUP-D3`. New board runs: `SUP-C1.9`
   (STM32MP235 on the STM32MP257F-DK with an MP235 image), `SUP-C1.10` (STM32MP215,
   blocked: no on-board debugger), `SUP-C3.7` (i.MX 952, blocked: no FRDM board). See the
@@ -1233,3 +1233,14 @@ a `Frozen` for build emitters.
 The pinout uses `general`, `power`, `ground` and `special` ball kinds. Supply
 classification follows ST and NXP names. Sense, feedback, capacitor and reference
 terminals stay separate from supply rails. These colours are a display aid.
+
+## SUP-E
+
+- **SUP-E1.6.** Generated the STM32MP2 TIM PAC with basic, general-purpose,
+  advanced and capture-input register views. The HAL uses typed fields for TIM
+  and adds typed interrupts for input capture and PWM input. Register layouts
+  follow RM0457, RM0506 and the pinned STM32CubeMP2 CMSIS headers.
+- **SUP-E1.6.** Added i.MX 9 TPM quadrature and one-pulse modes. The register
+  sequence follows the pinned MCUX device headers, the MCUXpresso TPM driver
+  and the Linux i.MX TPM counter reset sequence. The
+  [HWCHK-E1.6 board runs](../verification/timer-runs.md) are pending.

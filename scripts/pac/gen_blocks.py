@@ -52,6 +52,7 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-stm32mp2", "risab"): "stm32mp/risab_v1.yaml",
     ("consortium-pac-stm32mp2", "risaf"): "stm32mp/risaf_v1.yaml",
     ("consortium-pac-stm32mp2", "spi"): "stm32mp/spi_v1.yaml",
+    ("consortium-pac-stm32mp2", "timer"): "stm32mp/tim_v1.yaml",
     ("consortium-pac-stm32mp2", "usart"): "stm32mp/usart_v1.yaml",
     # STM32MP21 versions of the blocks whose layout differs from the MP25 IR
     # above; `peripherals/mod.rs` mounts them under the shared module name when
@@ -98,7 +99,6 @@ BLOCKS: dict[tuple[str, str], str] = {
 
 #: Modules written by hand rather than generated.
 HAND_MAINTAINED: set[tuple[str, str]] = {
-    ("consortium-pac-stm32mp2", "timer"),
     ("consortium-pac-imx9", "dma"),
 }
 

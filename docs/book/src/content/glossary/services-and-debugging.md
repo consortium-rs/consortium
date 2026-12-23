@@ -24,8 +24,9 @@ outside native Rust boundaries.
 Human-Machine Interface. Consortium provides a common command bridge with Cog/WPE
 WebKit and Pocket rendering adapters.
 
-**ORT**  
-ONNX Runtime. `consortium-ort` contains the project's model-inference integration.
+**NPU**
+Neural processing unit. The planned [NPU inference service](../../dev/roadmap/expansion.md#exp-c-npu-inference)
+uses the SoC's accelerator to run models managed by the Linux application.
 
 **Pocket**  
 The native retained HMI path. PocketJS produces a JavaScript bundle and resource pack

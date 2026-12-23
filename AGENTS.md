@@ -53,7 +53,11 @@ workspace crates.
   HMI: `consortium-hmi` owns the backend-neutral command bridge,
   `consortium-hmi-webkit` adapts it to Cog/WPE WebKit, and `consortium-hmi-pocket`
   provides the native PocketJS prototype; `consortium_hmi::input` is the shared
-  `no_std`, `IpcSafe` input-event model. Later: ORT and TF-M (`EXP-D`).
+  `no_std`, `IpcSafe` input-event model. Planned: NPU inference (`EXP-C`) and
+  Cortex-M crypto (`EXP-D`, CRY, late). CRY uses a Consortium call interface with
+  Secure M33 services on STM32MP2 and i.MX 93, and direct ELE access on i.MX 95
+  M7 where permitted. PSA compatibility is optional. See
+  `docs/book/src/dev/roadmap/expansion.md` for the hardware prerequisites.
 - **Composition roots** — generated `consortium.gen.rs`, `consortium-runtime-app`,
   `consortium-runtime-mcu`, and application/firmware crates. The only places two layers
   meet.

@@ -1,9 +1,8 @@
 # Expansion Layer
 
 The expansion layer is the services an application uses on top of the platform: the TEE
-shim, the HMI, and later ORT, TF-M-style secure firmware (`EXP-D`, "CMSE secure
-firmware") and boot integration. Like every layer, it depends only on the contract kernel
-and meets the others in composition roots; see [Architecture](../architecture.md).
+shim, the HMI, and later NPU inference and Cortex-M crypto (CRY). It depends on the
+contract kernel and meets other layers in composition roots. See [Architecture](../architecture.md).
 Work is ordered in the [Expansion roadmap](../roadmap/expansion.md); finished items are in
 the [Expansion changelog](../changelog/expansion.md).
 
@@ -33,3 +32,18 @@ in a `winit` window. The production DRM/KMS + `libinput` shell is not implemente
 `pocket` with `backend = "drm"` is rejected.
 
 - [PocketJS Repository and Integration](hmi/pocketjs.md)
+
+## NPU inference (planned)
+
+[`EXP-C`](../roadmap/expansion.md#exp-c-npu-inference) puts model loading and
+request handling on the Linux A-core. The SoC's NPU runs inference. A firmware
+client can request a prediction through IPC without carrying a model or runtime.
+
+## Cortex-M crypto (CRY, planned late)
+
+[`EXP-D`](../roadmap/expansion.md#exp-d-crypto-cry) gives firmware a small
+Consortium interface for operations on opaque keys. On Cortex-M33, a Secure
+service checks Non-secure calls and uses assigned STM32MP2 peripherals or the
+i.MX 93 EdgeLock Enclave (ELE). On i.MX 95, the M7 can use the same interface
+directly if the deployed configuration and ELE firmware permit it. PSA
+compatibility is optional. The BSP remains responsible for boot firmware builds.
