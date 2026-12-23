@@ -76,15 +76,15 @@ The horizons are ordered; items within one are not, unless a dependency says so.
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
-| Item                                             | Why now                                                                      |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `SUP-C`, `SUP-D`                                 | Critical path                                                                |
-| `COM-A1` Validated rkyv decode without `alloc`   | Removes UB from the default no-`alloc` path; one file                        |
-| `COM-A2` Schema fingerprint at `Connect`         | Changes the descriptor format, which is cheapest before anyone depends on it |
-| `COM-A3` Wired transports on hardware            | UART and FDCAN have never run on a board                                     |
-| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run           |
-| `SUP-F0` Clock tree as JSON and a read-only view | The resolved tree already exists (`csti check --emit clocks`)                |
-| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                    |
+| Item                                           | Why now                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `SUP-C`, `SUP-D`                               | Critical path                                                                |
+| `COM-A1` Validated rkyv decode without `alloc` | Removes UB from the default no-`alloc` path; one file                        |
+| `COM-A2` Schema fingerprint at `Connect`       | Changes the descriptor format, which is cheapest before anyone depends on it |
+| `COM-A3` Wired transports on hardware          | UART and FDCAN have never run on a board                                     |
+| `EXP-A1` OP-TEE under QEMU in CI               | Independent of the HAL; catches TEE shim errors before a board run           |
+| `SUP-F0` Clock tree. Done (2026-12-23).        | The resolved tree already exists (`csti check --emit clocks`)                |
+| `CLN-A` Measurements for the clean-out         | No code changes; gives the clean-out numbers to work from                    |
 
 **Horizon 2: the clean-out.** `CLN-D` and `CLN-E` (`CLN-B` and `CLN-C` ran early). It starts when `SUP-D` is done. Nothing
 new is added to the workspace while it runs, except fixes.
@@ -98,7 +98,7 @@ valid only from a power-on reset, and every runbook power-cycles first.
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
 `COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest; `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell, `EXP-D` CMSE secure firmware; `SUP-E`
-HAL breadth; `SUP-F1`–`F2` and `SUP-G` configurator and KiCad; `COM-C` zero-copy, formal
+HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
 models and new protocols; `BRD`; `EXP-C` ORT once it has a design.
 
 ## Questions for Discussion

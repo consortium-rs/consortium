@@ -21,7 +21,7 @@ When SUP-F is done:
 - a static web page opens a `Consortium.toml`, edits owners and pins, and saves it with
   comments and layout intact. The file never leaves the browser.
 
-## Where things stand
+## Starting point
 
 Checked against `518f423e`:
 
@@ -89,9 +89,13 @@ Proposed here; the first two change the roadmap's wording.
 
 ## SUP-F0: clock tree as JSON and a chart
 
+Done (2026-12-23).
+
 Horizon 1: it adds no crate and no frontend package.
 
 ### SUP-F0.1 Clock view and JSON
+
+Done (2026-12-23).
 
 _Files:_ `consortium-cfg/src/emit/view/{mod,clocks}.rs`, `emit/clocks.rs`,
 `consortium-cli/src/check.rs`.
@@ -111,6 +115,8 @@ three rich manifests, and a test checks that every `parent` names a node in the 
 
 ### SUP-F0.2 Read-only chart
 
+Done (2026-12-23).
+
 _Files:_ `consortium-cfg/assets/clock-tree.js`, `emit/html.rs`.
 
 - `--format html` prints one page with the JSON, the script and the styles inline. It
@@ -128,6 +134,8 @@ _Evidence:_ a test for the escaping, a snapshot of the page without its script, 
 at the three rich manifests in a browser. DOT stays, because the book's SVGs use it.
 
 ## SUP-F1: pinout and ownership grid
+
+Done (2026-12-23).
 
 ### Package data as it landed (2026-12-21)
 
@@ -200,6 +208,8 @@ files when step 2 lands.
 
 ### SUP-F1.4 Inspecting a manifest with errors
 
+Done (2026-12-23).
+
 _Files:_ `consortium-cfg/src/pipeline.rs`, `diag.rs`.
 
 ```rust
@@ -228,6 +238,8 @@ panic, and reports the same diagnostics as `compile`.
 
 ### SUP-F1.5 Pinout view
 
+Done (2026-12-23).
+
 `--emit pinout` joins the package, the signal map and the IR. Each ball has its position,
 pad, possible functions, assigned function or GPIO name, owner, the manifest path that
 assigned it, and any diagnostics. It needs a full part number, and without one the error
@@ -239,6 +251,8 @@ _Evidence:_ JSON snapshots for the three rich manifests, where each pad the mani
 assigns appears once. All three now name their package.
 
 ### SUP-F1.6 Ownership grid
+
+Done (2026-12-23).
 
 `--emit resources` gains `--format json` and `html`. Rows are resources and columns are
 the cores, then platform and board.
@@ -358,7 +372,7 @@ on the loopback address, with `inspect` answered by the native pipeline.
 | `SUP-F2.3`         | F1.4, F2.1, F2.2 | Small  |
 | `SUP-F2.4`         | F1.5, F1.6, F2.3 | Large  |
 
-`SUP-F1.1` is also the only part of SUP-F that the netlist check (`SUP-G3`) waits for.
+The netlist check (`SUP-G3`) shares the ball maps from `SUP-F1.1`.
 
 ## Risks
 

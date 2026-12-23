@@ -10,8 +10,8 @@ multiprocessing system from one `Consortium.toml`.
 
 ## Place in the architecture
 
-**Toolchain.** The command-line front end over `consortium-builder`; it depends on no
-other workspace crate and links into no target.
+**Toolchain.** The CLI uses `consortium-builder` for builds and `consortium-cfg` for
+manifest inspection and netlist checks. It links into no target.
 
 See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
 
@@ -36,6 +36,22 @@ tree, Kconfig fragment, boot integration, and a systemd unit; then assembles a l
 
 **It does not deploy.** Nothing is written to a live target filesystem — `dist/` is a
 local staging directory a downstream packaging recipe consumes.
+
+### Inspect a manifest and check board wiring
+
+```bash
+csti check --emit clocks --format html > clocks.html
+csti check --emit pinout --format html > pinout.html
+csti check --emit resources --format json > resources.json
+kicad-cli sch export netlist -o board.net board.kicad_sch
+csti eda check --netlist board.net
+```
+
+All three views support text, JSON and self-contained HTML. Clocks also support
+Graphviz DOT. Use a package-specific `profile.chip` for the pinout and KiCad 10
+check. Pass `--manifest PATH` to select a file other than `Consortium.toml`.
+See the [guide](../../docs/book/src/content/guide/build-and-deploy.md#explore-the-clock-tree-pinout-and-ownership-grid)
+for filters, diagnostics and netlist coverage.
 
 ### `build` flags
 

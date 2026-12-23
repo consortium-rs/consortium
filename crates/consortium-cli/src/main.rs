@@ -29,6 +29,9 @@
 //! the manifest, writes the generated endpoint modules, and type-checks the
 //! firmware, TA, and application crates without linking or staging anything.
 //!
+//! `csti check --emit` inspects clocks, resources or the package pinout without
+//! building endpoints. `csti eda check` compares the manifest with a KiCad netlist.
+//!
 //! `csti new` scaffolds a project: a `Consortium.toml`, a root Cargo workspace, and
 //! the endpoint crates for one of the supported chips, optionally with an OP-TEE
 //! trusted application and a Cog/WebKit HMI.
@@ -49,13 +52,14 @@
 //!
 //! # Place in the architecture
 //!
-//! **Toolchain.** The command-line front end over `consortium-builder`; it depends on no
-//! other workspace crate and links into no target.
+//! **Toolchain.** Builds use `consortium-builder`. Read-only views and KiCad
+//! netlist checks use `consortium-cfg` directly. The CLI links into no target.
 //!
 //! The development notes' Architecture page describes the layers and their rules.
 
 mod build;
 mod check;
+mod eda;
 mod fetch;
 mod new;
 mod reporter;
@@ -86,6 +90,10 @@ enum Command {
     /// Validate the manifest and type-check every Rust endpoint with
     /// `cargo check`, without building or packaging anything.
     Check(CheckArgs),
+
+    /// Compare board designs with the manifest.
+    #[command(subcommand)]
+    Eda(eda::Command),
 
     /// Download every dependency that build would need, so it can then run
     /// with `--offline`.
@@ -129,6 +137,7 @@ async fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Build(args) => build::run(args).await,
+        Command::Eda(command) => return eda::run(command),
         Command::Check(args) => check::run(args).await,
         Command::Fetch(args) => fetch::run(args).await,
         Command::New(args) => new::run(args).map_err(CliError::from),

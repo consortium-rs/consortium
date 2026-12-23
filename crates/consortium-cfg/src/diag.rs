@@ -34,6 +34,14 @@ use crate::{
 pub struct Code(&'static str);
 
 impl Code {
+    pub(crate) const NETLIST: Self = Self("CFG1101");
+    pub(crate) const PART: Self = Self("CFG1102");
+    pub(crate) const UNCONNECTED: Self = Self("CFG1103");
+    pub(crate) const FUNCTION: Self = Self("CFG1104");
+    pub(crate) const SHORT: Self = Self("CFG1105");
+    pub(crate) const BUS_SWAP: Self = Self("CFG1106");
+    pub(crate) const UNUSED_FUNCTION: Self = Self("CFG1107");
+
     pub(crate) const MANIFEST: Self = Self("CFG0001");
     pub(crate) const UNKNOWN_RESOURCE: Self = Self("CFG0004");
     pub(crate) const TIME_DRIVER: Self = Self("CFG0901");
@@ -226,7 +234,7 @@ impl DiagCtxt {
     pub fn render(&self, path: &Path, source: &str, map: &SourceMap) -> RenderedDiagnostics {
         let mut files = SimpleFiles::new();
         let manifest = files.add(path.to_string_lossy().into_owned(), source.to_owned());
-        let mut bsp_files = std::collections::BTreeMap::new();
+        let mut external_files = std::collections::BTreeMap::new();
         let config = term::Config::default();
         let mut output = String::new();
         for diagnostic in &self.diagnostics {
@@ -239,8 +247,8 @@ impl DiagCtxt {
                 let (file, span) = match &label.origin {
                     Origin::Manifest(path) => (manifest, map.span(path)?),
                     Origin::Parse(span) => (manifest, span.clone()),
-                    Origin::Bsp { file, line } => {
-                        let id = *bsp_files.entry(file).or_insert_with(|| {
+                    Origin::External { file, line } => {
+                        let id = *external_files.entry(file).or_insert_with(|| {
                             std::fs::read_to_string(file)
                                 .ok()
                                 .map(|source| files.add(file.display().to_string(), source))

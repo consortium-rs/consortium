@@ -16,18 +16,20 @@
 
 //! Text and Graphviz views of frozen clocks and their provenance.
 
-use std::{collections::BTreeSet, fmt::Write as _};
+use super::view::clocks::{ClockView, Node};
+use std::fmt::Write as _;
 
-use crate::ir::{ClockAccuracy, Owner, PlatformUser, Rate, ResourceInfo, ResourceKey, SystemIr};
+use crate::ir::{ClockAccuracy, Rate, ResourceKey, SystemIr};
 
 pub fn render(ir: &SystemIr) -> String {
     let mut text = String::new();
-    for resource in ir.resources() {
-        let (ResourceKey::Clock(name), ResourceInfo::Clock(clock)) =
-            (&resource.key, &resource.info)
-        else {
-            continue;
-        };
+    for Node {
+        name,
+        clock,
+        grants,
+        ..
+    } in ClockView::new(ir).nodes
+    {
         write!(text, "{name}").unwrap();
         if let Some(parent) = clock.parent {
             write!(text, " <- {}", ir[parent].key).unwrap();
@@ -55,7 +57,7 @@ pub fn render(ir: &SystemIr) -> String {
         ) {
             writeln!(text, "  setting {:?}", clock.setting).unwrap();
         }
-        for grant in &resource.grants {
+        for grant in grants {
             writeln!(
                 text,
                 "  {:?} {:?}  {}",
@@ -91,12 +93,15 @@ pub fn render_dot(ir: &SystemIr) -> String {
   edge [color="#64748b", arrowsize=0.65];
 "##,
     );
-    for resource in ir.resources() {
-        let (ResourceKey::Clock(name), ResourceInfo::Clock(clock)) =
-            (&resource.key, &resource.info)
-        else {
-            continue;
-        };
+    for Node {
+        name,
+        clock,
+        owners,
+        fill,
+        board,
+        ..
+    } in ClockView::new(ir).nodes
+    {
         let tag = match clock.rate {
             Rate::Fixed(_) => "Fixed",
             Rate::Derived(_) => "Derived",
@@ -129,28 +134,6 @@ pub fn render_dot(ir: &SystemIr) -> String {
             .unwrap();
         }
 
-        let mut owners = BTreeSet::new();
-        let mut fills = BTreeSet::new();
-        let mut board = clock.board_origin.is_some();
-        for grant in &resource.grants {
-            let (owner, fill) = match grant.owner {
-                Owner::Core(core) => (core.to_string(), "#dbeafe"),
-                Owner::Platform(PlatformUser::TimeDriver) => ("Time driver".into(), "#ffedd5"),
-                Owner::Platform(PlatformUser::ScmiAgent) => ("SCMI agent".into(), "#ede9fe"),
-                Owner::Platform(PlatformUser::SecureStage) => ("Secure stage".into(), "#ede9fe"),
-                Owner::Platform(PlatformUser::ClockTree) => ("Clock tree".into(), "#ede9fe"),
-                Owner::Bsp => {
-                    board = true;
-                    continue;
-                }
-            };
-            owners.insert(owner);
-            fills.insert(fill);
-        }
-        if board {
-            owners.insert("Board".into());
-            fills.insert("#dcfce7");
-        }
         if !owners.is_empty() {
             write!(
                 label,
@@ -159,11 +142,6 @@ pub fn render_dot(ir: &SystemIr) -> String {
             )
             .unwrap();
         }
-        let fill = match fills.len() {
-            0 => "#f8fafc",
-            1 => fills.first().copied().unwrap(),
-            _ => "#f3e8ff",
-        };
         let style = if board {
             ", style=\"rounded,filled,dashed\""
         } else {
@@ -188,7 +166,7 @@ pub fn render_dot(ir: &SystemIr) -> String {
 
 /// Use one unit for both ends of a range. Scale by the lower bound so every
 /// positive value in the range is at least one in that unit.
-fn frequency(hz: u32, max_hz: Option<u32>) -> String {
+pub(super) fn frequency(hz: u32, max_hz: Option<u32>) -> String {
     let (scale, precision, unit) = match hz {
         1_000_000_000.. => (1_000_000_000, 9, "GHz"),
         1_000_000.. => (1_000_000, 6, "MHz"),

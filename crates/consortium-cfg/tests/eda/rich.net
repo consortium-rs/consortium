@@ -1,0 +1,8182 @@
+(export
+	(version "E")
+	(design
+		(source "rich.kicad_sch")
+		(date "2026-12-23T09:32:05")
+		(tool "Eeschema 10.0.8")
+		(sheet
+			(number "1")
+			(name "/")
+			(tstamps "/")
+			(title_block
+				(title)
+				(company)
+				(rev)
+				(date)
+				(source "rich.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+	)
+	(components
+		(comp
+			(ref "U1")
+			(value "STM32MP257FAK3")
+			(fields
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "Fixture")
+				(part "MP25")
+				(description "")
+			)
+			(property
+				(name "Sheetname")
+				(value "Root")
+			)
+			(property
+				(name "Sheetfile")
+				(value "rich.kicad_sch")
+			)
+			(sheetpath
+				(names "/")
+				(tstamps "/")
+			)
+			(tstamps "7a345996-e82f-4e39-91a6-93c11acdf930")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "A1")
+						)
+						(pin
+							(num "A2")
+						)
+						(pin
+							(num "A3")
+						)
+						(pin
+							(num "A6")
+						)
+						(pin
+							(num "A7")
+						)
+						(pin
+							(num "A10")
+						)
+						(pin
+							(num "A11")
+						)
+						(pin
+							(num "A14")
+						)
+						(pin
+							(num "A15")
+						)
+						(pin
+							(num "A18")
+						)
+						(pin
+							(num "A19")
+						)
+						(pin
+							(num "A22")
+						)
+						(pin
+							(num "A23")
+						)
+						(pin
+							(num "A26")
+						)
+						(pin
+							(num "A27")
+						)
+						(pin
+							(num "B1")
+						)
+						(pin
+							(num "B2")
+						)
+						(pin
+							(num "B3")
+						)
+						(pin
+							(num "B5")
+						)
+						(pin
+							(num "B6")
+						)
+						(pin
+							(num "B7")
+						)
+						(pin
+							(num "B9")
+						)
+						(pin
+							(num "B10")
+						)
+						(pin
+							(num "B11")
+						)
+						(pin
+							(num "B13")
+						)
+						(pin
+							(num "B14")
+						)
+						(pin
+							(num "B15")
+						)
+						(pin
+							(num "B17")
+						)
+						(pin
+							(num "B18")
+						)
+						(pin
+							(num "B19")
+						)
+						(pin
+							(num "B21")
+						)
+						(pin
+							(num "B22")
+						)
+						(pin
+							(num "B23")
+						)
+						(pin
+							(num "B25")
+						)
+						(pin
+							(num "B26")
+						)
+						(pin
+							(num "B27")
+						)
+						(pin
+							(num "C2")
+						)
+						(pin
+							(num "C3")
+						)
+						(pin
+							(num "C4")
+						)
+						(pin
+							(num "C5")
+						)
+						(pin
+							(num "C6")
+						)
+						(pin
+							(num "C7")
+						)
+						(pin
+							(num "C8")
+						)
+						(pin
+							(num "C9")
+						)
+						(pin
+							(num "C10")
+						)
+						(pin
+							(num "C11")
+						)
+						(pin
+							(num "C12")
+						)
+						(pin
+							(num "C13")
+						)
+						(pin
+							(num "C14")
+						)
+						(pin
+							(num "C15")
+						)
+						(pin
+							(num "C16")
+						)
+						(pin
+							(num "C17")
+						)
+						(pin
+							(num "C18")
+						)
+						(pin
+							(num "C19")
+						)
+						(pin
+							(num "C20")
+						)
+						(pin
+							(num "C21")
+						)
+						(pin
+							(num "C22")
+						)
+						(pin
+							(num "C23")
+						)
+						(pin
+							(num "C24")
+						)
+						(pin
+							(num "C25")
+						)
+						(pin
+							(num "C26")
+						)
+						(pin
+							(num "C27")
+						)
+						(pin
+							(num "D3")
+						)
+						(pin
+							(num "D4")
+						)
+						(pin
+							(num "D6")
+						)
+						(pin
+							(num "D8")
+						)
+						(pin
+							(num "D10")
+						)
+						(pin
+							(num "D12")
+						)
+						(pin
+							(num "D14")
+						)
+						(pin
+							(num "D16")
+						)
+						(pin
+							(num "D18")
+						)
+						(pin
+							(num "D20")
+						)
+						(pin
+							(num "D22")
+						)
+						(pin
+							(num "D24")
+						)
+						(pin
+							(num "D25")
+						)
+						(pin
+							(num "E1")
+						)
+						(pin
+							(num "E2")
+						)
+						(pin
+							(num "E3")
+						)
+						(pin
+							(num "E5")
+						)
+						(pin
+							(num "E7")
+						)
+						(pin
+							(num "E9")
+						)
+						(pin
+							(num "E11")
+						)
+						(pin
+							(num "E13")
+						)
+						(pin
+							(num "E15")
+						)
+						(pin
+							(num "E17")
+						)
+						(pin
+							(num "E19")
+						)
+						(pin
+							(num "E21")
+						)
+						(pin
+							(num "E23")
+						)
+						(pin
+							(num "E25")
+						)
+						(pin
+							(num "E26")
+						)
+						(pin
+							(num "F1")
+						)
+						(pin
+							(num "F2")
+						)
+						(pin
+							(num "F3")
+						)
+						(pin
+							(num "F4")
+						)
+						(pin
+							(num "F6")
+						)
+						(pin
+							(num "F8")
+						)
+						(pin
+							(num "F10")
+						)
+						(pin
+							(num "F12")
+						)
+						(pin
+							(num "F14")
+						)
+						(pin
+							(num "F16")
+						)
+						(pin
+							(num "F18")
+						)
+						(pin
+							(num "F20")
+						)
+						(pin
+							(num "F22")
+						)
+						(pin
+							(num "F24")
+						)
+						(pin
+							(num "F25")
+						)
+						(pin
+							(num "F26")
+						)
+						(pin
+							(num "F27")
+						)
+						(pin
+							(num "G2")
+						)
+						(pin
+							(num "G3")
+						)
+						(pin
+							(num "G5")
+						)
+						(pin
+							(num "G7")
+						)
+						(pin
+							(num "G9")
+						)
+						(pin
+							(num "G11")
+						)
+						(pin
+							(num "G13")
+						)
+						(pin
+							(num "G15")
+						)
+						(pin
+							(num "G17")
+						)
+						(pin
+							(num "G19")
+						)
+						(pin
+							(num "G21")
+						)
+						(pin
+							(num "G23")
+						)
+						(pin
+							(num "G25")
+						)
+						(pin
+							(num "G26")
+						)
+						(pin
+							(num "G27")
+						)
+						(pin
+							(num "H3")
+						)
+						(pin
+							(num "H4")
+						)
+						(pin
+							(num "H6")
+						)
+						(pin
+							(num "H22")
+						)
+						(pin
+							(num "H24")
+						)
+						(pin
+							(num "H25")
+						)
+						(pin
+							(num "J1")
+						)
+						(pin
+							(num "J2")
+						)
+						(pin
+							(num "J3")
+						)
+						(pin
+							(num "J5")
+						)
+						(pin
+							(num "J7")
+						)
+						(pin
+							(num "J21")
+						)
+						(pin
+							(num "J23")
+						)
+						(pin
+							(num "J25")
+						)
+						(pin
+							(num "J26")
+						)
+						(pin
+							(num "K1")
+						)
+						(pin
+							(num "K2")
+						)
+						(pin
+							(num "K3")
+						)
+						(pin
+							(num "K4")
+						)
+						(pin
+							(num "K6")
+						)
+						(pin
+							(num "K22")
+						)
+						(pin
+							(num "K24")
+						)
+						(pin
+							(num "K25")
+						)
+						(pin
+							(num "K26")
+						)
+						(pin
+							(num "K27")
+						)
+						(pin
+							(num "L2")
+						)
+						(pin
+							(num "L3")
+						)
+						(pin
+							(num "L5")
+						)
+						(pin
+							(num "L7")
+						)
+						(pin
+							(num "L21")
+						)
+						(pin
+							(num "L23")
+						)
+						(pin
+							(num "L25")
+						)
+						(pin
+							(num "L26")
+						)
+						(pin
+							(num "L27")
+						)
+						(pin
+							(num "M3")
+						)
+						(pin
+							(num "M4")
+						)
+						(pin
+							(num "M6")
+						)
+						(pin
+							(num "M22")
+						)
+						(pin
+							(num "M24")
+						)
+						(pin
+							(num "M25")
+						)
+						(pin
+							(num "N1")
+						)
+						(pin
+							(num "N2")
+						)
+						(pin
+							(num "N3")
+						)
+						(pin
+							(num "N5")
+						)
+						(pin
+							(num "N7")
+						)
+						(pin
+							(num "N21")
+						)
+						(pin
+							(num "N23")
+						)
+						(pin
+							(num "N25")
+						)
+						(pin
+							(num "N26")
+						)
+						(pin
+							(num "P1")
+						)
+						(pin
+							(num "P2")
+						)
+						(pin
+							(num "P3")
+						)
+						(pin
+							(num "P4")
+						)
+						(pin
+							(num "P6")
+						)
+						(pin
+							(num "P22")
+						)
+						(pin
+							(num "P24")
+						)
+						(pin
+							(num "P25")
+						)
+						(pin
+							(num "P26")
+						)
+						(pin
+							(num "P27")
+						)
+						(pin
+							(num "R2")
+						)
+						(pin
+							(num "R3")
+						)
+						(pin
+							(num "R5")
+						)
+						(pin
+							(num "R7")
+						)
+						(pin
+							(num "R21")
+						)
+						(pin
+							(num "R23")
+						)
+						(pin
+							(num "R25")
+						)
+						(pin
+							(num "R26")
+						)
+						(pin
+							(num "R27")
+						)
+						(pin
+							(num "T3")
+						)
+						(pin
+							(num "T4")
+						)
+						(pin
+							(num "T6")
+						)
+						(pin
+							(num "T22")
+						)
+						(pin
+							(num "T24")
+						)
+						(pin
+							(num "T25")
+						)
+						(pin
+							(num "U1")
+						)
+						(pin
+							(num "U2")
+						)
+						(pin
+							(num "U3")
+						)
+						(pin
+							(num "U5")
+						)
+						(pin
+							(num "U7")
+						)
+						(pin
+							(num "U21")
+						)
+						(pin
+							(num "U23")
+						)
+						(pin
+							(num "U25")
+						)
+						(pin
+							(num "U26")
+						)
+						(pin
+							(num "V1")
+						)
+						(pin
+							(num "V2")
+						)
+						(pin
+							(num "V3")
+						)
+						(pin
+							(num "V4")
+						)
+						(pin
+							(num "V6")
+						)
+						(pin
+							(num "V22")
+						)
+						(pin
+							(num "V24")
+						)
+						(pin
+							(num "V25")
+						)
+						(pin
+							(num "V26")
+						)
+						(pin
+							(num "V27")
+						)
+						(pin
+							(num "W2")
+						)
+						(pin
+							(num "W3")
+						)
+						(pin
+							(num "W5")
+						)
+						(pin
+							(num "W7")
+						)
+						(pin
+							(num "W21")
+						)
+						(pin
+							(num "W23")
+						)
+						(pin
+							(num "W25")
+						)
+						(pin
+							(num "W26")
+						)
+						(pin
+							(num "W27")
+						)
+						(pin
+							(num "Y3")
+						)
+						(pin
+							(num "Y4")
+						)
+						(pin
+							(num "Y6")
+						)
+						(pin
+							(num "Y22")
+						)
+						(pin
+							(num "Y24")
+						)
+						(pin
+							(num "Y25")
+						)
+						(pin
+							(num "AA1")
+						)
+						(pin
+							(num "AA2")
+						)
+						(pin
+							(num "AA3")
+						)
+						(pin
+							(num "AA5")
+						)
+						(pin
+							(num "AA7")
+						)
+						(pin
+							(num "AA9")
+						)
+						(pin
+							(num "AA11")
+						)
+						(pin
+							(num "AA13")
+						)
+						(pin
+							(num "AA15")
+						)
+						(pin
+							(num "AA17")
+						)
+						(pin
+							(num "AA19")
+						)
+						(pin
+							(num "AA21")
+						)
+						(pin
+							(num "AA23")
+						)
+						(pin
+							(num "AA25")
+						)
+						(pin
+							(num "AA26")
+						)
+						(pin
+							(num "AB1")
+						)
+						(pin
+							(num "AB2")
+						)
+						(pin
+							(num "AB3")
+						)
+						(pin
+							(num "AB4")
+						)
+						(pin
+							(num "AB6")
+						)
+						(pin
+							(num "AB8")
+						)
+						(pin
+							(num "AB10")
+						)
+						(pin
+							(num "AB12")
+						)
+						(pin
+							(num "AB14")
+						)
+						(pin
+							(num "AB16")
+						)
+						(pin
+							(num "AB18")
+						)
+						(pin
+							(num "AB20")
+						)
+						(pin
+							(num "AB22")
+						)
+						(pin
+							(num "AB24")
+						)
+						(pin
+							(num "AB25")
+						)
+						(pin
+							(num "AB26")
+						)
+						(pin
+							(num "AB27")
+						)
+						(pin
+							(num "AC2")
+						)
+						(pin
+							(num "AC3")
+						)
+						(pin
+							(num "AC5")
+						)
+						(pin
+							(num "AC7")
+						)
+						(pin
+							(num "AC9")
+						)
+						(pin
+							(num "AC11")
+						)
+						(pin
+							(num "AC13")
+						)
+						(pin
+							(num "AC15")
+						)
+						(pin
+							(num "AC17")
+						)
+						(pin
+							(num "AC19")
+						)
+						(pin
+							(num "AC21")
+						)
+						(pin
+							(num "AC23")
+						)
+						(pin
+							(num "AC25")
+						)
+						(pin
+							(num "AC26")
+						)
+						(pin
+							(num "AC27")
+						)
+						(pin
+							(num "AD3")
+						)
+						(pin
+							(num "AD4")
+						)
+						(pin
+							(num "AD6")
+						)
+						(pin
+							(num "AD8")
+						)
+						(pin
+							(num "AD10")
+						)
+						(pin
+							(num "AD12")
+						)
+						(pin
+							(num "AD14")
+						)
+						(pin
+							(num "AD16")
+						)
+						(pin
+							(num "AD18")
+						)
+						(pin
+							(num "AD20")
+						)
+						(pin
+							(num "AD22")
+						)
+						(pin
+							(num "AD24")
+						)
+						(pin
+							(num "AD25")
+						)
+						(pin
+							(num "AE1")
+						)
+						(pin
+							(num "AE2")
+						)
+						(pin
+							(num "AE3")
+						)
+						(pin
+							(num "AE4")
+						)
+						(pin
+							(num "AE5")
+						)
+						(pin
+							(num "AE6")
+						)
+						(pin
+							(num "AE7")
+						)
+						(pin
+							(num "AE8")
+						)
+						(pin
+							(num "AE9")
+						)
+						(pin
+							(num "AE10")
+						)
+						(pin
+							(num "AE11")
+						)
+						(pin
+							(num "AE12")
+						)
+						(pin
+							(num "AE13")
+						)
+						(pin
+							(num "AE14")
+						)
+						(pin
+							(num "AE15")
+						)
+						(pin
+							(num "AE16")
+						)
+						(pin
+							(num "AE17")
+						)
+						(pin
+							(num "AE18")
+						)
+						(pin
+							(num "AE19")
+						)
+						(pin
+							(num "AE20")
+						)
+						(pin
+							(num "AE21")
+						)
+						(pin
+							(num "AE22")
+						)
+						(pin
+							(num "AE23")
+						)
+						(pin
+							(num "AE24")
+						)
+						(pin
+							(num "AE25")
+						)
+						(pin
+							(num "AE26")
+						)
+						(pin
+							(num "AF1")
+						)
+						(pin
+							(num "AF2")
+						)
+						(pin
+							(num "AF3")
+						)
+						(pin
+							(num "AF5")
+						)
+						(pin
+							(num "AF6")
+						)
+						(pin
+							(num "AF7")
+						)
+						(pin
+							(num "AF9")
+						)
+						(pin
+							(num "AF10")
+						)
+						(pin
+							(num "AF11")
+						)
+						(pin
+							(num "AF13")
+						)
+						(pin
+							(num "AF14")
+						)
+						(pin
+							(num "AF15")
+						)
+						(pin
+							(num "AF17")
+						)
+						(pin
+							(num "AF18")
+						)
+						(pin
+							(num "AF19")
+						)
+						(pin
+							(num "AF21")
+						)
+						(pin
+							(num "AF22")
+						)
+						(pin
+							(num "AF23")
+						)
+						(pin
+							(num "AF25")
+						)
+						(pin
+							(num "AF26")
+						)
+						(pin
+							(num "AF27")
+						)
+						(pin
+							(num "AG1")
+						)
+						(pin
+							(num "AG2")
+						)
+						(pin
+							(num "AG5")
+						)
+						(pin
+							(num "AG6")
+						)
+						(pin
+							(num "AG9")
+						)
+						(pin
+							(num "AG10")
+						)
+						(pin
+							(num "AG13")
+						)
+						(pin
+							(num "AG14")
+						)
+						(pin
+							(num "AG17")
+						)
+						(pin
+							(num "AG18")
+						)
+						(pin
+							(num "AG21")
+						)
+						(pin
+							(num "AG22")
+						)
+						(pin
+							(num "AG25")
+						)
+						(pin
+							(num "AG26")
+						)
+						(pin
+							(num "AG27")
+						)
+						(pin
+							(num "1A1")
+						)
+						(pin
+							(num "1A3")
+						)
+						(pin
+							(num "1A5")
+						)
+						(pin
+							(num "1A7")
+						)
+						(pin
+							(num "1A9")
+						)
+						(pin
+							(num "1A11")
+						)
+						(pin
+							(num "1B2")
+						)
+						(pin
+							(num "1B4")
+						)
+						(pin
+							(num "1B6")
+						)
+						(pin
+							(num "1B8")
+						)
+						(pin
+							(num "1B10")
+						)
+						(pin
+							(num "1B12")
+						)
+						(pin
+							(num "1C1")
+						)
+						(pin
+							(num "1C3")
+						)
+						(pin
+							(num "1C5")
+						)
+						(pin
+							(num "1C7")
+						)
+						(pin
+							(num "1C9")
+						)
+						(pin
+							(num "1C11")
+						)
+						(pin
+							(num "1D2")
+						)
+						(pin
+							(num "1D4")
+						)
+						(pin
+							(num "1D6")
+						)
+						(pin
+							(num "1D8")
+						)
+						(pin
+							(num "1D10")
+						)
+						(pin
+							(num "1D12")
+						)
+						(pin
+							(num "1E1")
+						)
+						(pin
+							(num "1E3")
+						)
+						(pin
+							(num "1E5")
+						)
+						(pin
+							(num "1E7")
+						)
+						(pin
+							(num "1E9")
+						)
+						(pin
+							(num "1E11")
+						)
+						(pin
+							(num "1F2")
+						)
+						(pin
+							(num "1F4")
+						)
+						(pin
+							(num "1F6")
+						)
+						(pin
+							(num "1F8")
+						)
+						(pin
+							(num "1F10")
+						)
+						(pin
+							(num "1F12")
+						)
+						(pin
+							(num "1G1")
+						)
+						(pin
+							(num "1G3")
+						)
+						(pin
+							(num "1G5")
+						)
+						(pin
+							(num "1G7")
+						)
+						(pin
+							(num "1G9")
+						)
+						(pin
+							(num "1G11")
+						)
+						(pin
+							(num "1H2")
+						)
+						(pin
+							(num "1H4")
+						)
+						(pin
+							(num "1H6")
+						)
+						(pin
+							(num "1H8")
+						)
+						(pin
+							(num "1H10")
+						)
+						(pin
+							(num "1H12")
+						)
+						(pin
+							(num "1J1")
+						)
+						(pin
+							(num "1J3")
+						)
+						(pin
+							(num "1J5")
+						)
+						(pin
+							(num "1J7")
+						)
+						(pin
+							(num "1J9")
+						)
+						(pin
+							(num "1J11")
+						)
+						(pin
+							(num "1K2")
+						)
+						(pin
+							(num "1K4")
+						)
+						(pin
+							(num "1K6")
+						)
+						(pin
+							(num "1K8")
+						)
+						(pin
+							(num "1K10")
+						)
+						(pin
+							(num "1K12")
+						)
+						(pin
+							(num "1L1")
+						)
+						(pin
+							(num "1L3")
+						)
+						(pin
+							(num "1L5")
+						)
+						(pin
+							(num "1L7")
+						)
+						(pin
+							(num "1L9")
+						)
+						(pin
+							(num "1L11")
+						)
+						(pin
+							(num "1M2")
+						)
+						(pin
+							(num "1M4")
+						)
+						(pin
+							(num "1M6")
+						)
+						(pin
+							(num "1M8")
+						)
+						(pin
+							(num "1M10")
+						)
+						(pin
+							(num "1M12")
+						)
+					)
+				)
+			)
+		)
+	)
+	(groups)
+	(variants)
+	(libparts
+		(libpart
+			(lib "Fixture")
+			(part "MP25")
+			(fields
+				(field
+					(name "Reference") "U1")
+				(field
+					(name "Value") "STM32MP257FAK3")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1A1")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1A3")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1A5")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1A7")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1A9")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1A11")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B2")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B4")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B6")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B8")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B10")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1B12")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1C1")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1C3")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1C5")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1C7")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "1C9")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "1C11")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "1D2")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1D4")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1D6")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "1D8")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "1D10")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "1D12")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "1E1")
+					(name "VDDA18PLL3")
+					(type "passive")
+				)
+				(pin
+					(num "1E3")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1E5")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1E7")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1E9")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1E11")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "1F2")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1F4")
+					(name "VDDCORE")
+					(type "passive")
+				)
+				(pin
+					(num "1F6")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1F8")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1F10")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1F12")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "1G1")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1G3")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1G5")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1G7")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1G9")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1G11")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1H2")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1H4")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1H6")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1H8")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1H10")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1H12")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J1")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J3")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J5")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J7")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J9")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1J11")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K2")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K4")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K6")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K8")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K10")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1K12")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "1L1")
+					(name "VDD")
+					(type "passive")
+				)
+				(pin
+					(num "1L3")
+					(name "VDD")
+					(type "passive")
+				)
+				(pin
+					(num "1L5")
+					(name "VDD")
+					(type "passive")
+				)
+				(pin
+					(num "1L7")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1L9")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1L11")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "1M2")
+					(name "VDD")
+					(type "passive")
+				)
+				(pin
+					(num "1M4")
+					(name "VDD")
+					(type "passive")
+				)
+				(pin
+					(num "1M6")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1M8")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1M10")
+					(name "VDDGPU")
+					(type "passive")
+				)
+				(pin
+					(num "1M12")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "A1")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "A2")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "A3")
+					(name "CSI_D0N")
+					(type "passive")
+				)
+				(pin
+					(num "A6")
+					(name "DSIHOST_D3P")
+					(type "passive")
+				)
+				(pin
+					(num "A7")
+					(name "DSIHOST_D2N")
+					(type "passive")
+				)
+				(pin
+					(num "A10")
+					(name "DSIHOST_D1N")
+					(type "passive")
+				)
+				(pin
+					(num "A11")
+					(name "PB11")
+					(type "passive")
+				)
+				(pin
+					(num "A14")
+					(name "PB2")
+					(type "passive")
+				)
+				(pin
+					(num "A15")
+					(name "PD11")
+					(type "passive")
+				)
+				(pin
+					(num "A18")
+					(name "PD6")
+					(type "passive")
+				)
+				(pin
+					(num "A19")
+					(name "PD1")
+					(type "passive")
+				)
+				(pin
+					(num "A22")
+					(name "PE6")
+					(type "passive")
+				)
+				(pin
+					(num "A23")
+					(name "PE9")
+					(type "passive")
+				)
+				(pin
+					(num "A26")
+					(name "PB13")
+					(type "passive")
+				)
+				(pin
+					(num "A27")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "AA1")
+					(name "OSC32_OUT")
+					(type "passive")
+				)
+				(pin
+					(num "AA2")
+					(name "OSC32_IN")
+					(type "passive")
+				)
+				(pin
+					(num "AA3")
+					(name "BOOT1")
+					(type "passive")
+				)
+				(pin
+					(num "AA5")
+					(name "JTCK-SWCLK")
+					(type "passive")
+				)
+				(pin
+					(num "AA7")
+					(name "PG3")
+					(type "passive")
+				)
+				(pin
+					(num "AA9")
+					(name "PC3")
+					(type "passive")
+				)
+				(pin
+					(num "AA11")
+					(name "PF5")
+					(type "passive")
+				)
+				(pin
+					(num "AA13")
+					(name "PH9")
+					(type "passive")
+				)
+				(pin
+					(num "AA15")
+					(name "PF0")
+					(type "passive")
+				)
+				(pin
+					(num "AA17")
+					(name "PA8")
+					(type "passive")
+				)
+				(pin
+					(num "AA19")
+					(name "UCPD1_CC2")
+					(type "passive")
+				)
+				(pin
+					(num "AA21")
+					(name "DDR_A30")
+					(type "passive")
+				)
+				(pin
+					(num "AA23")
+					(name "DDR_A27")
+					(type "passive")
+				)
+				(pin
+					(num "AA25")
+					(name "DDR_DQS0P")
+					(type "passive")
+				)
+				(pin
+					(num "AA26")
+					(name "DDR_DQS0N")
+					(type "passive")
+				)
+				(pin
+					(num "AB1")
+					(name "BOOT2")
+					(type "passive")
+				)
+				(pin
+					(num "AB2")
+					(name "BOOT3")
+					(type "passive")
+				)
+				(pin
+					(num "AB3")
+					(name "VDDA18AON")
+					(type "passive")
+				)
+				(pin
+					(num "AB4")
+					(name "PWR_CPU_ON")
+					(type "passive")
+				)
+				(pin
+					(num "AB6")
+					(name "VDDA18ADC")
+					(type "passive")
+				)
+				(pin
+					(num "AB8")
+					(name "PF7")
+					(type "passive")
+				)
+				(pin
+					(num "AB10")
+					(name "PC6")
+					(type "passive")
+				)
+				(pin
+					(num "AB12")
+					(name "PA14")
+					(type "passive")
+				)
+				(pin
+					(num "AB14")
+					(name "PC0")
+					(type "passive")
+				)
+				(pin
+					(num "AB16")
+					(name "PH4")
+					(type "passive")
+				)
+				(pin
+					(num "AB18")
+					(name "UCPD1_CC1")
+					(type "passive")
+				)
+				(pin
+					(num "AB20")
+					(name "VDDCOMBOPHY")
+					(type "passive")
+				)
+				(pin
+					(num "AB22")
+					(name "VDDCOMBOPHYTX")
+					(type "passive")
+				)
+				(pin
+					(num "AB24")
+					(name "DDR_A26")
+					(type "passive")
+				)
+				(pin
+					(num "AB25")
+					(name "DDR_DQM0")
+					(type "passive")
+				)
+				(pin
+					(num "AB26")
+					(name "DDR_DQ0")
+					(type "passive")
+				)
+				(pin
+					(num "AB27")
+					(name "DDR_DQ2")
+					(type "passive")
+				)
+				(pin
+					(num "AC2")
+					(name "JTDO-TRACESWO")
+					(type "passive")
+				)
+				(pin
+					(num "AC3")
+					(name "VSSAON")
+					(type "passive")
+				)
+				(pin
+					(num "AC5")
+					(name "VSSA")
+					(type "passive")
+				)
+				(pin
+					(num "AC7")
+					(name "PF6")
+					(type "passive")
+				)
+				(pin
+					(num "AC9")
+					(name "PC4")
+					(type "passive")
+				)
+				(pin
+					(num "AC11")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "AC13")
+					(name "PA12")
+					(type "passive")
+				)
+				(pin
+					(num "AC15")
+					(name "PF2")
+					(type "passive")
+				)
+				(pin
+					(num "AC17")
+					(name "PH2")
+					(type "passive")
+				)
+				(pin
+					(num "AC19")
+					(name "PA1")
+					(type "passive")
+				)
+				(pin
+					(num "AC21")
+					(name "VDDPCIECLK")
+					(type "passive")
+				)
+				(pin
+					(num "AC23")
+					(name "DDR_A28")
+					(type "passive")
+				)
+				(pin
+					(num "AC25")
+					(name "DDR_A7")
+					(type "passive")
+				)
+				(pin
+					(num "AC26")
+					(name "DDR_DQ1")
+					(type "passive")
+				)
+				(pin
+					(num "AC27")
+					(name "DDR_DQ3")
+					(type "passive")
+				)
+				(pin
+					(num "AD3")
+					(name "PWR_ON")
+					(type "passive")
+				)
+				(pin
+					(num "AD4")
+					(name "PG1")
+					(type "passive")
+				)
+				(pin
+					(num "AD6")
+					(name "PG4")
+					(type "passive")
+				)
+				(pin
+					(num "AD8")
+					(name "PC11/GPIO")
+					(type "passive")
+				)
+				(pin
+					(num "AD10")
+					(name "PC5")
+					(type "passive")
+				)
+				(pin
+					(num "AD12")
+					(name "PA11")
+					(type "passive")
+				)
+				(pin
+					(num "AD14")
+					(name "PA13")
+					(type "passive")
+				)
+				(pin
+					(num "AD16")
+					(name "PH8")
+					(type "passive")
+				)
+				(pin
+					(num "AD18")
+					(name "PA3")
+					(type "passive")
+				)
+				(pin
+					(num "AD20")
+					(name "DNU")
+					(type "passive")
+				)
+				(pin
+					(num "AD22")
+					(name "VDDA18USB")
+					(type "passive")
+				)
+				(pin
+					(num "AD24")
+					(name "COMBOPHY_TX1N")
+					(type "passive")
+				)
+				(pin
+					(num "AD25")
+					(name "DDR_A1")
+					(type "passive")
+				)
+				(pin
+					(num "AE1")
+					(name "NRST")
+					(type "passive")
+				)
+				(pin
+					(num "AE2")
+					(name "JTMS-SWDIO")
+					(type "passive")
+				)
+				(pin
+					(num "AE3")
+					(name "JTDI")
+					(type "passive")
+				)
+				(pin
+					(num "AE4")
+					(name "PF11")
+					(type "passive")
+				)
+				(pin
+					(num "AE5")
+					(name "PF10/ADC3_INP2")
+					(type "passive")
+				)
+				(pin
+					(num "AE6")
+					(name "PB15")
+					(type "passive")
+				)
+				(pin
+					(num "AE7")
+					(name "PC12")
+					(type "passive")
+				)
+				(pin
+					(num "AE8")
+					(name "PF9")
+					(type "passive")
+				)
+				(pin
+					(num "AE9")
+					(name "PC9")
+					(type "passive")
+				)
+				(pin
+					(num "AE10")
+					(name "PF8")
+					(type "passive")
+				)
+				(pin
+					(num "AE11")
+					(name "PF1")
+					(type "passive")
+				)
+				(pin
+					(num "AE12")
+					(name "PC2")
+					(type "passive")
+				)
+				(pin
+					(num "AE13")
+					(name "PA15")
+					(type "passive")
+				)
+				(pin
+					(num "AE14")
+					(name "PH11")
+					(type "passive")
+				)
+				(pin
+					(num "AE15")
+					(name "PA10")
+					(type "passive")
+				)
+				(pin
+					(num "AE16")
+					(name "PH7")
+					(type "passive")
+				)
+				(pin
+					(num "AE17")
+					(name "PA5")
+					(type "passive")
+				)
+				(pin
+					(num "AE18")
+					(name "PA7")
+					(type "passive")
+				)
+				(pin
+					(num "AE19")
+					(name "PH3")
+					(type "passive")
+				)
+				(pin
+					(num "AE20")
+					(name "USBH_HS_TXRTUNE")
+					(type "passive")
+				)
+				(pin
+					(num "AE21")
+					(name "VDD33_USB")
+					(type "passive")
+				)
+				(pin
+					(num "AE22")
+					(name "VDD33UCPD")
+					(type "passive")
+				)
+				(pin
+					(num "AE23")
+					(name "VDDA18COMBOPHY")
+					(type "passive")
+				)
+				(pin
+					(num "AE24")
+					(name "COMBOPHY_TX1P")
+					(type "passive")
+				)
+				(pin
+					(num "AE25")
+					(name "PCIE_CLKINP")
+					(type "passive")
+				)
+				(pin
+					(num "AE26")
+					(name "PCIE_CLKINN")
+					(type "passive")
+				)
+				(pin
+					(num "AF1")
+					(name "PWR_LP")
+					(type "passive")
+				)
+				(pin
+					(num "AF2")
+					(name "OSC_OUT")
+					(type "passive")
+				)
+				(pin
+					(num "AF3")
+					(name "NJTRST")
+					(type "passive")
+				)
+				(pin
+					(num "AF5")
+					(name "PA0")
+					(type "passive")
+				)
+				(pin
+					(num "AF6")
+					(name "VREF-")
+					(type "passive")
+				)
+				(pin
+					(num "AF7")
+					(name "PG0")
+					(type "passive")
+				)
+				(pin
+					(num "AF9")
+					(name "PC7")
+					(type "passive")
+				)
+				(pin
+					(num "AF10")
+					(name "PF4")
+					(type "passive")
+				)
+				(pin
+					(num "AF11")
+					(name "PF3")
+					(type "passive")
+				)
+				(pin
+					(num "AF13")
+					(name "PH12")
+					(type "passive")
+				)
+				(pin
+					(num "AF14")
+					(name "PH10")
+					(type "passive")
+				)
+				(pin
+					(num "AF15")
+					(name "PA9")
+					(type "passive")
+				)
+				(pin
+					(num "AF17")
+					(name "PA2")
+					(type "passive")
+				)
+				(pin
+					(num "AF18")
+					(name "PA6")
+					(type "passive")
+				)
+				(pin
+					(num "AF19")
+					(name "PH6/GPIO")
+					(type "passive")
+				)
+				(pin
+					(num "AF21")
+					(name "USBH_HS_DP")
+					(type "passive")
+				)
+				(pin
+					(num "AF22")
+					(name "USB3DR_DP")
+					(type "passive")
+				)
+				(pin
+					(num "AF23")
+					(name "USB3DR_TXRTUNE")
+					(type "passive")
+				)
+				(pin
+					(num "AF25")
+					(name "COMBOPHY_RX1N")
+					(type "passive")
+				)
+				(pin
+					(num "AF26")
+					(name "PCIE_CLKOUTP")
+					(type "passive")
+				)
+				(pin
+					(num "AF27")
+					(name "COMBOPHY_REXT")
+					(type "passive")
+				)
+				(pin
+					(num "AG1")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "AG2")
+					(name "OSC_IN")
+					(type "passive")
+				)
+				(pin
+					(num "AG5")
+					(name "PG2")
+					(type "passive")
+				)
+				(pin
+					(num "AG6")
+					(name "VREF+")
+					(type "passive")
+				)
+				(pin
+					(num "AG9")
+					(name "PC8")
+					(type "passive")
+				)
+				(pin
+					(num "AG10")
+					(name "PC10")
+					(type "passive")
+				)
+				(pin
+					(num "AG13")
+					(name "PH13")
+					(type "passive")
+				)
+				(pin
+					(num "AG14")
+					(name "PC1")
+					(type "passive")
+				)
+				(pin
+					(num "AG17")
+					(name "PA4")
+					(type "passive")
+				)
+				(pin
+					(num "AG18")
+					(name "PH5")
+					(type "passive")
+				)
+				(pin
+					(num "AG21")
+					(name "USBH_HS_DM")
+					(type "passive")
+				)
+				(pin
+					(num "AG22")
+					(name "USB3DR_DM")
+					(type "passive")
+				)
+				(pin
+					(num "AG25")
+					(name "COMBOPHY_RX1P")
+					(type "passive")
+				)
+				(pin
+					(num "AG26")
+					(name "PCIE_CLKOUTN")
+					(type "passive")
+				)
+				(pin
+					(num "AG27")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "B1")
+					(name "LVDS2_D0P")
+					(type "passive")
+				)
+				(pin
+					(num "B2")
+					(name "LVDS2_D0N")
+					(type "passive")
+				)
+				(pin
+					(num "B3")
+					(name "CSI_D0P")
+					(type "passive")
+				)
+				(pin
+					(num "B5")
+					(name "CSI_D1P")
+					(type "passive")
+				)
+				(pin
+					(num "B6")
+					(name "DSIHOST_D3N")
+					(type "passive")
+				)
+				(pin
+					(num "B7")
+					(name "DSIHOST_D2P")
+					(type "passive")
+				)
+				(pin
+					(num "B9")
+					(name "DSIHOST_D0P")
+					(type "passive")
+				)
+				(pin
+					(num "B10")
+					(name "DSIHOST_D1P")
+					(type "passive")
+				)
+				(pin
+					(num "B11")
+					(name "PB10")
+					(type "passive")
+				)
+				(pin
+					(num "B13")
+					(name "PB0")
+					(type "passive")
+				)
+				(pin
+					(num "B14")
+					(name "PB3")
+					(type "passive")
+				)
+				(pin
+					(num "B15")
+					(name "PB4")
+					(type "passive")
+				)
+				(pin
+					(num "B17")
+					(name "PD0")
+					(type "passive")
+				)
+				(pin
+					(num "B18")
+					(name "PD5")
+					(type "passive")
+				)
+				(pin
+					(num "B19")
+					(name "PE0")
+					(type "passive")
+				)
+				(pin
+					(num "B21")
+					(name "PE4")
+					(type "passive")
+				)
+				(pin
+					(num "B22")
+					(name "PE7")
+					(type "passive")
+				)
+				(pin
+					(num "B23")
+					(name "PE11")
+					(type "passive")
+				)
+				(pin
+					(num "B25")
+					(name "PE14")
+					(type "passive")
+				)
+				(pin
+					(num "B26")
+					(name "PD12")
+					(type "passive")
+				)
+				(pin
+					(num "B27")
+					(name "PI11")
+					(type "passive")
+				)
+				(pin
+					(num "C2")
+					(name "LVDS2_D1P")
+					(type "passive")
+				)
+				(pin
+					(num "C3")
+					(name "LVDS2_D1N")
+					(type "passive")
+				)
+				(pin
+					(num "C4")
+					(name "CSI_CKP")
+					(type "passive")
+				)
+				(pin
+					(num "C5")
+					(name "CSI_D1N")
+					(type "passive")
+				)
+				(pin
+					(num "C6")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "C7")
+					(name "DSIHOST_CKP")
+					(type "passive")
+				)
+				(pin
+					(num "C8")
+					(name "DSIHOST_CKN")
+					(type "passive")
+				)
+				(pin
+					(num "C9")
+					(name "DSIHOST_D0N")
+					(type "passive")
+				)
+				(pin
+					(num "C10")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "C11")
+					(name "PB7")
+					(type "passive")
+				)
+				(pin
+					(num "C12")
+					(name "PB1")
+					(type "passive")
+				)
+				(pin
+					(num "C13")
+					(name "PB6")
+					(type "passive")
+				)
+				(pin
+					(num "C14")
+					(name "PB5")
+					(type "passive")
+				)
+				(pin
+					(num "C15")
+					(name "PD9")
+					(type "passive")
+				)
+				(pin
+					(num "C16")
+					(name "PD8")
+					(type "passive")
+				)
+				(pin
+					(num "C17")
+					(name "PD10")
+					(type "passive")
+				)
+				(pin
+					(num "C18")
+					(name "PD4")
+					(type "passive")
+				)
+				(pin
+					(num "C19")
+					(name "PE1")
+					(type "passive")
+				)
+				(pin
+					(num "C20")
+					(name "PE2")
+					(type "passive")
+				)
+				(pin
+					(num "C21")
+					(name "PE3")
+					(type "passive")
+				)
+				(pin
+					(num "C22")
+					(name "PE5")
+					(type "passive")
+				)
+				(pin
+					(num "C23")
+					(name "PE8")
+					(type "passive")
+				)
+				(pin
+					(num "C24")
+					(name "PE13")
+					(type "passive")
+				)
+				(pin
+					(num "C25")
+					(name "PE12")
+					(type "passive")
+				)
+				(pin
+					(num "C26")
+					(name "PB12")
+					(type "passive")
+				)
+				(pin
+					(num "C27")
+					(name "PB14")
+					(type "passive")
+				)
+				(pin
+					(num "D3")
+					(name "LVDS2_D2N")
+					(type "passive")
+				)
+				(pin
+					(num "D4")
+					(name "CSI_CKN")
+					(type "passive")
+				)
+				(pin
+					(num "D6")
+					(name "DSIHOST_REXT")
+					(type "passive")
+				)
+				(pin
+					(num "D8")
+					(name "PB8")
+					(type "passive")
+				)
+				(pin
+					(num "D10")
+					(name "VDDIO3")
+					(type "passive")
+				)
+				(pin
+					(num "D12")
+					(name "PD2")
+					(type "passive")
+				)
+				(pin
+					(num "D14")
+					(name "VDDIO1")
+					(type "passive")
+				)
+				(pin
+					(num "D16")
+					(name "PI10")
+					(type "passive")
+				)
+				(pin
+					(num "D18")
+					(name "VDDIO2")
+					(type "passive")
+				)
+				(pin
+					(num "D20")
+					(name "PD7")
+					(type "passive")
+				)
+				(pin
+					(num "D22")
+					(name "PE10")
+					(type "passive")
+				)
+				(pin
+					(num "D24")
+					(name "PE15")
+					(type "passive")
+				)
+				(pin
+					(num "D25")
+					(name "PD13")
+					(type "passive")
+				)
+				(pin
+					(num "E1")
+					(name "LVDS2_D3P")
+					(type "passive")
+				)
+				(pin
+					(num "E2")
+					(name "LVDS2_D3N")
+					(type "passive")
+				)
+				(pin
+					(num "E3")
+					(name "LVDS2_D2P")
+					(type "passive")
+				)
+				(pin
+					(num "E5")
+					(name "VDDCSI")
+					(type "passive")
+				)
+				(pin
+					(num "E7")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "E9")
+					(name "VDDIO4")
+					(type "passive")
+				)
+				(pin
+					(num "E11")
+					(name "VDDIO3")
+					(type "passive")
+				)
+				(pin
+					(num "E13")
+					(name "VDDIO1")
+					(type "passive")
+				)
+				(pin
+					(num "E15")
+					(name "PD15")
+					(type "passive")
+				)
+				(pin
+					(num "E17")
+					(name "VDDIO2")
+					(type "passive")
+				)
+				(pin
+					(num "E19")
+					(name "PD14")
+					(type "passive")
+				)
+				(pin
+					(num "E21")
+					(name "DDR_RESETN")
+					(type "passive")
+				)
+				(pin
+					(num "E23")
+					(name "DDR_A23")
+					(type "passive")
+				)
+				(pin
+					(num "E25")
+					(name "DDR_DQ19")
+					(type "passive")
+				)
+				(pin
+					(num "E26")
+					(name "DDR_DQ17")
+					(type "passive")
+				)
+				(pin
+					(num "F1")
+					(name "LVDS2_D4P")
+					(type "passive")
+				)
+				(pin
+					(num "F2")
+					(name "LVDS2_D4N")
+					(type "passive")
+				)
+				(pin
+					(num "F3")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "F4")
+					(name "VDDLVDS")
+					(type "passive")
+				)
+				(pin
+					(num "F6")
+					(name "CSI_REXT")
+					(type "passive")
+				)
+				(pin
+					(num "F8")
+					(name "VDDDSI")
+					(type "passive")
+				)
+				(pin
+					(num "F10")
+					(name "PB9")
+					(type "passive")
+				)
+				(pin
+					(num "F12")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "F14")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "F16")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "F18")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "F20")
+					(name "VDDA18DDR")
+					(type "passive")
+				)
+				(pin
+					(num "F22")
+					(name "DDR_A22")
+					(type "passive")
+				)
+				(pin
+					(num "F24")
+					(name "DDR_DQ18")
+					(type "passive")
+				)
+				(pin
+					(num "F25")
+					(name "DDR_DQ16")
+					(type "passive")
+				)
+				(pin
+					(num "F26")
+					(name "DDR_DQS2N")
+					(type "passive")
+				)
+				(pin
+					(num "F27")
+					(name "DDR_DQS2P")
+					(type "passive")
+				)
+				(pin
+					(num "G2")
+					(name "LVDS1_D0P")
+					(type "passive")
+				)
+				(pin
+					(num "G3")
+					(name "LVDS1_D0N")
+					(type "passive")
+				)
+				(pin
+					(num "G5")
+					(name "VDDA18LVDS")
+					(type "passive")
+				)
+				(pin
+					(num "G7")
+					(name "VDDA18CSI")
+					(type "passive")
+				)
+				(pin
+					(num "G9")
+					(name "VDDA18DSI")
+					(type "passive")
+				)
+				(pin
+					(num "G11")
+					(name "VDDIO4")
+					(type "passive")
+				)
+				(pin
+					(num "G13")
+					(name "PD3")
+					(type "passive")
+				)
+				(pin
+					(num "G15")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "G17")
+					(name "VDDCPU")
+					(type "passive")
+				)
+				(pin
+					(num "G19")
+					(name "VDDA18PLL1")
+					(type "passive")
+				)
+				(pin
+					(num "G21")
+					(name "DDR_VREF")
+					(type "passive")
+				)
+				(pin
+					(num "G23")
+					(name "DDR_A18")
+					(type "passive")
+				)
+				(pin
+					(num "G25")
+					(name "DDR_DQ23")
+					(type "passive")
+				)
+				(pin
+					(num "G26")
+					(name "DDR_DQ22")
+					(type "passive")
+				)
+				(pin
+					(num "G27")
+					(name "DDR_DQM2")
+					(type "passive")
+				)
+				(pin
+					(num "H3")
+					(name "LVDS1_D1P")
+					(type "passive")
+				)
+				(pin
+					(num "H4")
+					(name "LVDS1_D1N")
+					(type "passive")
+				)
+				(pin
+					(num "H6")
+					(name "VDDA18PLL2")
+					(type "passive")
+				)
+				(pin
+					(num "H22")
+					(name "DDR_A21")
+					(type "passive")
+				)
+				(pin
+					(num "H24")
+					(name "DDR_A17")
+					(type "passive")
+				)
+				(pin
+					(num "H25")
+					(name "DDR_DQ21")
+					(type "passive")
+				)
+				(pin
+					(num "J1")
+					(name "LVDS1_D2P")
+					(type "passive")
+				)
+				(pin
+					(num "J2")
+					(name "LVDS1_D2N")
+					(type "passive")
+				)
+				(pin
+					(num "J3")
+					(name "PI6")
+					(type "passive")
+				)
+				(pin
+					(num "J5")
+					(name "PI7")
+					(type "passive")
+				)
+				(pin
+					(num "J7")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "J21")
+					(name "DDR_A20")
+					(type "passive")
+				)
+				(pin
+					(num "J23")
+					(name "DDR_A16")
+					(type "passive")
+				)
+				(pin
+					(num "J25")
+					(name "DDR_DQ20")
+					(type "passive")
+				)
+				(pin
+					(num "J26")
+					(name "DDR_DQ24")
+					(type "passive")
+				)
+				(pin
+					(num "K1")
+					(name "LVDS1_D4P")
+					(type "passive")
+				)
+				(pin
+					(num "K2")
+					(name "LVDS1_D4N")
+					(type "passive")
+				)
+				(pin
+					(num "K3")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "K4")
+					(name "PI5")
+					(type "passive")
+				)
+				(pin
+					(num "K6")
+					(name "PG15")
+					(type "passive")
+				)
+				(pin
+					(num "K22")
+					(name "DDR_ZQ")
+					(type "passive")
+				)
+				(pin
+					(num "K24")
+					(name "DDR_A13")
+					(type "passive")
+				)
+				(pin
+					(num "K25")
+					(name "DDR_DQ25")
+					(type "passive")
+				)
+				(pin
+					(num "K26")
+					(name "DDR_DQ26")
+					(type "passive")
+				)
+				(pin
+					(num "K27")
+					(name "DDR_DQ27")
+					(type "passive")
+				)
+				(pin
+					(num "L2")
+					(name "LVDS1_D3P")
+					(type "passive")
+				)
+				(pin
+					(num "L3")
+					(name "LVDS1_D3N")
+					(type "passive")
+				)
+				(pin
+					(num "L5")
+					(name "PG8")
+					(type "passive")
+				)
+				(pin
+					(num "L7")
+					(name "PI0")
+					(type "passive")
+				)
+				(pin
+					(num "L21")
+					(name "DDR_A19")
+					(type "passive")
+				)
+				(pin
+					(num "L23")
+					(name "DDR_A12")
+					(type "passive")
+				)
+				(pin
+					(num "L25")
+					(name "DDR_DQ28")
+					(type "passive")
+				)
+				(pin
+					(num "L26")
+					(name "DDR_DQS3P")
+					(type "passive")
+				)
+				(pin
+					(num "L27")
+					(name "DDR_DQS3N")
+					(type "passive")
+				)
+				(pin
+					(num "M3")
+					(name "PG9")
+					(type "passive")
+				)
+				(pin
+					(num "M4")
+					(name "PG10")
+					(type "passive")
+				)
+				(pin
+					(num "M6")
+					(name "PI1")
+					(type "passive")
+				)
+				(pin
+					(num "M22")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "M24")
+					(name "DDR_A14")
+					(type "passive")
+				)
+				(pin
+					(num "M25")
+					(name "DDR_DQM3")
+					(type "passive")
+				)
+				(pin
+					(num "N1")
+					(name "PG14")
+					(type "passive")
+				)
+				(pin
+					(num "N2")
+					(name "PG11")
+					(type "passive")
+				)
+				(pin
+					(num "N3")
+					(name "PG12")
+					(type "passive")
+				)
+				(pin
+					(num "N5")
+					(name "PI2")
+					(type "passive")
+				)
+				(pin
+					(num "N7")
+					(name "PI3")
+					(type "passive")
+				)
+				(pin
+					(num "N21")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "N23")
+					(name "DDR_A15")
+					(type "passive")
+				)
+				(pin
+					(num "N25")
+					(name "DDR_DQ29")
+					(type "passive")
+				)
+				(pin
+					(num "N26")
+					(name "DDR_DQ30")
+					(type "passive")
+				)
+				(pin
+					(num "P1")
+					(name "PG13")
+					(type "passive")
+				)
+				(pin
+					(num "P2")
+					(name "PF13/USART6_TX")
+					(type "passive")
+				)
+				(pin
+					(num "P3")
+					(name "PF14/USART6_RX")
+					(type "passive")
+				)
+				(pin
+					(num "P4")
+					(name "PF12")
+					(type "passive")
+				)
+				(pin
+					(num "P6")
+					(name "PI4")
+					(type "passive")
+				)
+				(pin
+					(num "P22")
+					(name "DDR_A3")
+					(type "passive")
+				)
+				(pin
+					(num "P24")
+					(name "DDR_A11")
+					(type "passive")
+				)
+				(pin
+					(num "P25")
+					(name "DDR_DQ31")
+					(type "passive")
+				)
+				(pin
+					(num "P26")
+					(name "DDR_DQ11")
+					(type "passive")
+				)
+				(pin
+					(num "P27")
+					(name "DDR_DQ10")
+					(type "passive")
+				)
+				(pin
+					(num "R2")
+					(name "PF15/USART6_CTS")
+					(type "passive")
+				)
+				(pin
+					(num "R3")
+					(name "PG5/USART6_RTS")
+					(type "passive")
+				)
+				(pin
+					(num "R5")
+					(name "PZ5")
+					(type "passive")
+				)
+				(pin
+					(num "R7")
+					(name "V08CAP")
+					(type "passive")
+				)
+				(pin
+					(num "R21")
+					(name "VDDQDDR")
+					(type "passive")
+				)
+				(pin
+					(num "R23")
+					(name "DDR_A10")
+					(type "passive")
+				)
+				(pin
+					(num "R25")
+					(name "DDR_DQS1N")
+					(type "passive")
+				)
+				(pin
+					(num "R26")
+					(name "DDR_DQ9")
+					(type "passive")
+				)
+				(pin
+					(num "R27")
+					(name "DDR_DQ8")
+					(type "passive")
+				)
+				(pin
+					(num "T3")
+					(name "PG6")
+					(type "passive")
+				)
+				(pin
+					(num "T4")
+					(name "PZ0")
+					(type "passive")
+				)
+				(pin
+					(num "T6")
+					(name "VBAT")
+					(type "passive")
+				)
+				(pin
+					(num "T22")
+					(name "DDR_A9")
+					(type "passive")
+				)
+				(pin
+					(num "T24")
+					(name "DDR_A5")
+					(type "passive")
+				)
+				(pin
+					(num "T25")
+					(name "DDR_DQS1P")
+					(type "passive")
+				)
+				(pin
+					(num "U1")
+					(name "PI9")
+					(type "passive")
+				)
+				(pin
+					(num "U2")
+					(name "PG7")
+					(type "passive")
+				)
+				(pin
+					(num "U3")
+					(name "PZ9")
+					(type "passive")
+				)
+				(pin
+					(num "U5")
+					(name "PI8")
+					(type "passive")
+				)
+				(pin
+					(num "U7")
+					(name "PZ1")
+					(type "passive")
+				)
+				(pin
+					(num "U21")
+					(name "DDR_A0")
+					(type "passive")
+				)
+				(pin
+					(num "U23")
+					(name "DDR_A4")
+					(type "passive")
+				)
+				(pin
+					(num "U25")
+					(name "DDR_DQ15")
+					(type "passive")
+				)
+				(pin
+					(num "U26")
+					(name "DDR_DQM1")
+					(type "passive")
+				)
+				(pin
+					(num "V1")
+					(name "PZ8")
+					(type "passive")
+				)
+				(pin
+					(num "V2")
+					(name "PZ7")
+					(type "passive")
+				)
+				(pin
+					(num "V3")
+					(name "PZ4")
+					(type "passive")
+				)
+				(pin
+					(num "V4")
+					(name "PZ6")
+					(type "passive")
+				)
+				(pin
+					(num "V6")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "V22")
+					(name "DDR_A8")
+					(type "passive")
+				)
+				(pin
+					(num "V24")
+					(name "DDR_A2")
+					(type "passive")
+				)
+				(pin
+					(num "V25")
+					(name "DDR_DQ14")
+					(type "passive")
+				)
+				(pin
+					(num "V26")
+					(name "DDR_DQ12")
+					(type "passive")
+				)
+				(pin
+					(num "V27")
+					(name "DDR_DQ13")
+					(type "passive")
+				)
+				(pin
+					(num "W2")
+					(name "PDR_ON")
+					(type "passive")
+				)
+				(pin
+					(num "W3")
+					(name "NRSTC1MS")
+					(type "passive")
+				)
+				(pin
+					(num "W5")
+					(name "PZ2")
+					(type "passive")
+				)
+				(pin
+					(num "W7")
+					(name "PC13")
+					(type "passive")
+				)
+				(pin
+					(num "W21")
+					(name "DDR_A25")
+					(type "passive")
+				)
+				(pin
+					(num "W23")
+					(name "DDR_A31")
+					(type "passive")
+				)
+				(pin
+					(num "W25")
+					(name "DDR_DQ4")
+					(type "passive")
+				)
+				(pin
+					(num "W26")
+					(name "DDR_DQ6")
+					(type "passive")
+				)
+				(pin
+					(num "W27")
+					(name "DDR_DQ5")
+					(type "passive")
+				)
+				(pin
+					(num "Y3")
+					(name "BOOT0")
+					(type "passive")
+				)
+				(pin
+					(num "Y4")
+					(name "VSS")
+					(type "passive")
+				)
+				(pin
+					(num "Y6")
+					(name "PZ3")
+					(type "passive")
+				)
+				(pin
+					(num "Y22")
+					(name "DDR_A29")
+					(type "passive")
+				)
+				(pin
+					(num "Y24")
+					(name "DDR_A6")
+					(type "passive")
+				)
+				(pin
+					(num "Y25")
+					(name "DDR_DQ7")
+					(type "passive")
+				)
+			)
+		)
+	)
+	(libraries)
+	(nets
+		(net
+			(code "1")
+			(name "/TEST_PC11")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD8")
+				(pinfunction "PC11/GPIO_AD8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "2")
+			(name "/TEST_PF10")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE5")
+				(pinfunction "PF10/ADC3_INP2_AE5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "3")
+			(name "/TEST_PF13")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P2")
+				(pinfunction "PF13/USART6_TX_P2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "4")
+			(name "/TEST_PF14")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P3")
+				(pinfunction "PF14/USART6_RX_P3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "5")
+			(name "/TEST_PF15")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R2")
+				(pinfunction "PF15/USART6_CTS_R2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "6")
+			(name "/TEST_PG5")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R3")
+				(pinfunction "PG5/USART6_RTS_R3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "7")
+			(name "/TEST_PH6")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF19")
+				(pinfunction "PH6/GPIO_AF19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "8")
+			(name "unconnected-(U1-BOOT0-PadY3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y3")
+				(pinfunction "BOOT0_Y3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "9")
+			(name "unconnected-(U1-BOOT1-PadAA3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA3")
+				(pinfunction "BOOT1_AA3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "10")
+			(name "unconnected-(U1-BOOT2-PadAB1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB1")
+				(pinfunction "BOOT2_AB1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "11")
+			(name "unconnected-(U1-BOOT3-PadAB2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB2")
+				(pinfunction "BOOT3_AB2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "12")
+			(name "unconnected-(U1-COMBOPHY_REXT-PadAF27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF27")
+				(pinfunction "COMBOPHY_REXT_AF27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "13")
+			(name "unconnected-(U1-COMBOPHY_RX1N-PadAF25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF25")
+				(pinfunction "COMBOPHY_RX1N_AF25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "14")
+			(name "unconnected-(U1-COMBOPHY_RX1P-PadAG25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG25")
+				(pinfunction "COMBOPHY_RX1P_AG25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "15")
+			(name "unconnected-(U1-COMBOPHY_TX1N-PadAD24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD24")
+				(pinfunction "COMBOPHY_TX1N_AD24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "16")
+			(name "unconnected-(U1-COMBOPHY_TX1P-PadAE24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE24")
+				(pinfunction "COMBOPHY_TX1P_AE24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "17")
+			(name "unconnected-(U1-CSI_CKN-PadD4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D4")
+				(pinfunction "CSI_CKN_D4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "18")
+			(name "unconnected-(U1-CSI_CKP-PadC4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C4")
+				(pinfunction "CSI_CKP_C4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "19")
+			(name "unconnected-(U1-CSI_D0N-PadA3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A3")
+				(pinfunction "CSI_D0N_A3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "20")
+			(name "unconnected-(U1-CSI_D0P-PadB3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B3")
+				(pinfunction "CSI_D0P_B3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "21")
+			(name "unconnected-(U1-CSI_D1N-PadC5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C5")
+				(pinfunction "CSI_D1N_C5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "22")
+			(name "unconnected-(U1-CSI_D1P-PadB5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B5")
+				(pinfunction "CSI_D1P_B5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "23")
+			(name "unconnected-(U1-CSI_REXT-PadF6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F6")
+				(pinfunction "CSI_REXT_F6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "24")
+			(name "unconnected-(U1-DDR_A0-PadU21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U21")
+				(pinfunction "DDR_A0_U21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "25")
+			(name "unconnected-(U1-DDR_A1-PadAD25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD25")
+				(pinfunction "DDR_A1_AD25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "26")
+			(name "unconnected-(U1-DDR_A2-PadV24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V24")
+				(pinfunction "DDR_A2_V24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "27")
+			(name "unconnected-(U1-DDR_A3-PadP22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P22")
+				(pinfunction "DDR_A3_P22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "28")
+			(name "unconnected-(U1-DDR_A4-PadU23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U23")
+				(pinfunction "DDR_A4_U23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "29")
+			(name "unconnected-(U1-DDR_A5-PadT24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T24")
+				(pinfunction "DDR_A5_T24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "30")
+			(name "unconnected-(U1-DDR_A6-PadY24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y24")
+				(pinfunction "DDR_A6_Y24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "31")
+			(name "unconnected-(U1-DDR_A7-PadAC25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC25")
+				(pinfunction "DDR_A7_AC25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "32")
+			(name "unconnected-(U1-DDR_A8-PadV22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V22")
+				(pinfunction "DDR_A8_V22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "33")
+			(name "unconnected-(U1-DDR_A9-PadT22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T22")
+				(pinfunction "DDR_A9_T22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "34")
+			(name "unconnected-(U1-DDR_A10-PadR23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R23")
+				(pinfunction "DDR_A10_R23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "35")
+			(name "unconnected-(U1-DDR_A11-PadP24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P24")
+				(pinfunction "DDR_A11_P24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "36")
+			(name "unconnected-(U1-DDR_A12-PadL23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L23")
+				(pinfunction "DDR_A12_L23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "37")
+			(name "unconnected-(U1-DDR_A13-PadK24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K24")
+				(pinfunction "DDR_A13_K24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "38")
+			(name "unconnected-(U1-DDR_A14-PadM24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M24")
+				(pinfunction "DDR_A14_M24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "39")
+			(name "unconnected-(U1-DDR_A15-PadN23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N23")
+				(pinfunction "DDR_A15_N23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "40")
+			(name "unconnected-(U1-DDR_A16-PadJ23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J23")
+				(pinfunction "DDR_A16_J23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "41")
+			(name "unconnected-(U1-DDR_A17-PadH24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H24")
+				(pinfunction "DDR_A17_H24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "42")
+			(name "unconnected-(U1-DDR_A18-PadG23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G23")
+				(pinfunction "DDR_A18_G23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "43")
+			(name "unconnected-(U1-DDR_A19-PadL21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L21")
+				(pinfunction "DDR_A19_L21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "44")
+			(name "unconnected-(U1-DDR_A20-PadJ21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J21")
+				(pinfunction "DDR_A20_J21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "45")
+			(name "unconnected-(U1-DDR_A21-PadH22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H22")
+				(pinfunction "DDR_A21_H22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "46")
+			(name "unconnected-(U1-DDR_A22-PadF22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F22")
+				(pinfunction "DDR_A22_F22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "47")
+			(name "unconnected-(U1-DDR_A23-PadE23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E23")
+				(pinfunction "DDR_A23_E23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "48")
+			(name "unconnected-(U1-DDR_A25-PadW21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W21")
+				(pinfunction "DDR_A25_W21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "49")
+			(name "unconnected-(U1-DDR_A26-PadAB24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB24")
+				(pinfunction "DDR_A26_AB24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "50")
+			(name "unconnected-(U1-DDR_A27-PadAA23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA23")
+				(pinfunction "DDR_A27_AA23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "51")
+			(name "unconnected-(U1-DDR_A28-PadAC23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC23")
+				(pinfunction "DDR_A28_AC23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "52")
+			(name "unconnected-(U1-DDR_A29-PadY22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y22")
+				(pinfunction "DDR_A29_Y22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "53")
+			(name "unconnected-(U1-DDR_A30-PadAA21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA21")
+				(pinfunction "DDR_A30_AA21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "54")
+			(name "unconnected-(U1-DDR_A31-PadW23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W23")
+				(pinfunction "DDR_A31_W23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "55")
+			(name "unconnected-(U1-DDR_DQ0-PadAB26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB26")
+				(pinfunction "DDR_DQ0_AB26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "56")
+			(name "unconnected-(U1-DDR_DQ1-PadAC26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC26")
+				(pinfunction "DDR_DQ1_AC26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "57")
+			(name "unconnected-(U1-DDR_DQ2-PadAB27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB27")
+				(pinfunction "DDR_DQ2_AB27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "58")
+			(name "unconnected-(U1-DDR_DQ3-PadAC27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC27")
+				(pinfunction "DDR_DQ3_AC27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "59")
+			(name "unconnected-(U1-DDR_DQ4-PadW25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W25")
+				(pinfunction "DDR_DQ4_W25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "60")
+			(name "unconnected-(U1-DDR_DQ5-PadW27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W27")
+				(pinfunction "DDR_DQ5_W27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "61")
+			(name "unconnected-(U1-DDR_DQ6-PadW26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W26")
+				(pinfunction "DDR_DQ6_W26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "62")
+			(name "unconnected-(U1-DDR_DQ7-PadY25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y25")
+				(pinfunction "DDR_DQ7_Y25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "63")
+			(name "unconnected-(U1-DDR_DQ8-PadR27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R27")
+				(pinfunction "DDR_DQ8_R27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "64")
+			(name "unconnected-(U1-DDR_DQ9-PadR26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R26")
+				(pinfunction "DDR_DQ9_R26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "65")
+			(name "unconnected-(U1-DDR_DQ10-PadP27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P27")
+				(pinfunction "DDR_DQ10_P27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "66")
+			(name "unconnected-(U1-DDR_DQ11-PadP26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P26")
+				(pinfunction "DDR_DQ11_P26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "67")
+			(name "unconnected-(U1-DDR_DQ12-PadV26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V26")
+				(pinfunction "DDR_DQ12_V26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "68")
+			(name "unconnected-(U1-DDR_DQ13-PadV27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V27")
+				(pinfunction "DDR_DQ13_V27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "69")
+			(name "unconnected-(U1-DDR_DQ14-PadV25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V25")
+				(pinfunction "DDR_DQ14_V25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "70")
+			(name "unconnected-(U1-DDR_DQ15-PadU25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U25")
+				(pinfunction "DDR_DQ15_U25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "71")
+			(name "unconnected-(U1-DDR_DQ16-PadF25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F25")
+				(pinfunction "DDR_DQ16_F25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "72")
+			(name "unconnected-(U1-DDR_DQ17-PadE26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E26")
+				(pinfunction "DDR_DQ17_E26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "73")
+			(name "unconnected-(U1-DDR_DQ18-PadF24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F24")
+				(pinfunction "DDR_DQ18_F24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "74")
+			(name "unconnected-(U1-DDR_DQ19-PadE25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E25")
+				(pinfunction "DDR_DQ19_E25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "75")
+			(name "unconnected-(U1-DDR_DQ20-PadJ25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J25")
+				(pinfunction "DDR_DQ20_J25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "76")
+			(name "unconnected-(U1-DDR_DQ21-PadH25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H25")
+				(pinfunction "DDR_DQ21_H25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "77")
+			(name "unconnected-(U1-DDR_DQ22-PadG26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G26")
+				(pinfunction "DDR_DQ22_G26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "78")
+			(name "unconnected-(U1-DDR_DQ23-PadG25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G25")
+				(pinfunction "DDR_DQ23_G25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "79")
+			(name "unconnected-(U1-DDR_DQ24-PadJ26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J26")
+				(pinfunction "DDR_DQ24_J26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "80")
+			(name "unconnected-(U1-DDR_DQ25-PadK25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K25")
+				(pinfunction "DDR_DQ25_K25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "81")
+			(name "unconnected-(U1-DDR_DQ26-PadK26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K26")
+				(pinfunction "DDR_DQ26_K26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "82")
+			(name "unconnected-(U1-DDR_DQ27-PadK27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K27")
+				(pinfunction "DDR_DQ27_K27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "83")
+			(name "unconnected-(U1-DDR_DQ28-PadL25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L25")
+				(pinfunction "DDR_DQ28_L25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "84")
+			(name "unconnected-(U1-DDR_DQ29-PadN25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N25")
+				(pinfunction "DDR_DQ29_N25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "85")
+			(name "unconnected-(U1-DDR_DQ30-PadN26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N26")
+				(pinfunction "DDR_DQ30_N26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "86")
+			(name "unconnected-(U1-DDR_DQ31-PadP25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P25")
+				(pinfunction "DDR_DQ31_P25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "87")
+			(name "unconnected-(U1-DDR_DQM0-PadAB25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB25")
+				(pinfunction "DDR_DQM0_AB25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "88")
+			(name "unconnected-(U1-DDR_DQM1-PadU26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U26")
+				(pinfunction "DDR_DQM1_U26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "89")
+			(name "unconnected-(U1-DDR_DQM2-PadG27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G27")
+				(pinfunction "DDR_DQM2_G27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "90")
+			(name "unconnected-(U1-DDR_DQM3-PadM25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M25")
+				(pinfunction "DDR_DQM3_M25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "91")
+			(name "unconnected-(U1-DDR_DQS0N-PadAA26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA26")
+				(pinfunction "DDR_DQS0N_AA26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "92")
+			(name "unconnected-(U1-DDR_DQS0P-PadAA25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA25")
+				(pinfunction "DDR_DQS0P_AA25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "93")
+			(name "unconnected-(U1-DDR_DQS1N-PadR25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R25")
+				(pinfunction "DDR_DQS1N_R25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "94")
+			(name "unconnected-(U1-DDR_DQS1P-PadT25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T25")
+				(pinfunction "DDR_DQS1P_T25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "95")
+			(name "unconnected-(U1-DDR_DQS2N-PadF26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F26")
+				(pinfunction "DDR_DQS2N_F26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "96")
+			(name "unconnected-(U1-DDR_DQS2P-PadF27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F27")
+				(pinfunction "DDR_DQS2P_F27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "97")
+			(name "unconnected-(U1-DDR_DQS3N-PadL27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L27")
+				(pinfunction "DDR_DQS3N_L27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "98")
+			(name "unconnected-(U1-DDR_DQS3P-PadL26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L26")
+				(pinfunction "DDR_DQS3P_L26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "99")
+			(name "unconnected-(U1-DDR_RESETN-PadE21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E21")
+				(pinfunction "DDR_RESETN_E21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "100")
+			(name "unconnected-(U1-DDR_VREF-PadG21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G21")
+				(pinfunction "DDR_VREF_G21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "101")
+			(name "unconnected-(U1-DDR_ZQ-PadK22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K22")
+				(pinfunction "DDR_ZQ_K22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "102")
+			(name "unconnected-(U1-DNU-PadAD20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD20")
+				(pinfunction "DNU_AD20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "103")
+			(name "unconnected-(U1-DSIHOST_CKN-PadC8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C8")
+				(pinfunction "DSIHOST_CKN_C8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "104")
+			(name "unconnected-(U1-DSIHOST_CKP-PadC7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C7")
+				(pinfunction "DSIHOST_CKP_C7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "105")
+			(name "unconnected-(U1-DSIHOST_D0N-PadC9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C9")
+				(pinfunction "DSIHOST_D0N_C9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "106")
+			(name "unconnected-(U1-DSIHOST_D0P-PadB9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B9")
+				(pinfunction "DSIHOST_D0P_B9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "107")
+			(name "unconnected-(U1-DSIHOST_D1N-PadA10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A10")
+				(pinfunction "DSIHOST_D1N_A10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "108")
+			(name "unconnected-(U1-DSIHOST_D1P-PadB10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B10")
+				(pinfunction "DSIHOST_D1P_B10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "109")
+			(name "unconnected-(U1-DSIHOST_D2N-PadA7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A7")
+				(pinfunction "DSIHOST_D2N_A7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "110")
+			(name "unconnected-(U1-DSIHOST_D2P-PadB7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B7")
+				(pinfunction "DSIHOST_D2P_B7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "111")
+			(name "unconnected-(U1-DSIHOST_D3N-PadB6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B6")
+				(pinfunction "DSIHOST_D3N_B6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "112")
+			(name "unconnected-(U1-DSIHOST_D3P-PadA6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A6")
+				(pinfunction "DSIHOST_D3P_A6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "113")
+			(name "unconnected-(U1-DSIHOST_REXT-PadD6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D6")
+				(pinfunction "DSIHOST_REXT_D6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "114")
+			(name "unconnected-(U1-JTCK-SWCLK-PadAA5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA5")
+				(pinfunction "JTCK-SWCLK_AA5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "115")
+			(name "unconnected-(U1-JTDI-PadAE3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE3")
+				(pinfunction "JTDI_AE3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "116")
+			(name "unconnected-(U1-JTDO-TRACESWO-PadAC2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC2")
+				(pinfunction "JTDO-TRACESWO_AC2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "117")
+			(name "unconnected-(U1-JTMS-SWDIO-PadAE2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE2")
+				(pinfunction "JTMS-SWDIO_AE2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "118")
+			(name "unconnected-(U1-LVDS1_D0N-PadG3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G3")
+				(pinfunction "LVDS1_D0N_G3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "119")
+			(name "unconnected-(U1-LVDS1_D0P-PadG2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G2")
+				(pinfunction "LVDS1_D0P_G2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "120")
+			(name "unconnected-(U1-LVDS1_D1N-PadH4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H4")
+				(pinfunction "LVDS1_D1N_H4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "121")
+			(name "unconnected-(U1-LVDS1_D1P-PadH3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H3")
+				(pinfunction "LVDS1_D1P_H3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "122")
+			(name "unconnected-(U1-LVDS1_D2N-PadJ2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J2")
+				(pinfunction "LVDS1_D2N_J2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "123")
+			(name "unconnected-(U1-LVDS1_D2P-PadJ1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J1")
+				(pinfunction "LVDS1_D2P_J1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "124")
+			(name "unconnected-(U1-LVDS1_D3N-PadL3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L3")
+				(pinfunction "LVDS1_D3N_L3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "125")
+			(name "unconnected-(U1-LVDS1_D3P-PadL2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L2")
+				(pinfunction "LVDS1_D3P_L2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "126")
+			(name "unconnected-(U1-LVDS1_D4N-PadK2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K2")
+				(pinfunction "LVDS1_D4N_K2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "127")
+			(name "unconnected-(U1-LVDS1_D4P-PadK1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K1")
+				(pinfunction "LVDS1_D4P_K1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "128")
+			(name "unconnected-(U1-LVDS2_D0N-PadB2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B2")
+				(pinfunction "LVDS2_D0N_B2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "129")
+			(name "unconnected-(U1-LVDS2_D0P-PadB1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B1")
+				(pinfunction "LVDS2_D0P_B1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "130")
+			(name "unconnected-(U1-LVDS2_D1N-PadC3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C3")
+				(pinfunction "LVDS2_D1N_C3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "131")
+			(name "unconnected-(U1-LVDS2_D1P-PadC2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C2")
+				(pinfunction "LVDS2_D1P_C2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "132")
+			(name "unconnected-(U1-LVDS2_D2N-PadD3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D3")
+				(pinfunction "LVDS2_D2N_D3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "133")
+			(name "unconnected-(U1-LVDS2_D2P-PadE3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E3")
+				(pinfunction "LVDS2_D2P_E3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "134")
+			(name "unconnected-(U1-LVDS2_D3N-PadE2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E2")
+				(pinfunction "LVDS2_D3N_E2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "135")
+			(name "unconnected-(U1-LVDS2_D3P-PadE1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E1")
+				(pinfunction "LVDS2_D3P_E1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "136")
+			(name "unconnected-(U1-LVDS2_D4N-PadF2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F2")
+				(pinfunction "LVDS2_D4N_F2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "137")
+			(name "unconnected-(U1-LVDS2_D4P-PadF1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F1")
+				(pinfunction "LVDS2_D4P_F1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "138")
+			(name "unconnected-(U1-NJTRST-PadAF3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF3")
+				(pinfunction "NJTRST_AF3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "139")
+			(name "unconnected-(U1-NRST-PadAE1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE1")
+				(pinfunction "NRST_AE1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "140")
+			(name "unconnected-(U1-NRSTC1MS-PadW3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W3")
+				(pinfunction "NRSTC1MS_W3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "141")
+			(name "unconnected-(U1-OSC32_IN-PadAA2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA2")
+				(pinfunction "OSC32_IN_AA2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "142")
+			(name "unconnected-(U1-OSC32_OUT-PadAA1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA1")
+				(pinfunction "OSC32_OUT_AA1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "143")
+			(name "unconnected-(U1-OSC_IN-PadAG2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG2")
+				(pinfunction "OSC_IN_AG2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "144")
+			(name "unconnected-(U1-OSC_OUT-PadAF2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF2")
+				(pinfunction "OSC_OUT_AF2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "145")
+			(name "unconnected-(U1-PA0-PadAF5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF5")
+				(pinfunction "PA0_AF5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "146")
+			(name "unconnected-(U1-PA1-PadAC19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC19")
+				(pinfunction "PA1_AC19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "147")
+			(name "unconnected-(U1-PA2-PadAF17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF17")
+				(pinfunction "PA2_AF17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "148")
+			(name "unconnected-(U1-PA3-PadAD18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD18")
+				(pinfunction "PA3_AD18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "149")
+			(name "unconnected-(U1-PA4-PadAG17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG17")
+				(pinfunction "PA4_AG17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "150")
+			(name "unconnected-(U1-PA5-PadAE17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE17")
+				(pinfunction "PA5_AE17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "151")
+			(name "unconnected-(U1-PA6-PadAF18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF18")
+				(pinfunction "PA6_AF18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "152")
+			(name "unconnected-(U1-PA7-PadAE18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE18")
+				(pinfunction "PA7_AE18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "153")
+			(name "unconnected-(U1-PA8-PadAA17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA17")
+				(pinfunction "PA8_AA17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "154")
+			(name "unconnected-(U1-PA9-PadAF15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF15")
+				(pinfunction "PA9_AF15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "155")
+			(name "unconnected-(U1-PA10-PadAE15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE15")
+				(pinfunction "PA10_AE15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "156")
+			(name "unconnected-(U1-PA11-PadAD12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD12")
+				(pinfunction "PA11_AD12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "157")
+			(name "unconnected-(U1-PA12-PadAC13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC13")
+				(pinfunction "PA12_AC13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "158")
+			(name "unconnected-(U1-PA13-PadAD14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD14")
+				(pinfunction "PA13_AD14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "159")
+			(name "unconnected-(U1-PA14-PadAB12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB12")
+				(pinfunction "PA14_AB12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "160")
+			(name "unconnected-(U1-PA15-PadAE13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE13")
+				(pinfunction "PA15_AE13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "161")
+			(name "unconnected-(U1-PB0-PadB13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B13")
+				(pinfunction "PB0_B13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "162")
+			(name "unconnected-(U1-PB1-PadC12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C12")
+				(pinfunction "PB1_C12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "163")
+			(name "unconnected-(U1-PB2-PadA14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A14")
+				(pinfunction "PB2_A14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "164")
+			(name "unconnected-(U1-PB3-PadB14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B14")
+				(pinfunction "PB3_B14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "165")
+			(name "unconnected-(U1-PB4-PadB15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B15")
+				(pinfunction "PB4_B15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "166")
+			(name "unconnected-(U1-PB5-PadC14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C14")
+				(pinfunction "PB5_C14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "167")
+			(name "unconnected-(U1-PB6-PadC13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C13")
+				(pinfunction "PB6_C13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "168")
+			(name "unconnected-(U1-PB7-PadC11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C11")
+				(pinfunction "PB7_C11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "169")
+			(name "unconnected-(U1-PB8-PadD8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D8")
+				(pinfunction "PB8_D8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "170")
+			(name "unconnected-(U1-PB9-PadF10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F10")
+				(pinfunction "PB9_F10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "171")
+			(name "unconnected-(U1-PB10-PadB11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B11")
+				(pinfunction "PB10_B11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "172")
+			(name "unconnected-(U1-PB11-PadA11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A11")
+				(pinfunction "PB11_A11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "173")
+			(name "unconnected-(U1-PB12-PadC26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C26")
+				(pinfunction "PB12_C26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "174")
+			(name "unconnected-(U1-PB13-PadA26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A26")
+				(pinfunction "PB13_A26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "175")
+			(name "unconnected-(U1-PB14-PadC27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C27")
+				(pinfunction "PB14_C27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "176")
+			(name "unconnected-(U1-PB15-PadAE6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE6")
+				(pinfunction "PB15_AE6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "177")
+			(name "unconnected-(U1-PC0-PadAB14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB14")
+				(pinfunction "PC0_AB14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "178")
+			(name "unconnected-(U1-PC1-PadAG14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG14")
+				(pinfunction "PC1_AG14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "179")
+			(name "unconnected-(U1-PC2-PadAE12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE12")
+				(pinfunction "PC2_AE12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "180")
+			(name "unconnected-(U1-PC3-PadAA9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA9")
+				(pinfunction "PC3_AA9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "181")
+			(name "unconnected-(U1-PC4-PadAC9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC9")
+				(pinfunction "PC4_AC9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "182")
+			(name "unconnected-(U1-PC5-PadAD10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD10")
+				(pinfunction "PC5_AD10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "183")
+			(name "unconnected-(U1-PC6-PadAB10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB10")
+				(pinfunction "PC6_AB10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "184")
+			(name "unconnected-(U1-PC7-PadAF9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF9")
+				(pinfunction "PC7_AF9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "185")
+			(name "unconnected-(U1-PC8-PadAG9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG9")
+				(pinfunction "PC8_AG9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "186")
+			(name "unconnected-(U1-PC9-PadAE9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE9")
+				(pinfunction "PC9_AE9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "187")
+			(name "unconnected-(U1-PC10-PadAG10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG10")
+				(pinfunction "PC10_AG10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "188")
+			(name "unconnected-(U1-PC12-PadAE7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE7")
+				(pinfunction "PC12_AE7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "189")
+			(name "unconnected-(U1-PC13-PadW7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W7")
+				(pinfunction "PC13_W7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "190")
+			(name "unconnected-(U1-PCIE_CLKINN-PadAE26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE26")
+				(pinfunction "PCIE_CLKINN_AE26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "191")
+			(name "unconnected-(U1-PCIE_CLKINP-PadAE25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE25")
+				(pinfunction "PCIE_CLKINP_AE25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "192")
+			(name "unconnected-(U1-PCIE_CLKOUTN-PadAG26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG26")
+				(pinfunction "PCIE_CLKOUTN_AG26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "193")
+			(name "unconnected-(U1-PCIE_CLKOUTP-PadAF26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF26")
+				(pinfunction "PCIE_CLKOUTP_AF26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "194")
+			(name "unconnected-(U1-PD0-PadB17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B17")
+				(pinfunction "PD0_B17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "195")
+			(name "unconnected-(U1-PD1-PadA19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A19")
+				(pinfunction "PD1_A19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "196")
+			(name "unconnected-(U1-PD2-PadD12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D12")
+				(pinfunction "PD2_D12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "197")
+			(name "unconnected-(U1-PD3-PadG13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G13")
+				(pinfunction "PD3_G13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "198")
+			(name "unconnected-(U1-PD4-PadC18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C18")
+				(pinfunction "PD4_C18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "199")
+			(name "unconnected-(U1-PD5-PadB18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B18")
+				(pinfunction "PD5_B18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "200")
+			(name "unconnected-(U1-PD6-PadA18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A18")
+				(pinfunction "PD6_A18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "201")
+			(name "unconnected-(U1-PD7-PadD20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D20")
+				(pinfunction "PD7_D20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "202")
+			(name "unconnected-(U1-PD8-PadC16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C16")
+				(pinfunction "PD8_C16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "203")
+			(name "unconnected-(U1-PD9-PadC15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C15")
+				(pinfunction "PD9_C15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "204")
+			(name "unconnected-(U1-PD10-PadC17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C17")
+				(pinfunction "PD10_C17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "205")
+			(name "unconnected-(U1-PD11-PadA15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A15")
+				(pinfunction "PD11_A15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "206")
+			(name "unconnected-(U1-PD12-PadB26)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B26")
+				(pinfunction "PD12_B26")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "207")
+			(name "unconnected-(U1-PD13-PadD25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D25")
+				(pinfunction "PD13_D25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "208")
+			(name "unconnected-(U1-PD14-PadE19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E19")
+				(pinfunction "PD14_E19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "209")
+			(name "unconnected-(U1-PD15-PadE15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E15")
+				(pinfunction "PD15_E15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "210")
+			(name "unconnected-(U1-PDR_ON-PadW2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W2")
+				(pinfunction "PDR_ON_W2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "211")
+			(name "unconnected-(U1-PE0-PadB19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B19")
+				(pinfunction "PE0_B19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "212")
+			(name "unconnected-(U1-PE1-PadC19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C19")
+				(pinfunction "PE1_C19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "213")
+			(name "unconnected-(U1-PE2-PadC20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C20")
+				(pinfunction "PE2_C20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "214")
+			(name "unconnected-(U1-PE3-PadC21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C21")
+				(pinfunction "PE3_C21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "215")
+			(name "unconnected-(U1-PE4-PadB21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B21")
+				(pinfunction "PE4_B21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "216")
+			(name "unconnected-(U1-PE5-PadC22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C22")
+				(pinfunction "PE5_C22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "217")
+			(name "unconnected-(U1-PE6-PadA22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A22")
+				(pinfunction "PE6_A22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "218")
+			(name "unconnected-(U1-PE7-PadB22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B22")
+				(pinfunction "PE7_B22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "219")
+			(name "unconnected-(U1-PE8-PadC23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C23")
+				(pinfunction "PE8_C23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "220")
+			(name "unconnected-(U1-PE9-PadA23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A23")
+				(pinfunction "PE9_A23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "221")
+			(name "unconnected-(U1-PE10-PadD22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D22")
+				(pinfunction "PE10_D22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "222")
+			(name "unconnected-(U1-PE11-PadB23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B23")
+				(pinfunction "PE11_B23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "223")
+			(name "unconnected-(U1-PE12-PadC25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C25")
+				(pinfunction "PE12_C25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "224")
+			(name "unconnected-(U1-PE13-PadC24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C24")
+				(pinfunction "PE13_C24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "225")
+			(name "unconnected-(U1-PE14-PadB25)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B25")
+				(pinfunction "PE14_B25")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "226")
+			(name "unconnected-(U1-PE15-PadD24)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D24")
+				(pinfunction "PE15_D24")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "227")
+			(name "unconnected-(U1-PF0-PadAA15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA15")
+				(pinfunction "PF0_AA15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "228")
+			(name "unconnected-(U1-PF1-PadAE11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE11")
+				(pinfunction "PF1_AE11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "229")
+			(name "unconnected-(U1-PF2-PadAC15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC15")
+				(pinfunction "PF2_AC15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "230")
+			(name "unconnected-(U1-PF3-PadAF11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF11")
+				(pinfunction "PF3_AF11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "231")
+			(name "unconnected-(U1-PF4-PadAF10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF10")
+				(pinfunction "PF4_AF10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "232")
+			(name "unconnected-(U1-PF5-PadAA11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA11")
+				(pinfunction "PF5_AA11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "233")
+			(name "unconnected-(U1-PF6-PadAC7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC7")
+				(pinfunction "PF6_AC7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "234")
+			(name "unconnected-(U1-PF7-PadAB8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB8")
+				(pinfunction "PF7_AB8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "235")
+			(name "unconnected-(U1-PF8-PadAE10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE10")
+				(pinfunction "PF8_AE10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "236")
+			(name "unconnected-(U1-PF9-PadAE8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE8")
+				(pinfunction "PF9_AE8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "237")
+			(name "unconnected-(U1-PF11-PadAE4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE4")
+				(pinfunction "PF11_AE4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "238")
+			(name "unconnected-(U1-PF12-PadP4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P4")
+				(pinfunction "PF12_P4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "239")
+			(name "unconnected-(U1-PG0-PadAF7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF7")
+				(pinfunction "PG0_AF7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "240")
+			(name "unconnected-(U1-PG1-PadAD4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD4")
+				(pinfunction "PG1_AD4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "241")
+			(name "unconnected-(U1-PG2-PadAG5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG5")
+				(pinfunction "PG2_AG5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "242")
+			(name "unconnected-(U1-PG3-PadAA7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA7")
+				(pinfunction "PG3_AA7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "243")
+			(name "unconnected-(U1-PG4-PadAD6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD6")
+				(pinfunction "PG4_AD6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "244")
+			(name "unconnected-(U1-PG6-PadT3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T3")
+				(pinfunction "PG6_T3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "245")
+			(name "unconnected-(U1-PG7-PadU2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U2")
+				(pinfunction "PG7_U2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "246")
+			(name "unconnected-(U1-PG8-PadL5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L5")
+				(pinfunction "PG8_L5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "247")
+			(name "unconnected-(U1-PG9-PadM3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M3")
+				(pinfunction "PG9_M3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "248")
+			(name "unconnected-(U1-PG10-PadM4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M4")
+				(pinfunction "PG10_M4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "249")
+			(name "unconnected-(U1-PG11-PadN2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N2")
+				(pinfunction "PG11_N2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "250")
+			(name "unconnected-(U1-PG12-PadN3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N3")
+				(pinfunction "PG12_N3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "251")
+			(name "unconnected-(U1-PG13-PadP1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P1")
+				(pinfunction "PG13_P1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "252")
+			(name "unconnected-(U1-PG14-PadN1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N1")
+				(pinfunction "PG14_N1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "253")
+			(name "unconnected-(U1-PG15-PadK6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K6")
+				(pinfunction "PG15_K6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "254")
+			(name "unconnected-(U1-PH2-PadAC17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC17")
+				(pinfunction "PH2_AC17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "255")
+			(name "unconnected-(U1-PH3-PadAE19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE19")
+				(pinfunction "PH3_AE19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "256")
+			(name "unconnected-(U1-PH4-PadAB16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB16")
+				(pinfunction "PH4_AB16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "257")
+			(name "unconnected-(U1-PH5-PadAG18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG18")
+				(pinfunction "PH5_AG18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "258")
+			(name "unconnected-(U1-PH7-PadAE16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE16")
+				(pinfunction "PH7_AE16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "259")
+			(name "unconnected-(U1-PH8-PadAD16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD16")
+				(pinfunction "PH8_AD16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "260")
+			(name "unconnected-(U1-PH9-PadAA13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA13")
+				(pinfunction "PH9_AA13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "261")
+			(name "unconnected-(U1-PH10-PadAF14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF14")
+				(pinfunction "PH10_AF14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "262")
+			(name "unconnected-(U1-PH11-PadAE14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE14")
+				(pinfunction "PH11_AE14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "263")
+			(name "unconnected-(U1-PH12-PadAF13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF13")
+				(pinfunction "PH12_AF13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "264")
+			(name "unconnected-(U1-PH13-PadAG13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG13")
+				(pinfunction "PH13_AG13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "265")
+			(name "unconnected-(U1-PI0-PadL7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "L7")
+				(pinfunction "PI0_L7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "266")
+			(name "unconnected-(U1-PI1-PadM6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M6")
+				(pinfunction "PI1_M6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "267")
+			(name "unconnected-(U1-PI2-PadN5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N5")
+				(pinfunction "PI2_N5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "268")
+			(name "unconnected-(U1-PI3-PadN7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N7")
+				(pinfunction "PI3_N7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "269")
+			(name "unconnected-(U1-PI4-PadP6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "P6")
+				(pinfunction "PI4_P6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "270")
+			(name "unconnected-(U1-PI5-PadK4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K4")
+				(pinfunction "PI5_K4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "271")
+			(name "unconnected-(U1-PI6-PadJ3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J3")
+				(pinfunction "PI6_J3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "272")
+			(name "unconnected-(U1-PI7-PadJ5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J5")
+				(pinfunction "PI7_J5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "273")
+			(name "unconnected-(U1-PI8-PadU5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U5")
+				(pinfunction "PI8_U5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "274")
+			(name "unconnected-(U1-PI9-PadU1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U1")
+				(pinfunction "PI9_U1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "275")
+			(name "unconnected-(U1-PI10-PadD16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D16")
+				(pinfunction "PI10_D16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "276")
+			(name "unconnected-(U1-PI11-PadB27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "B27")
+				(pinfunction "PI11_B27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "277")
+			(name "unconnected-(U1-PWR_CPU_ON-PadAB4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB4")
+				(pinfunction "PWR_CPU_ON_AB4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "278")
+			(name "unconnected-(U1-PWR_LP-PadAF1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF1")
+				(pinfunction "PWR_LP_AF1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "279")
+			(name "unconnected-(U1-PWR_ON-PadAD3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD3")
+				(pinfunction "PWR_ON_AD3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "280")
+			(name "unconnected-(U1-PZ0-PadT4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T4")
+				(pinfunction "PZ0_T4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "281")
+			(name "unconnected-(U1-PZ1-PadU7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U7")
+				(pinfunction "PZ1_U7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "282")
+			(name "unconnected-(U1-PZ2-PadW5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "W5")
+				(pinfunction "PZ2_W5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "283")
+			(name "unconnected-(U1-PZ3-PadY6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y6")
+				(pinfunction "PZ3_Y6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "284")
+			(name "unconnected-(U1-PZ4-PadV3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V3")
+				(pinfunction "PZ4_V3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "285")
+			(name "unconnected-(U1-PZ5-PadR5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R5")
+				(pinfunction "PZ5_R5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "286")
+			(name "unconnected-(U1-PZ6-PadV4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V4")
+				(pinfunction "PZ6_V4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "287")
+			(name "unconnected-(U1-PZ7-PadV2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V2")
+				(pinfunction "PZ7_V2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "288")
+			(name "unconnected-(U1-PZ8-PadV1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V1")
+				(pinfunction "PZ8_V1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "289")
+			(name "unconnected-(U1-PZ9-PadU3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "U3")
+				(pinfunction "PZ9_U3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "290")
+			(name "unconnected-(U1-UCPD1_CC1-PadAB18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB18")
+				(pinfunction "UCPD1_CC1_AB18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "291")
+			(name "unconnected-(U1-UCPD1_CC2-PadAA19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AA19")
+				(pinfunction "UCPD1_CC2_AA19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "292")
+			(name "unconnected-(U1-USB3DR_DM-PadAG22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG22")
+				(pinfunction "USB3DR_DM_AG22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "293")
+			(name "unconnected-(U1-USB3DR_DP-PadAF22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF22")
+				(pinfunction "USB3DR_DP_AF22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "294")
+			(name "unconnected-(U1-USB3DR_TXRTUNE-PadAF23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF23")
+				(pinfunction "USB3DR_TXRTUNE_AF23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "295")
+			(name "unconnected-(U1-USBH_HS_DM-PadAG21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG21")
+				(pinfunction "USBH_HS_DM_AG21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "296")
+			(name "unconnected-(U1-USBH_HS_DP-PadAF21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF21")
+				(pinfunction "USBH_HS_DP_AF21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "297")
+			(name "unconnected-(U1-USBH_HS_TXRTUNE-PadAE20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE20")
+				(pinfunction "USBH_HS_TXRTUNE_AE20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "298")
+			(name "unconnected-(U1-V08CAP-PadR7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R7")
+				(pinfunction "V08CAP_R7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "299")
+			(name "unconnected-(U1-VBAT-PadT6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "T6")
+				(pinfunction "VBAT_T6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "300")
+			(name "unconnected-(U1-VDD-Pad1L1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L1")
+				(pinfunction "VDD_1L1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "301")
+			(name "unconnected-(U1-VDD-Pad1L3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L3")
+				(pinfunction "VDD_1L3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "302")
+			(name "unconnected-(U1-VDD-Pad1L5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L5")
+				(pinfunction "VDD_1L5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "303")
+			(name "unconnected-(U1-VDD-Pad1M2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M2")
+				(pinfunction "VDD_1M2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "304")
+			(name "unconnected-(U1-VDD-Pad1M4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M4")
+				(pinfunction "VDD_1M4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "305")
+			(name "unconnected-(U1-VDD33UCPD-PadAE22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE22")
+				(pinfunction "VDD33UCPD_AE22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "306")
+			(name "unconnected-(U1-VDD33_USB-PadAE21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE21")
+				(pinfunction "VDD33_USB_AE21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "307")
+			(name "unconnected-(U1-VDDA18ADC-PadAB6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB6")
+				(pinfunction "VDDA18ADC_AB6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "308")
+			(name "unconnected-(U1-VDDA18AON-PadAB3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB3")
+				(pinfunction "VDDA18AON_AB3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "309")
+			(name "unconnected-(U1-VDDA18COMBOPHY-PadAE23)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AE23")
+				(pinfunction "VDDA18COMBOPHY_AE23")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "310")
+			(name "unconnected-(U1-VDDA18CSI-PadG7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G7")
+				(pinfunction "VDDA18CSI_G7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "311")
+			(name "unconnected-(U1-VDDA18DDR-PadF20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F20")
+				(pinfunction "VDDA18DDR_F20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "312")
+			(name "unconnected-(U1-VDDA18DSI-PadG9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G9")
+				(pinfunction "VDDA18DSI_G9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "313")
+			(name "unconnected-(U1-VDDA18LVDS-PadG5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G5")
+				(pinfunction "VDDA18LVDS_G5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "314")
+			(name "unconnected-(U1-VDDA18PLL1-PadG19)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G19")
+				(pinfunction "VDDA18PLL1_G19")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "315")
+			(name "unconnected-(U1-VDDA18PLL2-PadH6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "H6")
+				(pinfunction "VDDA18PLL2_H6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "316")
+			(name "unconnected-(U1-VDDA18PLL3-Pad1E1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E1")
+				(pinfunction "VDDA18PLL3_1E1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "317")
+			(name "unconnected-(U1-VDDA18USB-PadAD22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AD22")
+				(pinfunction "VDDA18USB_AD22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "318")
+			(name "unconnected-(U1-VDDCOMBOPHY-PadAB20)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB20")
+				(pinfunction "VDDCOMBOPHY_AB20")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "319")
+			(name "unconnected-(U1-VDDCOMBOPHYTX-PadAB22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AB22")
+				(pinfunction "VDDCOMBOPHYTX_AB22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "320")
+			(name "unconnected-(U1-VDDCORE-Pad1C1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C1")
+				(pinfunction "VDDCORE_1C1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "321")
+			(name "unconnected-(U1-VDDCORE-Pad1C3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C3")
+				(pinfunction "VDDCORE_1C3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "322")
+			(name "unconnected-(U1-VDDCORE-Pad1C5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C5")
+				(pinfunction "VDDCORE_1C5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "323")
+			(name "unconnected-(U1-VDDCORE-Pad1D2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D2")
+				(pinfunction "VDDCORE_1D2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "324")
+			(name "unconnected-(U1-VDDCORE-Pad1D4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D4")
+				(pinfunction "VDDCORE_1D4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "325")
+			(name "unconnected-(U1-VDDCORE-Pad1E3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E3")
+				(pinfunction "VDDCORE_1E3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "326")
+			(name "unconnected-(U1-VDDCORE-Pad1E5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E5")
+				(pinfunction "VDDCORE_1E5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "327")
+			(name "unconnected-(U1-VDDCORE-Pad1F2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F2")
+				(pinfunction "VDDCORE_1F2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "328")
+			(name "unconnected-(U1-VDDCORE-Pad1F4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F4")
+				(pinfunction "VDDCORE_1F4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "329")
+			(name "unconnected-(U1-VDDCPU-Pad1C7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C7")
+				(pinfunction "VDDCPU_1C7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "330")
+			(name "unconnected-(U1-VDDCPU-Pad1C9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C9")
+				(pinfunction "VDDCPU_1C9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "331")
+			(name "unconnected-(U1-VDDCPU-Pad1D6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D6")
+				(pinfunction "VDDCPU_1D6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "332")
+			(name "unconnected-(U1-VDDCPU-Pad1D8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D8")
+				(pinfunction "VDDCPU_1D8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "333")
+			(name "unconnected-(U1-VDDCPU-Pad1D10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D10")
+				(pinfunction "VDDCPU_1D10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "334")
+			(name "unconnected-(U1-VDDCPU-PadF18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F18")
+				(pinfunction "VDDCPU_F18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "335")
+			(name "unconnected-(U1-VDDCPU-PadG15)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G15")
+				(pinfunction "VDDCPU_G15")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "336")
+			(name "unconnected-(U1-VDDCPU-PadG17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G17")
+				(pinfunction "VDDCPU_G17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "337")
+			(name "unconnected-(U1-VDDCSI-PadE5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E5")
+				(pinfunction "VDDCSI_E5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "338")
+			(name "unconnected-(U1-VDDDSI-PadF8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F8")
+				(pinfunction "VDDDSI_F8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "339")
+			(name "unconnected-(U1-VDDGPU-Pad1G7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G7")
+				(pinfunction "VDDGPU_1G7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "340")
+			(name "unconnected-(U1-VDDGPU-Pad1G9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G9")
+				(pinfunction "VDDGPU_1G9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "341")
+			(name "unconnected-(U1-VDDGPU-Pad1H6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H6")
+				(pinfunction "VDDGPU_1H6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "342")
+			(name "unconnected-(U1-VDDGPU-Pad1H8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H8")
+				(pinfunction "VDDGPU_1H8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "343")
+			(name "unconnected-(U1-VDDGPU-Pad1H10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H10")
+				(pinfunction "VDDGPU_1H10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "344")
+			(name "unconnected-(U1-VDDGPU-Pad1L7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L7")
+				(pinfunction "VDDGPU_1L7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "345")
+			(name "unconnected-(U1-VDDGPU-Pad1L9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L9")
+				(pinfunction "VDDGPU_1L9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "346")
+			(name "unconnected-(U1-VDDGPU-Pad1M6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M6")
+				(pinfunction "VDDGPU_1M6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "347")
+			(name "unconnected-(U1-VDDGPU-Pad1M8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M8")
+				(pinfunction "VDDGPU_1M8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "348")
+			(name "unconnected-(U1-VDDGPU-Pad1M10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M10")
+				(pinfunction "VDDGPU_1M10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "349")
+			(name "unconnected-(U1-VDDIO1-PadD14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D14")
+				(pinfunction "VDDIO1_D14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "350")
+			(name "unconnected-(U1-VDDIO1-PadE13)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E13")
+				(pinfunction "VDDIO1_E13")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "351")
+			(name "unconnected-(U1-VDDIO2-PadD18)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D18")
+				(pinfunction "VDDIO2_D18")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "352")
+			(name "unconnected-(U1-VDDIO2-PadE17)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E17")
+				(pinfunction "VDDIO2_E17")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "353")
+			(name "unconnected-(U1-VDDIO3-PadD10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "D10")
+				(pinfunction "VDDIO3_D10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "354")
+			(name "unconnected-(U1-VDDIO3-PadE11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E11")
+				(pinfunction "VDDIO3_E11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "355")
+			(name "unconnected-(U1-VDDIO4-PadE9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E9")
+				(pinfunction "VDDIO4_E9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "356")
+			(name "unconnected-(U1-VDDIO4-PadG11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "G11")
+				(pinfunction "VDDIO4_G11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "357")
+			(name "unconnected-(U1-VDDLVDS-PadF4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F4")
+				(pinfunction "VDDLVDS_F4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "358")
+			(name "unconnected-(U1-VDDPCIECLK-PadAC21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC21")
+				(pinfunction "VDDPCIECLK_AC21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "359")
+			(name "unconnected-(U1-VDDQDDR-Pad1C11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1C11")
+				(pinfunction "VDDQDDR_1C11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "360")
+			(name "unconnected-(U1-VDDQDDR-Pad1D12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1D12")
+				(pinfunction "VDDQDDR_1D12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "361")
+			(name "unconnected-(U1-VDDQDDR-Pad1E11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E11")
+				(pinfunction "VDDQDDR_1E11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "362")
+			(name "unconnected-(U1-VDDQDDR-Pad1F12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F12")
+				(pinfunction "VDDQDDR_1F12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "363")
+			(name "unconnected-(U1-VDDQDDR-Pad1L11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1L11")
+				(pinfunction "VDDQDDR_1L11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "364")
+			(name "unconnected-(U1-VDDQDDR-Pad1M12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1M12")
+				(pinfunction "VDDQDDR_1M12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "365")
+			(name "unconnected-(U1-VDDQDDR-PadM22)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "M22")
+				(pinfunction "VDDQDDR_M22")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "366")
+			(name "unconnected-(U1-VDDQDDR-PadN21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "N21")
+				(pinfunction "VDDQDDR_N21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "367")
+			(name "unconnected-(U1-VDDQDDR-PadR21)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "R21")
+				(pinfunction "VDDQDDR_R21")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "368")
+			(name "unconnected-(U1-VREF+-PadAG6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG6")
+				(pinfunction "VREF+_AG6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "369")
+			(name "unconnected-(U1-VREF--PadAF6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AF6")
+				(pinfunction "VREF-_AF6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "370")
+			(name "unconnected-(U1-VSS-Pad1A1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A1")
+				(pinfunction "VSS_1A1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "371")
+			(name "unconnected-(U1-VSS-Pad1A3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A3")
+				(pinfunction "VSS_1A3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "372")
+			(name "unconnected-(U1-VSS-Pad1A5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A5")
+				(pinfunction "VSS_1A5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "373")
+			(name "unconnected-(U1-VSS-Pad1A7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A7")
+				(pinfunction "VSS_1A7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "374")
+			(name "unconnected-(U1-VSS-Pad1A9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A9")
+				(pinfunction "VSS_1A9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "375")
+			(name "unconnected-(U1-VSS-Pad1A11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1A11")
+				(pinfunction "VSS_1A11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "376")
+			(name "unconnected-(U1-VSS-Pad1B2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B2")
+				(pinfunction "VSS_1B2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "377")
+			(name "unconnected-(U1-VSS-Pad1B4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B4")
+				(pinfunction "VSS_1B4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "378")
+			(name "unconnected-(U1-VSS-Pad1B6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B6")
+				(pinfunction "VSS_1B6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "379")
+			(name "unconnected-(U1-VSS-Pad1B8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B8")
+				(pinfunction "VSS_1B8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "380")
+			(name "unconnected-(U1-VSS-Pad1B10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B10")
+				(pinfunction "VSS_1B10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "381")
+			(name "unconnected-(U1-VSS-Pad1B12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1B12")
+				(pinfunction "VSS_1B12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "382")
+			(name "unconnected-(U1-VSS-Pad1E7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E7")
+				(pinfunction "VSS_1E7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "383")
+			(name "unconnected-(U1-VSS-Pad1E9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1E9")
+				(pinfunction "VSS_1E9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "384")
+			(name "unconnected-(U1-VSS-Pad1F6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F6")
+				(pinfunction "VSS_1F6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "385")
+			(name "unconnected-(U1-VSS-Pad1F8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F8")
+				(pinfunction "VSS_1F8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "386")
+			(name "unconnected-(U1-VSS-Pad1F10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1F10")
+				(pinfunction "VSS_1F10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "387")
+			(name "unconnected-(U1-VSS-Pad1G1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G1")
+				(pinfunction "VSS_1G1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "388")
+			(name "unconnected-(U1-VSS-Pad1G3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G3")
+				(pinfunction "VSS_1G3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "389")
+			(name "unconnected-(U1-VSS-Pad1G5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G5")
+				(pinfunction "VSS_1G5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "390")
+			(name "unconnected-(U1-VSS-Pad1G11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1G11")
+				(pinfunction "VSS_1G11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "391")
+			(name "unconnected-(U1-VSS-Pad1H2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H2")
+				(pinfunction "VSS_1H2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "392")
+			(name "unconnected-(U1-VSS-Pad1H4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H4")
+				(pinfunction "VSS_1H4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "393")
+			(name "unconnected-(U1-VSS-Pad1H12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1H12")
+				(pinfunction "VSS_1H12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "394")
+			(name "unconnected-(U1-VSS-Pad1J1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J1")
+				(pinfunction "VSS_1J1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "395")
+			(name "unconnected-(U1-VSS-Pad1J3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J3")
+				(pinfunction "VSS_1J3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "396")
+			(name "unconnected-(U1-VSS-Pad1J5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J5")
+				(pinfunction "VSS_1J5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "397")
+			(name "unconnected-(U1-VSS-Pad1J7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J7")
+				(pinfunction "VSS_1J7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "398")
+			(name "unconnected-(U1-VSS-Pad1J9)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J9")
+				(pinfunction "VSS_1J9")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "399")
+			(name "unconnected-(U1-VSS-Pad1J11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1J11")
+				(pinfunction "VSS_1J11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "400")
+			(name "unconnected-(U1-VSS-Pad1K2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K2")
+				(pinfunction "VSS_1K2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "401")
+			(name "unconnected-(U1-VSS-Pad1K4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K4")
+				(pinfunction "VSS_1K4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "402")
+			(name "unconnected-(U1-VSS-Pad1K6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K6")
+				(pinfunction "VSS_1K6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "403")
+			(name "unconnected-(U1-VSS-Pad1K8)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K8")
+				(pinfunction "VSS_1K8")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "404")
+			(name "unconnected-(U1-VSS-Pad1K10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K10")
+				(pinfunction "VSS_1K10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "405")
+			(name "unconnected-(U1-VSS-Pad1K12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1K12")
+				(pinfunction "VSS_1K12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "406")
+			(name "unconnected-(U1-VSS-PadA1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A1")
+				(pinfunction "VSS_A1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "407")
+			(name "unconnected-(U1-VSS-PadA2)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A2")
+				(pinfunction "VSS_A2")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "408")
+			(name "unconnected-(U1-VSS-PadA27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "A27")
+				(pinfunction "VSS_A27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "409")
+			(name "unconnected-(U1-VSS-PadAC11)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC11")
+				(pinfunction "VSS_AC11")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "410")
+			(name "unconnected-(U1-VSS-PadAG1)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG1")
+				(pinfunction "VSS_AG1")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "411")
+			(name "unconnected-(U1-VSS-PadAG27)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AG27")
+				(pinfunction "VSS_AG27")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "412")
+			(name "unconnected-(U1-VSS-PadC6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C6")
+				(pinfunction "VSS_C6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "413")
+			(name "unconnected-(U1-VSS-PadC10)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "C10")
+				(pinfunction "VSS_C10")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "414")
+			(name "unconnected-(U1-VSS-PadE7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "E7")
+				(pinfunction "VSS_E7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "415")
+			(name "unconnected-(U1-VSS-PadF3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F3")
+				(pinfunction "VSS_F3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "416")
+			(name "unconnected-(U1-VSS-PadF12)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F12")
+				(pinfunction "VSS_F12")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "417")
+			(name "unconnected-(U1-VSS-PadF14)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F14")
+				(pinfunction "VSS_F14")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "418")
+			(name "unconnected-(U1-VSS-PadF16)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "F16")
+				(pinfunction "VSS_F16")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "419")
+			(name "unconnected-(U1-VSS-PadJ7)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "J7")
+				(pinfunction "VSS_J7")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "420")
+			(name "unconnected-(U1-VSS-PadK3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "K3")
+				(pinfunction "VSS_K3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "421")
+			(name "unconnected-(U1-VSS-PadV6)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "V6")
+				(pinfunction "VSS_V6")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "422")
+			(name "unconnected-(U1-VSS-PadY4)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "Y4")
+				(pinfunction "VSS_Y4")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "423")
+			(name "unconnected-(U1-VSSA-PadAC5)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC5")
+				(pinfunction "VSSA_AC5")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "424")
+			(name "unconnected-(U1-VSSAON-PadAC3)")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "AC3")
+				(pinfunction "VSSAON_AC3")
+				(pintype "passive")
+			)
+		)
+	)
+)

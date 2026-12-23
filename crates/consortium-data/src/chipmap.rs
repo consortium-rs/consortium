@@ -217,7 +217,7 @@ pub struct PeripheralIrq {
 }
 
 /// How a core clocks a peripheral, as `scripts/pac/annotate_chips.py` records it.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ClockGate {
     /// An STM32MP2 `RCC_<X>CFGR` register, read from this die's CMSIS header

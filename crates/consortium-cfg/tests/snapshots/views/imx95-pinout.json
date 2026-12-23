@@ -1,0 +1,5754 @@
+{
+  "chip": "mimx9596xvt",
+  "data": {
+    "balls": [
+      {
+        "assignments": [],
+        "ball": "A1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-7000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D3_N",
+        "xy_um": [-2500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D3_N",
+        "xy_um": [-2000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D2_N",
+        "xy_um": [-1500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_CLK_N",
+        "xy_um": [-1000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D1_N",
+        "xy_um": [-500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D0_N",
+        "xy_um": [0.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_TX1_N",
+        "xy_um": [500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_RX1_N",
+        "xy_um": [1000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_D_P",
+        "xy_um": [1500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_TX0_P",
+        "xy_um": [2000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D2_N",
+        "xy_um": [-6500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_RX0_P",
+        "xy_um": [2500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB2_D_N",
+        "xy_um": [3000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE_REF_OUT_CLK_N",
+        "xy_um": [3500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_TX0_N",
+        "xy_um": [4000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_RX0_N",
+        "xy_um": [4500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A25",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_REF_PAD_CLK_N",
+        "xy_um": [5000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PMIC_STBY_REQ",
+        "xy_um": [5500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "POR_B",
+        "xy_um": [6000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN0",
+        "xy_um": [6500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [7000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_CLK_N",
+        "xy_um": [-6000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D1_N",
+        "xy_um": [-5500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D0_N",
+        "xy_um": [-5000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D0_N",
+        "xy_um": [-4500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D1_N",
+        "xy_um": [-4000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_CLK_N",
+        "xy_um": [-3500.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "A9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D2_N",
+        "xy_um": [-3000.0, 7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA5_A",
+        "xy_um": [-7000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA1_A",
+        "xy_um": [-6500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA24",
+        "diagnostics": [],
+        "functions": ["CAN3_TX", "FLEXIO1_FLEXIO_BIT28", "GPIO2_IO_BIT28", "LPI2C3_SDA"],
+        "kind": "general",
+        "pad": "GPIO_IO28",
+        "xy_um": [4500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA25",
+        "diagnostics": [],
+        "functions": ["CAN3_RX", "FLEXIO1_FLEXIO_BIT29", "GPIO2_IO_BIT29", "LPI2C3_SCL"],
+        "kind": "general",
+        "pad": "GPIO_IO29",
+        "xy_um": [5000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANAVDET_1P8",
+        "xy_um": [5500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA28",
+        "diagnostics": [],
+        "functions": ["CAN5_TX", "FLEXIO1_FLEXIO_BIT30", "GPIO2_IO_BIT30", "LPI2C4_SDA"],
+        "kind": "general",
+        "pad": "GPIO_IO30",
+        "xy_um": [6500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA29",
+        "diagnostics": [],
+        "functions": ["CAN5_RX", "FLEXIO1_FLEXIO_BIT31", "GPIO2_IO_BIT31", "LPI2C4_SCL"],
+        "kind": "general",
+        "pad": "GPIO_IO31",
+        "xy_um": [7000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK0_T_A",
+        "xy_um": [-5500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK0_C_A",
+        "xy_um": [-5000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-4500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AA8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, -3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA0_A",
+        "xy_um": [-7000.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_LP4CKE_LP5CS1_A",
+        "xy_um": [-6500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [3500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB28",
+        "diagnostics": [],
+        "functions": ["GPIO5_IO_BIT12", "LPSPI4_PCS2", "LPUART6_TX", "PCIE1_CLKREQ_B"],
+        "kind": "general",
+        "pad": "GPIO_IO32",
+        "xy_um": [6500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB29",
+        "diagnostics": [],
+        "functions": ["GPIO5_IO_BIT13", "LPSPI4_PCS1", "LPUART6_RX"],
+        "kind": "general",
+        "pad": "GPIO_IO33",
+        "xy_um": [7000.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AB8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, -3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA7_A",
+        "xy_um": [-7000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANAVDET_1P8",
+        "xy_um": [-2500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC12",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_TX_CTL",
+          "ETH1_RMII_TX_EN",
+          "FLEXIO2_FLEXIO_BIT20",
+          "GPIO4_IO_BIT20",
+          "LPUART4_DTR_B",
+          "SAI2_TX_SYNC"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TX_CTL",
+        "xy_um": [-1500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC14",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_TD2",
+          "ETH1_RMII_REF50_CLK",
+          "FLEXIO2_FLEXIO_BIT17",
+          "GPIO4_IO_BIT17",
+          "SAI2_RX_DATA_BIT1",
+          "SAI4_TX_SYNC"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TD2",
+        "xy_um": [-500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC16",
+        "diagnostics": [],
+        "functions": ["ENET_CLK_ROOT", "ETH0_RGMII_TX_CLK", "FLEXIO2_FLEXIO_BIT7", "GPIO4_IO_BIT7"],
+        "kind": "general",
+        "pad": "ENET1_TXC",
+        "xy_um": [500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC18",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_TD1",
+          "ETH0_RMII_TXD1",
+          "FLEXIO2_FLEXIO_BIT4",
+          "GPIO4_IO_BIT4",
+          "I3C2_PUR",
+          "I3C2_PUR_B",
+          "LPUART3_RTS_B",
+          "USB1_OTG_OC"
+        ],
+        "kind": "general",
+        "pad": "ENET1_TD1",
+        "xy_um": [1500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA4_A",
+        "xy_um": [-6500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC20",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT23",
+          "FLEXSPI1_A_DATA_BIT1",
+          "GPIO3_IO_BIT23",
+          "SAI5_RX_DATA_BIT1",
+          "SAI5_TX_DATA_BIT0",
+          "USDHC3_DATA1",
+          "XSPI_DATA_BIT1"
+        ],
+        "kind": "general",
+        "pad": "SD3_DATA1",
+        "xy_um": [2500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC22",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT21",
+          "FLEXSPI1_A_SS0_B",
+          "GPIO3_IO_BIT21",
+          "SAI5_RX_SYNC",
+          "SAI5_TX_DATA_BIT2",
+          "USDHC3_CMD",
+          "XSPI_CS"
+        ],
+        "kind": "general",
+        "pad": "SD3_CMD",
+        "xy_um": [3500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_0P8",
+        "xy_um": [4500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC25",
+        "diagnostics": [],
+        "functions": ["GPIO5_IO_BIT14", "LPSPI4_PCS0", "LPUART6_CTS_B"],
+        "kind": "general",
+        "pad": "GPIO_IO34",
+        "xy_um": [5000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "AUD_AUX",
+        "xy_um": [5500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "AUD_N_HPD",
+        "xy_um": [6500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "AUD_P_UTIL",
+        "xy_um": [7000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS0_C_A",
+        "xy_um": [-5500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS0_T_A",
+        "xy_um": [-5000.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-4500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AC8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, -4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA2_A",
+        "xy_um": [-7000.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD10",
+        "diagnostics": [],
+        "functions": [
+          "CAN3_RX",
+          "CLKO_4",
+          "FLEXIO2_FLEXIO_BIT29",
+          "GPIO4_IO_BIT29",
+          "NETC_TMR_1588_PP2"
+        ],
+        "kind": "general",
+        "pad": "CCM_CLKO4",
+        "xy_um": [-2500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD12",
+        "diagnostics": [],
+        "functions": [
+          "ENET_CLK_ROOT",
+          "ETH1_RGMII_TX_CLK",
+          "FLEXIO2_FLEXIO_BIT21",
+          "GPIO4_IO_BIT21",
+          "SAI2_TX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TXC",
+        "xy_um": [-1500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD14",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_TD1",
+          "ETH1_RMII_TXD1",
+          "FLEXIO2_FLEXIO_BIT18",
+          "GPIO4_IO_BIT18",
+          "LPUART4_RTS_B",
+          "SAI2_RX_DATA_BIT2",
+          "SAI4_TX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TD1",
+        "xy_um": [-500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD16",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_TD3",
+          "FLEXIO2_FLEXIO_BIT16",
+          "GPIO4_IO_BIT16",
+          "SAI2_RX_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TD3",
+        "xy_um": [500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD18",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_TD0",
+          "ETH0_RMII_TXD0",
+          "FLEXIO2_FLEXIO_BIT5",
+          "GPIO4_IO_BIT5",
+          "LPUART3_TX"
+        ],
+        "kind": "general",
+        "pad": "ENET1_TD0",
+        "xy_um": [1500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA3_A",
+        "xy_um": [-6500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD20",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_TX",
+          "ETH0_RGMII_TD3",
+          "FLEXIO2_FLEXIO_BIT2",
+          "GPIO4_IO_BIT2",
+          "USB2_OTG_ID"
+        ],
+        "kind": "general",
+        "pad": "ENET1_TD3",
+        "xy_um": [2500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD22",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT20",
+          "FLEXSPI1_A_SCLK",
+          "GPIO3_IO_BIT20",
+          "SAI5_RX_DATA_BIT0",
+          "SAI5_TX_DATA_BIT1",
+          "USDHC3_CLK",
+          "XSPI_CLK"
+        ],
+        "kind": "general",
+        "pad": "SD3_CLK",
+        "xy_um": [3500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD24",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT24",
+          "FLEXSPI1_A_DATA_BIT2",
+          "GPIO3_IO_BIT24",
+          "SAI5_RX_DATA_BIT2",
+          "SAI5_TX_SYNC",
+          "USDHC3_DATA2",
+          "XSPI_DATA_BIT2"
+        ],
+        "kind": "general",
+        "pad": "SD3_DATA2",
+        "xy_um": [4500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT6",
+          "GPIO3_IO_BIT6",
+          "LPTMR2_ALT1",
+          "MQS2_LEFT",
+          "NETC_TMR_1588_ALARM1",
+          "USDHC2_DATA3"
+        ],
+        "kind": "general",
+        "pad": "SD2_DATA3",
+        "xy_um": [6500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT5",
+          "GPIO3_IO_BIT5",
+          "MQS2_RIGHT",
+          "NETC_TMR_1588_PP3",
+          "USDHC2_DATA2"
+        ],
+        "kind": "general",
+        "pad": "SD2_DATA2",
+        "xy_um": [7000.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-4500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AD8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-3500.0, -4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA6_A",
+        "xy_um": [-7000.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE10",
+        "diagnostics": [],
+        "functions": [
+          "CAN3_TX",
+          "CLKO_3",
+          "FLEXIO2_FLEXIO_BIT28",
+          "GPIO4_IO_BIT28",
+          "NETC_TMR_1588_TRIG2"
+        ],
+        "kind": "general",
+        "pad": "CCM_CLKO3",
+        "xy_um": [-2500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE12",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_RX",
+          "FLEXIO1_FLEXIO_BIT31",
+          "GPIO3_IO_BIT31",
+          "JTAG_MUX_TDO",
+          "LPUART5_TX",
+          "MQS2_RIGHT",
+          "NETC_TMR_1588_ALARM2"
+        ],
+        "kind": "general",
+        "pad": "DAP_TDO_TRACESWO",
+        "xy_um": [-1500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE14",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_TD0",
+          "ETH1_RMII_TXD0",
+          "FLEXIO2_FLEXIO_BIT19",
+          "GPIO4_IO_BIT19",
+          "LPUART4_TX",
+          "SAI2_RX_DATA_BIT3",
+          "SAI4_TX_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "ENET2_TD0",
+        "xy_um": [-500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_WAKEUP",
+        "xy_um": [500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE18",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_TX_CTL",
+          "ETH0_RMII_TX_EN",
+          "FLEXIO2_FLEXIO_BIT6",
+          "GPIO4_IO_BIT6",
+          "LPUART3_DTR_B"
+        ],
+        "kind": "general",
+        "pad": "ENET1_TX_CTL",
+        "xy_um": [1500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ02_A",
+        "xy_um": [-6500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE20",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_RX",
+          "ETH0_RGMII_TD2",
+          "ETH0_RMII_REF50_CLK",
+          "FLEXIO2_FLEXIO_BIT3",
+          "GPIO4_IO_BIT3",
+          "USB2_OTG_OC"
+        ],
+        "kind": "general",
+        "pad": "ENET1_TD2",
+        "xy_um": [2500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE22",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT22",
+          "FLEXSPI1_A_DATA_BIT0",
+          "GPIO3_IO_BIT22",
+          "SAI5_RX_BCLK",
+          "SAI5_TX_DATA_BIT3",
+          "USDHC3_DATA0",
+          "XSPI_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "SD3_DATA0",
+        "xy_um": [3500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE24",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT25",
+          "FLEXSPI1_A_DATA_BIT3",
+          "GPIO3_IO_BIT25",
+          "SAI5_RX_DATA_BIT3",
+          "SAI5_TX_BCLK",
+          "USDHC3_DATA3",
+          "XSPI_DATA_BIT3"
+        ],
+        "kind": "general",
+        "pad": "SD3_DATA3",
+        "xy_um": [4500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "VDD_ARM_SENSE",
+        "xy_um": [5500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT1",
+          "GPIO3_IO_BIT1",
+          "I3C2_SDA",
+          "NETC_TMR_1588_PP1",
+          "OBSERVE_1",
+          "USDHC2_CLK"
+        ],
+        "kind": "general",
+        "pad": "SD2_CLK",
+        "xy_um": [6500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT2",
+          "GPIO3_IO_BIT2",
+          "I3C2_PUR",
+          "I3C2_PUR_B",
+          "NETC_TMR_1588_TRIG2",
+          "OBSERVE_2",
+          "USDHC2_CMD"
+        ],
+        "kind": "general",
+        "pad": "SD2_CMD",
+        "xy_um": [7000.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK1_C_A",
+        "xy_um": [-5500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS1_C_A",
+        "xy_um": [-4500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AE8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_0P8",
+        "xy_um": [-3500.0, -5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ00_A",
+        "xy_um": [-7000.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF10",
+        "diagnostics": [],
+        "functions": ["CLKO_1", "FLEXIO1_FLEXIO_BIT26", "GPIO3_IO_BIT26", "NETC_TMR_1588_TRIG1"],
+        "kind": "general",
+        "pad": "CCM_CLKO1",
+        "xy_um": [-2500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_CCM_DAP",
+        "xy_um": [-1500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_ENET",
+        "xy_um": [-500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_ENET",
+        "xy_um": [500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_WAKEUP",
+        "xy_um": [1500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ07_A",
+        "xy_um": [-6500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_SD2",
+        "xy_um": [2500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_AUD_1P8",
+        "xy_um": [3500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "VDD_SOC_SENSE",
+        "xy_um": [4500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "VSS_SENSE",
+        "xy_um": [5500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF28",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_RX",
+          "FLEXIO1_FLEXIO_BIT4",
+          "GPIO3_IO_BIT4",
+          "NETC_TMR_1588_CLK",
+          "USDHC2_DATA1"
+        ],
+        "kind": "general",
+        "pad": "SD2_DATA1",
+        "xy_um": [6500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF29",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_TX",
+          "FLEXIO1_FLEXIO_BIT3",
+          "GPIO3_IO_BIT3",
+          "NETC_TMR_1588_PP2",
+          "OBSERVE_3",
+          "USDHC2_DATA0"
+        ],
+        "kind": "general",
+        "pad": "SD2_DATA0",
+        "xy_um": [7000.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK1_T_A",
+        "xy_um": [-5500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS1_T_A",
+        "xy_um": [-4500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AF8",
+        "diagnostics": [],
+        "functions": ["CLKO_2", "FLEXIO1_FLEXIO_BIT27", "GPIO3_IO_BIT27", "NETC_TMR_1588_PP1"],
+        "kind": "general",
+        "pad": "CCM_CLKO2",
+        "xy_um": [-3500.0, -5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ01_A",
+        "xy_um": [-7000.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_ENET",
+        "xy_um": [-500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DMI0_A",
+        "xy_um": [-6500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [3500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [5500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT7",
+          "GPIO3_IO_BIT7",
+          "LPTMR2_ALT2",
+          "NETC_TMR_1588_GCLK",
+          "USDHC2_RESET_B"
+        ],
+        "kind": "general",
+        "pad": "SD2_RESET_B",
+        "xy_um": [6500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT0",
+          "GPIO3_IO_BIT0",
+          "I3C2_SCL",
+          "NETC_TMR_1588_TRIG1",
+          "USDHC2_CD_B"
+        ],
+        "kind": "general",
+        "pad": "SD2_CD_B",
+        "xy_um": [7000.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-5500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AG8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-3500.0, -6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ06_A",
+        "xy_um": [-7000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH10",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RD0",
+          "ETH1_RMII_RXD0",
+          "FLEXIO2_FLEXIO_BIT24",
+          "GPIO4_IO_BIT24",
+          "LPUART4_RX",
+          "SAI2_TX_DATA_BIT2",
+          "SAI4_RX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RD0",
+        "xy_um": [-2500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH11",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RD2",
+          "ETH1_RMII_RX_ER",
+          "FLEXIO2_FLEXIO_BIT26",
+          "GPIO4_IO_BIT26",
+          "LPUART4_CTS_B",
+          "MQS2_RIGHT",
+          "SAI2_MCLK"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RD2",
+        "xy_um": [-2000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH12",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO2_FLEXIO_BIT15",
+          "GPIO4_IO_BIT15",
+          "LPUART4_RIN_B",
+          "NETC_MDIO",
+          "SAI2_RX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "ENET2_MDIO",
+        "xy_um": [-1500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH13",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_RX_CLK",
+          "ETH0_RMII_RX_ER",
+          "FLEXIO2_FLEXIO_BIT9",
+          "GPIO4_IO_BIT9"
+        ],
+        "kind": "general",
+        "pad": "ENET1_RXC",
+        "xy_um": [-1000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH14",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_RD0",
+          "ETH0_RMII_RXD0",
+          "FLEXIO2_FLEXIO_BIT10",
+          "GPIO4_IO_BIT10",
+          "LPUART3_RX"
+        ],
+        "kind": "general",
+        "pad": "ENET1_RD0",
+        "xy_um": [-500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH15",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_RD2",
+          "ETH0_RMII_RX_ER",
+          "FLEXIO2_FLEXIO_BIT12",
+          "GPIO4_IO_BIT12",
+          "LPTMR2_ALT2"
+        ],
+        "kind": "general",
+        "pad": "ENET1_RD2",
+        "xy_um": [0.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH16",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO2_FLEXIO_BIT1",
+          "GPIO4_IO_BIT1",
+          "I3C2_SDA",
+          "LPUART3_RIN_B",
+          "NETC_MDIO",
+          "USB1_OTG_PWR"
+        ],
+        "kind": "general",
+        "pad": "ENET1_MDIO",
+        "xy_um": [500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH17",
+        "diagnostics": [],
+        "functions": [
+          "AUD_CEC_OUT",
+          "FLEXSPI1_A_SS0_B",
+          "GPIO5_IO_BIT10",
+          "SAI2_RX_DATA_BIT5",
+          "SAI4_RX_BCLK",
+          "XSPI_CS"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_SS0_B",
+        "xy_um": [1000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH18",
+        "diagnostics": [],
+        "functions": [
+          "AUD_DC_HPD_IN",
+          "FLEXSPI1_A_SCLK",
+          "GPIO5_IO_BIT9",
+          "SAI2_RX_DATA_BIT4",
+          "SAI4_RX_SYNC",
+          "XSPI_CLK"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_SCLK",
+        "xy_um": [1500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH19",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT0",
+          "GPIO5_IO_BIT0",
+          "SAI2_TX_DATA_BIT4",
+          "SAI4_RX_DATA_BIT1",
+          "SAI4_TX_BCLK",
+          "XSPI_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA0",
+        "xy_um": [2000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ03_A",
+        "xy_um": [-6500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH20",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT2",
+          "GPIO5_IO_BIT2",
+          "SAI2_TX_DATA_BIT6",
+          "SAI4_TX_DATA_BIT0",
+          "XSPI_DATA_BIT2"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA2",
+        "xy_um": [2500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH21",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT4",
+          "GPIO5_IO_BIT4",
+          "SAI5_RX_DATA_BIT1",
+          "SAI5_TX_DATA_BIT0",
+          "XSPI_DATA_BIT4"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA4",
+        "xy_um": [3000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH22",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT6",
+          "GPIO5_IO_BIT6",
+          "SAI2_RX_DATA_BIT7",
+          "SAI5_RX_DATA_BIT3",
+          "SAI5_TX_BCLK",
+          "XSPI_DATA_BIT6"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA6",
+        "xy_um": [3500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH23",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT8", "GPIO3_IO_BIT8", "USDHC1_CLK"],
+        "kind": "general",
+        "pad": "SD1_CLK",
+        "xy_um": [4000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH24",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT18",
+          "FLEXSPI1_A_DQS",
+          "GPIO3_IO_BIT18",
+          "USDHC1_STROBE",
+          "XSPI_DQS"
+        ],
+        "kind": "general",
+        "pad": "SD1_STROBE",
+        "xy_um": [4500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH25",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT14",
+          "FLEXSPI1_A_DATA_BIT4",
+          "GPIO3_IO_BIT14",
+          "USDHC1_DATA4",
+          "XSPI_DATA_BIT4"
+        ],
+        "kind": "general",
+        "pad": "SD1_DATA4",
+        "xy_um": [5000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH26",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT15",
+          "FLEXSPI1_A_DATA_BIT5",
+          "GPIO3_IO_BIT15",
+          "USDHC1_DATA5",
+          "USDHC1_RESET_B",
+          "XSPI_DATA_BIT5"
+        ],
+        "kind": "general",
+        "pad": "SD1_DATA5",
+        "xy_um": [5500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH27",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT16",
+          "FLEXSPI1_A_DATA_BIT6",
+          "GPIO3_IO_BIT16",
+          "USDHC1_CD_B",
+          "USDHC1_DATA6",
+          "XSPI_DATA_BIT6"
+        ],
+        "kind": "general",
+        "pad": "SD1_DATA6",
+        "xy_um": [6000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT17",
+          "FLEXSPI1_A_DATA_BIT7",
+          "GPIO3_IO_BIT17",
+          "USDHC1_DATA7",
+          "USDHC1_WP",
+          "XSPI_DATA_BIT7"
+        ],
+        "kind": "general",
+        "pad": "SD1_DATA7",
+        "xy_um": [6500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH29",
+        "diagnostics": [],
+        "functions": [
+          "EXT_CLK1",
+          "FLEXIO1_FLEXIO_BIT19",
+          "GPIO3_IO_BIT19",
+          "LPTMR2_ALT3",
+          "USDHC2_VSELECT",
+          "USDHC2_WP"
+        ],
+        "kind": "general",
+        "pad": "SD2_VSELECT",
+        "xy_um": [7000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ05_A",
+        "xy_um": [-6000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ15_A",
+        "xy_um": [-5500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ10_A",
+        "xy_um": [-5000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ11_A",
+        "xy_um": [-4500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ09_A",
+        "xy_um": [-4000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH8",
+        "diagnostics": [],
+        "functions": [
+          "CAN4_TX",
+          "FLEXIO2_FLEXIO_BIT31",
+          "GPIO3_IO_BIT29",
+          "JTAG_MUX_TMS",
+          "LPUART5_RTS_B"
+        ],
+        "kind": "general",
+        "pad": "DAP_TMS_SWDIO",
+        "xy_um": [-3500.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AH9",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RX_CLK",
+          "ETH1_RMII_RX_ER",
+          "FLEXIO2_FLEXIO_BIT23",
+          "GPIO4_IO_BIT23",
+          "SAI2_TX_DATA_BIT1",
+          "SAI4_RX_SYNC"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RXC",
+        "xy_um": [-3000.0, -6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-7000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ10",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RX_CTL",
+          "ETH1_RMII_CRS_DV",
+          "FLEXIO2_FLEXIO_BIT22",
+          "GPIO4_IO_BIT22",
+          "LPUART4_DSR_B",
+          "SAI2_TX_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RX_CTL",
+        "xy_um": [-2500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ11",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RD1",
+          "ETH1_RMII_RXD1",
+          "FLEXIO2_FLEXIO_BIT25",
+          "GPIO4_IO_BIT25",
+          "SAI2_TX_DATA_BIT3",
+          "SAI4_RX_DATA_BIT0",
+          "SPDIF_IN"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RD1",
+        "xy_um": [-2000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ12",
+        "diagnostics": [],
+        "functions": [
+          "ETH1_RGMII_RD3",
+          "FLEXIO2_FLEXIO_BIT27",
+          "GPIO4_IO_BIT27",
+          "MQS2_LEFT",
+          "SPDIF_IN",
+          "SPDIF_OUT"
+        ],
+        "kind": "general",
+        "pad": "ENET2_RD3",
+        "xy_um": [-1500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ13",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO2_FLEXIO_BIT14",
+          "GPIO4_IO_BIT14",
+          "LPUART4_DCD_B",
+          "NETC_MDC",
+          "SAI2_RX_SYNC"
+        ],
+        "kind": "general",
+        "pad": "ENET2_MDC",
+        "xy_um": [-1000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ14",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_RX_CTL",
+          "ETH0_RMII_CRS_DV",
+          "FLEXIO2_FLEXIO_BIT8",
+          "GPIO4_IO_BIT8",
+          "LPUART3_DSR_B",
+          "USB2_OTG_PWR"
+        ],
+        "kind": "general",
+        "pad": "ENET1_RX_CTL",
+        "xy_um": [-500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ15",
+        "diagnostics": [],
+        "functions": [
+          "ETH0_RGMII_RD1",
+          "ETH0_RMII_RXD1",
+          "FLEXIO2_FLEXIO_BIT11",
+          "GPIO4_IO_BIT11",
+          "LPTMR2_ALT1",
+          "LPUART3_CTS_B"
+        ],
+        "kind": "general",
+        "pad": "ENET1_RD1",
+        "xy_um": [0.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ16",
+        "diagnostics": [],
+        "functions": ["ETH0_RGMII_RD3", "FLEXIO2_FLEXIO_BIT13", "GPIO4_IO_BIT13", "LPTMR2_ALT3"],
+        "kind": "general",
+        "pad": "ENET1_RD3",
+        "xy_um": [500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ17",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO2_FLEXIO_BIT0",
+          "GPIO4_IO_BIT0",
+          "I3C2_SCL",
+          "LPUART3_DCD_B",
+          "NETC_MDC"
+        ],
+        "kind": "general",
+        "pad": "ENET1_MDC",
+        "xy_um": [1000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ18",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_SS1_B",
+          "GPIO5_IO_BIT11",
+          "SAI2_RX_DATA_BIT7",
+          "SAI5_RX_BCLK",
+          "SAI5_TX_DATA_BIT3"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_SS1_B",
+        "xy_um": [1500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ19",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DQS",
+          "GPIO5_IO_BIT8",
+          "SAI2_RX_DATA_BIT6",
+          "SAI5_RX_SYNC",
+          "SAI5_TX_DATA_BIT2",
+          "XSPI_DQS"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DQS",
+        "xy_um": [2000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ04_A",
+        "xy_um": [-6500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ20",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT1",
+          "GPIO5_IO_BIT1",
+          "SAI2_TX_DATA_BIT5",
+          "SAI4_TX_DATA_BIT1",
+          "SAI4_TX_SYNC",
+          "XSPI_DATA_BIT1"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA1",
+        "xy_um": [2500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ21",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT3",
+          "GPIO5_IO_BIT3",
+          "SAI2_TX_DATA_BIT7",
+          "SAI4_RX_DATA_BIT0",
+          "XSPI_DATA_BIT3"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA3",
+        "xy_um": [3000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ22",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT5",
+          "GPIO5_IO_BIT5",
+          "SAI2_RX_DATA_BIT6",
+          "SAI5_RX_DATA_BIT2",
+          "SAI5_TX_SYNC",
+          "XSPI_DATA_BIT5"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA5",
+        "xy_um": [3500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ23",
+        "diagnostics": [],
+        "functions": [
+          "FLEXSPI1_A_DATA_BIT7",
+          "GPIO5_IO_BIT7",
+          "SAI5_RX_DATA_BIT0",
+          "SAI5_TX_DATA_BIT1",
+          "XSPI_DATA_BIT7"
+        ],
+        "kind": "general",
+        "pad": "XSPI1_DATA7",
+        "xy_um": [4000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ24",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT9", "GPIO3_IO_BIT9", "USDHC1_CMD"],
+        "kind": "general",
+        "pad": "SD1_CMD",
+        "xy_um": [4500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ25",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT13", "FLEXSPI1_A_SS1_B", "GPIO3_IO_BIT13", "USDHC1_DATA3"],
+        "kind": "general",
+        "pad": "SD1_DATA3",
+        "xy_um": [5000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ26",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT10", "GPIO3_IO_BIT10", "USDHC1_DATA0"],
+        "kind": "general",
+        "pad": "SD1_DATA0",
+        "xy_um": [5500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ27",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT11", "GPIO3_IO_BIT11", "USDHC1_DATA1"],
+        "kind": "general",
+        "pad": "SD1_DATA1",
+        "xy_um": [6000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ28",
+        "diagnostics": [],
+        "functions": ["FLEXIO1_FLEXIO_BIT12", "GPIO3_IO_BIT12", "PMIC_READY", "USDHC1_DATA2"],
+        "kind": "general",
+        "pad": "SD1_DATA2",
+        "xy_um": [6500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [7000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ14_A",
+        "xy_um": [-6000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ13_A",
+        "xy_um": [-5500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DMI1_A",
+        "xy_um": [-5000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ12_A",
+        "xy_um": [-4500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ08_A",
+        "xy_um": [-4000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ8",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_TX",
+          "FLEXIO2_FLEXIO_BIT30",
+          "GPIO3_IO_BIT28",
+          "JTAG_MUX_TDI",
+          "LPUART5_RX",
+          "MQS2_LEFT",
+          "NETC_TMR_1588_ALARM1"
+        ],
+        "kind": "general",
+        "pad": "DAP_TDI",
+        "xy_um": [-3500.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "AJ9",
+        "diagnostics": [],
+        "functions": [
+          "CAN4_RX",
+          "FLEXIO1_FLEXIO_BIT30",
+          "GPIO3_IO_BIT30",
+          "JTAG_MUX_TCK",
+          "LPUART5_CTS_B"
+        ],
+        "kind": "general",
+        "pad": "DAP_TCLK_SWCLK",
+        "xy_um": [-3000.0, -7000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D3_N",
+        "xy_um": [-7000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D3_P",
+        "xy_um": [-2500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D3_P",
+        "xy_um": [-2000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D2_P",
+        "xy_um": [-1500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_CLK_P",
+        "xy_um": [-1000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D1_P",
+        "xy_um": [-500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_CSI1_D0_P",
+        "xy_um": [0.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_TX1_P",
+        "xy_um": [500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_RX1_P",
+        "xy_um": [1000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_D_N",
+        "xy_um": [1500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_TX0_N",
+        "xy_um": [2000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D2_P",
+        "xy_um": [-6500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_RX0_N",
+        "xy_um": [2500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB2_D_P",
+        "xy_um": [3000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE_REF_OUT_CLK_P",
+        "xy_um": [3500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_TX0_P",
+        "xy_um": [4000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_RX0_P",
+        "xy_um": [4500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B25",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE1_REF_PAD_CLK_P",
+        "xy_um": [5000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "TAMPER0",
+        "xy_um": [5500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PMIC_ON_REQ",
+        "xy_um": [6000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN1",
+        "xy_um": [6500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN2",
+        "xy_um": [7000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_CLK_P",
+        "xy_um": [-6000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D1_P",
+        "xy_um": [-5500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D0_P",
+        "xy_um": [-5000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D0_P",
+        "xy_um": [-4500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D1_P",
+        "xy_um": [-4000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_CLK_P",
+        "xy_um": [-3500.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "B9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS0_D2_P",
+        "xy_um": [-3000.0, 6500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "LVDS1_D3_P",
+        "xy_um": [-7000.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ00_B",
+        "xy_um": [-6500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [3500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [5500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN3",
+        "xy_um": [6500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN4",
+        "xy_um": [7000.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-5500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "C8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-3500.0, 6000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ01_B",
+        "xy_um": [-7000.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D1_P",
+        "xy_um": [-2500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D0_P",
+        "xy_um": [-1500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_USB_0P8",
+        "xy_um": [-500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_USB_1P8",
+        "xy_um": [500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_PCI_1P8",
+        "xy_um": [1500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ04_B",
+        "xy_um": [-6500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_BBSM_1P8",
+        "xy_um": [2500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "VDD_BBSM_0P8_CAP",
+        "xy_um": [3500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "RTC_XTALI",
+        "xy_um": [4500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "XTALO_24M",
+        "xy_um": [5500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN5",
+        "xy_um": [6500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D29",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN6",
+        "xy_um": [7000.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D3_P",
+        "xy_um": [-5500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D2_P",
+        "xy_um": [-4500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "D8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_CLK_P",
+        "xy_um": [-3500.0, 5500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ03_B",
+        "xy_um": [-7000.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D1_N",
+        "xy_um": [-2500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D0_N",
+        "xy_um": [-1500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_VBUS",
+        "xy_um": [-500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB2_ID",
+        "xy_um": [500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB2_TXRTUNE",
+        "xy_um": [1500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DMI0_B",
+        "xy_um": [-6500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ONOFF",
+        "xy_um": [2500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "TAMPER1",
+        "xy_um": [3500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "RTC_XTALO",
+        "xy_um": [4500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "XTALI_24M",
+        "xy_um": [5500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E28",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "ADC_IN7",
+        "xy_um": [6500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E29",
+        "diagnostics": [],
+        "functions": ["GPIO1_IO_BIT3", "LPI2C2_SDA", "LPUART2_RIN_B", "SAI1_RX_BCLK", "TPM2_CH3"],
+        "kind": "general",
+        "pad": "I2C2_SDA",
+        "xy_um": [7000.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D3_N",
+        "xy_um": [-5500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_D2_N",
+        "xy_um": [-4500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "E8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_DSICSI1_CLK_N",
+        "xy_um": [-3500.0, 5000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ02_B",
+        "xy_um": [-7000.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_MIPI_1P8",
+        "xy_um": [-2500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_TXRTUNE",
+        "xy_um": [-1500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB1_DNU",
+        "xy_um": [-500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "USB2_VBUS",
+        "xy_um": [500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "PCIE_RESREF",
+        "xy_um": [1500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ05_B",
+        "xy_um": [-6500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "CLKIN1",
+        "xy_um": [2500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "CLKIN2",
+        "xy_um": [3500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_1P8",
+        "xy_um": [4500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F28",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT2",
+          "I3C1_PUR",
+          "I3C1_PUR_B",
+          "LPI2C2_SCL",
+          "LPUART2_DCD_B",
+          "SAI1_RX_SYNC",
+          "TPM2_CH2"
+        ],
+        "kind": "general",
+        "pad": "I2C2_SCL",
+        "xy_um": [6500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F29",
+        "diagnostics": [],
+        "functions": ["ELE_UART_TX", "GPIO1_IO_BIT5", "LPSPI2_PCS0", "LPUART1_TX", "TPM1_CH1"],
+        "kind": "general",
+        "pad": "UART1_TXD",
+        "xy_um": [7000.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "MIPI_REXT",
+        "xy_um": [-4500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "F8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_MIPI_0P8",
+        "xy_um": [-3500.0, 4500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ07_B",
+        "xy_um": [-7000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_MIPI_1P8",
+        "xy_um": [-2500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_USB_3P3",
+        "xy_um": [-500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_USB_3P3",
+        "xy_um": [500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_PCI_0P8",
+        "xy_um": [1500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ06_B",
+        "xy_um": [-6500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_1P8",
+        "xy_um": [4500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G25",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT1",
+          "I3C1_SDA",
+          "LPI2C1_SDA",
+          "LPUART1_RIN_B",
+          "TPM2_CH1",
+          "UART_TX"
+        ],
+        "kind": "general",
+        "pad": "I2C1_SDA",
+        "xy_um": [5000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G26",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT0",
+          "I3C1_SCL",
+          "LPI2C1_SCL",
+          "LPUART1_DCD_B",
+          "TPM2_CH0",
+          "UART_RX"
+        ],
+        "kind": "general",
+        "pad": "I2C1_SCL",
+        "xy_um": [5500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G28",
+        "diagnostics": [],
+        "functions": ["ELE_UART_RX", "GPIO1_IO_BIT4", "LPSPI2_SIN", "LPUART1_RX", "TPM1_CH0"],
+        "kind": "general",
+        "pad": "UART1_RXD",
+        "xy_um": [6500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G29",
+        "diagnostics": [],
+        "functions": [
+          "EXT_CLK1",
+          "GPIO1_IO_BIT10",
+          "LPSPI2_PCS1",
+          "LPTMR1_ALT3",
+          "NMI_GLUE_NMI",
+          "PDM_BIT_STREAM_BIT1",
+          "TPM2_EXTCLK"
+        ],
+        "kind": "general",
+        "pad": "PDM_BIT_STREAM1",
+        "xy_um": [7000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS0_C_B",
+        "xy_um": [-5500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS0_T_B",
+        "xy_um": [-5000.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_LVDS_1P8",
+        "xy_um": [-4500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "G8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_MIPI_0P8",
+        "xy_um": [-3500.0, 4000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ13_B",
+        "xy_um": [-7000.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ12_B",
+        "xy_um": [-6500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [3500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H28",
+        "diagnostics": [],
+        "functions": [
+          "CAN1_RX",
+          "GPIO1_IO_BIT9",
+          "LPSPI1_PCS1",
+          "LPTMR1_ALT2",
+          "MQS1_RIGHT",
+          "PDM_BIT_STREAM_BIT0",
+          "TPM1_EXTCLK"
+        ],
+        "kind": "general",
+        "pad": "PDM_BIT_STREAM0",
+        "xy_um": [6500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H29",
+        "diagnostics": [],
+        "functions": ["CAN1_TX", "GPIO1_IO_BIT8", "LPTMR1_ALT1", "MQS1_LEFT", "PDM_CLK"],
+        "kind": "general",
+        "pad": "PDM_CLK",
+        "xy_um": [7000.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "H8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-3500.0, 3500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ11_B",
+        "xy_um": [-7000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ14_B",
+        "xy_um": [-6500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_0P8",
+        "xy_um": [4500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J25",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT6",
+          "LPSPI2_SOUT",
+          "LPUART1_CTS_B",
+          "LPUART2_RX",
+          "SAI1_MCLK",
+          "TPM1_CH2"
+        ],
+        "kind": "general",
+        "pad": "UART2_RXD",
+        "xy_um": [5000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J26",
+        "diagnostics": [],
+        "functions": ["GPIO1_IO_BIT7", "LPSPI2_SCK", "LPUART1_RTS_B", "LPUART2_TX", "TPM1_CH3"],
+        "kind": "general",
+        "pad": "UART2_TXD",
+        "xy_um": [5500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J28",
+        "diagnostics": [],
+        "functions": [
+          "CAN1_RX",
+          "GPIO1_IO_BIT12",
+          "LPSPI1_SIN",
+          "LPUART1_DSR_B",
+          "LPUART2_CTS_B",
+          "SAI1_TX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "SAI1_TXC",
+        "xy_um": [6500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J29",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT11",
+          "LPSPI1_PCS0",
+          "LPUART2_DTR_B",
+          "MQS1_LEFT",
+          "SAI1_TX_DATA_BIT1",
+          "SAI1_TX_SYNC"
+        ],
+        "kind": "general",
+        "pad": "SAI1_TXFS",
+        "xy_um": [7000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK0_C_B",
+        "xy_um": [-5500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK0_T_B",
+        "xy_um": [-5000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_LVDS_1P8",
+        "xy_um": [-4500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "J8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3500.0, 3000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DMI1_B",
+        "xy_um": [-7000.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [0.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2000.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ09_B",
+        "xy_um": [-6500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K28",
+        "diagnostics": [],
+        "functions": [
+          "CAN1_TX",
+          "GPIO1_IO_BIT13",
+          "LPSPI1_SCK",
+          "LPUART1_DTR_B",
+          "LPUART2_RTS_B",
+          "SAI1_TX_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "SAI1_TXD0",
+        "xy_um": [6500.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "K29",
+        "diagnostics": [],
+        "functions": [
+          "GPIO1_IO_BIT14",
+          "LPSPI1_SOUT",
+          "LPUART2_DSR_B",
+          "MQS1_RIGHT",
+          "SAI1_MCLK",
+          "SAI1_RX_DATA_BIT0"
+        ],
+        "kind": "general",
+        "pad": "SAI1_RXD0",
+        "xy_um": [7000.0, 2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ15_B",
+        "xy_um": [-7000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [1000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [1500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [2000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ08_B",
+        "xy_um": [-6500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [2500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [3000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [3500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_0P8",
+        "xy_um": [4500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L25",
+        "diagnostics": [],
+        "functions": ["FCCU_EOUT1", "GPIO1_IO_BIT15", "WDOG_ANY"],
+        "kind": "general",
+        "pad": "WDOG_ANY",
+        "xy_um": [5000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "FCCU_ERR0",
+        "xy_um": [5500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT0",
+          "GPIO2_IO_BIT0",
+          "LPI2C3_SDA",
+          "LPI2C5_SDA",
+          "LPSPI6_PCS0",
+          "LPUART5_TX"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO00",
+        "xy_um": [6500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT1",
+          "GPIO2_IO_BIT1",
+          "LPI2C3_SCL",
+          "LPI2C5_SCL",
+          "LPSPI6_SIN",
+          "LPUART5_RX"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO01",
+        "xy_um": [7000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS1_C_B",
+        "xy_um": [-5500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQS1_T_B",
+        "xy_um": [-5000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-4500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3500.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "L9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3000.0, 2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DQ10_B",
+        "xy_um": [-7000.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [500.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "M2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA0_B",
+        "xy_um": [-6500.0, 1500.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPI2C6_SDA",
+            "owner": "cm7",
+            "path": ["peripheral", "lpi2c6", "pin", "sda"]
+          }
+        ],
+        "ball": "M28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT2",
+          "GPIO2_IO_BIT2",
+          "LPI2C4_SDA",
+          "LPI2C6_SDA",
+          "LPSPI6_SOUT",
+          "LPUART5_CTS_B"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO02",
+        "xy_um": [6500.0, 1500.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPI2C6_SCL",
+            "owner": "cm7",
+            "path": ["peripheral", "lpi2c6", "pin", "scl"]
+          }
+        ],
+        "ball": "M29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT3",
+          "GPIO2_IO_BIT3",
+          "LPI2C4_SCL",
+          "LPI2C6_SCL",
+          "LPSPI6_SCK",
+          "LPUART5_RTS_B"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO03",
+        "xy_um": [7000.0, 1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA1_B",
+        "xy_um": [-7000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [0.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [1000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [1500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA2_B",
+        "xy_um": [-6500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [2500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [3000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [3500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, 1000.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "CAN4_TX",
+            "owner": "cm7",
+            "path": ["peripheral", "can4", "pin", "tx"]
+          }
+        ],
+        "ball": "N24",
+        "diagnostics": [],
+        "functions": [
+          "CAN4_TX",
+          "FLEXIO1_FLEXIO_BIT4",
+          "GPIO2_IO_BIT4",
+          "LPI2C6_SDA",
+          "LPSPI7_PCS0",
+          "LPUART6_TX",
+          "PDM_CLK",
+          "TPM3_CH0"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO04",
+        "xy_um": [4500.0, 1000.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "CAN4_RX",
+            "owner": "cm7",
+            "path": ["peripheral", "can4", "pin", "rx"]
+          }
+        ],
+        "ball": "N25",
+        "diagnostics": [],
+        "functions": [
+          "CAN4_RX",
+          "FLEXIO1_FLEXIO_BIT5",
+          "GPIO2_IO_BIT5",
+          "LPI2C6_SCL",
+          "LPSPI7_SIN",
+          "LPUART6_RX",
+          "PDM_BIT_STREAM_BIT0",
+          "TPM4_CH0"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO05",
+        "xy_um": [5000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_AON",
+        "xy_um": [5500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 1000.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "TPM5_CH0",
+            "owner": "cm7",
+            "path": ["peripheral", "tpm5", "pin", "ch0"]
+          }
+        ],
+        "ball": "N28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT6",
+          "GPIO2_IO_BIT6",
+          "LPI2C7_SDA",
+          "LPSPI7_SOUT",
+          "LPUART6_CTS_B",
+          "PDM_BIT_STREAM_BIT1",
+          "TPM5_CH0"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO06",
+        "xy_um": [6500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT7",
+          "GPIO2_IO_BIT7",
+          "LPI2C7_SCL",
+          "LPSPI3_PCS1",
+          "LPSPI7_SCK",
+          "LPUART6_RTS_B"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO07",
+        "xy_um": [7000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK1_T_B",
+        "xy_um": [-5500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_WCK1_C_B",
+        "xy_um": [-5000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ANA_1P8",
+        "xy_um": [-4500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3500.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "N9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3000.0, 1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_LP4CKE_LP5CS1_B",
+        "xy_um": [-7000.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [500.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "P2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA4_B",
+        "xy_um": [-6500.0, 500.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPSPI3_PCS0",
+            "owner": "cm7",
+            "path": ["peripheral", "lpspi3", "pin", "pcs0"]
+          }
+        ],
+        "ball": "P28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT8",
+          "GPIO2_IO_BIT8",
+          "LPI2C7_SDA",
+          "LPSPI3_PCS0",
+          "LPUART7_TX",
+          "TPM6_CH0"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO08",
+        "xy_um": [6500.0, 500.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPSPI3_SIN",
+            "owner": "cm7",
+            "path": ["peripheral", "lpspi3", "pin", "sin"]
+          }
+        ],
+        "ball": "P29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT9",
+          "GPIO2_IO_BIT9",
+          "LPI2C7_SCL",
+          "LPSPI3_SIN",
+          "LPUART7_RX",
+          "TPM3_EXTCLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO09",
+        "xy_um": [7000.0, 500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA6_B",
+        "xy_um": [-7000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-1000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [1500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA5_B",
+        "xy_um": [-6500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [2500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [3000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, 0.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPSPI3_SOUT",
+            "owner": "cm7",
+            "path": ["peripheral", "lpspi3", "pin", "sout"]
+          }
+        ],
+        "ball": "R24",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT10",
+          "GPIO2_IO_BIT10",
+          "LPI2C8_SDA",
+          "LPSPI3_SOUT",
+          "LPUART7_CTS_B",
+          "TPM4_EXTCLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO10",
+        "xy_um": [4500.0, 0.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPSPI3_SCK",
+            "owner": "cm7",
+            "path": ["peripheral", "lpspi3", "pin", "sck"]
+          }
+        ],
+        "ball": "R25",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT11",
+          "GPIO2_IO_BIT11",
+          "LPI2C8_SCL",
+          "LPSPI3_SCK",
+          "LPUART7_RTS_B",
+          "TPM5_EXTCLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO11",
+        "xy_um": [5000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_AON",
+        "xy_um": [5500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, 0.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPUART8_TX",
+            "owner": "cm7",
+            "path": ["peripheral", "lpuart8", "pin", "tx"]
+          }
+        ],
+        "ball": "R28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT12",
+          "GPIO2_IO_BIT12",
+          "LPI2C8_SDA",
+          "LPSPI8_PCS0",
+          "LPUART8_TX",
+          "PDM_BIT_STREAM_BIT2",
+          "SAI3_RX_SYNC",
+          "TPM3_CH2"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO12",
+        "xy_um": [6500.0, 0.0]
+      },
+      {
+        "assignments": [
+          {
+            "access": "rw",
+            "function": "LPUART8_RX",
+            "owner": "cm7",
+            "path": ["peripheral", "lpuart8", "pin", "rx"]
+          }
+        ],
+        "ball": "R29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT13",
+          "GPIO2_IO_BIT13",
+          "LPI2C8_SCL",
+          "LPSPI8_SIN",
+          "LPUART8_RX",
+          "PDM_BIT_STREAM_BIT3",
+          "TPM4_CH2"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO13",
+        "xy_um": [7000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CK_C_B",
+        "xy_um": [-5500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CK_T_B",
+        "xy_um": [-5000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-4500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "R9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3000.0, 0.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA3_B",
+        "xy_um": [-7000.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_ARM",
+        "xy_um": [500.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "T2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CA7_B",
+        "xy_um": [-6500.0, -500.0]
+      },
+      {
+        "assignments": [
+          { "access": "rw", "function": "probe_out", "owner": "cm7", "path": ["gpio", "GPIO_IO14"] }
+        ],
+        "ball": "T28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT14",
+          "GPIO2_IO_BIT14",
+          "LPSPI8_SOUT",
+          "LPUART3_TX",
+          "LPUART4_TX",
+          "LPUART8_CTS_B"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO14",
+        "xy_um": [6500.0, -500.0]
+      },
+      {
+        "assignments": [
+          { "access": "rw", "function": "probe_in", "owner": "cm7", "path": ["gpio", "GPIO_IO15"] }
+        ],
+        "ball": "T29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT15",
+          "GPIO2_IO_BIT15",
+          "LPSPI8_SCK",
+          "LPUART3_RX",
+          "LPUART4_RX",
+          "LPUART8_RTS_B"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO15",
+        "xy_um": [7000.0, -500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_LP4CKE_LP5CS0_B",
+        "xy_um": [-7000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [0.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [1000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [1500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_DTO",
+        "xy_um": [-6500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U24",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_GPIO",
+        "xy_um": [4500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U25",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT16",
+          "GPIO2_IO_BIT16",
+          "LPSPI4_PCS2",
+          "LPUART3_CTS_B",
+          "LPUART4_CTS_B",
+          "PDM_BIT_STREAM_BIT2",
+          "SAI3_TX_BCLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO16",
+        "xy_um": [5000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U26",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT17",
+          "GPIO2_IO_BIT17",
+          "LPSPI4_PCS1",
+          "LPUART3_RTS_B",
+          "LPUART4_RTS_B",
+          "SAI3_MCLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO17",
+        "xy_um": [5500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [6000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT18",
+          "GPIO2_IO_BIT18",
+          "LPSPI4_PCS0",
+          "LPSPI5_PCS0",
+          "SAI3_RX_BCLK",
+          "TPM5_CH2"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO18",
+        "xy_um": [6500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT19",
+          "GPIO2_IO_BIT19",
+          "LPSPI4_SIN",
+          "LPSPI5_SIN",
+          "PDM_BIT_STREAM_BIT3",
+          "SAI3_RX_SYNC",
+          "SAI3_TX_DATA_BIT0",
+          "TPM6_CH2"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO19",
+        "xy_um": [7000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-5500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-5000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDDQ_DDR",
+        "xy_um": [-4500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "U9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3000.0, -1000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_ZN",
+        "xy_um": [-7000.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-2000.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [2000.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6500.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT20",
+          "GPIO2_IO_BIT20",
+          "LPSPI4_SOUT",
+          "LPSPI5_SOUT",
+          "PDM_BIT_STREAM_BIT0",
+          "SAI3_RX_DATA_BIT0",
+          "TPM3_CH1"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO20",
+        "xy_um": [6500.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "V29",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT21",
+          "GPIO2_IO_BIT21",
+          "LPSPI4_SCK",
+          "LPSPI5_SCK",
+          "PDM_CLK",
+          "SAI3_RX_BCLK",
+          "SAI3_TX_DATA_BIT0",
+          "TPM4_CH1"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO21",
+        "xy_um": [7000.0, -1500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_RESET_N",
+        "xy_um": [-7000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W12",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W13",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-1000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W17",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [1000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W18",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [1500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_ATO",
+        "xy_um": [-6500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W21",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W22",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [3500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W23",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [4000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W24",
+        "diagnostics": [],
+        "functions": [
+          "CAN5_TX",
+          "FLEXIO1_FLEXIO_BIT22",
+          "GPIO2_IO_BIT22",
+          "LPI2C5_SDA",
+          "SPDIF_IN",
+          "TPM5_CH1",
+          "TPM6_EXTCLK",
+          "USDHC3_CLK"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO22",
+        "xy_um": [4500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W25",
+        "diagnostics": [],
+        "functions": [
+          "CAN5_RX",
+          "FLEXIO1_FLEXIO_BIT23",
+          "GPIO2_IO_BIT23",
+          "LPI2C5_SCL",
+          "SPDIF_OUT",
+          "TPM6_CH1",
+          "USDHC3_CMD"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO23",
+        "xy_um": [5000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W26",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_GPIO",
+        "xy_um": [5500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W27",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "NVCC_GPIO",
+        "xy_um": [6000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT24",
+          "GPIO2_IO_BIT24",
+          "JTAG_MUX_TDO",
+          "LPSPI6_PCS1",
+          "TPM3_CH3",
+          "USDHC3_DATA0"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO24",
+        "xy_um": [6500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W29",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_TX",
+          "FLEXIO1_FLEXIO_BIT25",
+          "GPIO2_IO_BIT25",
+          "JTAG_MUX_TCK",
+          "LPSPI7_PCS1",
+          "TPM4_CH3",
+          "USDHC3_DATA1"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO25",
+        "xy_um": [7000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W3",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W4",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CK_C_A",
+        "xy_um": [-5500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W5",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_CK_T_A",
+        "xy_um": [-5000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W6",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD2H_DDR",
+        "xy_um": [-4500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W7",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-4000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W8",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_DDR_0P8",
+        "xy_um": [-3500.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "W9",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-3000.0, -2000.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y1",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "special",
+        "pad": "DRAM_LP4CKE_LP5CS0_A",
+        "xy_um": [-7000.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y10",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y11",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-2000.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y14",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [-500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y15",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [0.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y16",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y19",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2000.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y2",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "ground",
+        "pad": "VSS",
+        "xy_um": [-6500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y20",
+        "diagnostics": [],
+        "functions": [],
+        "kind": "power",
+        "pad": "VDD_SOC",
+        "xy_um": [2500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y28",
+        "diagnostics": [],
+        "functions": [
+          "FLEXIO1_FLEXIO_BIT26",
+          "GPIO2_IO_BIT26",
+          "JTAG_MUX_TDI",
+          "LPSPI8_PCS1",
+          "PDM_BIT_STREAM_BIT1",
+          "SAI3_TX_SYNC",
+          "TPM5_CH3",
+          "USDHC3_DATA2"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO26",
+        "xy_um": [6500.0, -2500.0]
+      },
+      {
+        "assignments": [],
+        "ball": "Y29",
+        "diagnostics": [],
+        "functions": [
+          "CAN2_RX",
+          "FLEXIO1_FLEXIO_BIT27",
+          "GPIO2_IO_BIT27",
+          "JTAG_MUX_TMS",
+          "LPSPI5_PCS1",
+          "TPM6_CH3",
+          "USDHC3_DATA3"
+        ],
+        "kind": "general",
+        "pad": "GPIO_IO27",
+        "xy_um": [7000.0, -2500.0]
+      }
+    ],
+    "diameter_um": 300,
+    "length_um": 15000,
+    "package": "FCBGA548-15x15",
+    "width_um": 15000
+  },
+  "diagnostics": [],
+  "schema": 1,
+  "stage": "frozen",
+  "view": "pinout"
+}

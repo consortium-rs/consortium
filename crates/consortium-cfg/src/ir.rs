@@ -479,7 +479,7 @@ impl Function {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SystemIr {
     pub(crate) target: Target,
     pub(crate) resources: Vec<Resource>,

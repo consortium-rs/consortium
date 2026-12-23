@@ -66,6 +66,17 @@ csti check --manifest Consortium.rich.toml --emit resources
 csti check --manifest Consortium.rich.toml
 ```
 
+For the [offline views](../../content/guide/build-and-deploy.md#explore-the-clock-tree-pinout-and-ownership-grid),
+add `--format html` to the first command and redirect stdout to a file.
+The [KiCad check](../../content/guide/build-and-deploy.md#check-a-kicad-schematic)
+also has a fixture. From the repository root, the following should report seven
+of seven assigned pads with a stated function and no errors.
+
+```bash
+csti eda check --manifest examples/melt-pot/stm32mp25/Consortium.rich.toml \
+  --netlist crates/consortium-cfg/tests/eda/rich.net
+```
+
 These examples omit the peripherals that enable the melt-pot HIL checks.
 Use them for host verification only. The i.MX 95 example also needs grants
 that the FRDM board's stock System Manager configuration does not provide.

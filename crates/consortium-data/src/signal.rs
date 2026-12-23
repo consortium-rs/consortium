@@ -389,6 +389,20 @@ mod tests {
             "mimx9352",
         ] {
             let map = load(chip).unwrap_or_else(|err| panic!("{chip}: {err}"));
+            assert!(map.pads.keys().all(|name| !name.contains('/')));
+            assert!(map.signals().iter().all(|s| !s.function.contains('/')));
+            for package in map.packages() {
+                for part in &package.parts {
+                    let balls = crate::package::ball_map(part)
+                        .unwrap()
+                        .unwrap_or_else(|| panic!("missing ball map for {part}"));
+                    assert!(
+                        balls.package.starts_with(&package.name),
+                        "{part} maps to {}",
+                        balls.package
+                    );
+                }
+            }
             assert!(!map.signals().is_empty(), "{chip} has no signals");
             assert!(!map.dma_requests().is_empty(), "{chip} has no DMA requests");
         }

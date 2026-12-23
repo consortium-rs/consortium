@@ -108,9 +108,14 @@ pub struct Config {
     pub executor: std::collections::BTreeMap<String, Executor>,
 }
 
-#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Lints {
+    pub bus_swap: LintLevel,
+    pub unused_function: LintLevel,
+    /// Exact KiCad net names permitted to tie assigned signals together.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allowed_ties: Vec<String>,
     pub suspend_unsupported: LintLevel,
     pub unchecked_clock: LintLevel,
     pub imprecise_clock: LintLevel,

@@ -291,3 +291,12 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](support.md#dec-22-2026)).
 - **2026-12-22** **HAL/cfg.** `SUP-F1.3` NXP part numbers name their package, and `CFG0105`
   checks i.MX pads against it ([detail](support.md#dec-22-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-F0.1` clock tree JSON with rates, grants and origins ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-F0.2` searchable offline clock chart ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.4` inspection retains conflicting claims and diagnostics ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.5` package pinouts with assignments and possible functions ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.6` resource ownership grid with reachability and errors ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.1` KiCad S-expression reader and writer ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.2` SoC identification by package or reference ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.3` ball, function and connectivity checks ([detail](support.md#dec-23-2026)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.4` `csti eda check` with text and JSON diagnostics ([detail](support.md#dec-23-2026)).
