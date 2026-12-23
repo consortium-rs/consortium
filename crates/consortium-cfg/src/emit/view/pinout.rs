@@ -21,7 +21,10 @@ use crate::{
 };
 use consortium_data::package;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 pub(super) fn package(
     ir: &SystemIr,
@@ -55,12 +58,9 @@ pub(super) fn package(
             )
         })?;
     let (geometry, mechanical) = package::dimensions(&map.package)?;
-    let mut functions: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    let mut routes: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for s in signals.signals() {
-        functions
-            .entry(s.pad.as_str())
-            .or_default()
-            .push(&s.function);
+        routes.entry(s.pad.as_str()).or_default().push(s);
     }
     let mut balls = Vec::new();
     for (ball, pad) in &map.balls {
@@ -72,7 +72,10 @@ pub(super) fn package(
                 let mut assignment = grant_json(grant, linux);
                 let function = match (path.key_at(0), path.key_at(1), path.key_at(3)) {
                     (Some("peripheral"), Some(name), Some(signal)) => {
-                        Some(format!("{name}_{signal}").to_ascii_uppercase())
+                        Some(signals.signal_route(name, signal, pad).map_or_else(
+                            || format!("{name}_{signal}").to_ascii_uppercase(),
+                            |route| route.function.clone(),
+                        ))
                     }
                     (Some("gpio"), _, _) => ir
                         .functions()
@@ -95,16 +98,26 @@ pub(super) fn package(
         }
         problems.sort_unstable();
         problems.dedup();
-        let kind = if signals.pad(pad).is_some() {
-            "general"
-        } else {
-            special_kind(pad)
+        let kind = match signals.pad(pad) {
+            Some(p) if p.dedicated => "dedicated",
+            Some(_) => "general",
+            None => special_kind(pad),
         };
-        balls.push(json!({
+        let routes = routes.get(pad.as_str()).map_or(&[][..], Vec::as_slice);
+        let functions: Vec<_> = routes.iter().map(|route| &route.function).collect();
+        let mut entry = json!({
             "ball": ball, "xy_um": geometry.xy_um.get(ball), "pad": pad, "kind": kind,
-            "functions": functions.get(pad.as_str()).cloned().unwrap_or_default(),
+            "functions": functions,
             "assignments": assignments, "diagnostics": problems
-        }));
+        });
+        if kind == "dedicated" {
+            let peripherals: BTreeSet<_> = routes
+                .iter()
+                .filter_map(|route| route.peripheral.as_deref())
+                .collect();
+            entry["peripherals"] = json!(peripherals);
+        }
+        balls.push(entry);
     }
     Ok(json!({
         "package": map.package, "width_um": mechanical.body.width_um,

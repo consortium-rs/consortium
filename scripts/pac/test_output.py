@@ -29,6 +29,7 @@ from signal_db import (
     SIGNAL_KEYS,
     TOP_KEYS,
     family_peripherals,
+    split_dedicated_function,
 )
 from trdc import check_imx_atf, trdc_ir
 
@@ -532,7 +533,12 @@ def check_signal_db(family: str, data: dict, peripherals: set[str]) -> list[str]
         return good
 
     packages = keyed(data["packages"], PACKAGE_KEYS, "packages")
-    pads = keyed(data["pads"], PAD_KEYS, "pads")
+    pads = keyed([p for p in data["pads"] if "dedicated" not in p], PAD_KEYS, "pads")
+    for pad in (p for p in data["pads"] if "dedicated" in p):
+        if tuple(pad) == (*PAD_KEYS, "dedicated") and pad["dedicated"] is True:
+            pads.append(pad)
+        else:
+            issues.append(f"  invalid dedicated pad record: {pad!r}")
     signals = keyed(data["signals"], SIGNAL_KEYS, "signals")
     dma = keyed(data["dma"], DMA_KEYS, "dma")
 
@@ -555,15 +561,26 @@ def check_signal_db(family: str, data: dict, peripherals: set[str]) -> list[str]
             issues.append(f"  pad {pad['name']}: packages {bonded!r} not declared")
 
     declared = set(pad_names)
+    dedicated = {p["name"] for p in pads if p.get("dedicated")}
+    missing = dedicated - {s["pad"] for s in signals}
+    if missing:
+        issues.append(f"  dedicated pads without a function: {sorted(missing)}")
     seen_signals: set[tuple[str, str]] = set()
     for s in signals:
         where = f"signal {s['pad']}/{s['function']}"
         if s["pad"] not in declared:
             issues.append(f"  {where}: pad is not declared")
+        if (s["mux"] == {"kind": "dedicated"}) != (s["pad"] in dedicated):
+            issues.append(f"  {where}: route and pad disagree on dedicated status")
         if (s["pad"], s["function"]) in seen_signals:
             issues.append(f"  {where}: listed twice")
         seen_signals.add((s["pad"], s["function"]))
-        issues += check_function(s, peripherals, where)
+        if s["pad"] in dedicated:
+            expected = split_dedicated_function(family, s["function"], peripherals)
+            if (s["peripheral"], s["signal"]) != expected:
+                issues.append(f"  {where}: expected dedicated route {expected}")
+        else:
+            issues += check_function(s, peripherals, where)
         issues += check_mux(s["mux"], where)
 
     seen_requests: set[tuple[str, int]] = set()
@@ -929,13 +946,17 @@ def test_pin_impls():
             "}", 1
         )[0]
         singleton_names = Counter(re.findall(r"(\w+),", singleton_body))
-        pads = {row["name"] for row in database["pads"]}
+        pads = {row["name"] for row in database["pads"] if not row.get("dedicated")}
         emitted_pads = Counter(re.findall(r"__pad!\(crate; (\w+),", source))
         instances = {p["name"] for p in chip["peripherals"]}
         expected = Counter()
         for row in database["signals"]:
             owner, key = row["peripheral"], row["signal"]
-            if owner not in instances or key is None:
+            if (
+                owner not in instances
+                or key is None
+                or row["mux"]["kind"] == "dedicated"
+            ):
                 continue
             if key[0].isdigit():
                 key = f"_{key}"

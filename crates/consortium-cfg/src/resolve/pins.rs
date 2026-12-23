@@ -323,7 +323,7 @@ fn gpio_route(target: &Target, pad: &str) -> Result<Option<(String, u8, Mux)>, C
     let Some(map) = target.signals()? else {
         return Ok(None);
     };
-    if map.pad(pad).is_none() {
+    if !map.pad(pad).is_some_and(|pad| !pad.dedicated) {
         return Ok(None);
     }
     if target.family == Family::Stm32mp2 {

@@ -21,6 +21,7 @@ peripherals signals are matched against.
 The MCUX tables list pads per die, not per package. Which pads a package bonds
 out comes from the committed ball maps (`database/packages/ball-maps/`), whose
 part patterns (`MIMX93xxxVV`) also say which package a part number comes in.
+The ball maps also identify dedicated interface pads outside the IOMUXC table.
 
     python3 scripts/pac/parse_signals_nxp.py --all
 """
@@ -37,6 +38,7 @@ from signal_db import (
     PACKAGES_DIR,
     ROOT,
     family_peripherals,
+    split_dedicated_function,
     split_function,
     write_signal_db,
 )
@@ -63,6 +65,17 @@ CPU_PART = re.compile(r"\bCPU_(MIMX\w{4}\w{1,2}?V[A-Z])\w*_c[am]\d+\b")
 
 #: Parts in a package NXP publishes no ball map for. They resolve to no package.
 UNMAPPED_PARTS = {"MIMX95N6CVY"}
+
+# Fixed interfaces and system signals named in the ball maps. The maps also
+# contain supplies, reserved balls, and pads with incomplete mux data.
+DEDICATED_PAD = re.compile(
+    r"(?:ADC_IN\d+|AUD_(?:AUX|N_HPD|P_UTIL)|CLKIN[12]|DRAM_\w+|"
+    r"ETH_(?:PCIE1_)?(?:REF_PAD_CLK_[NP]|RESREF|[RT]X\d_[NP])|"
+    r"FCCU_ERR0|LVDS\d?_(?:CLK|D\d)_[NP]|MIPI_\w+|"
+    r"PCIE\d?_(?:REF_(?:PAD_CLK|OUT_CLK)_[NP]|[RT]X\d_[NP]|RESREF)|"
+    r"USB[12]_(?:D_[NP]|[RT]X\d_[NP]|ID|TXRTUNE|VBUS)|"
+    r"ONOFF|PMIC_(?:ON|STBY)_REQ|POR_B|RTC_XTAL[IO]|TAMPER[01]|XTAL[IO]_24M)"
+)
 
 
 def register(value: str) -> str:
@@ -113,6 +126,7 @@ def parse_packages(
 
     packages = []
     bonded: dict[str, list[str]] = {pad: [] for pad in pads}
+    dedicated: dict[str, list[str]] = {}
     for path in sorted((PACKAGES_DIR / "ball-maps").glob("*.json")):
         ball_map = json.loads(path.read_text())
         if ball_map["family"] != family:
@@ -126,13 +140,20 @@ def parse_packages(
         name = ball_map["package"]
         # The trailing `x` stands for the speed grade and revision.
         packages.append({"name": name, "parts": [f"{part}x" for part in mine]})
-        for pad in pads & set(ball_map["balls"].values()):
+        ball_pads = set(ball_map["balls"].values())
+        for pad in pads & ball_pads:
             bonded[pad].append(name)
+        for pad in ball_pads - pads:
+            if DEDICATED_PAD.fullmatch(pad):
+                dedicated.setdefault(pad, []).append(name)
     if parts:
         raise SystemExit(f"{family}: no ball map for {sorted(parts)}")
     if unbonded := sorted(pad for pad, names in bonded.items() if not names):
         raise SystemExit(f"{family}: no package bonds out {unbonded}")
-    return packages, [{"name": k, "packages": v} for k, v in bonded.items()]
+    return packages, [
+        *({"name": k, "packages": v} for k, v in bonded.items()),
+        *({"name": k, "packages": v, "dedicated": True} for k, v in dedicated.items()),
+    ]
 
 
 def dma_function(
@@ -203,6 +224,20 @@ def parse_family(family: str) -> Path:
     dma = parse_dma([src / h for h in dma_headers], peripherals)
     devices = sorted((src / "devices").glob("*.h"))
     packages, bonded = parse_packages(family, devices, pads)
+    for pad in bonded:
+        if not pad.get("dedicated"):
+            continue
+        function = pad["name"]
+        peripheral, signal = split_dedicated_function(family, function, peripherals)
+        signals.append(
+            {
+                "pad": function,
+                "function": function,
+                "peripheral": peripheral,
+                "signal": signal,
+                "mux": {"kind": "dedicated"},
+            }
+        )
 
     periph_dir = device_dir.split("/")[0] + "/periph"
     dma_sources = [

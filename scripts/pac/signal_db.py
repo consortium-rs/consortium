@@ -4,7 +4,7 @@
 sources, but both hand this module the same records and get the same file back:
 `crates/consortium-data/database/signal/<family>.json`, one per die family.
 
-Schema (every key is always present; only `mux` varies by vendor):
+Schema:
 
     {
       "family":   "stm32mp25",
@@ -18,16 +18,19 @@ Schema (every key is always present; only `mux` varies by vendor):
     }
 
 `function` is always the vendor's own name, verbatim. `peripheral` is the
-chip-dump singleton name that function belongs to, or `null` when no core of the
-family can reach it (an A-core-only block such as i.MX `ENET1`); `signal` is the
-rest of the function then, and also `null`. In a part, a lowercase `x` stands for any
+chip-dump singleton name that function belongs to, or `null` when no matching
+peripheral is known. `signal` is the name within that peripheral, or `null`
+if there is no match. In a part, a lowercase `x` stands for any
 character. ST packages are named as CubeMX names them; NXP ones as their file under
 `database/packages/coordinates/`, because i.MX 93 has two `FCBGA306` sizes. A pad's
 `packages` is `null` when the source does not say which packages bond it out.
+Pads outside the GPIO/IOMUXC mux have an additional `"dedicated": true` field.
+Their function comes from a vendor signal tag or the dedicated pad name.
 
 `mux` is `{"kind": "af", "af": n}`, `{"kind": "additional"}` (an ST pad function
 that needs no AF, such as `RTC_OUT1` or `PWR_WKUP1`), `{"kind": "analog"}` (an
-ST ADC input), or `{"kind": "iomuxc", "mux_register", "mux_mode",
+ST ADC input), `{"kind": "dedicated"}` (a fixed pad function), or
+`{"kind": "iomuxc", "mux_register", "mux_mode",
 "input_register", "input_daisy", "config_register"}` (NXP; the input pair is
 `null` when the signal has no input-select register).
 """
@@ -36,6 +39,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +62,7 @@ MUX_KINDS: dict[str, tuple[str, ...]] = {
     "af": ("af",),
     "additional": (),
     "analog": (),
+    "dedicated": (),
     "iomuxc": (
         "mux_register",
         "mux_mode",
@@ -88,7 +93,7 @@ def family_peripherals(family: str) -> set[str]:
 
 
 def split_function(
-    function: str, peripherals: set[str]
+    function: str, peripherals: Iterable[str]
 ) -> tuple[str | None, str | None]:
     """Split `USART2_TX` into (`USART2`, `TX`) by the longest matching peripheral.
 
@@ -103,6 +108,62 @@ def split_function(
     if best is None:
         return None, None
     return best, function[len(best) + 1 :] or None
+
+
+# Pad-table names that differ from the register block names in the chip dumps.
+# A shared USB host/PHY name or a DDR interface without a matching pad-facing
+# block has no alias.
+STM32_DEDICATED_ALIASES = {
+    "DSIHOST": "DSI",
+    "LVDS1": "LVDS",
+    "LVDS2": "LVDS",
+    "USB3DR": "USB3",
+}
+NXP_LVDS_ALIASES = {"LVDS0": "LVDS", "LVDS1": "LVDS"}
+DEDICATED_ALIASES = {
+    "stm32mp21": STM32_DEDICATED_ALIASES,
+    "stm32mp23": STM32_DEDICATED_ALIASES,
+    "stm32mp25": STM32_DEDICATED_ALIASES,
+    "mimx93": {
+        "ADC": "ADC1",
+        "USB1": "USB__USB_OTG1",
+        "USB2": "USB__USB_OTG2",
+    },
+    "mimx95": {
+        **NXP_LVDS_ALIASES,
+        "PCIE1": "HSIO__PCIE1__SERDES_SS",
+        "PCIE2": "HSIO__PCIE2__SERDES_SS",
+        "USB1": "HSIO__USB_3_01__USB3",
+        "USB2": "USBC",
+    },
+    "mimx952": {
+        **NXP_LVDS_ALIASES,
+        "ETH_PCIE1": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+        "MIPI_DSI": "DISPLAY__MIPI_DSI_PHY",
+        "USB1": "USB_OTG1",
+        "USB2": "USB_OTG2",
+    },
+}
+
+
+def split_dedicated_function(
+    family: str, function: str, peripherals: set[str]
+) -> tuple[str | None, str | None]:
+    """Prefer the longest chip-dump name, then try a known vendor prefix."""
+    peripheral, signal = split_function(function, peripherals)
+    if peripheral is not None:
+        return peripheral, signal
+
+    aliases = DEDICATED_ALIASES[family]
+    prefix, signal = split_function(function, aliases.keys())
+    if prefix is None or aliases[prefix] not in peripherals:
+        return None, None
+    peripheral = aliases[prefix]
+    # LVDS0 and LVDS1 can be outputs of one block. Preserve the output number.
+    output = prefix.removeprefix(peripheral)
+    if output.isdecimal() and signal is not None:
+        signal = f"{output}_{signal}"
+    return peripheral, signal
 
 
 def write_signal_db(

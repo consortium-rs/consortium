@@ -16,8 +16,9 @@
 
 use consortium_cfg::{
     Stage, compile,
+    config::VisibleCore,
     diag::DiagCtxt,
-    emit::{html, view::View},
+    emit::{html, rust, view::View},
     inspect,
     ir::ResourceKey,
 };
@@ -125,6 +126,63 @@ fn rich_views() {
             snapshot(&format!("{chip}-{name}.json"), &format!("{json}\n"));
         }
     }
+}
+
+#[test]
+fn dedicated_pins_are_claimed_without_firmware_pin_configuration() {
+    let src = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+cm33 = "./mcu"
+
+[peripheral.ucpd1]
+owner = "cm33"
+pin.cc1 = "UCPD1_CC1"
+pin.cc2 = "UCPD1_CC2"
+
+[peripheral.lvds]
+owner = "cm33"
+pin.1_d0p = "LVDS1_D0P"
+"#;
+    let path = Path::new("Consortium.toml");
+    let inspection = inspect(src, path);
+    assert_eq!(
+        inspection.stage,
+        Stage::Frozen,
+        "{:?}",
+        inspection.diagnostics
+    );
+    let view = View::Pinout.render(&inspection, src, None).unwrap();
+    let balls = view["data"]["balls"].as_array().unwrap();
+    for (ball, function, peripheral) in [
+        ("AB18", "UCPD1_CC1", "UCPD1"),
+        ("AA19", "UCPD1_CC2", "UCPD1"),
+        ("G2", "LVDS1_D0P", "LVDS"),
+    ] {
+        let entry = balls.iter().find(|entry| entry["ball"] == ball).unwrap();
+        assert_eq!(entry["pad"], function);
+        assert_eq!(entry["kind"], "dedicated");
+        assert_eq!(entry["functions"], serde_json::json!([function]));
+        assert_eq!(entry["peripherals"], serde_json::json!([peripheral]));
+        assert_eq!(entry["assignments"][0]["owner"], "cm33");
+        assert_eq!(entry["assignments"][0]["function"], function);
+    }
+
+    let mut dcx = DiagCtxt::default();
+    let frozen = compile(src, path, &mut dcx).unwrap_or_else(|_| panic!("{:?}", dcx.diagnostics()));
+    let output = rust::initialize(
+        frozen.analyses().unwrap(),
+        "cm33".parse::<VisibleCore>().unwrap(),
+        &syn::parse_quote!(shared),
+    )
+    .to_string();
+    assert!(output.contains("UCPD1"));
+    assert!(output.contains("LVDS"));
+    assert!(!output.contains("assign_pins"));
 }
 
 #[test]

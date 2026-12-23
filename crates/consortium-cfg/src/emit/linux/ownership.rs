@@ -167,6 +167,7 @@ impl Ownership {
                     for (_, id) in &driver.pins {
                         if let (ResourceKey::Pad(pad), ResourceInfo::Pad { mux, electrical }) =
                             (&ir[*id].key, &ir[*id].info)
+                            && *mux != Mux::Dedicated
                         {
                             pins.push((pad.clone(), *mux, *electrical));
                         }
@@ -514,6 +515,7 @@ impl SignalGroup {
                 Mux::Af(index) => index + 1,
                 Mux::Analog => 17,
                 Mux::Additional => 0,
+                Mux::Dedicated => unreachable!("dedicated pads are excluded from pinctrl"),
                 Mux::Iomuxc { .. } => unreachable!("STM32 pin"),
             };
             let (port, line) = stm32_pin(pad)

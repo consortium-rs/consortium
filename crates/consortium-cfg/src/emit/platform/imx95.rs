@@ -36,6 +36,7 @@ use consortium_data::sm::SmNames;
 use consortium_data::{
     config::{McoreName, VisibleCore},
     database::{MemoryRegionType, ScmiChannelKind, SmtCheck},
+    signal::Mux,
 };
 
 use crate::{
@@ -366,7 +367,15 @@ impl Plan {
                     );
                 }
                 // A GPIO pin's pad is granted as a resource of its own.
-                ResourceKey::Pad(pad) => {
+                ResourceKey::Pad(pad)
+                    if !matches!(
+                        resource.info,
+                        ResourceInfo::Pad {
+                            mux: Mux::Dedicated,
+                            ..
+                        }
+                    ) =>
+                {
                     let Some(sm) = names.pin(pad) else {
                         report(
                             unmapped(&resource.key, machine, "no System Manager pin of that name"),

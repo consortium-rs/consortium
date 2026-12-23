@@ -214,6 +214,7 @@ function pinout(data, diagnostics) {
   const colors = {
     Assigned: '#008279',
     'General pad': '#83b1d5',
+    'Dedicated pad': '#b5add3',
     Power: '#db3444',
     Ground: '#465461',
     Special: '#ccd6de',
@@ -223,9 +224,13 @@ function pinout(data, diagnostics) {
     peripherals = new Set()
   const items = balls.map((b) => {
     const [x, y] = b.xy_um
-    const kind = { power: 'Power', ground: 'Ground', general: 'General pad', special: 'Special' }[
-      b.kind
-    ]
+    const kind = {
+      power: 'Power',
+      ground: 'Ground',
+      general: 'General pad',
+      dedicated: 'Dedicated pad',
+      special: 'Special',
+    }[b.kind]
     const status = b.diagnostics.length ? 'Diagnostic' : b.assignments.length ? 'Assigned' : kind
     const label = [
       b.ball,
@@ -233,6 +238,7 @@ function pinout(data, diagnostics) {
       kind,
       ...b.assignments.map((g) => g.function),
       ...b.functions,
+      ...(b.peripherals || []),
     ].join(' ')
     const el = svg(drawing, 'circle', {
       cx: x,
@@ -262,9 +268,10 @@ function pinout(data, diagnostics) {
         fill: 'none',
       })
     }
-    const blocks = new Set()
+    const blocks = new Set(
+      b.peripherals || b.functions.filter((f) => f.includes('_')).map((f) => f.split('_')[0]),
+    )
     for (const g of b.assignments) owners.add(g.owner)
-    for (const f of b.functions) if (f.includes('_')) blocks.add(f.split('_')[0])
     for (const block of blocks) peripherals.add(block)
     function select() {
       drawing.querySelector('.active')?.classList.remove('active')
@@ -272,11 +279,12 @@ function pinout(data, diagnostics) {
       describe(b.ball + ' · ' + b.pad)
       field('Pin type', kind)
       field('Top view', data.package + '\n' + w / 1000 + ' × ' + h / 1000 + ' mm')
-      field('Centre · µm', x + ', ' + y)
+      field('Centre', `(${x}, ${y}) µm`)
       field('Diameter', d + ' µm')
       problems(b.diagnostics, diagnostics)
       for (const g of b.assignments) grant(g)
-      field('Possible functions', b.functions.join('\n') || 'Dedicated ball')
+      if (b.peripherals?.length) field('Peripheral', b.peripherals.join('\n'))
+      if (b.functions.length) field('Possible functions', b.functions.join('\n'))
     }
     el.onclick = select
     el.onfocus = select

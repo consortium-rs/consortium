@@ -36,6 +36,46 @@
   ],
   "pads": [
     {
+      "name": "ADC_IN0",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN1",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN2",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN3",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN4",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN5",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN6",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ADC_IN7",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
       "name": "CCM_CLKO1",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
@@ -52,6 +92,16 @@
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
     {
+      "name": "CLKIN1",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "CLKIN2",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
       "name": "DAP_TCLK_SWCLK",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
@@ -66,6 +116,406 @@
     {
       "name": "DAP_TMS_SWDIO",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
+    },
+    {
+      "name": "DRAM_ATO",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA0_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA0_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA1_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA1_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA2_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA2_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA3_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA3_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA4_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA4_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA5_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA5_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA6_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA6_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA7_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CA7_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CK_C_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CK_C_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CK_T_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_CK_T_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DMI0_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DMI0_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DMI1_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DMI1_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ00_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ00_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ01_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ01_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ02_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ02_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ03_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ03_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ04_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ04_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ05_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ05_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ06_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ06_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ07_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ07_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ08_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ08_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ09_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ09_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ10_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ10_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ11_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ11_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ12_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ12_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ13_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ13_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ14_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ14_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ15_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQ15_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS0_C_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS0_C_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS0_T_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS0_T_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS1_C_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS1_C_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS1_T_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DQS1_T_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_DTO",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_LP4CKE_LP5CS0_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_LP4CKE_LP5CS0_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_LP4CKE_LP5CS1_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_LP4CKE_LP5CS1_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_RESET_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK0_C_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK0_C_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK0_T_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK0_T_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK1_C_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK1_C_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK1_T_A",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_WCK1_T_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "DRAM_ZN",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
     },
     {
       "name": "ENET1_MDC",
@@ -178,6 +628,46 @@
     {
       "name": "ENET2_TX_CTL",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
+    },
+    {
+      "name": "ETH_PCIE1_REF_PAD_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_REF_PAD_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_RESREF",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_RX0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_RX0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_TX0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ETH_PCIE1_TX0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "FCCU_ERR0",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
     },
     {
       "name": "GPIO_IO00",
@@ -348,6 +838,236 @@
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
     {
+      "name": "LVDS0_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D1_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D1_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D2_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D2_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D3_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS0_D3_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D1_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D1_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D2_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D2_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D3_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "LVDS1_D3_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI1_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI1_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI2_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI2_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D1_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D1_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D2_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D2_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D3_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_CSI_D3_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D0_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D0_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D1_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D1_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D2_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D2_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D3_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_DSI_D3_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "MIPI_REXT",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "ONOFF",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "PCIE_REF_OUT_CLK_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "PCIE_REF_OUT_CLK_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
       "name": "PDM_BIT_STREAM0",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
@@ -358,6 +1078,31 @@
     {
       "name": "PDM_CLK",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
+    },
+    {
+      "name": "PMIC_ON_REQ",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "PMIC_STBY_REQ",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "POR_B",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "RTC_XTALI",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "RTC_XTALO",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
     },
     {
       "name": "SAI1_RXD0",
@@ -480,6 +1225,16 @@
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
     {
+      "name": "TAMPER0",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "TAMPER1",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
       "name": "UART1_RXD",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
     },
@@ -494,6 +1249,56 @@
     {
       "name": "UART2_TXD",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
+    },
+    {
+      "name": "USB1_D_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB1_D_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB1_ID",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB1_TXRTUNE",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB1_VBUS",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB2_D_N",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB2_D_P",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB2_ID",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB2_TXRTUNE",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "USB2_VBUS",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
     },
     {
       "name": "WDOG_ANY",
@@ -546,9 +1351,91 @@
     {
       "name": "XSPI1_SS1_B",
       "packages": ["FCBGA492-15x15", "FCBGA716-19x19"]
+    },
+    {
+      "name": "XTALI_24M",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
+    },
+    {
+      "name": "XTALO_24M",
+      "packages": ["FCBGA492-15x15", "FCBGA716-19x19"],
+      "dedicated": true
     }
   ],
   "signals": [
+    {
+      "pad": "ADC_IN0",
+      "function": "ADC_IN0",
+      "peripheral": "ADC",
+      "signal": "IN0",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN1",
+      "function": "ADC_IN1",
+      "peripheral": "ADC",
+      "signal": "IN1",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN2",
+      "function": "ADC_IN2",
+      "peripheral": "ADC",
+      "signal": "IN2",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN3",
+      "function": "ADC_IN3",
+      "peripheral": "ADC",
+      "signal": "IN3",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN4",
+      "function": "ADC_IN4",
+      "peripheral": "ADC",
+      "signal": "IN4",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN5",
+      "function": "ADC_IN5",
+      "peripheral": "ADC",
+      "signal": "IN5",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN6",
+      "function": "ADC_IN6",
+      "peripheral": "ADC",
+      "signal": "IN6",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ADC_IN7",
+      "function": "ADC_IN7",
+      "peripheral": "ADC",
+      "signal": "IN7",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
     {
       "pad": "CCM_CLKO1",
       "function": "CLKO_1",
@@ -799,6 +1686,24 @@
         "input_register": null,
         "input_daisy": null,
         "config_register": "0x443c0310"
+      }
+    },
+    {
+      "pad": "CLKIN1",
+      "function": "CLKIN1",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "CLKIN2",
+      "function": "CLKIN2",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
       }
     },
     {
@@ -1107,6 +2012,726 @@
         "input_register": "0x443c0600",
         "input_daisy": 0,
         "config_register": "0x443c0234"
+      }
+    },
+    {
+      "pad": "DRAM_ATO",
+      "function": "DRAM_ATO",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA0_A",
+      "function": "DRAM_CA0_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA0_B",
+      "function": "DRAM_CA0_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA1_A",
+      "function": "DRAM_CA1_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA1_B",
+      "function": "DRAM_CA1_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA2_A",
+      "function": "DRAM_CA2_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA2_B",
+      "function": "DRAM_CA2_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA3_A",
+      "function": "DRAM_CA3_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA3_B",
+      "function": "DRAM_CA3_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA4_A",
+      "function": "DRAM_CA4_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA4_B",
+      "function": "DRAM_CA4_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA5_A",
+      "function": "DRAM_CA5_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA5_B",
+      "function": "DRAM_CA5_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA6_A",
+      "function": "DRAM_CA6_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA6_B",
+      "function": "DRAM_CA6_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA7_A",
+      "function": "DRAM_CA7_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CA7_B",
+      "function": "DRAM_CA7_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CK_C_A",
+      "function": "DRAM_CK_C_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CK_C_B",
+      "function": "DRAM_CK_C_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CK_T_A",
+      "function": "DRAM_CK_T_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_CK_T_B",
+      "function": "DRAM_CK_T_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DMI0_A",
+      "function": "DRAM_DMI0_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DMI0_B",
+      "function": "DRAM_DMI0_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DMI1_A",
+      "function": "DRAM_DMI1_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DMI1_B",
+      "function": "DRAM_DMI1_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ00_A",
+      "function": "DRAM_DQ00_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ00_B",
+      "function": "DRAM_DQ00_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ01_A",
+      "function": "DRAM_DQ01_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ01_B",
+      "function": "DRAM_DQ01_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ02_A",
+      "function": "DRAM_DQ02_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ02_B",
+      "function": "DRAM_DQ02_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ03_A",
+      "function": "DRAM_DQ03_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ03_B",
+      "function": "DRAM_DQ03_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ04_A",
+      "function": "DRAM_DQ04_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ04_B",
+      "function": "DRAM_DQ04_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ05_A",
+      "function": "DRAM_DQ05_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ05_B",
+      "function": "DRAM_DQ05_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ06_A",
+      "function": "DRAM_DQ06_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ06_B",
+      "function": "DRAM_DQ06_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ07_A",
+      "function": "DRAM_DQ07_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ07_B",
+      "function": "DRAM_DQ07_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ08_A",
+      "function": "DRAM_DQ08_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ08_B",
+      "function": "DRAM_DQ08_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ09_A",
+      "function": "DRAM_DQ09_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ09_B",
+      "function": "DRAM_DQ09_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ10_A",
+      "function": "DRAM_DQ10_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ10_B",
+      "function": "DRAM_DQ10_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ11_A",
+      "function": "DRAM_DQ11_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ11_B",
+      "function": "DRAM_DQ11_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ12_A",
+      "function": "DRAM_DQ12_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ12_B",
+      "function": "DRAM_DQ12_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ13_A",
+      "function": "DRAM_DQ13_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ13_B",
+      "function": "DRAM_DQ13_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ14_A",
+      "function": "DRAM_DQ14_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ14_B",
+      "function": "DRAM_DQ14_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ15_A",
+      "function": "DRAM_DQ15_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQ15_B",
+      "function": "DRAM_DQ15_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS0_C_A",
+      "function": "DRAM_DQS0_C_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS0_C_B",
+      "function": "DRAM_DQS0_C_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS0_T_A",
+      "function": "DRAM_DQS0_T_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS0_T_B",
+      "function": "DRAM_DQS0_T_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS1_C_A",
+      "function": "DRAM_DQS1_C_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS1_C_B",
+      "function": "DRAM_DQS1_C_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS1_T_A",
+      "function": "DRAM_DQS1_T_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DQS1_T_B",
+      "function": "DRAM_DQS1_T_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_DTO",
+      "function": "DRAM_DTO",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_LP4CKE_LP5CS0_A",
+      "function": "DRAM_LP4CKE_LP5CS0_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_LP4CKE_LP5CS0_B",
+      "function": "DRAM_LP4CKE_LP5CS0_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_LP4CKE_LP5CS1_A",
+      "function": "DRAM_LP4CKE_LP5CS1_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_LP4CKE_LP5CS1_B",
+      "function": "DRAM_LP4CKE_LP5CS1_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_RESET_N",
+      "function": "DRAM_RESET_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK0_C_A",
+      "function": "DRAM_WCK0_C_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK0_C_B",
+      "function": "DRAM_WCK0_C_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK0_T_A",
+      "function": "DRAM_WCK0_T_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK0_T_B",
+      "function": "DRAM_WCK0_T_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK1_C_A",
+      "function": "DRAM_WCK1_C_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK1_C_B",
+      "function": "DRAM_WCK1_C_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK1_T_A",
+      "function": "DRAM_WCK1_T_A",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_WCK1_T_B",
+      "function": "DRAM_WCK1_T_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "DRAM_ZN",
+      "function": "DRAM_ZN",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
       }
     },
     {
@@ -3291,6 +4916,78 @@
         "input_register": null,
         "input_daisy": null,
         "config_register": "0x443c0364"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_REF_PAD_CLK_N",
+      "function": "ETH_PCIE1_REF_PAD_CLK_N",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "REF_PAD_CLK_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_REF_PAD_CLK_P",
+      "function": "ETH_PCIE1_REF_PAD_CLK_P",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "REF_PAD_CLK_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_RESREF",
+      "function": "ETH_PCIE1_RESREF",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "RESREF",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_RX0_N",
+      "function": "ETH_PCIE1_RX0_N",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "RX0_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_RX0_P",
+      "function": "ETH_PCIE1_RX0_P",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "RX0_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_TX0_N",
+      "function": "ETH_PCIE1_TX0_N",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "TX0_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ETH_PCIE1_TX0_P",
+      "function": "ETH_PCIE1_TX0_P",
+      "peripheral": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+      "signal": "TX0_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "FCCU_ERR0",
+      "function": "FCCU_ERR0",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
       }
     },
     {
@@ -6892,6 +8589,420 @@
       }
     },
     {
+      "pad": "LVDS0_CLK_N",
+      "function": "LVDS0_CLK_N",
+      "peripheral": "LVDS",
+      "signal": "0_CLK_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_CLK_P",
+      "function": "LVDS0_CLK_P",
+      "peripheral": "LVDS",
+      "signal": "0_CLK_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D0_N",
+      "function": "LVDS0_D0_N",
+      "peripheral": "LVDS",
+      "signal": "0_D0_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D0_P",
+      "function": "LVDS0_D0_P",
+      "peripheral": "LVDS",
+      "signal": "0_D0_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D1_N",
+      "function": "LVDS0_D1_N",
+      "peripheral": "LVDS",
+      "signal": "0_D1_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D1_P",
+      "function": "LVDS0_D1_P",
+      "peripheral": "LVDS",
+      "signal": "0_D1_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D2_N",
+      "function": "LVDS0_D2_N",
+      "peripheral": "LVDS",
+      "signal": "0_D2_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D2_P",
+      "function": "LVDS0_D2_P",
+      "peripheral": "LVDS",
+      "signal": "0_D2_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D3_N",
+      "function": "LVDS0_D3_N",
+      "peripheral": "LVDS",
+      "signal": "0_D3_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS0_D3_P",
+      "function": "LVDS0_D3_P",
+      "peripheral": "LVDS",
+      "signal": "0_D3_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_CLK_N",
+      "function": "LVDS1_CLK_N",
+      "peripheral": "LVDS",
+      "signal": "1_CLK_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_CLK_P",
+      "function": "LVDS1_CLK_P",
+      "peripheral": "LVDS",
+      "signal": "1_CLK_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D0_N",
+      "function": "LVDS1_D0_N",
+      "peripheral": "LVDS",
+      "signal": "1_D0_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D0_P",
+      "function": "LVDS1_D0_P",
+      "peripheral": "LVDS",
+      "signal": "1_D0_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D1_N",
+      "function": "LVDS1_D1_N",
+      "peripheral": "LVDS",
+      "signal": "1_D1_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D1_P",
+      "function": "LVDS1_D1_P",
+      "peripheral": "LVDS",
+      "signal": "1_D1_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D2_N",
+      "function": "LVDS1_D2_N",
+      "peripheral": "LVDS",
+      "signal": "1_D2_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D2_P",
+      "function": "LVDS1_D2_P",
+      "peripheral": "LVDS",
+      "signal": "1_D2_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D3_N",
+      "function": "LVDS1_D3_N",
+      "peripheral": "LVDS",
+      "signal": "1_D3_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "LVDS1_D3_P",
+      "function": "LVDS1_D3_P",
+      "peripheral": "LVDS",
+      "signal": "1_D3_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI1_CLK_N",
+      "function": "MIPI_CSI1_CLK_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI1_CLK_P",
+      "function": "MIPI_CSI1_CLK_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI2_CLK_N",
+      "function": "MIPI_CSI2_CLK_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI2_CLK_P",
+      "function": "MIPI_CSI2_CLK_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D0_N",
+      "function": "MIPI_CSI_D0_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D0_P",
+      "function": "MIPI_CSI_D0_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D1_N",
+      "function": "MIPI_CSI_D1_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D1_P",
+      "function": "MIPI_CSI_D1_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D2_N",
+      "function": "MIPI_CSI_D2_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D2_P",
+      "function": "MIPI_CSI_D2_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D3_N",
+      "function": "MIPI_CSI_D3_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_CSI_D3_P",
+      "function": "MIPI_CSI_D3_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_CLK_N",
+      "function": "MIPI_DSI_CLK_N",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "CLK_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_CLK_P",
+      "function": "MIPI_DSI_CLK_P",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "CLK_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D0_N",
+      "function": "MIPI_DSI_D0_N",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D0_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D0_P",
+      "function": "MIPI_DSI_D0_P",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D0_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D1_N",
+      "function": "MIPI_DSI_D1_N",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D1_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D1_P",
+      "function": "MIPI_DSI_D1_P",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D1_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D2_N",
+      "function": "MIPI_DSI_D2_N",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D2_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D2_P",
+      "function": "MIPI_DSI_D2_P",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D2_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D3_N",
+      "function": "MIPI_DSI_D3_N",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D3_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_DSI_D3_P",
+      "function": "MIPI_DSI_D3_P",
+      "peripheral": "DISPLAY__MIPI_DSI_PHY",
+      "signal": "D3_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "MIPI_REXT",
+      "function": "MIPI_REXT",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "ONOFF",
+      "function": "ONOFF",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "PCIE_REF_OUT_CLK_N",
+      "function": "PCIE_REF_OUT_CLK_N",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "PCIE_REF_OUT_CLK_P",
+      "function": "PCIE_REF_OUT_CLK_P",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
       "pad": "PDM_BIT_STREAM0",
       "function": "CAN1_RX",
       "peripheral": "CAN1",
@@ -7155,6 +9266,51 @@
         "input_register": null,
         "input_daisy": null,
         "config_register": "0x443c043c"
+      }
+    },
+    {
+      "pad": "PMIC_ON_REQ",
+      "function": "PMIC_ON_REQ",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "PMIC_STBY_REQ",
+      "function": "PMIC_STBY_REQ",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "POR_B",
+      "function": "POR_B",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "RTC_XTALI",
+      "function": "RTC_XTALI",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "RTC_XTALO",
+      "function": "RTC_XTALO",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
       }
     },
     {
@@ -9482,6 +11638,24 @@
       }
     },
     {
+      "pad": "TAMPER0",
+      "function": "TAMPER0",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "TAMPER1",
+      "function": "TAMPER1",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
       "pad": "UART1_RXD",
       "function": "GPIO1_IO_4",
       "peripheral": "GPIO1",
@@ -9773,6 +11947,96 @@
         "input_register": null,
         "input_daisy": null,
         "config_register": "0x443c0438"
+      }
+    },
+    {
+      "pad": "USB1_D_N",
+      "function": "USB1_D_N",
+      "peripheral": "USB_OTG1",
+      "signal": "D_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB1_D_P",
+      "function": "USB1_D_P",
+      "peripheral": "USB_OTG1",
+      "signal": "D_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB1_ID",
+      "function": "USB1_ID",
+      "peripheral": "USB_OTG1",
+      "signal": "ID",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB1_TXRTUNE",
+      "function": "USB1_TXRTUNE",
+      "peripheral": "USB_OTG1",
+      "signal": "TXRTUNE",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB1_VBUS",
+      "function": "USB1_VBUS",
+      "peripheral": "USB_OTG1",
+      "signal": "VBUS",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB2_D_N",
+      "function": "USB2_D_N",
+      "peripheral": "USB_OTG2",
+      "signal": "D_N",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB2_D_P",
+      "function": "USB2_D_P",
+      "peripheral": "USB_OTG2",
+      "signal": "D_P",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB2_ID",
+      "function": "USB2_ID",
+      "peripheral": "USB_OTG2",
+      "signal": "ID",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB2_TXRTUNE",
+      "function": "USB2_TXRTUNE",
+      "peripheral": "USB_OTG2",
+      "signal": "TXRTUNE",
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "USB2_VBUS",
+      "function": "USB2_VBUS",
+      "peripheral": "USB_OTG2",
+      "signal": "VBUS",
+      "mux": {
+        "kind": "dedicated"
       }
     },
     {
@@ -10725,6 +12989,24 @@
         "input_register": "0x443c064c",
         "input_daisy": 1,
         "config_register": "0x443c03f8"
+      }
+    },
+    {
+      "pad": "XTALI_24M",
+      "function": "XTALI_24M",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
+      }
+    },
+    {
+      "pad": "XTALO_24M",
+      "function": "XTALO_24M",
+      "peripheral": null,
+      "signal": null,
+      "mux": {
+        "kind": "dedicated"
       }
     }
   ],

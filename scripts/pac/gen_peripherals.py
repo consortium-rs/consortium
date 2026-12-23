@@ -608,7 +608,11 @@ def pin_lines(
     markers = set()
     for row in signals["signals"]:
         owner, signal = row["peripheral"], row["signal"]
-        if owner not in instances or signal is None:
+        if (
+            owner not in instances
+            or signal is None
+            or row["mux"]["kind"] == "dedicated"
+        ):
             continue
         marker = signal if not signal[0].isdigit() else f"_{signal}"
         markers.add(marker)
@@ -650,6 +654,8 @@ def pin_lines(
     out.extend(f"    pub enum {marker} {{}}" for marker in sorted(markers))
     out.extend(["}", "", "#[rustfmt::skip]", "mod pad_bindings {"])
     for pad in signals["pads"]:
+        if pad.get("dedicated"):
+            continue
         name = pad["name"]
         bank = "None"
         if stm32 and f"GPIO{name[1]}" in banks:
@@ -819,7 +825,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
     for singleton in singleton_names(peripherals, target):
         out.append(f"    {singleton},")
     if signals is not None:
-        out.extend(f"    {pad['name']}," for pad in signals["pads"])
+        out.extend(
+            f"    {pad['name']}," for pad in signals["pads"] if not pad.get("dedicated")
+        )
     out.append("}")
     out.append("")
     if signals is not None:

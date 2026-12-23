@@ -238,10 +238,11 @@ impl Board<'_> {
                     .key(name)
                     .key("pin")
                     .key(signal);
-                assignments.insert(
-                    pin.pad().to_ascii_uppercase(),
-                    (format!("{name}_{signal}").to_ascii_uppercase(), path),
+                let function = signals.signal_route(name, signal, pin.pad()).map_or_else(
+                    || format!("{name}_{signal}").to_ascii_uppercase(),
+                    |route| route.function.clone(),
                 );
+                assignments.insert(pin.pad().to_ascii_uppercase(), (function, path));
             }
         }
         for pad in config.gpio.keys() {
