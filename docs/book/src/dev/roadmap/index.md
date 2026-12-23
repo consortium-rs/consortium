@@ -47,13 +47,13 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 
 ## Summary
 
-| Track                     | Contents                                                                                   | State                                                              |
-| ------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                             | `SUP-A` and `SUP-B` done; `SUP-C` built, its board runs open       |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                       | `-memory` validated on hardware; wired transports host-tested only |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), ORT, CMSE secure firmware, boot integration | TEE and HMI work on the host; ORT and FFI not started              |
-| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                                     | Not started; gated on ST and NXP being complete                    |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                           | `CLN-B` done; the rest gated on `SUP-D`                            |
+| Track                     | Contents                                                                            | State                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                      | `SUP-A` and `SUP-B` done; `SUP-C` built, its board runs open       |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                | `-memory` validated on hardware; wired transports host-tested only |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY) | TEE and HMI work on the host; NPU and CRY planned                  |
+| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                              | Not started; gated on ST and NXP being complete                    |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                    | `CLN-B` done; the rest gated on `SUP-D`                            |
 
 Four rules set the order:
 
@@ -97,9 +97,10 @@ valid only from a power-on reset, and every runbook power-cycles first.
 
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
 `COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest; `EXP-A2` TEE on
-hardware, `EXP-B` the Pocket production shell, `EXP-D` CMSE secure firmware; `SUP-E`
+hardware, `EXP-B` the Pocket production shell; `SUP-E`
 HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
-models and new protocols; `BRD`; `EXP-C` ORT once it has a design.
+models and new protocols; `BRD`; [`EXP-C` NPU inference](expansion.md#exp-c-npu-inference).
+[`EXP-D` Crypto (CRY)](expansion.md#exp-d-crypto-cry) comes late, after initial `SUP-E` work.
 
 ## Questions for Discussion
 
@@ -152,7 +153,7 @@ None open. New questions go here until they are decided.
     line's RIF CID filtering (RM0457 §34.6.3), so its RIF entry must be applied.
 - **Boot-firmware inputs are staged, not built** (2026-12-11). Generated configuration for
   other projects (OP-TEE's RIF trees, the System Manager configuration) goes into `dist/`;
-  rebuilding the boot firmware stays with the BSP until `EXP-E`.
+  rebuilding the boot firmware stays with the BSP. `EXP-D` covers only the inputs needed for CRY.
 - **Shared and secure STM32MP2 pins are rejected** (2026-12-11). Pins with no CID and A-core
   pins in the secure world have no manifest spelling until `SUP-D4`.
 - **Suspend is unsupported and documented** (2026-12-11). On i.MX 93, TF-A takes OCRAM and

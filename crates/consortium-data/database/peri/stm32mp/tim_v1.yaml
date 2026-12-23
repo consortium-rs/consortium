@@ -1,5 +1,5 @@
 block/TIM:
-  description: ''
+  description: Advanced timer register layout
   items:
     - name: CR1
       byte_offset: 0
@@ -25,14 +25,12 @@ block/TIM:
       byte_offset: 20
       description: TIM event generation register
       fieldset: TIM_EGR
-    - name: CCMR1
+    - name: CCMR_OUTPUT
       byte_offset: 24
-      description: TIM capture/compare mode register 1
-      fieldset: TIM_CCMR1
-    - name: CCMR2
-      byte_offset: 28
-      description: TIM capture/compare mode register 2
-      fieldset: TIM_CCMR2
+      array:
+        len: 2
+        stride: 4
+      fieldset: TIM_CCMR_OUTPUT
     - name: CCER
       byte_offset: 32
       description: TIM capture/compare enable register
@@ -53,22 +51,12 @@ block/TIM:
       byte_offset: 48
       description: TIM repetition counter register
       fieldset: TIM_RCR
-    - name: CCR1
+    - name: CCR
       byte_offset: 52
-      description: TIM capture/compare register 1
-      fieldset: TIM_CCR1
-    - name: CCR2
-      byte_offset: 56
-      description: TIM capture/compare register 2
-      fieldset: TIM_CCR2
-    - name: CCR3
-      byte_offset: 60
-      description: TIM capture/compare register 3
-      fieldset: TIM_CCR3
-    - name: CCR4
-      byte_offset: 64
-      description: TIM capture/compare register 4
-      fieldset: TIM_CCR4
+      array:
+        len: 4
+        stride: 4
+      fieldset: TIM_CCR
     - name: BDTR
       byte_offset: 68
       description: TIM break and dead-time register
@@ -100,9 +88,149 @@ block/TIM:
     - name: AF1
       byte_offset: 96
       description: TIM alternate function option register 1
+      fieldset: TIM_AF1
     - name: AF2
       byte_offset: 100
       description: TIM alternate function option register 2
+      fieldset: TIM_AF2
+    - name: DCR
+      byte_offset: 988
+      description: TIM DMA control register
+      fieldset: TIM_DCR
+    - name: DMAR
+      byte_offset: 992
+      description: TIM DMA address for full transfer
+      fieldset: TIM_DMAR
+    - name: HWCFGR2
+      byte_offset: 1004
+      description: TIM hardware configuration 2 register
+      fieldset: TIM_HWCFGR2
+    - name: HWCFGR1
+      byte_offset: 1008
+      description: TIM hardware configuration 1 register
+      fieldset: TIM_HWCFGR1
+    - name: VERR
+      byte_offset: 1012
+      description: TIM version register
+      fieldset: TIM_VERR
+    - name: IPIDR
+      byte_offset: 1016
+      description: TIM IP identification register
+      fieldset: TIM_IPIDR
+    - name: SIDR
+      byte_offset: 1020
+      description: TIM size ID register
+      fieldset: TIM_SIDR
+block/TIM_INPUT:
+  description: Input-mode overlay for channels 1 through 4
+  items:
+    - name: CCMR_INPUT
+      byte_offset: 24
+      array:
+        len: 2
+        stride: 4
+      fieldset: TIM_CCMR_INPUT
+block/TIM_BASIC:
+  description: Basic timer register layout
+  items:
+    - name: CR1
+      byte_offset: 0
+      description: TIM control register 1
+      fieldset: TIM_CR1
+    - name: CR2
+      byte_offset: 4
+      description: TIM control register 2
+      fieldset: TIM_CR2
+    - name: DIER
+      byte_offset: 12
+      description: TIM DMA/interrupt enable register
+      fieldset: TIM_DIER
+    - name: SR
+      byte_offset: 16
+      description: TIM status register
+      fieldset: TIM_SR
+    - name: EGR
+      byte_offset: 20
+      description: TIM event generation register
+      fieldset: TIM_EGR
+    - name: CNT
+      byte_offset: 36
+      description: TIM counter register
+      fieldset: TIM_CNT
+    - name: PSC
+      byte_offset: 40
+      description: TIM prescaler
+      fieldset: TIM_PSC
+    - name: ARR
+      byte_offset: 44
+      description: TIM auto-reload register
+      fieldset: TIM_ARR
+block/TIM_GENERAL_PURPOSE:
+  description: Four-channel general-purpose timer register layout
+  items:
+    - name: CR1
+      byte_offset: 0
+      description: TIM control register 1
+      fieldset: TIM_CR1
+    - name: CR2
+      byte_offset: 4
+      description: TIM control register 2
+      fieldset: TIM_CR2
+    - name: SMCR
+      byte_offset: 8
+      description: TIM slave mode control register
+      fieldset: TIM_SMCR
+    - name: DIER
+      byte_offset: 12
+      description: TIM DMA/interrupt enable register
+      fieldset: TIM_DIER
+    - name: SR
+      byte_offset: 16
+      description: TIM status register
+      fieldset: TIM_SR
+    - name: EGR
+      byte_offset: 20
+      description: TIM event generation register
+      fieldset: TIM_EGR
+    - name: CCMR_OUTPUT
+      byte_offset: 24
+      array:
+        len: 2
+        stride: 4
+      fieldset: TIM_CCMR_OUTPUT
+    - name: CCER
+      byte_offset: 32
+      description: TIM capture/compare enable register
+      fieldset: TIM_CCER
+    - name: CNT
+      byte_offset: 36
+      description: TIM counter register
+      fieldset: TIM_CNT
+    - name: PSC
+      byte_offset: 40
+      description: TIM prescaler
+      fieldset: TIM_PSC
+    - name: ARR
+      byte_offset: 44
+      description: TIM auto-reload register
+      fieldset: TIM_ARR
+    - name: CCR
+      byte_offset: 52
+      array:
+        len: 4
+        stride: 4
+      fieldset: TIM_CCR
+    - name: ECR
+      byte_offset: 88
+      description: TIM timer encoder control register
+      fieldset: TIM_ECR
+    - name: TISEL
+      byte_offset: 92
+      description: TIM timer Input Selection register
+      fieldset: TIM_TISEL
+    - name: AF1
+      byte_offset: 96
+      description: TIM alternate function option register 1
     - name: DCR
       byte_offset: 988
       description: TIM DMA control register
@@ -299,22 +427,13 @@ fieldset/TIM_DIER:
       bit_offset: 0
       bit_size: 1
       description: Update interrupt enable
-    - name: CC1IE
+    - name: CCIE
       bit_offset: 1
       bit_size: 1
-      description: Capture/Compare 1 interrupt enable
-    - name: CC2IE
-      bit_offset: 2
-      bit_size: 1
-      description: Capture/Compare 2 interrupt enable
-    - name: CC3IE
-      bit_offset: 3
-      bit_size: 1
-      description: Capture/Compare 3 interrupt enable
-    - name: CC4IE
-      bit_offset: 4
-      bit_size: 1
-      description: Capture/Compare 4 interrupt enable
+      array:
+        len: 4
+        stride: 1
+      description: Capture/Compare interrupt enable
     - name: COMIE
       bit_offset: 5
       bit_size: 1
@@ -331,22 +450,13 @@ fieldset/TIM_DIER:
       bit_offset: 8
       bit_size: 1
       description: Update DMA request enable
-    - name: CC1DE
+    - name: CCDE
       bit_offset: 9
       bit_size: 1
-      description: Capture/Compare 1 DMA request enable
-    - name: CC2DE
-      bit_offset: 10
-      bit_size: 1
-      description: Capture/Compare 2 DMA request enable
-    - name: CC3DE
-      bit_offset: 11
-      bit_size: 1
-      description: Capture/Compare 3 DMA request enable
-    - name: CC4DE
-      bit_offset: 12
-      bit_size: 1
-      description: Capture/Compare 4 DMA request enable
+      array:
+        len: 4
+        stride: 1
+      description: Capture/Compare DMA request enable
     - name: COMDE
       bit_offset: 13
       bit_size: 1
@@ -378,22 +488,13 @@ fieldset/TIM_SR:
       bit_offset: 0
       bit_size: 1
       description: Update interrupt Flag
-    - name: CC1IF
+    - name: CCIF
       bit_offset: 1
       bit_size: 1
-      description: Capture/Compare 1 interrupt Flag
-    - name: CC2IF
-      bit_offset: 2
-      bit_size: 1
-      description: Capture/Compare 2 interrupt Flag
-    - name: CC3IF
-      bit_offset: 3
-      bit_size: 1
-      description: Capture/Compare 3 interrupt Flag
-    - name: CC4IF
-      bit_offset: 4
-      bit_size: 1
-      description: Capture/Compare 4 interrupt Flag
+      array:
+        len: 4
+        stride: 1
+      description: Capture/Compare interrupt Flag
     - name: COMIF
       bit_offset: 5
       bit_size: 1
@@ -410,22 +511,13 @@ fieldset/TIM_SR:
       bit_offset: 8
       bit_size: 1
       description: Break 2 interrupt Flag
-    - name: CC1OF
+    - name: CCOF
       bit_offset: 9
       bit_size: 1
-      description: Capture/Compare 1 Overcapture Flag
-    - name: CC2OF
-      bit_offset: 10
-      bit_size: 1
-      description: Capture/Compare 2 Overcapture Flag
-    - name: CC3OF
-      bit_offset: 11
-      bit_size: 1
-      description: Capture/Compare 3 Overcapture Flag
-    - name: CC4OF
-      bit_offset: 12
-      bit_size: 1
-      description: Capture/Compare 4 Overcapture Flag
+      array:
+        len: 4
+        stride: 1
+      description: Capture/Compare Overcapture Flag
     - name: SBIF
       bit_offset: 13
       bit_size: 1
@@ -493,175 +585,101 @@ fieldset/TIM_EGR:
       bit_offset: 8
       bit_size: 1
       description: Break 2 Generation
-fieldset/TIM_CCMR1:
-  description: ''
+fieldset/TIM_CCMR_OUTPUT:
   fields:
-    - name: CC1S
+    - name: CCS
       bit_offset: 0
       bit_size: 2
-      description: CC1S[1:0] bits (Capture/Compare 1 Selection)
-    - name: OC1FE
+      array:
+        len: 2
+        stride: 8
+      description: Capture/compare selection
+    - name: OCFE
       bit_offset: 2
       bit_size: 1
-      description: Output Compare 1 Fast enable
-    - name: OC1PE
+      array:
+        len: 2
+        stride: 8
+      description: Output compare fast enable
+    - name: OCPE
       bit_offset: 3
       bit_size: 1
-      description: Output Compare 1 Preload enable
-    - name: OC1M
+      array:
+        len: 2
+        stride: 8
+      description: Output compare preload enable
+    - name: OCM
       bit_offset:
         - start: 4
           end: 6
         - start: 16
           end: 16
       bit_size: 4
-      description: OC1M[2:0] bits (Output Compare 1 Mode)
-    - name: OC1CE
+      array:
+        len: 2
+        stride: 8
+      description: Output compare mode
+    - name: OCCE
       bit_offset: 7
       bit_size: 1
-      description: Output Compare 1 Clear Enable
-    - name: CC2S
-      bit_offset: 8
-      bit_size: 2
-      description: CC2S[1:0] bits (Capture/Compare 2 Selection)
-    - name: OC2FE
-      bit_offset: 10
-      bit_size: 1
-      description: Output Compare 2 Fast enable
-    - name: OC2PE
-      bit_offset: 11
-      bit_size: 1
-      description: Output Compare 2 Preload enable
-    - name: OC2M
-      bit_offset:
-        - start: 12
-          end: 14
-        - start: 24
-          end: 24
-      bit_size: 4
-      description: OC2M[2:0] bits (Output Compare 2 Mode)
-    - name: OC2CE
-      bit_offset: 15
-      bit_size: 1
-      description: Output Compare 2 Clear Enable
-fieldset/TIM_CCMR2:
-  description: ''
+      array:
+        len: 2
+        stride: 8
+      description: Output compare clear enable
+fieldset/TIM_CCMR_INPUT:
   fields:
-    - name: CC3S
+    - name: CCS
       bit_offset: 0
       bit_size: 2
-      description: CC3S[1:0] bits (Capture/Compare 3 Selection)
-    - name: OC3FE
+      array:
+        len: 2
+        stride: 8
+      description: Capture/compare selection
+    - name: ICPSC
       bit_offset: 2
-      bit_size: 1
-      description: Output Compare 3 Fast enable
-    - name: OC3PE
-      bit_offset: 3
-      bit_size: 1
-      description: Output Compare 3 Preload enable
-    - name: OC3M
-      bit_offset:
-        - start: 4
-          end: 6
-        - start: 16
-          end: 16
-      bit_size: 4
-      description: OC3M[2:0] bits (Output Compare 3 Mode)
-    - name: OC3CE
-      bit_offset: 7
-      bit_size: 1
-      description: Output Compare 3 Clear Enable
-    - name: CC4S
-      bit_offset: 8
       bit_size: 2
-      description: CC4S[1:0] bits (Capture/Compare 4 Selection)
-    - name: OC4FE
-      bit_offset: 10
-      bit_size: 1
-      description: Output Compare 4 Fast enable
-    - name: OC4PE
-      bit_offset: 11
-      bit_size: 1
-      description: Output Compare 4 Preload enable
-    - name: OC4M
-      bit_offset:
-        - start: 12
-          end: 14
-        - start: 24
-          end: 24
+      array:
+        len: 2
+        stride: 8
+      description: Input capture prescaler
+    - name: ICF
+      bit_offset: 4
       bit_size: 4
-      description: OC4M[2:0] bits (Output Compare 4 Mode)
-    - name: OC4CE
-      bit_offset: 15
-      bit_size: 1
-      description: Output Compare 4 Clear Enable
+      array:
+        len: 2
+        stride: 8
+      description: Input capture filter
 fieldset/TIM_CCER:
   description: ''
   fields:
-    - name: CC1E
+    - name: CCE
       bit_offset: 0
       bit_size: 1
-      description: Capture/Compare 1 output enable
-    - name: CC1P
+      array:
+        len: 4
+        stride: 4
+      description: Capture/Compare output enable
+    - name: CCP
       bit_offset: 1
       bit_size: 1
-      description: Capture/Compare 1 output Polarity
-    - name: CC1NE
+      array:
+        len: 4
+        stride: 4
+      description: Capture/Compare output Polarity
+    - name: CCNE
       bit_offset: 2
       bit_size: 1
-      description: Capture/Compare 1 Complementary output enable
-    - name: CC1NP
+      array:
+        len: 4
+        stride: 4
+      description: Capture/Compare Complementary output enable
+    - name: CCNP
       bit_offset: 3
       bit_size: 1
-      description: Capture/Compare 1 Complementary output Polarity
-    - name: CC2E
-      bit_offset: 4
-      bit_size: 1
-      description: Capture/Compare 2 output enable
-    - name: CC2P
-      bit_offset: 5
-      bit_size: 1
-      description: Capture/Compare 2 output Polarity
-    - name: CC2NE
-      bit_offset: 6
-      bit_size: 1
-      description: Capture/Compare 2 Complementary output enable
-    - name: CC2NP
-      bit_offset: 7
-      bit_size: 1
-      description: Capture/Compare 2 Complementary output Polarity
-    - name: CC3E
-      bit_offset: 8
-      bit_size: 1
-      description: apture/Compare 3 output enable
-    - name: CC3P
-      bit_offset: 9
-      bit_size: 1
-      description: Capture/Compare 3 output Polarity
-    - name: CC3NE
-      bit_offset: 10
-      bit_size: 1
-      description: Capture/Compare 3 Complementary output enable
-    - name: CC3NP
-      bit_offset: 11
-      bit_size: 1
-      description: Capture/Compare 3 Complementary output Polarity
-    - name: CC4E
-      bit_offset: 12
-      bit_size: 1
-      description: Capture/Compare 4 output enable
-    - name: CC4P
-      bit_offset: 13
-      bit_size: 1
-      description: Capture/Compare 4 output Polarity
-    - name: CC4NE
-      bit_offset: 14
-      bit_size: 1
-      description: Capture/Compare 4 Complementary output enable
-    - name: CC4NP
-      bit_offset: 15
-      bit_size: 1
-      description: Capture/Compare 4 Complementary output Polarity
+      array:
+        len: 4
+        stride: 4
+      description: Capture/Compare Complementary output Polarity
     - name: CC5E
       bit_offset: 16
       bit_size: 1
@@ -710,34 +728,12 @@ fieldset/TIM_RCR:
       bit_offset: 0
       bit_size: 16
       description: Repetition Counter Value
-fieldset/TIM_CCR1:
-  description: ''
+fieldset/TIM_CCR:
   fields:
-    - name: CCR1
+    - name: CCR
       bit_offset: 0
       bit_size: 32
-      description: Capture/Compare 1 Value
-fieldset/TIM_CCR2:
-  description: ''
-  fields:
-    - name: CCR2
-      bit_offset: 0
-      bit_size: 32
-      description: Capture/Compare 2 Value
-fieldset/TIM_CCR3:
-  description: ''
-  fields:
-    - name: CCR3
-      bit_offset: 0
-      bit_size: 32
-      description: Capture/Compare 3 Value
-fieldset/TIM_CCR4:
-  description: ''
-  fields:
-    - name: CCR4
-      bit_offset: 0
-      bit_size: 32
-      description: apture/Compare 4 Value
+      description: Capture/compare value
 fieldset/TIM_BDTR:
   description: ''
   fields:
@@ -1040,3 +1036,39 @@ fieldset/TIM_SIDR:
       bit_offset: 0
       bit_size: 32
       description: TIM Size ID
+fieldset/TIM_AF1:
+  fields:
+    - name: BKINE
+      bit_offset: 0
+      bit_size: 1
+      description: Break input enable
+    - name: BKMDF1BKE
+      bit_offset: 8
+      bit_size: 1
+      description: Enable the instance-specific MDF1 break input
+    - name: BKINP
+      bit_offset: 9
+      bit_size: 1
+      description: Break input polarity
+    - name: ETRSEL
+      bit_offset: 14
+      bit_size: 4
+      description: External trigger source selection
+fieldset/TIM_AF2:
+  fields:
+    - name: BK2INE
+      bit_offset: 0
+      bit_size: 1
+      description: Break 2 input enable
+    - name: BK2MDF1BKE
+      bit_offset: 8
+      bit_size: 1
+      description: Enable the instance-specific MDF1 break 2 input
+    - name: BK2INP
+      bit_offset: 9
+      bit_size: 1
+      description: Break 2 input polarity
+    - name: OCRSEL
+      bit_offset: 16
+      bit_size: 3
+      description: Output compare clear source selection

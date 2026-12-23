@@ -9,7 +9,7 @@
 //! let pwm = Timer::new(p.TIM3).into_pwm(1_000);
 //! ```
 //!
-//! The mode drivers are polling/synchronous. With the `dma` feature,
+//! Capture modes also support typed capture interrupts. With the `dma` feature,
 //! [`ringbuffered`] adds HPDMA-backed compare, burst and capture streams, whose
 //! channel must implement this module's request traits for the timer:
 //!
@@ -21,10 +21,11 @@
 use core::marker::PhantomData;
 
 use embassy_hal_internal::Peri;
-use pac::peripherals::timer::TIM_GP;
+use pac::peripherals::timer::TIM;
 
 use crate::pac;
 
+pub(crate) mod capture_interrupt;
 pub mod complementary_pwm;
 pub mod hall;
 pub mod input_capture;
@@ -36,6 +37,7 @@ pub mod pwm_input;
 pub mod qei;
 pub mod ringbuffered;
 
+pub use capture_interrupt::{CaptureInstance, CaptureInterruptHandler};
 pub use complementary_pwm::{ComplementaryPwm, ComplementaryPwmChannel};
 pub use hall::HallSensor;
 pub use input_capture::{Capture, InputCapture};
@@ -126,7 +128,7 @@ pub struct HwConfig;
 /// implement it, sealed against downstream crates.
 pub(crate) trait SealedInstance {
     /// This instance's register block, at its database-resolved base.
-    fn regs() -> TIM_GP;
+    fn regs() -> TIM;
 }
 
 ::consortium_hal::lines! {
@@ -167,14 +169,15 @@ pub trait Instance:
 macro_rules! impl_tim {
     ($instance:ident, $base:expr, $width:ident, $lines:tt) => {
         ::consortium_hal::impl_signals!(crate, timer, $instance, $lines);
+        crate::timer::impl_capture_instance!($instance, $lines);
 
         impl crate::timer::SealedInstance for crate::peripherals::$instance {
             #[inline]
-            fn regs() -> crate::pac::peripherals::timer::TIM_GP {
+            fn regs() -> crate::pac::peripherals::timer::TIM {
                 // SAFETY: `$base` is this instance's timer base as extracted
                 // from the chip database, and the singleton this impl is keyed
                 // to can be held by only one driver at a time.
-                unsafe { crate::pac::peripherals::timer::TIM_GP::from_ptr($base as *mut ()) }
+                unsafe { crate::pac::peripherals::timer::TIM::from_ptr($base as *mut ()) }
             }
         }
 
@@ -190,6 +193,52 @@ macro_rules! impl_tim {
     };
 }
 pub(crate) use impl_tim;
+
+// Channel counts follow the CMSIS IS_TIM_CCx_INSTANCE definitions. Select the
+// dedicated CC vector on advanced timers and the global vector on other timers.
+macro_rules! impl_capture_instance {
+    (TIM6, $lines:tt) => {};
+    (TIM7, $lines:tt) => {};
+    ($instance:ident, { irq: $line:expr => $irq:ident }) => {
+        crate::timer::impl_capture_instance!(@impl $instance, irq);
+    };
+    ($instance:ident, { cc: $line:expr => $irq:ident $(, $($rest:tt)*)? }) => {
+        crate::timer::impl_capture_instance!(@impl $instance, cc);
+    };
+    ($instance:ident, { $field:ident: $line:expr => $irq:ident, $($rest:tt)+ }) => {
+        crate::timer::impl_capture_instance!($instance, { $($rest)+ });
+    };
+    (@channels TIM10) => { 1 };
+    (@channels TIM11) => { 1 };
+    (@channels TIM12) => { 2 };
+    (@channels TIM13) => { 1 };
+    (@channels TIM14) => { 1 };
+    (@channels TIM15) => { 2 };
+    (@channels TIM16) => { 1 };
+    (@channels TIM17) => { 1 };
+    (@channels $instance:ident) => { 4 };
+    (@impl $instance:ident, $signal:ident) => {
+        impl crate::timer::capture_interrupt::CaptureState for crate::peripherals::$instance {
+            fn capture_waker() -> &'static ::embassy_sync::waitqueue::AtomicWaker {
+                static WAKER: ::embassy_sync::waitqueue::AtomicWaker =
+                    ::embassy_sync::waitqueue::AtomicWaker::new();
+                &WAKER
+            }
+        }
+
+        impl crate::timer::CaptureInstance for crate::peripherals::$instance {
+            type CaptureInterrupt = <Self as ::consortium_hal::interrupt::typelevel::InterruptSignal<
+                crate::timer::signal::$signal,
+            >>::Interrupt;
+            const CAPTURE_LINE: ::consortium_hal::line::Line =
+                <Self as ::consortium_hal::interrupt::typelevel::InterruptSignal<
+                    crate::timer::signal::$signal,
+                >>::LINE;
+            const CAPTURE_CHANNELS: usize = crate::timer::impl_capture_instance!(@channels $instance);
+        }
+    };
+}
+pub(crate) use impl_capture_instance;
 
 crate::dma::dma_trait!(
     /// A DMA channel that can serve `T`'s capture/compare request for channel
@@ -218,7 +267,7 @@ crate::dma::dma_trait!(
 ///
 /// Dropping this handle stops the counter and leaves the channel configuration in place.
 pub struct Timer<'d, T> {
-    tim: TIM_GP,
+    tim: TIM,
     clock_hz: u32,
     width: TimerWidth,
     /// The RCC gate, released after [`Drop`] has stopped the counter. `None`
@@ -273,7 +322,7 @@ impl<'d, T> Timer<'d, T> {
     /// Build a timer over an arbitrary register block, for tests that stand a
     /// plain array in for the timer.
     #[cfg(test)]
-    pub(crate) fn over(tim: TIM_GP, clock_hz: u32, width: TimerWidth) -> Self {
+    pub(crate) fn over(tim: TIM, clock_hz: u32, width: TimerWidth) -> Self {
         Self {
             tim,
             clock_hz,
@@ -307,7 +356,7 @@ impl<'d, T> Timer<'d, T> {
         self.width
     }
 
-    pub(crate) const fn regs(&self) -> TIM_GP {
+    pub(crate) const fn regs(&self) -> TIM {
         self.tim
     }
 }

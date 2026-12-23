@@ -41,6 +41,8 @@
 # SysTick rate on Linux's clock.
 # docs/book/src/dev/verification/runtime-runs.md is the runbook.
 #
+# A timer firmware reports HIL E16 (HWCHK-E1.6). See timer-runs.md.
+#
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
 # mx95evkrpmsg.cfg on the EVK): the stock one gives Linux no right
@@ -64,6 +66,8 @@ PLATFORM=0
 grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
 RUNTIME=0
 grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
+TIMER_CHECK=0
+grep -q "HIL E16 " "$DIST/firmware/"*.elf 2>/dev/null && TIMER_CHECK=1
 SERIAL=0
 grep -q "HIL D3 " "$DIST/firmware/"*.elf 2>/dev/null && SERIAL=1
 REFUSAL=0
@@ -252,6 +256,10 @@ P4 yes async LPUART3 from generated Irqs, SetConfig round trip" ;;
     STAGES="$STAGES
 P5 yes LPI2C1 (not granted) refused as NotGranted(Denied)"
   fi
+fi
+if [ "$TIMER_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E16 yes HWCHK-E1.6 timer modes"
 fi
 if [ "$RUNTIME" = 1 ]; then
   STAGES="$STAGES

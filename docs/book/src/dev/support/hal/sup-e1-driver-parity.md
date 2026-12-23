@@ -1,6 +1,6 @@
 # SUP-E1: Per-Driver Parity with Embassy
 
-**Status:** planned (2026-12-20). Not started. Roadmap items:
+**Status:** planned (2026-12-20). E1.6a–c are implemented and await hardware verification. Roadmap items:
 [`SUP-E1.1`–`E1.7`](../../roadmap/support.md#sup-e-hal-breadth). The gap list it works
 from is the [gap analysis](embassy-gap.md#sup-e-breadth).
 
@@ -223,10 +223,12 @@ then FD at 2 Mbit/s data phase between two boards or in loopback.
 
 ## SUP-E1.6 Timers
 
-**Where it stands.** STM32MP2 has PWM, complementary PWM, input capture, PWM input,
-QEI, one-pulse, Hall and output compare, all polling-only. Its `timer` PAC module is
-hand-written, with most registers as bare `u32`. The i.MX 9 TPM has PWM and eDMA-backed
-input capture, but no QEI or one-pulse.
+**Status.** E1.6a–c are implemented. The STM32MP2 HAL uses the generated TIM
+register API. `InputCapture::new` and `PwmInput::new` take
+`CaptureInterruptHandler<T>` bound to the timer's capture/compare vector or
+global vector. Both drivers use `new_blocking` for blocking capture. The i.MX 9
+TPM provides `Qei` and `OnePulse`. The [board runs](../../verification/timer-runs.md)
+are pending.
 
 **Plan.**
 

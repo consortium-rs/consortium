@@ -23,8 +23,8 @@
 //! peripheral signal raises. Pads and DMA requests belong to the die, so there is
 //! one map per family rather than one per core.
 //!
-//! Both vendors share one shape: ST pads carry an AF number (or need no AF, or
-//! are analog inputs), i.MX pads carry their IOMUXC registers. ST sources say
+//! ST GPIO routes may use an AF number, i.MX muxable pads use their IOMUXC
+//! registers, and dedicated pads have no GPIO or IOMUXC routing. ST sources say
 //! which packages bond each pad out; for i.MX that comes from NXP's ball maps
 //! (`database/packages/ball-maps/`).
 //!
@@ -91,6 +91,8 @@ struct RawPackage {
 struct RawPad {
     name: String,
     packages: Option<Vec<String>>,
+    #[serde(default)]
+    dedicated: bool,
 }
 
 #[derive(serde::Deserialize)]
@@ -110,6 +112,7 @@ enum RawMux {
     },
     Additional,
     Analog,
+    Dedicated,
     Iomuxc {
         mux_register: String,
         mux_mode: u8,
@@ -129,6 +132,8 @@ pub enum Mux {
     Additional,
     /// An STM32 ADC input: the pad in analog mode.
     Analog,
+    /// A fixed pad function with no pin-controller configuration.
+    Dedicated,
     /// An i.MX IOMUXC routing.
     Iomuxc {
         /// `SW_MUX_CTL_PAD_*` register address.
@@ -154,13 +159,15 @@ pub struct Package {
     pub parts: Vec<String>,
 }
 
-/// A muxable pad.
+/// A package pad.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pad {
     /// Pad name as the vendor spells it: `PA4` on STM32, `UART1_TXD` on i.MX.
     pub name: String,
     /// Packages that bond this pad out, or `None` when the source does not say.
     pub packages: Option<Vec<String>>,
+    /// The pad belongs to a dedicated interface and has no GPIO/IOMUXC mux.
+    pub dedicated: bool,
 }
 
 /// One signal a pad can carry.
@@ -170,10 +177,9 @@ pub struct Signal {
     pub pad: String,
     /// Vendor function name, verbatim: `USART2_TX`, `LPUART1_TX`.
     pub function: String,
-    /// Chip-dump peripheral the function belongs to, when any core can reach
-    /// it (`None` for A-core-only blocks such as i.MX `ENET1`).
+    /// Chip-dump peripheral the function belongs to, if a match is known.
     pub peripheral: Option<String>,
-    /// The rest of `function` after the peripheral, e.g. `TX`.
+    /// The signal name within the peripheral, e.g. `TX`.
     pub signal: Option<String>,
     /// How the pad is switched to this function.
     pub mux: Mux,
@@ -244,14 +250,32 @@ impl SignalMap {
     /// Every pad that can carry `<peripheral>_<signal>` (case-insensitive),
     /// e.g. `("usart2", "tx")`.
     ///
-    /// Matching is on the vendor's function name, so it also works for blocks
-    /// no controller core can reach (whose [`Signal::peripheral`] is `None`).
+    /// Muxed routes use vendor function names. Dedicated routes use the matched
+    /// chip-map peripheral and signal name.
     pub fn signal_routes(&self, peripheral: &str, signal: &str) -> Vec<&Signal> {
         let function = format!("{peripheral}_{signal}").to_ascii_uppercase();
         self.signals
             .iter()
-            .filter(|s| s.function == function)
+            .filter(|s| {
+                if s.mux == Mux::Dedicated {
+                    s.peripheral
+                        .as_deref()
+                        .is_some_and(|p| p.eq_ignore_ascii_case(peripheral))
+                        && s.signal
+                            .as_deref()
+                            .is_some_and(|name| name.eq_ignore_ascii_case(signal))
+                } else {
+                    s.function == function
+                }
+            })
             .collect()
+    }
+
+    /// Look up a peripheral signal on a specific pad (case-insensitive).
+    pub fn signal_route(&self, peripheral: &str, signal: &str, pad: &str) -> Option<&Signal> {
+        self.signal_routes(peripheral, signal)
+            .into_iter()
+            .find(|route| route.pad.eq_ignore_ascii_case(pad))
     }
 
     /// Every DMA request line of the family.
@@ -310,6 +334,7 @@ pub fn load(chip: &str) -> Result<SignalMap, DataError> {
             RawMux::Af { af } => Mux::Af(*af),
             RawMux::Additional => Mux::Additional,
             RawMux::Analog => Mux::Analog,
+            RawMux::Dedicated => Mux::Dedicated,
             RawMux::Iomuxc {
                 mux_register,
                 mux_mode,
@@ -359,6 +384,7 @@ pub fn load(chip: &str) -> Result<SignalMap, DataError> {
                     Pad {
                         name: p.name,
                         packages: p.packages,
+                        dedicated: p.dedicated,
                     },
                 )
             })
@@ -500,6 +526,40 @@ mod tests {
         assert_eq!(packages("UART1_TXD"), 3);
         // The 9x9 package has no second Ethernet port.
         assert_eq!(packages("ENET2_MDC"), 2);
+    }
+
+    #[test]
+    fn dedicated_pads_follow_the_package_ball_maps_and_chip_peripherals() {
+        let map = load("mimx95").unwrap();
+        for (name, peripheral, signal) in [
+            ("LVDS0_D0_P", "LVDS", "0_D0_P"),
+            ("PCIE2_TX0_N", "HSIO__PCIE2__SERDES_SS", "TX0_N"),
+            ("USB2_TXRTUNE", "USBC", "TXRTUNE"),
+            ("ADC_IN0", "ADC", "IN0"),
+        ] {
+            let pad = map.pad(name).unwrap();
+            assert!(pad.dedicated);
+            assert!(
+                pad.packages
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .any(|p| p == "FCBGA716-19x19")
+            );
+            let route = map.signal_route(peripheral, signal, name).unwrap();
+            assert_eq!(route.function, name);
+            assert_eq!(route.peripheral.as_deref(), Some(peripheral));
+            assert_eq!(route.mux, Mux::Dedicated);
+        }
+        assert!(map.pad("VSS").is_none());
+
+        let map = load("stm32mp25").unwrap();
+        assert!(map.pad("DDR_A0").unwrap().dedicated);
+        let ddr = map.signals().iter().find(|s| s.pad == "DDR_A0").unwrap();
+        assert_eq!((&ddr.peripheral, &ddr.signal), (&None, &None));
+        assert!(map.signal_routes("DDR", "A0").is_empty());
+        let power = map.signal_route("pwr", "cpu_on", "PWR_CPU_ON").unwrap();
+        assert_eq!(power.mux, Mux::Dedicated);
     }
 
     #[test]

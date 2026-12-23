@@ -470,6 +470,7 @@ impl Details {
                     Mux::Af(n) => format!("AF{n}"),
                     Mux::Additional => "additional".into(),
                     Mux::Analog => "analog".into(),
+                    Mux::Dedicated => "dedicated".into(),
                     Mux::Iomuxc { mux_mode, .. } => format!("ALT{mux_mode}"),
                 },
             ),

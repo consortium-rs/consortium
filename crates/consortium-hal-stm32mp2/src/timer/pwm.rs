@@ -137,7 +137,7 @@ impl<'d, T> Pwm<'d, T> {
         let old_arr = self.arr;
         let tim = self.timer.regs();
 
-        tim.PSC().write(|w| w.set_PSC(psc as u32));
+        tim.PSC().write(|w| w.set_PSC(psc));
         tim.ARR().write(|w| w.set_ARR(arr as u32));
 
         // Rescale live compare values so duty ratios survive the ARR change.
@@ -268,13 +268,13 @@ mod tests {
 
     #[test]
     fn dropping_pwm_stops_the_counter() {
-        use crate::pac::peripherals::timer::TIM_GP;
+        use crate::pac::peripherals::timer::TIM;
         use crate::peripherals::TIM3;
         use crate::timer::{Timer, TimerWidth};
 
         let mut registers = [0u32; 256];
         // SAFETY: the array covers the registers used by PWM and outlives the driver.
-        let regs = unsafe { TIM_GP::from_ptr(registers.as_mut_ptr().cast()) };
+        let regs = unsafe { TIM::from_ptr(registers.as_mut_ptr().cast()) };
         let pwm = Timer::<TIM3>::over(regs, 24_000_000, TimerWidth::Bits16).into_pwm(1_000);
         assert!(regs.CR1().read().CEN());
         drop(pwm);

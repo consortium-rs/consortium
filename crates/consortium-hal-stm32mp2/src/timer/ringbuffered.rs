@@ -14,7 +14,7 @@ use crate::dma::{
     DmaChannel, DmaNode, DmaWord, Error as DmaError, ReadableRingBuffer, RingError,
     WritableRingBuffer,
 };
-use crate::hal::mode::Async;
+use crate::hal::mode::{Async, Blocking};
 
 use super::{
     Channel, ComplementaryPwm, Dma, InputCapture, Polarity, Pwm, Timer, TimerChannel, TimerWidth,
@@ -385,7 +385,7 @@ impl<T, W: TimerDmaWord> Drop for RingBufferedPwmBurst<'_, '_, T, W> {
     }
 }
 
-impl<'d, T> InputCapture<'d, T> {
+impl<'d, T> InputCapture<'d, T, Blocking> {
     /// Capture one finite sequence of edge timestamps using DMA.
     pub async fn read_dma<W: TimerDmaWord, C: TimerChannel, D: Dma<T, C>>(
         &mut self,
@@ -478,7 +478,7 @@ impl<T, W: TimerDmaWord> Drop for RingBufferedCapture<'_, '_, T, W> {
 #[cfg(test)]
 mod tests {
     use super::{Channel, Timer, TimerWidth, compare_pointer, validate_width};
-    use crate::pac::peripherals::timer::TIM_GP;
+    use crate::pac::peripherals::timer::TIM;
 
     #[test]
     fn compare_pointer_selects_ccr_channel() {
@@ -486,7 +486,7 @@ mod tests {
         // SAFETY: the fake MMIO array remains alive and exclusively owned.
         let timer = unsafe {
             Timer::<crate::peripherals::TIM3>::over(
-                TIM_GP::from_ptr(registers.as_mut_ptr().cast()),
+                TIM::from_ptr(registers.as_mut_ptr().cast()),
                 200_000_000,
                 TimerWidth::Bits16,
             )
@@ -504,7 +504,7 @@ mod tests {
         // SAFETY: the fake MMIO array remains alive and exclusively owned.
         let timer = unsafe {
             Timer::<crate::peripherals::TIM3>::over(
-                TIM_GP::from_ptr(registers.as_mut_ptr().cast()),
+                TIM::from_ptr(registers.as_mut_ptr().cast()),
                 200_000_000,
                 TimerWidth::Bits16,
             )

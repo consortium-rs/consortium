@@ -294,7 +294,9 @@ pub(crate) fn plan(
                     ),
                 );
             }
-            (ResourceKey::Pad(_), ResourceInfo::Pad { .. }) => pad_ids.push(ResourceId(index)),
+            (ResourceKey::Pad(_), ResourceInfo::Pad { mux, .. }) if *mux != Mux::Dedicated => {
+                pad_ids.push(ResourceId(index));
+            }
             _ => {}
         }
     }

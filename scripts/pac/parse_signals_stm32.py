@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,25 +33,18 @@ from signal_db import (
     DATA_DIR,
     ROOT,
     family_peripherals,
+    split_dedicated_function,
     split_function,
     write_signal_db,
 )
 
 FAMILIES = ("stm32mp21", "stm32mp23", "stm32mp25")
 
-#: A GPIO pad, once CubeMX's `-OSC32_OUT`-style suffix is dropped. Dedicated
-#: balls (`ANA0`, `PWR_ON`, DSI/CSI lanes, supplies) are not muxable and skipped.
+#: A GPIO pad, once CubeMX's `-OSC32_OUT`-style suffix is dropped.
 PAD = re.compile(r"P[A-Z]\d+")
 #: ADC analog inputs need the pad in analog mode, not an AF.
 ANALOG = re.compile(r"ADC\d*_IN[PN]\d+")
 
-MCU_ROOT = re.compile(r"<Mcu\b[^>]*>")
-# `(?<!/)`: a ball with no signals is self-closing (`<Pin Name="DDR_A12" .../>`), and
-# matching it as an opening tag would swallow the pad after it.
-PIN = re.compile(r'<Pin\b[^>]*\bName="([^"]+)"[^>]*(?<!/)>(.*?)</Pin>', re.DOTALL)
-PIN_NAME = re.compile(r'<Pin\b[^>]*\bName="([^"]+)"')
-SIGNAL = re.compile(r'<Signal\b[^>]*\bName="([^"]+)"')
-GPIO_IP = re.compile(r'<IP\b[^>]*\bName="GPIO"[^>]*>')
 MODES_PIN = re.compile(
     r'<GPIO_Pin\b[^>]*\bName="([^"]+)"[^>]*(?<!/)>(.*?)</GPIO_Pin>', re.DOTALL
 )
@@ -59,13 +53,6 @@ MODES_SIGNAL = re.compile(
 )
 AF_VALUE = re.compile(r"GPIO_AF(\d+)_")
 DMA_REQUEST = re.compile(r"#define\s+(HPDMA|LPDMA)_REQUEST_(\w+)\s+\((\d+)U\)")
-
-
-def attr(tag: str, name: str) -> str:
-    match = re.search(rf'\b{name}="([^"]*)"', tag)
-    if match is None:
-        raise SystemExit(f"missing {name}= in {tag[:80]}")
-    return match.group(1)
 
 
 def pad_name(name: str) -> str | None:
@@ -158,28 +145,33 @@ def collect_pins(
     package_parts: dict[str, list[str]] = defaultdict(list)
     pad_packages: dict[str, set[str]] = defaultdict(set)
     pad_signals: dict[str, set[str]] = defaultdict(set)
+    dedicated_pads: set[str] = set()
     gpio_versions: set[str] = set()
     for part in parts:
-        text = part.read_text(encoding="latin-1")
-        root = MCU_ROOT.search(text)
-        if root is None:
-            raise SystemExit(f"{part.name}: no <Mcu> element")
-        package = attr(root.group(0), "Package")
-        package_parts[package].append(attr(root.group(0), "RefName"))
-        gpio = GPIO_IP.search(text)
+        root = ET.parse(part).getroot()
+        package = root.attrib["Package"]
+        package_parts[package].append(root.attrib["RefName"])
+        gpio = root.find('{*}IP[@Name="GPIO"]')
         if gpio is None:
             raise SystemExit(f"{part.name}: no GPIO IP")
-        gpio_versions.add(attr(gpio.group(0), "Version"))
-        pins = PIN.findall(text)
-        listed = {pad_name(name) for name in PIN_NAME.findall(text)}
-        if lost := listed - {pad_name(name) for name, _ in pins}:
-            raise SystemExit(f"{part.name}: pads listed but not parsed: {lost}")
-        for raw_pad, body in pins:
-            pad = pad_name(raw_pad)
-            if pad is None:
-                continue
+        gpio_versions.add(gpio.attrib["Version"])
+        for pin in root.findall("{*}Pin"):
+            raw_pad = pin.attrib["Name"]
+            if pin.get("Type") == "MonoIO":
+                if raw_pad == "DNU":
+                    continue
+                pad = raw_pad
+                dedicated_pads.add(pad)
+            else:
+                pad = pad_name(raw_pad)
+                if pad is None:
+                    continue
             pad_packages[pad].add(package)
-            pad_signals[pad].update(s for s in SIGNAL.findall(body) if s != "GPIO")
+            pad_signals[pad].update(
+                s.attrib["Name"]
+                for s in pin.findall("{*}Signal")
+                if s.attrib["Name"] != "GPIO"
+            )
 
     if len(gpio_versions) != 1:
         raise SystemExit(f"{family}: parts disagree on GPIO version: {gpio_versions}")
@@ -191,14 +183,22 @@ def collect_pins(
 
     signals = []
     for pad, functions in pad_signals.items():
+        if pad in dedicated_pads and not functions:
+            functions = {pad}
         for function in functions:
-            if (pad, function) in af_table:
+            if pad in dedicated_pads:
+                mux = {"kind": "dedicated"}
+            elif (pad, function) in af_table:
                 mux = {"kind": "af", "af": af_table[(pad, function)]}
             elif ANALOG.fullmatch(function):
                 mux = {"kind": "analog"}
             else:
                 mux = {"kind": "additional"}
-            peripheral, signal = split_function(function, peripherals)
+            peripheral, signal = (
+                split_dedicated_function(family, function, peripherals)
+                if mux["kind"] == "dedicated"
+                else split_function(function, peripherals)
+            )
             signals.append(
                 {
                     "pad": pad,
@@ -213,7 +213,14 @@ def collect_pins(
         parts=parts,
         modes=modes,
         packages=[{"name": k, "parts": v} for k, v in package_parts.items()],
-        pads=[{"name": k, "packages": sorted(v)} for k, v in pad_packages.items()],
+        pads=[
+            {
+                "name": pad,
+                "packages": sorted(packages),
+                **({"dedicated": True} if pad in dedicated_pads else {}),
+            }
+            for pad, packages in pad_packages.items()
+        ],
         signals=signals,
     )
 

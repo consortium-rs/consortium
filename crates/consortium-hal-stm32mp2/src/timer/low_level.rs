@@ -186,7 +186,7 @@ impl<T> Timer<'_, T> {
 
     /// Set the prescaler divider (`divider = PSC + 1`).
     pub fn set_prescaler(&mut self, prescaler: u16) {
-        self.regs().PSC().write(|w| w.set_PSC(prescaler as u32));
+        self.regs().PSC().write(|w| w.set_PSC(prescaler));
     }
 
     /// Set the auto-reload value.
@@ -223,13 +223,14 @@ impl<T> Timer<'_, T> {
             CountingMode::CenterAlignedBothInterrupts => (false, 3),
         };
         self.regs().CR1().modify(|w| {
-            w.0 = (w.0 & !((1 << 4) | (3 << 5))) | ((dir as u32) << 4) | (cms << 5);
+            w.set_DIR(dir);
+            w.set_CMS(cms);
         });
     }
 
     /// Enable or disable one-pulse mode.
     pub fn set_one_pulse(&mut self, enabled: bool) {
-        self.regs().CR1().modify(|w| set_bit(&mut w.0, 3, enabled));
+        self.regs().CR1().modify(|w| w.set_OPM(enabled));
     }
 
     /// Enable buffered updates of `ARR`.
@@ -240,28 +241,28 @@ impl<T> Timer<'_, T> {
     /// Set the timer clock division used by filters and the dead-time unit.
     pub fn set_clock_division(&mut self, division: ClockDivision) {
         self.regs().CR1().modify(|w| {
-            w.0 = (w.0 & !(3 << 8)) | ((division as u32) << 8);
+            w.set_CKD(division as u8);
         });
     }
 
     /// Route an internal event to the timer's master trigger output.
     pub fn set_master_mode(&mut self, mode: MasterMode) {
         self.regs().CR2().modify(|w| {
-            *w = (*w & !(7 << 4)) | ((mode as u32) << 4);
+            w.set_MMS(mode as u8);
         });
     }
 
     /// Set an advanced timer's repetition counter.
     pub fn set_repetition_counter(&mut self, repetitions: u16) {
-        self.regs().RCR().write_value(repetitions as u32);
+        self.regs().RCR().write(|w| w.set_REP(repetitions));
     }
 
     /// Generate an update event without turning it into an update request.
     pub fn generate_update(&mut self) {
-        let urs = self.regs().CR1().read().0 & (1 << 2) != 0;
-        self.regs().CR1().modify(|w| set_bit(&mut w.0, 2, true));
+        let urs = self.regs().CR1().read().URS();
+        self.regs().CR1().modify(|w| w.set_URS(true));
         self.regs().EGR().write(|w| w.set_UG(true));
-        self.regs().CR1().modify(|w| set_bit(&mut w.0, 2, urs));
+        self.regs().CR1().modify(|w| w.set_URS(urs));
     }
 
     /// Configure a channel as an output compare.
@@ -275,9 +276,8 @@ impl<T> Timer<'_, T> {
         let index = channel.index();
         self.regs().CCMR_OUTPUT(index / 2).modify(|w| {
             let local = index % 2;
-            let shift = local * 8;
             w.set_CCS(local, 0);
-            set_bit(&mut w.0, shift + 2, fast);
+            w.set_OCFE(local, fast);
             w.set_OCPE(local, preload);
             w.set_OCM(local, mode as u8);
         });
@@ -293,22 +293,23 @@ impl<T> Timer<'_, T> {
         filter: InputFilter,
     ) {
         let index = channel.index();
-        self.set_channel_enabled(channel, false);
-        self.regs().CCMR_OUTPUT(index / 2).modify(|w| {
-            let shift = (index % 2) * 8;
-            w.0 = (w.0 & !(0xff << shift))
-                | (selection as u32) << shift
-                | (prescaler as u32) << (shift + 2)
-                | (filter.bits() as u32) << (shift + 4);
+        self.set_capture_edge(channel, edge);
+        // SAFETY: the input view overlays the same registers on this timer.
+        let input =
+            unsafe { crate::pac::peripherals::timer::TIM_INPUT::from_ptr(self.regs().as_ptr()) };
+        input.CCMR_INPUT(index / 2).modify(|w| {
+            let local = index % 2;
+            w.set_CCS(local, selection as u8);
+            w.set_ICPSC(local, prescaler as u8);
+            w.set_ICF(local, filter.bits());
         });
+    }
+
+    pub(crate) fn set_capture_edge(&mut self, channel: Channel, edge: CaptureEdge) {
+        self.set_channel_enabled(channel, false);
         self.regs().CCER().modify(|w| {
-            let shift = index * 4;
-            w.0 &= !(3 << (shift + 1));
-            match edge {
-                CaptureEdge::Rising => {}
-                CaptureEdge::Falling => w.0 |= 1 << (shift + 1),
-                CaptureEdge::Both => w.0 |= 1 << (shift + 1) | 1 << (shift + 3),
-            }
+            w.set_CCP(channel.index(), edge != CaptureEdge::Rising);
+            w.set_CCNP(channel.index(), edge == CaptureEdge::Both);
         });
     }
 
@@ -323,7 +324,7 @@ impl<T> Timer<'_, T> {
     pub fn set_complementary_enabled(&mut self, channel: Channel, enabled: bool) {
         self.regs()
             .CCER()
-            .modify(|w| set_bit(&mut w.0, channel.index() * 4 + 2, enabled));
+            .modify(|w| w.set_CCNE(channel.index(), enabled));
     }
 
     /// Set the primary output polarity.
@@ -336,11 +337,7 @@ impl<T> Timer<'_, T> {
     /// Set an advanced timer's complementary output polarity.
     pub fn set_complementary_polarity(&mut self, channel: Channel, polarity: Polarity) {
         self.regs().CCER().modify(|w| {
-            set_bit(
-                &mut w.0,
-                channel.index() * 4 + 3,
-                matches!(polarity, Polarity::ActiveLow),
-            );
+            w.set_CCNP(channel.index(), matches!(polarity, Polarity::ActiveLow));
         });
     }
 
@@ -364,19 +361,19 @@ impl<T> Timer<'_, T> {
     pub fn clear_capture_flag(&mut self, channel: Channel) {
         self.regs()
             .SR()
-            .modify(|w| w.set_CCIF(channel.index(), false));
+            .write_value(status_clear(|w| w.set_CCIF(channel.index(), false)));
     }
 
     /// Whether a capture overrun occurred.
     pub fn overcapture_flag(&self, channel: Channel) -> bool {
-        self.regs().SR().read().0 & (1 << (channel.index() + 9)) != 0
+        self.regs().SR().read().CCOF(channel.index())
     }
 
     /// Clear a capture overrun.
     pub fn clear_overcapture_flag(&mut self, channel: Channel) {
         self.regs()
             .SR()
-            .modify(|w| set_bit(&mut w.0, channel.index() + 9, false));
+            .write_value(status_clear(|w| w.set_CCOF(channel.index(), false)));
     }
 
     /// Enable or disable a channel interrupt request.
@@ -393,7 +390,9 @@ impl<T> Timer<'_, T> {
 
     /// Clear the update event.
     pub fn clear_update_flag(&mut self) {
-        self.regs().SR().modify(|w| w.set_UIF(false));
+        self.regs()
+            .SR()
+            .write_value(status_clear(|w| w.set_UIF(false)));
     }
 
     /// Enable or disable update interrupts.
@@ -404,7 +403,8 @@ impl<T> Timer<'_, T> {
     /// Configure the slave-mode controller.
     pub fn set_slave_mode(&mut self, mode: SlaveMode, trigger: TriggerSource) {
         self.regs().SMCR().modify(|w| {
-            *w = (*w & !0x77) | mode as u32 | ((trigger as u32) << 4);
+            w.set_SMS(mode as u8);
+            w.set_TS(trigger as u8);
         });
     }
 
@@ -417,17 +417,16 @@ impl<T> Timer<'_, T> {
         external_clock: bool,
     ) {
         self.regs().SMCR().modify(|w| {
-            *w &= !((0xf << 8) | (3 << 12) | (1 << 14) | (1 << 15));
-            *w |= (filter.bits() as u32) << 8;
-            *w |= (prescaler as u32) << 12;
-            *w |= (external_clock as u32) << 14;
-            *w |= (matches!(polarity, Polarity::ActiveLow) as u32) << 15;
+            w.set_ETF(filter.bits());
+            w.set_ETPS(prescaler as u8);
+            w.set_ECE(external_clock);
+            w.set_ETP(matches!(polarity, Polarity::ActiveLow));
         });
     }
 
     /// XOR channels 1-3 into the TI1 input (Hall-sensor mode).
     pub fn set_ti1_xor(&mut self, enabled: bool) {
-        self.regs().CR2().modify(|w| set_bit(w, 7, enabled));
+        self.regs().CR2().modify(|w| w.set_TI1S(enabled));
     }
 
     /// Enable or disable the main output gate on an advanced timer.
@@ -437,99 +436,96 @@ impl<T> Timer<'_, T> {
 
     /// Program the advanced timer's encoded dead time (`DTG`).
     pub fn set_dead_time(&mut self, encoded: u8) {
-        self.regs()
-            .BDTR()
-            .modify(|w| w.0 = (w.0 & !0xff) | encoded as u32);
+        self.regs().BDTR().modify(|w| w.set_DTG(encoded));
     }
 
     /// Set the idle level of a primary advanced-timer output.
     pub fn set_output_idle_state(&mut self, channel: Channel, active: bool) {
-        self.regs()
-            .CR2()
-            .modify(|w| set_bit(w, 8 + channel.index() * 2, active));
+        self.regs().CR2().modify(|w| match channel {
+            Channel::Ch1 => w.set_OIS1(active),
+            Channel::Ch2 => w.set_OIS2(active),
+            Channel::Ch3 => w.set_OIS3(active),
+            Channel::Ch4 => w.set_OIS4(active),
+        });
     }
 
     /// Set the idle level of a complementary advanced-timer output.
     pub fn set_complementary_idle_state(&mut self, channel: Channel, active: bool) {
-        self.regs()
-            .CR2()
-            .modify(|w| set_bit(w, 9 + channel.index() * 2, active));
+        self.regs().CR2().modify(|w| match channel {
+            Channel::Ch1 => w.set_OIS1N(active),
+            Channel::Ch2 => w.set_OIS2N(active),
+            Channel::Ch3 => w.set_OIS3N(active),
+            Channel::Ch4 => w.set_OIS4N(active),
+        });
     }
 
     /// Select whether idle-state levels are driven when the timer is idle.
     pub fn set_off_state_idle(&mut self, enabled: bool) {
-        self.regs()
-            .BDTR()
-            .modify(|w| set_bit(&mut w.0, 10, enabled));
+        self.regs().BDTR().modify(|w| w.set_OSSI(enabled));
     }
 
     /// Select whether idle-state levels are driven while the timer is running.
     pub fn set_off_state_run(&mut self, enabled: bool) {
-        self.regs()
-            .BDTR()
-            .modify(|w| set_bit(&mut w.0, 11, enabled));
+        self.regs().BDTR().modify(|w| w.set_OSSR(enabled));
     }
 
     /// Lock advanced-timer configuration until the next peripheral reset.
     pub fn set_lock_level(&mut self, level: LockLevel) {
         self.regs().BDTR().modify(|w| {
-            w.0 = (w.0 & !(3 << 8)) | ((level as u32) << 8);
+            w.set_LOCK(level as u8);
         });
     }
 
     /// Configure the primary break input of an advanced timer.
     pub fn configure_break(&mut self, enabled: bool, polarity: Polarity, automatic_output: bool) {
         self.regs().BDTR().modify(|w| {
-            set_bit(&mut w.0, 12, enabled);
-            set_bit(&mut w.0, 13, matches!(polarity, Polarity::ActiveHigh));
-            set_bit(&mut w.0, 14, automatic_output);
+            w.set_BKE(enabled);
+            w.set_BKP(matches!(polarity, Polarity::ActiveHigh));
+            w.set_AOE(automatic_output);
         });
     }
 
     /// Configure the secondary break input of an advanced timer.
     pub fn configure_break2(&mut self, enabled: bool, polarity: Polarity) {
         self.regs().BDTR().modify(|w| {
-            set_bit(&mut w.0, 24, enabled);
-            set_bit(&mut w.0, 25, matches!(polarity, Polarity::ActiveHigh));
+            w.set_BK2E(enabled);
+            w.set_BK2P(matches!(polarity, Polarity::ActiveHigh));
         });
     }
 
     /// Program the primary break-input digital filter.
     pub fn set_break_filter(&mut self, filter: InputFilter) {
         self.regs().BDTR().modify(|w| {
-            w.0 = (w.0 & !(0xf << 16)) | ((filter.bits() as u32) << 16);
+            w.set_BKF(filter.bits());
         });
     }
 
     /// Program the secondary break-input digital filter.
     pub fn set_break2_filter(&mut self, filter: InputFilter) {
         self.regs().BDTR().modify(|w| {
-            w.0 = (w.0 & !(0xf << 20)) | ((filter.bits() as u32) << 20);
+            w.set_BK2F(filter.bits());
         });
     }
 
     /// Generate a software break event (`break = 1`, `break2 = 2`).
     pub fn generate_break(&mut self, break_number: u8) {
-        let bit = match break_number {
-            1 => 7,
-            2 => 8,
+        self.regs().EGR().write(|w| match break_number {
+            1 => w.set_BG(true),
+            2 => w.set_B2G(true),
             _ => consortium_core::log::panic!("break number must be 1 or 2"),
-        };
-        self.regs()
-            .EGR()
-            .write_value(crate::pac::peripherals::timer::TIM_EGR(1 << bit));
+        });
     }
 
     /// Enable an update DMA request.
     pub fn set_update_dma(&mut self, enabled: bool) {
-        self.regs().DIER().modify(|w| set_bit(&mut w.0, 8, enabled));
+        self.regs().DIER().modify(|w| w.set_UDE(enabled));
     }
 
     /// Enable a channel DMA request.
     pub fn set_capture_dma(&mut self, channel: Channel, enabled: bool) {
         self.regs()
             .DIER()
-            .modify(|w| set_bit(&mut w.0, channel.index() + 9, enabled));
+            .modify(|w| w.set_CCDE(channel.index(), enabled));
     }
 
     /// Configure the hardware DMA burst base register and transfer length.
@@ -537,11 +533,12 @@ impl<T> Timer<'_, T> {
     /// Values use the reference-manual `DBA` and `DBL` encodings. This only
     /// configures TIM; a DMA channel must be owned and started separately.
     pub fn configure_dma_burst(&mut self, base: u8, transfers: u8) {
-        assert!(base < 64);
+        assert!(base < 32);
         assert!((1..=32).contains(&transfers));
-        self.regs()
-            .DCR()
-            .write_value((base as u32 & 0x3f) | (((transfers - 1) as u32 & 0x1f) << 8));
+        self.regs().DCR().write(|w| {
+            w.set_DBA(base);
+            w.set_DBL(transfers - 1);
+        });
     }
 }
 
@@ -559,14 +556,19 @@ impl<T> Timer<'static, T> {
     ///     let _registers = Timer::new(timer).free();
     /// }
     /// ```
-    pub fn free(self) -> crate::pac::peripherals::timer::TIM_GP {
+    pub fn free(self) -> crate::pac::peripherals::timer::TIM {
         core::mem::ManuallyDrop::new(self).tim
     }
 }
 
-fn set_bit(value: &mut u32, bit: usize, enabled: bool) {
-    let mask = 1u32 << bit;
-    *value = (*value & !mask) | ((enabled as u32) << bit);
+fn status_clear(
+    clear: impl FnOnce(&mut crate::pac::peripherals::timer::TIM_SR),
+) -> crate::pac::peripherals::timer::TIM_SR {
+    // TIM_SR flags are cleared by writing zero. Write ones to the other flags
+    // so events that arrive concurrently with this write survive.
+    let mut status = crate::pac::peripherals::timer::TIM_SR(0x00f3_3fff);
+    clear(&mut status);
+    status
 }
 
 #[cfg(test)]
@@ -575,15 +577,15 @@ mod tests {
         CaptureEdge, CapturePrescaler, InputCaptureSelection, InputFilter, OutputCompareMode,
         SlaveMode, TriggerSource,
     };
-    use crate::pac::peripherals::timer::TIM_GP;
+    use crate::pac::peripherals::timer::TIM;
     use crate::timer::{Channel, Timer, TimerWidth};
 
     fn timer(registers: &mut [u32; 256]) -> Timer<'_, crate::peripherals::TIM3> {
         // SAFETY: the test buffer is exclusively borrowed and large enough for
-        // every register exposed by TIM_GP.
+        // every register exposed by TIM.
         unsafe {
             Timer::over(
-                TIM_GP::from_ptr(registers.as_mut_ptr().cast()),
+                TIM::from_ptr(registers.as_mut_ptr().cast()),
                 200_000_000,
                 TimerWidth::Bits16,
             )

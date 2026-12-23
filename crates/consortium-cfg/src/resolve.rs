@@ -21,6 +21,7 @@ use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 use consortium_data::{
     config::{Config, MemoryRegion, Party, VisibleCore, pin::Drive},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
+    signal::Mux,
 };
 
 use crate::{
@@ -417,11 +418,7 @@ impl Resolver<'_> {
                 .into_iter()
                 .map(|(signal, pin)| {
                     let pad = pin.pad();
-                    let route = signals.and_then(|map| {
-                        map.signal_routes(name, signal)
-                            .into_iter()
-                            .find(|route| route.pad.eq_ignore_ascii_case(pad))
-                    });
+                    let route = signals.and_then(|map| map.signal_route(name, signal, pad));
                     let unknown = if signals.is_some() {
                         ResourceInfo::Error
                     } else {
@@ -693,7 +690,7 @@ impl Resolver<'_> {
                     )?;
                     continue;
                 }
-                if !routes.iter().any(|r| r.pad.eq_ignore_ascii_case(pad)) {
+                let Some(route) = routes.iter().find(|r| r.pad.eq_ignore_ascii_case(pad)) else {
                     let mut allowed: Vec<&str> = routes.iter().map(|r| r.pad.as_str()).collect();
                     allowed.sort_unstable();
                     allowed.dedup();
@@ -709,6 +706,15 @@ impl Resolver<'_> {
                         None,
                     )?;
                     continue;
+                };
+                if route.mux == Mux::Dedicated && assignment.config() != Default::default() {
+                    report(
+                        CfgError::PadConfig(format!(
+                            "dedicated pad '{pad}' has no configurable pin-controller settings"
+                        )),
+                        pin.clone(),
+                        None,
+                    )?;
                 }
                 if let Some(package) = package {
                     let bonded = map

@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use consortium_data::config::pin::Edge;
 use consortium_data::config::{GpioMode, Initial, Party, VisibleCore};
 use consortium_data::database::{ChipDatabase, HardwareDoorbellPeripheral, MemoryRegionType};
+use consortium_data::signal::Mux;
 
 use crate::emit::rust::address::{Address, ApAddress};
 use crate::emit::rust::assignment::{
@@ -590,6 +591,15 @@ fn lower_peripherals(ir: &SystemIr) -> Result<Peripherals, CfgError> {
         claim_field(&mut names, owner, singleton.clone(), &site)?;
         let mut pins = Vec::new();
         for (signal, pad) in &peripheral.pins {
+            if matches!(
+                ir[*pad].info,
+                ResourceInfo::Pad {
+                    mux: Mux::Dedicated,
+                    ..
+                }
+            ) {
+                continue;
+            }
             pins.push((signal.clone(), peripheral_pad(ir, *pad)?));
         }
         let mut devices = Vec::new();

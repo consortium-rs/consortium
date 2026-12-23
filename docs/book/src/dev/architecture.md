@@ -18,7 +18,7 @@ is kept under [Stale](stale/architecture.md).
  │             │          ┌───────────────┐    ┌───────────────┐    ┌───────────────┐
  │             │          │    Support    │    │ Communication │    │   Expansion   │
  │             │          │ PACs · chip   │    │ memory · uart │    │ tee · hmi     │
- │             │          │ HALs · PMI    │    │ fdcan · dbg   │    │ (ort · tf-m)  │
+ │             │          │ HALs · PMI    │    │ fdcan · dbg   │    │ (npu · cry)   │
  │             │          │ backends      │    │ (rpmsg · ffi) │    │               │
  └──────┬──────┘          └───────┬───────┘    └───────┬───────┘    └───────┬───────┘
         ▼                         ▼                    ▼                    ▼
@@ -88,16 +88,16 @@ calls cross a boundary, and a **protocol**, what they mean. Mechanisms are kerne
 protocols belong to layers. Two layers that use the same mechanism therefore share the
 kernel, not each other.
 
-| Mechanism (kernel)                                | Protocols on it (layer)                                                                                     |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `Region` + `Doorbell` (a mailbox)                 | CIPC descriptor and slots (Communication); SCMI shared-memory transport, later RPMI (Support, PMI)          |
-| `Region` alone, through `TrySend`/`TryRecv`       | CDBG debug ring (Communication)                                                                             |
-| Byte stream (`embedded-io-async`, Tokio IO)       | COBS/CRC UART framing (Communication)                                                                       |
-| Frame link (`consortium_hal::bus::can`)           | CAN segmentation (Communication)                                                                            |
-| Interrupt line (`Line`, `InterruptController`)    | Every driver's handler (Support)                                                                            |
-| Clock and pad claim (`claim`)                     | RCC/RIF registers, the i.MX 93 secure stage, SCMI `CLOCK_CONFIG_SET` (Support)                              |
-| Secure-gateway call (Armv8-M non-secure callable) | The PMI stage ABI (Support); PSA and TF-M services (Expansion, `EXP-D`). Not yet a kernel module: see below |
-| C ABI                                             | C interop for `IpcSafe` types (Communication, `COM-B2`)                                                     |
+| Mechanism (kernel)                                | Protocols on it (layer)                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Region` + `Doorbell` (a mailbox)                 | CIPC descriptor and slots (Communication); SCMI shared-memory transport, later RPMI (Support, PMI)      |
+| `Region` alone, through `TrySend`/`TryRecv`       | CDBG debug ring (Communication)                                                                         |
+| Byte stream (`embedded-io-async`, Tokio IO)       | COBS/CRC UART framing (Communication)                                                                   |
+| Frame link (`consortium_hal::bus::can`)           | CAN segmentation (Communication)                                                                        |
+| Interrupt line (`Line`, `InterruptController`)    | Every driver's handler (Support)                                                                        |
+| Clock and pad claim (`claim`)                     | RCC/RIF registers, the i.MX 93 secure stage, SCMI `CLOCK_CONFIG_SET` (Support)                          |
+| Secure-gateway call (Armv8-M non-secure callable) | The PMI stage ABI (Support); planned CRY calls (Expansion, `EXP-D`). Not yet a kernel module: see below |
+| C ABI                                             | C interop for `IpcSafe` types (Communication, `COM-B2`)                                                 |
 
 ## The layers
 
@@ -106,7 +106,7 @@ kernel, not each other.
 | Toolchain     | The manifest, chip databases, validation, lowering, code generation, builds | `consortium-data`, `consortium-cfg`, `consortium-builder`, `csti`                                                  | `SUP` today |
 | Support       | Implementations for specific silicon                                        | `consortium-pac-*`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse` | `SUP`       |
 | Communication | Moving typed messages between cores and chips                               | `consortium-ipc-transport-memory`, `-uart`, `-fdcan`, `consortium-dbg`; later RPMsg and FFI                        | `COM`       |
-| Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`, `cogcore-sys`; later ORT and TF-M                | `EXP`       |
+| Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`, `cogcore-sys`; later NPU and CRY                 | `EXP`       |
 
 ### Toolchain
 
@@ -141,8 +141,9 @@ implementing the kernel's byte or frame seam.
 ### Expansion
 
 Expansion is what an application uses on top of the platform: the TEE shim, the HMI, and
-later ORT (`EXP-C`) and TF-M-style secure firmware (`EXP-D`, "CMSE secure firmware" in
-the roadmap). Its crates depend on the kernel only: the TEE's parameter conversion uses
+later NPU inference (`EXP-C`) and Cortex-M crypto (`EXP-D`, CRY). The
+[Expansion roadmap](roadmap/expansion.md) describes the planned backends.
+The kernel supplies the shared contracts. For example, the TEE's parameter conversion uses
 the kernel's `codec`, and the HMI's input events are `IpcSafe`.
 
 ## Rules
@@ -205,10 +206,11 @@ drivers, `pmi` for user code), and its backends are bound per platform by mechan
 (SCMI, CMSE, later RPMI).
 
 The secure-gateway mechanism is still inside `consortium-pmi-cmse` (hand-written
-assembly, because the CMSE ABIs are not stable Rust). When `EXP-D` grows the stage into
-an SDK for secure services, the veneer mechanism moves into the kernel, the stage becomes
-one expansion service among others, and `consortium-pmi-cmse` keeps only the non-secure
-client of the PMI stage ABI (R2, R3).
+assembly, because the CMSE ABIs are not stable Rust). When PMI and CRY share that gateway on Cortex-M33,
+move the common veneer mechanism into the kernel (R2). Support keeps the PMI ABI,
+platform setup and hardware drivers. Expansion defines CRY calls and key policy.
+The generated secure image composes the services without a dependency between
+layers. The proposed direct Cortex-M7 path to ELE needs no CMSE gateway.
 
 ### Wired transports
 

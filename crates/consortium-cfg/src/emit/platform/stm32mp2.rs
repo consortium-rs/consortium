@@ -30,6 +30,7 @@ use std::{collections::BTreeMap, fmt, fmt::Write as _};
 use consortium_data::{
     config::{McoreName, Party, VisibleCore},
     database::{HardwareDoorbellPeripheralType, MemoryRegion, RifMemory, RifMemoryUnit},
+    signal::Mux,
 };
 
 use crate::{
@@ -283,7 +284,16 @@ impl Plan {
                     let entry = entry(format!("RIF_HPDMA_CHANNEL({channel})"), true, name.clone());
                     self.entry(controller, channel, entry);
                 }
-                // A signal pin and a GPIO pin are the same RIF resource.
+                // Dedicated pads have no GPIO RIF entry.
+                ResourceKey::Pad(_)
+                    if matches!(
+                        resource.info,
+                        ResourceInfo::Pad {
+                            mux: Mux::Dedicated,
+                            ..
+                        }
+                    ) => {}
+                // A muxed signal and a GPIO pin are the same RIF resource.
                 ResourceKey::Pad(pad) | ResourceKey::GpioPin(pad) => {
                     let Some((bank, pin)) = bank_and_pin(pad) else {
                         if !application {
