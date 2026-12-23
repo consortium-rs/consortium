@@ -280,6 +280,19 @@ spawned on it must be `Send`.
 Set `suspend_unsupported` to `allow`, `warn` (the default), or `deny` to control
 the diagnostic for AP pin assignments that need generated suspend support.
 
+For `csti eda check`, `bus_swap` warns about direct SCL/SDA or MOSI/MISO
+connections and `unused_function` warns when the symbol selects a function
+on an unassigned pad. Both accept `allow`, `warn` (default) and `deny`.
+To permit an intentional tie, list the exact exported net name, including
+its sheet prefix. The default list is empty.
+
+```toml
+[lints]
+bus_swap = "warn"
+unused_function = "deny"
+allowed_ties = ["/TEST_LOOPBACK"]
+```
+
 ### Optional `[tee]` and `[hmi]`
 
 `[tee]` contains the OP-TEE trusted application's UUID. `[hmi]` selects `cog` or

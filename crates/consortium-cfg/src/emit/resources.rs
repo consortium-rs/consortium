@@ -253,7 +253,7 @@ impl OwnerOrder {
     }
 }
 
-fn kind(key: &ResourceKey) -> &'static str {
+pub(super) fn kind(key: &ResourceKey) -> &'static str {
     match key {
         ResourceKey::Peripheral(_) => "peripheral",
         ResourceKey::DmaChannel(_) => "dma",
@@ -268,7 +268,7 @@ fn kind(key: &ResourceKey) -> &'static str {
     }
 }
 
-fn name(key: &ResourceKey) -> String {
+pub(super) fn name(key: &ResourceKey) -> String {
     match key {
         ResourceKey::Peripheral(name)
         | ResourceKey::DmaChannel(name)

@@ -67,6 +67,7 @@
 pub mod analysis;
 pub mod diag;
 pub mod dts;
+pub mod eda;
 pub mod emit;
 pub mod error;
 mod freeze;
@@ -87,4 +88,7 @@ pub use consortium_data::{chipmap, database, signal};
 
 pub use consortium_data::config;
 pub use error::CfgError;
-pub use pipeline::{Frozen, Legalized, Parsed, Resolved, compile, compile_with_diagnostics, parse};
+pub use pipeline::{
+    Frozen, Inspection, Legalized, Parsed, Resolved, Stage, compile, compile_with_diagnostics,
+    inspect, parse,
+};

@@ -77,6 +77,57 @@ reads it at boot or the manifest describes the board clock. Use
 `csti check --emit clocks` to trace the clock tree. Only the clock view supports
 `--format dot`.
 
+### Explore the clock tree, pinout and ownership grid
+
+Run these commands in the directory containing `Consortium.toml`, or pass
+`--manifest PATH` to select another manifest.
+
+```bash
+csti check --emit clocks --format html > clocks.html
+csti check --emit pinout --format html > pinout.html
+csti check --emit resources --format html > resources.html
+```
+
+Open the files directly in a browser. All data and scripts are embedded. Select a
+clock to trace its parents, or search by name or owner and press Enter to move
+between matches. The pinout needs the package letters in `profile.chip`. It shows
+the package from above, with A1 marked. Power balls are red and grounds are dark
+gray. Filter by owner or peripheral and select a ball to see its position, possible
+functions and current assignment. The grid opens on claimed resources. Select
+**All resources** to see unclaimed peripherals or **Errors** to isolate conflicts.
+An unknown cell means the compiler lacks reachability information for that core.
+
+Use `--format json` for the same data in a schema 1 report. If validation fails,
+the command still writes the inspection report when available and exits with a
+failure status. Check `diagnostics` even when `stage` is `frozen`, since the graph
+can contain conflicting grants. A parse failure leaves `data` null.
+
+### Check a KiCad schematic
+
+Export the netlist with KiCad 10, then check it against the same manifest used for
+the firmware. Run the export again after changing the schematic.
+
+```bash
+kicad-cli sch export netlist -o board.net board.kicad_sch
+csti eda check --manifest Consortium.toml --netlist board.net
+```
+
+Use a full part number in `profile.chip`. The checker finds the component whose
+pin numbers exactly match the package balls. Pass `--ref U1` if multiple parts
+match or to diagnose a specific part's ball set. A populated `MPN` field takes
+precedence over the symbol value.
+
+The check covers peripheral pins and GPIOs on all cores. It flags unconnected
+assignments, conflicting functions and assigned balls tied to the same net.
+The final count shows how many assigned pads had a recognizable function.
+A pad-only symbol still allows connectivity checks. Net names alone cannot
+verify the selected function. Bus swaps are checked only on direct connections.
+
+Add `--format json` for a report with `coverage` and `diagnostics`. Errors cause
+a nonzero exit. See the [manifest lint settings](manifest.md#lints) for deliberate
+ties and warning levels. This command runs separately from `csti check` and
+does not modify the schematic.
+
 ## Offline builds
 
 A build spans several independent Cargo projects plus a frontend package manager, so no

@@ -1,0 +1,4264 @@
+{
+  "chip": "stm32mp257fak3",
+  "data": {
+    "columns": ["ap", "cm33", "cm0p", "platform", "board"],
+    "rows": [
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "adc3"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_adc3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "eth1"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_eth1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "fdcan1"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_fdcan"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "hpdma3_channel0"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "hpdma3_channel1"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "hpdma3_channel2"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "hpdma3_channel3"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_hpdma3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "i2c2"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_i2c2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "i3c2"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_i3c2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "iwdg3"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_iwdg3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "lptim3"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_lptim3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "sdmmc1"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_sdmmc1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "spi3"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_spi3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "spi8"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_spi8"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "tim1"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_tim1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "platform",
+                "path": ["profile", "time_driver"],
+                "user": "TimeDriver"
+              }
+            ],
+            "state": "reserved"
+          },
+          { "diagnostics": [], "grants": [], "state": "reserved" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_tim2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "tim6"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_tim6"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "usart2"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_usart2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "clock",
+        "name": "ck_ker_usart6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["peripheral", "hpdma3_channel0", "owner"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "dma",
+        "name": "HPDMA3_Channel0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["peripheral", "hpdma3_channel1", "owner"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "dma",
+        "name": "HPDMA3_Channel1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["peripheral", "hpdma3_channel2", "owner"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "dma",
+        "name": "HPDMA3_Channel2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["peripheral", "hpdma3_channel3", "owner"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "dma",
+        "name": "HPDMA3_Channel3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "ap",
+                "path": ["ipc", "channel", 0, "party", "linux", "chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["ipc", "channel", 0, "party", "cm33", "chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:1"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "ap",
+                "path": ["ipc", "channel", 1, "party", "linux", "chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["ipc", "channel", 1, "party", "cm33", "chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "ap",
+                "path": ["ipc", "channel", 1, "party", "linux", "ack_chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "cm33",
+                "path": ["ipc", "channel", 1, "party", "cm33", "ack_chan"]
+              }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "doorbell",
+        "name": "IPCC1:5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PC11"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio",
+        "name": "PC11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PH6"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio",
+        "name": "PH6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PC11"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio-port",
+        "name": "GPIOC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "adc3", "pin", "inp2"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "cts"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "rx"] },
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "tx"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio-port",
+        "name": "GPIOF"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "rts"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio-port",
+        "name": "GPIOG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PH6"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "gpio-port",
+        "name": "GPIOH"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["dbg", "cm33", "memory"] }],
+            "state": "owner"
+          },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["dbg", "cm33", "memory"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "dbg.cm33.memory"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 0, "config", "memory"] }
+            ],
+            "state": "owner"
+          },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["ipc", "channel", 0, "config", "memory"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "ipc.channel[0].config.memory"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 1, "config", "memory"] }
+            ],
+            "state": "owner"
+          },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["ipc", "channel", 1, "config", "memory"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "ipc.channel[1].config.memory"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["remoteproc", "cm33", "flash"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "remoteproc.cm33.flash"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["remoteproc", "cm33", "ram"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "remoteproc.cm33.ram"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["remoteproc", "cm33", "shmem"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "remoteproc.cm33.shmem"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["remoteproc", "cm33", "vector"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "memory",
+        "name": "remoteproc.cm33.vector"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PC11"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PC11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "adc3", "pin", "inp2"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PF10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "tx"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PF13"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "rx"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PF14"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "cts"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PF15"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "pin", "rts"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PG5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "cm33", "path": ["gpio", "PH6"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "pad",
+        "name": "PH6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "adc3", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "ADC3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "eth1", "owner"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "ETH1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "fdcan1", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "FDCAN1"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "i2c2", "owner"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "I2C2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "i3c2", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "I3C2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "iwdg3", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "IWDG3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "lptim3", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "LPTIM3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["peripheral", "sdmmc1", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "SDMMC1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "spi3", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "SPI3"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "spi8", "owner"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "SPI8"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [{ "access": "rw", "owner": "ap", "path": ["peripheral", "tim1", "owner"] }],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "TIM1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          { "diagnostics": [], "grants": [], "state": "reserved" },
+          {
+            "diagnostics": [],
+            "grants": [
+              {
+                "access": "rw",
+                "owner": "platform",
+                "path": ["profile", "time_driver"],
+                "user": "TimeDriver"
+              }
+            ],
+            "state": "reserved"
+          },
+          { "diagnostics": [], "grants": [], "state": "reserved" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "TIM2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "tim6", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "TIM6"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["peripheral", "usart2", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "USART2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["peripheral", "usart6", "owner"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "peripheral",
+        "name": "USART6"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 0, "party", "linux"] },
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 1, "party", "linux"] }
+            ],
+            "state": "owner"
+          },
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "cm33", "path": ["ipc", "channel", 0, "party", "cm33"] },
+              { "access": "rw", "owner": "cm33", "path": ["ipc", "channel", 1, "party", "cm33"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "window",
+        "name": "IPCC1:shared"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_00"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_08"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_12"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_20"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_26"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_37"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_40"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_47"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_51"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "ck_flexgen_54"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "hse"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "hsi"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "icn_apb1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "icn_apb2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "icn_ls_mcu"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "lse"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "lsi"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "msi"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "pll4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "pll5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "pll6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "pll7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "timg1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "clock",
+        "name": "timg2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel12"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel13"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel14"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel15"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA1_Channel9"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel12"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel13"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel14"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel15"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA2_Channel9"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel12"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel13"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel14"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel15"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "HPDMA3_Channel9"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADC1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADC12_COMMON"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADC2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADC3_COMMON"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADF1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ADF1_Filter0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "BSEC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "CA35SYSCFG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "CRC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "CRYP1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "CRYP2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "CSI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DBGMCU"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DCACHE"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DCMI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DCMIPP"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DDRC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DDRDBG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DDRPERFM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DSI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "DTS"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ETH2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ETHSW_ACM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ETHSW_ACMMSG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ETHSW_DEIP"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI1_C1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI1_C2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI2_C1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI2_C2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "EXTI2_C3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FDCAN2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FDCAN3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FDCAN_CCU"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FMC_Bank1E_R"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FMC_Bank1_R"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FMC_Bank3_R"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "FMC_Common_R"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GICV2M"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOB"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOD"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOE"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOF"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOH"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOJ"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOK"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "GPIOZ"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HASH"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HASH_DIGEST"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HDP"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HPDMA1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HPDMA2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HPDMA3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "HSEM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I2C8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I3C1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I3C3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "I3C4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IAC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ICACHE"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IPCC1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IPCC2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IWDG1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IWDG2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IWDG4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "IWDG5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPDMA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPTIM1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPTIM2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPTIM4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPTIM5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LPUART1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LTDC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "LVDS"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "MDF1_Filter7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OCTOSPI1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OCTOSPI2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OCTOSPIM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC1_REGION1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC1_REGION2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC1_REGION3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC1_REGION4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC2_REGION1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC2_REGION2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC2_REGION3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "OTFDEC2_REGION4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "PKA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "PSSI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "PWR"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_BKPSRAM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_LPSRAM1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_LPSRAM2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_LPSRAM3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_RETRAM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_SRAM1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_SRAM2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_SYSRAM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RAMCFG_VDERAM"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RCC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RIFSC_ID"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RIMC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAB6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAF1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAF2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAF4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISAF5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RISC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RNG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "RTC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAES"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI1_Block_A"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI1_Block_B"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI2_Block_A"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI2_Block_B"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI3_Block_A"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI3_Block_B"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI4_Block_A"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SAI4_Block_B"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SDMMC2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SDMMC3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SERC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPDIFRX"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI6"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SPI7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "STGENC"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "STGENR"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "SYSCFG"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TAMP"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM10"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM11"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM12"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM13"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM14"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM15"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM16"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM17"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM20"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "TIM8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UART4"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UART5"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UART7"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UART8"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UART9"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "UCPD1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "USART1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "USART3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "USB3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "USBH_EHCI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "USBH_OHCI"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "VREFBUF"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unreachable" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "WWDG1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "WWDG2"
+      }
+    ]
+  },
+  "diagnostics": [],
+  "schema": 1,
+  "stage": "frozen",
+  "view": "resources"
+}

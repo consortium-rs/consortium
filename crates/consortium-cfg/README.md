@@ -10,6 +10,13 @@ the chip's real capabilities, then emits the bring-up code and device-tree nodes
 make it so. Firmware and application authors never write the address arithmetic, the
 UIO ids, or the doorbell wiring by hand.
 
+## Read-only inspection
+
+`inspect` and `pipeline::inspect_for_linux` retain diagnostics and the furthest
+available graph. Pass the inspection to `emit::view::View::render` for the clock,
+pinout or ownership report. `emit::html::render` embeds the report in an offline
+page. Build emitters and `eda::check` require successful compilation.
+
 ## Place in the architecture
 
 **Toolchain.** Validation, lowering and the emitters. Its interface with the other

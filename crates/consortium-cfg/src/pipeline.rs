@@ -84,41 +84,96 @@ pub fn compile_for_linux(
     linux: Option<&Path>,
 ) -> Result<Frozen, RenderedDiagnostics> {
     let mut dcx = DiagCtxt::default();
-    let compile_for_report = |dcx: &mut DiagCtxt| {
-        let manifest = parse_manifest(src, dcx)?;
-        let target = load_target(&manifest, dcx)?;
-        let mut builder = resolve_inputs(&manifest, &target, Validation::SourceOrder, dcx)?;
-        if let Some(linux) = linux
-            && (!manifest.ipc.channels.is_empty()
-                || !manifest.dbg.cores.is_empty()
-                || !builder.0.remoteproc.is_empty()
-                || !manifest.gpio.is_empty()
-                || !manifest.clock.is_empty()
-                || manifest.peripheral.values().any(|driver| {
-                    !driver.pin.is_empty() || !driver.device.is_empty() || driver.clock.is_some()
-                }))
-        {
-            let base = crate::emit::linux::BaseTree::load(
-                linux,
-                &target.chip,
-                manifest.profile.devkit.as_deref(),
-                manifest.dts.base.as_deref(),
-            )
-            .map_err(|error| {
-                let at = if manifest.dts.base.is_some() {
-                    crate::resolve::path("dts").key("base")
-                } else {
-                    crate::resolve::path("profile").key("devkit")
-                };
-                dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
-            })?;
-            builder.0.target.base = Some(Arc::new(base));
-            bsp::import(&mut builder)
-                .map_err(|error| dcx.emit_error(Diagnostic::from_cfg_error(&error)))?;
-        }
-        Resolved { manifest, builder }.legalize(dcx)?.freeze(dcx)
+    run(src, linux, Validation::SourceOrder, &mut dcx, |_, _| {})
+        .map_err(|_| dcx.render(path, src, &SourceMap::new(src)))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Stage {
+    Parsed,
+    Resolved,
+    Frozen,
+}
+
+/// A graph for read-only views. Its resources may contain conflicting claims.
+pub struct Inspection {
+    pub ir: Option<SystemIr>,
+    pub stage: Stage,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+pub fn inspect(src: &str, path: &Path) -> Inspection {
+    inspect_for_linux(src, path, None)
+}
+
+pub fn inspect_for_linux(src: &str, _path: &Path, linux: Option<&Path>) -> Inspection {
+    let mut dcx = DiagCtxt::default();
+    let mut ir = None;
+    let mut stage = Stage::Parsed;
+    let validation = if linux.is_some() {
+        Validation::SourceOrder
+    } else {
+        Validation::Resolve
     };
-    compile_for_report(&mut dcx).map_err(|_| dcx.render(path, src, &SourceMap::new(src)))
+    let result = run(src, linux, validation, &mut dcx, |at, graph| {
+        stage = at;
+        ir = Some(graph.clone());
+    });
+    if let Ok(frozen) = result {
+        ir = Some(frozen.ir);
+        stage = Stage::Frozen;
+    }
+    Inspection {
+        ir,
+        stage,
+        diagnostics: dcx.diagnostics().to_vec(),
+    }
+}
+
+fn run(
+    src: &str,
+    linux: Option<&Path>,
+    validation: Validation,
+    dcx: &mut DiagCtxt,
+    mut retain: impl FnMut(Stage, &SystemIr),
+) -> Result<Frozen, ErrorGuaranteed> {
+    let manifest = parse_manifest(src, dcx)?;
+    let target = load_target(&manifest, dcx)?;
+    let mut builder = resolve_inputs(&manifest, &target, validation, dcx, |ir| {
+        retain(Stage::Resolved, ir)
+    })?;
+    if let Some(linux) = linux
+        && (!manifest.ipc.channels.is_empty()
+            || !manifest.dbg.cores.is_empty()
+            || !builder.0.remoteproc.is_empty()
+            || !manifest.gpio.is_empty()
+            || !manifest.clock.is_empty()
+            || manifest.peripheral.values().any(|driver| {
+                !driver.pin.is_empty() || !driver.device.is_empty() || driver.clock.is_some()
+            }))
+    {
+        let base = crate::emit::linux::BaseTree::load(
+            linux,
+            &target.chip,
+            manifest.profile.devkit.as_deref(),
+            manifest.dts.base.as_deref(),
+        )
+        .map_err(|error| {
+            let at = if manifest.dts.base.is_some() {
+                crate::resolve::path("dts").key("base")
+            } else {
+                crate::resolve::path("profile").key("devkit")
+            };
+            dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
+        })?;
+        builder.0.target.base = Some(Arc::new(base));
+        bsp::import(&mut builder)
+            .map_err(|error| dcx.emit_error(Diagnostic::from_cfg_error(&error)))?;
+    }
+
+    let legalized = Resolved { manifest, builder }.legalize(dcx)?;
+    legalized.freeze_with(dcx, |ir| retain(Stage::Frozen, ir))
 }
 
 impl Parsed {
@@ -134,7 +189,7 @@ impl Parsed {
 
     pub fn resolve(self, dcx: &mut DiagCtxt) -> Result<Resolved, ErrorGuaranteed> {
         let target = load_target(&self.manifest, dcx)?;
-        let builder = resolve_inputs(&self.manifest, &target, Validation::Resolve, dcx)?;
+        let builder = resolve_inputs(&self.manifest, &target, Validation::Resolve, dcx, |_| {})?;
         Ok(Resolved {
             manifest: self.manifest,
             builder,
@@ -161,8 +216,22 @@ impl Resolved {
 
 impl Legalized {
     pub fn freeze(self, dcx: &mut DiagCtxt) -> Result<Frozen, ErrorGuaranteed> {
+        self.freeze_with(dcx, |_| {})
+    }
+
+    fn freeze_with(
+        self,
+        dcx: &mut DiagCtxt,
+        retain: impl FnOnce(&SystemIr),
+    ) -> Result<Frozen, ErrorGuaranteed> {
         let Resolved { manifest, builder } = self.0;
-        let ir = collect(dcx, |report| freeze::freeze(builder, report))?;
+        let ir = collect(dcx, |report| {
+            let ir = freeze::freeze(builder, report)?;
+            // Conflicts were reported while sorting and remapping the graph.
+            // Inspection can display that graph even when collect rejects it.
+            retain(&ir);
+            Ok(ir)
+        })?;
         let notices = collect(dcx, |report| {
             crate::resolve::secure_stage::check(&ir, report)
         })?;
@@ -254,12 +323,15 @@ fn resolve_inputs(
     target: &Target,
     validation: Validation,
     dcx: &mut DiagCtxt,
+    mut retain: impl FnMut(&SystemIr),
 ) -> Result<IrBuilder, ErrorGuaranteed> {
     let resolver = Resolver { config, target };
     collect(dcx, |report| {
         if target.database.platform.scmi.is_empty() {
             let remoteproc = resolver.validate_with(validation, report)?;
-            return resolver.resolve(remoteproc, report);
+            let builder = resolver.resolve(remoteproc, report)?;
+            retain(&builder.0);
+            return Ok(builder);
         }
 
         let mut pending = Vec::new();
@@ -272,6 +344,9 @@ fn resolve_inputs(
                 .validate_with(validation, &mut defer)
                 .and_then(|remoteproc| resolver.resolve(remoteproc, &mut defer))
         };
+        if let Ok(builder) = &builder {
+            retain(&builder.0);
+        }
         if !pending.is_empty()
             && let Ok(builder) = &builder
         {
@@ -322,7 +397,7 @@ fn diagnostic(
     | CfgError::BoardClockExpectation { file, line, .. } = error
     {
         diagnostic.labels.push(Label {
-            origin: Origin::Bsp {
+            origin: Origin::External {
                 file: file.clone(),
                 line: *line,
             },

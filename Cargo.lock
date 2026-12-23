@@ -595,6 +595,7 @@ dependencies = [
  "quote",
  "rkyv",
  "serde",
+ "serde_json",
  "syn 3.0.10",
  "thiserror 2.0.21",
  "toml",
@@ -1060,7 +1061,9 @@ version = "0.8.0"
 dependencies = [
  "clap",
  "consortium-builder",
+ "consortium-cfg",
  "dialoguer",
+ "serde_json",
  "tokio",
  "toml",
 ]

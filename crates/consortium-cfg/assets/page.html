@@ -1,0 +1,304 @@
+<!doctype html>
+<!--
+Copyright 2026 Ethan Wu
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+SPDX-License-Identifier: Apache-2.0
+-->
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Consortium inspector</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      font:
+        14px/1.45 system-ui,
+        sans-serif;
+      color: #172d39;
+      background: #f4f7f8;
+      --line: #d7e1e4;
+      --accent: #006e68;
+    }
+    body {
+      margin: 0;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 24px;
+      flex-wrap: wrap;
+    }
+    header {
+      background: #122d39;
+      color: white;
+    }
+    header strong {
+      font: 600 12px monospace;
+      letter-spacing: 0.14em;
+      color: #8de0cb;
+    }
+    h1 {
+      font-size: 19px;
+      margin: 0;
+      font-weight: 550;
+    }
+    #chip {
+      margin-left: auto;
+      font: 14px monospace;
+    }
+    #stage {
+      border: 1px solid #52737f;
+      border-radius: 20px;
+      padding: 3px 12px;
+    }
+    nav,
+    footer {
+      background: white;
+      border-bottom: 1px solid var(--line);
+      gap: 10px;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #b9cbd1;
+      border-radius: 6px;
+      padding: 7px 12px;
+    }
+    input {
+      width: min(280px, 100%);
+    }
+    button,
+    select,
+    [tabindex] {
+      cursor: pointer;
+    }
+    button:hover,
+    tr:hover {
+      background: #eef6f5;
+    }
+    :focus-visible {
+      outline: 3px solid #079384;
+      outline-offset: 1px;
+    }
+    #count {
+      margin-left: auto;
+      color: #4f636e;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      min-height: 0;
+      flex: 1;
+    }
+    #canvas,
+    aside {
+      overflow: auto;
+    }
+    #canvas {
+      position: relative;
+      background-image: radial-gradient(#d9e2e5 0.8px, transparent 0.9px);
+      background-size: 16px 16px;
+    }
+    aside {
+      background: white;
+      border-left: 1px solid var(--line);
+      padding: 20px;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font: 600 18px monospace;
+      margin: 4px 0 16px;
+    }
+    h3,
+    dt {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #56717a;
+      margin: 14px 0 4px;
+    }
+    aside section {
+      border-top: 1px solid var(--line);
+      margin-top: 14px;
+    }
+    code {
+      font:
+        13px/1.6 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+    }
+    #alerts {
+      max-height: 22vh;
+      overflow: auto;
+      background: #fff5e7;
+    }
+    #alerts p {
+      margin: 5px 24px;
+    }
+    #alerts:empty {
+      display: none;
+    }
+    footer {
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: #405763;
+    }
+    footer span:before {
+      content: '';
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: var(--color);
+      border: 1px solid #0002;
+      border-radius: 3px;
+      margin-right: 6px;
+    }
+    .node {
+      width: 192px;
+      height: 84px;
+      position: absolute;
+      text-align: left;
+      padding: 9px 12px;
+      border: 1px solid #97acb6;
+      box-shadow: 0 2px 3px #2034430c;
+    }
+    .node > * {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .node b,
+    th,
+    td:first-child {
+      font: 600 13px monospace;
+    }
+    .node small {
+      color: #425967;
+    }
+    .node.active,
+    .node:hover {
+      outline: 2px solid #00796f;
+    }
+    .node.selected {
+      box-shadow: 0 0 0 4px #00887640;
+    }
+    .tree {
+      position: relative;
+    }
+    .tree svg {
+      position: absolute;
+      inset: 0;
+    }
+    .package {
+      width: 100%;
+      height: 100%;
+      min-height: 540px;
+      min-width: 540px;
+      display: block;
+    }
+    circle.active,
+    circle:hover,
+    circle:focus-visible {
+      stroke: #102c37;
+      stroke-width: 60;
+      outline: none;
+    }
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+      background: white;
+      text-align: left;
+    }
+    th,
+    td {
+      padding: 9px 16px;
+      border-bottom: 1px solid #e4ecef;
+      white-space: nowrap;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #e6eef1;
+      z-index: 1;
+    }
+    td small {
+      color: #5a737e;
+      font-weight: 400;
+    }
+    td span {
+      border-radius: 4px;
+      font-size: 12px;
+      padding: 3px 8px;
+      display: inline-block;
+    }
+    tr.active {
+      background: #e6f3f0;
+    }
+    .empty {
+      padding: 24px;
+    }
+    @media (max-width: 760px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 60% 40%;
+      }
+      aside {
+        border-top: 1px solid var(--line);
+      }
+      nav,
+      header,
+      footer {
+        padding: 8px 12px;
+      }
+      #chip {
+        margin-left: 0;
+      }
+      footer {
+        gap: 5px;
+      }
+    }
+  </style>
+  <header>
+    <strong>CONSORTIUM</strong>
+    <h1></h1>
+    <span id="chip"></span><span id="stage"></span>
+  </header>
+  <div id="alerts" role="status"></div>
+  <nav>
+    <input type="search" placeholder="Search" aria-label="Search view" /><span
+      id="count"
+      aria-live="polite"
+    ></span>
+  </nav>
+  <main>
+    <div id="canvas"></div>
+    <aside aria-label="Selection details"></aside>
+  </main>
+  <footer></footer>
+</html>

@@ -39,6 +39,8 @@ enum Emit {
     /// Ownership: every peripheral, DMA channel, pad, GPIO, doorbell line and
     /// memory window grouped by owner, plus the memory map.
     Resources,
+    /// Package balls, pad functions and assigned signals.
+    Pinout,
 }
 
 #[derive(Clone, Copy, Default, ValueEnum)]
@@ -46,6 +48,8 @@ enum EmitFormat {
     #[default]
     Text,
     Dot,
+    Json,
+    Html,
 }
 
 #[derive(Args)]
@@ -84,18 +88,26 @@ pub struct CheckArgs {
 
 /// Type-checks every Rust endpoint of the given `Consortium.toml` manifest.
 pub async fn run(args: CheckArgs) -> Result<(), CliError> {
-    let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
-
     if let Some(emit) = args.emit {
-        let text = match (emit, args.format.unwrap_or_default()) {
-            (Emit::Clocks, EmitFormat::Text) => pipeline::render_clocks(frozen.ir()),
-            (Emit::Clocks, EmitFormat::Dot) => pipeline::render_clocks_dot(frozen.ir()),
-            (Emit::Resources, EmitFormat::Text) => pipeline::render_resources(frozen.ir()),
-            (Emit::Resources, EmitFormat::Dot) => {
-                return Err(CliError::Message(
-                    "`--format dot` applies to `--emit clocks` only".into(),
-                ));
+        let format = args.format.unwrap_or_default();
+        if matches!(format, EmitFormat::Dot) && !matches!(emit, Emit::Clocks) {
+            return Err(CliError::Message(
+                "`--format dot` applies to `--emit clocks` only".into(),
+            ));
+        }
+        if matches!(format, EmitFormat::Json | EmitFormat::Html) || matches!(emit, Emit::Pinout) {
+            return render_view(&args, emit, format);
+        }
+    }
+    let frozen = pipeline::load_manifest_for_linux(&args.manifest, args.linux.as_deref()).await?;
+    if let Some(emit) = args.emit {
+        let text = match emit {
+            Emit::Clocks if matches!(args.format, Some(EmitFormat::Dot)) => {
+                pipeline::render_clocks_dot(frozen.ir())
             }
+            Emit::Clocks => pipeline::render_clocks(frozen.ir()),
+            Emit::Resources => pipeline::render_resources(frozen.ir()),
+            Emit::Pinout => unreachable!(),
         };
         print!("{text}");
         return Ok(());
@@ -149,6 +161,65 @@ pub async fn run(args: CheckArgs) -> Result<(), CliError> {
             reporter.finish_failure("Check failed");
             return Err(error.into());
         }
+    }
+    Ok(())
+}
+
+fn render_view(args: &CheckArgs, emit: Emit, format: EmitFormat) -> Result<(), CliError> {
+    use consortium_cfg::{
+        diag::{DiagCtxt, Level},
+        emit::{html, view::View},
+        pipeline::inspect_for_linux,
+        source::SourceMap,
+    };
+    let src = std::fs::read_to_string(&args.manifest)
+        .map_err(|e| format!("{}: {e}", args.manifest.display()))?;
+    let linux = args.linux.as_deref();
+    let inspection = inspect_for_linux(&src, &args.manifest, linux);
+    let kind = match emit {
+        Emit::Clocks => View::Clocks,
+        Emit::Resources => View::Resources,
+        Emit::Pinout => View::Pinout,
+    };
+    let view = kind.render(&inspection, &src, linux)?;
+    match format {
+        EmitFormat::Json => println!("{view}"),
+        EmitFormat::Html => println!("{}", html::render(&view)),
+        EmitFormat::Text => {
+            if let Some(balls) = view["data"]["balls"].as_array() {
+                for b in balls {
+                    print!(
+                        "{:<6} {:<24}",
+                        b["ball"].as_str().unwrap_or_default(),
+                        b["pad"].as_str().unwrap_or_default()
+                    );
+                    for a in b["assignments"].as_array().into_iter().flatten() {
+                        print!(
+                            " {} ({})",
+                            a["function"].as_str().unwrap_or_default(),
+                            a["owner"].as_str().unwrap_or_default()
+                        );
+                    }
+                    println!();
+                }
+            }
+        }
+        EmitFormat::Dot => unreachable!(),
+    }
+    let failed = inspection
+        .diagnostics
+        .iter()
+        .any(|d| d.level == Level::Error);
+    if failed || matches!(format, EmitFormat::Text) && !inspection.diagnostics.is_empty() {
+        let mut dcx = DiagCtxt::default();
+        for d in inspection.diagnostics {
+            dcx.emit(d);
+        }
+        let report = dcx.render(&args.manifest, &src, &SourceMap::new(&src));
+        if failed {
+            return Err(pipeline::PipelineError::Cfg(report).into());
+        }
+        eprintln!("{report}");
     }
     Ok(())
 }

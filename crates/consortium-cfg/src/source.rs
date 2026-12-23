@@ -21,16 +21,21 @@ use std::{collections::HashMap, fmt, ops::Range};
 use toml_edit::{Document, Item, Table, Value};
 
 /// A path through the TOML tree. Dots inside quoted keys remain part of the key.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct ManifestPath(Vec<PathPart>);
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(untagged)]
 enum PathPart {
     Key(String),
     Index(usize),
 }
 
 impl ManifestPath {
+    pub(crate) fn starts_with(&self, path: &Self) -> bool {
+        !path.0.is_empty() && self.0.starts_with(&path.0)
+    }
+
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.0.push(PathPart::Key(key.into()));
         self
@@ -87,7 +92,7 @@ impl fmt::Display for ManifestPath {
 pub enum Origin {
     Manifest(ManifestPath),
     Parse(Range<usize>),
-    Bsp {
+    External {
         file: std::path::PathBuf,
         line: usize,
     },

@@ -30,6 +30,9 @@ extend-exclude = [
 # words.
 extend-ignore-re = ["\\b[0-9a-f]{16}\\b", "`[0-9a-f]{7,12}`"]
 
+# ST FMC enables and NXP UART ring indicators in the pinout snapshots.
+extend-ignore-identifiers-re = ["^FMC_N(CE[1-4]|OE|WE)$", "^LPUART[1-4]_RIN_B$"]
+
 [default.extend-identifiers]
 # Hardware serializer/deserializer lanes.
 SerDes = "SerDes"

@@ -1233,22 +1233,34 @@ pub struct Diagnostic {
 | `CFG0809` | An oscillator declaration and its BSP source disagree.                                        |
 | `CFG0810` | The clock range extends beyond its expectation or has no verified bound (`imprecise_clock`).  |
 | `CFG0901` | The time-driver timer is unavailable, unsupported, or narrow (`narrow_time_driver`).          |
+| `CFG1001` | An executor interrupt is unavailable or already used.                                         |
+| `CFG1101` | The netlist is unreadable or the SoC reference is ambiguous or missing.                       |
+| `CFG1102` | The ordering part or package balls disagree with the manifest.                                |
+| `CFG1103` | An assigned ball is unconnected.                                                              |
+| `CFG1104` | A selected function differs from the manifest.                                                |
+| `CFG1105` | Assigned balls share a net outside `allowed_ties`.                                            |
+| `CFG1106` | A direct connection swaps bus signals (`bus_swap`).                                           |
+| `CFG1107` | A symbol selects a function on an unassigned pad (`unused_function`).                         |
 
 ## Dumps
 
-`csti check --emit <stage>` prints any stage, for debugging and for review:
+`csti check --emit` inspects a manifest without building the endpoints.
 
-| `--emit`             | Prints                                                                                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `parsed`             | the manifest after desugaring                                                                                          |
-| `ir`                 | `Frozen`: resources with grants and origins, then functions                                                            |
-| `analysis`           | `UioLayout`, `MemoryLayout`, `CoreSetup`, `VectorTable`                                                                |
-| `clocks`             | each clock's chain, rate and rate tag, claims, expectations; `--format dot` for Graphviz ([Clock trees](#clock-trees)) |
-| `plan`               | the family's unit plan (SUP-C)                                                                                         |
-| `rust:<core>`, `dts` | the generated file, without writing it                                                                                 |
+| `--emit`    | Output                                                  |
+| ----------- | ------------------------------------------------------- |
+| `clocks`    | Clock sources, rates, settings, grants and expectations |
+| `resources` | Ownership, claims and their origins                     |
+| `pinout`    | Package balls, pads and assigned functions              |
 
-The IR is `serde::Serialize`, so `--emit ir --format json` is the input a check against
-an existing board configuration reads.
+All three default to text. Use `--format json` for a [schema 1 report](../../changelog/support.md#inspection-report-schema-1)
+or `--format html` for a standalone interactive page. Only clocks also support
+`--format dot`. The JSON contract belongs to the views in `emit::view`. The
+internal `SystemIr` has no public serialization format.
+
+For invalid manifests, `inspect` and `inspect_for_linux` return the diagnostics and
+the furthest graph available. `source::Origin::Manifest` stores the structured
+path, `Parse` a byte range and `External` a file and line in a board source
+or KiCad netlist. Build emitters still require successful compilation.
 
 ### Clock trees
 

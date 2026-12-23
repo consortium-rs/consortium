@@ -13,10 +13,7 @@
 //!   vendor's documents. A `.nan` marks a value nobody has filled in
 //!   yet, and a file with one does not load as this type.
 //!
-//! The consumers are `SUP-F1` (the configurator's pinout) and `SUP-G1`/`G2` (KiCad
-//! symbols and footprints). Neither exists yet, so the files are not embedded in
-//! `csti`; `tests/packages.rs` loads every file against these types and checks that
-//! each ball map's balls are exactly its package's.
+//! The pinout embeds all three records. The KiCad netlist check uses the ball maps.
 //!
 //! # Units
 //!
@@ -144,4 +141,78 @@ pub struct BallMap {
     pub package: String,
     /// Ball name to pad or net name.
     pub balls: BTreeMap<String, String>,
+}
+
+/// Load the ball map for a validated ordering part. Lowercase x marks
+/// variable digits in a map stem. Prefer the more specific die prefix.
+pub fn ball_map(chip: &str) -> Result<Option<BallMap>, serde_json::Error> {
+    macro_rules! maps {
+        ($($part:literal),*) => { [$(($part, include_str!(concat!("../database/packages/ball-maps/", $part, ".json")))),*] };
+    }
+    let chip = crate::family::normalize(chip);
+    maps!(
+        "MIMX937xxxVT",
+        "MIMX937xxxVZ",
+        "MIMX93xxxVT",
+        "MIMX93xxxVV",
+        "MIMX93xxxVX",
+        "MIMX952xxxVT",
+        "MIMX952xxxVZ",
+        "MIMX95xxxVT",
+        "MIMX95xxxVZ",
+        "STM32MP21xxAL",
+        "STM32MP21xxAM",
+        "STM32MP21xxAN",
+        "STM32MP21xxAO",
+        "STM32MP23xxAJ",
+        "STM32MP23xxAK",
+        "STM32MP23xxAL",
+        "STM32MP25xxAI",
+        "STM32MP25xxAJ",
+        "STM32MP25xxAK",
+        "STM32MP25xxAL"
+    )
+    .into_iter()
+    .filter(|(part, _)| {
+        chip.len() >= part.len()
+            && part
+                .bytes()
+                .zip(chip.bytes())
+                .all(|(p, c)| p == b'x' || p.eq_ignore_ascii_case(&c))
+    })
+    .max_by_key(|(part, _)| part.len())
+    .map(|(_, json)| serde_json::from_str(json))
+    .transpose()
+}
+
+/// Coordinate and mechanical records for a ball map's package.
+pub fn dimensions(package: &str) -> Result<(PackageGeometry, PackageMechanical), String> {
+    macro_rules! packages {
+        ($($name:literal),*) => { match package {
+            $($name => (
+                include_str!(concat!("../database/packages/coordinates/",$name,".json")),
+                include_str!(concat!("../database/packages/mechanical/",$name,".yaml")),
+            ),)*
+            _ => return Err(format!("no geometry for {package}")),
+        }};
+    }
+    let (geometry, mechanical) = packages!(
+        "FCBGA208-9x9",
+        "FCBGA306-11x11",
+        "FCBGA306-14x14",
+        "FCBGA492-15x15",
+        "FCBGA548-15x15",
+        "FCBGA716-19x19",
+        "TFBGA289-14x14",
+        "TFBGA361-16x16",
+        "TFBGA436-18x18",
+        "VFBGA225-8x8",
+        "VFBGA273-11x11",
+        "VFBGA361-10x10",
+        "VFBGA424-14x14"
+    );
+    Ok((
+        serde_json::from_str(geometry).map_err(|e| e.to_string())?,
+        serde_yaml::from_str(mechanical).map_err(|e| e.to_string())?,
+    ))
 }

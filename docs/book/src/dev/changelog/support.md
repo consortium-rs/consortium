@@ -1186,3 +1186,50 @@ changed. The work landed in data, platform plumbing and new chips:
     and the two probe pins are `GPIO_IO14`/`15`.
 
   `MIMX95N6CVY` resolves to no package, because there is no ball map for `VY`.
+
+### Dec 23, 2026
+
+- **SUP-F0.1 and SUP-F0.2.** The [clock view](../../content/guide/build-and-deploy.md#explore-the-clock-tree-pinout-and-ownership-grid)
+  shares its node and owner data with the text and DOT renderers. The offline
+  chart supports search, root paths and grant details. Existing text and DOT
+  snapshots stayed identical.
+- **SUP-F1.4.** `inspect` and `pipeline::inspect_for_linux` preserve the graph
+  for read-only reports. The diagnostic fixtures compare inspection with
+  compilation. Conflict tests check both grants, including generated claims.
+- **SUP-F1.5 and SUP-F1.6.** The top-view pinout uses package coordinates and
+  nominal dimensions. The ownership grid combines chip maps with claims and
+  highlights errors. JSON snapshots cover all three rich manifests. Chrome
+  rendered all nine offline pages from disk.
+- **SUP-G3.1 through SUP-G3.4.** [KiCad 10 netlist checking](../../content/guide/build-and-deploy.md#check-a-kicad-schematic)
+  covers the part, ball set, peripheral and GPIO assignments, ties and direct
+  bus swaps. EDA uses `CFG1101` through `CFG1107` because executor diagnostics
+  already use `CFG1001`. The KiCad 10.0.8 fixture identifies all seven assigned
+  functions on the 424-ball STM32MP25. Tests mutate the export to isolate each
+  code. A production schematic remains untested.
+- **API changes.** `source::Origin::External` replaces `Origin::Bsp` for file and
+  line labels. The [EDA lint settings](../../content/guide/manifest.md#lints)
+  add two levels and a list of permitted ties. `config::Lints` now implements
+  `Clone` without `Copy`. Editing stays in `SUP-F2`. KiCad symbol and footprint
+  generation stay in `SUP-G1` and `SUP-G2`.
+
+#### Inspection report schema 1
+
+All three JSON reports carry `schema`, `chip`, `view`, `stage`, `diagnostics` and
+`data`. The clock view contains `nodes`, the pinout contains `balls` and package
+dimensions in micrometres, and the grid contains `columns` and `rows`. Each row's
+cells follow column order. A cell or ball lists zero-based indices into the report's
+diagnostics. Grant paths retain string keys and numeric indices. Label ranges
+are byte offsets into the original manifest with an exclusive end.
+
+Clock rates and bounds are integers in hertz. The accompanying `display` strings
+use the Graphviz frequency formatter, so 32,768 Hz appears as 32.768 kHz and
+1,200,000,000 Hz appears as 1.2 GHz. Both ends of a range use the same unit.
+
+The stage describes the graph available to the view. A failed resolution can
+leave a resolved graph without generated grants. Conflicts found during freeze
+retain the remapped graph and both claims. Only successful compilation produces
+a `Frozen` for build emitters.
+
+The pinout uses `general`, `power`, `ground` and `special` ball kinds. Supply
+classification follows ST and NXP names. Sense, feedback, capacitor and reference
+terminals stay separate from supply rails. These colours are a display aid.

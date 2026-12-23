@@ -49,7 +49,7 @@
 //! | [`chipmap`]  | `database/chip/*.json`        | What can *one core* reach — peripheral MMIO bases, NVIC numbers, each peripheral's interrupt lines and clock gate? |
 //! | [`signal`]   | `database/signal/*.json`      | Which *pads* can carry a peripheral signal, how is each muxed, which packages bond it out, and which DMA request does it raise? |
 //! | [`sm`]       | `database/platform/*-sm.json` | What does the i.MX 95/952 System Manager call each resource a core can be granted? |
-//! | [`package`]  | `database/packages/*/*.json`  | Where does each ball sit on a package, and what does each ball of a part carry? Not embedded yet (`SUP-F1`, `SUP-G`). |
+//! | [`package`]  | `database/packages/*/*.json`  | Where does each ball sit on a package, and what does each ball of a part carry? Ball maps, coordinates and mechanical records are embedded. |
 //!
 //! The split between the first two matters. A family database says the chip *has* an
 //! LPUART2; a chip map says *this core* can see it. Because there is one JSON file

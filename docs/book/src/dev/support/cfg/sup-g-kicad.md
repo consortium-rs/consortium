@@ -5,7 +5,7 @@ SUP-G of the [roadmap](../../roadmap/support.md#sup-g-eda-kicad). Uses the ball 
 package geometry of [SUP-F1](sup-f-configurator.md#sup-f1-pinout-and-ownership-grid)._
 
 A board's schematic and its `Consortium.toml` both say which ball carries which signal.
-Nothing compares them today, so a mismatch shows up as a board that does not work. SUP-G
+`csti eda check` compares them before the board is built. SUP-G
 generates KiCad parts from the same data the manifest is checked against, and then checks
 the schematic's netlist against the manifest.
 
@@ -23,7 +23,7 @@ library files.
 
 - The signal maps give every pad's functions, and a frozen manifest gives each assigned
   pad, its function and its owner. The ball maps give each pad's ball for the package.
-- There is no S-expression reader or writer in the workspace. KiCad's symbols,
+- The netlist checker includes a small S-expression reader and writer. KiCad's symbols,
   footprints and netlists all use that syntax.
 - No KiCad schematic of a supported board is in the repository.
 
@@ -81,18 +81,24 @@ pin gets a net of its own named `unconnected-(...)`, and a no-connect flag adds
 
 ## SUP-G3: the netlist check
 
+Done (2026-12-23).
+
 ### SUP-G3.1 S-expressions
+
+Done (2026-12-23).
 
 _Files:_ `consortium-cfg/src/eda/sexpr.rs`.
 
 One small tree type with a reader and a writer: atoms, quoted strings with escapes, lists,
-and the line of each node for diagnostics. `SUP-G1` and `SUP-G2` use the writer. Evaluate
-`lexpr` first; write our own only if it cannot keep line numbers or KiCad's quoting.
+and the line of each node for diagnostics. `SUP-G1` and `SUP-G2` use the writer. The reader keeps
+unquoted pin numbers such as `001` verbatim, avoiding Scheme number conversion.
 
 _Evidence:_ KiCad's netlist of the fixture below survives a read, write and read
 unchanged. Truncated input and unbalanced brackets give an error with a line, not a panic.
 
 ### SUP-G3.2 Find the SoC and read its pins
+
+Done (2026-12-23).
 
 - The SoC is the component given by `--ref`, or the only one whose pin numbers are exactly
   the ball names of the manifest's package. Several matches, or none, is an error that
@@ -107,49 +113,52 @@ unchanged. Truncated input and unbalanced brackets give an error with a line, no
 
 ### SUP-G3.3 The checks
 
+Done (2026-12-23).
+
 For every pad the manifest assigns, through `pin.<signal>` or `[gpio]`, for Linux and
 controller cores alike:
 
 | Code      | Level   | Reported when                                                                   |
 | --------- | ------- | ------------------------------------------------------------------------------- |
-| `CFG1001` | error   | The netlist cannot be read, or the SoC cannot be identified in it               |
-| `CFG1002` | error   | The SoC's part number or balls are not those of the manifest's chip and package |
-| `CFG1003` | error   | An assigned pad's ball is unconnected                                           |
-| `CFG1004` | error   | The symbol states a function for the ball that differs from the manifest's      |
-| `CFG1005` | error   | Two balls the manifest assigns to different functions are on one net            |
-| `CFG1006` | warning | The net joins opposite bus signals, such as our `SCL` to a pin named `SDA`      |
-| `CFG1007` | warning | The symbol selects a function on a ball the manifest does not assign            |
+| `CFG1101` | error   | The netlist cannot be read, or the SoC cannot be identified in it               |
+| `CFG1102` | error   | The SoC's part number or balls are not those of the manifest's chip and package |
+| `CFG1103` | error   | An assigned pad's ball is unconnected                                           |
+| `CFG1104` | error   | The symbol states a function for the ball that differs from the manifest's      |
+| `CFG1105` | error   | Two balls the manifest assigns to different functions are on one net            |
+| `CFG1106` | warning | The net joins opposite bus signals, such as our `SCL` to a pin named `SDA`      |
+| `CFG1107` | warning | The symbol selects a function on a ball the manifest does not assign            |
 
-- `CFG1006` and `CFG1007` are lints, silenced in `[lints]`. A series resistor or level
-  shifter ends a net, so `CFG1006` sees only direct connections, and it skips UART
+- `CFG1106` and `CFG1107` are lints, silenced in `[lints]`. A series resistor or level
+  shifter ends a net, so `CFG1106` sees only direct connections, and it skips UART
   `TX`/`RX`, where naming conventions differ.
-- `CFG1005` allows a deliberate tie only through a lint entry that names the net. Two
+- `CFG1105` allows a deliberate tie only through a lint entry that names the net. Two
   supply balls on one net are normal and never considered.
 - Net names are not interpreted. `SENSOR_SDA` proves nothing about the pad it reaches.
 
 What this catches depends on the symbol. With pad names only, it finds wrong packages,
-unconnected balls, shorts and direct bus swaps. With functions stated, `CFG1004` also
+unconnected balls, shorts and direct bus swaps. With functions stated, `CFG1104` also
 finds every pin whose function was changed on one side only. The report's last line says
 how many assigned pads had a stated function, so a pass is not read as more than it is.
 
 ### SUP-G3.4 Command and diagnostics
+
+Done (2026-12-23).
 
 ```sh
 kicad-cli sch export netlist -o board.net board.kicad_sch
 csti eda check --manifest Consortium.toml --netlist board.net
 ```
 
-- Each diagnostic labels the manifest entry and the netlist line. `source::Origin::Bsp`
-  already means "a file and a line", so rename it to `External` and reuse it.
+- Each diagnostic labels the manifest entry and the netlist line. `source::Origin::External`
+  points at a file and line for both BSP and netlist diagnostics.
 - `--format json` uses the diagnostic form from `SUP-F1.4`. Passing a `.kicad_sch` prints
   the `kicad-cli` command to run.
 - The check is separate from `csti check`, because a manifest is often written before a
   schematic exists.
 
 _Evidence for SUP-G3:_ a fixture schematic for the STM32MP25 rich manifest, committed with
-its exported netlist, passes. One changed copy of the netlist per code fails with that
-code alone, as in `tests/diag/`. The tests read the committed netlists, so CI does not
-need KiCad.
+its exported netlist, passes. Tests mutate the committed export in memory and check
+each code in isolation. CI does not need KiCad.
 
 ## SUP-G1: symbols
 
@@ -183,7 +192,7 @@ Geometry, units and ball numbers are identical to the generic symbol (`--generic
 a pin-mux change the user regenerates the file and runs KiCad's _Update Symbols from
 Library_.
 
-If they forget, the schematic still has the old name and `CFG1004` reports it.
+If they forget, the schematic still has the old name and `CFG1104` reports it.
 
 _Evidence:_ snapshots of one small unit per family. A test generates the symbol from two
 manifests with different pins and owners, and requires them to differ only in pin names.
@@ -265,22 +274,18 @@ formats. We do not download or convert their files.
 
 ## Order and size
 
-| Item       | Needs                       | Size   |
-| ---------- | --------------------------- | ------ |
-| `SUP-G3.1` | —                           | Small  |
-| `SUP-G3.2` | G3.1, `SUP-F1.1`            | Small  |
-| `SUP-G3.3` | G3.2                        | Medium |
-| `SUP-G3.4` | G3.3; JSON needs `SUP-F1.4` | Small  |
-| `SUP-G1.1` | G3.1, `SUP-F1.1`            | Medium |
-| `SUP-G1.2` | G1.1                        | Small  |
-| `SUP-G1.3` | G1.2                        | Medium |
-| `SUP-G2.1` | `SUP-F1.2`                  | Medium |
-| `SUP-G2.2` | G3.1, G2.1                  | Medium |
-| `SUP-G2.3` | —                           | Small  |
-
-The shortest useful path is `SUP-F1.1`, then `SUP-G3`: a netlist check for STM32MP2 with
-no geometry, no frontend and no NXP tables. The ball maps it needs, for i.MX too, are in
-`database/packages/` since 2026-12-21. The whole stage is in horizon 3.
+| Item       | Needs            | Size   |
+| ---------- | ---------------- | ------ |
+| `SUP-G3.1` | —                | Small  |
+| `SUP-G3.2` | G3.1, `SUP-F1.1` | Small  |
+| `SUP-G3.3` | G3.2             | Medium |
+| `SUP-G3.4` | G3.3             | Small  |
+| `SUP-G1.1` | G3.1, `SUP-F1.1` | Medium |
+| `SUP-G1.2` | G1.1             | Small  |
+| `SUP-G1.3` | G1.2             | Medium |
+| `SUP-G2.1` | `SUP-F1.2`       | Medium |
+| `SUP-G2.2` | G3.1, G2.1       | Medium |
+| `SUP-G2.3` | —                | Small  |
 
 ## Risks
 
@@ -299,5 +304,5 @@ no geometry, no frontend and no NXP tables. The ball maps it needs, for i.MX too
 - Is `port` the right default layout? It is the stable one, not necessarily the most
   readable one.
 - Should functions the A-core uses through the board device tree, but that the manifest
-  does not mention, count for `CFG1007`? Without them, most Linux-owned pins on a full
+  does not mention, count for `CFG1107`? Without them, most Linux-owned pins on a full
   board are "not assigned", and the warning may have to be off by default.
