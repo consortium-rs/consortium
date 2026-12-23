@@ -38,15 +38,16 @@ extend-ignore-identifiers-re = ["^FMC_N(CE[1-4]|OE|WE)$", "^LPUART[1-4]_RIN_B$"]
 SerDes = "SerDes"
 
 [default.extend-words]
-# `DAA`/`daa` is the I3C spec term "Dynamic Address Assignment"; `EXTEN` (ADC
-# CFGR external-trigger enable) and `TIMOUT` (LPTIM CFGR timeout enable) are
-# STM32MP2/i.MX9 register field names mirrored from the generated PAC crates.
+# `DAA`/`daa` is the I3C spec term "Dynamic Address Assignment". `EXTEN` (ADC
+# CFGR external-trigger enable), `OIS` (TIM output idle state), and `TIMOUT`
+# (LPTIM CFGR timeout enable) are register fields mirrored from the PAC crates.
 DAA      = "DAA"
 EXTEN    = "EXTEN"
 GIPn     = "GIPn"
 GIR      = "GIR"
 Iinclude = "Iinclude"
 MIS      = "MIS"
+OIS      = "OIS"
 Pn       = "Pn"
 PARM     = "PARM"
 SISE     = "SISE"

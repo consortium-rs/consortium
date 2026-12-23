@@ -49,7 +49,7 @@ pub async fn run(
     let mut timer = qei.free();
     timer.stop();
     timer.set_slave_mode(SlaveMode::Disabled, TriggerSource::Internal0);
-    let mut capture = InputCapture::new_async(timer, TimerIrqs, 0, u32::MAX);
+    let mut capture = InputCapture::new(timer, TimerIrqs, 0, u32::MAX);
     capture.configure_channel(
         Channel::Ch1,
         InputCaptureSelection::Direct,

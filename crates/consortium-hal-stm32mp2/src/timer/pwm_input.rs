@@ -30,15 +30,20 @@ impl PwmMeasurement {
 }
 
 /// PWM period and high-time capture using channels 1 and 2.
-pub struct PwmInput<'d, T, M: Mode = Blocking> {
+pub struct PwmInput<'d, T, M: Mode> {
     // Drop the IRQ first while the timer clock is still claimed.
     irq: Option<CaptureIrq>,
     timer: Timer<'d, T>,
     mode: core::marker::PhantomData<M>,
 }
 
-impl<'d, T> PwmInput<'d, T> {
-    pub fn new(timer: Timer<'d, T>, prescaler: u16, max_period: u32, filter: InputFilter) -> Self {
+impl<'d, T> PwmInput<'d, T, Blocking> {
+    pub fn new_blocking(
+        timer: Timer<'d, T>,
+        prescaler: u16,
+        max_period: u32,
+        filter: InputFilter,
+    ) -> Self {
         Self::configure(timer, prescaler, max_period, filter)
     }
 }
@@ -99,7 +104,7 @@ fn try_measure<T>(timer: &mut Timer<'_, T>) -> Option<PwmMeasurement> {
 
 impl<'d, T: CaptureInstance> PwmInput<'d, T, Async> {
     /// Configure PWM input with the timer's capture interrupt binding.
-    pub fn new_async(
+    pub fn new(
         timer: Timer<'d, T>,
         irqs: impl Binding<T::CaptureInterrupt, CaptureInterruptHandler<T>>,
         prescaler: u16,

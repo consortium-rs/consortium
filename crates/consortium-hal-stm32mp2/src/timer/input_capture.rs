@@ -16,15 +16,15 @@ pub struct Capture {
 }
 
 /// Multi-channel input-capture driver.
-pub struct InputCapture<'d, T, M: Mode = Blocking> {
+pub struct InputCapture<'d, T, M: Mode> {
     // Drop the IRQ first while the timer clock is still claimed.
     irq: Option<CaptureIrq>,
     timer: Timer<'d, T>,
     mode: core::marker::PhantomData<M>,
 }
 
-impl<'d, T> InputCapture<'d, T> {
-    pub fn new(timer: Timer<'d, T>, prescaler: u16, max_period: u32) -> Self {
+impl<'d, T> InputCapture<'d, T, Blocking> {
+    pub fn new_blocking(timer: Timer<'d, T>, prescaler: u16, max_period: u32) -> Self {
         Self::configure(timer, prescaler, max_period)
     }
 }
@@ -93,10 +93,10 @@ impl<'d, T: CaptureInstance> InputCapture<'d, T, Async> {
     /// use consortium_hal_stm32mp2::timer::{CaptureInterruptHandler, InputCapture, Timer};
     ///
     /// fn wrong_line(timer: Timer<'_, TIM1>, irqs: impl Binding<TIM1_UP, CaptureInterruptHandler<TIM1>>) {
-    ///     InputCapture::new_async(timer, irqs, 0, 0xffff);
+    ///     InputCapture::new(timer, irqs, 0, 0xffff);
     /// }
     /// ```
-    pub fn new_async(
+    pub fn new(
         timer: Timer<'d, T>,
         irqs: impl Binding<T::CaptureInterrupt, CaptureInterruptHandler<T>>,
         prescaler: u16,

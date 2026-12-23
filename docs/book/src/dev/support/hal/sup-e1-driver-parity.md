@@ -224,10 +224,11 @@ then FD at 2 Mbit/s data phase between two boards or in loopback.
 ## SUP-E1.6 Timers
 
 **Status.** E1.6a–c are implemented. The STM32MP2 HAL uses the generated TIM
-register API. `InputCapture::new_async` and `PwmInput::new_async` take
+register API. `InputCapture::new` and `PwmInput::new` take
 `CaptureInterruptHandler<T>` bound to the timer's capture/compare vector or
-global vector. The i.MX 9 TPM provides `Qei` and `OnePulse`. The
-[board runs](../../verification/timer-runs.md) are pending.
+global vector. Both drivers use `new_blocking` for blocking capture. The i.MX 9
+TPM provides `Qei` and `OnePulse`. The [board runs](../../verification/timer-runs.md)
+are pending.
 
 **Plan.**
 
