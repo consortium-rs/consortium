@@ -872,7 +872,7 @@ const fn baud_divisor_with_sampling(
         if scaled_clock <= brr_max * divisor {
             let brr = (scaled_clock + divisor / 2) / divisor;
             let encoded = if over8 {
-                (brr & !7) * 2 | (brr & 7)
+                ((brr & !7) * 2) | (brr & 7)
             } else {
                 brr
             };
@@ -1260,9 +1260,9 @@ impl<'d> UartRx<'d, Async> {
         if output.is_empty() {
             return Ok(());
         }
-        // SAFETY: The channel is typed for this instance, and output belongs
-        // exclusively to DMA until this future returns or is dropped.
         let result = {
+            // SAFETY: The channel is typed for this instance, and output belongs
+            // exclusively to DMA until this future returns or is dropped.
             let mut transfer = core::pin::pin!(unsafe {
                 dma.read_peripheral(regs.RDR().as_ptr().cast::<u8>(), output, D::REQUEST)
             });

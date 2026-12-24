@@ -693,8 +693,8 @@ impl<'d, M: Mode, const N: usize> Can<'d, M, N> {
         }
         let layout = RamLayout::new(&config, N);
         if hw.msg_ram_base.is_null()
-            || hw.msg_ram_base as usize % 4 != 0
-            || hw.msg_ram_offset % 4 != 0
+            || !(hw.msg_ram_base as usize).is_multiple_of(4)
+            || !(hw.msg_ram_offset).is_multiple_of(4)
             || hw.msg_ram_offset > CAN_SRAM_BYTES - layout.end
         {
             return Err(ConfigError::InvalidMessageRam);
@@ -911,6 +911,9 @@ unsafe fn configure_ram<const N: usize>(
                 // SAFETY: two words per extended filter in the assigned slice.
                 unsafe {
                     ram_word(base, offset, ext_offset).write_volatile((1 << 29) | raw);
+                }
+                // SAFETY: two words per extended filter in the assigned slice.
+                unsafe {
                     ram_word(base, offset, ext_offset + 4).write_volatile((2 << 30) | raw);
                 }
                 ext_offset += 8;
@@ -1000,6 +1003,7 @@ unsafe fn write_tx_element<const N: usize>(p: *mut u32, frame: &WireFrame<N>) {
     if frame.bit_rate_switch() {
         t1 |= elem::BRS;
     }
+    #[allow(clippy::multiple_unsafe_ops_per_block)]
     // SAFETY: the hardware put index names a reserved TX element, which
     // becomes visible to the controller only after the TXBAR write.
     unsafe {
@@ -1075,6 +1079,7 @@ impl<M: Mode, const N: usize> CanRx<'_, M, N> {
             self.ram_offset,
             self.rx_offset + slot * (8 + N),
         );
+        #[allow(clippy::multiple_unsafe_ops_per_block)]
         // SAFETY: FIFO 0's get index names a reserved RX element, kept stable
         // by the controller until the RXF0A acknowledgement.
         let (r0, r1) = unsafe { (p.read_volatile(), p.add(1).read_volatile()) };
@@ -1088,6 +1093,7 @@ impl<M: Mode, const N: usize> CanRx<'_, M, N> {
             dlc_to_len(dlc, fd).min(N)
         };
         for (index, chunk) in data[..len].chunks_mut(4).enumerate() {
+            #[allow(clippy::multiple_unsafe_ops_per_block)]
             // SAFETY: the word is in the same RX element.
             let bytes = unsafe { p.add(2 + index).read_volatile() }.to_le_bytes();
             chunk.copy_from_slice(&bytes[..chunk.len()]);

@@ -1317,7 +1317,7 @@ impl ChannelRegisters {
         }
         let layout = self.ch.layout;
         let alignment = if layout == LAYOUT_DMA5 { 64 } else { 32 };
-        if base % alignment != 0 {
+        if base.is_multiple_of(alignment) {
             return Err(ScatterGatherError::NodePlacement);
         }
         if let Some(request) = request {

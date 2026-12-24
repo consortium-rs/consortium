@@ -850,7 +850,7 @@ impl ChannelRegisters {
             return Err(ScatterGatherError::Empty);
         }
         let stride = core::mem::size_of::<DmaNode>();
-        if base % core::mem::align_of::<DmaNode>() != 0
+        if !base.is_multiple_of(core::mem::align_of::<DmaNode>())
             || (base & 0xffff) + core::mem::size_of_val(nodes) > 0x1_0000
         {
             return Err(ScatterGatherError::NodePlacement);

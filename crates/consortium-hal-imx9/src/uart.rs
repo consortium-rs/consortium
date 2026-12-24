@@ -1205,9 +1205,9 @@ impl<'d> UartRx<'d, Async> {
         if output.is_empty() {
             return Ok(());
         }
-        // SAFETY: The channel is typed for this instance, and output belongs
-        // exclusively to DMA until this future returns or is dropped.
         let result = {
+            // SAFETY: The channel is typed for this instance, and output belongs
+            // exclusively to DMA until this future returns or is dropped.
             let mut transfer = core::pin::pin!(unsafe {
                 dma.read_peripheral_with_request(
                     regs.DATA().as_ptr().cast::<u8>(),
