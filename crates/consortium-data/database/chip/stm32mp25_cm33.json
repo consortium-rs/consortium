@@ -4412,22 +4412,6 @@
       "block": "dma/DMA",
       "irqs": [
         {
-          "signal": "Channel0",
-          "name": "LPDMA_Channel0"
-        },
-        {
-          "signal": "Channel1",
-          "name": "LPDMA_Channel1"
-        },
-        {
-          "signal": "Channel2",
-          "name": "LPDMA_Channel2"
-        },
-        {
-          "signal": "Channel3",
-          "name": "LPDMA_Channel3"
-        },
-        {
           "signal": "WKUP",
           "name": "LPDMA_WKUP"
         }
@@ -4439,7 +4423,103 @@
         "enable": 1,
         "reset": 0,
         "lp_enable": 2,
-        "shared": false
+        "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
+      }
+    },
+    {
+      "name": "LPDMA_Channel0",
+      "base_address": "0x46210050",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPDMA_Channel0"
+        }
+      ],
+      "clock": {
+        "kind": "rcc",
+        "register": "LPDMACFGR",
+        "offset": 1384,
+        "enable": 1,
+        "reset": 0,
+        "lp_enable": 2,
+        "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
+      }
+    },
+    {
+      "name": "LPDMA_Channel1",
+      "base_address": "0x462100d0",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPDMA_Channel1"
+        }
+      ],
+      "clock": {
+        "kind": "rcc",
+        "register": "LPDMACFGR",
+        "offset": 1384,
+        "enable": 1,
+        "reset": 0,
+        "lp_enable": 2,
+        "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
+      }
+    },
+    {
+      "name": "LPDMA_Channel2",
+      "base_address": "0x46210150",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPDMA_Channel2"
+        }
+      ],
+      "clock": {
+        "kind": "rcc",
+        "register": "LPDMACFGR",
+        "offset": 1384,
+        "enable": 1,
+        "reset": 0,
+        "lp_enable": 2,
+        "shared": true
+      },
+      "clock_root": {
+        "name": "icn_ls_mcu",
+        "index": null
+      }
+    },
+    {
+      "name": "LPDMA_Channel3",
+      "base_address": "0x462101d0",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "LPDMA_Channel3"
+        }
+      ],
+      "clock": {
+        "kind": "rcc",
+        "register": "LPDMACFGR",
+        "offset": 1384,
+        "enable": 1,
+        "reset": 0,
+        "lp_enable": 2,
+        "shared": true
       },
       "clock_root": {
         "name": "icn_ls_mcu",

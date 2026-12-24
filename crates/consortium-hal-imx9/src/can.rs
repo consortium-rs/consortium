@@ -1,4 +1,4 @@
-//! Classic CAN driver backed by an i.MX9 FlexCAN instance.
+//! Classic CAN and CAN FD driver backed by an i.MX9 FlexCAN instance.
 //!
 //! Select an instance by handing its peripheral singleton to a constructor.
 //! [`Can::new_blocking`] needs nothing else and gives a `Can<'d, Blocking>`
@@ -29,52 +29,59 @@
 //! the driver (or both halves) are gone. [`SetConfig`] changes the bit rate or
 //! loopback of an unsplit driver.
 //!
-//! The driver uses a fixed two-mailbox layout: message buffer 0 transmits and
-//! message buffer 1 receives every frame (the receive global mask is cleared,
-//! so all identifiers are accepted). This covers classic 2.0A/2.0B frames up to
-//! eight data bytes; FlexCAN's FD, RX-FIFO, and multi-mailbox filtering modes
-//! are intentionally out of scope for this first cut. The primitives read and
-//! write the mailbox words directly, so a larger mailbox pool or an RX FIFO can
-//! be layered on without changing the public shape.
-//!
-//! One consequence of the single receive mailbox is worth knowing before
-//! layering a segmenting protocol on top: a frame that arrives while the
-//! previous one is still unread sets the overrun code and is reported as
-//! [`Error::Overrun`]. A receiver that is not already parked in
-//! [`CanRx::receive`] will therefore lose frames from a back-to-back burst. An
-//! RX FIFO would remove the constraint; until then, keep the bit rate and
-//! message size within what the receiving task can drain.
+//! The enhanced RX FIFO holds 20 frames on current i.MX 9 parts. Instances
+//! without that engine can use the six-frame legacy FIFO for classic CAN.
+//! Configure exact identifiers with [`Filters`] and enable FD with
+//! [`Can::new_fd`]. Multiple transmit mailboxes are used in FIFO order.
 
 use core::cell::Cell;
 use core::future::poll_fn;
 use core::marker::PhantomData;
 use core::task::Poll;
 
+pub use crate::hal::bus::can::{FdConfig, FdFrame, Filters};
+use crate::hal::bus::can::{Frame as WireFrame, dlc_to_len};
 use critical_section::Mutex;
 use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
-use embedded_can::{ErrorKind, Id, StandardId};
-use pac::peripherals::can::{CAN, CAN_IFLAG1, CAN_IMASK1};
+use embedded_can::{ErrorKind, Frame as _, Id, StandardId};
+
+/// A classic CAN frame.
+pub type Frame = WireFrame<8>;
+use pac::common::{RW, Reg};
+use pac::peripherals::can::{
+    CAN, CAN_ERFCR, CAN_ERFIER, CAN_ERFSR, CAN_ERRSR, CAN_FDCBT, CAN_FDCTRL, CAN_IFLAG1, CAN_IMASK1,
+};
 
 use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
 use crate::hal::line::Line;
 use crate::mode::{Async, Blocking, Mode};
 use crate::pac;
 
-/// Transmit mailbox index.
-const TX_MB: usize = 0;
-/// Receive mailbox index.
-const RX_MB: usize = 1;
+/// The 64-byte mailbox stride fits seven slots in the first 512-byte region.
+const MAX_TX_BUFFERS: u8 = 7;
+const LEGACY_TX_START: usize = 8;
+const LEGACY_RX_AVAILABLE: u32 = 1 << 5;
+const LEGACY_RX_OVERRUN: u32 = 1 << 7;
+const LEGACY_RX_MASK: u32 = LEGACY_RX_AVAILABLE | LEGACY_RX_OVERRUN;
+const ERF_AVAILABLE: u32 = 1 << 28;
+const ERF_OVERRUN: u32 = 1 << 30;
+const ERF_RX_MASK: u32 = ERF_AVAILABLE | ERF_OVERRUN;
 
-/// Mailbox `CODE` field values (bits 24..28 of the CS word).
+// The common PAC block omits the FD and enhanced FIFO registers. These
+// offsets are shared by the i.MX 93/95/952 vendor headers.
+const FDCTRL: usize = 0xC00;
+const FDCBT: usize = 0xC04;
+const ERFCR: usize = 0xC0C;
+const ERFIER: usize = 0xC10;
+const ERFSR: usize = 0xC14;
+const ERF_OUTPUT: usize = 0x2000;
+const ERFFEL: usize = 0x3000;
+const RXIMR: usize = 0x880;
+const ERRSR: usize = 0xAFC;
+
 mod code {
-    /// Mailbox is inactive.
-    pub const RX_INACTIVE: u32 = 0b0000;
-    /// Mailbox is empty and ready to receive.
-    pub const RX_EMPTY: u32 = 0b0100;
-    /// Mailbox holds an unread frame that overwrote a previous one.
-    pub const RX_OVERRUN: u32 = 0b0110;
     /// Transmit mailbox is inactive.
     pub const TX_INACTIVE: u32 = 0b1000;
     /// Transmit the mailbox contents (data frame).
@@ -83,6 +90,8 @@ mod code {
 
 /// CS-word bit positions shared by transmit and receive mailboxes.
 mod cs {
+    pub const EDL: u32 = 1 << 31;
+    pub const BRS: u32 = 1 << 30;
     pub const CODE_SHIFT: u32 = 24;
     pub const SRR: u32 = 1 << 22;
     pub const IDE: u32 = 1 << 21;
@@ -103,7 +112,7 @@ const EXT_ID_MASK: u32 = 0x1FFF_FFFF;
 pub enum Error {
     /// The controller entered the bus-off state.
     BusOff,
-    /// A received frame overran an unread mailbox.
+    /// The receive FIFO overflowed and lost a frame.
     Overrun,
 }
 
@@ -113,87 +122,6 @@ impl embedded_can::Error for Error {
             Error::BusOff => ErrorKind::Other,
             Error::Overrun => ErrorKind::Overrun,
         }
-    }
-}
-
-/// A classic CAN frame (up to eight data bytes).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Frame {
-    id: Id,
-    remote: bool,
-    dlc: u8,
-    data: [u8; 8],
-}
-
-// `embedded_can::Id` has no `defmt` support, so the identifier is written out here.
-#[cfg(feature = "defmt")]
-impl defmt::Format for Frame {
-    fn format(&self, f: defmt::Formatter<'_>) {
-        let data = &self.data[..usize::from(self.dlc.min(8))];
-        match self.id {
-            Id::Standard(id) => defmt::write!(
-                f,
-                "Frame {{ id: Standard({=u16:#05x}), remote: {}, data: {=[u8]:02x} }}",
-                id.as_raw(),
-                self.remote,
-                data
-            ),
-            Id::Extended(id) => defmt::write!(
-                f,
-                "Frame {{ id: Extended({=u32:#010x}), remote: {}, data: {=[u8]:02x} }}",
-                id.as_raw(),
-                self.remote,
-                data
-            ),
-        }
-    }
-}
-
-impl embedded_can::Frame for Frame {
-    fn new(id: impl Into<Id>, data: &[u8]) -> Option<Self> {
-        if data.len() > 8 {
-            return None;
-        }
-        let mut buf = [0u8; 8];
-        buf[..data.len()].copy_from_slice(data);
-        Some(Self {
-            id: id.into(),
-            remote: false,
-            dlc: data.len() as u8,
-            data: buf,
-        })
-    }
-
-    fn new_remote(id: impl Into<Id>, dlc: usize) -> Option<Self> {
-        if dlc > 8 {
-            return None;
-        }
-        Some(Self {
-            id: id.into(),
-            remote: true,
-            dlc: dlc as u8,
-            data: [0u8; 8],
-        })
-    }
-
-    fn is_extended(&self) -> bool {
-        matches!(self.id, Id::Extended(_))
-    }
-
-    fn is_remote_frame(&self) -> bool {
-        self.remote
-    }
-
-    fn id(&self) -> Id {
-        self.id
-    }
-
-    fn dlc(&self) -> usize {
-        self.dlc as usize
-    }
-
-    fn data(&self) -> &[u8] {
-        &self.data[..self.dlc as usize]
     }
 }
 
@@ -207,6 +135,14 @@ pub enum ConfigError {
     /// The bit rate is zero, or the protocol-engine clock cannot reach it
     /// with the fixed 16-quantum bit time and the 8-bit prescaler.
     BitrateOutOfRange,
+    /// The requested transmit mailbox count is outside 1 through 7.
+    InvalidTxBuffers,
+    /// CAN FD requires the enhanced receive FIFO.
+    FdUnsupported,
+    /// The transmit queue or acceptance filters require reconstruction.
+    LayoutChanged,
+    /// A pending transmit must complete before reconfiguring the controller.
+    Busy,
 }
 
 impl core::fmt::Display for ConfigError {
@@ -214,6 +150,10 @@ impl core::fmt::Display for ConfigError {
         f.write_str(match self {
             Self::NotGranted(error) => return core::fmt::Display::fmt(error, f),
             Self::BitrateOutOfRange => "CAN bit rate out of range",
+            Self::InvalidTxBuffers => "CAN transmit mailbox count out of range",
+            Self::FdUnsupported => "CAN FD requires an enhanced receive FIFO",
+            Self::LayoutChanged => "CAN configuration changes the hardware layout",
+            Self::Busy => "CAN transmit is pending",
         })
     }
 }
@@ -238,12 +178,44 @@ const fn presdiv(clock_hz: u32, bitrate: u32) -> Result<u8, ConfigError> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct DataTiming {
+    prescaler: u16,
+    prop: u8,
+    phase1: u8,
+    phase2: u8,
+}
+
+fn data_timing(clock_hz: u32, bitrate: u32) -> Result<DataTiming, ConfigError> {
+    if bitrate == 0 || !clock_hz.is_multiple_of(bitrate) {
+        return Err(ConfigError::BitrateOutOfRange);
+    }
+    let clocks = clock_hz / bitrate;
+    // Target a 75 percent sample point, with up to eight Tq in phase 2.
+    for quanta in (4..=32).rev() {
+        let div = clocks / quanta;
+        if (1..=1024).contains(&div) && clocks.is_multiple_of(quanta) {
+            let phase2 = quanta.div_ceil(4);
+            let seg1 = quanta - 1 - phase2;
+            let phase1 = seg1.min(8);
+            return Ok(DataTiming {
+                prescaler: div as u16,
+                prop: (seg1 - phase1) as u8,
+                phase1: phase1 as u8,
+                phase2: phase2 as u8,
+            });
+        }
+    }
+    Err(ConfigError::BitrateOutOfRange)
+}
+
 /// The live driver's bookkeeping: how many of its handles remain, and the line
 /// [`Can::new`] enabled.
 #[derive(Clone, Copy)]
 struct Active {
     halves: u8,
     line: Option<Line>,
+    enhanced_fifo: bool,
 }
 
 /// Per-instance interrupt state shared between a [`Can`] and its IRQ handler.
@@ -273,12 +245,13 @@ impl State {
 
     /// Record a new driver with two handles. A previous driver whose halves
     /// were forgotten is shut down first; no safe code can still use them.
-    fn prepare(&self, r: CAN) {
+    fn prepare(&self, r: CAN, enhanced_fifo: bool) {
         critical_section::with(|cs| {
             self.stop(r, cs);
             self.active.borrow(cs).set(Some(Active {
                 halves: 2,
                 line: None,
+                enhanced_fifo,
             }));
         });
     }
@@ -322,6 +295,9 @@ impl State {
             crate::interrupt::disable_line(line);
         }
         r.IMASK1().write_value(CAN_IMASK1(0));
+        if active.enhanced_fifo {
+            reg::<CAN_ERFIER>(r, ERFIER).write_value(CAN_ERFIER(0));
+        }
         r.MCR().modify(|w| w.set_MDIS(true));
         self.tx_waker.register(core::task::Waker::noop());
         self.rx_waker.register(core::task::Waker::noop());
@@ -331,36 +307,40 @@ impl State {
     /// call the handler before construction or after drop.
     fn handle_interrupt(&self, r: CAN) {
         critical_section::with(|cs| {
-            if self
-                .active
-                .borrow(cs)
-                .get()
-                .is_some_and(|active| active.line.is_some())
+            if let Some(active) = self.active.borrow(cs).get()
+                && active.line.is_some()
             {
-                self.on_interrupt(r);
+                self.on_interrupt(r, active.enhanced_fifo);
             }
         });
     }
 
-    /// Handle the interrupt of the FlexCAN instance at `r`.
-    ///
-    /// Masks every mailbox interrupt that is both enabled and asserted, then
-    /// wakes the transfer owning that mailbox, which re-arms the mask it still
-    /// needs and clears the mailbox flag once it has drained the frame.
-    fn on_interrupt(&self, r: CAN) {
-        let flag = r.IFLAG1().read().0;
-        let mask = r.IMASK1().read().BUF31TO0M();
-        let pending = flag & mask;
+    fn on_interrupt(&self, r: CAN, enhanced_fifo: bool) {
+        let mask = r.IMASK1().read().0;
+        let pending = r.IFLAG1().read().0 & mask;
         if pending != 0 {
-            let mut next = CAN_IMASK1(0);
-            next.set_BUF31TO0M(mask & !pending);
-            r.IMASK1().write_value(next);
-            if pending & (1 << TX_MB) != 0 {
-                self.tx_waker.wake();
+            r.IMASK1().write_value(CAN_IMASK1(mask & !pending));
+        }
+
+        let (tx_pending, rx_pending) = if enhanced_fifo {
+            let enable = reg::<CAN_ERFIER>(r, ERFIER);
+            let rx_pending = reg::<CAN_ERFSR>(r, ERFSR).read().0 & enable.read().0 & ERF_RX_MASK;
+            if rx_pending != 0 {
+                enable.write_value(CAN_ERFIER(0));
             }
-            if pending & (1 << RX_MB) != 0 {
-                self.rx_waker.wake();
-            }
+            (pending != 0, rx_pending != 0)
+        } else {
+            (
+                pending & !LEGACY_RX_MASK != 0,
+                pending & LEGACY_RX_MASK != 0,
+            )
+        };
+
+        if tx_pending {
+            self.tx_waker.wake();
+        }
+        if rx_pending {
+            self.rx_waker.wake();
         }
     }
 }
@@ -377,6 +357,8 @@ pub struct HwConfig {
 pub(crate) trait SealedInstance: crate::claim::Clocked {
     /// This instance's register block, at its database-resolved base.
     fn regs() -> CAN;
+    /// All current i.MX 9 instances expose the enhanced RX FIFO.
+    const ENHANCED_FIFO: bool = true;
     /// This instance's dedicated interrupt state.
     fn state() -> &'static State;
 }
@@ -467,6 +449,11 @@ pub struct Config {
     pub bitrate: u32,
     /// Enable internal loopback (and self-reception) for self-test.
     pub loopback: bool,
+    /// Receive acceptance filter programmed during construction.
+    pub filters: Filters,
+    /// Transmit mailboxes, from 1 to 7. With more than one, async transmits
+    /// return after queueing the frame.
+    pub tx_buffers: u8,
 }
 
 impl Default for Config {
@@ -474,15 +461,20 @@ impl Default for Config {
         Self {
             bitrate: 500_000,
             loopback: false,
+            filters: Filters::ALL,
+            tx_buffers: 1,
         }
     }
 }
 
 /// Transmit half of a FlexCAN instance, produced by [`Can::split`].
 ///
-/// Drives the transmit mailbox and parks on the instance's transmit waker, so
+/// Drives the transmit mailbox pool and parks on the instance's transmit waker, so
 /// it can run concurrently with a [`CanRx`] for the same instance.
-pub struct CanTx<'d, M: Mode> {
+pub struct CanTx<'d, M: Mode, const N: usize = 8> {
+    start: usize,
+    count: usize,
+    next: usize,
     _claim: crate::claim::Claim,
     regs: CAN,
     state: &'static State,
@@ -491,8 +483,9 @@ pub struct CanTx<'d, M: Mode> {
 
 /// Receive half of a FlexCAN instance, produced by [`Can::split`].
 ///
-/// Drives the receive mailbox and parks on the instance's receive waker.
-pub struct CanRx<'d, M: Mode> {
+/// Drives the receive FIFO and parks on the instance's receive waker.
+pub struct CanRx<'d, M: Mode, const N: usize = 8> {
+    enhanced_fifo: bool,
     _claim: crate::claim::Claim,
     regs: CAN,
     state: &'static State,
@@ -501,26 +494,28 @@ pub struct CanRx<'d, M: Mode> {
 
 /// The last half dropped disables the module and the line [`Can::new`]
 /// enabled. A dropped transmit future has already withdrawn its frame.
-impl<M: Mode> Drop for CanTx<'_, M> {
+impl<M: Mode, const N: usize> Drop for CanTx<'_, M, N> {
     fn drop(&mut self) {
         self.state.release_half(self.regs);
     }
 }
 
 /// As for [`CanTx`].
-impl<M: Mode> Drop for CanRx<'_, M> {
+impl<M: Mode, const N: usize> Drop for CanRx<'_, M, N> {
     fn drop(&mut self) {
         self.state.release_half(self.regs);
     }
 }
 
-/// Classic CAN controller over one FlexCAN instance, borrowed for `'d`.
+/// CAN controller over one FlexCAN instance, borrowed for `'d`.
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
-pub struct Can<'d, M: Mode> {
-    tx: CanTx<'d, M>,
-    rx: CanRx<'d, M>,
+pub struct Can<'d, M: Mode, const N: usize = 8> {
+    tx: CanTx<'d, M, N>,
+    rx: CanRx<'d, M, N>,
     clock_hz: u32,
+    filters: Filters,
+    fd: Option<FdConfig>,
 }
 
 impl<'d> Can<'d, Blocking> {
@@ -550,7 +545,7 @@ impl<'d> Can<'d, Blocking> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw.clock_hz, config)
+        Self::new_inner(peri, hw.clock_hz, config, None)
     }
 }
 
@@ -598,7 +593,7 @@ impl<'d> Can<'d, Async> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let can = Self::new_inner(peri, hw.clock_hz, config)?;
+        let can = Self::new_inner(peri, hw.clock_hz, config, None)?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` left every mailbox interrupt masked.
         unsafe { T::state().enable_interrupt(T::LINE) };
@@ -606,13 +601,82 @@ impl<'d> Can<'d, Async> {
     }
 }
 
-impl<'d, M: Mode> Can<'d, M> {
+impl<'d> Can<'d, Blocking, 64> {
+    /// Initialize an assigned instance for polled CAN FD.
+    pub fn new_blocking_fd<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_fd_raw(peri, hw, config, fd) }
+    }
+
+    /// Initialize an instance for polled CAN FD.
+    ///
+    /// # Safety
+    /// The raw singleton must meet the requirements of [`Can::new_blocking_raw`].
+    pub unsafe fn new_blocking_fd_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw.clock_hz, config, Some(fd))
+    }
+}
+
+impl<'d> Can<'d, Async, 64> {
+    /// Initialize an assigned instance for interrupt-driven CAN FD.
+    pub fn new_fd<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_fd_raw(peri, irqs, hw, config, fd) }
+    }
+
+    /// Initialize an instance for interrupt-driven CAN FD.
+    ///
+    /// # Safety
+    /// The raw singleton must meet the requirements of [`Can::new_blocking_raw`].
+    pub unsafe fn new_fd_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        let can = Self::new_inner(peri, hw.clock_hz, config, Some(fd))?;
+        // SAFETY: the binding routes this line to the instance's handler.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(can)
+    }
+}
+
+impl<'d, M: Mode, const N: usize> Can<'d, M, N> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
         clock_hz: u32,
         config: Config,
+        fd: Option<FdConfig>,
     ) -> Result<Self, ConfigError> {
         let div = presdiv(clock_hz, config.bitrate)?;
+        let data_div = fd
+            .map(|fd| data_timing(clock_hz, fd.data_bitrate))
+            .transpose()?;
+        if fd.is_some() && !T::ENHANCED_FIFO {
+            return Err(ConfigError::FdUnsupported);
+        }
+        if !(1..=MAX_TX_BUFFERS).contains(&config.tx_buffers) {
+            return Err(ConfigError::InvalidTxBuffers);
+        }
+        let start = if T::ENHANCED_FIFO { 0 } else { LEGACY_TX_START };
+        let count = usize::from(config.tx_buffers);
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
@@ -621,21 +685,27 @@ impl<'d, M: Mode> Can<'d, M> {
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
         let state = T::state();
-        state.prepare(r);
+        state.prepare(r, T::ENHANCED_FIFO);
         let this = Self {
             tx: CanTx {
+                start,
+                count,
+                next: 0,
                 _claim: claim.retain(),
                 regs: r,
                 state,
                 _phantom: PhantomData,
             },
             rx: CanRx {
+                enhanced_fifo: T::ENHANCED_FIFO,
                 _claim: claim,
                 regs: r,
                 state,
                 _phantom: PhantomData,
             },
             clock_hz,
+            filters: config.filters,
+            fd,
         };
 
         // Enable the module and wait for it to leave low-power mode.
@@ -649,25 +719,28 @@ impl<'d, M: Mode> Can<'d, M> {
         // Enter freeze mode to program bit timing and the mailboxes. The soft
         // reset left every mailbox interrupt masked.
         freeze(r);
-        program(r, div, config.loopback);
-
-        // Two mailboxes; accept every identifier on the receive mailbox.
-        r.MCR().modify(|w| {
-            w.set_MAXMB(RX_MB as u8);
-            w.set_IRMQ(false);
+        if T::ENHANCED_FIFO {
+            initialize_message_ram(r);
+            r.MCR().modify(|w| w.set_RFEN(false));
+            if fd.is_none() {
+                r.CBT().modify(|w| w.set_BTF(false));
+            }
+        }
+        program(r, div, data_div, config.loopback);
+        r.CTRL1().modify(|w| w.set_LBUF(true));
+        r.CTRL2().modify(|w| {
+            // NXP SDK default: allow enough time for mailbox arbitration.
+            w.set_TASD(0x16);
+            w.set_RRS(true);
         });
-        r.RXMGMASK()
-            .write_value(pac::peripherals::can::CAN_RXMGMASK(0));
-
-        // Park both mailboxes, then arm the receive mailbox as empty.
-        write_cs(r, TX_MB, code::TX_INACTIVE << cs::CODE_SHIFT);
-        write_cs(r, RX_MB, code::RX_INACTIVE << cs::CODE_SHIFT);
-        write_id(r, RX_MB, 0);
-        write_cs(r, RX_MB, code::RX_EMPTY << cs::CODE_SHIFT);
-
-        // Clear any latched flags for our mailboxes and leave freeze mode.
-        r.IFLAG1()
-            .write_value(CAN_IFLAG1((1 << TX_MB) | (1 << RX_MB)));
+        r.MCR().modify(|w| w.set_MAXMB((start + count - 1) as u8));
+        configure_rx(r, T::ENHANCED_FIFO, &config.filters);
+        for mb in start..start + count {
+            mb_word::<N>(r, mb, 0).write_value(code::TX_INACTIVE << cs::CODE_SHIFT);
+        }
+        r.IFLAG1().write_value(CAN_IFLAG1(
+            this.tx.mask() | if T::ENHANCED_FIFO { 0 } else { LEGACY_RX_MASK },
+        ));
         thaw(r);
 
         Ok(this)
@@ -675,37 +748,47 @@ impl<'d, M: Mode> Can<'d, M> {
 
     /// Split into independent transmit and receive halves.
     ///
-    /// The halves drive disjoint mailboxes — buffer 0 versus buffer 1 — and park
+    /// The halves drive the TX mailboxes and RX FIFO respectively and park
     /// on separate wakers, so a transport can await a frame and send one at the
     /// same time. The last half dropped shuts the instance down.
-    pub fn split(self) -> (CanTx<'d, M>, CanRx<'d, M>) {
+    pub fn split(self) -> (CanTx<'d, M, N>, CanRx<'d, M, N>) {
         (self.tx, self.rx)
     }
 }
 
-impl Can<'_, Async> {
-    /// Transmit `frame`, awaiting completion of the transfer.
-    pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+impl<const N: usize> Can<'_, Async, N> {
+    /// Transmit `frame`. A multi-mailbox configuration returns after queueing.
+    pub async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
         self.tx.transmit(frame).await
     }
 
     /// Await and return the next received frame.
-    pub async fn receive(&mut self) -> Result<Frame, Error> {
+    pub async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
         self.rx.receive().await
     }
 }
 
 /// Reprograms the bit rate and loopback between transfers, in freeze mode. On
 /// error nothing changes.
-impl<M: Mode> SetConfig for Can<'_, M> {
+impl<M: Mode, const N: usize> SetConfig for Can<'_, M, N> {
     type Config = Config;
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
         let div = presdiv(self.clock_hz, config.bitrate)?;
+        if config.filters != self.filters || usize::from(config.tx_buffers) != self.tx.count {
+            return Err(ConfigError::LayoutChanged);
+        }
+        let data_div = self
+            .fd
+            .map(|fd| data_timing(self.clock_hz, fd.data_bitrate))
+            .transpose()?;
+        if !(self.tx.start..self.tx.start + self.tx.count).all(|mb| self.tx.mb_ready(mb)) {
+            return Err(ConfigError::Busy);
+        }
         let r = self.tx.regs;
         freeze(r);
-        program(r, div, config.loopback);
+        program(r, div, data_div, config.loopback);
         thaw(r);
         Ok(())
     }
@@ -730,7 +813,7 @@ fn thaw(r: CAN) {
 }
 
 /// Program the bit timing and loopback. The controller must be frozen.
-fn program(r: CAN, div: u8, loopback: bool) {
+fn program(r: CAN, div: u8, data: Option<DataTiming>, loopback: bool) {
     // Fixed 16-quantum bit timing (75% sample point) at the requested rate.
     r.CTRL1().modify(|w| {
         w.set_PRESDIV(div);
@@ -741,223 +824,363 @@ fn program(r: CAN, div: u8, loopback: bool) {
         w.set_LPB(loopback);
     });
     // Disable self-reception unless loopback wants the frames echoed back.
-    r.MCR().modify(|w| w.set_SRXDIS(!loopback));
+    r.MCR().modify(|w| {
+        w.set_SRXDIS(!loopback);
+        w.set_FDEN(data.is_some());
+    });
+    if let Some(timing) = data {
+        r.CTRL2().modify(|w| {
+            w.set_ISOCANFDEN(true);
+            // Use CBT/FDCBT rather than enhanced ENCBT/EDCBT timing.
+            w.set_BTE(false);
+        });
+        r.CBT().write(|w| {
+            w.set_BTF(true);
+            w.set_EPRESDIV(u16::from(div));
+            w.set_EPROPSEG(6);
+            w.set_EPSEG1(3);
+            w.set_EPSEG2(3);
+            w.set_ERJW(3);
+        });
+        reg::<CAN_FDCBT>(r, FDCBT).write(|w| {
+            w.set_FPRESDIV(timing.prescaler - 1);
+            w.set_FPROPSEG(timing.prop);
+            w.set_FPSEG1(timing.phase1 - 1);
+            w.set_FPSEG2(timing.phase2 - 1);
+            w.set_FRJW(timing.phase2.min(timing.phase1) - 1);
+        });
+        reg::<CAN_FDCTRL>(r, FDCTRL).write(|w| {
+            w.set_FDRATE(true);
+            w.set_MBDSR0(3);
+            let offset = u16::from(1 + timing.prop + timing.phase1) * timing.prescaler;
+            if !loopback && offset <= 31 {
+                w.set_TDCEN(true);
+                w.set_TDCOFF(offset as u8);
+            }
+        });
+    }
 }
 
-impl<M: Mode> CanTx<'_, M> {
-    /// True once the transmit mailbox has finished its previous frame (or has
-    /// never been loaded).
-    fn tx_ready(&self) -> bool {
-        (self.regs.IFLAG1().read().0 & (1 << TX_MB)) != 0
-            || (read_cs(self.regs, TX_MB) >> cs::CODE_SHIFT) & 0xF == code::TX_INACTIVE
+/// Initialize the ECC/parity bits before the controller scans mailbox RAM.
+/// These are NXP's two unrestricted-write ranges for i.MX 93/95/952.
+fn initialize_message_ram(r: CAN) {
+    r.CTRL2().modify(|w| w.set_WRMFRZ(true));
+    r.RXFIR().write(|_| {});
+    for offset in (0x80..0xAE0).chain(0xC20..0x3200).step_by(4) {
+        reg::<u32>(r, offset).write_value(0);
     }
+    r.CTRL2().modify(|w| w.set_WRMFRZ(false));
+    reg::<CAN_ERRSR>(r, ERRSR).write(|w| {
+        w.set_CEIOF(true);
+        w.set_FANCEIOF(true);
+        w.set_HANCEIOF(true);
+        w.set_CEIF(true);
+        w.set_FANCEIF(true);
+        w.set_HANCEIF(true);
+    });
+}
 
-    /// Load and start transmission of `frame` on the transmit mailbox.
-    fn load_tx(&mut self, frame: &Frame) {
-        let (ide, id_word) = encode_id(frame.id);
-        // Inactivate first so the engine does not read a half-written mailbox.
-        write_cs(self.regs, TX_MB, code::TX_INACTIVE << cs::CODE_SHIFT);
-        self.regs.IFLAG1().write_value(CAN_IFLAG1(1 << TX_MB));
-        write_id(self.regs, TX_MB, id_word);
-        write_data(self.regs, TX_MB, &frame.data);
-        let mut word = code::TX_DATA << cs::CODE_SHIFT;
-        word |= (u32::from(frame.dlc) & cs::DLC_MASK) << cs::DLC_SHIFT;
-        if ide {
-            word |= cs::IDE | cs::SRR;
+/// Enhanced filters put the extended entries first, two words each. The
+/// remaining words are standard filters, with an odd final slot disabled.
+fn enhanced_filters(filters: &Filters) -> ([u32; 2 * Filters::MAX_IDS], usize, u8) {
+    let mut words = [u32::MAX; 2 * Filters::MAX_IDS];
+    let ids = filters.ids();
+    if ids.is_empty() {
+        // An extended mask of zero and a standard mask of zero accept all
+        // identifiers and both RTR values in their respective formats.
+        words[..3].fill(0);
+        return (words, 2, 1);
+    }
+    let mut n = 0;
+    for id in ids {
+        if let Id::Extended(id) = id {
+            words[n] = id.as_raw();
+            words[n + 1] = EXT_ID_MASK;
+            n += 2;
         }
-        if frame.remote {
-            word |= cs::RTR;
+    }
+    let extended = (n / 2) as u8;
+    for id in ids {
+        if let Id::Standard(id) = id {
+            words[n] = (u32::from(id.as_raw()) << 16) | 0x7FF;
+            n += 1;
         }
-        write_cs(self.regs, TX_MB, word);
+    }
+    (words, n.div_ceil(2), extended)
+}
+
+fn configure_rx(r: CAN, enhanced: bool, filters: &Filters) {
+    if enhanced {
+        let (words, pairs, extended) = enhanced_filters(filters);
+        reg::<CAN_ERFIER>(r, ERFIER).write_value(CAN_ERFIER(0));
+        reg::<CAN_ERFSR>(r, ERFSR).write_value(CAN_ERFSR((1 << 27) | (0xF << 28)));
+        for (index, word) in words[..2 * pairs].iter().enumerate() {
+            reg::<u32>(r, ERFFEL + index * 4).write_value(*word);
+        }
+        reg::<CAN_ERFCR>(r, ERFCR).write(|w| {
+            w.set_NFE((pairs - 1) as u8);
+            w.set_NEXIF(extended);
+            w.set_ERFEN(true);
+        });
+    } else {
+        // Legacy filter format A. MB0..5 provide the FIFO, MB6..7 hold
+        // eight filter words, and the transmit mailboxes start at MB8.
+        r.MCR().modify(|w| {
+            w.set_RFEN(true);
+            w.set_IDAM(0);
+            w.set_IRMQ(true);
+        });
+        r.CTRL2().modify(|w| {
+            w.set_RFFN(0);
+            w.set_EACEN(true);
+        });
+        for index in 0..8 {
+            let mut word = 0;
+            let mut mask = 0;
+            if let Some(id) = filters.ids().get(index).or_else(|| filters.ids().first()) {
+                let (extended, raw) = encode_id(*id);
+                word = (u32::from(extended) << 30) | (raw << 1);
+                mask = (1 << 30)
+                    | if extended {
+                        EXT_ID_MASK << 1
+                    } else {
+                        0x7FF << 19
+                    };
+            }
+            reg::<u32>(r, 0xE0 + index * 4).write_value(word);
+            reg::<u32>(r, RXIMR + index * 4).write_value(mask);
+        }
     }
 }
 
-impl CanTx<'_, Async> {
-    /// Transmit `frame`, awaiting completion of the transfer.
-    pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
-        check_bus(self.regs)?;
-        // Wait for the transmit mailbox to be free, then load the frame.
-        wait_flag(&self.state.tx_waker, self.regs, TX_MB, || {
-            self.tx_ready().then_some(Ok(()))
-        })
+impl<M: Mode, const N: usize> CanTx<'_, M, N> {
+    fn mask(&self) -> u32 {
+        ((1 << self.count) - 1) << self.start
+    }
+
+    fn mb_ready(&self, mb: usize) -> bool {
+        (self.regs.IFLAG1().read().0 & (1 << mb)) != 0
+            || (mb_word::<N>(self.regs, mb, 0).read() >> cs::CODE_SHIFT) & 0xF == code::TX_INACTIVE
+    }
+
+    fn next_mb(&self) -> Option<usize> {
+        // LBUF prioritizes the lowest mailbox. Wrap only after the previous
+        // batch has fully drained, so a younger frame cannot overtake it.
+        if self.next == self.count {
+            (self.start..self.start + self.count)
+                .all(|mb| self.mb_ready(mb))
+                .then_some(self.start)
+        } else {
+            Some(self.start + self.next)
+        }
+    }
+
+    fn load_tx(&mut self, mb: usize, frame: &WireFrame<N>) {
+        write_tx_mailbox(self.regs, mb, frame);
+        self.next = mb - self.start + 1;
+    }
+}
+
+fn write_tx_mailbox<const N: usize>(r: CAN, mb: usize, frame: &WireFrame<N>) {
+    let (ide, id_word) = encode_id(frame.id());
+    mb_word::<N>(r, mb, 0).write_value(code::TX_INACTIVE << cs::CODE_SHIFT);
+    r.IFLAG1().write_value(CAN_IFLAG1(1 << mb));
+    mb_word::<N>(r, mb, 1).write_value(id_word);
+    if !frame.is_remote_frame() {
+        for (index, chunk) in frame.data().chunks(4).enumerate() {
+            let mut bytes = [0; 4];
+            bytes[..chunk.len()].copy_from_slice(chunk);
+            mb_word::<N>(r, mb, index + 2).write_value(u32::from_be_bytes(bytes));
+        }
+    }
+    let mut word =
+        (code::TX_DATA << cs::CODE_SHIFT) | (u32::from(frame.wire_dlc()) << cs::DLC_SHIFT);
+    if ide {
+        word |= cs::IDE | cs::SRR;
+    }
+    if frame.is_remote_frame() {
+        word |= cs::RTR;
+    }
+    if frame.is_fd() {
+        word |= cs::EDL;
+    }
+    if frame.bit_rate_switch() {
+        word |= cs::BRS;
+    }
+    mb_word::<N>(r, mb, 0).write_value(word);
+}
+
+impl<const N: usize> CanTx<'_, Async, N> {
+    /// Transmit a frame. A multi-mailbox configuration returns after queueing.
+    pub async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
+        let mb = wait_flag(
+            &self.state.tx_waker,
+            || {
+                // Only the last mailbox needs to signal batch completion.
+                arm_mailboxes(self.regs, 1 << (self.start + self.count - 1));
+            },
+            || check_bus(self.regs).map(|()| self.next_mb()),
+        )
         .await?;
-        self.load_tx(frame);
-        // A frame no node acknowledges is retransmitted forever and would hold
-        // the mailbox against every later `transmit`; withdraw it if this future
-        // is dropped before it completes.
-        let guard = TxCancelGuard {
+        self.load_tx(mb, frame);
+        if self.count > 1 {
+            return Ok(());
+        }
+
+        let mut guard = TxCancelGuard::<N> {
             regs: self.regs,
+            mb,
             armed: true,
         };
-        // Await the transmit-complete flag.
-        wait_flag(&self.state.tx_waker, self.regs, TX_MB, || {
-            ((self.regs.IFLAG1().read().0 & (1 << TX_MB)) != 0).then_some(Ok(()))
-        })
+        wait_flag(
+            &self.state.tx_waker,
+            || arm_mailboxes(self.regs, 1 << mb),
+            || {
+                check_bus(self.regs)
+                    .map(|()| (self.regs.IFLAG1().read().0 & (1 << mb) != 0).then_some(()))
+            },
+        )
         .await?;
-        guard.defuse();
-        self.regs.IFLAG1().write_value(CAN_IFLAG1(1 << TX_MB));
+        guard.armed = false;
         Ok(())
     }
 }
 
-/// Deactivates the transmit mailbox when dropped unless
-/// [`defuse`](Self::defuse)d. An inactive code is what [`CanTx::tx_ready`]
-/// accepts, so the next `transmit` can load the mailbox again. A frame already
-/// in arbitration may still complete; that is the documented FlexCAN outcome
-/// of deactivating a pending mailbox.
-struct TxCancelGuard {
+struct TxCancelGuard<const N: usize> {
     regs: CAN,
+    mb: usize,
     armed: bool,
 }
 
-impl TxCancelGuard {
-    /// The frame was sent; nothing to cancel.
-    fn defuse(mut self) {
-        self.armed = false;
-    }
-}
-
-impl Drop for TxCancelGuard {
+impl<const N: usize> Drop for TxCancelGuard<N> {
     fn drop(&mut self) {
         if self.armed {
-            write_cs(self.regs, TX_MB, code::TX_INACTIVE << cs::CODE_SHIFT);
-            self.regs.IFLAG1().write_value(CAN_IFLAG1(1 << TX_MB));
+            mb_word::<N>(self.regs, self.mb, 0).write_value(code::TX_INACTIVE << cs::CODE_SHIFT);
+            self.regs.IFLAG1().write_value(CAN_IFLAG1(1 << self.mb));
         }
     }
 }
 
-impl<M: Mode> CanRx<'_, M> {
-    /// Read the received frame out of the receive mailbox and re-arm it.
-    fn drain_rx(&mut self) -> Result<Frame, Error> {
-        // Reading the CS word locks the mailbox against engine updates.
-        let cs = read_cs(self.regs, RX_MB);
-        let overrun = (cs >> cs::CODE_SHIFT) & 0xF == code::RX_OVERRUN;
-        let dlc = ((cs >> cs::DLC_SHIFT) & cs::DLC_MASK).min(8) as u8;
-        let ide = cs & cs::IDE != 0;
-        let remote = cs & cs::RTR != 0;
-        let id_word = read_id(self.regs, RX_MB);
-        let data = read_data(self.regs, RX_MB);
-        // Read the free-running timer to unlock the mailbox.
-        let _ = self.regs.TIMER().read();
-        // Acknowledge the mailbox; it returns to the empty state automatically.
-        self.regs.IFLAG1().write_value(CAN_IFLAG1(1 << RX_MB));
+impl<M: Mode, const N: usize> CanRx<'_, M, N> {
+    fn rx_pending(&self) -> bool {
+        if self.enhanced_fifo {
+            reg::<CAN_ERFSR>(self.regs, ERFSR).read().0 & ERF_RX_MASK != 0
+        } else {
+            self.regs.IFLAG1().read().0 & LEGACY_RX_MASK != 0
+        }
+    }
 
-        let id = decode_id(id_word, ide);
+    fn drain_rx(&mut self) -> Result<WireFrame<N>, Error> {
+        let r = self.regs;
+        let (base, overrun, ack) = if self.enhanced_fifo {
+            let status = reg::<CAN_ERFSR>(r, ERFSR);
+            if status.read().ERFOVF() {
+                status.write_value(CAN_ERFSR(ERF_OVERRUN));
+                return Err(Error::Overrun);
+            }
+            (ERF_OUTPUT, false, ERF_AVAILABLE)
+        } else {
+            let overrun = r.IFLAG1().read().0 & LEGACY_RX_OVERRUN != 0;
+            (0x80, overrun, LEGACY_RX_AVAILABLE)
+        };
         if overrun {
+            r.IFLAG1().write_value(CAN_IFLAG1(LEGACY_RX_OVERRUN));
             return Err(Error::Overrun);
         }
-        Ok(Frame {
+        let header = reg::<u32>(r, base).read();
+        let id = decode_id(reg::<u32>(r, base + 4).read(), header & cs::IDE != 0);
+        let fd = header & cs::EDL != 0;
+        let remote = !fd && header & cs::RTR != 0;
+        let dlc = ((header >> cs::DLC_SHIFT) & cs::DLC_MASK) as u8;
+        let mut data = [0; N];
+        let len = if remote {
+            0
+        } else {
+            dlc_to_len(dlc, fd).min(N)
+        };
+        for (index, chunk) in data[..len].chunks_mut(4).enumerate() {
+            let bytes = reg::<u32>(r, base + 8 + index * 4).read().to_be_bytes();
+            chunk.copy_from_slice(&bytes[..chunk.len()]);
+        }
+        if self.enhanced_fifo {
+            // The filter-hit word follows the actual payload. W1C advances
+            // the enhanced FIFO after the complete frame has been read.
+            let hit = dlc_to_len(dlc, fd).div_ceil(4);
+            let _ = reg::<u32>(r, base + 8 + hit * 4).read();
+            reg::<CAN_ERFSR>(r, ERFSR).write_value(CAN_ERFSR(ack));
+        } else {
+            let _ = r.TIMER().read();
+            r.IFLAG1().write_value(CAN_IFLAG1(ack));
+        }
+        Ok(WireFrame::from_wire(
             id,
             remote,
+            fd,
+            fd && header & cs::BRS != 0,
             dlc,
             data,
-        })
-    }
-
-    /// True when the receive mailbox holds an unread frame.
-    fn rx_pending(&self) -> bool {
-        (self.regs.IFLAG1().read().0 & (1 << RX_MB)) != 0
+        ))
     }
 }
 
-impl CanRx<'_, Async> {
+impl<const N: usize> CanRx<'_, Async, N> {
     /// Await and return the next received frame.
-    pub async fn receive(&mut self) -> Result<Frame, Error> {
-        wait_flag(&self.state.rx_waker, self.regs, RX_MB, || {
-            self.rx_pending().then_some(Ok(()))
-        })
+    pub async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
+        wait_flag(
+            &self.state.rx_waker,
+            || {
+                if self.enhanced_fifo {
+                    reg::<CAN_ERFIER>(self.regs, ERFIER).write_value(CAN_ERFIER(ERF_RX_MASK));
+                } else {
+                    arm_mailboxes(self.regs, LEGACY_RX_MASK);
+                }
+            },
+            || Ok(self.rx_pending().then_some(())),
+        )
         .await?;
         self.drain_rx()
     }
 }
 
-/// Base pointer of mailbox `n` (the CS word; ID/data words follow).
-fn mb_ptr(regs: CAN, n: usize) -> *mut u32 {
-    regs.MB_8B_CS(n).as_ptr()
+fn reg<T: Copy>(r: CAN, offset: usize) -> Reg<T, RW> {
+    // SAFETY: Callers supply word-aligned FlexCAN register offsets and the
+    // corresponding PAC type, or u32 for message RAM words.
+    unsafe { Reg::from_ptr(r.as_ptr().cast::<u8>().wrapping_add(offset).cast()) }
 }
 
-fn write_cs(regs: CAN, n: usize, value: u32) {
-    regs.MB_8B_CS(n).write_value(value);
+fn mb_word<const N: usize>(r: CAN, mb: usize, word: usize) -> Reg<u32, RW> {
+    reg(r, 0x80 + mb * (8 + N) + word * 4)
 }
 
-fn read_cs(regs: CAN, n: usize) -> u32 {
-    regs.MB_8B_CS(n).read()
-}
-
-fn write_id(regs: CAN, n: usize, value: u32) {
-    let p = mb_ptr(regs, n).wrapping_add(1);
-    // SAFETY: the ID word sits one 32-bit word after the CS word of a valid,
-    // exclusively owned mailbox.
-    unsafe { p.write_volatile(value) };
-}
-
-fn read_id(regs: CAN, n: usize) -> u32 {
-    let p = mb_ptr(regs, n).wrapping_add(1);
-    // SAFETY: see `write_id`.
-    unsafe { p.read_volatile() }
-}
-
-fn write_data(regs: CAN, n: usize, data: &[u8; 8]) {
-    let w0 = u32::from_be_bytes([data[0], data[1], data[2], data[3]]);
-    let w1 = u32::from_be_bytes([data[4], data[5], data[6], data[7]]);
-    let d0 = mb_ptr(regs, n).wrapping_add(2);
-    let d1 = mb_ptr(regs, n).wrapping_add(3);
-    // SAFETY: `d0` is the first data word, two 32-bit words after the CS word
-    // of a valid, exclusively owned mailbox.
-    unsafe { d0.write_volatile(w0) };
-    // SAFETY: `d1` is the second data word, three words after the CS word.
-    unsafe { d1.write_volatile(w1) };
-}
-
-fn read_data(regs: CAN, n: usize) -> [u8; 8] {
-    let d0 = mb_ptr(regs, n).wrapping_add(2);
-    let d1 = mb_ptr(regs, n).wrapping_add(3);
-    // SAFETY: `d0` is the first data word of a valid, exclusively owned
-    // mailbox.
-    let w0 = unsafe { d0.read_volatile() };
-    // SAFETY: `d1` is the second data word of the same mailbox.
-    let w1 = unsafe { d1.read_volatile() };
-    let mut out = [0u8; 8];
-    out[..4].copy_from_slice(&w0.to_be_bytes());
-    out[4..].copy_from_slice(&w1.to_be_bytes());
-    out
+fn arm_mailboxes(r: CAN, mask: u32) {
+    r.IMASK1().modify(|w| w.0 |= mask);
 }
 
 /// Surface a bus-off condition as an error.
 fn check_bus(regs: CAN) -> Result<(), Error> {
-    if regs.ESR1().read().FLTCONF() == 0b10 {
+    if regs.ESR1().read().FLTCONF() >= 0b10 {
         Err(Error::BusOff)
     } else {
         Ok(())
     }
 }
 
-/// Park on `waker` until `ready` reports a result, unmasking mailbox `mb`'s
-/// interrupt each time the future is polled to `Pending`.
-///
-/// `ready` is re-checked after registering the waker: the interrupt can fire in
-/// the window between the first check and the registration, and an already-set
-/// mailbox flag would otherwise never wake anyone.
-async fn wait_flag(
+/// Register and arm before the final probe to avoid losing an interrupt.
+async fn wait_flag<T>(
     waker: &AtomicWaker,
-    regs: CAN,
-    mb: usize,
-    ready: impl Fn() -> Option<Result<(), Error>>,
-) -> Result<(), Error> {
+    arm: impl Fn(),
+    ready: impl Fn() -> Result<Option<T>, Error>,
+) -> Result<T, Error> {
     poll_fn(|cx| {
-        if let Some(res) = ready() {
-            return Poll::Ready(res);
+        if let Some(result) = ready()? {
+            return Poll::Ready(Ok(result));
         }
         waker.register(cx.waker());
-        critical_section::with(|_| {
-            regs.IMASK1().modify(|w| {
-                w.set_BUF31TO0M(w.BUF31TO0M() | (1 << mb));
-            });
-        });
-        if let Some(res) = ready() {
-            return Poll::Ready(res);
+        critical_section::with(|_| arm());
+        match ready()? {
+            Some(result) => Poll::Ready(Ok(result)),
+            None => Poll::Pending,
         }
-        Poll::Pending
     })
     .await
 }
@@ -985,20 +1208,18 @@ fn decode_id(id_word: u32, extended: bool) -> Id {
     }
 }
 
-impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
-    type Frame = Frame;
+impl<M: Mode, const N: usize> embedded_can::nb::Can for Can<'_, M, N> {
+    type Frame = WireFrame<N>;
     type Error = Error;
 
-    fn transmit(&mut self, frame: &Frame) -> nb::Result<Option<Frame>, Error> {
+    fn transmit(&mut self, frame: &WireFrame<N>) -> nb::Result<Option<WireFrame<N>>, Error> {
         check_bus(self.tx.regs)?;
-        if !self.tx.tx_ready() {
-            return Err(nb::Error::WouldBlock);
-        }
-        self.tx.load_tx(frame);
+        let mb = self.tx.next_mb().ok_or(nb::Error::WouldBlock)?;
+        self.tx.load_tx(mb, frame);
         Ok(None)
     }
 
-    fn receive(&mut self) -> nb::Result<Frame, Error> {
+    fn receive(&mut self) -> nb::Result<WireFrame<N>, Error> {
         if !self.rx.rx_pending() {
             return Err(nb::Error::WouldBlock);
         }
@@ -1009,34 +1230,36 @@ impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
 // The kernel's frame-link seam, implemented on the halves directly so a wired
 // transport (`consortium-ipc-transport-fdcan`) takes them with no adapter.
 
-impl crate::hal::bus::can::CanErrorType for CanTx<'_, Async> {
+impl<const N: usize> crate::hal::bus::can::CanErrorType for CanTx<'_, Async, N> {
     type Error = Error;
 }
 
-impl crate::hal::bus::can::CanTx for CanTx<'_, Async> {
-    type Frame = Frame;
+impl<const N: usize> crate::hal::bus::can::CanTx for CanTx<'_, Async, N> {
+    type Frame = WireFrame<N>;
 
-    async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+    const MAX_PAYLOAD: usize = N;
+
+    async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
         CanTx::transmit(self, frame).await
     }
 }
 
-impl crate::hal::bus::can::CanErrorType for CanRx<'_, Async> {
+impl<const N: usize> crate::hal::bus::can::CanErrorType for CanRx<'_, Async, N> {
     type Error = Error;
 }
 
-impl crate::hal::bus::can::CanRx for CanRx<'_, Async> {
-    type Frame = Frame;
+impl<const N: usize> crate::hal::bus::can::CanRx for CanRx<'_, Async, N> {
+    type Frame = WireFrame<N>;
 
-    async fn receive(&mut self) -> Result<Frame, Error> {
+    async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
         CanRx::receive(self).await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ConfigError, decode_id, encode_id, presdiv};
-    use embedded_can::{ExtendedId, Id, StandardId};
+    use super::*;
+    use embedded_can::ExtendedId;
 
     #[test]
     fn presdiv_matches_bit_rate() {
@@ -1069,5 +1292,70 @@ mod tests {
         let (ext, word) = encode_id(id);
         assert!(ext);
         assert_eq!(decode_id(word, ext), id);
+    }
+    #[test]
+    fn enhanced_fifo_programs_standard_and_extended_filters_in_hardware_order() {
+        let mut image = [0u32; 0x3200 / 4];
+        // SAFETY: image backs all FlexCAN offsets used by configure_rx.
+        let r = unsafe { CAN::from_ptr(image.as_mut_ptr().cast()) };
+        let std = StandardId::new(0x123).unwrap();
+        let ext = ExtendedId::new(0x123_4567).unwrap();
+        let filters = Filters::from_ids(&[std.into(), ext.into()]).unwrap();
+
+        configure_rx(r, true, &filters);
+        assert_eq!(image[ERFCR / 4], (1 << 31) | (1 << 16) | (1 << 8));
+        assert_eq!(
+            image[ERFFEL / 4..ERFFEL / 4 + 4],
+            [ext.as_raw(), EXT_ID_MASK, 0x0123_07FF, u32::MAX],
+        );
+        assert_eq!(image[ERFSR / 4], 0xF800_0000);
+
+        configure_rx(r, true, &Filters::ALL);
+        assert_eq!(image[ERFFEL / 4..ERFFEL / 4 + 4], [0, 0, 0, u32::MAX]);
+    }
+
+    #[test]
+    fn legacy_fifo_preserves_ide_in_its_acceptance_mask() {
+        let mut image = [0u32; 0x900 / 4];
+        // SAFETY: image backs all FlexCAN offsets used by configure_rx.
+        let r = unsafe { CAN::from_ptr(image.as_mut_ptr().cast()) };
+        let filters = Filters::exact(StandardId::new(0x123).unwrap().into());
+        configure_rx(r, false, &filters);
+        assert!(r.MCR().read().RFEN());
+        assert!(r.MCR().read().IRMQ());
+        assert_eq!(image[0xE0 / 4..0x100 / 4], [0x123 << 19; 8]);
+        assert_eq!(image[RXIMR / 4], (1 << 30) | (0x7FF << 19));
+    }
+
+    #[test]
+    fn fd_timing_and_mailbox_image_use_the_full_payload() {
+        let mut image = [0u32; 0xC20 / 4];
+        // SAFETY: image backs the timing registers and first mailbox region.
+        let r = unsafe { CAN::from_ptr(image.as_mut_ptr().cast()) };
+        let timing = data_timing(24_000_000, 2_000_000).unwrap();
+        program(r, 2, Some(timing), true);
+        assert_eq!(r.CBT().read().EPRESDIV(), 2);
+        assert!(r.MCR().read().FDEN());
+        let fdctrl = reg::<CAN_FDCTRL>(r, FDCTRL).read();
+        assert!(fdctrl.FDRATE());
+        assert!(!fdctrl.TDCEN());
+        assert_eq!(fdctrl.MBDSR0(), 3);
+        let fdcbt = reg::<CAN_FDCBT>(r, FDCBT).read();
+        let quanta =
+            3 + u32::from(fdcbt.FPROPSEG()) + u32::from(fdcbt.FPSEG1()) + u32::from(fdcbt.FPSEG2());
+        assert_eq!(
+            24_000_000 / (quanta * (1 + u32::from(fdcbt.FPRESDIV()))),
+            2_000_000
+        );
+
+        let bytes = core::array::from_fn::<_, 64, _>(|i| i as u8);
+        let frame = FdFrame::new(StandardId::new(0x321).unwrap(), &bytes).unwrap();
+        write_tx_mailbox(r, 1, &frame);
+        let slot = (0x80 + 72) / 4;
+        assert_eq!(image[slot], 0xC000_0000 | (0xC << 24) | (15 << 16));
+        assert_eq!(image[slot + 1], 0x321 << 18);
+        assert_eq!(image[slot + 2], 0x0001_0203);
+        assert_eq!(image[slot + 17], 0x3C3D_3E3F);
+        assert_eq!(image[slot + 18], 0);
     }
 }

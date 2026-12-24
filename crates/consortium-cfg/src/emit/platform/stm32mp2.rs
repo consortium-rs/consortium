@@ -269,13 +269,15 @@ impl Plan {
                     let lower = name.to_ascii_lowercase();
                     let channel = lower
                         .split_once("_channel")
-                        .filter(|(controller, _)| controller.starts_with("hpdma"))
+                        .filter(|(controller, _)| {
+                            matches!(*controller, "hpdma1" | "hpdma2" | "hpdma3" | "lpdma")
+                        })
                         .and_then(|(controller, channel)| {
                             Some((controller, channel.parse::<u32>().ok()?))
                         });
                     let Some((controller, channel)) = channel else {
                         report(
-                            unmapped("OP-TEE's device tree only grants HPDMA channels"),
+                            unmapped("no OP-TEE DMA controller binding covers this channel"),
                             origin,
                             None,
                         )?;
@@ -283,6 +285,21 @@ impl Plan {
                     };
                     let entry = entry(format!("RIF_HPDMA_CHANNEL({channel})"), true, name.clone());
                     self.entry(controller, channel, entry);
+                    if controller == "lpdma" && core == VisibleCore::Mcore(McoreName::Cm33) {
+                        // RM0457 RCC RIF resource 86 controls LPDMACFGR.
+                        self.entry(
+                            "rcc",
+                            86,
+                            Entry {
+                                id: "RIF_RCC_RESOURCE(86)".into(),
+                                cid: Some(cid),
+                                secure: false,
+                                privileged: false,
+                                resource: "LPDMACFGR".into(),
+                                origins: vec![origin.clone()],
+                            },
+                        );
+                    }
                 }
                 // Dedicated pads have no GPIO RIF entry.
                 ResourceKey::Pad(_)
@@ -538,6 +555,20 @@ impl Plan {
              * property of the board's OP-TEE device tree, and an include would replace the\n \
              * whole list. Merge the entries as README.md beside this file describes.\n */\n",
         );
+        if self.lists.contains_key("lpdma") {
+            out.push_str(
+                "\n/* Add this node to the OP-TEE SoC tree if it does not already declare LPDMA. */\n\
+                 &{/soc@0} {\n\
+                 \tlpdma: dma-controller@46210000 {\n\
+                 \t\tcompatible = \"st,stm32-dma3\";\n\
+                 \t\treg = <0x46210000 0x1000>;\n\
+                 \t\tclocks = <&rcc CK_BUS_LPDMA>;\n\
+                 \t\tresets = <&rcc LPDMA_R>;\n\
+                 \t\t#dma-cells = <4>;\n\
+                 \t};\n\
+                 };\n",
+            );
+        }
         for (node, entries) in &self.lists {
             write!(out, "\n&{node} {{\n\tst,protreg = <\n").unwrap();
             for entry in entries.values() {

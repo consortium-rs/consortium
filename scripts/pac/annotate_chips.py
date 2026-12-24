@@ -680,12 +680,37 @@ def family_of(stem: str) -> str:
     return "stm32mp2" if stem.startswith("stm32mp2") else "imx9"
 
 
+def add_lpdma_channels(chip: dict) -> None:
+    """Expand the LPDMA instance left by the SKU filters into channel pages."""
+    peripherals = chip["peripherals"]
+    parent = next((p for p in peripherals if p["name"] == "LPDMA"), None)
+    if parent is None:
+        return
+    names = {p["name"] for p in peripherals}
+    irqs = {irq["name"] for irq in chip["irqs"]}
+    for channel in range(4):
+        name = f"LPDMA_Channel{channel}"
+        if name in irqs and name not in names:
+            # STM32CubeMP2 DMA_Channel instances start at 0x50 with stride 0x80.
+            address = int(parent["base_address"], 16) + 0x50 + 0x80 * channel
+            peripherals.append(
+                {
+                    "name": name,
+                    "base_address": f"0x{address:08x}",
+                    "block": "dma_channel/DMA_Channel",
+                }
+            )
+    peripherals.sort(key=lambda p: p["name"])
+
+
 def main() -> None:
     failures: list[str] = []
     catalog = json.loads(CATALOG.read_text())
     for path in sorted(CHIP_DIR.glob("*.json")):
         chip = json.loads(path.read_text())
         family = family_of(path.stem)
+        if family == "stm32mp2":
+            add_lpdma_channels(chip)
         unknown = annotate_irqs(chip, IRQ_TABLES[family])
         failures.extend(f"{path.stem}: unattributed interrupt {n}" for n in unknown)
         annotate_clocks(chip, path.stem)

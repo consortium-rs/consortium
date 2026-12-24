@@ -150,6 +150,36 @@ impl Peripherals {
                     quote! { __p.#singleton },
                 );
             }
+            if assignment.module == Some("uart") {
+                let has = |names: &[&str]| {
+                    assignment
+                        .pins
+                        .iter()
+                        .any(|(name, _)| names.contains(&name.as_str()))
+                };
+                let stm = self.family == Family::Stm32mp2;
+                let rts = if stm { "rts" } else { "rts_b" };
+                let cts = if stm { "cts" } else { "cts_b" };
+                for (present, suffix, kind) in [
+                    (has(&[rts]) && has(&[cts]), "RTS_CTS", ident("RtsCts")),
+                    (
+                        if stm { has(&["de"]) } else { has(&[rts]) },
+                        "DE",
+                        ident("De"),
+                    ),
+                ] {
+                    if present {
+                        fields.push(
+                            format_ident!("{}_{}", singleton, suffix),
+                            quote! { #hal::uart::#kind<#hal::peripherals::#singleton> },
+                            quote! {{
+                                // SAFETY: Generated init has applied and reserved the required routes.
+                                unsafe { #hal::uart::#kind::new() }
+                            }},
+                        );
+                    }
+                }
+            }
             for device in &assignment.devices {
                 let (ty, value) = device_tokens(&hal, self.family, &site, device);
                 let field = format_ident!("{}_{}", singleton, device.name.to_ascii_uppercase());

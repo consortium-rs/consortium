@@ -12,7 +12,7 @@
 use core::cell::Cell;
 use core::future::poll_fn;
 use core::marker::PhantomData;
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use core::task::Poll;
 
 use critical_section::Mutex;
@@ -22,6 +22,7 @@ use embassy_hal_internal::atomic_ring_buffer::RingBuffer;
 use embassy_sync::waitqueue::AtomicWaker;
 use pac::peripherals::lpuart::{LPUART, LPUART_DATA};
 
+use crate::dma::{self, DmaChannel, ReadableRingBuffer};
 use crate::hal::line::Line;
 use crate::hal::mode::{Async, Blocking, Mode};
 use crate::interrupt::typelevel::{Binding, Handler, InterruptSignal};
@@ -44,6 +45,12 @@ pub enum Error {
     Parity,
     /// Noise was detected on a received character.
     Noise,
+    /// A break was detected on the receive line.
+    Break,
+    /// The DMA channel reported a transfer error.
+    Dma(dma::Error),
+    /// The UART instance, buffer size or DMA node is incompatible.
+    InvalidDma,
 }
 
 impl core::fmt::Display for Error {
@@ -53,6 +60,9 @@ impl core::fmt::Display for Error {
             Error::Framing => f.write_str("framing error"),
             Error::Parity => f.write_str("parity error"),
             Error::Noise => f.write_str("noise error"),
+            Error::Break => f.write_str("UART break"),
+            Error::Dma(_) => f.write_str("UART DMA transfer failed"),
+            Error::InvalidDma => f.write_str("invalid UART DMA configuration"),
         }
     }
 }
@@ -72,11 +82,16 @@ impl embedded_hal_nb::serial::Error for Error {
             Error::Framing => embedded_hal_nb::serial::ErrorKind::FrameFormat,
             Error::Parity => embedded_hal_nb::serial::ErrorKind::Parity,
             Error::Noise => embedded_hal_nb::serial::ErrorKind::Noise,
+            Error::Break => embedded_hal_nb::serial::ErrorKind::FrameFormat,
+            Error::Dma(_) | Error::InvalidDma => embedded_hal_nb::serial::ErrorKind::Other,
         }
     }
 }
 
-pub use consortium_hal::bus::uart::DeviceHwConfig;
+pub use consortium_hal::bus::uart::{
+    Config, DataBits, De, DePolarity, DeviceHwConfig, DriverEnable, FlowControl, Oversampling,
+    Parity, RtsCts, StopBits,
+};
 
 /// Platform-owned hardware configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,20 +99,6 @@ pub use consortium_hal::bus::uart::DeviceHwConfig;
 pub struct HwConfig {
     pub clock_hz: u32,
     pub device: Option<DeviceHwConfig>,
-}
-
-/// UART configuration. The frame format is fixed at 8N1.
-#[derive(Debug, Clone, Copy)]
-#[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct Config {
-    /// Baud rate in bits per second.
-    pub baudrate: u32,
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self { baudrate: 115_200 }
-    }
 }
 
 /// Invalid UART configuration.
@@ -113,6 +114,12 @@ pub enum ConfigError {
     BaudrateOutOfRange,
     /// The buffered receiver requires at least one byte of storage.
     EmptyRxBuffer,
+    /// This UART cannot implement the requested combination of line settings.
+    Unsupported,
+    /// The configured payload requires the word-oriented UART.
+    WideDataRequiresUart9,
+    /// The requested flow-control signals have not been assigned.
+    MissingControlPins,
 }
 
 impl core::fmt::Display for ConfigError {
@@ -120,6 +127,9 @@ impl core::fmt::Display for ConfigError {
         f.write_str(match self {
             Self::NotGranted(error) => return core::fmt::Display::fmt(error, f),
             Self::BaudrateOutOfRange => "UART baud rate out of range",
+            Self::Unsupported => "UART line settings are unsupported",
+            Self::WideDataRequiresUart9 => "UART payload requires Uart9",
+            Self::MissingControlPins => "UART control pins are unassigned",
             Self::EmptyRxBuffer => "UART receive buffer is empty",
             Self::DeviceBaudExceeded => "UART baud exceeds the device maximum",
         })
@@ -142,6 +152,7 @@ struct Active {
 /// the instance type, so callers never supply or name it. The receive ring is
 /// initialized only in buffered mode.
 pub struct State {
+    data_mask: AtomicU16,
     // Serializes lifetime changes with both handlers, including shared vectors.
     active: Mutex<Cell<Option<Active>>>,
     rx_waker: AtomicWaker,
@@ -159,6 +170,7 @@ impl State {
     /// Create an empty state suitable for a `static`.
     pub(crate) const fn new() -> Self {
         Self {
+            data_mask: AtomicU16::new(0xFF),
             active: Mutex::new(Cell::new(None)),
             rx_waker: AtomicWaker::new(),
             tx_waker: AtomicWaker::new(),
@@ -167,19 +179,25 @@ impl State {
         }
     }
 
-    fn prepare(&self, r: LPUART, baud: Baud, buffered: bool) {
+    fn prepare(&self, r: LPUART, frame: FrameSettings, buffered: bool) {
         critical_section::with(|cs| {
             // Reinitialization also recovers a previous driver whose halves
             // were forgotten. No safe code can still use those handles.
             self.stop(r, cs);
             reset(r);
-            program(r, baud, false);
+            self.configure(r, frame, false);
             self.active.borrow(cs).set(Some(Active {
                 halves: 2,
                 line: None,
                 buffered,
             }));
         });
+    }
+
+    fn configure(&self, regs: LPUART, frame: FrameSettings, buffered: bool) {
+        self.data_mask
+            .store((1 << frame.config.data_bits as u8) - 1, Ordering::Relaxed);
+        program(regs, frame, buffered);
     }
 
     /// # Safety
@@ -264,7 +282,7 @@ impl State {
         // are latched only when servicing that source.
         let rx_pending = ctrl.RIE() && (flags.RDRF() || flags.OR());
         if rx_pending && (flags.PF() || flags.FE() || flags.NF() || flags.OR()) {
-            r.STAT().write(|w| {
+            update_stat(r, |w| {
                 w.set_PF(flags.PF());
                 w.set_FE(flags.FE());
                 w.set_NF(flags.NF());
@@ -278,7 +296,8 @@ impl State {
             let mut writer = unsafe { self.rx_ring.writer() };
             let mut pushed = false;
             while r.STAT().read().RDRF() {
-                let byte = r.DATA().read().0 as u8;
+                let byte =
+                    (r.DATA().read().0 as u16 & self.data_mask.load(Ordering::Relaxed)) as u8;
                 if writer.push_one(byte) {
                     pushed = true;
                 } else {
@@ -297,9 +316,16 @@ impl State {
     /// Mask asserted, enabled interrupts and wake their pending futures.
     fn on_interrupt(&self, r: LPUART) {
         let flags = r.STAT().read();
-        let ctrl = r.CTRL().read();
-        if ctrl.RIE() && (flags.RDRF() || flags.OR()) {
-            r.CTRL().modify(|w| w.set_RIE(false));
+        let control = r.CTRL().read();
+        let data = control.RIE() && (flags.RDRF() || flags.OR());
+        let idle = control.ILIE() && flags.IDLE();
+        let brk = r.BAUD().read().LBKDIE() && flags.LBKDIF();
+        let error = (control.PEIE() && flags.PF())
+            || (control.FEIE() && flags.FE())
+            || (control.NEIE() && flags.NF())
+            || (control.ORIE() && flags.OR());
+        if data || idle || brk || error {
+            arm_rx(r, false, false, false);
             self.rx_waker.wake();
         }
         service_tx(r, &self.tx_waker);
@@ -417,20 +443,27 @@ fn check_and_clear_errors(r: LPUART) -> Result<(), Error> {
     let stat = r.STAT().read();
     // STAT error flags are write-1-to-clear; `write` starts from the zeroed
     // register value, so only the targeted flag is affected.
+    if stat.LBKDIF() {
+        update_stat(r, |w| {
+            w.set_LBKDIF(true);
+            w.set_FE(true);
+        });
+        return Err(Error::Break);
+    }
     if stat.PF() {
-        r.STAT().write(|w| w.set_PF(true));
+        update_stat(r, |w| w.set_PF(true));
         return Err(Error::Parity);
     }
     if stat.FE() {
-        r.STAT().write(|w| w.set_FE(true));
+        update_stat(r, |w| w.set_FE(true));
         return Err(Error::Framing);
     }
     if stat.NF() {
-        r.STAT().write(|w| w.set_NF(true));
+        update_stat(r, |w| w.set_NF(true));
         return Err(Error::Noise);
     }
     if stat.OR() {
-        r.STAT().write(|w| w.set_OR(true));
+        update_stat(r, |w| w.set_OR(true));
         return Err(Error::Overrun);
     }
     Ok(())
@@ -442,6 +475,19 @@ struct Half<'d, M: Mode> {
     regs: LPUART,
     state: &'static State,
     _borrow: PhantomData<(&'d mut (), M)>,
+}
+
+impl<M: Mode> Half<'_, M> {
+    fn read_word(&self) -> u16 {
+        let regs = self.regs;
+        (regs.DATA().read().0 as u16) & self.state.data_mask.load(Ordering::Relaxed)
+    }
+
+    fn write_word(&self, word: u16) {
+        let regs = self.regs;
+        let word = word & self.state.data_mask.load(Ordering::Relaxed);
+        regs.DATA().write_value(LPUART_DATA(u32::from(word)));
+    }
 }
 
 impl<M: Mode> Drop for Half<'_, M> {
@@ -466,6 +512,8 @@ pub struct Uart<'d, M: Mode> {
     tx: UartTx<'d, M>,
     clock_hz: u32,
     max_baud: Option<u32>,
+    control_pins: ControlPins,
+    wide: bool,
 }
 
 impl<'d> Uart<'d, Blocking> {
@@ -475,10 +523,7 @@ impl<'d> Uart<'d, Blocking> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        Self::open_assigned(peri, config, ControlPins::None, false)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -492,7 +537,7 @@ impl<'d> Uart<'d, Blocking> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config)
+        Self::new_inner(peri, hw, config, ControlPins::None, false)
     }
 }
 
@@ -532,10 +577,7 @@ impl<'d> Uart<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        Self::open_assigned(peri, irqs, config, ControlPins::None, false)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -550,10 +592,81 @@ impl<'d> Uart<'d, Async> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let uart = Self::new_inner(peri, hw, config)?;
+        let uart = Self::new_inner(peri, hw, config, ControlPins::None, false)?;
         // SAFETY: the binding proves the vector calls the plain handler.
         unsafe { T::state().enable_interrupt(T::LINE) };
         Ok(uart)
+    }
+}
+
+impl<'d> Uart<'d, Blocking> {
+    fn open_assigned<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+        pins: ControlPins,
+        wide: bool,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        let uart = Self::new_inner(peri, hw, config, pins, wide)?;
+        Ok(uart)
+    }
+
+    /// Open a UART with its assigned RTS and CTS signals.
+    pub fn new_blocking_with_rtscts<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: RtsCts<T>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.flow_control = FlowControl::RtsCts;
+        Self::open_assigned(peri, config, ControlPins::RtsCts, false)
+    }
+
+    /// Open a UART with its assigned RS-485 driver enable signal.
+    pub fn new_blocking_with_de<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: De<T>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.driver_enable = Some(config.driver_enable.unwrap_or_default());
+        Self::open_assigned(peri, config, ControlPins::De, false)
+    }
+}
+
+impl<'d> Uart<'d, Async> {
+    fn open_assigned<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+        pins: ControlPins,
+        wide: bool,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        let uart = Self::new_inner(peri, hw, config, pins, wide)?;
+        // SAFETY: the binding routes this instance to the plain UART handler.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(uart)
+    }
+
+    /// Open a UART with its assigned RTS and CTS signals.
+    pub fn new_with_rtscts<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: RtsCts<T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.flow_control = FlowControl::RtsCts;
+        Self::open_assigned(peri, _irqs, config, ControlPins::RtsCts, false)
+    }
+
+    /// Open a UART with its assigned RS-485 driver enable signal.
+    pub fn new_with_de<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: De<T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.driver_enable = Some(config.driver_enable.unwrap_or_default());
+        Self::open_assigned(peri, _irqs, config, ControlPins::De, false)
     }
 }
 
@@ -561,18 +674,21 @@ impl<'d, M: Mode> Uart<'d, M> {
     fn new_inner<T: Instance>(
         _peri: Peri<'d, T>,
         hw: HwConfig,
-        config: Config,
+        mut config: Config,
+        control_pins: ControlPins,
+        wide: bool,
     ) -> Result<Self, ConfigError> {
         let (baudrate, max_baud) = hw.device.map_or((config.baudrate, None), |device| {
             (device.baud, device.max_baud)
         });
         check_device_baud(baudrate, max_baud)?;
-        let baud = sbr_value(hw.clock_hz, baudrate)?;
+        config.baudrate = baudrate;
+        let frame = FrameSettings::new(hw.clock_hz, config, control_pins, wide)?;
         // The gate must be open before touching LPUART registers.
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
-        state.prepare(regs, baud, false);
+        state.prepare(regs, frame, false);
         Ok(Self {
             rx: UartRx {
                 half: Half {
@@ -592,6 +708,8 @@ impl<'d, M: Mode> Uart<'d, M> {
             },
             clock_hz: hw.clock_hz,
             max_baud,
+            control_pins,
+            wide,
         })
     }
 
@@ -606,12 +724,74 @@ impl<M: Mode> SetConfig for Uart<'_, M> {
     type Config = Config;
     type ConfigError = ConfigError;
 
-    /// Change baud between transfers. Flush TX before calling this method.
+    /// Change line settings between transfers. Flush TX before reconfiguring.
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
         check_device_baud(config.baudrate, self.max_baud)?;
-        let baud = sbr_value(self.clock_hz, config.baudrate)?;
-        critical_section::with(|_| program(self.rx.half.regs, baud, false));
+        let frame = FrameSettings::new(self.clock_hz, *config, self.control_pins, self.wide)?;
+        critical_section::with(|_| {
+            self.rx
+                .half
+                .state
+                .configure(self.rx.half.regs, frame, false)
+        });
         Ok(())
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ControlPins {
+    None,
+    RtsCts,
+    De,
+}
+
+#[derive(Clone, Copy)]
+struct FrameSettings {
+    baud: Baud,
+    width: u8,
+    config: Config,
+}
+
+impl FrameSettings {
+    fn new(
+        clock_hz: u32,
+        config: Config,
+        pins: ControlPins,
+        wide: bool,
+    ) -> Result<Self, ConfigError> {
+        let payload = config.data_bits as u8;
+        let width = payload + u8::from(config.parity != Parity::None);
+        if payload > 8 && !wide {
+            return Err(ConfigError::WideDataRequiresUart9);
+        }
+        let flow = config.flow_control == FlowControl::RtsCts;
+        let de = config.driver_enable.is_some();
+        if (flow && pins != ControlPins::RtsCts) || (de && pins != ControlPins::De) {
+            return Err(ConfigError::MissingControlPins);
+        }
+        if (de && flow) || (config.half_duplex && flow) {
+            return Err(ConfigError::Unsupported);
+        }
+        if config.swap_rx_tx
+            || width > 10
+            || matches!(config.stop_bits, StopBits::Half | StopBits::OneAndHalf)
+            || config
+                .driver_enable
+                .is_some_and(|de| de.assert_time != 0 || de.deassert_time != 0)
+        {
+            return Err(ConfigError::Unsupported);
+        }
+        let samples = if config.oversampling == Oversampling::By8 {
+            8
+        } else {
+            OVERSAMPLING
+        };
+        let baud = sbr_with_sampling(clock_hz, config.baudrate, samples)?;
+        Ok(Self {
+            baud,
+            width,
+            config,
+        })
     }
 }
 
@@ -624,11 +804,20 @@ fn check_device_baud(baudrate: u32, max_baud: Option<u32>) -> Result<(), ConfigE
     Ok(())
 }
 
+#[cfg(test)]
 const fn sbr_value(clock_hz: u32, baudrate: u32) -> Result<Baud, ConfigError> {
+    sbr_with_sampling(clock_hz, baudrate, OVERSAMPLING)
+}
+
+const fn sbr_with_sampling(
+    clock_hz: u32,
+    baudrate: u32,
+    samples: u32,
+) -> Result<Baud, ConfigError> {
     if baudrate == 0 {
         return Err(ConfigError::BaudrateOutOfRange);
     }
-    let divisor = baudrate as u64 * OVERSAMPLING as u64;
+    let divisor = baudrate as u64 * samples as u64;
     let clock_hz = clock_hz as u64;
     if clock_hz < divisor || clock_hz > divisor * SBR_MAX {
         return Err(ConfigError::BaudrateOutOfRange);
@@ -645,20 +834,59 @@ fn reset(r: LPUART) {
     r.GLOBAL().write(|w| w.set_RST(false));
 }
 
-fn program(r: LPUART, sbr: Baud, buffered_rx: bool) {
+/// Update writable STAT controls without acknowledging unrelated W1C flags.
+fn update_stat(r: LPUART, f: impl FnOnce(&mut pac::peripherals::lpuart::LPUART_STAT)) {
+    let mut status = pac::peripherals::lpuart::LPUART_STAT(r.STAT().read().0 & 0x3E00_0000);
+    f(&mut status);
+    r.STAT().write_value(status);
+}
+
+fn program(r: LPUART, frame: FrameSettings, buffered_rx: bool) {
+    let FrameSettings {
+        baud,
+        width,
+        config,
+    } = frame;
     disable(r);
+    let over8 = config.oversampling == Oversampling::By8;
     r.BAUD().write(|w| {
-        w.set_OSR((OVERSAMPLING - 1) as u8);
-        w.set_SBR(sbr);
+        w.set_OSR(if over8 { 7 } else { 15 });
+        w.set_SBR(baud);
+        w.set_SBNS(config.stop_bits == StopBits::Two);
+        w.set_M10(width == 10);
     });
-    r.STAT().write(|w| {
+    update_stat(r, |w| {
+        w.set_RXINV(config.invert_rx);
+        w.set_LBKDE(config.detect_break);
+        w.set_BRK13(config.detect_break);
         w.set_PF(true);
         w.set_FE(true);
         w.set_NF(true);
         w.set_OR(true);
         w.set_IDLE(true);
+        w.set_LBKDIF(true);
+    });
+    r.MODIR().write(|w| {
+        w.set_RXRTSE(config.flow_control == FlowControl::RtsCts);
+        w.set_TXCTSE(config.flow_control == FlowControl::RtsCts);
+        w.set_TXRTSE(config.driver_enable.is_some());
+        w.set_TXRTSPOL(
+            config
+                .driver_enable
+                .is_some_and(|de| de.polarity == DePolarity::ActiveHigh),
+        );
     });
     r.CTRL().write(|w| {
+        w.set_M(width == 9);
+        w.set_M7(width == 7);
+        w.set_PE(config.parity != Parity::None);
+        w.set_PT(config.parity == Parity::Odd);
+        w.set_LOOPS(config.half_duplex);
+        w.set_RSRC(config.half_duplex);
+        w.set_TXINV(config.invert_tx);
+        w.set_ILT(true);
+    });
+    r.CTRL().modify(|w| {
         w.set_TE(true);
         w.set_RE(true);
         w.set_RIE(buffered_rx);
@@ -676,10 +904,60 @@ impl<M: Mode> UartRx<'_, M> {
         }
         let mut n = 0;
         while n < buf.len() && regs.STAT().read().RDRF() {
-            buf[n] = regs.DATA().read().0 as u8;
+            buf[n] = self.half.read_word() as u8;
             n += 1;
         }
         Some(Ok(n))
+    }
+}
+
+fn arm_rx(r: LPUART, data: bool, idle: bool, errors: bool) {
+    r.CTRL().modify(|w| {
+        w.set_RIE(data);
+        w.set_ILIE(idle);
+        w.set_PEIE(errors);
+        w.set_FEIE(errors);
+        w.set_NEIE(errors);
+        w.set_ORIE(errors);
+    });
+    r.BAUD()
+        .modify(|w| w.set_LBKDIE((errors) && r.STAT().read().LBKDE()));
+}
+
+struct RxInterrupts(LPUART);
+
+impl Drop for RxInterrupts {
+    fn drop(&mut self) {
+        critical_section::with(|_| arm_rx(self.0, false, false, false));
+    }
+}
+
+fn take_idle(r: LPUART) -> bool {
+    if r.STAT().read().IDLE() {
+        update_stat(r, |w| w.set_IDLE(true));
+        true
+    } else {
+        false
+    }
+}
+
+impl UartRx<'_, Blocking> {
+    /// Read until the buffer is full or an idle interval follows received data.
+    pub fn read_until_idle(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let mut count = 0;
+        loop {
+            if let Some(read) = self.try_read(&mut buf[count..]) {
+                count += read?;
+            }
+            let idle = take_idle(self.half.regs);
+            if count == buf.len() || (idle && count != 0) {
+                return Ok(count);
+            }
+            core::hint::spin_loop();
+        }
     }
 }
 
@@ -689,18 +967,42 @@ impl UartRx<'_, Async> {
         if buf.is_empty() {
             return Ok(0);
         }
+        self.wait_rx(false, || self.try_read(buf)).await
+    }
+
+    /// Read until the buffer is full or an idle interval follows received data.
+    pub async fn read_until_idle(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let mut count = 0;
+        self.wait_rx(true, || {
+            if let Some(read) = self.try_read(&mut buf[count..]) {
+                match read {
+                    Ok(n) => count += n,
+                    Err(error) => return Some(Err(error)),
+                }
+            }
+            let idle = take_idle(self.half.regs);
+            (count == buf.len() || (idle && count != 0)).then_some(Ok(count))
+        })
+        .await
+    }
+
+    async fn wait_rx<W>(
+        &self,
+        idle: bool,
+        mut probe: impl FnMut() -> Option<Result<W, Error>>,
+    ) -> Result<W, Error> {
         let regs = self.half.regs;
+        let _interrupts = RxInterrupts(regs);
         poll_fn(|cx| {
-            if let Some(res) = self.try_read(buf) {
+            if let Some(res) = probe() {
                 return Poll::Ready(res);
             }
             self.half.state.rx_waker.register(cx.waker());
-            critical_section::with(|_| regs.CTRL().modify(|w| w.set_RIE(true)));
-            if let Some(res) = self.try_read(buf) {
-                critical_section::with(|_| regs.CTRL().modify(|w| w.set_RIE(false)));
-                return Poll::Ready(res);
-            }
-            Poll::Pending
+            critical_section::with(|_| arm_rx(regs, true, idle, true));
+            probe().map_or(Poll::Pending, Poll::Ready)
         })
         .await
     }
@@ -714,7 +1016,7 @@ impl<M: Mode> UartTx<'_, M> {
         }
         let mut n = 0;
         while n < buf.len() && regs.STAT().read().TDRE() {
-            regs.DATA().write_value(LPUART_DATA(buf[n] as u32));
+            self.half.write_word(u16::from(buf[n]));
             n += 1;
         }
         Some(n)
@@ -727,14 +1029,18 @@ impl UartTx<'_, Async> {
         if buf.is_empty() {
             return Ok(0);
         }
+        self.wait_tx(|| self.try_write(buf)).await
+    }
+
+    async fn wait_tx<W>(&self, mut probe: impl FnMut() -> Option<W>) -> Result<W, Error> {
         let regs = self.half.regs;
         poll_fn(|cx| {
-            if let Some(n) = self.try_write(buf) {
+            if let Some(n) = probe() {
                 return Poll::Ready(Ok(n));
             }
             self.half.state.tx_waker.register(cx.waker());
             critical_section::with(|_| regs.CTRL().modify(|w| w.set_TIE(true)));
-            if let Some(n) = self.try_write(buf) {
+            if let Some(n) = probe() {
                 critical_section::with(|_| regs.CTRL().modify(|w| w.set_TIE(false)));
                 return Poll::Ready(Ok(n));
             }
@@ -759,6 +1065,397 @@ impl UartTx<'_, Async> {
             Poll::Pending
         })
         .await
+    }
+}
+
+impl<M: Mode> UartTx<'_, M> {
+    /// Queue a break character.
+    pub fn send_break(&mut self) {
+        let regs = self.half.regs;
+        critical_section::with(|_| {
+            regs.CTRL().modify(|w| w.set_SBK(true));
+            regs.CTRL().modify(|w| w.set_SBK(false));
+        });
+    }
+
+    /// Drive or release the shared TX pin in single-wire mode.
+    /// Flush before returning to receive direction.
+    pub fn set_transmit_direction(&mut self, transmitting: bool) {
+        let regs = self.half.regs;
+        critical_section::with(|_| {
+            if regs.CTRL().read().RSRC() {
+                regs.CTRL().modify(|w| w.set_TXDIR(transmitting));
+            }
+        });
+    }
+}
+
+impl<M: Mode> Uart<'_, M> {
+    /// Queue a break character.
+    pub fn send_break(&mut self) {
+        self.tx.send_break();
+    }
+    /// Drive or release the shared TX pin. Flush before switching to receive.
+    pub fn set_transmit_direction(&mut self, transmitting: bool) {
+        self.tx.set_transmit_direction(transmitting);
+    }
+}
+
+impl Uart<'_, Blocking> {
+    /// Read until the buffer is full or an idle interval follows received data.
+    pub fn read_until_idle(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        self.rx.read_until_idle(buf)
+    }
+}
+
+impl Uart<'_, Async> {
+    /// Read until the buffer is full or an idle interval follows received data.
+    pub async fn read_until_idle(&mut self, buf: &mut [u8]) -> Result<usize, Error> {
+        self.rx.read_until_idle(buf).await
+    }
+}
+
+/// Circular DMA receive half. The ordinary UART TX half can drive the same
+/// full-duplex link while this receiver is active.
+pub struct RingBufferedUartRx<'d, 'dma> {
+    ring: ReadableRingBuffer<'dma, u8>,
+    rx: UartRx<'d, Async>,
+}
+
+struct DmaRequestGuard {
+    regs: LPUART,
+    tx: bool,
+}
+
+impl DmaRequestGuard {
+    fn new(regs: LPUART, tx: bool) -> Self {
+        let guard = Self { regs, tx };
+        guard.set(true);
+        guard
+    }
+
+    fn set(&self, enable: bool) {
+        critical_section::with(|_| {
+            self.regs.BAUD().modify(|w| {
+                if self.tx {
+                    w.set_TDMAE(enable);
+                } else {
+                    w.set_RDMAE(enable);
+                }
+            })
+        });
+    }
+}
+
+impl Drop for DmaRequestGuard {
+    fn drop(&mut self) {
+        self.set(false);
+        if !self.tx {
+            critical_section::with(|_| arm_rx(self.regs, false, false, false));
+        }
+    }
+}
+
+impl<'d> UartTx<'d, Async> {
+    /// Write all bytes through a channel with this UART's TX request.
+    ///
+    /// # Safety
+    /// The input must be DMA-reachable and coherent. The caller must await or
+    /// drop the future before reusing the DMA buffers and must not leak a
+    /// pending future.
+    pub async unsafe fn write_dma<T: Instance, D: TxDma<T>>(
+        &mut self,
+        dma: &mut DmaChannel<'_, D, Async>,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        let regs = self.half.regs;
+        if regs.as_ptr() != T::regs().as_ptr() || bytes.len() > dma::MAX_PERIPHERAL_TRANSFER {
+            return Err(Error::InvalidDma);
+        }
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        // SAFETY: The instance check and the typed request select this TX
+        // register. The caller ensures DMA reachability and coherence.
+        let transfer = unsafe {
+            dma.write_peripheral_with_request(bytes, regs.DATA().as_ptr().cast::<u8>(), D::REQUEST)
+        };
+        let request = DmaRequestGuard::new(regs, true);
+        let result = transfer.await.map_err(Error::Dma);
+        drop(request);
+        result
+    }
+}
+
+impl<'d> UartRx<'d, Async> {
+    /// Fill the destination through a channel with this UART's RX request.
+    ///
+    /// # Safety
+    /// The destination must be DMA-reachable and coherent. The caller must
+    /// await or drop the future and must not leak a pending future.
+    pub async unsafe fn read_dma<T: Instance, D: RxDma<T>>(
+        &mut self,
+        dma: &mut DmaChannel<'_, D, Async>,
+        output: &mut [u8],
+    ) -> Result<(), Error> {
+        let regs = self.half.regs;
+        if regs.as_ptr() != T::regs().as_ptr() || output.len() > dma::MAX_PERIPHERAL_TRANSFER {
+            return Err(Error::InvalidDma);
+        }
+        if output.is_empty() {
+            return Ok(());
+        }
+        // SAFETY: The channel is typed for this instance, and output belongs
+        // exclusively to DMA until this future returns or is dropped.
+        let result = {
+            let mut transfer = core::pin::pin!(unsafe {
+                dma.read_peripheral_with_request(
+                    regs.DATA().as_ptr().cast::<u8>(),
+                    output,
+                    D::REQUEST,
+                )
+            });
+            let request = DmaRequestGuard::new(regs, false);
+            let result = poll_fn(|cx| {
+                self.half.state.rx_waker.register(cx.waker());
+                critical_section::with(|_| arm_rx(regs, false, false, true));
+                if let Err(error) = check_and_clear_errors(regs) {
+                    return Poll::Ready(Err(error));
+                }
+                core::future::Future::poll(transfer.as_mut(), cx)
+                    .map(|result| result.map_err(Error::Dma))
+            })
+            .await;
+            drop(request);
+            result
+        };
+        result?;
+        let mask = self.half.state.data_mask.load(Ordering::Relaxed) as u8;
+        for byte in output {
+            *byte &= mask;
+        }
+        Ok(())
+    }
+
+    /// Hand this receive half to a circular DMA channel.
+    ///
+    /// # Safety
+    /// The ring storage must be DMA-reachable and coherent.
+    /// Drop the returned receiver to stop DMA before reclaiming its resources.
+    pub unsafe fn into_ring_buffered<'dma, T: Instance, D: RxDma<T>>(
+        self,
+        dma: &'dma mut DmaChannel<'_, D, Async>,
+        storage: &'static mut [u8],
+    ) -> Result<RingBufferedUartRx<'d, 'dma>, Error> {
+        let regs = self.half.regs;
+        if regs.as_ptr() != T::regs().as_ptr()
+            || !(2..=dma::MAX_PERIPHERAL_TRANSFER).contains(&storage.len())
+            || !storage.len().is_multiple_of(2)
+        {
+            return Err(Error::InvalidDma);
+        }
+        // SAFETY: This RX register belongs to T and D implements its RX
+        // request. The caller guarantees the DMA-visible placement.
+        let mut ring =
+            unsafe { dma.read_circular(regs.DATA().as_ptr().cast::<u8>(), storage, D::REQUEST) };
+        ring.start();
+        critical_section::with(|_| regs.BAUD().modify(|w| w.set_RDMAE(true)));
+        Ok(RingBufferedUartRx { ring, rx: self })
+    }
+}
+
+impl RingBufferedUartRx<'_, '_> {
+    /// Read currently available bytes, sleeping until DMA progresses or the
+    /// UART reports an idle interval or a receive error.
+    pub async fn read(&mut self, output: &mut [u8]) -> Result<usize, Error> {
+        if output.is_empty() {
+            return Ok(0);
+        }
+        let regs = self.rx.half.regs;
+        let _interrupts = RxInterrupts(regs);
+        let mut idle = false;
+        poll_fn(|cx| {
+            self.ring.register_waker(cx);
+            self.rx.half.state.rx_waker.register(cx.waker());
+            critical_section::with(|_| arm_rx(regs, false, true, true));
+            idle |= take_idle(regs);
+            if let Err(error) = check_and_clear_errors(regs) {
+                return Poll::Ready(Err(error));
+            }
+            match self.ring.read(output) {
+                Ok((0, _)) => {
+                    // The idle IRQ can race the DMA write for the last byte.
+                    if idle && regs.STAT().read().RDRF() {
+                        cx.waker().wake_by_ref();
+                    }
+                    Poll::Pending
+                }
+                Ok((count, _)) => {
+                    let mask = self.rx.half.state.data_mask.load(Ordering::Relaxed) as u8;
+                    for byte in &mut output[..count] {
+                        *byte &= mask;
+                    }
+                    Poll::Ready(Ok(count))
+                }
+                Err(dma::RingError::Overrun) => {
+                    // Discard the unread range after overrun so subsequent
+                    // reads can resynchronize on the next frame.
+                    let _ = self.ring.read_latest(&mut []);
+                    Poll::Ready(Err(Error::Overrun))
+                }
+                Err(dma::RingError::Dma(error)) => Poll::Ready(Err(Error::Dma(error))),
+                Err(_) => Poll::Ready(Err(Error::InvalidDma)),
+            }
+        })
+        .await
+    }
+}
+
+impl Drop for RingBufferedUartRx<'_, '_> {
+    fn drop(&mut self) {
+        let regs = self.rx.half.regs;
+        critical_section::with(|_| {
+            regs.BAUD().modify(|w| w.set_RDMAE(false));
+            arm_rx(regs, false, false, false);
+        });
+    }
+}
+
+impl embedded_io::ErrorType for RingBufferedUartRx<'_, '_> {
+    type Error = Error;
+}
+
+impl embedded_io_async::Read for RingBufferedUartRx<'_, '_> {
+    async fn read(&mut self, output: &mut [u8]) -> Result<usize, Error> {
+        Self::read(self, output).await
+    }
+}
+
+/// Word-oriented UART for nine-bit payloads and ten-bit LPUART payloads.
+pub struct Uart9<'d, M: Mode>(Uart<'d, M>);
+
+impl<'d> Uart9<'d, Blocking> {
+    /// Open a polling UART with a `u16` data path.
+    pub fn new_blocking<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Uart::<Blocking>::open_assigned(peri, config, ControlPins::None, true).map(Self)
+    }
+
+    /// Open a word-oriented UART with its assigned RTS and CTS signals.
+    pub fn new_blocking_with_rtscts<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: RtsCts<T>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.flow_control = FlowControl::RtsCts;
+        Uart::<Blocking>::open_assigned(peri, config, ControlPins::RtsCts, true).map(Self)
+    }
+
+    /// Open a word-oriented UART with its assigned RS-485 driver enable signal.
+    pub fn new_blocking_with_de<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: De<T>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.driver_enable = Some(config.driver_enable.unwrap_or_default());
+        Uart::<Blocking>::open_assigned(peri, config, ControlPins::De, true).map(Self)
+    }
+}
+
+impl<'d> Uart9<'d, Async> {
+    /// Open an interrupt-driven UART with a `u16` data path.
+    pub fn new<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Uart::<Async>::open_assigned(peri, irqs, config, ControlPins::None, true).map(Self)
+    }
+
+    /// Open a word-oriented UART with its assigned RTS and CTS signals.
+    pub fn new_with_rtscts<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: RtsCts<T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.flow_control = FlowControl::RtsCts;
+        Uart::<Async>::open_assigned(peri, _irqs, config, ControlPins::RtsCts, true).map(Self)
+    }
+
+    /// Open a word-oriented UART with its assigned RS-485 driver enable signal.
+    pub fn new_with_de<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        _pins: De<T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        mut config: Config,
+    ) -> Result<Self, ConfigError> {
+        config.driver_enable = Some(config.driver_enable.unwrap_or_default());
+        Uart::<Async>::open_assigned(peri, _irqs, config, ControlPins::De, true).map(Self)
+    }
+
+    /// Read one complete word.
+    pub async fn read_word(&mut self) -> Result<u16, Error> {
+        self.0.rx.wait_rx(false, || self.try_read_word()).await
+    }
+
+    /// Queue one complete word.
+    pub async fn write_word(&mut self, word: u16) -> Result<(), Error> {
+        self.0.tx.wait_tx(|| self.try_write_word(word)).await
+    }
+
+    /// Wait for the transmitter to finish sending queued words.
+    pub async fn flush(&mut self) -> Result<(), Error> {
+        self.0.tx.flush().await
+    }
+}
+
+impl<M: Mode> Uart9<'_, M> {
+    fn try_read_word(&self) -> Option<Result<u16, Error>> {
+        let rx = &self.0.rx.half;
+        if let Err(error) = check_and_clear_errors(rx.regs) {
+            return Some(Err(error));
+        }
+        rx.regs.STAT().read().RDRF().then(|| Ok(rx.read_word()))
+    }
+
+    fn try_write_word(&self, word: u16) -> Option<()> {
+        let tx = &self.0.tx.half;
+        tx.regs.STAT().read().TDRE().then(|| tx.write_word(word))
+    }
+}
+
+impl<M: Mode> SetConfig for Uart9<'_, M> {
+    type Config = Config;
+    type ConfigError = ConfigError;
+
+    fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
+        self.0.set_config(config)
+    }
+}
+
+impl<M: Mode> embedded_hal_nb::serial::ErrorType for Uart9<'_, M> {
+    type Error = Error;
+}
+
+impl<M: Mode> embedded_hal_nb::serial::Read<u16> for Uart9<'_, M> {
+    fn read(&mut self) -> embedded_hal_nb::nb::Result<u16, Error> {
+        self.try_read_word()
+            .ok_or(embedded_hal_nb::nb::Error::WouldBlock)?
+            .map_err(embedded_hal_nb::nb::Error::Other)
+    }
+}
+
+impl<M: Mode> embedded_hal_nb::serial::Write<u16> for Uart9<'_, M> {
+    fn write(&mut self, word: u16) -> embedded_hal_nb::nb::Result<(), Error> {
+        self.try_write_word(word)
+            .ok_or(embedded_hal_nb::nb::Error::WouldBlock)
+    }
+
+    fn flush(&mut self) -> embedded_hal_nb::nb::Result<(), Error> {
+        embedded_hal_nb::serial::Write::flush(&mut self.0.tx)
     }
 }
 
@@ -890,7 +1587,7 @@ impl<M: Mode> embedded_hal_nb::serial::Read<u8> for UartRx<'_, M> {
     fn read(&mut self) -> embedded_hal_nb::nb::Result<u8, Error> {
         check_and_clear_errors(self.half.regs)?;
         if self.half.regs.STAT().read().RDRF() {
-            Ok(self.half.regs.DATA().read().0 as u8)
+            Ok(self.half.read_word() as u8)
         } else {
             Err(embedded_hal_nb::nb::Error::WouldBlock)
         }
@@ -900,7 +1597,7 @@ impl<M: Mode> embedded_hal_nb::serial::Read<u8> for UartRx<'_, M> {
 impl<M: Mode> embedded_hal_nb::serial::Write<u8> for UartTx<'_, M> {
     fn write(&mut self, word: u8) -> embedded_hal_nb::nb::Result<(), Error> {
         if self.half.regs.STAT().read().TDRE() {
-            self.half.regs.DATA().write_value(LPUART_DATA(word as u32));
+            self.half.write_word(u16::from(word));
             Ok(())
         } else {
             Err(embedded_hal_nb::nb::Error::WouldBlock)
@@ -1041,21 +1738,25 @@ impl<'d> BufferedUart<'d> {
     unsafe fn new_inner<T: Instance>(
         _peri: Peri<'d, T>,
         hw: HwConfig,
-        config: Config,
+        mut config: Config,
         rx_buf: &mut [u8],
     ) -> Result<Self, ConfigError> {
         let (baudrate, max_baud) = hw.device.map_or((config.baudrate, None), |device| {
             (device.baud, device.max_baud)
         });
         check_device_baud(baudrate, max_baud)?;
-        let baud = sbr_value(hw.clock_hz, baudrate)?;
+        config.baudrate = baudrate;
+        let frame = FrameSettings::new(hw.clock_hz, config, ControlPins::None, false)?;
+        if config.half_duplex {
+            return Err(ConfigError::Unsupported);
+        }
         if rx_buf.is_empty() {
             return Err(ConfigError::EmptyRxBuffer);
         }
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let regs = T::regs();
         let state = T::state();
-        state.prepare(regs, baud, true);
+        state.prepare(regs, frame, true);
         // SAFETY: the caller owns the storage until shutdown. The handler is
         // gated off until enable_rx, and no foreground half exists yet.
         unsafe { state.rx_ring.init(rx_buf.as_mut_ptr(), rx_buf.len()) };
@@ -1103,8 +1804,11 @@ impl SetConfig for BufferedUart<'_> {
     /// software receive ring remain available.
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
         check_device_baud(config.baudrate, self.max_baud)?;
-        let baud = sbr_value(self.clock_hz, config.baudrate)?;
-        critical_section::with(|_| program(self.rx.half.regs, baud, true));
+        if config.half_duplex {
+            return Err(ConfigError::Unsupported);
+        }
+        let frame = FrameSettings::new(self.clock_hz, *config, ControlPins::None, false)?;
+        critical_section::with(|_| self.rx.half.state.configure(self.rx.half.regs, frame, true));
         Ok(())
     }
 }
@@ -1246,8 +1950,89 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::task::{Wake, Waker};
 
-    use super::{Active, Async, ConfigError, Half, Line, ScopedBuffer, State, sbr_value};
+    use super::{
+        Active, Async, Config, ConfigError, ControlPins, FrameSettings, Half, Line, ScopedBuffer,
+        State, sbr_value,
+    };
     use crate::pac::peripherals::lpuart::{LPUART, LPUART_DATA};
+
+    #[test]
+    fn frame_options_program_lpuart_registers() {
+        use super::{
+            DataBits, DePolarity, DriverEnable, FlowControl, Oversampling, Parity, StopBits,
+            program,
+        };
+
+        let mut fake = FakeRegs::new();
+        let regs = fake.regs();
+        let seven_even = Config {
+            data_bits: DataBits::Seven,
+            parity: Parity::Even,
+            flow_control: FlowControl::RtsCts,
+            ..Config::default()
+        };
+        assert!(matches!(
+            FrameSettings::new(24_000_000, seven_even, ControlPins::None, false),
+            Err(ConfigError::MissingControlPins)
+        ));
+        program(
+            regs,
+            FrameSettings::new(24_000_000, seven_even, ControlPins::RtsCts, false).unwrap(),
+            false,
+        );
+        let ctrl = regs.CTRL().read();
+        assert!(ctrl.PE() && !ctrl.PT() && !ctrl.M7() && !ctrl.M());
+        assert!(regs.MODIR().read().RXRTSE() && regs.MODIR().read().TXCTSE());
+
+        let nine = Config {
+            data_bits: DataBits::Nine,
+            ..Config::default()
+        };
+        assert!(matches!(
+            FrameSettings::new(24_000_000, nine, ControlPins::None, false),
+            Err(ConfigError::WideDataRequiresUart9)
+        ));
+        program(
+            regs,
+            FrameSettings::new(24_000_000, nine, ControlPins::None, true).unwrap(),
+            false,
+        );
+        assert!(regs.CTRL().read().M() && !regs.CTRL().read().PE());
+
+        let ten = Config {
+            data_bits: DataBits::Ten,
+            stop_bits: StopBits::Two,
+            oversampling: Oversampling::By8,
+            invert_rx: true,
+            invert_tx: true,
+            half_duplex: true,
+            detect_break: true,
+            driver_enable: Some(DriverEnable {
+                polarity: DePolarity::ActiveHigh,
+                ..DriverEnable::default()
+            }),
+            ..Config::default()
+        };
+        program(
+            regs,
+            FrameSettings::new(24_000_000, ten, ControlPins::De, true).unwrap(),
+            false,
+        );
+        let baud = regs.BAUD().read();
+        assert_eq!(baud.OSR(), 7);
+        assert_eq!(baud.SBR(), 26);
+        assert!(baud.M10() && baud.SBNS());
+        let ctrl = regs.CTRL().read();
+        assert!(ctrl.LOOPS() && ctrl.RSRC() && ctrl.TXINV());
+        assert!(regs.STAT().read().RXINV() && regs.STAT().read().LBKDE());
+        assert!(regs.MODIR().read().TXRTSE() && regs.MODIR().read().TXRTSPOL());
+        super::update_stat(regs, |w| w.set_IDLE(true));
+        assert!(regs.STAT().read().RXINV() && regs.STAT().read().LBKDE());
+    }
+
+    fn default_frame() -> FrameSettings {
+        FrameSettings::new(24_000_000, Config::default(), ControlPins::None, false).unwrap()
+    }
 
     #[test]
     fn sbr_rounds_to_nearest() {
@@ -1354,7 +2139,7 @@ mod tests {
         let regs = fake.regs();
         let mut ring = [0u8; 4];
 
-        STATE.prepare(regs, 13, true);
+        STATE.prepare(regs, default_frame(), true);
         // SAFETY: IRQ routing is disabled and the storage outlives both halves.
         unsafe { STATE.rx_ring.init(ring.as_mut_ptr(), ring.len()) };
         let first = Half::<'_, Async> {
@@ -1385,7 +2170,7 @@ mod tests {
         let regs = fake.regs();
         let mut ring = [0u8; 4];
 
-        STATE.prepare(regs, 13, true);
+        STATE.prepare(regs, default_frame(), true);
         let guard = ScopedBuffer {
             regs,
             state: &STATE,
@@ -1412,7 +2197,7 @@ mod tests {
         assert_eq!(regs.CTRL().read().0, 0);
         // SAFETY: the scope ended and no reader or writer can access the ring.
         assert!(unsafe { STATE.rx_ring.try_reader() }.is_none());
-        STATE.prepare(regs, 13, false);
+        STATE.prepare(regs, default_frame(), false);
         assert!(regs.CTRL().read().TE());
         STATE.release_half(regs);
         STATE.release_half(regs);

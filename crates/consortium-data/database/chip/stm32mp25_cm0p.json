@@ -276,22 +276,48 @@
     {
       "name": "LPDMA",
       "base_address": "0x46210000",
-      "block": "dma/DMA",
+      "block": "dma/DMA"
+    },
+    {
+      "name": "LPDMA_Channel0",
+      "base_address": "0x46210050",
+      "block": "dma_channel/DMA_Channel",
       "irqs": [
         {
-          "signal": "Channel0",
+          "signal": null,
           "name": "LPDMA_Channel0"
-        },
+        }
+      ]
+    },
+    {
+      "name": "LPDMA_Channel1",
+      "base_address": "0x462100d0",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
         {
-          "signal": "Channel1",
+          "signal": null,
           "name": "LPDMA_Channel1"
-        },
+        }
+      ]
+    },
+    {
+      "name": "LPDMA_Channel2",
+      "base_address": "0x46210150",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
         {
-          "signal": "Channel2",
+          "signal": null,
           "name": "LPDMA_Channel2"
-        },
+        }
+      ]
+    },
+    {
+      "name": "LPDMA_Channel3",
+      "base_address": "0x462101d0",
+      "block": "dma_channel/DMA_Channel",
+      "irqs": [
         {
-          "signal": "Channel3",
+          "signal": null,
           "name": "LPDMA_Channel3"
         }
       ]

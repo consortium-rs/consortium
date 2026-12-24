@@ -18,11 +18,33 @@ fn main() {
     // runs the SUP-D runtime run (`src/runtime_check.rs`).
     println!("cargo:rustc-check-cfg=cfg(runtime_check)");
     println!("cargo:rustc-check-cfg=cfg(timer_check)");
+    println!("cargo:rerun-if-env-changed=CONSORTIUM_SCATTER_CHECK");
+    println!("cargo:rustc-check-cfg=cfg(scatter_imx9)");
+    println!("cargo:rustc-check-cfg=cfg(scatter_stm32mp2)");
+    println!("cargo:rustc-check-cfg=cfg(uart_check_stm32mp2)");
+    println!("cargo:rustc-check-cfg=cfg(uart_check_imx9)");
+    println!("cargo:rustc-check-cfg=cfg(uart_check)");
+    println!("cargo:rerun-if-env-changed=CONSORTIUM_UART_CHECK");
+    println!("cargo:rerun-if-env-changed=CONSORTIUM_CAN_CHECK");
+    println!("cargo:rustc-check-cfg=cfg(can_check)");
+    println!("cargo:rustc-check-cfg=cfg(can_check_imx9)");
+    println!("cargo:rustc-check-cfg=cfg(can_check_stm32mp2)");
     // `time_driver = "systick"` (the runtime manifest) leaves TIM2 unused, so
     // `HIL M2` grades the SysTick exception instead (`src/hil.rs`).
     println!("cargo:rustc-check-cfg=cfg(systick_time_driver)");
     println!("cargo:rerun-if-changed=src/consortium.gen.rs");
     let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
+    if generated.contains("pub USART6_RTS_CTS:")
+        && std::env::var_os("CONSORTIUM_UART_CHECK").is_some()
+    {
+        println!("cargo:rustc-cfg=uart_check");
+        println!("cargo:rustc-cfg=uart_check_stm32mp2");
+    }
+    if generated.contains("pub LPDMA_Channel0:")
+        && std::env::var_os("CONSORTIUM_SCATTER_CHECK").is_some()
+    {
+        println!("cargo:rustc-cfg=scatter_stm32mp2");
+    }
     if generated.contains("pub TIM3:") {
         println!("cargo:rustc-cfg=dma_check");
     }
@@ -34,6 +56,10 @@ fn main() {
     }
     if generated.contains("pub EDGE_SENSE:") {
         println!("cargo:rustc-cfg=runtime_check");
+    }
+    if generated.contains("pub FDCAN1:") && std::env::var_os("CONSORTIUM_CAN_CHECK").is_some() {
+        println!("cargo:rustc-cfg=can_check");
+        println!("cargo:rustc-cfg=can_check_stm32mp2");
     }
     if generated.contains("pub TIMER_PHASE_A:") {
         println!("cargo:rustc-cfg=timer_check");

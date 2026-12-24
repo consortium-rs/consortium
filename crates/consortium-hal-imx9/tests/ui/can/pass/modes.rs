@@ -41,6 +41,31 @@ const HW: consortium_hal_imx9::can::HwConfig = consortium_hal_imx9::can::HwConfi
     clock_hz: 80_000_000,
 };
 
+async fn fd_modes(mut peri: Peri<'_, CAN1>) {
+    let config = Config::default();
+    let fd = can::FdConfig::default();
+    {
+        let mut bus = Can::new_blocking_fd(
+            unsafe { consortium_hal_imx9::Assigned::new(peri.reborrow(), HW) },
+            config,
+            fd,
+        )
+        .unwrap();
+        let _: nb::Result<can::FdFrame, _> = bus.receive();
+    }
+    let bus = Can::new_fd(
+        unsafe { consortium_hal_imx9::Assigned::new(peri, HW) },
+        Irqs,
+        config,
+        fd,
+    )
+    .unwrap();
+    let (mut tx, mut rx) = bus.split();
+    let frame: can::FdFrame = rx.receive().await.unwrap();
+    let _ = tx.transmit(&frame).await;
+}
+
 fn main() {
     let _ = modes;
+    let _ = fd_modes;
 }

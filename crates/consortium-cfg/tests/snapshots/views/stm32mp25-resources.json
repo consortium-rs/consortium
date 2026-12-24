@@ -1979,6 +1979,54 @@
         "cells": [
           { "diagnostics": [], "grants": [], "state": "unknown" },
           { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "LPDMA_Channel0"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "LPDMA_Channel1"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "LPDMA_Channel2"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "dma",
+        "name": "LPDMA_Channel3"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
           { "diagnostics": [], "grants": [], "state": "unreachable" },
           { "diagnostics": [], "grants": [], "state": "unknown" },
           { "diagnostics": [], "grants": [], "state": "unknown" }

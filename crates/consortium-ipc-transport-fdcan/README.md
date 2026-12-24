@@ -95,9 +95,10 @@ echoes every frame straight back. Halves on genuinely separate buses may share
 an identifier; build them with `FdcanTransportTx::new`/`FdcanTransportRx::new`,
 which do not pair the two directions.
 
-Filtering is currently done in software, because neither chip HAL programs
-hardware acceptance filters yet. Frames for other identifiers therefore cost a
-wakeup; a hardware filter is the natural optimization and needs no change here.
+Use `FdcanTransport::new_filtered` to program an exact hardware filter on the
+receive identifier. Its controller factory receives a filter to pass through
+the HAL's `Config::filters` before it constructs and splits the driver. The
+transport checks each received frame's identifier in software as well.
 
 ## Backends
 
@@ -112,20 +113,17 @@ re-exported here. Each chip HAL implements it on its own split halves, so this c
 has no chip code and no chip features: split the HAL's `Can<'d, Async>` and pass both
 halves to `FdcanTransport::new`. No `#[interrupt]` handler is installed: bind the line
 (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler` with its
-`bind_interrupts!` and pass the binding to `Can::new`.
+`bind_interrupts!` and pass the binding to the controller constructor. Use
+`Can::new_fd` for FD frames with up to 64 data bytes.
 
 `CanFrame` is blanket-implemented for every `embedded_can::Frame`, so a driver
 whose frame type already implements that trait needs no adapter.
 
 ## Limitations
 
-- **Classic 8-byte frames.** The seam is FD-ready — a frame type reporting
-  `MAX_PAYLOAD = 64` needs no change here — but neither chip HAL drives FD yet.
-- **No flow control.** A receiver that is not already parked in `recv` can miss
-  frames from a burst; the segmentation layer reports the resulting sequence gap
-  and drops that message, then resynchronizes on the next one. The STM32MP2
-  driver's eight-element receive FIFO gives some slack; the i.MX9 driver's
-  single receive mailbox gives none.
+- **No flow control.** A burst can exceed the controller's receive FIFO if
+  the receiving task falls behind. The segmentation layer drops incomplete
+  messages on sequence gaps and resynchronizes on the next message.
 - **One `Chan` per transport.** No multiplexing of several logical channels onto
   one identifier.
 - **Sequence wrap.** Losing exactly a multiple of 64 consecutive frames is

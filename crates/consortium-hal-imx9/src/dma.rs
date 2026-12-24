@@ -1,7 +1,7 @@
 //! eDMA transfers for i.MX9 devices.
 //!
-//! This module provides typed one-shot transfers and allocation-free circular
-//! producer/consumer rings. Circular transfers use the eDMA major-loop address
+//! This module provides typed one-shot transfers, scatter-gather lists, and
+//! allocation-free circular producer/consumer rings. Circular transfers use the eDMA major-loop address
 //! adjustments (`SLAST`/`DLAST`) and half/major interrupts; no descriptor
 //! allocation is required. Applications own clocks, RIF/TRDC setup, request
 //! routing, interrupt vectors, and DMA-coherent memory placement.
@@ -52,6 +52,7 @@ const TCD_CSR_START: u16 = 1 << 0;
 const TCD_CSR_INTMAJOR: u16 = 1 << 1;
 const TCD_CSR_INTHALF: u16 = 1 << 2;
 const TCD_CSR_DREQ: u16 = 1 << 3;
+const TCD_CSR_ESG: u16 = 1 << 4;
 
 const MODE_IDLE: u8 = 0;
 const MODE_ONESHOT: u8 = 1;
@@ -123,6 +124,26 @@ impl DmaRequest {
     pub const fn source(self) -> u8 {
         self.source
     }
+}
+
+/// Arbitration priority for subsequent transfers on this channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[repr(u8)]
+pub enum Priority {
+    Low = 0,
+    Medium = 2,
+    High = 4,
+    VeryHigh = 7,
+}
+
+/// Options applied when a transfer starts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[non_exhaustive]
+pub struct TransferOptions {
+    /// `None` retains the channel's platform-configured arbitration priority.
+    pub priority: Option<Priority>,
 }
 
 /// DMA transfer error, carrying the raw `CH_ES` error status.
@@ -680,6 +701,7 @@ struct ChannelRegisters {
     mux: Option<*mut u32>,
     interrupts: bool,
     error_irq: bool,
+    options: TransferOptions,
     state: &'static DmaState,
 }
 
@@ -819,6 +841,8 @@ impl RawChannel {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 struct Tcd {
     src: u32,
     soff: u16,
@@ -831,6 +855,231 @@ struct Tcd {
     major_count: u16,
     csr: u16,
     erq: bool,
+}
+
+/// Caller-provided eDMA scatter-gather storage.
+///
+/// Its hardware image is first and aligned for either controller format:
+/// 32-byte TCDs on eDMA3/4 and 64-byte-aligned TCDs on eDMA5.
+#[repr(C, align(64))]
+#[derive(Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct DmaNode {
+    words: [u32; 16],
+    tcd: Tcd,
+}
+
+impl DmaNode {
+    /// Create an empty node suitable for static initialization.
+    pub const fn new() -> Self {
+        Self {
+            words: [0; 16],
+            tcd: Tcd {
+                src: 0,
+                soff: 0,
+                attr: 0,
+                slast: 0,
+                dst: 0,
+                doff: 0,
+                dlast: 0,
+                nbytes: 0,
+                major_count: 0,
+                csr: 0,
+                erq: false,
+            },
+        }
+    }
+
+    fn encode(&mut self, layout: u8, tcd: Tcd) {
+        let source = u32::from(tcd.soff) | (u32::from(tcd.attr) << 16);
+        let destination = u32::from(tcd.doff) | (u32::from(tcd.major_count) << 16);
+        let control = u32::from(tcd.csr) | (u32::from(tcd.major_count) << 16);
+        self.words = if layout == LAYOUT_DMA5 {
+            [
+                tcd.src,
+                0,
+                source,
+                tcd.nbytes,
+                tcd.slast,
+                0,
+                tcd.dst,
+                0,
+                tcd.dlast,
+                0,
+                destination,
+                control,
+                0,
+                0,
+                0,
+                0,
+            ]
+        } else {
+            [
+                tcd.src,
+                source,
+                tcd.nbytes,
+                tcd.slast,
+                tcd.dst,
+                destination,
+                tcd.dlast,
+                control,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ]
+        }
+        .map(u32::to_le);
+    }
+}
+
+impl Default for DmaNode {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A scatter-gather list could not be built or started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum ScatterGatherError {
+    /// The descriptor storage is full.
+    Full,
+    /// The list has no transfers.
+    Empty,
+    /// The segment length is zero, mismatched, or exceeds the controller limit.
+    InvalidLength,
+    /// A hardware request needs exactly one fixed peripheral address.
+    InvalidDirection,
+    /// The nodes do not meet the alignment of the hardware TCD format.
+    NodePlacement,
+    /// The request belongs to a different controller or fixed eDMA3 channel.
+    WrongController,
+}
+
+/// Build a finite chain of eDMA transfer descriptors.
+pub struct ScatterGatherBuilder<'a> {
+    nodes: &'static mut [DmaNode],
+    len: usize,
+    request: Option<DmaRequest>,
+    _buffers: PhantomData<&'a mut [u8]>,
+}
+
+impl<'a> ScatterGatherBuilder<'a> {
+    /// Build a software-requested list of memory transfers.
+    pub fn new(nodes: &'static mut [DmaNode]) -> Self {
+        Self {
+            nodes,
+            len: 0,
+            request: None,
+            _buffers: PhantomData,
+        }
+    }
+
+    /// Build a list paced by a peripheral request. Use [`Self::push_raw`] to
+    /// specify the fixed peripheral register in each segment.
+    pub fn new_with_request(nodes: &'static mut [DmaNode], request: DmaRequest) -> Self {
+        Self {
+            request: Some(request),
+            ..Self::new(nodes)
+        }
+    }
+
+    /// Append an equal-length source and destination to a software list.
+    pub fn push<W: DmaWord>(
+        &mut self,
+        src: &'a [W],
+        dst: &'a mut [W],
+    ) -> Result<(), ScatterGatherError> {
+        if src.len() != dst.len() {
+            return Err(ScatterGatherError::InvalidLength);
+        }
+        // SAFETY: the slices cover the whole transfer with exclusive destination access.
+        unsafe { self.push_raw(src.as_ptr(), dst.as_mut_ptr(), src.len(), true, true) }
+    }
+
+    /// Append a segment with explicit address increments.
+    ///
+    /// # Safety
+    /// Each pointer must remain valid for its DMA access for `'a`. The source
+    /// and destination must not overlap. A fixed peripheral address must match
+    /// the selected request, transfer width and direction.
+    pub unsafe fn push_raw<W: DmaWord>(
+        &mut self,
+        src: *const W,
+        dst: *mut W,
+        len: usize,
+        increment_source: bool,
+        increment_destination: bool,
+    ) -> Result<(), ScatterGatherError> {
+        let word = size_of_word::<W>();
+        let (nbytes, major_count) = if self.request.is_some() {
+            if increment_source == increment_destination {
+                return Err(ScatterGatherError::InvalidDirection);
+            }
+            if !(1..=MAX_PERIPHERAL_TRANSFER).contains(&len) {
+                return Err(ScatterGatherError::InvalidLength);
+            }
+            (u32::from(word), len as u16)
+        } else {
+            let bytes = len
+                .checked_mul(usize::from(word))
+                .filter(|bytes| (1..=MAX_MEM_TRANSFER).contains(bytes))
+                .ok_or(ScatterGatherError::InvalidLength)?;
+            (bytes as u32, 1)
+        };
+        let node = self
+            .nodes
+            .get_mut(self.len)
+            .ok_or(ScatterGatherError::Full)?;
+        node.tcd = Tcd {
+            src: address(src),
+            soff: if increment_source { word } else { 0 },
+            attr: attributes::<W>(),
+            slast: 0,
+            dst: address(dst),
+            doff: if increment_destination { word } else { 0 },
+            dlast: 0,
+            nbytes,
+            major_count,
+            csr: 0,
+            erq: false,
+        };
+        self.len += 1;
+        Ok(())
+    }
+
+    /// Start the list. The transfer completes after the last node.
+    ///
+    /// # Safety
+    /// Place descriptors and buffers in DMA-coherent RAM visible to the
+    /// controller. The platform must grant access to the request's mux when
+    /// the controller has one. Keep the transfer guard alive until completion
+    /// or drop it before accessing its
+    /// buffers. Dropping a software-requested chain waits for it to finish.
+    pub unsafe fn start<'run, M>(
+        &'run mut self,
+        channel: &'run mut AnyDmaChannel<'_, M>,
+    ) -> Result<Transfer<'run, M>, ScatterGatherError> {
+        let regs = &mut channel.channel;
+        let nodes = &mut self.nodes[..self.len];
+        let base = nodes.as_ptr() as usize;
+        let software = self.request.is_none();
+        regs.setup_list(nodes, base, self.request)?;
+        Ok(Transfer {
+            channel: regs,
+            chain: Some(if software {
+                ChainStart::Software
+            } else {
+                ChainStart::Peripheral
+            }),
+            _mode: PhantomData,
+        })
+    }
 }
 
 impl<'d> AnyDmaChannel<'d, Blocking> {
@@ -1024,6 +1273,7 @@ impl ChannelRegisters {
             mux,
             interrupts: false,
             error_irq: false,
+            options: TransferOptions::default(),
             state,
         }
     }
@@ -1031,6 +1281,12 @@ impl ChannelRegisters {
     fn publish(&self) {
         self.state.layout.store(self.ch.layout, Ordering::Relaxed);
         self.state.ch.store(self.ch.ptr.cast(), Ordering::Release);
+    }
+
+    fn request_matches(&self, request: DmaRequest) -> bool {
+        self.controller == request.controller
+            && (self.controller != DmaController::Dma3
+                || self.channel == usize::from(request.source))
     }
 
     fn check_request(&self, request: DmaRequest) {
@@ -1050,9 +1306,65 @@ impl ChannelRegisters {
         }
     }
 
+    fn setup_list(
+        &mut self,
+        nodes: &mut [DmaNode],
+        base: usize,
+        request: Option<DmaRequest>,
+    ) -> Result<(), ScatterGatherError> {
+        if nodes.is_empty() {
+            return Err(ScatterGatherError::Empty);
+        }
+        let layout = self.ch.layout;
+        let alignment = if layout == LAYOUT_DMA5 { 64 } else { 32 };
+        if base % alignment != 0 {
+            return Err(ScatterGatherError::NodePlacement);
+        }
+        if let Some(request) = request {
+            if !self.request_matches(request) {
+                return Err(ScatterGatherError::WrongController);
+            }
+            self.check_request(request);
+        }
+        let software = request.is_none();
+        let stride = core::mem::size_of::<DmaNode>();
+        let mut head = nodes[0].tcd;
+        let len = nodes.len();
+        for (index, node) in nodes.iter_mut().enumerate() {
+            let mut tcd = node.tcd;
+            let last = index + 1 == len;
+            if last {
+                if self.interrupts {
+                    tcd.csr |= TCD_CSR_INTMAJOR;
+                }
+                if !software {
+                    tcd.csr |= TCD_CSR_DREQ;
+                }
+            } else {
+                tcd.csr |= TCD_CSR_ESG;
+                tcd.dlast = (base + (index + 1) * stride) as u32;
+            }
+            if software {
+                tcd.csr |= TCD_CSR_START;
+            }
+            if index == 0 {
+                tcd.erq = !software;
+                head = tcd;
+            }
+            node.encode(layout, tcd);
+        }
+        self.setup(head, MODE_ONESHOT);
+        Ok(())
+    }
+
     fn setup(&mut self, tcd: Tcd, mode: u8) {
         self.halt();
         let ch = self.ch;
+        if let Some(priority) = self.options.priority {
+            // CH_PRI.APL is independent of the arbitration group and
+            // preemption settings, which remain platform-owned.
+            ch.write32(0x10, (ch.read32(0x10) & !7) | priority as u32);
+        }
         ch.write32(0x04, CH_ES_ERR);
         ch.write32(0x08, CH_INT_INT);
         self.state.half_irqs.store(0, Ordering::Release);
@@ -1076,7 +1388,14 @@ impl ChannelRegisters {
         ch.write16(ch.citer_offset(), tcd.major_count);
         ch.write32(ch.dlast_offset(), tcd.dlast);
         if ch.layout == LAYOUT_DMA5 {
-            ch.write32(0x44, if tcd.dlast == 0 { 0 } else { u32::MAX });
+            ch.write32(
+                0x44,
+                if tcd.dlast == 0 || tcd.csr & TCD_CSR_ESG != 0 {
+                    0
+                } else {
+                    u32::MAX
+                },
+            );
         }
         ch.write16(ch.biter_offset(), tcd.major_count);
         self.state.mode.store(mode, Ordering::Release);
@@ -1098,6 +1417,11 @@ impl ChannelRegisters {
 }
 
 impl<M> AnyDmaChannel<'_, M> {
+    /// Apply options to subsequently started transfers on this channel.
+    pub fn set_transfer_options(&mut self, options: TransferOptions) {
+        self.channel.options = options;
+    }
+
     /// Controller class of this channel.
     pub const fn controller(&self) -> DmaController {
         self.channel.controller
@@ -1417,9 +1741,16 @@ enum Direction {
     PeripheralToMemory,
 }
 
+#[derive(Clone, Copy)]
+enum ChainStart {
+    Software,
+    Peripheral,
+}
+
 /// In-flight one-shot DMA transfer.
 #[must_use]
 pub struct Transfer<'a, M> {
+    chain: Option<ChainStart>,
     channel: &'a mut ChannelRegisters,
     _mode: PhantomData<M>,
 }
@@ -1428,6 +1759,7 @@ impl<'a, M> Transfer<'a, M> {
     fn new(channel: &'a mut ChannelRegisters) -> Self {
         Self {
             channel,
+            chain: None,
             _mode: PhantomData,
         }
     }
@@ -1467,6 +1799,23 @@ impl Future for Transfer<'_, Async> {
 
 impl<M> Drop for Transfer<'_, M> {
     fn drop(&mut self) {
+        match self.chain {
+            Some(ChainStart::Software) => {
+                // Linked START bits operate independently of ERQ. Wait for
+                // the final completion or a hardware error before releasing RAM.
+                while self.status().is_none() {
+                    core::hint::spin_loop();
+                }
+            }
+            Some(ChainStart::Peripheral) => {
+                let ch = self.channel.ch;
+                ch.write32(0x00, 0);
+                while ch.read32(0x00) & CH_CSR_ACTIVE != 0 {
+                    core::hint::spin_loop();
+                }
+            }
+            None => {}
+        }
         self.channel.halt();
     }
 }
@@ -1482,6 +1831,10 @@ pub struct ReadableRingBuffer<'a, W: DmaWord> {
 }
 
 impl<W: DmaWord> ReadableRingBuffer<'_, W> {
+    pub(crate) fn register_waker(&self, cx: &Context<'_>) {
+        self.channel.register_waker(cx);
+    }
+
     /// Start hardware requests.
     pub fn start(&mut self) {
         if !self.started {
@@ -1770,6 +2123,7 @@ fn copy_into_ring<W: Copy>(ring: &mut [W], absolute: usize, input: &[W]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::boxed::Box;
 
     fn channel(
         registers: &mut [u32; 0x4010],
@@ -1943,5 +2297,88 @@ mod tests {
         assert_eq!(registers[channel + 0x2c / 4], 4);
         assert_eq!(registers[channel + 0x48 / 4] >> 16, 3);
         core::mem::forget(transfer);
+    }
+    #[test]
+    fn software_scatter_gather_uses_each_controllers_wire_layout() {
+        for (controller, csr_word, link_word, dest_word) in [
+            (DmaController::Dma3, 7, 6, 4),
+            (DmaController::Dma4, 7, 6, 4),
+            (DmaController::Dma5, 11, 8, 6),
+        ] {
+            static STATE: DmaState = DmaState::new();
+            let mut image = std::vec![0u32; 0x10100 / 4];
+            let mut dma = AnyDmaChannel::claim(controller, image.as_mut_ptr().cast(), 0, &STATE);
+            dma.channel.ch.write32(0x10, 0x8000_0000);
+            dma.channel.options.priority = Some(Priority::High);
+            let storage = Box::leak(Box::new([const { DmaNode::new() }; 3]));
+            let mut builder = ScatterGatherBuilder::new(storage);
+            let source = [[1u32, 2], [3, 4], [5, 6]];
+            let mut destination = [0; 6];
+            for (src, dst) in source.iter().zip(destination.chunks_exact_mut(2)) {
+                builder.push(src, dst).unwrap();
+            }
+            let base = 0x2048_1000;
+            let stride = core::mem::size_of::<DmaNode>() as u32;
+            dma.channel
+                .setup_list(&mut builder.nodes[..builder.len], base, None)
+                .unwrap();
+            let ch = dma.channel.ch;
+            assert_eq!(ch.read32(0x10), 0x8000_0004);
+            assert_eq!(ch.read32(ch.dlast_offset()), base as u32 + stride);
+            assert_eq!(ch.read16(ch.tcd_csr_offset()), TCD_CSR_START | TCD_CSR_ESG);
+            if controller == DmaController::Dma5 {
+                assert_eq!(ch.read32(ch.dlast_offset() + 4), 0);
+            }
+            let words = core::array::from_fn::<_, 3, _>(|index| {
+                builder.nodes[index].words.map(u32::from_le)
+            });
+            assert_eq!(words[1][link_word], base as u32 + 2 * stride);
+            assert_eq!(words[1][csr_word] as u16, TCD_CSR_START | TCD_CSR_ESG);
+            assert_eq!(words[2][link_word], 0);
+            assert_eq!(words[2][csr_word] as u16, TCD_CSR_START | TCD_CSR_INTMAJOR);
+            assert_eq!(words[2][dest_word], words[0][dest_word] + 16);
+        }
+    }
+
+    #[test]
+    fn peripheral_scatter_gather_keeps_requests_enabled_until_the_tail() {
+        static STATE: DmaState = DmaState::new();
+        let mut image = std::vec![0u32; 0x10100 / 4];
+        let mut dma =
+            AnyDmaChannel::claim(DmaController::Dma4, image.as_mut_ptr().cast(), 0, &STATE);
+        let storage = Box::leak(Box::new([const { DmaNode::new() }; 2]));
+        let mut builder = ScatterGatherBuilder::new_with_request(
+            storage,
+            DmaRequest::new(DmaController::Dma4, 23),
+        );
+        for _ in 0..2 {
+            // SAFETY: the addresses populate fake DMA registers. No DMA runs.
+            unsafe {
+                builder.push_raw(
+                    0x2048_2000 as *const u16,
+                    0x4438_0028 as *mut u16,
+                    4,
+                    true,
+                    false,
+                )
+            }
+            .unwrap();
+        }
+        dma.channel
+            .setup_list(
+                &mut builder.nodes[..builder.len],
+                0x2048_1000,
+                builder.request,
+            )
+            .unwrap();
+        let ch = dma.channel.ch;
+        assert_eq!(ch.read32(0) & CH_CSR_ERQ, CH_CSR_ERQ);
+        assert_eq!(ch.read16(ch.tcd_csr_offset()), TCD_CSR_ESG);
+        assert_eq!(
+            u32::from_le(builder.nodes[1].words[7]) as u16,
+            TCD_CSR_INTMAJOR | TCD_CSR_DREQ
+        );
+        assert_eq!(ch.read32(ch.nbytes_offset()), 2);
+        assert_eq!(ch.read16(ch.citer_offset()), 4);
     }
 }

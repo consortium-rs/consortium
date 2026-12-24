@@ -1,4 +1,4 @@
-//! Classic CAN driver backed by an STM32MP2 FDCAN (Bosch M_CAN) instance.
+//! Classic CAN and CAN FD driver backed by an STM32MP2 FDCAN (Bosch M_CAN) instance.
 //!
 //! Select an instance by handing its peripheral singleton to a constructor,
 //! along with the shared CAN message-RAM base and this instance's byte offset
@@ -32,29 +32,26 @@
 //! the driver (or both halves) are gone. [`SetConfig`] changes the bit rate or
 //! loopback of an unsplit driver.
 //!
-//! The message RAM is the SoC's shared `CAN_SRAM` window (`0x4031_0000`, 10 KiB
-//! split across the FDCAN instances). Each instance's start-address registers
-//! are programmed relative to that window, so the caller partitions the window
-//! by passing a distinct `msg_ram_offset` per instance. The driver lays out a
-//! [`REGION_BYTES`]-byte region for that offset: an eight-element receive FIFO 0
-//! followed by a single dedicated transmit buffer, both 8-byte (classic)
-//! elements, with the global filter set to accept every identifier into FIFO 0.
-//! The FIFO is deep enough that a burst of back-to-back frames — what a
-//! segmenting transport emits for one large message — survives a receiver that
-//! is not already parked in `receive`. FD frames, extra transmit buffers, and
-//! hardware acceptance filters are intentionally out of scope for this first
-//! cut; the element accessors leave room to add them later.
+//! The shared 10 KiB `CAN_SRAM` window starts at `0x4031_0000`. Use
+//! [`region_bytes`] when reserving a custom slice. Each slice holds its
+//! acceptance filters, an eight-element RX FIFO, and up to 32 TX FIFO slots.
+//! Use [`Can::new_fd`] to enable CAN FD with 64-byte elements.
 
 use core::cell::Cell;
 use core::future::poll_fn;
 use core::marker::PhantomData;
 use core::task::Poll;
 
+pub use crate::hal::bus::can::{FdConfig, FdFrame, Filters};
+use crate::hal::bus::can::{Frame as WireFrame, dlc_to_len};
 use critical_section::Mutex;
 use embassy_embedded_hal::SetConfig;
 use embassy_hal_internal::Peri;
 use embassy_sync::waitqueue::AtomicWaker;
-use embedded_can::{ErrorKind, Id, StandardId};
+use embedded_can::{ErrorKind, Frame as _, Id, StandardId};
+
+/// A classic CAN frame.
+pub type Frame = WireFrame<8>;
 use pac::peripherals::fdcan::{FDCAN, FDCAN_IR, FDCAN_RXF0A, FDCAN_TXBAR, FDCAN_TXBCR};
 
 use crate::hal::interrupt::typelevel::{Binding, Handler, InterruptSignal};
@@ -64,23 +61,47 @@ use crate::pac;
 
 /// Receive FIFO 0 depth, in elements.
 const RX_FIFO0_ELEMS: usize = 8;
-/// Words per 8-byte-payload element: two header words plus two data words.
-const ELEM_WORDS: usize = 4;
-/// Bytes per element.
-const ELEM_BYTES: usize = ELEM_WORDS * 4;
-/// Local byte offset of receive FIFO 0 within this instance's region.
-const RX_FIFO0_LOCAL: usize = 0;
-/// Local byte offset of the transmit buffer within this instance's region.
-const TX_BUF_LOCAL: usize = RX_FIFO0_ELEMS * ELEM_BYTES;
+const MAX_TX_BUFFERS: u8 = 32;
+const CAN_SRAM_BYTES: usize = 10 * 1024;
 
-/// Bytes of message RAM one instance's layout occupies.
-///
-/// Callers partitioning the shared `CAN_SRAM` window must leave at least this
-/// much room between the `msg_ram_offset` values they hand to [`Can::new`].
-pub const REGION_BYTES: usize = TX_BUF_LOCAL + ELEM_BYTES;
+/// Bytes of CAN_SRAM occupied by the default classic configuration.
+pub const REGION_BYTES: usize = (RX_FIFO0_ELEMS + 1) * 16;
 
-/// `RXESC`/`TXESC` data-field-size code for an 8-byte payload.
-const DATA_SIZE_8B: u8 = 0;
+/// Calculate the CAN_SRAM reservation in bytes for this configuration.
+/// Set `fd` when using an FD constructor.
+pub fn region_bytes(config: &Config, fd: bool) -> usize {
+    RamLayout::new(config, if fd { 64 } else { 8 }).end
+}
+
+#[derive(Clone, Copy)]
+struct RamLayout {
+    std_count: usize,
+    ext_count: usize,
+    rx: usize,
+    tx: usize,
+    end: usize,
+}
+
+impl RamLayout {
+    fn new(config: &Config, payload: usize) -> Self {
+        let ids = config.filters.ids();
+        let std_count = ids
+            .iter()
+            .filter(|id| matches!(id, Id::Standard(_)))
+            .count();
+        let ext_count = ids.len() - std_count;
+        let rx = std_count * 4 + ext_count * 8;
+        let tx = rx + RX_FIFO0_ELEMS * (8 + payload);
+        let end = tx + usize::from(config.tx_buffers) * (8 + payload);
+        Self {
+            std_count,
+            ext_count,
+            rx,
+            tx,
+            end,
+        }
+    }
+}
 
 /// Element header bit positions (shared by the RX and TX element layouts).
 mod elem {
@@ -91,6 +112,8 @@ mod elem {
     /// Data-length-code shift in the second header word.
     pub const DLC_SHIFT: u32 = 16;
     pub const DLC_MASK: u32 = 0xF;
+    pub const BRS: u32 = 1 << 20;
+    pub const FDF: u32 = 1 << 21;
 }
 
 /// Standard identifiers occupy bits 18..29 of the first header word.
@@ -118,87 +141,6 @@ impl embedded_can::Error for Error {
     }
 }
 
-/// A classic CAN frame (up to eight data bytes).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Frame {
-    id: Id,
-    remote: bool,
-    dlc: u8,
-    data: [u8; 8],
-}
-
-// `embedded_can::Id` has no `defmt` support, so the identifier is written out here.
-#[cfg(feature = "defmt")]
-impl defmt::Format for Frame {
-    fn format(&self, f: defmt::Formatter<'_>) {
-        let data = &self.data[..usize::from(self.dlc.min(8))];
-        match self.id {
-            Id::Standard(id) => defmt::write!(
-                f,
-                "Frame {{ id: Standard({=u16:#05x}), remote: {}, data: {=[u8]:02x} }}",
-                id.as_raw(),
-                self.remote,
-                data
-            ),
-            Id::Extended(id) => defmt::write!(
-                f,
-                "Frame {{ id: Extended({=u32:#010x}), remote: {}, data: {=[u8]:02x} }}",
-                id.as_raw(),
-                self.remote,
-                data
-            ),
-        }
-    }
-}
-
-impl embedded_can::Frame for Frame {
-    fn new(id: impl Into<Id>, data: &[u8]) -> Option<Self> {
-        if data.len() > 8 {
-            return None;
-        }
-        let mut buf = [0u8; 8];
-        buf[..data.len()].copy_from_slice(data);
-        Some(Self {
-            id: id.into(),
-            remote: false,
-            dlc: data.len() as u8,
-            data: buf,
-        })
-    }
-
-    fn new_remote(id: impl Into<Id>, dlc: usize) -> Option<Self> {
-        if dlc > 8 {
-            return None;
-        }
-        Some(Self {
-            id: id.into(),
-            remote: true,
-            dlc: dlc as u8,
-            data: [0u8; 8],
-        })
-    }
-
-    fn is_extended(&self) -> bool {
-        matches!(self.id, Id::Extended(_))
-    }
-
-    fn is_remote_frame(&self) -> bool {
-        self.remote
-    }
-
-    fn id(&self) -> Id {
-        self.id
-    }
-
-    fn dlc(&self) -> usize {
-        self.dlc as usize
-    }
-
-    fn data(&self) -> &[u8] {
-        &self.data[..self.dlc as usize]
-    }
-}
-
 /// CAN setup error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -210,6 +152,14 @@ pub enum ConfigError {
     /// The bit rate is zero, or the kernel clock cannot reach it with the
     /// fixed 16-quantum bit time and the 9-bit prescaler.
     BitrateOutOfRange,
+    /// The requested transmit buffer count is outside 1 through 32.
+    InvalidTxBuffers,
+    /// The CAN_SRAM address or offset is unaligned or the layout exceeds the window.
+    InvalidMessageRam,
+    /// The transmit queue or acceptance filters require reconstruction.
+    LayoutChanged,
+    /// A pending transmit must complete before reconfiguring the controller.
+    Busy,
 }
 
 impl core::fmt::Display for ConfigError {
@@ -217,6 +167,10 @@ impl core::fmt::Display for ConfigError {
         f.write_str(match self {
             Self::NotGranted(error) => return write!(f, "claim refused: {error}"),
             Self::BitrateOutOfRange => "CAN bit rate out of range",
+            Self::InvalidTxBuffers => "CAN transmit buffer count out of range",
+            Self::InvalidMessageRam => "invalid CAN message RAM window",
+            Self::LayoutChanged => "CAN configuration changes the hardware layout",
+            Self::Busy => "CAN transmit is pending",
         })
     }
 }
@@ -360,8 +314,9 @@ impl State {
                 w.set_TCE(false);
                 tx = true;
             }
-            if ie.RF0NE() && ir.RF0N() {
+            if (ie.RF0NE() && ir.RF0N()) || (ie.RF0LE() && ir.RF0L()) {
                 w.set_RF0NE(false);
+                w.set_RF0LE(false);
                 rx = true;
             }
             if ie.BOE() && ir.BO() {
@@ -388,6 +343,11 @@ pub struct Config {
     pub bitrate: u32,
     /// Enable internal loopback (bus-monitoring + loopback) for self-test.
     pub loopback: bool,
+    /// Receive acceptance filter programmed during construction.
+    pub filters: Filters,
+    /// Transmit buffers, from 1 to 32. With more than one, async transmits
+    /// return after queueing the frame in the hardware FIFO.
+    pub tx_buffers: u8,
 }
 
 impl Default for Config {
@@ -395,6 +355,8 @@ impl Default for Config {
         Self {
             bitrate: 500_000,
             loopback: false,
+            filters: Filters::ALL,
+            tx_buffers: 1,
         }
     }
 }
@@ -406,6 +368,11 @@ pub struct HwConfig {
     /// CPU address of the shared CAN message RAM.
     pub msg_ram_base: *mut (),
     /// Offset of the region exclusively reserved for this instance.
+    ///
+    /// A generated assignment reserves a third of CAN_SRAM, enough for every
+    /// supported configuration. When constructing an `Assigned` manually,
+    /// reserve enough space for every configuration the assignment can accept.
+    /// A raw constructor accepts a reservation sized by [`region_bytes`].
     pub msg_ram_offset: usize,
 }
 
@@ -495,9 +462,11 @@ impl<T: Instance + InterruptSignal<signal::it0>> Handler<T::Interrupt> for Inter
 
 /// Transmit half of an FDCAN instance, produced by [`Can::split`].
 ///
-/// Drives the dedicated transmit buffer and parks on the instance's transmit
+/// Drives the transmit buffer or FIFO and parks on the instance's transmit
 /// waker, so it can run concurrently with a [`CanRx`] for the same instance.
-pub struct CanTx<'d, M: Mode> {
+pub struct CanTx<'d, M: Mode, const N: usize = 8> {
+    count: u8,
+    tx_offset: usize,
     regs: FDCAN,
     state: &'static State,
     /// `CAN_SRAM` base, as an address: like `regs`, a plain integer keeps the
@@ -512,7 +481,8 @@ pub struct CanTx<'d, M: Mode> {
 /// Receive half of an FDCAN instance, produced by [`Can::split`].
 ///
 /// Drives receive FIFO 0 and parks on the instance's receive waker.
-pub struct CanRx<'d, M: Mode> {
+pub struct CanRx<'d, M: Mode, const N: usize = 8> {
+    rx_offset: usize,
     regs: FDCAN,
     state: &'static State,
     /// `CAN_SRAM` base, as an address: like `regs`, a plain integer keeps the
@@ -527,26 +497,28 @@ pub struct CanRx<'d, M: Mode> {
 /// The last half dropped stops the controller and disables the line
 /// [`Can::new`] enabled. A dropped transmit future has already requested
 /// cancellation of its frame.
-impl<M: Mode> Drop for CanTx<'_, M> {
+impl<M: Mode, const N: usize> Drop for CanTx<'_, M, N> {
     fn drop(&mut self) {
         self.state.release_half(self.regs);
     }
 }
 
 /// As for [`CanTx`].
-impl<M: Mode> Drop for CanRx<'_, M> {
+impl<M: Mode, const N: usize> Drop for CanRx<'_, M, N> {
     fn drop(&mut self) {
         self.state.release_half(self.regs);
     }
 }
 
-/// Classic CAN controller over one FDCAN instance, borrowed for `'d`.
+/// CAN controller over one FDCAN instance, borrowed for `'d`.
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
-pub struct Can<'d, M: Mode> {
-    tx: CanTx<'d, M>,
-    rx: CanRx<'d, M>,
+pub struct Can<'d, M: Mode, const N: usize = 8> {
+    tx: CanTx<'d, M, N>,
+    rx: CanRx<'d, M, N>,
     clock_hz: u32,
+    filters: Filters,
+    fd: Option<FdConfig>,
 }
 
 impl<'d> Can<'d, Blocking> {
@@ -571,7 +543,7 @@ impl<'d> Can<'d, Blocking> {
     ///
     /// The platform must leave the instance pinned; the constructor claims its
     /// RCC gate. The message RAM
-    /// base and offset in `hw` must describe a region of at least [`REGION_BYTES`]
+    /// base and offset in `hw` must describe a region of at least [`region_bytes`](&config, false) bytes
     /// reserved for this instance for `'d`.
     pub unsafe fn new_blocking_raw<T: Instance>(
         peri: Peri<'d, T>,
@@ -580,7 +552,7 @@ impl<'d> Can<'d, Blocking> {
         config: Config,
     ) -> Result<Self, ConfigError> {
         // SAFETY: forwarded from the caller.
-        unsafe { Self::new_inner(peri, hw.msg_ram_base, hw.msg_ram_offset, clock_hz, config) }
+        unsafe { Self::new_inner(peri, hw, clock_hz, config, None) }
     }
 }
 
@@ -629,8 +601,7 @@ impl<'d> Can<'d, Async> {
         config: Config,
     ) -> Result<Self, ConfigError> {
         // SAFETY: forwarded from the caller.
-        let can =
-            unsafe { Self::new_inner(peri, hw.msg_ram_base, hw.msg_ram_offset, clock_hz, config)? };
+        let can = unsafe { Self::new_inner(peri, hw, clock_hz, config, None)? };
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every interrupt enable.
         unsafe { T::state().enable_interrupt(T::LINE) };
@@ -638,18 +609,96 @@ impl<'d> Can<'d, Async> {
     }
 }
 
-impl<'d, M: Mode> Can<'d, M> {
+impl<'d> Can<'d, Blocking, 64> {
+    /// Initialize an assigned instance for polled CAN FD.
+    pub fn new_blocking_fd<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_fd_raw(peri, hw, T::frequency(), config, fd) }
+    }
+
+    /// Initialize an instance for polled CAN FD.
+    ///
+    /// # Safety
+    /// As for [`Can::new_blocking_raw`], with [`region_bytes`](&config, true)
+    /// bytes of exclusive message RAM.
+    pub unsafe fn new_blocking_fd_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        clock_hz: u32,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        // SAFETY: forwarded from the caller.
+        unsafe { Self::new_inner(peri, hw, clock_hz, config, Some(fd)) }
+    }
+}
+
+impl<'d> Can<'d, Async, 64> {
+    /// Initialize an assigned instance for interrupt-driven CAN FD.
+    pub fn new_fd<T: Instance + InterruptSignal<signal::it0> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        let (peri, hw) = peri.into_assigned().into_parts();
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_fd_raw(peri, irqs, hw, T::frequency(), config, fd) }
+    }
+
+    /// Initialize an instance for interrupt-driven CAN FD.
+    ///
+    /// # Safety
+    /// The raw singleton must meet the requirements of [`Can::new_blocking_fd_raw`].
+    pub unsafe fn new_fd_raw<T: Instance + InterruptSignal<signal::it0>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        clock_hz: u32,
+        config: Config,
+        fd: FdConfig,
+    ) -> Result<Self, ConfigError> {
+        // SAFETY: forwarded from the caller.
+        let can = unsafe { Self::new_inner(peri, hw, clock_hz, config, Some(fd))? };
+        // SAFETY: the binding routes this line to the instance's handler.
+        unsafe { T::state().enable_interrupt(T::LINE) };
+        Ok(can)
+    }
+}
+
+impl<'d, M: Mode, const N: usize> Can<'d, M, N> {
     /// # Safety
     ///
     /// As for [`Can::new_blocking_raw`].
     unsafe fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
-        msg_ram_base: *mut (),
-        msg_ram_offset: usize,
+        hw: HwConfig,
         clock_hz: u32,
         config: Config,
+        fd: Option<FdConfig>,
     ) -> Result<Self, ConfigError> {
         let prescaler = nbrp(clock_hz, config.bitrate)?;
+        let data_timing = fd
+            .map(|fd| data_timing(clock_hz, fd.data_bitrate))
+            .transpose()?;
+        if !(1..=MAX_TX_BUFFERS).contains(&config.tx_buffers) {
+            return Err(ConfigError::InvalidTxBuffers);
+        }
+        let layout = RamLayout::new(&config, N);
+        if hw.msg_ram_base.is_null()
+            || hw.msg_ram_base as usize % 4 != 0
+            || hw.msg_ram_offset % 4 != 0
+            || hw.msg_ram_offset > CAN_SRAM_BYTES - layout.end
+        {
+            return Err(ConfigError::InvalidMessageRam);
+        }
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
@@ -659,54 +708,38 @@ impl<'d, M: Mode> Can<'d, M> {
         state.prepare(r);
         let this = Self {
             tx: CanTx {
+                count: config.tx_buffers,
+                tx_offset: layout.tx,
                 regs: r,
                 state,
-                msg_ram: msg_ram_base as usize,
-                ram_offset: msg_ram_offset,
+                msg_ram: hw.msg_ram_base as usize,
+                ram_offset: hw.msg_ram_offset,
                 _claim: claim.duplicate(),
                 _phantom: PhantomData,
             },
             rx: CanRx {
+                rx_offset: layout.rx,
                 regs: r,
                 state,
-                msg_ram: msg_ram_base as usize,
-                ram_offset: msg_ram_offset,
+                msg_ram: hw.msg_ram_base as usize,
+                ram_offset: hw.msg_ram_offset,
                 _claim: claim,
                 _phantom: PhantomData,
             },
             clock_hz,
+            filters: config.filters,
+            fd,
         };
 
         // Request initialization and enable configuration changes.
         enter_init(r);
         r.IE().write(|_| {});
-        program(r, prescaler, config.loopback);
+        program(r, prescaler, data_timing, config.loopback);
+        // SAFETY: the assigned or raw reservation covers the entire layout.
+        unsafe { configure_ram::<N>(r, hw, layout, &config) };
 
-        // Accept every identifier into FIFO 0; no hardware filter elements.
-        r.SIDFC().modify(|w| w.set_LSS(0));
-        r.XIDFC().modify(|w| w.set_LSE(0));
-        r.GFC().write(|w| {
-            w.set_ANFS(0);
-            w.set_ANFE(0);
-            w.set_RRFS(false);
-            w.set_RRFE(false);
-        });
-
-        // 8-byte payload elements for FIFO 0 and the transmit buffer.
-        r.RXESC().modify(|w| w.set_F0DS(DATA_SIZE_8B));
-        r.TXESC().modify(|w| w.set_TBDS(DATA_SIZE_8B));
-        r.RXF0C().write(|w| {
-            w.set_F0SA(((msg_ram_offset + RX_FIFO0_LOCAL) >> 2) as u16);
-            w.set_F0S(RX_FIFO0_ELEMS as u8);
-            w.set_F0WM(0);
-        });
-        r.TXBC().write(|w| {
-            w.set_TBSA(((msg_ram_offset + TX_BUF_LOCAL) >> 2) as u16);
-            w.set_NDTB(1);
-            w.set_TFQS(0);
-        });
-
-        // Route all interrupts to line 0 (`ILS` reset default) and enable it.
+        r.IR().write_value(FDCAN_IR(0x3FFF_FFFF));
+        r.ILS().write(|_| {});
         r.ILE().write(|w| w.set_EINT0(true));
 
         leave_init(r);
@@ -720,34 +753,44 @@ impl<'d, M: Mode> Can<'d, M> {
     /// the transmit buffer versus receive FIFO 0 — and park on separate wakers,
     /// so a transport can await a frame and send one at the same time. The
     /// last half dropped shuts the instance down.
-    pub fn split(self) -> (CanTx<'d, M>, CanRx<'d, M>) {
+    pub fn split(self) -> (CanTx<'d, M, N>, CanRx<'d, M, N>) {
         (self.tx, self.rx)
     }
 }
 
-impl Can<'_, Async> {
-    /// Transmit `frame`, awaiting completion of the transfer.
-    pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+impl<const N: usize> Can<'_, Async, N> {
+    /// Transmit `frame`. A FIFO configuration returns after queueing.
+    pub async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
         self.tx.transmit(frame).await
     }
 
     /// Await and return the next received frame.
-    pub async fn receive(&mut self) -> Result<Frame, Error> {
+    pub async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
         self.rx.receive().await
     }
 }
 
 /// Reprograms the bit rate and loopback between transfers, in
 /// initialization mode. On error nothing changes.
-impl<M: Mode> SetConfig for Can<'_, M> {
+impl<M: Mode, const N: usize> SetConfig for Can<'_, M, N> {
     type Config = Config;
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
         let prescaler = nbrp(self.clock_hz, config.bitrate)?;
+        if config.filters != self.filters || config.tx_buffers != self.tx.count {
+            return Err(ConfigError::LayoutChanged);
+        }
+        if self.tx.regs.TXBRP().read().0 != 0 {
+            return Err(ConfigError::Busy);
+        }
+        let data_timing = self
+            .fd
+            .map(|fd| data_timing(self.clock_hz, fd.data_bitrate))
+            .transpose()?;
         let r = self.tx.regs;
         enter_init(r);
-        program(r, prescaler, config.loopback);
+        program(r, prescaler, data_timing, config.loopback);
         leave_init(r);
         Ok(())
     }
@@ -771,11 +814,10 @@ fn leave_init(r: FDCAN) {
 
 /// Program classic CAN mode, loopback, and the nominal bit timing. The
 /// controller must be in initialization with `CCE` set.
-fn program(r: FDCAN, prescaler: u16, loopback: bool) {
+fn program(r: FDCAN, prescaler: u16, data_timing: Option<DataTiming>, loopback: bool) {
     r.CCCR().modify(|w| {
-        // Classic CAN only: no FD, no bit-rate switching.
-        w.set_FDOE(false);
-        w.set_BRSE(false);
+        w.set_FDOE(data_timing.is_some());
+        w.set_BRSE(data_timing.is_some());
         w.set_TEST(loopback);
         w.set_MON(loopback);
     });
@@ -789,90 +831,223 @@ fn program(r: FDCAN, prescaler: u16, loopback: bool) {
         w.set_NTSEG2(2);
         w.set_NSJW(2);
     });
-}
-
-impl<M: Mode> CanTx<'_, M> {
-    /// True while the transmit buffer still has a pending request.
-    fn tx_busy(&self) -> bool {
-        self.regs.TXBRP().read().0 & 1 != 0
-    }
-
-    /// Load `frame` into the transmit buffer and request transmission.
-    fn load_tx(&mut self, frame: &Frame) {
-        let (xtd, id_word) = encode_id(frame.id);
-        let mut t0 = id_word;
-        if xtd {
-            t0 |= elem::XTD;
-        }
-        if frame.remote {
-            t0 |= elem::RTR;
-        }
-        let t1 = (u32::from(frame.dlc) & elem::DLC_MASK) << elem::DLC_SHIFT;
-        let w0 = u32::from_le_bytes([frame.data[0], frame.data[1], frame.data[2], frame.data[3]]);
-        let w1 = u32::from_le_bytes([frame.data[4], frame.data[5], frame.data[6], frame.data[7]]);
-        let p = ram_word(self.msg_ram, self.ram_offset, TX_BUF_LOCAL);
-        // SAFETY: `p` is header word T0 of this instance's transmit buffer
-        // element within the reserved message-RAM region.
-        unsafe { p.write_volatile(t0) };
-        // SAFETY: header word T1, one word after T0 in the same element.
-        unsafe { p.wrapping_add(1).write_volatile(t1) };
-        // SAFETY: data word 0, two words after T0 in the same element.
-        unsafe { p.wrapping_add(2).write_volatile(w0) };
-        // SAFETY: data word 1, three words after T0 in the same element.
-        unsafe { p.wrapping_add(3).write_volatile(w1) };
-        // Request transmission of buffer 0.
-        self.regs.TXBAR().write_value(FDCAN_TXBAR(1));
+    if let Some(timing) = data_timing {
+        r.DBTP().write(|w| {
+            w.set_DBRP(timing.prescaler - 1);
+            w.set_DTSEG1(timing.seg1 - 1);
+            w.set_DTSEG2(timing.seg2 - 1);
+            w.set_DSJW(timing.seg2 - 1);
+            w.set_TDC(!loopback && timing.tdc_offset.is_some());
+        });
+        r.TDCR()
+            .write(|w| w.set_TDCO(timing.tdc_offset.unwrap_or(0)));
     }
 }
 
-impl CanTx<'_, Async> {
-    /// Transmit `frame`, awaiting completion of the transfer.
-    pub async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
-        check_bus(self.regs)?;
-        // Wait for the transmit buffer to be free.
-        wait_flag(
+#[derive(Clone, Copy)]
+struct DataTiming {
+    prescaler: u8,
+    seg1: u8,
+    seg2: u8,
+    tdc_offset: Option<u8>,
+}
+
+fn data_timing(clock_hz: u32, bitrate: u32) -> Result<DataTiming, ConfigError> {
+    if bitrate == 0 || !clock_hz.is_multiple_of(bitrate) {
+        return Err(ConfigError::BitrateOutOfRange);
+    }
+    let clocks = clock_hz / bitrate;
+    // Prefer the most time quanta the register fields can describe. The
+    // sample point is approximately 75 percent through the bit.
+    for quanta in (4..=44).rev() {
+        let div = clocks / quanta;
+        if (1..=32).contains(&div) && clocks.is_multiple_of(quanta) {
+            let seg2 = quanta.div_ceil(4);
+            let seg1 = quanta - 1 - seg2;
+            let offset = div * (1 + seg1);
+            return Ok(DataTiming {
+                prescaler: div as u8,
+                seg1: seg1 as u8,
+                seg2: seg2 as u8,
+                tdc_offset: (bitrate > 2_500_000 && offset <= 127).then_some(offset as u8),
+            });
+        }
+    }
+    Err(ConfigError::BitrateOutOfRange)
+}
+
+/// Write the hardware acceptance tables and set up FIFO 0 and the TX region.
+///
+/// # Safety
+/// `hw` and `layout` must name an exclusive, word-aligned CAN_SRAM slice.
+unsafe fn configure_ram<const N: usize>(
+    r: FDCAN,
+    hw: HwConfig,
+    layout: RamLayout,
+    config: &Config,
+) {
+    let base = hw.msg_ram_base as usize;
+    let offset = hw.msg_ram_offset;
+    // Initialize every allocated word before the controller can read it,
+    // including padding and optional filter words in ECC-protected SRAM.
+    for byte in (0..layout.end).step_by(4) {
+        // SAFETY: the caller owns this aligned slice.
+        unsafe { ram_word(base, offset, byte).write_volatile(0) };
+    }
+    let mut std_offset = 0;
+    let ext_start = layout.std_count * 4;
+    let mut ext_offset = ext_start;
+    for id in config.filters.ids() {
+        match id {
+            Id::Standard(id) => {
+                let raw = u32::from(id.as_raw());
+                let word = (2 << 30) | (1 << 27) | (raw << 16) | raw;
+                // SAFETY: one word per standard filter in the assigned slice.
+                unsafe { ram_word(base, offset, std_offset).write_volatile(word) };
+                std_offset += 4;
+            }
+            Id::Extended(id) => {
+                let raw = id.as_raw();
+                // SAFETY: two words per extended filter in the assigned slice.
+                unsafe {
+                    ram_word(base, offset, ext_offset).write_volatile((1 << 29) | raw);
+                    ram_word(base, offset, ext_offset + 4).write_volatile((2 << 30) | raw);
+                }
+                ext_offset += 8;
+            }
+        }
+    }
+    r.SIDFC().write(|w| {
+        w.set_FLSSA((offset >> 2) as u16);
+        w.set_LSS(layout.std_count as u8);
+    });
+    r.XIDFC().write(|w| {
+        w.set_FLESA(((offset + ext_start) >> 2) as u16);
+        w.set_LSE(layout.ext_count as u8);
+    });
+    r.XIDAM()
+        .write_value(pac::peripherals::fdcan::FDCAN_XIDAM(EXT_ID_MASK));
+    r.GFC().write(|w| {
+        let unmatched = if config.filters.ids().is_empty() {
+            0
+        } else {
+            2
+        };
+        w.set_ANFS(unmatched);
+        w.set_ANFE(unmatched);
+    });
+
+    let size = if N == 64 { 7 } else { 0 };
+    r.RXESC().write(|w| w.set_F0DS(size));
+    r.TXESC().write(|w| w.set_TBDS(size));
+    r.RXF0C().write(|w| {
+        w.set_F0SA(((offset + layout.rx) >> 2) as u16);
+        w.set_F0S(RX_FIFO0_ELEMS as u8);
+    });
+    r.RXF1C().write(|_| {});
+    r.TXEFC().write(|_| {});
+    r.TXBC().write(|w| {
+        w.set_TBSA(((offset + layout.tx) >> 2) as u16);
+        if config.tx_buffers == 1 {
+            w.set_NDTB(1);
+        } else {
+            // FIFO mode keeps submission order, independent of identifier.
+            w.set_TFQS(config.tx_buffers);
+        }
+    });
+    r.TXBTIE()
+        .write(|w| w.set_TIE(u32::MAX >> (32 - config.tx_buffers)));
+}
+
+impl<M: Mode, const N: usize> CanTx<'_, M, N> {
+    fn next_slot(&self) -> Option<usize> {
+        if self.count == 1 {
+            return (self.regs.TXBRP().read().0 & 1 == 0).then_some(0);
+        }
+        let status = self.regs.TXFQS().read();
+        (!status.TFQF() && status.TFFL() != 0).then(|| usize::from(status.TFQPI()))
+    }
+
+    fn load_tx(&mut self, slot: usize, frame: &WireFrame<N>) {
+        let p = ram_word(
+            self.msg_ram,
+            self.ram_offset,
+            self.tx_offset + slot * (8 + N),
+        );
+        // SAFETY: the hardware put index selects a free element of this
+        // instance's exclusive TX region.
+        unsafe { write_tx_element(p, frame) };
+        self.regs.TXBAR().write_value(FDCAN_TXBAR(1 << slot));
+    }
+}
+
+/// Write the TX element before handing it to hardware through TXBAR.
+///
+/// # Safety
+/// `p` must point into CAN_SRAM at the start of a free element with `8 + N` bytes.
+unsafe fn write_tx_element<const N: usize>(p: *mut u32, frame: &WireFrame<N>) {
+    let (xtd, mut t0) = encode_id(frame.id());
+    if xtd {
+        t0 |= elem::XTD;
+    }
+    if frame.is_remote_frame() {
+        t0 |= elem::RTR;
+    }
+    let mut t1 = u32::from(frame.wire_dlc()) << elem::DLC_SHIFT;
+    if frame.is_fd() {
+        t1 |= elem::FDF;
+    }
+    if frame.bit_rate_switch() {
+        t1 |= elem::BRS;
+    }
+    // SAFETY: the hardware put index names a reserved TX element, which
+    // becomes visible to the controller only after the TXBAR write.
+    unsafe {
+        p.write_volatile(t0);
+        p.add(1).write_volatile(t1);
+        if !frame.is_remote_frame() {
+            for (index, chunk) in frame.data().chunks(4).enumerate() {
+                let mut data = [0; 4];
+                data[..chunk.len()].copy_from_slice(chunk);
+                p.add(2 + index).write_volatile(u32::from_le_bytes(data));
+            }
+        }
+    }
+}
+
+impl<const N: usize> CanTx<'_, Async, N> {
+    /// Transmit a frame. A FIFO configuration returns after queueing.
+    pub async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
+        let r = self.regs;
+        let slot = wait_flag(
             &self.state.tx_waker,
-            self.regs,
-            |r| r.IE().modify(|w| w.set_TCE(true)),
-            || (!self.tx_busy()).then_some(Ok(())),
+            || arm_tx(r),
+            || check_bus(r).map(|()| self.next_slot()),
         )
         .await?;
-        self.load_tx(frame);
-        // A frame no node acknowledges is retransmitted forever and would hold
-        // the buffer against every later `transmit`; withdraw it if this future
-        // is dropped before it completes.
-        let guard = TxCancelGuard {
-            regs: self.regs,
+        self.load_tx(slot, frame);
+        if self.count > 1 {
+            return Ok(());
+        }
+
+        let mut guard = TxCancelGuard {
+            regs: r,
             armed: true,
         };
-        // Await transmission completion.
         wait_flag(
             &self.state.tx_waker,
-            self.regs,
-            |r| r.IE().modify(|w| w.set_TCE(true)),
-            || (!self.tx_busy()).then_some(Ok(())),
+            || arm_tx(r),
+            || check_bus(r).map(|()| (r.TXBRP().read().0 & 1 == 0).then_some(())),
         )
         .await?;
-        guard.defuse();
-        self.regs.IR().write_value(ir_tc());
+        guard.armed = false;
         Ok(())
     }
 }
 
-/// Requests cancellation of transmit buffer 0 when dropped unless
-/// [`defuse`](Self::defuse)d. `TXBRP` clears once the controller has withdrawn
-/// the frame (or finished sending it), which is what the next `transmit` waits
-/// on.
 struct TxCancelGuard {
     regs: FDCAN,
     armed: bool,
-}
-
-impl TxCancelGuard {
-    /// The frame was sent; nothing to cancel.
-    fn defuse(mut self) {
-        self.armed = false;
-    }
 }
 
 impl Drop for TxCancelGuard {
@@ -883,66 +1058,83 @@ impl Drop for TxCancelGuard {
     }
 }
 
-impl<M: Mode> CanRx<'_, M> {
-    /// True while receive FIFO 0 holds at least one frame.
+impl<M: Mode, const N: usize> CanRx<'_, M, N> {
     fn rx_pending(&self) -> bool {
-        self.regs.RXF0S().read().F0FL() > 0
+        self.regs.RXF0S().read().F0FL() > 0 || self.regs.IR().read().RF0L()
     }
 
-    /// Read the oldest frame from receive FIFO 0 and acknowledge it.
-    fn drain_rx(&mut self) -> Result<Frame, Error> {
-        let status = self.regs.RXF0S().read();
-        let overrun = status.RF0L();
-        let gi = status.F0GI() as usize;
+    fn drain_rx(&mut self) -> Result<WireFrame<N>, Error> {
+        let r = self.regs;
+        if r.IR().read().RF0L() {
+            r.IR().write(|w| w.set_RF0L(true));
+            return Err(Error::Overrun);
+        }
+        let slot = usize::from(r.RXF0S().read().F0GI());
         let p = ram_word(
             self.msg_ram,
             self.ram_offset,
-            RX_FIFO0_LOCAL + gi * ELEM_BYTES,
+            self.rx_offset + slot * (8 + N),
         );
-        // SAFETY: `p` is header word R0 of FIFO 0 element `gi` within the
-        // reserved message-RAM region (`gi < F0S`).
-        let r0 = unsafe { p.read_volatile() };
-        // SAFETY: header word R1, one word after R0 in the same element.
-        let r1 = unsafe { p.wrapping_add(1).read_volatile() };
-        // SAFETY: data word 0, two words after R0 in the same element.
-        let w0 = unsafe { p.wrapping_add(2).read_volatile() };
-        // SAFETY: data word 1, three words after R0 in the same element.
-        let w1 = unsafe { p.wrapping_add(3).read_volatile() };
-        // Acknowledge the element so the FIFO advances.
-        self.regs.RXF0A().write_value(FDCAN_RXF0A(gi as u32 & 0x3F));
-
-        if overrun {
-            return Err(Error::Overrun);
+        // SAFETY: FIFO 0's get index names a reserved RX element, kept stable
+        // by the controller until the RXF0A acknowledgement.
+        let (r0, r1) = unsafe { (p.read_volatile(), p.add(1).read_volatile()) };
+        let fd = r1 & elem::FDF != 0;
+        let remote = !fd && r0 & elem::RTR != 0;
+        let dlc = ((r1 >> elem::DLC_SHIFT) & elem::DLC_MASK) as u8;
+        let mut data = [0; N];
+        let len = if remote {
+            0
+        } else {
+            dlc_to_len(dlc, fd).min(N)
+        };
+        for (index, chunk) in data[..len].chunks_mut(4).enumerate() {
+            // SAFETY: the word is in the same RX element.
+            let bytes = unsafe { p.add(2 + index).read_volatile() }.to_le_bytes();
+            chunk.copy_from_slice(&bytes[..chunk.len()]);
         }
-        let extended = r0 & elem::XTD != 0;
-        let remote = r0 & elem::RTR != 0;
-        let dlc = ((r1 >> elem::DLC_SHIFT) & elem::DLC_MASK).min(8) as u8;
-        let mut data = [0u8; 8];
-        data[..4].copy_from_slice(&w0.to_le_bytes());
-        data[4..].copy_from_slice(&w1.to_le_bytes());
-        Ok(Frame {
-            id: decode_id(r0, extended),
+        r.RXF0A().write_value(FDCAN_RXF0A(slot as u32));
+        r.IR().write(|w| w.set_RF0N(true));
+        Ok(WireFrame::from_wire(
+            decode_id(r0, r0 & elem::XTD != 0),
             remote,
+            fd,
+            fd && r1 & elem::BRS != 0,
             dlc,
             data,
-        })
+        ))
     }
 }
 
-impl CanRx<'_, Async> {
+impl<const N: usize> CanRx<'_, Async, N> {
     /// Await and return the next received frame.
-    pub async fn receive(&mut self) -> Result<Frame, Error> {
+    pub async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
+        let r = self.regs;
         wait_flag(
             &self.state.rx_waker,
-            self.regs,
-            |r| r.IE().modify(|w| w.set_RF0NE(true)),
-            || self.rx_pending().then_some(Ok(())),
+            || {
+                r.IE().modify(|w| {
+                    w.set_RF0NE(true);
+                    w.set_RF0LE(true);
+                });
+            },
+            || Ok(self.rx_pending().then_some(())),
         )
         .await?;
-        let frame = self.drain_rx();
-        self.regs.IR().write_value(ir_rf0n());
-        frame
+        self.drain_rx()
     }
+}
+
+fn arm_tx(r: FDCAN) {
+    // Clear a stale completion before arming. The readiness check after
+    // arming sees any slot freed between the initial probe and this write.
+    r.IR().write(|w| {
+        w.set_TC(true);
+        w.set_BO(true);
+    });
+    r.IE().modify(|w| {
+        w.set_TCE(true);
+        w.set_BOE(true);
+    });
 }
 
 /// Pointer to a 32-bit word at `byte_off` inside an instance's message-RAM
@@ -963,53 +1155,24 @@ fn check_bus(regs: FDCAN) -> Result<(), Error> {
     }
 }
 
-/// Park on `waker` until `ready` reports a result, arming the interrupt source
-/// `arm` selects each time the future is polled to `Pending`.
-///
-/// `ready` is re-checked after registering the waker: the interrupt can fire in
-/// the window between the first check and the registration, and a level that is
-/// already asserted would otherwise never wake anyone.
-async fn wait_flag(
+/// Register and arm before the final probe to avoid losing an interrupt.
+async fn wait_flag<T>(
     waker: &AtomicWaker,
-    regs: FDCAN,
-    arm: fn(&FDCAN),
-    ready: impl Fn() -> Option<Result<(), Error>>,
-) -> Result<(), Error> {
+    arm: impl Fn(),
+    ready: impl Fn() -> Result<Option<T>, Error>,
+) -> Result<T, Error> {
     poll_fn(|cx| {
-        if let Some(res) = ready() {
-            return Poll::Ready(res);
+        if let Some(result) = ready()? {
+            return Poll::Ready(Ok(result));
         }
         waker.register(cx.waker());
-        critical_section::with(|_| arm(&regs));
-        if let Some(res) = ready() {
-            return Poll::Ready(res);
+        critical_section::with(|_| arm());
+        match ready()? {
+            Some(result) => Poll::Ready(Ok(result)),
+            None => Poll::Pending,
         }
-        Poll::Pending
     })
     .await
-}
-
-// SAFETY: the message-RAM pointer names a fixed MMIO-like region exclusively
-// owned by this instance; `CanTx` carries no thread-local state, so it is safe
-// to move across execution contexts like the other single-owner peripheral
-// drivers.
-unsafe impl<M: Mode> Send for CanTx<'_, M> {}
-
-// SAFETY: as `CanTx`, for the disjoint receive-FIFO region.
-unsafe impl<M: Mode> Send for CanRx<'_, M> {}
-
-/// `IR` value that clears only the transmission-complete flag (write-1-to-clear).
-fn ir_tc() -> FDCAN_IR {
-    let mut v = FDCAN_IR(0);
-    v.set_TC(true);
-    v
-}
-
-/// `IR` value that clears only the FIFO-0-new-message flag (write-1-to-clear).
-fn ir_rf0n() -> FDCAN_IR {
-    let mut v = FDCAN_IR(0);
-    v.set_RF0N(true);
-    v
 }
 
 /// Encode an identifier into `(is_extended, first_header_word)`.
@@ -1033,60 +1196,58 @@ fn decode_id(r0: u32, extended: bool) -> Id {
     }
 }
 
-impl<M: Mode> embedded_can::nb::Can for Can<'_, M> {
-    type Frame = Frame;
+impl<M: Mode, const N: usize> embedded_can::nb::Can for Can<'_, M, N> {
+    type Frame = WireFrame<N>;
     type Error = Error;
 
-    fn transmit(&mut self, frame: &Frame) -> nb::Result<Option<Frame>, Error> {
+    fn transmit(&mut self, frame: &WireFrame<N>) -> nb::Result<Option<WireFrame<N>>, Error> {
         check_bus(self.tx.regs)?;
-        if self.tx.tx_busy() {
-            return Err(nb::Error::WouldBlock);
-        }
-        self.tx.load_tx(frame);
+        let slot = self.tx.next_slot().ok_or(nb::Error::WouldBlock)?;
+        self.tx.load_tx(slot, frame);
         Ok(None)
     }
 
-    fn receive(&mut self) -> nb::Result<Frame, Error> {
+    fn receive(&mut self) -> nb::Result<WireFrame<N>, Error> {
         if !self.rx.rx_pending() {
             return Err(nb::Error::WouldBlock);
         }
-        let frame = self.rx.drain_rx().map_err(nb::Error::Other)?;
-        self.rx.regs.IR().write_value(ir_rf0n());
-        Ok(frame)
+        self.rx.drain_rx().map_err(nb::Error::Other)
     }
 }
 
 // The kernel's frame-link seam, implemented on the halves directly so a wired
 // transport (`consortium-ipc-transport-fdcan`) takes them with no adapter.
 
-impl crate::hal::bus::can::CanErrorType for CanTx<'_, Async> {
+impl<const N: usize> crate::hal::bus::can::CanErrorType for CanTx<'_, Async, N> {
     type Error = Error;
 }
 
-impl crate::hal::bus::can::CanTx for CanTx<'_, Async> {
-    type Frame = Frame;
+impl<const N: usize> crate::hal::bus::can::CanTx for CanTx<'_, Async, N> {
+    type Frame = WireFrame<N>;
 
-    async fn transmit(&mut self, frame: &Frame) -> Result<(), Error> {
+    const MAX_PAYLOAD: usize = N;
+
+    async fn transmit(&mut self, frame: &WireFrame<N>) -> Result<(), Error> {
         CanTx::transmit(self, frame).await
     }
 }
 
-impl crate::hal::bus::can::CanErrorType for CanRx<'_, Async> {
+impl<const N: usize> crate::hal::bus::can::CanErrorType for CanRx<'_, Async, N> {
     type Error = Error;
 }
 
-impl crate::hal::bus::can::CanRx for CanRx<'_, Async> {
-    type Frame = Frame;
+impl<const N: usize> crate::hal::bus::can::CanRx for CanRx<'_, Async, N> {
+    type Frame = WireFrame<N>;
 
-    async fn receive(&mut self) -> Result<Frame, Error> {
+    async fn receive(&mut self) -> Result<WireFrame<N>, Error> {
         CanRx::receive(self).await
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ConfigError, decode_id, encode_id, nbrp};
-    use embedded_can::{ExtendedId, Id, StandardId};
+    use super::*;
+    use embedded_can::ExtendedId;
 
     #[test]
     fn nbrp_matches_bit_rate() {
@@ -1119,5 +1280,83 @@ mod tests {
         let (ext, word) = encode_id(id);
         assert!(ext);
         assert_eq!(decode_id(word, ext), id);
+    }
+    #[test]
+    fn default_layout_preserves_the_classic_partition() {
+        let config = Config::default();
+        assert_eq!(region_bytes(&config, false), REGION_BYTES);
+        assert_eq!(region_bytes(&config, true), 9 * 72);
+    }
+
+    #[test]
+    fn fd_ram_layout_programs_filters_and_a_32_slot_fifo() {
+        let mut registers = [0u32; 0x400 / 4];
+        let mut ram = [u32::MAX; CAN_SRAM_BYTES / 4];
+        let hw = HwConfig {
+            msg_ram_base: ram.as_mut_ptr().cast(),
+            msg_ram_offset: 128,
+        };
+        // SAFETY: registers backs the FDCAN register block.
+        let r = unsafe { FDCAN::from_ptr(registers.as_mut_ptr().cast()) };
+        let ext = ExtendedId::new(0x123_4567).unwrap();
+        let std = StandardId::new(0x234).unwrap();
+        let config = Config {
+            tx_buffers: 32,
+            filters: Filters::from_ids(&[ext.into(), std.into()]).unwrap(),
+            ..Config::default()
+        };
+        let layout = RamLayout::new(&config, 64);
+        // SAFETY: ram backs the entire window, including the aligned slice.
+        unsafe { configure_ram::<64>(r, hw, layout, &config) };
+
+        assert_eq!(layout.end, 12 + 40 * 72);
+        assert_eq!(r.SIDFC().read().LSS(), 1);
+        assert_eq!(r.SIDFC().read().FLSSA(), 32);
+        assert_eq!(r.XIDFC().read().LSE(), 1);
+        assert_eq!(r.XIDFC().read().FLESA(), 33);
+        assert_eq!(r.GFC().read().ANFS(), 2);
+        assert_eq!(r.GFC().read().ANFE(), 2);
+        assert_eq!(ram[32..35], [0x8A34_0234, 0x2123_4567, 0x8123_4567]);
+        assert_eq!(r.RXF0C().read().F0SA(), 35);
+        assert_eq!(r.TXBC().read().TBSA(), 35 + 8 * 18);
+        assert_eq!(r.TXBC().read().NDTB(), 0);
+        assert_eq!(r.TXBC().read().TFQS(), 32);
+        assert!(!r.TXBC().read().TFQM());
+        assert_eq!(r.RXESC().read().F0DS(), 7);
+        assert_eq!(r.TXESC().read().TBDS(), 7);
+        assert_eq!(r.TXBTIE().read().TIE(), u32::MAX);
+        assert_eq!(ram[31], u32::MAX);
+        assert_eq!(ram[32 + layout.end / 4], u32::MAX);
+    }
+
+    #[test]
+    fn fd_timing_and_transmit_image_cover_all_64_bytes() {
+        let mut registers = [0u32; 0x400 / 4];
+        // SAFETY: registers backs the FDCAN register block.
+        let r = unsafe { FDCAN::from_ptr(registers.as_mut_ptr().cast()) };
+        program(
+            r,
+            4,
+            Some(data_timing(40_000_000, 2_000_000).unwrap()),
+            true,
+        );
+        assert!(r.CCCR().read().FDOE() && r.CCCR().read().BRSE());
+        let timing = r.DBTP().read();
+        let quanta = 3 + u32::from(timing.DTSEG1()) + u32::from(timing.DTSEG2());
+        assert_eq!(
+            40_000_000 / (quanta * (1 + u32::from(timing.DBRP()))),
+            2_000_000
+        );
+
+        let mut element = [0; 18];
+        let ext = ExtendedId::new(0x123_4567).unwrap();
+        let bytes = core::array::from_fn::<_, 64, _>(|i| i as u8);
+        let frame = FdFrame::new(ext, &bytes).unwrap();
+        // SAFETY: element has two header words plus sixteen data words.
+        unsafe { write_tx_element(element.as_mut_ptr(), &frame) };
+        assert_eq!(element[0], (1 << 30) | ext.as_raw());
+        assert_eq!(element[1], 0x003F_0000);
+        assert_eq!(element[2], 0x0302_0100);
+        assert_eq!(element[17], 0x3F3E_3D3C);
     }
 }

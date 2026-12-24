@@ -22,7 +22,11 @@ async fn modes(mut peri: Peri<'_, LPUART1>, ring: &'static mut [u8]) {
         Config::default(),
     )
     .unwrap();
-    uart.set_config(&Config { baudrate: 9_600 }).unwrap();
+    uart.set_config(&Config {
+        baudrate: 9_600,
+        ..Config::default()
+    })
+    .unwrap();
     embedded_io::Write::flush(&mut uart).unwrap();
     drop(uart);
 
@@ -55,7 +59,11 @@ async fn modes(mut peri: Peri<'_, LPUART1>, ring: &'static mut [u8]) {
         ring,
     )
     .unwrap();
-    uart.set_config(&Config { baudrate: 9_600 }).unwrap();
+    uart.set_config(&Config {
+        baudrate: 9_600,
+        ..Config::default()
+    })
+    .unwrap();
     embedded_io_async::Write::flush(&mut uart).await.unwrap();
 }
 

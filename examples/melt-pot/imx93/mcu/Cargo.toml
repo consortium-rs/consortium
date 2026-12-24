@@ -45,6 +45,7 @@ consortium-core = { features = [
 ], path = "../../../../crates/consortium-core", version = "0.8.0" }
 consortium-runtime-mcu = { default-features = false, features = [
   "defmt",
+  "ipc-uart",
   "macros",
 ], path = "../../../../crates/consortium-runtime-mcu", version = "0.8.0" }
 # Unlike the i.MX 95 sibling, the chip feature is named here rather than left

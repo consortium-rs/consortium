@@ -32,6 +32,7 @@ use consortium_core::ipc::{
     Chan, Connect, MaybeSend, RecvTransport, SendTransport, Split,
     TransportError as TransportErrorTrait, hello,
 };
+use consortium_hal::bus::can::Filters;
 use embedded_can::Id;
 
 use crate::can::{CanFrame, CanRx, CanTx};
@@ -96,14 +97,16 @@ impl<T: CanTx> FdcanTransportTx<T> {
         io: T,
         mtu: usize,
     ) -> Result<Self, Error<core::convert::Infallible>> {
-        // A `CanFrame` impl this small could never make progress on a segmented
-        // message; that is a bug in the impl, not a runtime condition.
-        assert!(
-            T::Frame::MAX_PAYLOAD >= frame::MIN_FRAME_PAYLOAD,
-            "frame payload too small to carry a segmented message",
-        );
+        Self::check_frame_capacity();
         check_mtu(mtu)?;
         Ok(Self { chan, id, io, mtu })
+    }
+
+    fn check_frame_capacity() {
+        assert!(
+            (frame::MIN_FRAME_PAYLOAD..=FD_PAYLOAD).contains(&T::MAX_PAYLOAD),
+            "CAN frame capacity is outside the transport's supported range",
+        );
     }
 
     /// The [`Chan`] this endpoint is bookkeeping for.
@@ -118,9 +121,8 @@ impl<T: CanTx> FdcanTransportTx<T> {
 
     /// Segment `payload` and transmit each frame in order.
     ///
-    /// Ordering is what makes reassembly work, and it is the controller's to
-    /// keep: [`CanTx::transmit`] resolves once the frame is on the bus, so the
-    /// next segment is only loaded after the previous one left.
+    /// The controller preserves submission order, including when its TX FIFO
+    /// accepts several segments before they reach the bus.
     async fn send_segmented(&mut self, payload: &[u8]) -> Result<(), Error<T::Error>> {
         if payload.len() > self.mtu {
             return Err(Error::PayloadTooLarge {
@@ -128,7 +130,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
                 mtu: self.mtu,
             });
         }
-        let cap = T::Frame::MAX_PAYLOAD;
+        let cap = T::MAX_PAYLOAD;
         let mut scratch = [0u8; FD_PAYLOAD];
         let mut seg = Segmenter::new(payload, cap);
         let mut frames = 0usize;
@@ -157,7 +159,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
     /// Transmit a COM-A2 control message as reserved-kind segments
     /// ([`frame::control_header`]), which the data path never reassembles.
     async fn send_control(&mut self, message: &[u8]) -> Result<(), Error<T::Error>> {
-        let cap = T::Frame::MAX_PAYLOAD;
+        let cap = T::MAX_PAYLOAD;
         let body = cap - frame::HEADER_LEN;
         let count = message.len().div_ceil(body);
         let mut scratch = [0u8; FD_PAYLOAD];
@@ -188,20 +190,25 @@ impl<R: CanRx> FdcanTransportRx<R> {
         buf: &'static mut [u8],
         mtu: usize,
     ) -> Result<Self, Error<core::convert::Infallible>> {
-        // See the note on the transmit half: an impl this small is a bug.
+        Self::check_buffer(mtu, buf.len())?;
+        Ok(Self::from_validated(chan, id, io, buf, mtu))
+    }
+
+    fn check_buffer<E>(mtu: usize, got: usize) -> Result<(), Error<E>> {
         assert!(
             R::Frame::MAX_PAYLOAD >= frame::MIN_FRAME_PAYLOAD,
             "frame payload too small to carry a segmented message",
         );
         check_mtu(mtu)?;
         let needed = frame::rx_buf_len(mtu);
-        if buf.len() < needed {
-            return Err(Error::BufferTooSmall {
-                needed,
-                got: buf.len(),
-            });
+        if got < needed {
+            return Err(Error::BufferTooSmall { needed, got });
         }
-        Ok(Self {
+        Ok(())
+    }
+
+    fn from_validated(chan: Chan, id: Id, io: R, buf: &'static mut [u8], mtu: usize) -> Self {
+        Self {
             chan,
             id,
             io,
@@ -209,7 +216,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
             mtu,
             reasm: Reassembler::default(),
             control: ControlReassembler::default(),
-        })
+        }
     }
 
     /// The [`Chan`] this endpoint is bookkeeping for.
@@ -313,12 +320,36 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
         rx_buf: &'static mut [u8],
         mtu: usize,
     ) -> Result<Self, Error<core::convert::Infallible>> {
+        Self::new_filtered(chan, tx_id, rx_id, rx_buf, mtu, |_| Ok((tx_io, rx_io)))
+    }
+
+    /// Construct a transport and its controller with an exact hardware RX filter.
+    ///
+    /// The controller factory receives the filter to program during driver
+    /// construction and returns its split halves. The transport also checks
+    /// the frame identifier in software.
+    pub fn new_filtered<E>(
+        chan: Chan,
+        tx_id: Id,
+        rx_id: Id,
+        rx_buf: &'static mut [u8],
+        mtu: usize,
+        controller: impl FnOnce(Filters) -> Result<(T, R), E>,
+    ) -> Result<Self, Error<E>> {
         if tx_id == rx_id {
             return Err(Error::SameIdentifier);
         }
+        FdcanTransportTx::<T>::check_frame_capacity();
+        FdcanTransportRx::<R>::check_buffer(mtu, rx_buf.len())?;
+        let (tx_io, rx_io) = controller(Filters::exact(rx_id)).map_err(Error::Can)?;
         Ok(Self {
-            tx: FdcanTransportTx::new(chan, tx_id, tx_io, mtu)?,
-            rx: FdcanTransportRx::new(chan, rx_id, rx_io, rx_buf, mtu)?,
+            tx: FdcanTransportTx {
+                chan,
+                id: tx_id,
+                io: tx_io,
+                mtu,
+            },
+            rx: FdcanTransportRx::from_validated(chan, rx_id, rx_io, rx_buf, mtu),
             nonce: 0,
         })
     }

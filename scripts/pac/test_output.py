@@ -69,7 +69,13 @@ LINE_ENTRY = re.compile(
 #: The generated `typelevel_interrupts!` list.
 TYPELEVEL = re.compile(r"typelevel_interrupts! \{\s*crate;(?P<names>[^}]*)\}")
 STEERED_LINE = re.compile(r"Line::steered\((\d+), (\d+), (\d+)\)")
-DMA_CONTROLLERS = {"Dma3": "DMA3", "Dma4": "DMA4", "Dma5": "DMA5", "Hpdma": "HPDMA"}
+DMA_CONTROLLERS = {
+    "Dma3": "DMA3",
+    "Dma4": "DMA4",
+    "Dma5": "DMA5",
+    "Hpdma": "HPDMA",
+    "Lpdma": "LPDMA",
+}
 
 
 def validate_yaml_syntax(file_path: Path) -> tuple[bool, str]:

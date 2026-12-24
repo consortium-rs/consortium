@@ -1236,6 +1236,34 @@ terminals stay separate from supply rails. These colours are a display aid.
 
 ## SUP-E
 
+- **SUP-E1.1.** Added configurable framing and line controls, the `Uart9`
+  word API, idle-terminated reads, typed UART DMA and circular DMA receive.
+  Register programming follows the pinned MCUX LPUART header and
+  [STM32MP2 RM0457 USART](https://docs.dirba.io/rm0457-stm32mp23-25/78-universal-synchronous-asynchronous-receiver-transmitter-usar/).
+  The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
+
+- **SUP-E1.4.** Added MP25 LPDMA channel bindings, typed request routes and
+  OP-TEE RIF grants. Both DMA HALs apply transfer priority and build finite
+  scatter-gather lists. Register layouts and linking follow the pinned
+  STM32CubeMP2 and NXP MCUX headers, [RM0457 HPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/27-high-performance-direct-memory-access-controller-hpdma/),
+  [RM0457 LPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/28-low-power-direct-memory-access-controller-lpdma/),
+  [NXP AN14726](https://www.nxp.com/docs/en/application-note/AN14726.pdf),
+  [Linux eDMA](https://github.com/torvalds/linux/blob/master/drivers/dma/fsl-edma-common.h)
+  and [Embassy's eDMA builder](https://github.com/embassy-rs/embassy/blob/main/embassy-mcxa/src/dma.rs).
+  The [HWCHK-E1.4 board runs](../verification/dma-runs.md) are pending.
+
+- **SUP-E1.5.** Enabled the 20-entry enhanced RX FIFO on i.MX 93/95/952,
+  with a legacy RX FIFO path for classic CAN. Both HALs program standard and
+  extended identifier filters at construction, support FIFO-ordered TX, and
+  carry up to 64 bytes per CAN FD frame. STM32MP2 CAN_SRAM use scales with the
+  frame format, filter table and FIFO depth. Register sequences follow the
+  pinned MCUX device headers, the [MCUXpresso FlexCAN driver](https://github.com/nxp-mcuxpresso/legacy-mcux-sdk/blob/main/drivers/flexcan/fsl_flexcan.c),
+  [Linux FlexCAN](https://github.com/torvalds/linux/blob/master/drivers/net/can/flexcan/flexcan-core.c),
+  [RM0457](https://docs.dirba.io/rm0457-stm32mp23-25/83-controller-area-network-with-flexible-data-rate-fdcan/),
+  [RM0506](https://www.st.com/resource/en/reference_manual/rm0506-stm32mp21xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf)
+  and the pinned STM32CubeMP2 CMSIS headers. The
+  [HWCHK-E1.5 board runs](../verification/can-runs.md) are pending.
+
 - **SUP-E1.6.** Generated the STM32MP2 TIM PAC with basic, general-purpose,
   advanced and capture-input register views. The HAL uses typed fields for TIM
   and adds typed interrupts for input capture and PWM input. Register layouts
