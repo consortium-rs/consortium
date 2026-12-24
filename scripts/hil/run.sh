@@ -41,7 +41,7 @@
 # SysTick rate on Linux's clock.
 # docs/book/src/dev/verification/runtime-runs.md is the runbook.
 #
-# A timer firmware reports HIL E16 (HWCHK-E1.6). See timer-runs.md.
+# The UART, DMA, CAN and timer firmware report HIL E11 and E14 through E16.
 #
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
@@ -66,6 +66,12 @@ PLATFORM=0
 grep -q "HIL P1 " "$DIST/firmware/"*.elf 2>/dev/null && PLATFORM=1
 RUNTIME=0
 grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
+UART_CHECK=0
+grep -q "HIL E11 " "$DIST/firmware/"*.elf 2>/dev/null && UART_CHECK=1
+SCATTER_CHECK=0
+grep -q "HIL E14 " "$DIST/firmware/"*.elf 2>/dev/null && SCATTER_CHECK=1
+CAN_CHECK=0
+grep -q "HIL E15 " "$DIST/firmware/"*.elf 2>/dev/null && CAN_CHECK=1
 TIMER_CHECK=0
 grep -q "HIL E16 " "$DIST/firmware/"*.elf 2>/dev/null && TIMER_CHECK=1
 SERIAL=0
@@ -74,7 +80,8 @@ REFUSAL=0
 grep -q "HIL P5 LPI2C1" "$DIST/firmware/"*.elf 2>/dev/null && REFUSAL=1
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
 # R1 needs ten send periods after the handshake.
-if [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"
+if [ "$UART_CHECK" = 1 ]; then DURATION="${DURATION:-150}"
+elif [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"
 elif [ "$PLATFORM" = 1 ] || [ "$RUNTIME" = 1 ]; then DURATION="${DURATION:-25}"
 else DURATION="${DURATION:-15}"; fi
 # `[profile] deploy_root` in every melt-pot manifest; the HMI paths are baked
@@ -256,6 +263,18 @@ P4 yes async LPUART3 from generated Irqs, SetConfig round trip" ;;
     STAGES="$STAGES
 P5 yes LPI2C1 (not granted) refused as NotGranted(Denied)"
   fi
+fi
+if [ "$UART_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E11 yes HWCHK-E1.1 UART framing, flow control and DMA receive"
+fi
+if [ "$SCATTER_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E14 yes HWCHK-E1.4 DMA scatter-gather"
+fi
+if [ "$CAN_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E15 yes HWCHK-E1.5 CAN FIFO and FD loopback"
 fi
 if [ "$TIMER_CHECK" = 1 ]; then
   STAGES="$STAGES

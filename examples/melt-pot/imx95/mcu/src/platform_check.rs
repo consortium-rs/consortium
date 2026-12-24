@@ -215,7 +215,10 @@ async fn async_driver(lpuart3: &mut Assigned<'static, LPUART3>) {
     for (round, baudrate) in [115_200, 230_400].into_iter().enumerate() {
         if round == 1 {
             let _ = embedded_io_async::Write::flush(&mut uart).await;
-            if let Err(error) = uart.set_config(&uart::Config { baudrate }) {
+            if let Err(error) = uart.set_config(&uart::Config {
+                baudrate,
+                ..uart::Config::default()
+            }) {
                 defmt::error!(
                     "HIL P4 SetConfig({=u32}) refused: {}",
                     baudrate,

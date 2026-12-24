@@ -1,6 +1,6 @@
 # SUP-E1: Per-Driver Parity with Embassy
 
-**Status:** planned (2026-12-20). E1.6a–c are implemented and await hardware verification. Roadmap items:
+**Status:** planned (2026-12-20). E1.4a–d, E1.5a–d and E1.6a–c are implemented and await hardware verification. Roadmap items:
 [`SUP-E1.1`–`E1.7`](../../roadmap/support.md#sup-e-hal-breadth). The gap list it works
 from is the [gap analysis](embassy-gap.md#sup-e-breadth).
 
@@ -44,44 +44,31 @@ These hold across the seven items, so the per-item sections do not repeat them.
 
 ## SUP-E1.1 UART
 
-**Where it stands.** Both HALs' `Config` has only `baudrate`; the frame is fixed at
-8N1 with no flow control. `Uart<'d, M>`, the IRQ-buffered `BufferedUart` and `split()`
-exist, and the UART IPC transport rides on `embedded-io-async`. Neither HAL has a DMA
-path for UART.
+**Implemented.** Both HALs default to 115200 baud, 8N1. `Uart` and
+`BufferedUart` use bytes through `embedded-io`. `Uart9` uses `u16` through
+`embedded-hal-nb` and provides asynchronous `read_word`, `write_word` and
+`flush`. Select `DataBits::Nine` for 9N1. i.MX LPUART also accepts
+`DataBits::Ten`. Parity uses one hardware character bit, so the maximum
+payload width applies with parity disabled.
 
-**Plan.**
-
-- **E1.1a Frame format.** Add `data_bits` (STM32 7/8/9, LPUART 7/8/9/10), `parity`
-  (`None`/`Even`/`Odd`), and `stop_bits` (STM32 0.5/1/1.5/2; LPUART 1/2; a value the
-  block lacks is `ConfigError::Unsupported`). With 9-bit words, reads and writes take
-  `u16`. That needs a separate `Uart9` type rather than a mode, because the
-  `embedded-io` impls are byte-only.
-- **E1.1b Flow control and RS-485.** Add `flow_control: None | RtsCts` and
-  `driver_enable: Option<DriverEnable { polarity, assert_time, deassert_time }>`
-  (STM32 `CR3.DEM` with `CR1.DEAT`/`DEDT`; LPUART `MODIR.TXRTSE`/`TXRTSPOL`).
-  Constructors that take the `rts`, `cts` or `de` pin are new functions
-  (`new_with_rtscts`, `new_with_de`), so a pin cannot be forgotten. The manifest already
-  accepts `pin.rts`/`pin.cts`/`pin.de` wherever the signal database has the signal.
-- **E1.1c Line options.** Add half-duplex (`CR3.HDSEL`; LPUART `LOOPS`+`RSRC`),
-  TX/RX swap and invert (STM32 `CR2.SWAP`/`TXINV`/`RXINV`; LPUART `CTRL.TXINV`,
-  `STAT.RXINV`), 8× oversampling (STM32 `OVER8`; LPUART `BAUD.OSR`, which the baud
-  solver already picks), and break send and detect.
-- **E1.1d `read_until_idle`.** Complete a read on the line-idle flag (STM32 `IDLE`,
-  LPUART `STAT.IDLE`). On `Async` this uses the existing handler. This is the receive
-  primitive most protocols want, and the DMA ring in E1.1e builds on it.
-- **E1.1e DMA and `RingBufferedUartRx`.** Add `write_dma`/`read_dma` and a circular
-  receive ring over the HAL's `ReadableRingBuffer` (both HALs have one for ADC and
-  timers). It needs the UART `TxDma`/`RxDma` rows in both generators' `DmaTable`.
-  `RingBufferedUartRx` implements `embedded_io_async::Read`, so the UART IPC transport
-  can take it in place of `BufferedUart` without changes.
-
-**Evidence.** Register-image tests per option against the reference-manual bit
-positions; a host test that `RingBufferedUartRx` wraps correctly over a fake DMA
-counter. `HWCHK-E1.1` loops back TX to RX with 7E1, 9N1 and RTS/CTS wired, and runs
-the UART IPC link over `RingBufferedUartRx` for 10⁶ bytes with no CRC failure.
-
-**Open questions.** Whether `Uart9` is worth carrying before a user asks for 9-bit
-multiprocessor addressing. The proposal is to ship E1.1a without it.
+- Use the generated UART's `_RTS_CTS` or `_DE` assignment with
+  `new_with_rtscts` or `new_with_de`. STM32 uses `pin.rts`/`pin.cts` or
+  `pin.de`. i.MX uses `pin.rts_b`/`pin.cts_b`, with `rts_b` serving
+  as DE when configured for RS-485.
+- The USART supports polarity inversion, pin swap, half-duplex, 8×
+  oversampling and half-bit or one-and-a-half-bit stops. i.MX LPUART has
+  one- and two-stop-bit settings, fixed DE timing and no pin swap. Call
+  `set_transmit_direction` after flushing when using i.MX single-wire
+  mode. STM32 LPUART uses its own baud generator and has no LIN break
+  detection. The STM32 USART detects breaks in its 8N1 LIN mode.
+- `read_until_idle` is available on the polling and async byte receivers.
+  The async TX/RX halves accept typed `write_dma`/`read_dma` operations.
+  `RingBufferedUartRx` implements `embedded_io_async::Read` for byte IPC.
+  The DMA caller supplies coherent, DMA-accessible storage. STM32 also
+  requires a link node.
+- Register-image tests cover frame setup, and the STM32 ring test drives a
+  fake DMA counter across a wrap. [HWCHK-E1.1](../../verification/uart-runs.md)
+  specifies the pending 7E1, 9N1, CTS/RTS and million-byte IPC board runs.
 
 ## SUP-E1.2 SPI
 
@@ -155,10 +142,11 @@ or the second instance.
 
 ## SUP-E1.4 DMA
 
-**Where it stands.** STM32MP2 HPDMA and i.MX eDMA3/4/5 are typed by request, with
-one-shot and circular transfers and per-controller error handling (`SUP-A4`, typed DMA
-requests). STM32MP2 LPDMA rows are not generated, and its channels have no
-singletons. Neither HAL chains descriptors or sets priority.
+**Status.** MP25 exposes all four LPDMA channels with separate typed requests.
+The OP-TEE snippet stages the channel CID grants and the M33 clock gate. Both
+HALs apply `TransferOptions` when starting a transfer and build finite
+scatter-gather lists through `ScatterGatherBuilder`. The
+[board runs](../../verification/dma-runs.md) are pending.
 
 **Plan.**
 
@@ -174,8 +162,9 @@ singletons. Neither HAL chains descriptors or sets priority.
   `embassy-mcxa`'s `ScatterGatherBuilder` does for eDMA. eDMA TCDs chain with
   `ESG`/`DLAST_SGA`. HPDMA uses `CxLLR` with nodes in memory the channel can reach,
   so on STM32MP2 a node must live in RAM the RIF grants to the channel's CID. The
-  builder takes `&'static mut [Node]` and checks alignment (HPDMA 4 bytes for nodes;
-  eDMA TCDs 32 bytes).
+  builder takes `&'static mut [DmaNode]` and checks placement. STM32 nodes have
+  four-byte alignment and must share a 64 KiB window. eDMA3/4 TCDs require
+  32-byte alignment, and eDMA5 uses a 64-byte-aligned TCD format.
 - **E1.4d RIF CID configuration (STM32MP2).** Today the HAL checks a channel's CID and
   refuses a channel not granted to the core. Setting `CxCIDCFGR` belongs to the secure
   world (OP-TEE), so the HAL keeps checking and `consortium-cfg` keeps staging the
@@ -189,11 +178,13 @@ MP25 DK.
 
 ## SUP-E1.5 CAN
 
-**Where it stands.** STM32MP2 FDCAN and i.MX FlexCAN are classic CAN, with one transmit
-buffer each and software filtering. FlexCAN has one receive mailbox, so a burst
-overruns it. STM32MP2 receives into an eight-element FIFO 0. `Can<'d, M>` splits
-into `CanTx`/`CanRx`, which implement the kernel's `bus::can` seam that the FDCAN IPC
-transport uses.
+**Status.** E1.5a–d are implemented. Both HALs retain their classic constructors
+and offer `new_fd` and `new_blocking_fd` for CAN FD. Configure exact standard or
+extended identifiers with `Filters`, and use `FdcanTransport::new_filtered` to
+pass the transport's receive identifier to the controller constructor. An
+opt-in transmit FIFO accepts multiple frames in submission order. On STM32MP2,
+`region_bytes` sizes the message RAM reservation. The
+[board runs](../../verification/can-runs.md) are pending.
 
 **Plan.**
 
@@ -214,7 +205,7 @@ transport uses.
   second timing config and an `FdFrame` type that implements `embedded_can::Frame`, so
   the kernel seam is unchanged. The transport's `padded_len` already handles FD
   quantization. `CAN_SRAM` partitioning on STM32MP2 grows with the element size, so
-  `can::REGION_BYTES` becomes a function of the config.
+  `can::region_bytes` computes the reservation for each configuration.
 
 **Evidence.** Register and message-RAM image tests for filters and FD elements; the
 FDCAN transport's `loopback` test under both feature sets, unchanged. `HWCHK-E1.5`

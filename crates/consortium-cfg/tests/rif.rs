@@ -215,3 +215,26 @@ fn dk_reference_needs_the_shared_window_carved_out() {
     assert!(snippet.contains("&risab4 {"));
     assert!(snippet.contains("RIF_CID1_BF|RIF_CID2_BF, RIF_CID1_BF|RIF_CID2_BF"));
 }
+
+#[test]
+fn lpdma_stages_the_channel_grant_and_gate_on_mp25() {
+    let source = format!("{HEADER}\n[peripheral.lpdma_channel3]\nowner = \"cm33\"\n");
+    let result = rendered(&source);
+    assert!(result.contains("lpdma: dma-controller@46210000"));
+    assert!(result.contains("clocks = <&rcc CK_BUS_LPDMA>"));
+    assert!(result.contains("&lpdma {\n\tst,protreg = <"));
+    assert!(
+        result
+            .contains("RIF_HPDMA_CHANNEL(3), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_PRIV, RIF_CID2")
+    );
+    assert!(
+        result.contains(
+            "RIF_RCC_RESOURCE(86), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2"
+        )
+    );
+
+    for unsupported in ["stm32mp235fak3", "stm32mp215fak3"] {
+        let source = source.replace("stm32mp257fak3", unsupported);
+        assert!(compile_with_diagnostics(&source, Path::new("Consortium.toml")).is_err());
+    }
+}

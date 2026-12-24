@@ -273,9 +273,12 @@ STM32MP2_TIM_LINES = {
 STM32MP2_BINDINGS = (
     Binding("crate::adc::impl_adc", ("adc",)),
     Binding("crate::can::impl_can", ("fdcan",), lines={"IT0": "it0", "IT1": "it1"}),
-    # STM32MP2 dumps list every HPDMA/LPDMA channel as its own peripheral at
-    # its own page, so no synthesis is needed and each has its own line.
-    Binding("crate::dma::impl_dma_channel", ("dma_channel",), lines={None: "ch"}),
+    Binding(
+        "crate::dma::impl_dma_channel",
+        ("dma_channel",),
+        lines={None: "ch"},
+        variants={f"LPDMA_Channel{channel}": "Lpdma" for channel in range(4)},
+    ),
     # GPIO edges reach the core through EXTI, not the port (SUP-D1).
     Binding("crate::gpio::impl_gpio", ("gpio",)),
     Binding("crate::i2c::impl_i2c", ("i2c",)),
@@ -314,8 +317,7 @@ STM32MP2_BINDINGS = (
 )
 
 
-# Every HPDMA channel can serve every HPDMA request. LPDMA rows are skipped:
-# the dumps give this core no LPDMA channel singletons.
+# Each controller can route every request in its own request table.
 STM32MP2_DMA = DmaTable(
     blocks={
         "adc": DmaTraits({None: (("adc::Dma", None),)}),
@@ -349,7 +351,7 @@ STM32MP2_DMA = DmaTable(
         ),
         "usart": DmaTraits(tx_rx("uart")),
     },
-    controllers={"HPDMA": "Hpdma"},
+    controllers={"HPDMA": "Hpdma", "LPDMA": "Lpdma"},
 )
 
 TARGETS = (
@@ -551,6 +553,8 @@ def dma_lines(
         traits = table.blocks.get(kinds[peripheral])
         controller = table.controllers.get(row["controller"])
         if traits is None or controller is None:
+            continue
+        if controller == "Lpdma" and "LPDMA_Channel0" not in singletons:
             continue
         if signal in traits.skip:
             continue
@@ -890,8 +894,9 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
                     else "None"
                 )
                 arguments.append(clock)
-            if binding.variant_default:
-                arguments.append(binding.variants.get(name, binding.variant_default))
+            variant = binding.variants.get(name, binding.variant_default)
+            if variant:
+                arguments.append(variant)
             arguments.append(line_list(fields))
             lines.append(f"{binding.macro}!({', '.join(arguments)});")
         if not lines:

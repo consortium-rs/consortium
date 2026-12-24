@@ -321,8 +321,9 @@ pads each segment up to a representable length (`padded_len`) before calling
 it, the receive half drops anything else — and the two directions must use different ones,
 since both halves see every frame on the bus. `FdcanTransport::new` rejects equality with
 `Error::SameIdentifier`; a controller in loopback/self-reception mode echoes every frame
-back, so a shared identifier would self-reassemble. Filtering is in software because neither HAL
-programs hardware acceptance filters yet.
+back, so a shared identifier would self-reassemble. `FdcanTransport::new_filtered` hands the
+controller factory an exact receive filter to apply through `Config::filters`. The receive
+half also checks identifiers in software.
 
 Corruption is not an error, as in UART: a foreign identifier, remote frame, reserved kind,
 sequence gap, orphan continuation, or over-MTU length is logged, drops the partial message,
@@ -337,10 +338,11 @@ and pass both halves to `FdcanTransport::new`. It installs no `#[interrupt]` han
 (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler<T>` and passes
 the binding to `Can::new`. `consortium-runtime-mcu` re-exports the transport behind `ipc-fdcan`.
 
-Both chip HALs' `Can` now split into `CanTx`/`CanRx` halves over separate wakers (a single
-`AtomicWaker` would let one half clobber the other's registration). STM32MP2 receives into
-an eight-element FIFO 0, so partition `CAN_SRAM` by at least `can::REGION_BYTES` per
-instance; i.MX9 still has one receive mailbox, so a burst can overrun it.
+Both chip HALs split `Can` into `CanTx`/`CanRx` halves with separate wakers.
+STM32MP2 receives into an eight-element FIFO and i.MX 9 uses the 20-element enhanced
+FIFO. Both support exact hardware acceptance filters, opt-in FIFO-ordered transmit
+buffers, and CAN FD through `Can::new_fd`. For a custom STM32MP2 message RAM partition,
+use `can::region_bytes(&config, fd)` to size the instance's reservation.
 
 ### Shared Memory IPC
 
@@ -885,8 +887,9 @@ nor skips. The impls follow each controller's routing:
 - i.MX eDMA3 routing is fixed, so request _n_ is implemented for `DMA3_CH<n>` only.
 - eDMA4 and eDMA5 route any request, so their impls are blanket over the
   `Dma4Channel`/`Dma5Channel` markers.
-- STM32MP2 HPDMA impls are blanket over every `dma::Instance`. LPDMA rows are not
-  generated.
+- STM32MP2 HPDMA impls are blanket over `dma::HpdmaChannel`. The MP25 LPDMA
+  channels implement requests from their own table. The manifest reserves each
+  channel, and the platform emitter stages its CID grant for OP-TEE.
 
 Async DMA constructors take a typed completion binding. On i.MX, bind the
 controller error vector once to `<Channel as dma::Instance>::ErrorHandler`.

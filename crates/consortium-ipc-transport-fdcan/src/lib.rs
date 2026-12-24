@@ -86,10 +86,9 @@
 //! with loopback or self-reception, as bring-up self-tests use, echoes every
 //! frame straight back.
 //!
-//! Filtering is currently done in software, because neither chip HAL programs
-//! hardware acceptance filters yet. Frames for other identifiers therefore cost
-//! a wakeup; a hardware filter is the natural optimization and needs no change
-//! here.
+//! [`FdcanTransport::new_filtered`] passes an exact receive filter to the
+//! controller factory. Both chip HALs program it through `Config::filters`
+//! during construction. The receiver also checks the identifier in software.
 //!
 //! # Example
 //!
@@ -125,13 +124,9 @@
 //!
 //! # Limitations
 //!
-//! - Classic 8-byte frames. The seam is FD-ready — a frame type reporting
-//!   `MAX_PAYLOAD = 64` needs no change here — but neither chip HAL drives FD
-//!   yet.
-//! - No flow control. A receiver that is not already parked in `recv` can miss
-//!   frames from a burst, and the segmentation layer will report the resulting
-//!   sequence gap and drop that message. The i.MX9 driver's single receive
-//!   mailbox makes this tighter than the STM32MP2's eight-element FIFO.
+//! - No flow control. Both controllers buffer a burst in a hardware FIFO.
+//!   Longer bursts can overflow if the receiver cannot drain the FIFO in time.
+//!   The segmentation layer discards incomplete messages on sequence gaps.
 //! - One [`Chan`](consortium_core::ipc::Chan) per transport; no multiplexing.
 //! - Losing exactly a multiple of 64 consecutive frames is invisible to the
 //!   sequence counter. The codec's decode is the backstop.
@@ -158,21 +153,25 @@
 //!
 //! No `#[interrupt]` handler is installed. The application binds the line
 //! (i.MX `CANn`, STM32MP2 `FDCANn_IT0`) to the HAL's `can::InterruptHandler` with
-//! that HAL's `bind_interrupts!` and passes the binding to `Can::new`. Clocks, pin
-//! muxing and the bit rate are `consortium-cfg`'s job via `[peripheral.*]`.
+//! that HAL's `bind_interrupts!` and passes the binding to the controller
+//! constructor. Use `Can::new_fd` for FD frames with up to 64 data bytes.
 //!
 //! ```ignore
-//! use consortium_hal_stm32mp2::can::Can;
+//! use consortium_hal_stm32mp2::can::{Can, Config, FdConfig};
 //! use consortium_ipc_transport_fdcan::{FdcanTransport, embedded_can::{Id, StandardId}};
 //!
-//! let (tx, rx) = can.split(); // `Can<'_, Async>` from the chip HAL
-//! let mut transport = FdcanTransport::new(
+//! let mut transport = FdcanTransport::new_filtered(
 //!     chan,
-//!     Id::Standard(StandardId::new(0x101).unwrap()), // we transmit here
-//!     Id::Standard(StandardId::new(0x102).unwrap()), // the peer transmits here
-//!     tx,
-//!     rx,
+//!     Id::Standard(StandardId::new(0x101).unwrap()),
+//!     Id::Standard(StandardId::new(0x102).unwrap()),
 //!     rx_buf,
+//!     mtu,
+//!     |filters| {
+//!         let mut config = Config::default();
+//!         config.filters = filters;
+//!         config.tx_buffers = 8;
+//!         Can::new_fd(assigned_fdcan, Irqs, config, FdConfig::default()).map(Can::split)
+//!     },
 //! )?;
 //! ```
 //!

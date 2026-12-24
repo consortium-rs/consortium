@@ -137,6 +137,10 @@
     IWDG4,
     IWDG5,
     LPDMA,
+    LPDMA_Channel0,
+    LPDMA_Channel1,
+    LPDMA_Channel2,
+    LPDMA_Channel3,
     LPTIM1,
     LPTIM2,
     LPTIM3,
@@ -2884,6 +2888,10 @@ mod dma_bindings {
     crate::dma::impl_dma_channel!(HPDMA3_Channel7, 0x4042_03d0, { ch: Line::Nvic(72) => HPDMA3_Channel7 });
     crate::dma::impl_dma_channel!(HPDMA3_Channel8, 0x4042_0450, { ch: Line::Nvic(73) => HPDMA3_Channel8 });
     crate::dma::impl_dma_channel!(HPDMA3_Channel9, 0x4042_04d0, { ch: Line::Nvic(74) => HPDMA3_Channel9 });
+    crate::dma::impl_dma_channel!(LPDMA_Channel0, 0x4621_0050, Lpdma, { ch: Line::Nvic(81) => LPDMA_Channel0 });
+    crate::dma::impl_dma_channel!(LPDMA_Channel1, 0x4621_00d0, Lpdma, { ch: Line::Nvic(82) => LPDMA_Channel1 });
+    crate::dma::impl_dma_channel!(LPDMA_Channel2, 0x4621_0150, Lpdma, { ch: Line::Nvic(83) => LPDMA_Channel2 });
+    crate::dma::impl_dma_channel!(LPDMA_Channel3, 0x4621_01d0, Lpdma, { ch: Line::Nvic(84) => LPDMA_Channel3 });
 }
 
 mod gpio_bindings {
@@ -3133,6 +3141,10 @@ mod rcc_bindings {
     impl_gate!(IWDG4, Gate::new(109, 0x0894, 1, Some(2), None), Clock::Lsi);
     impl_gate!(IWDG5, Gate::new(110, 0x0898, 1, Some(2), None), Clock::Lsi);
     impl_gate!(LPDMA, Gate::new(18, 0x0568, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(LPDMA_Channel0, Gate::new(18, 0x0568, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(LPDMA_Channel1, Gate::new(18, 0x0568, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(LPDMA_Channel2, Gate::new(18, 0x0568, 1, Some(2), Some(0)), Clock::LsMcu);
+    impl_gate!(LPDMA_Channel3, Gate::new(18, 0x0568, 1, Some(2), Some(0)), Clock::LsMcu);
     impl_gate!(LPTIM1, Gate::new(41, 0x0744, 1, Some(2), Some(0)), Clock::Flexgen(7));
     impl_gate!(LPTIM2, Gate::new(42, 0x0748, 1, Some(2), Some(0)), Clock::Flexgen(7));
     impl_gate!(LPTIM3, Gate::new(43, 0x074c, 1, Some(2), Some(0)), Clock::Flexgen(40));
@@ -3490,4 +3502,20 @@ mod dma_requests {
     crate::dma::dma_trait_impl!(i3c::TxDma, I3C4, Hpdma, 181);
     crate::dma::dma_trait_impl!(i3c::CmdDma, I3C4, Hpdma, 182);
     crate::dma::dma_trait_impl!(i3c::StatusDma, I3C4, Hpdma, 183);
+    crate::dma::dma_trait_impl!(uart::RxDma, LPUART1, Lpdma, 0);
+    crate::dma::dma_trait_impl!(uart::TxDma, LPUART1, Lpdma, 1);
+    crate::dma::dma_trait_impl!(i2c::RxDma, I2C8, Lpdma, 2);
+    crate::dma::dma_trait_impl!(i2c::TxDma, I2C8, Lpdma, 3);
+    crate::dma::dma_trait_impl!(spi::RxDma, SPI8, Lpdma, 5);
+    crate::dma::dma_trait_impl!(spi::TxDma, SPI8, Lpdma, 6);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch1], Lpdma, 8);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM3[crate::lptim::Ch2], Lpdma, 9);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM3, Lpdma, 10);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch1], Lpdma, 11);
+    crate::dma::dma_trait_impl!(lptim::Dma, LPTIM4[crate::lptim::Ch2], Lpdma, 12);
+    crate::dma::dma_trait_impl!(lptim::UpdateDma, LPTIM4, Lpdma, 13);
+    crate::dma::dma_trait_impl!(i3c::RxDma, I3C4, Lpdma, 15);
+    crate::dma::dma_trait_impl!(i3c::TxDma, I3C4, Lpdma, 16);
+    crate::dma::dma_trait_impl!(i3c::CmdDma, I3C4, Lpdma, 17);
+    crate::dma::dma_trait_impl!(i3c::StatusDma, I3C4, Lpdma, 18);
 }

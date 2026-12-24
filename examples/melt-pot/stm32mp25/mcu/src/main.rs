@@ -39,6 +39,13 @@ use melt_pot_shared::SensorReading;
 // the `defmt::info!` frames below land in the CDBG ring described by `[dbg.cm33]`.
 include!("consortium.gen.rs");
 
+#[cfg(uart_check)]
+#[path = "../../../uart_check.rs"]
+mod uart_check;
+
+#[cfg(can_check)]
+#[path = "../../../can_check.rs"]
+mod can_check;
 #[cfg(dma_check)]
 mod dma_check;
 mod dwt_trace;
@@ -49,6 +56,9 @@ mod i2c_check;
 mod platform_check;
 #[cfg(runtime_check)]
 mod runtime_check;
+#[cfg(scatter_stm32mp2)]
+#[path = "../../../scatter_check.rs"]
+mod scatter_check;
 #[cfg(timer_check)]
 mod timer_check;
 
@@ -70,6 +80,12 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     runtime_check::run(_p.EDGE_DRIVE, _p.EDGE_SENSE).await;
     #[cfg(timer_check)]
     timer_check::run(_p.TIM2, _p.TIMER_PHASE_A, _p.TIMER_PHASE_B).await;
+    #[cfg(scatter_stm32mp2)]
+    scatter_check::run(_p.HPDMA3_Channel0, _p.LPDMA_Channel0);
+    #[cfg(uart_check)]
+    spawner.spawn(uart_check::run(_p.USART6, _p.USART6_RTS_CTS, _p.HPDMA3_Channel0).unwrap());
+    #[cfg(can_check)]
+    can_check::run(_p.FDCAN1).await;
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();

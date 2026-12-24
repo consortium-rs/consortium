@@ -45,6 +45,31 @@ const HW: consortium_hal_stm32mp2::can::HwConfig = consortium_hal_stm32mp2::can:
     msg_ram_offset: 0,
 };
 
+async fn fd_modes(mut peri: Peri<'_, FDCAN1>) {
+    let config = Config::default();
+    let fd = can::FdConfig::default();
+    {
+        let mut bus = Can::new_blocking_fd(
+            unsafe { consortium_hal_stm32mp2::Assigned::new(peri.reborrow(), HW) },
+            config,
+            fd,
+        )
+        .unwrap();
+        let _: nb::Result<can::FdFrame, _> = bus.receive();
+    }
+    let bus = Can::new_fd(
+        unsafe { consortium_hal_stm32mp2::Assigned::new(peri, HW) },
+        Irqs,
+        config,
+        fd,
+    )
+    .unwrap();
+    let (mut tx, mut rx) = bus.split();
+    let frame: can::FdFrame = rx.receive().await.unwrap();
+    let _ = tx.transmit(&frame).await;
+}
+
 fn main() {
     let _ = modes;
+    let _ = fd_modes;
 }

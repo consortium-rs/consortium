@@ -31,27 +31,25 @@
 //! transport impls satisfies both firmware and `std`.
 //!
 //! [`CanFrame`] is blanket-implemented for every [`embedded_can::Frame`], so
-//! both chip HAL frame types work with no adapter, and an FD frame type with a
-//! 64-byte payload slots in by implementing it directly and raising
-//! `MAX_PAYLOAD`.
+//! both chip HAL frame types work with no adapter. An FD driver sets its
+//! transmit half's payload limit to 64 bytes.
 
 use core::future::Future;
 
 use consortium_core::MaybeSend;
-use embedded_can::Id;
+pub use embedded_can::{ExtendedId, Id, StandardId};
 
 /// A CAN data frame a transport can carry a payload in.
 ///
-/// Implementors report [`MAX_PAYLOAD`](CanFrame::MAX_PAYLOAD) so the framing
-/// layer can size its segmentation to the medium: 8 bytes for classic CAN, 64
-/// for CAN FD.
+/// [`MAX_PAYLOAD`](CanFrame::MAX_PAYLOAD) supplies the default segmentation
+/// capacity. A CAN FD controller using the `embedded_can::Frame` blanket
+/// implementation supplies its capacity through [`CanTx::MAX_PAYLOAD`].
 pub trait CanFrame: Sized {
-    /// Largest data payload this frame type carries.
+    /// Default transmit payload capacity for this frame type.
     const MAX_PAYLOAD: usize;
 
-    /// Build a data frame, or `None` if `data` exceeds
-    /// [`MAX_PAYLOAD`](CanFrame::MAX_PAYLOAD) (or is not a valid length for the
-    /// medium).
+    /// Build a data frame, or return `None` if its payload length cannot be
+    /// represented on the medium.
     fn build(id: Id, data: &[u8]) -> Option<Self>;
 
     /// This frame's identifier.
@@ -66,9 +64,8 @@ pub trait CanFrame: Sized {
 }
 
 impl<F: embedded_can::Frame> CanFrame for F {
-    // `embedded_can::Frame` describes classic CAN: `Frame::new` rejects
-    // anything longer than eight bytes. An FD frame type implements `CanFrame`
-    // directly rather than going through this blanket impl.
+    // The foreign trait has no capacity constant. Its blanket impl defaults
+    // to classic CAN. An FD controller overrides the limit on its half.
     const MAX_PAYLOAD: usize = 8;
 
     fn build(id: Id, data: &[u8]) -> Option<Self> {
@@ -106,12 +103,13 @@ pub trait CanTx: CanErrorType + MaybeSend {
     /// Frame type this controller transmits.
     type Frame: CanFrame + MaybeSend;
 
-    /// Transmit `frame`, resolving once the controller has handed it to the bus.
-    ///
-    /// Back-pressure is the implementor's: a driver with one transmit buffer
-    /// should await completion rather than overwrite a pending frame, because
-    /// the segmentation layer sends a message's frames back to back and relies
-    /// on them arriving in order.
+    /// Largest payload this half accepts. FD drivers using the blanket
+    /// `embedded_can::Frame` implementation override the classic default.
+    const MAX_PAYLOAD: usize = Self::Frame::MAX_PAYLOAD;
+
+    /// Transmit `frame`. A controller with a FIFO may return as soon as it
+    /// queues the frame. Frames accepted by this half must reach the bus in
+    /// submission order, with back-pressure when all slots are occupied.
     fn transmit(
         &mut self,
         frame: &Self::Frame,
@@ -132,3 +130,6 @@ pub trait CanRx: CanErrorType + MaybeSend {
     /// with hardware acceptance filters.
     fn receive(&mut self) -> impl Future<Output = Result<Self::Frame, Self::Error>> + MaybeSend;
 }
+
+mod classic_and_fd;
+pub use classic_and_fd::{FdConfig, FdFrame, Filters, Frame, dlc_to_len};
