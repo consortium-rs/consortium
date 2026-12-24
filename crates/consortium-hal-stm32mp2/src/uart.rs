@@ -2124,8 +2124,10 @@ mod tests {
         let mut words = [0u32; 12];
         // SAFETY: The backing array covers the UART registers used by the test.
         let regs = unsafe { USART::from_ptr(words.as_mut_ptr().cast()) };
-        let mut config = Config::default();
-        config.swap_rx_tx = true;
+        let config = Config {
+            swap_rx_tx: true,
+            ..Config::default()
+        };
         let frame =
             FrameSettings::new(24_000_000, config, false, ControlPins::None, false).unwrap();
         reset(regs);

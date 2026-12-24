@@ -1317,7 +1317,7 @@ impl ChannelRegisters {
         }
         let layout = self.ch.layout;
         let alignment = if layout == LAYOUT_DMA5 { 64 } else { 32 };
-        if base.is_multiple_of(alignment) {
+        if !base.is_multiple_of(alignment) {
             return Err(ScatterGatherError::NodePlacement);
         }
         if let Some(request) = request {
@@ -2319,6 +2319,17 @@ mod tests {
             }
             let base = 0x2048_1000;
             let stride = core::mem::size_of::<DmaNode>() as u32;
+            let misaligned_base = base
+                + if controller == DmaController::Dma5 {
+                    32
+                } else {
+                    16
+                };
+            assert_eq!(
+                dma.channel
+                    .setup_list(&mut builder.nodes[..builder.len], misaligned_base, None),
+                Err(ScatterGatherError::NodePlacement),
+            );
             dma.channel
                 .setup_list(&mut builder.nodes[..builder.len], base, None)
                 .unwrap();
