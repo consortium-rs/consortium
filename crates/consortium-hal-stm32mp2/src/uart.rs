@@ -1261,11 +1261,13 @@ impl<'d> UartRx<'d, Async> {
             return Ok(());
         }
         let result = {
-            // SAFETY: The channel is typed for this instance, and output belongs
-            // exclusively to DMA until this future returns or is dropped.
-            let mut transfer = core::pin::pin!(unsafe {
-                dma.read_peripheral(regs.RDR().as_ptr().cast::<u8>(), output, D::REQUEST)
-            });
+            let mut transfer = core::pin::pin!(
+                // SAFETY: The channel is typed for this instance, and output belongs
+                // exclusively to DMA until this future returns or is dropped.
+                unsafe {
+                    dma.read_peripheral(regs.RDR().as_ptr().cast::<u8>(), output, D::REQUEST)
+                }
+            );
             let request = DmaRequestGuard::new(regs, false);
             let result = poll_fn(|cx| {
                 self.half.state.rx_waker.register(cx.waker());
