@@ -35,7 +35,7 @@ use crate::compile::utils::{
     elf_path, inject_csti, resolve_cargo, resolve_rustc, run_command, verify_elf,
 };
 use crate::progress::BuildReporter;
-use consortium_cfg::config::NEVER_SLEEP_ENV;
+use consortium_cfg::config::{NEVER_SLEEP_ENV, RPMSG_ENV};
 
 /// Error type for firmware compilation.
 #[derive(Error, Debug)]
@@ -281,9 +281,7 @@ pub struct FirmwareConfiguration {
     /// this; `None` retains the legacy `.isr_vectors` behavior for direct users.
     pub remoteproc: Option<RemoteprocMemoryLayout>,
     /// Require the vector table to start at the remoteproc vector window's
-    /// origin. `csti build --skip-remoteproc-check` clears it: with `separate`
-    /// vector placement `cortex-m-rt` links `.vector_table` at `ORIGIN(FLASH)`,
-    /// so the check cannot pass there yet.
+    /// origin. Only an explicit `--skip-remoteproc-check` relaxes this check.
     pub strict_remoteproc: bool,
     /// Build-host directories injected as `CSTI_*` env vars, and the workspace
     /// layout locating `target/`. `None` injects nothing and uses the crate's
@@ -367,6 +365,16 @@ impl FirmwareCompiler {
             .env("RUSTC", &rustc);
 
         inject_csti(&mut cmd, config.workspace.as_ref());
+        // Do not inherit an RPMsg selection from another image or the environment.
+        if config
+            .remoteproc
+            .as_ref()
+            .is_some_and(|layout| layout.rpmsg)
+        {
+            cmd.env(RPMSG_ENV, "1");
+        } else {
+            cmd.env_remove(RPMSG_ENV);
+        }
         if config.never_sleep {
             cmd.env(NEVER_SLEEP_ENV, "1");
         }

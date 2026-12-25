@@ -124,7 +124,7 @@ pub struct DistAssemblyInputs<'a> {
     /// The unstripped `<core>_original.elf` per core (keeps the `.defmt` section),
     /// staged alongside the deployable ELF for host-side defmt table parsing.
     pub firmware_originals: &'a HashMap<VisibleCore, PathBuf>,
-    pub application: &'a Path,
+    pub application: Option<&'a Path>,
     pub ta: Option<&'a Path>,
     pub hmi: Option<HmiStaging<'a>>,
     pub device_tree: Option<&'a RenderedDts>,
@@ -178,12 +178,14 @@ pub async fn assemble(
     }
 
     // Application binary.
-    let app_dir = layout.app_dir();
-    tokio::fs::create_dir_all(&app_dir)
-        .await
-        .map_err(|e| io(&app_dir, e))?;
-    let app_dest = app_dir.join(file_name(application)?);
-    copy_file(application, &app_dest).await?;
+    if let Some(application) = application {
+        let app_dir = layout.app_dir();
+        tokio::fs::create_dir_all(&app_dir)
+            .await
+            .map_err(|e| io(&app_dir, e))?;
+        let app_dest = app_dir.join(file_name(application)?);
+        copy_file(application, &app_dest).await?;
+    }
 
     // Signed TA, when the manifest declared one.
     if let Some(ta) = ta {
@@ -373,7 +375,7 @@ mod tests {
             DistAssemblyInputs {
                 firmware: &firmware,
                 firmware_originals: &firmware_originals,
-                application: &app,
+                application: Some(&app),
                 ta: Some(&ta),
                 hmi: Some(HmiStaging {
                     engine: HmiEngine::Cog,
@@ -437,7 +439,7 @@ mod tests {
             DistAssemblyInputs {
                 firmware: &firmware,
                 firmware_originals: &firmware,
-                application: &app,
+                application: Some(&app),
                 ta: None,
                 hmi: None,
                 device_tree: None,
@@ -481,7 +483,7 @@ mod tests {
             DistAssemblyInputs {
                 firmware: &firmware,
                 firmware_originals: &firmware,
-                application: &app,
+                application: Some(&app),
                 ta: None,
                 hmi: Some(HmiStaging {
                     engine: HmiEngine::Pocket,

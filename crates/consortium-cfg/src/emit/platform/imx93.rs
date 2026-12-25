@@ -28,7 +28,7 @@ use quote::quote;
 
 use crate::{
     CfgError,
-    analysis::{VectorTable, memory_layout::IMX93_NSC_BYTES},
+    analysis::{VectorTable, memory_layout::imx93_nsc_bytes},
     emit::rust::executor::Executor,
     ir::{
         Function, Owner, PlatformUser, Resource, ResourceId, ResourceInfo, ResourceKey, SystemIr,
@@ -233,6 +233,21 @@ pub(crate) fn plan(
                 let entry = peripheral(map, name)?;
                 add_clock(database, resource, entry, (entry.base, 1), &mut clocks)?;
                 irqs.extend(entry.irqs.iter().map(|line| nvic_line(map, &line.irq)));
+            }
+            (ResourceKey::DoorbellWindow { block, .. }, _)
+                if ir
+                    .rpmsg
+                    .iter()
+                    .any(|link| link.bus.doorbell.eq_ignore_ascii_case(block)) =>
+            {
+                let (base, len) = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("validated MU window");
+                let entry = map
+                    .peripheral_entries()
+                    .find(|p| p.kind() == "mu" && p.base == base)
+                    .ok_or_else(|| err_for(resource, "missing RPMsg MU window"))?;
+                add_clock(database, resource, entry, (base, len), &mut clocks)?;
             }
             (ResourceKey::DmaChannel(name), _) => {
                 let channel = map
@@ -526,8 +541,24 @@ fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Ve
         let base = ocram.base + crate::analysis::memory_alias(database, ocram.base, false);
         regions.push((base, base + ocram.length, false));
     }
+    let rpmsg = ir.rpmsg.iter().find(|link| !link.remote_foreign);
+    if let Some(link) = rpmsg {
+        // DDR access is controlled by the platform. Attribute only the two
+        // adjacent rings and the pool to non-secure firmware, leaving the
+        // intervening vdev1 reservations untouched.
+        let [tx, rx, pool] = link.bus.windows;
+        regions.push((tx.base, rx.base + rx.length, false));
+        regions.push((pool.base, pool.base + pool.length, false));
+    }
+    if regions.len() + 2 > 8 {
+        return Err(err("RPMsg", "insufficient CM33 SAU regions"));
+    }
     regions.push((0x4000_0000, 0x5000_0000, false));
-    regions.push((nsc_limit - IMX93_NSC_BYTES, nsc_limit, true));
+    regions.push((
+        nsc_limit - imx93_nsc_bytes(rpmsg.is_some()),
+        nsc_limit,
+        true,
+    ));
 
     let mut result = Vec::new();
     // Disable the previous SAU configuration before replacing all eight slots.

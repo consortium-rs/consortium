@@ -52,7 +52,7 @@ find:
 | Firmware image and statics | DDR (`0x80100000..`, RAM at `0x80a00000`) | TCM (code `0x0FFE0000`, data `0x20000000`) | DDR `0x80000000..` (the database's EVK layout); TCM on the FRDM today, through the melt-pot manifests' `[remoteproc.cm7]` override, because the FRDM's RPMsg SM configuration grants Linux only the TCM |
 | IPC window (melt-pot)      | SRAM2 (`0x20064000`)                      | OCRAM (`0x20480000`)                       | DDR (`0x88300000`)                                                                                                                                                                                      |
 | Debug ring (melt-pot)      | SRAM2 (`0x20062000`)                      | OCRAM (`0x20484000`)                       | DDR                                                                                                                                                                                                     |
-| Resource table, vrings     | DDR (`0x812f8000`)                        | TCM                                        | DDR (`0x88220000`, `0x88000000..0x88120000`)                                                                                                                                                            |
+| Resource table, vrings     | DDR (`0x812f7000`, `0x812f8000`)          | TCM                                        | DDR (`0x88220000`, `0x88000000..0x88120000`)                                                                                                                                                            |
 | Cache on the shared window | none                                      | none                                       | CM7 data cache when `config.cache = true`                                                                                                                                                               |
 
 So DDR-resident firmware is not an i.MX 95 peculiarity: the STM32MP2 CM33 runs from
@@ -204,7 +204,7 @@ transfer size) already rely on the same alternation.
 
 ### Tests
 
-In `crates/consortium-ipc-transport-memory/tests/`, over heap regions and fake
+In `crates/consortium-ipc-memory/tests/`, over heap regions and fake
 doorbells, each in the Tokio and `async_atomic_waker` suites:
 
 - a stale version-2 descriptor from run _k_ in the window, the secondary started

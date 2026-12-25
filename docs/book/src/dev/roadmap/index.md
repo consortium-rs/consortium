@@ -99,7 +99,8 @@ clean-out, and lands before Horizon 3 needs it. Until then every hardware result
 valid only from a power-on reset, and every runbook power-cycles first.
 
 **Horizon 3: breadth,** picked by demand. The Communication track starts with
-`COM-B1` RPMsg, including [COM-B1.8 debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging),
+`COM-B1` RPMsg between a Linux host and a controller-core remote, including
+[COM-B1.8 debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging),
 followed by `COM-B2` C interop and `COM-B3` wired transports in the manifest.
 Other work includes `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell; `SUP-E`
@@ -114,7 +115,7 @@ None open. New questions go here until they are decided.
 ## Decisions
 
 - **Workspace size.** Prefer [30 or fewer workspace members](simplify.md#workspace-size).
-  CLN-G reduces the count from 26 to 24. COM-B1 brings it back to 26.
+  CLN-G reduces the count from 27 to 25. COM-B1.8 brings it back to 26.
   SUP-F2 adds a binary target within `consortium-cfg`. The [proposed NPU
   and CRY packages](expansion.md#planned-packages) bring the projection to 30.
   Further additions need a reason to use a separate crate.
@@ -173,7 +174,8 @@ None open. New questions go here until they are decided.
 - **Hardware evaluation is tracked per part** (2026-12-25). [BRD-A](boards.md#brd-a-hardware-evaluation)
   owns the six evaluations across ST and NXP. Completed family implementations stay under SUP-C.
 - **New crates wait for the clean-out** (2026-12-11). `COM-B1` (RPMsg) starts after `CLN`,
-  in the post-clean-out crate shape.
+  in the post-clean-out crate shape. [COM-B1.1 through COM-B1.4](../changelog/communication.md#dec-25-2026)
+  landed early in the planned RPMsg crate. The remaining steps keep their original order.
 - **The board gate is the "officially supported" threshold** (2026-12-11). TEE on a board,
   wired transports on hardware and HMI on a display are all required before a chip is
   called officially supported.

@@ -93,11 +93,11 @@ coverage that does not need hardware:
 
 - Fake MMIO, heap-backed regions, and mock doorbells for protocol logic.
 - trybuild and insta snapshots for proc-macro behavior.
-- `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`
+- `cargo test -p consortium-ipc-memory --no-default-features --test async_atomic_waker_test`
   for the no-std-shaped shared-memory future path.
-- UART protocol changes should run `cargo test -p consortium-ipc-transport-uart`, the
-  same with `--no-default-features`, and `cargo test -p consortium-ipc-transport-uart --features unix`.
-- FDCAN protocol changes should run `cargo test -p consortium-ipc-transport-fdcan` and the
+- UART protocol changes should run `cargo test -p consortium-ipc-uart`, the
+  same with `--no-default-features`, and `cargo test -p consortium-ipc-uart --features unix`.
+- FDCAN protocol changes should run `cargo test -p consortium-ipc-fdcan` and the
   same with `--no-default-features`; the second runs the identical tests as `no_std`.
 
 ### Pull requests

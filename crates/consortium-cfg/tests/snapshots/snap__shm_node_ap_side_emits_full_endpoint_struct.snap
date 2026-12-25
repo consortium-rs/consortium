@@ -2,13 +2,13 @@
 source: crates/consortium-cfg/tests/snap.rs
 expression: items(tokens)
 ---
-::consortium_ipc_transport_memory::channels!(PING, PONG);
-::consortium_ipc_transport_memory::impl_channel!(
+::consortium_ipc_memory::channels!(PING, PONG);
+::consortium_ipc_memory::impl_channel!(
     PING, ::consortium_core::ipc::Primary, ::consortium_core::bell::ipcc::IpccDoorbell <
     ::consortium_core::ipc::Primary, 1usize >, ::consortium_runtime_app::uio::UioRegion,
     ::shared::Ping, ::shared::Pong, ::consortium_core::codec::PostcardCodec, 256usize,
 );
-::consortium_ipc_transport_memory::impl_channel!(
+::consortium_ipc_memory::impl_channel!(
     PONG, ::consortium_core::ipc::Primary, ::consortium_core::bell::ipcc::IpccDoorbell <
     ::consortium_core::ipc::Primary, 2usize >, ::consortium_runtime_app::uio::UioRegion,
     ::shared::Telemetry, ::shared::Command, ::consortium_core::codec::RkyvCodec <
@@ -17,7 +17,7 @@ expression: items(tokens)
 fn __consortium_install_channels(
     uio: &[::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>],
 ) -> ::core::result::Result<(), ::consortium_runtime_app::uio::UioDeviceError> {
-    ::consortium_ipc_transport_memory::install::<
+    ::consortium_ipc_memory::install::<
         channels::PING,
     >({
         let region = ::consortium_runtime_app::uio::UioRegion::zeroed(
@@ -46,14 +46,14 @@ fn __consortium_install_channels(
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
-            ::consortium_ipc_transport_memory::SharedMemoryTransport::<
+            ::consortium_ipc_memory::SharedMemoryTransport::<
                 ::consortium_core::ipc::Primary,
                 _,
                 _,
             >::new(chan_tx, chan_rx, doorbell, region)
         }
     });
-    ::consortium_ipc_transport_memory::install::<
+    ::consortium_ipc_memory::install::<
         channels::PONG,
     >({
         let region = ::consortium_runtime_app::uio::UioRegion::zeroed(
@@ -82,7 +82,7 @@ fn __consortium_install_channels(
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
-            ::consortium_ipc_transport_memory::SharedMemoryTransport::<
+            ::consortium_ipc_memory::SharedMemoryTransport::<
                 ::consortium_core::ipc::Primary,
                 _,
                 _,

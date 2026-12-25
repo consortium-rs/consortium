@@ -161,18 +161,18 @@ pub fn plan_fetch(
         });
     }
 
-    // The Linux application.
-    let root = frozen
-        .manifest()
-        .endpoints
-        .get(&Party::AcoreNonSecure)
-        .ok_or_else(|| PipelineError::MissingEndpoint(Party::AcoreNonSecure.to_string()))?;
-    cargo.push(CargoFetch {
-        label: "app".to_string(),
-        path: manifest_dir.join(root),
-        target: acore_linux_triple(&frozen.target().database.ap)?,
-    });
-
+    if !super::application::foreign_linux(frozen) {
+        let root = frozen
+            .manifest()
+            .endpoints
+            .get(&Party::AcoreNonSecure)
+            .ok_or_else(|| PipelineError::MissingEndpoint(Party::AcoreNonSecure.to_string()))?;
+        cargo.push(CargoFetch {
+            label: "app".to_string(),
+            path: manifest_dir.join(root),
+            target: acore_linux_triple(&frozen.target().database.ap)?,
+        });
+    }
     Ok(FetchPlan { cargo, hmi })
 }
 

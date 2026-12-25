@@ -57,7 +57,7 @@ pub use consortium_core;
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 pub use consortium_core::ipc;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
-pub use consortium_ipc_transport_memory as ipc_transport;
+pub use consortium_ipc_memory as ipc_transport;
 
 #[cfg(all(target_os = "linux", feature = "dbg"))]
 pub use consortium_dbg as dbg;

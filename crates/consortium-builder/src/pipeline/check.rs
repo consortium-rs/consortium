@@ -101,7 +101,7 @@ pub struct CheckPlan {
     /// Set when the manifest declares `[tee]` but the TA will not be checked.
     pub ta_skipped: Option<TaSkip>,
     /// The application check parameters and its generated AP init module.
-    pub application: ApplicationBuildPlan,
+    pub application: Option<ApplicationBuildPlan>,
     /// Debug ELFs with no image on disk yet: empty stand-ins written before the
     /// application is checked, so its `include_bytes!` resolves.
     pub placeholder_elfs: Vec<PathBuf>,
@@ -179,14 +179,18 @@ pub async fn plan_check(frozen: &Frozen, config: &CheckConfig) -> Result<CheckPl
         .hmi
         .as_ref()
         .map(|hmi| manifest_dir.join(&hmi.build));
-    let application = plan_application_build(
-        frozen,
-        &workspace,
-        hmi_dist.as_deref(),
-        &dbg_elfs,
-        cargo,
-        &ty_crate,
-    )?;
+    let application = if super::application::foreign_linux(frozen) {
+        None
+    } else {
+        Some(plan_application_build(
+            frozen,
+            &workspace,
+            hmi_dist.as_deref(),
+            &dbg_elfs,
+            cargo,
+            &ty_crate,
+        )?)
+    };
 
     let mut dts_files = Vec::new();
     if let Some(linux) = &config.linux {
@@ -236,7 +240,9 @@ async fn run_inner(
     let frozen = load_manifest_for_linux(&config.manifest_path, config.linux.as_deref()).await?;
     let plan = plan_check(&frozen, &config).await?;
 
-    let total = plan.firmware.len() + usize::from(plan.ta.is_some()) + 1;
+    let total = plan.firmware.len()
+        + usize::from(plan.ta.is_some())
+        + usize::from(plan.application.is_some());
     let mut steps = StepRunner::new(reporter, total);
 
     for fw in &plan.firmware {
@@ -260,19 +266,19 @@ async fn run_inner(
             .await?;
     }
 
-    let app_detail = plan.application.config.target.clone();
-    steps
-        .run("Check application", Some(&app_detail), async {
-            for path in &plan.placeholder_elfs {
-                write_placeholder_elf(path).await?;
-            }
-            write_generated_module(&plan.application.config.path, &plan.application.generated)
-                .await?;
-            ApplicationCompiler::check_with_reporter(&plan.application.config, reporter).await?;
-            Ok(())
-        })
-        .await?;
-
+    if let Some(app) = &plan.application {
+        let app_detail = app.config.target.clone();
+        steps
+            .run("Check application", Some(&app_detail), async {
+                for path in &plan.placeholder_elfs {
+                    write_placeholder_elf(path).await?;
+                }
+                write_generated_module(&app.config.path, &app.generated).await?;
+                ApplicationCompiler::check_with_reporter(&app.config, reporter).await?;
+                Ok(())
+            })
+            .await?;
+    }
     Ok(plan)
 }
 
@@ -336,6 +342,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn foreign_linux_needs_no_app_crate() {
+        let root = fabricate_project("foreign-linux");
+        let frozen = crate::pipeline::compile_manifest(
+            r#"
+[profile]
+chip="stm32mp257fak3"
+shared="./shared"
+deploy_root="/opt"
+workspace="nested"
+[endpoints]
+cm33="./firmware"
+[[ipc.channel]]
+name="sensor"
+pattern="rpmsg"
+primary="linux"
+secondary="cm33"
+doorbell="ipcc1"
+party.linux={type="Command",foreign=true}
+party.cm33={type="Reading"}
+mtu=496
+"#,
+        )
+        .unwrap();
+        let plan = plan_check(&frozen, &config(&root, None)).await.unwrap();
+        assert!(plan.application.is_none());
+        assert_eq!(plan.firmware.len(), 1);
+        assert!(plan.firmware[0].generated.contains("Params::Foreign"));
+    }
+
+    #[tokio::test]
     async fn unbuilt_debug_firmware_gets_a_placeholder() {
         let root = fabricate_project("placeholder");
         let frozen = crate::pipeline::compile_manifest(STM32).unwrap();
@@ -357,7 +393,7 @@ mod tests {
         // firmware crate through `CSTI_MCU_PATH`.
         let placeholder = std::path::absolute(placeholder_elf_path(&raw_mcu_elf(&root))).unwrap();
         assert_eq!(plan.placeholder_elfs, vec![placeholder.clone()]);
-        let generated = &plan.application.generated;
+        let generated = &plan.application.as_ref().unwrap().generated;
         assert!(
             generated.contains("::core::env!(\"CSTI_MCU_PATH\")"),
             "{generated}"
@@ -391,6 +427,8 @@ mod tests {
         assert!(plan.placeholder_elfs.is_empty());
         assert!(
             plan.application
+                .as_ref()
+                .unwrap()
                 .generated
                 .contains("\"/target/thumbv8m.main-none-eabihf/debug/melt-pot-mcu_original.elf\"")
         );

@@ -56,7 +56,9 @@ pub use memory::MemoryRegion;
 pub use party::Party;
 pub use peripheral::{Peripheral, TimerFunction};
 pub use pin::{Edge, Gpio, GpioMode, GpioUse, Initial, PadConfig, Pin, Polarity};
-pub use profile::{CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, NEVER_SLEEP_ENV, Profile, Workspace};
+pub use profile::{
+    CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, NEVER_SLEEP_ENV, Profile, RPMSG_ENV, Workspace,
+};
 pub use rcore_name::RcoreName;
 pub use remoteproc::{
     Remoteproc, RemoteprocCore, RemoteprocRegion, RemoteprocSection, RemoteprocWindowOverride,

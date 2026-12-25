@@ -12,6 +12,8 @@ Consortium models that boundary as typed messages over an explicit transport.
 Linux systems often use RPMsg: VirtIO vrings carry buffers in shared memory and a
 mailbox interrupt notifies the remote processor. RPMsg is a good fit when Linux kernel
 integration and OpenAMP interoperability are the primary requirements.
+The [RPMsg transport](../../communication/index.md#rpmsg) pairs a Linux
+character device with a controller-side remote.
 
 Consortium offers a smaller userspace-oriented path for systems that want the
 cross-core contract expressed directly in Rust. Linux maps validated memory and

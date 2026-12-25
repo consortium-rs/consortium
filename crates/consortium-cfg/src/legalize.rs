@@ -65,8 +65,11 @@ pub(crate) fn apply(
     config.gpio.values().for_each(|gpio| add(gpio.owner));
     config.dbg.cores.keys().copied().for_each(&mut add);
     for channel in &config.ipc.channels {
-        add(channel.primary.core());
-        add(channel.secondary.core());
+        for party in [channel.primary, channel.secondary] {
+            if !channel.endpoints.get(&party).is_some_and(|ep| ep.foreign) {
+                add(party.core());
+            }
+        }
     }
     let mut narrow = false;
     for core in cores {

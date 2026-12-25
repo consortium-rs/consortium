@@ -6,6 +6,64 @@ the [project changelog](index.md) has one line per item.
 
 Work from before the roadmap existed is in the [project changelog](index.md).
 
+## Dec 26, 2026
+
+- **COM-B1.6.** [Generated RPMsg channels](../../content/guide/manifest.md#rpmsg)
+  use the typed transceiver API on Linux and firmware. The builder can omit
+  either foreign endpoint while retaining Linux BSP output. Snapshots cover
+  both local endpoints and each foreign role on STM32MP25, i.MX 93 and
+  i.MX 95. Tests check address allocation, manifest errors, missing BSP
+  reservations and mailbox generation. Release builds against the i.MX 93
+  FRDM and i.MX 95 EVK Linux trees passed ELF checks and device tree
+  compilation. The i.MX 93 secure stage keeps Linux’s resource table secure
+  and exposes only the four driver fields required for attachment.
+  The STM32MP25 RPMsg release build passed strict ELF validation and
+  device tree compilation with a synthetic BSP. Board runs remain under COM-B1.7.
+- **STM32MP23 and STM32MP25 vector placement.** Generated `memory.x` starts
+  `FLASH` at the vector origin and pins `_stext` to the code window. Tests
+  check both profiles. The STM32MP25 ELF has `.isr_vectors` at `0x80100000`,
+  `.text` at `0x80101000` and `.resource_table` at `0x812f7000`.
+
+## Dec 25, 2026
+
+- **IPC crate names.** All four transports now use `consortium-ipc-*`.
+  For memory, UART and FDCAN, remove `transport-` from Cargo package names
+  and paths, and `transport_` from Rust imports and MCU runtime re-exports.
+  For example, use `consortium-ipc-memory` in `Cargo.toml` and
+  `consortium_ipc_memory` in Rust. Regenerate endpoint modules with
+  `csti build`. The runtime features `ipc-shm`, `ipc-uart` and `ipc-fdcan`
+  and the wire formats are unchanged.
+
+- **COM-B1.4.** The `unix` feature adds the Tokio Linux adapter. Temporary
+  sysfs trees exercise remoteproc selection, ambiguous services, delayed
+  discovery and open errors. Linux `SOCK_SEQPACKET` tests cover stale replies,
+  schema mismatch, packet boundaries, short buffers, full queues, cancellation
+  and peer loss. Actual BSP driver binding and restarts need board runs.
+- **COM-B1.3.** Firmware announces once and responds to Linux's first hello.
+  A changed nonce preserves the next handshake across reunification.
+  Host tests cover both startup orders, mismatch replies, application restart,
+  data identical to a control packet and the first raw foreign message.
+  The [user guide](../../communication/index.md#rpmsg) covers both modes.
+
+- **COM-B1.2.** The controller remote multiplexes endpoint addresses over
+  two Linux-owned rings. Host tests exercise the IPCC busy interval, shared
+  mailbox lines, deferred notifications, cancellation and a stalled reader.
+  The crate built for ARMv6-M, ARMv7E-M and ARMv8-M Mainline. STM32MP25 ELF
+  checks found the table at `0x812f7000` with a 140-byte writable table for
+  RPMsg and a 68-byte trace table otherwise. The MP23 profile uses the same
+  page. Firmware still wires the remote manually. The DK echo test, discovery
+  and generated endpoints remain in the [plan](../communication/com-b1-rpmsg.md).
+
+- **COM-B1.1.** `consortium-ipc-rpmsg` encodes RPMsg headers and name-service
+  messages and implements both sides of a virtio split ring. Host tests cover
+  Linux layout offsets, full and empty queues, 16-bit wrap, out-of-order
+  completion, malformed entries and notification suppression. Loom models
+  the index and flag race. The optional OpenAMP test passed with each Rust
+  role against STM32CubeMP2's `virtqueue.c` using host libmetal stubs.
+  The communication host suite and crate Clippy checks passed. The crate
+  built for ARMv6-M, ARMv7E-M and ARMv8-M Mainline. Mailbox delivery and
+  memory ordering on hardware still need board runs.
+
 ## Dec 18, 2026
 
 - **COM-A2.** `Schema::SCHEMA` combines ordered field names, nested schemas, array

@@ -21,7 +21,7 @@
 //! `nb` traits, and a bus carries discrete frames rather than bytes. So the
 //! kernel declares this three-trait seam, and each chip HAL implements it on
 //! its own CAN halves (`can::CanTx<'_, Async>`, `can::CanRx<'_, Async>`), so a
-//! transport such as `consortium-ipc-transport-fdcan` takes them with no
+//! transport such as `consortium-ipc-fdcan` takes them with no
 //! adapter. It lives here rather than in the transport because whichever crate
 //! declares the traits must be one the chip HAL can implement them for: the
 //! kernel sits below both, and the orphan rule then needs no local newtypes.

@@ -279,7 +279,7 @@ pub struct PipelinePlan {
     /// TA build parameters, when the manifest declares `[tee]`.
     pub ta: Option<OpteeConfiguration>,
     /// The application build plan and its generated AP init module.
-    pub application: ApplicationBuildPlan,
+    pub application: Option<ApplicationBuildPlan>,
     /// Linux device-tree fragment and board wrapper.
     pub device_tree: Option<consortium_cfg::emit::linux::RenderedDts>,
     /// Kernel configuration and optional Yocto integration.
@@ -287,7 +287,7 @@ pub struct PipelinePlan {
     /// Entries the board's boot firmware must contain, with their report.
     pub platform_files: Vec<(String, String)>,
     /// The systemd unit to render.
-    pub systemd: SystemdUnitConfig,
+    pub systemd: Option<SystemdUnitConfig>,
 }
 
 /// Loads and validates the manifest at `manifest_path`.
@@ -460,14 +460,18 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
     )?;
 
     // Stage 5: application plan (AP module embeds the resolved firmware ELFs).
-    let application = application::plan_application_build(
-        frozen,
-        &workspace,
-        hmi_dist.as_deref(),
-        &dbg_elfs,
-        cargo,
-        &ty_crate,
-    )?;
+    let application = if application::foreign_linux(frozen) {
+        None
+    } else {
+        Some(application::plan_application_build(
+            frozen,
+            &workspace,
+            hmi_dist.as_deref(),
+            &dbg_elfs,
+            cargo,
+            &ty_crate,
+        )?)
+    };
 
     // Stage 6: the board wrapper, its fragment and kernel integration artifacts.
     let target_cores: Vec<String> = firmware.iter().map(|p| p.core.to_string()).collect();
@@ -486,7 +490,10 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
     let platform_files = consortium_cfg::emit::platform::files(frozen)?;
 
     // Stage 7: systemd unit.
-    let systemd = systemd_config(frozen, &application.config.path).await?;
+    let systemd = match &application {
+        Some(app) => Some(systemd_config(frozen, &app.config.path).await?),
+        None => None,
+    };
 
     Ok(PipelinePlan {
         manifest_dir,
@@ -546,7 +553,8 @@ pub async fn execute(
     let total_steps = plan.firmware.len()
         + usize::from(config.hmi.is_some())
         + usize::from(plan.ta.is_some())
-        + 2
+        + 1
+        + usize::from(plan.application.is_some())
         + usize::from(plan.device_tree.is_some())
         + config.bitbake.len();
     let mut steps = StepRunner::new(reporter, total_steps);
@@ -606,23 +614,25 @@ pub async fn execute(
         None => None,
     };
 
-    let app_detail = plan.application.config.target.clone();
-    let application = steps
-        .run("Build application", Some(&app_detail), async {
-            write_generated_module(&plan.application.config.path, &plan.application.generated)
-                .await?;
-            let app =
-                ApplicationCompiler::build_with_reporter(plan.application.config.clone(), reporter)
-                    .await?;
-            Ok(app)
-        })
-        .await?;
-
-    let systemd_units = vec![(
-        plan.systemd.file_name(),
-        systemd::render_unit(&plan.systemd),
-    )];
-
+    let application = if let Some(app) = &plan.application {
+        let app_detail = app.config.target.clone();
+        let application = steps
+            .run("Build application", Some(&app_detail), async {
+                write_generated_module(&app.config.path, &app.generated).await?;
+                let app =
+                    ApplicationCompiler::build_with_reporter(app.config.clone(), reporter).await?;
+                Ok(app)
+            })
+            .await?;
+        Some(application)
+    } else {
+        None
+    };
+    let systemd_units: Vec<_> = plan
+        .systemd
+        .iter()
+        .map(|unit| (unit.file_name(), systemd::render_unit(unit)))
+        .collect();
     let uio = !frozen.analyses()?.linux.uio.devices.is_empty();
     let recipe_name = config.bitbake.iter().find_map(|action| match action {
         BitbakeAction::InvokeBitbake {
@@ -655,7 +665,7 @@ pub async fn execute(
             let inputs = dist::DistAssemblyInputs {
                 firmware: &firmware_outputs,
                 firmware_originals: &firmware_originals,
-                application: &application,
+                application: application.as_deref(),
                 ta: ta.as_deref(),
                 hmi: config
                     .hmi
@@ -699,7 +709,7 @@ pub async fn execute(
             } if *dry_run => Some(recipe_spec(
                 recipe,
                 &frozen.manifest().profile.deploy_root,
-                &application,
+                application.as_deref(),
                 &firmware_outputs,
                 ta.as_deref(),
                 config
@@ -707,7 +717,7 @@ pub async fn execute(
                     .as_ref()
                     .map(|hmi| hmi.engine)
                     .filter(|_| hmi_dist.is_some()),
-                &plan.systemd.file_name(),
+                systemd_units.first().map(|(name, _)| name.as_str()),
                 uio,
             )?),
             _ => None,
@@ -758,11 +768,11 @@ pub async fn execute(
 fn recipe_spec(
     recipe_name: &str,
     deploy_root: &str,
-    application: &Path,
+    application: Option<&Path>,
     firmware_outputs: &HashMap<VisibleCore, PathBuf>,
     ta: Option<&Path>,
     hmi: Option<consortium_cfg::config::HmiEngine>,
-    systemd_unit: &str,
+    systemd_unit: Option<&str>,
     uio: bool,
 ) -> Result<RecipeSpec, PipelineError> {
     let file_name = |path: &Path| -> Result<String, PipelineError> {
@@ -781,14 +791,14 @@ fn recipe_spec(
     Ok(RecipeSpec {
         recipe_name: recipe_name.to_string(),
         deploy_root: deploy_root.to_string(),
-        app_bin: file_name(application)?,
+        app_bin: application.map(file_name).transpose()?,
         firmware,
         ta: ta.map(file_name).transpose()?,
         hmi: hmi.map(|engine| match engine {
             consortium_cfg::config::HmiEngine::Cog => bsp::HmiAssets::Web,
             consortium_cfg::config::HmiEngine::Pocket => bsp::HmiAssets::Pocket,
         }),
-        systemd_unit: systemd_unit.to_string(),
+        systemd_unit: systemd_unit.map(str::to_owned),
         uio,
     })
 }
@@ -1175,26 +1185,52 @@ mod tests {
         // assert on the embedded path literal rather than the whole call.)
         // The path is relative to the lone firmware crate, which the application
         // build receives as `CSTI_MCU_PATH`.
-        assert!(plan.application.generated.contains("include_bytes!"));
         assert!(
             plan.application
+                .as_ref()
+                .unwrap()
+                .generated
+                .contains("include_bytes!")
+        );
+        assert!(
+            plan.application
+                .as_ref()
+                .unwrap()
                 .generated
                 .contains("::core::env!(\"CSTI_MCU_PATH\")")
         );
         let relative = original_elf.strip_prefix(root.join("firmware")).unwrap();
         assert!(
             plan.application
+                .as_ref()
+                .unwrap()
                 .generated
                 .contains(&format!("\"/{}\"", relative.display()))
         );
-        let workspace = plan.application.config.workspace.as_ref().unwrap();
+        let workspace = plan
+            .application
+            .as_ref()
+            .unwrap()
+            .config
+            .workspace
+            .as_ref()
+            .unwrap();
         assert_eq!(
             workspace.mcu_dir.as_deref(),
             Some(root.join("firmware").as_path())
         );
-        assert_eq!(plan.application.config.target, "aarch64-unknown-linux-gnu");
         assert_eq!(
-            plan.application.config.hmi.as_ref().unwrap(),
+            plan.application.as_ref().unwrap().config.target,
+            "aarch64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            plan.application
+                .as_ref()
+                .unwrap()
+                .config
+                .hmi
+                .as_ref()
+                .unwrap(),
             &crate::compile::env::HmiConfig::Cog {
                 dist: "/opt/consortium/www".to_string(),
                 debug_url: Some("http://127.0.0.1:5173/".to_string()),
@@ -1205,7 +1241,10 @@ mod tests {
         assert!(plan.ta.is_some());
 
         // Stage 6: systemd ExecStart uses the app binary under the deploy root.
-        assert_eq!(plan.systemd.exec_start, "/opt/consortium/app/melt-pot-app");
+        assert_eq!(
+            plan.systemd.as_ref().unwrap().exec_start,
+            "/opt/consortium/app/melt-pot-app"
+        );
 
         let dts = plan.device_tree.as_ref().expect("device tree planned");
         assert_eq!(dts.wrapper_name, "test-board-consortium.dts");

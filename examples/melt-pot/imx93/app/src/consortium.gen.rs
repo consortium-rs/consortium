@@ -1,5 +1,5 @@
-::consortium_ipc_transport_memory::channels!(SENSOR);
-::consortium_ipc_transport_memory::impl_channel!(
+::consortium_ipc_memory::channels!(SENSOR);
+::consortium_ipc_memory::impl_channel!(
     SENSOR, ::consortium_core::ipc::Primary, ::consortium_core::bell::mu::MuDoorbell <
     ::consortium_core::ipc::Primary, 1usize >, ::consortium_runtime_app::uio::UioRegion,
     ::melt_pot_shared::Command, ::melt_pot_shared::SensorReading,
@@ -8,7 +8,7 @@
 fn __consortium_install_channels(
     uio: &[::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>],
 ) -> ::core::result::Result<(), ::consortium_runtime_app::uio::UioDeviceError> {
-    ::consortium_ipc_transport_memory::install::<
+    ::consortium_ipc_memory::install::<
         channels::SENSOR,
     >({
         let region = ::consortium_runtime_app::uio::UioRegion::zeroed(
@@ -37,7 +37,7 @@ fn __consortium_install_channels(
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
-            ::consortium_ipc_transport_memory::SharedMemoryTransport::<
+            ::consortium_ipc_memory::SharedMemoryTransport::<
                 ::consortium_core::ipc::Primary,
                 _,
                 _,
@@ -165,16 +165,15 @@ fn init(
 #[allow(dead_code)]
 enum ConsortiumError {
     Init(ConsortiumInitError),
-    Connect(::consortium_ipc_transport_memory::ConnectError),
+    Connect(::consortium_ipc_memory::ConnectError),
 }
 impl ::core::convert::From<ConsortiumInitError> for ConsortiumError {
     fn from(e: ConsortiumInitError) -> Self {
         Self::Init(e)
     }
 }
-impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
-for ConsortiumError {
-    fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+impl ::core::convert::From<::consortium_ipc_memory::ConnectError> for ConsortiumError {
+    fn from(e: ::consortium_ipc_memory::ConnectError) -> Self {
         Self::Connect(e)
     }
 }

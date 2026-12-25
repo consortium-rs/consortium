@@ -53,9 +53,9 @@ and then generated**:
   descriptor header, doorbells (STM32 IPCC and HSEM, i.MX MU, and GPIO), the transport
   traits and `Connect` rendezvous, codec families (postcard/prost/rkyv), the logging
   facade, and the `ipc` typed channels and transceivers.
-- **IPC transports** — shared memory (`consortium-ipc-transport-memory`), a
-  COBS/CRC-framed UART transport, and a segmenting FDCAN transport, each with its chip
-  glue behind chip features.
+- **IPC transports** — shared memory (`consortium-ipc-memory`), COBS/CRC-framed
+  serial links (`consortium-ipc-uart`), segmented CAN and CAN FD
+  (`consortium-ipc-fdcan`), and Linux-hosted RPMsg (`consortium-ipc-rpmsg`).
 - **TEE** — `consortium-tee` OP-TEE contracts: `TeeParam` conversion between Rust values
   and TEE value/memref slots, codec-backed serialized parameters, and derive macros
   shared by the client-application and trusted-application sides.

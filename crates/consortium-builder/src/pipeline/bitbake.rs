@@ -260,11 +260,11 @@ mod tests {
         RecipeSpec {
             recipe_name: "meta-consortium".to_string(),
             deploy_root: "/opt/consortium".to_string(),
-            app_bin: "melt-pot-app".to_string(),
+            app_bin: Some("melt-pot-app".to_string()),
             firmware: vec!["cm33.elf".to_string()],
             ta: Some("uuid.ta".to_string()),
             hmi: Some(consortium_cfg::emit::bsp::HmiAssets::Web),
-            systemd_unit: "consortium-app.service".to_string(),
+            systemd_unit: Some("consortium-app.service".to_string()),
             uio: false,
         }
     }

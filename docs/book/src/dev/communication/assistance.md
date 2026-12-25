@@ -1,6 +1,6 @@
 # Communication assistance
 
-Start with the affected `consortium-ipc-transport-*` crate or `consortium-dbg`.
+Start with the affected `consortium-ipc-*` crate or `consortium-dbg`.
 Read [kernel assistance](https://github.com/consortium-rs/consortium/blob/main/AGENTS.md#contract-kernel) for transport bounds, codec
 lifetimes and waits. Keep drivers in [Support](../support/assistance.md).
 The [communication notes](index.md) also include planned protocols.
@@ -20,7 +20,7 @@ The [communication notes](index.md) also include planned protocols.
   to progress. Check the registration race in `tests/async_tokio/recv.rs`.
 
 Check the observable result at each acknowledgement boundary in
-`consortium-ipc-transport-memory`:
+`consortium-ipc-memory`:
 
 | Condition                                                   | Expected behavior                                                                       |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -74,12 +74,12 @@ descriptor, then waits with the target architecture's WFI instruction.
 ## Validation
 
 - Run `just test communication host` for transports and debug logging.
-- Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`
+- Use `cargo test -p consortium-ipc-memory --no-default-features --test async_atomic_waker_test`
   for the no-std-shaped shared-memory future path.
-- UART protocol changes should run `cargo test -p consortium-ipc-transport-uart`,
-  `cargo test -p consortium-ipc-transport-uart --no-default-features`, and
-  `cargo test -p consortium-ipc-transport-uart --features unix` for pseudo-terminal
+- UART protocol changes should run `cargo test -p consortium-ipc-uart`,
+  `cargo test -p consortium-ipc-uart --no-default-features`, and
+  `cargo test -p consortium-ipc-uart --features unix` for pseudo-terminal
   integration (Linux only; the `pty_e2e` test is compiled out elsewhere).
-- FDCAN protocol changes should run `cargo test -p consortium-ipc-transport-fdcan` and
+- FDCAN protocol changes should run `cargo test -p consortium-ipc-fdcan` and
   the same with `--no-default-features`. Both must pass: the second is what proves the
   one-impl-family claim, since it runs the identical `loopback` test as `no_std`.

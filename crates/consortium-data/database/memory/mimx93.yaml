@@ -133,6 +133,14 @@ platform:
               boot_glbac: 0
 remoteproc:
   cm33:
+    # Linux vdev0vring0, vdev0vring1 and vdev0buffer reservations.
+    rpmsg:
+      doorbell: mu1
+      lines: [5, 5]
+      windows:
+        - { base: 0xa4000000, length: 0x8000 }
+        - { base: 0xa4008000, length: 0x8000 }
+        - { base: 0xa4020000, length: 0x100000 }
     # From mainline `imx93.dtsi` (`cm33: remoteproc-cm33`), the FRDM board's
     # `imx93-11x11-frdm.dts`, and the loader's address-translation table
     # (`imx_rproc_att_imx93` in `drivers/remoteproc/imx_rproc.c`).

@@ -73,7 +73,7 @@ use self::registers::{
     cr::{FlagRegister, GeneralInterruptRegister},
     offsets,
 };
-use super::{BellA, BellError, BellHw, LineSet};
+use super::{BellA, BellError, BellHw, LineSet, TxReady};
 
 // The chip features select different instance counts and base tables. Reject
 // mixed selections, including those Cargo unifies across different dependents.
@@ -218,6 +218,15 @@ impl<S: Side, const N: usize> Mu<S, N> {
 /// Bits of a [`LineSet`] that hold GI lines; RF lines sit above them.
 const GI_MASK: LineSet = (1 << MU_GI_CHAN_COUNT) - 1;
 
+impl<S: Side, const N: usize> TxReady for Mu<S, N> {
+    fn tx_ready(&self, line: MuLine) -> bool {
+        match line {
+            MuLine::Rf(rf) => self.flags(offsets::TSR) & (1 << rf) != 0,
+            MuLine::Gi(gi) => self.gi(offsets::GCR) & (1 << gi) == 0,
+        }
+    }
+}
+
 // SAFETY: `PHYS_BASE` is the vetted `base::BASE` entry plus the window offset;
 // `raw_pending` and `asserted` read the raw `GSR`/`RSR`, independent of
 // `GIER`/`RCR`; every write touches only the line bits it is given; channel ids
@@ -259,7 +268,7 @@ unsafe impl<S: Side, const N: usize> BellHw for Mu<S, N> {
             MuLine::Rf(rf) => {
                 // `TSR[TEn]` clear means the previous token is unread, so the peer's
                 // receive-full flag is still raised; writing again would be lost.
-                if self.flags(offsets::TSR) & (1 << rf) != 0 {
+                if self.tx_ready(line) {
                     // SAFETY: `rf < 4`, so `TRn` is in the window; `ring` is its
                     // sole writer.
                     unsafe { self.write(offsets::TR0 + u32::from(rf) * 4, RF_TOKEN) };

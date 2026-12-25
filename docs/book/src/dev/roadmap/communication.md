@@ -18,16 +18,29 @@
   - The Linux side is file I/O on `rpmsg_char`. The large piece is a `no_std` virtio vring
     and RPMsg stack for the controller core; the resource table's vdev entry already
     exists in `consortium-runtime-mcu`.
-  - Links run between Linux and a controller core, or between two controller cores. Either
-    end can be non-Consortium code.
+  - Linux is always the host (`primary`). Each link has one controller core as
+    the remote (`secondary`). Reject controller-to-controller links and reversed roles.
+    Either end can use non-Consortium code without changing its role.
   - The name-service announcement is a rendezvous, so it implements `Connect`.
   - The kernel mailbox drivers (`stm32_ipcc`, `imx_mu`) take the whole block, so one IPCC
-    or MU instance is either all RPMsg or all UIO. The manifest should reject a mix.
+    or MU instance is either all RPMsg or all UIO. The manifest rejects a mix.
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
-  - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
+  - The drop-in claim covers the traits only: RPMsg carries 495 bytes between Consortium peers or 496 with a foreign peer, the
     kernel copies every message, and there is no `AckSendTransport`.
   - The [crate split](../communication/com-b1-rpmsg.md#decisions) retires `consortium-dbg`
     and adds `consortium-ipc-rpmsg`, `consortium-dbg-memory` and `consortium-dbg-rpmsg`.
+  - [x] **[COM-B1.1 Wire format and rings](../communication/com-b1-rpmsg.md#com-b11-wire-format-and-rings).**
+        [Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+  - [x] **[COM-B1.2 Controller-core remote](../communication/com-b1-rpmsg.md#com-b12-the-controller-core-remote).**
+        [Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+  - [x] **[COM-B1.3 Connect, restarts and foreign peers](../communication/com-b1-rpmsg.md#com-b13-connect-restarts-and-foreign-peers).**
+        [Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+  - [x] **[COM-B1.4 Linux adapter](../communication/com-b1-rpmsg.md#com-b14-the-linux-half).**
+        [Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+  - ~~**COM-B1.5 Controller-core host.**~~
+  - [x] **[COM-B1.6 Manifest and generated code](../communication/com-b1-rpmsg.md#com-b16-manifest-and-generated-code).**
+        [Done (2026-12-26)](../changelog/communication.md#dec-26-2026).
+  - [ ] **[COM-B1.7 Board runs](../communication/com-b1-rpmsg.md#com-b17-board-runs).**
   - [ ] **[COM-B1.8 Debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging).**
         After the COM-B1.7 board runs, add an optional RPMsg backend alongside
         the default shared-memory ring. The MCU runtime owns logging and panic

@@ -165,7 +165,12 @@ const _: () = {
     assert!(size_of::<FwRscVdev>() == 24);
 };
 
-use core::mem::offset_of;
+use core::{
+    cell::UnsafeCell,
+    mem::offset_of,
+    ptr::addr_of,
+    sync::atomic::{Ordering, fence},
+};
 
 /// Number of resource entries described by [`SharedResourceTable`].
 const NUM_RESOURCE_ENTRIES: usize = 2;
@@ -276,20 +281,237 @@ impl SharedResourceTable {
     }
 }
 
-// SAFETY: the resource table is a plain POD layout read cross-core by the host;
-// it holds no `Sync`-unsafe interior state. `#[repr(C, packed)]` fixes the ABI.
-unsafe impl Sync for SharedResourceTable {}
+/// A firmware image without RPMsg keeps the original trace record only.
+#[repr(C, align(4))]
+pub struct TraceTable {
+    header: ResourceTable,
+    offset: u32,
+    trace_type: u32,
+    trace: FwRscTrace,
+}
 
-/// The resource table linked into the `.resource_table` ELF section the host
-/// reads when booting this firmware. Replace the trace address/size with the
-/// buffer your firmware actually logs into.
-///
-/// The section is applied only on bare-metal targets (`target_os = "none"`),
-/// which are the ELF firmware targets that remoteproc actually reads it from.
-/// Host builds exist solely for `cargo clippy`/`cargo test`, and a bare
-/// `.resource_table` is not a legal Mach-O section specifier (those need a
-/// `__SEGMENT,__section` pair), so applying it unconditionally fails the macOS
-/// host lint.
+impl TraceTable {
+    pub const fn new(trace_da: u32, trace_len: u32) -> Self {
+        Self {
+            header: ResourceTable {
+                ver: 1,
+                num: 1,
+                reserved: [0; 2],
+            },
+            offset: offset_of!(Self, trace_type) as u32,
+            trace_type: RSC_TRACE,
+            trace: SharedResourceTable::new(trace_da, trace_len).trace,
+        }
+    }
+}
+
+/// A Linux-writable resource table. Map this section non-cacheable on firmware.
+/// Never borrow the packed fields, even after the host sets DRIVER_OK.
+#[repr(C, align(4))]
+pub struct RpmsgTable(UnsafeCell<SharedResourceTable>);
+
+// SAFETY: firmware only reads host-owned fields through aligned volatile loads.
+// The cell has no public mutation API. Linux writes the layout before DRIVER_OK.
+unsafe impl Sync for RpmsgTable {}
+
+/// A snapshot taken after Linux has finished setting up both queues.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Driver {
+    pub features: u32,
+    /// Device addresses in firmware TX, firmware RX order.
+    pub rings: [u32; 2],
+}
+
+impl RpmsgTable {
+    pub const fn new(trace_da: u32, trace_len: u32) -> Self {
+        Self(UnsafeCell::new(SharedResourceTable::new(
+            trace_da, trace_len,
+        )))
+    }
+
+    pub fn status(&self) -> u8 {
+        // SAFETY: the cell lives for this borrow and status is byte-aligned.
+        let status = unsafe { addr_of!((*self.0.get()).vdev.status) };
+        // SAFETY: status is a host-written byte in this table.
+        unsafe { status.read_volatile() }
+    }
+
+    /// Do not touch a ring until DRIVER_OK. A failed or resetting driver is
+    /// not ready. The caller must still validate the addresses against its map.
+    pub fn driver(&self) -> Option<Driver> {
+        Driver::read(self.status(), || {
+            let table = self.0.get();
+            // SAFETY: all three words are in the aligned cell at the ABI offsets
+            // asserted below. No references into the packed layout are formed.
+            let features = unsafe { addr_of!((*table).vdev.gfeatures) };
+            // SAFETY: the first descriptor address is word-aligned at offset 52.
+            let tx = unsafe { addr_of!((*table).vring0.da) };
+            // SAFETY: the second descriptor address is word-aligned at offset 72.
+            let rx = unsafe { addr_of!((*table).vring1.da) };
+            let word = |ptr: *const u32| {
+                // SAFETY: only the three aligned host-owned words above are passed here.
+                u32::from_le(unsafe { ptr.read_volatile() })
+            };
+            (word(features), [word(tx), word(rx)])
+        })
+    }
+}
+
+impl Driver {
+    #[doc(hidden)]
+    pub fn read(status: u8, snapshot: impl FnOnce() -> (u32, [u32; 2])) -> Option<Self> {
+        const DRIVER_OK: u8 = 4;
+        const NEEDS_RESET: u8 = 64;
+        const FAILED: u8 = 128;
+        if status & (DRIVER_OK | NEEDS_RESET | FAILED) != DRIVER_OK {
+            return None;
+        }
+        fence(Ordering::Acquire);
+        let (features, rings) = snapshot();
+        if rings.contains(&FW_RSC_ADDR_ANY) || rings[0] == rings[1] {
+            return None;
+        }
+        Some(Self { features, rings })
+    }
+}
+
+/// The i.MX 93 secure stage leaves system TCM block 30 secure across
+/// remoteproc restarts. Expose only the four negotiated fields, never an
+/// address or offset supplied by the caller. The ABI offsets are checked below.
+#[doc(hidden)]
+#[cfg(rpmsg)]
+#[macro_export]
+macro_rules! rpmsg_table_veneers {
+    () => {
+        ::core::arch::global_asm!(r#"
+    .syntax unified
+    .cpu cortex-m33
+    .thumb
+    .macro rpmsg_field name, load, offset
+    .pushsection .nsc, "ax", %progbits
+    .global \name
+    .type \name, %function
+    .thumb_func
+\name:
+    sg
+    b.w .Lread_\name
+    .size \name, . - \name
+    .popsection
+    .pushsection .s1_text, "ax", %progbits
+    .thumb_func
+.Lread_\name:
+    ldr r0, ={table}
+    \load r0, [r0, #\offset]
+    bxns lr
+    .popsection
+    .endm
+    rpmsg_field __pmi_cmse_status, ldrb, 48
+    rpmsg_field __pmi_cmse_features, ldr, 40
+    rpmsg_field __pmi_cmse_tx, ldr, 52
+    rpmsg_field __pmi_cmse_rx, ldr, 72
+    .pushsection .s1_text, "ax", %progbits
+    .ltorg
+    .popsection
+"#, table=sym $crate::rsc_table::RSC_TABLE);
+        fn __rpmsg_secure_driver()->Option<$crate::rsc_table::Driver>{
+            unsafe extern "C"{
+                fn __pmi_cmse_status()->u32;
+                fn __pmi_cmse_features()->u32;
+                fn __pmi_cmse_tx()->u32;
+                fn __pmi_cmse_rx()->u32;
+            }
+            // SAFETY: the four leaf veneers above accept no inputs, use only
+            // the return register and read fixed fields in the linked table.
+            unsafe {
+                $crate::rsc_table::Driver::read(__pmi_cmse_status() as u8,||{
+                    (__pmi_cmse_features(),[__pmi_cmse_tx(),__pmi_cmse_rx()])
+                })
+            }
+        }
+    }
+}
+
+const _: () = {
+    assert!(size_of::<TraceTable>() == 68);
+    assert!(size_of::<RpmsgTable>() == 140);
+    assert!(offset_of!(SharedResourceTable, vdev.gfeatures) == 40);
+    assert!(offset_of!(SharedResourceTable, vdev.status) == 48);
+    assert!(offset_of!(SharedResourceTable, vring0.da) == 52);
+    assert!(offset_of!(SharedResourceTable, vring1.da) == 72);
+};
+
+/// The builder selects exactly one table for each remoteproc firmware ELF.
+#[cfg(rpmsg)]
 #[cfg_attr(target_os = "none", unsafe(link_section = ".resource_table"))]
 #[used]
-pub static RSC_TABLE: SharedResourceTable = SharedResourceTable::new(0x0000_0000, 0);
+pub static RSC_TABLE: RpmsgTable = RpmsgTable::new(0, 0);
+
+/// Trace-only table for all other builds.
+#[cfg(not(rpmsg))]
+#[cfg_attr(target_os = "none", unsafe(link_section = ".resource_table"))]
+#[used]
+pub static RSC_TABLE: TraceTable = TraceTable::new(0, 0);
+
+/// Return the linked table if this firmware advertises RPMsg.
+pub fn rpmsg() -> Option<&'static RpmsgTable> {
+    #[cfg(rpmsg)]
+    {
+        Some(&RSC_TABLE)
+    }
+    #[cfg(not(rpmsg))]
+    {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selected_table() {
+        assert_eq!(rpmsg().is_some(), cfg!(rpmsg));
+        let trace = TraceTable::new(0, 0);
+        let count = trace.header.num;
+        assert_eq!((count, trace.offset, trace.trace_type), (1, 20, RSC_TRACE));
+    }
+
+    #[test]
+    fn linux_updates_are_observed_after_driver_ok() {
+        let table = RpmsgTable::new(0, 0);
+        let base = table.0.get().cast::<u8>();
+        let write = |offset, value: u32| {
+            // SAFETY: simulate a Linux write to an aligned word in this local table.
+            unsafe {
+                base.wrapping_add(offset)
+                    .cast::<u32>()
+                    .write_volatile(value.to_le())
+            }
+        };
+        let status = |value| {
+            // SAFETY: byte 48 is the status field in this local table.
+            unsafe { base.wrapping_add(48).write_volatile(value) }
+        };
+        status(7);
+        assert_eq!(table.driver(), None);
+        status(3);
+        write(40, 1);
+        write(52, 0x1000);
+        write(72, 0x2000);
+        assert_eq!(table.driver(), None);
+        status(7);
+        assert_eq!(
+            table.driver(),
+            Some(Driver {
+                features: 1,
+                rings: [0x1000, 0x2000]
+            })
+        );
+        status(0x87);
+        assert_eq!(table.driver(), None);
+        status(0x47);
+        assert_eq!(table.driver(), None);
+        status(0);
+        assert_eq!(table.driver(), None);
+    }
+}

@@ -34,6 +34,7 @@ pub mod ipc;
 pub mod memory_x;
 pub mod peripheral;
 pub mod region;
+mod rpmsg;
 pub(crate) mod scmi;
 pub mod time;
 
@@ -94,13 +95,15 @@ fn initialize_core(
         .get(&core)
         .map(Vec::as_slice)
         .unwrap_or_default();
-    let endpoints = crate::emit::rust::ipc::initialize_instances(
+    let rpmsg = rpmsg::bindings(analyses, core, ty_crate);
+    let endpoints = ipc::initialize_all(
         &ShmNode::new(participating.clone()),
         core,
         &uio_ident,
         ty_crate,
         &analyses.cores.peripherals.hal_crate,
         available,
+        &rpmsg,
     );
 
     match core {
@@ -109,9 +112,10 @@ fn initialize_core(
         // Cortex-M controllers additionally get an `init` entry point that
         // programs the MPU and NVIC before constructing the endpoints.
         VisibleCore::Mcore(_) => {
-            let doorbells =
+            let mut doorbells =
                 ShmNode::new(participating.clone()).doorbell_singletons(core, available);
-            return controller_init(analyses, debug, core, endpoints, doorbells);
+            doorbells.extend(rpmsg.singleton.clone());
+            return controller_init(analyses, debug, core, endpoints, doorbells, &rpmsg);
         }
         // Other controller families (Cortex-R, RISC-V) have no Cortex-M
         // MPU/NVIC weave yet; emit just the endpoint module.
@@ -176,6 +180,8 @@ fn initialize_core(
         quote! {}
     };
 
+    let rpmsg_variant = &rpmsg.variant;
+    let rpmsg_from = &rpmsg.from;
     quote! {
         #endpoints
 
@@ -260,17 +266,19 @@ fn initialize_core(
         #[allow(dead_code)]
         enum ConsortiumError {
             Init(ConsortiumInitError),
-            Connect(::consortium_ipc_transport_memory::ConnectError),
+            Connect(::consortium_ipc_memory::ConnectError),
+            #rpmsg_variant
         }
+        #rpmsg_from
 
         impl ::core::convert::From<ConsortiumInitError> for ConsortiumError {
             fn from(e: ConsortiumInitError) -> Self { Self::Init(e) }
         }
 
-        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+        impl ::core::convert::From<::consortium_ipc_memory::ConnectError>
             for ConsortiumError
         {
-            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+            fn from(e: ::consortium_ipc_memory::ConnectError) -> Self {
                 Self::Connect(e)
             }
         }
@@ -309,6 +317,7 @@ fn controller_init(
     core: VisibleCore,
     endpoints: proc_macro2::TokenStream,
     doorbell_arguments: Vec<syn::Ident>,
+    rpmsg: &rpmsg::Bindings,
 ) -> proc_macro2::TokenStream {
     use quote::quote;
 
@@ -487,10 +496,11 @@ fn controller_init(
     // depending on (or colliding with) the firmware crate's own `use`.
     // Vectors are bare-metal only: the host trybuild harness never links the
     // chip `rt` vector table, matching the `init` gate.
-    let mut vectors = analyses
-        .vectors
-        .doorbells
-        .vectors(&core, &analyses.cores.peripherals.hal_crate);
+    let mut vectors = analyses.vectors.doorbells.vectors_with_rpmsg(
+        &core,
+        &analyses.cores.peripherals.hal_crate,
+        rpmsg.block.as_deref(),
+    );
     if !time_isr.is_empty() {
         vectors.insert(0, time_isr);
     }
@@ -561,6 +571,8 @@ fn controller_init(
         (scmi::provider_alias(agent), scmi::initialize(agent, &hal))
     });
     let ccm_snapshot = imx93.then(|| quote! { #hal::clock::Clocks::snapshot().install(); });
+    let rpmsg_variant = &rpmsg.variant;
+    let rpmsg_from = &rpmsg.from;
     quote! {
         #endpoints
         #stage
@@ -625,14 +637,16 @@ fn controller_init(
         #[cfg_attr(not(target_os = "none"), derive(Debug))]
         #[allow(dead_code)]
         enum ConsortiumError {
-            Connect(::consortium_ipc_transport_memory::ConnectError),
+            Connect(::consortium_ipc_memory::ConnectError),
+            #rpmsg_variant
         }
+        #rpmsg_from
 
         #[cfg(target_arch = "arm")]
-        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+        impl ::core::convert::From<::consortium_ipc_memory::ConnectError>
             for ConsortiumError
         {
-            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+            fn from(e: ::consortium_ipc_memory::ConnectError) -> Self {
                 Self::Connect(e)
             }
         }

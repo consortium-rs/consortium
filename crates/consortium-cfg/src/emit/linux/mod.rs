@@ -166,6 +166,7 @@ pub fn render(
     let layout = &frozen.analyses()?.linux;
     if layout.uio.devices.is_empty()
         && layout.memory.remoteproc.is_empty()
+        && layout.rpmsg.is_empty()
         && layout.hse_override.is_none()
         && layout.ownership.is_empty()
     {
@@ -199,6 +200,7 @@ pub fn render_linux_dts(
 ) -> Result<Option<RenderedDts>, CfgError> {
     if ir.uio.devices.is_empty()
         && ir.memory.remoteproc.is_empty()
+        && ir.rpmsg.is_empty()
         && ir.hse_override.is_none()
         && ir.ownership.is_empty()
     {
@@ -348,6 +350,8 @@ const RPROC_MARKERS: &[&str] = &["-cm33", "-cm7", "-cm4", "cortex-m"];
 /// load it: its mailbox wiring is stripped and it is enabled.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RprocFix {
+    /// Mailbox provider when the BSP lacks complete wiring.
+    pub mailbox: Option<String>,
     /// The override target: the node's label (e.g. `&cm33`) when it has one,
     /// else its absolute path (mainline's `imx95-19x19-evk.dts` declares
     /// `remoteproc-cm7` with no label, so it is `&{/remoteproc-cm7}`).
@@ -451,6 +455,7 @@ pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Ana
             let target = Reference::label(label.to_string());
             if is_rproc && targets_our_core && !rprocs.iter().any(|r| r.target == target) {
                 rprocs.push(RprocFix {
+                    mailbox: None,
                     target,
                     delete_mboxes: label_has_property(files, label, "mboxes"),
                     delete_mbox_names: label_has_property(files, label, "mbox-names"),
@@ -473,13 +478,73 @@ pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Ana
     }
 }
 
+pub(crate) fn validate_rpmsg(
+    base: &BaseTree,
+    links: &[crate::ir::RpmsgChannel],
+) -> Result<(), CfgError> {
+    if links.is_empty() {
+        return Ok(());
+    }
+    let files = [File::dtsi().item(base.resolved.root().clone())];
+    rpmsg_targets(&files, links).map(drop)
+}
+
+fn rpmsg_targets(
+    files: &[File],
+    links: &[crate::ir::RpmsgChannel],
+) -> Result<Vec<(Reference, Option<String>)>, CfgError> {
+    let mut targets = Vec::new();
+    if links.is_empty() {
+        return Ok(targets);
+    }
+    let ranges = existing_reserved_ranges(files);
+    for link in links {
+        let target = find_compatible_target(files, &link.compatible).ok_or_else(|| {
+            CfgError::Manifest(format!(
+                "RPMsg requires remoteproc node {} for {}",
+                link.compatible, link.core
+            ))
+        })?;
+        if targets.iter().any(|(t, _)| t == &target) {
+            continue;
+        }
+        let regions = target_memory_regions(files, &target).unwrap_or_default();
+        for (kind, window) in ["vring0", "vring1", "buffer pool"]
+            .into_iter()
+            .zip(link.bus.windows)
+        {
+            if !ranges.iter().any(|r| {
+                regions.contains(&r.reference)
+                    && r.base == u64::from(window.base)
+                    && r.length >= u64::from(window.length)
+            }) {
+                return Err(CfgError::Manifest(format!(
+                    "RPMsg remoteproc {} needs a {kind} reservation at {:#x} of at least {:#x} bytes in memory-region",
+                    link.core, window.base, window.length
+                )));
+            }
+        }
+        let missing = ["mboxes", "mbox-names"]
+            .iter()
+            .any(|key| !target_has_property(files, &target, key));
+        let block = &link.bus.doorbell;
+        if missing && !files.iter().any(|file| edit::label_exists(file, block)) {
+            return Err(CfgError::Manifest(format!(
+                "RPMsg requires a mailbox provider &{block}"
+            )));
+        }
+        targets.push((target, missing.then(|| block.clone())));
+    }
+    Ok(targets)
+}
+
 fn analyze_remoteproc(
     files: &[File],
     ir: &LinuxLayout,
     analysis: &mut Analysis,
     strict: bool,
 ) -> Result<(), CfgError> {
-    if ir.memory.remoteproc.is_empty() {
+    if ir.memory.remoteproc.is_empty() && ir.rpmsg.is_empty() {
         return Ok(());
     }
     analysis.rprocs.clear();
@@ -568,12 +633,23 @@ fn analyze_remoteproc(
         let bsp_regions = target_memory_regions(files, &target);
         let refs = match &bsp_regions {
             Some(bsp) if refs.iter().all(|r| bsp.contains(r)) => Vec::new(),
+            Some(bsp) if layout.rpmsg => {
+                // Preserve BSP vring/buffer references when adding firmware carveouts.
+                let mut all = bsp.clone();
+                for entry in refs {
+                    if !all.contains(&entry) {
+                        all.push(entry);
+                    }
+                }
+                all
+            }
             _ => refs,
         };
 
         analysis.rprocs.push(RprocFix {
-            delete_mboxes: target_has_property(files, &target, "mboxes"),
-            delete_mbox_names: target_has_property(files, &target, "mbox-names"),
+            mailbox: None,
+            delete_mboxes: !layout.rpmsg && target_has_property(files, &target, "mboxes"),
+            delete_mbox_names: !layout.rpmsg && target_has_property(files, &target, "mbox-names"),
             // Only strip the BSP's carveout list when we have our own to install
             // in its place. A layout with nothing to reserve (TCM firmware) would
             // otherwise delete vendor wiring — on i.MX 93 the board's
@@ -584,6 +660,23 @@ fn analyze_remoteproc(
             target,
             memory_regions: refs,
         });
+    }
+    for (target, mailbox) in rpmsg_targets(files, &ir.rpmsg)? {
+        if let Some(fix) = analysis.rprocs.iter_mut().find(|fix| fix.target == target) {
+            fix.mailbox = mailbox;
+            fix.delete_mboxes = false;
+            fix.delete_mbox_names = false;
+        } else {
+            // Foreign firmware still needs the Linux remoteproc driver.
+            analysis.rprocs.push(RprocFix {
+                target,
+                mailbox,
+                delete_mboxes: false,
+                delete_mbox_names: false,
+                delete_memory_region: false,
+                memory_regions: Vec::new(),
+            });
+        }
     }
     Ok(())
 }
@@ -809,6 +902,24 @@ fn render_fragment(analysis: &Analysis, ir: &LinuxLayout) -> String {
 
 fn rproc_override(fix: &RprocFix) -> NodeOverlay {
     let mut overlay = NodeOverlay::new(fix.target.clone());
+    if let Some(block) = &fix.mailbox {
+        let provider = || Cell::reference(Reference::label(block.clone()));
+        if block.starts_with("mu") {
+            let cells = [0, 1, 3]
+                .into_iter()
+                .flat_map(|kind| [provider(), Cell::number(kind), Cell::number(1)]);
+            overlay = overlay
+                .property(Property::cells("mboxes", cells))
+                .property(Property::strings("mbox-names", ["tx", "rx", "rxdb"]));
+        } else {
+            overlay = overlay
+                .property(Property::cells(
+                    "mboxes",
+                    [provider(), Cell::number(0), provider(), Cell::number(1)],
+                ))
+                .property(Property::strings("mbox-names", ["vq0", "vq1"]));
+        }
+    }
     if fix.delete_mboxes {
         overlay = overlay.deletion(Deletion::Property("mboxes".to_string()));
     }
@@ -1026,6 +1137,7 @@ mod tests {
         ir.memory.remoteproc.insert(
             core,
             RemoteprocMemoryLayout {
+                rpmsg: false,
                 secure_stage: false,
                 core,
                 compatible: "fsl,imx95-cm7".into(),
@@ -1338,6 +1450,35 @@ mod tests {
         let dts = rproc_override(fix).to_dts();
         assert!(dts.starts_with("&{/remoteproc-cm7} {"), "{dts}");
         assert!(!dts.contains("memory-region"), "{dts}");
+
+        let mut rpmsg = ir;
+        rpmsg.memory.remoteproc.values_mut().next().unwrap().rpmsg = true;
+        let mut analysis = Analysis::default();
+        analyze_remoteproc(std::slice::from_ref(&source), &rpmsg, &mut analysis, true).unwrap();
+        let fix = &analysis.rprocs[0];
+        assert!(!fix.delete_mboxes && !fix.delete_mbox_names && !fix.delete_memory_region);
+
+        // An additional firmware reservation must preserve the BSP's vrings.
+        rpmsg
+            .memory
+            .remoteproc
+            .values_mut()
+            .next()
+            .unwrap()
+            .shmem
+            .window
+            .origin = 0x8823_0000;
+        let mut analysis = Analysis::default();
+        analyze_remoteproc(&[source], &rpmsg, &mut analysis, true).unwrap();
+        let fix = &analysis.rprocs[0];
+        assert!(
+            fix.memory_regions
+                .contains(&Reference::label("vdev0vring0"))
+        );
+        assert!(
+            fix.memory_regions
+                .contains(&Reference::label("consortium_cm7_shmem"))
+        );
     }
 
     #[test]
@@ -1506,5 +1647,64 @@ mod tests {
             .collect();
         assert!(labels.contains(&"consortium_cm33_shmem"));
         assert_eq!(analysis.rprocs[0].memory_regions.len(), 4);
+    }
+
+    #[test]
+    fn rpmsg_needs_both_rings_and_pool_wired_to_remoteproc() {
+        let layout = analyze_manifest(
+            r#"
+[profile]
+chip="mimx9596xvt"
+shared="./shared"
+deploy_root="/opt"
+[endpoints]
+linux="./app"
+[[ipc.channel]]
+name="sensor"
+pattern="rpmsg"
+doorbell="mu7"
+primary="linux"
+secondary="cm7"
+mtu=496
+party.linux={type="Command"}
+party.cm7={type="Reading",foreign=true}
+config.service="vendor"
+"#,
+        );
+        let tree = r#"/dts-v1/;
+/ {
+    mu7: mailbox {};
+    reserved-memory {
+        #address-cells=<2>;
+        #size-cells=<2>;
+        a: vdev0vring0@88000000 {reg=<0 0x88000000 0 0x8000>;};
+        b: vdev0vring1@88008000 {reg=<0 0x88008000 0 0x8000>;};
+        c: vdev0buffer@88020000 {reg=<0 0x88020000 0 0x100000>;};
+    };
+    remoteproc-cm7 {
+        compatible="fsl,imx95-cm7";
+        memory-region=<&a &b &c>;
+    };
+};"#;
+        let check = |source: &str| {
+            let mut analysis = Analysis::default();
+            analyze_remoteproc(&[parse_dts(source).unwrap()], &layout, &mut analysis, false)?;
+            Ok::<_, CfgError>(rproc_override(&analysis.rprocs[0]).to_dts())
+        };
+        for label in ["&a", "&b", "&c"] {
+            assert!(
+                check(&tree.replace(label, ""))
+                    .unwrap_err()
+                    .to_string()
+                    .contains("reservation")
+            );
+        }
+        let output = check(tree).unwrap();
+        assert!(output.contains("mbox-names") && output.contains("&mu7"));
+        let wired = tree.replace(
+            "memory-region=",
+            r#"mboxes=<&mu7 0 1>; mbox-names="tx"; memory-region="#,
+        );
+        assert!(!check(&wired).unwrap().contains("mbox"));
     }
 }

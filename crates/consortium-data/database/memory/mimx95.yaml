@@ -33,6 +33,14 @@ platform:
           check: crc32
 remoteproc:
   cm7:
+    # Linux vdev0vring0, vdev0vring1 and vdev0buffer reservations.
+    rpmsg:
+      doorbell: mu7
+      lines: [5, 5]
+      windows:
+        - { base: 0x88000000, length: 0x8000 }
+        - { base: 0x88008000, length: 0x8000 }
+        - { base: 0x88020000, length: 0x100000 }
     compatible: fsl,imx95-cm7
     vector_section: .interrupts
     vector_placement: flash

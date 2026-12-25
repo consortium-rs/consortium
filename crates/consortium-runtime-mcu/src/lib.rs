@@ -41,15 +41,15 @@ pub mod log {
 pub use consortium_dbg as dbg;
 
 #[cfg(feature = "ipc-fdcan")]
-pub use consortium_ipc_transport_fdcan;
+pub use consortium_ipc_fdcan;
 
 pub use consortium_core;
 
 #[cfg(feature = "ipc-shm")]
-pub use consortium_ipc_transport_memory;
+pub use consortium_ipc_memory;
 
 #[cfg(feature = "ipc-uart")]
-pub use consortium_ipc_transport_uart;
+pub use consortium_ipc_uart;
 
 /// Entry-point macros. Firmware writes `#[consortium_runtime_mcu::main]` on its
 /// `async fn main(spawner: Spawner)` returning `()` or `Result<(), E: Debug>`.

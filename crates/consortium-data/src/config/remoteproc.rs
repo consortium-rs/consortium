@@ -21,6 +21,9 @@ pub type Remoteproc = HashMap<String, RemoteprocCore>;
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RemoteprocCore {
+    /// Linux remoteprocN index used for RPMsg discovery (defaults to zero).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<u32>,
     /// Enable the i.MX 93 CM33 secure stage (on by default on that chip).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secure_stage: Option<bool>,

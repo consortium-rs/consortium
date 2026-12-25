@@ -21,7 +21,7 @@
 //! marker types that keep a message meaningful on both sides of a core boundary,
 //! and re-exports the transport and doorbell traits beneath them. It performs no
 //! hardware access, no allocation, and hosts no executor; concrete links live in
-//! `consortium-ipc-transport-*`, serialization in [`crate::codec`], and the
+//! `consortium-ipc-*`, serialization in [`crate::codec`], and the
 //! transport and doorbell traits themselves at the crate root, where SCMI and the
 //! debug ring share them.
 //!

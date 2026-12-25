@@ -585,7 +585,7 @@ dependencies = [
  "consortium-data",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-pmi-cmse",
  "consortium-runtime-app",
  "insta",
@@ -762,7 +762,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-fdcan"
+name = "consortium-ipc-fdcan"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
@@ -777,7 +777,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-memory"
+name = "consortium-ipc-memory"
 version = "0.8.0"
 dependencies = [
  "atomic-waker",
@@ -802,7 +802,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-uart"
+name = "consortium-ipc-rpmsg"
+version = "0.8.0"
+dependencies = [
+ "atomic-waker",
+ "consortium-core",
+ "critical-section",
+ "libc",
+ "libloading",
+ "loom",
+ "once_cell",
+ "portable-atomic",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "consortium-ipc-uart"
 version = "0.8.0"
 dependencies = [
  "cobs 0.5.1",
@@ -882,7 +899,7 @@ version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-macros",
  "consortium-tee",
  "libc",
@@ -899,9 +916,9 @@ version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
- "consortium-ipc-transport-fdcan",
- "consortium-ipc-transport-memory",
- "consortium-ipc-transport-uart",
+ "consortium-ipc-fdcan",
+ "consortium-ipc-memory",
+ "consortium-ipc-uart",
  "consortium-macros",
  "cortex-m",
  "defmt 1.2.0",
@@ -2795,6 +2812,10 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+dependencies = [
+ "critical-section",
+ "portable-atomic",
+]
 
 [[package]]
 name = "once_cell_polyfill"

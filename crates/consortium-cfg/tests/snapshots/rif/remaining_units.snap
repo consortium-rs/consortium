@@ -116,7 +116,7 @@ The board's RISAF regions must already cover the memory the firmware is loaded i
 | --- | --- | --- |
 | `0x80100000..0x80900000` | CID2 | `remoteproc.cm33.vector`, `remoteproc.cm33.flash` |
 | `0x80a00000..0x80b00000` | CID2 | `remoteproc.cm33.ram` |
-| `0x812f8000..0x81300000` | CID1, CID2 | `remoteproc.cm33.shmem` |
+| `0x812f7000..0x812f8000` | CID1, CID2 | `remoteproc.cm33.shmem` |
 
 ## Clocks
 

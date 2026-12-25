@@ -42,7 +42,7 @@ mimx95  = ["consortium-core/mimx95", "mimx9x"]
 mimx952 = ["consortium-core/mimx952", "mimx9x"]
 mimx9x  = []
 ipc     = []
-ipc-shm = ["dep:consortium-ipc-transport-memory", "ipc"]
+ipc-shm = ["dep:consortium-ipc-memory", "ipc"]
 # Re-export the `#[consortium_runtime_app::main]` entry macro.
 macros     = ["dep:consortium-macros"]
 stm32mp21x = ["consortium-core/stm32mp21x"]
@@ -63,9 +63,9 @@ consortium-core = { features = ["log-tracing"], path = "../consortium-core", ver
 consortium-dbg = { default-features = false, features = [
   "decode",
 ], optional = true, path = "../consortium-dbg", version = "0.8.0" }
-consortium-ipc-transport-memory = { features = [
+consortium-ipc-memory = { features = [
   "std",
-], optional = true, path = "../consortium-ipc-transport-memory", version = "0.8.0" }
+], optional = true, path = "../consortium-ipc-memory", version = "0.8.0" }
 consortium-core = { features = ["std"], path = "../consortium-core", version = "0.8.0" }
 consortium-macros = { features = [
   "runtime",

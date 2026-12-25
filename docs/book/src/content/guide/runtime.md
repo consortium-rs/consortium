@@ -26,7 +26,7 @@ Fixed-width integers are intentional. References, pointers, function pointers,
 ## Linux application entry
 
 ```rust,ignore
-use consortium_ipc_transport_memory::Transceiver;
+use consortium_ipc_memory::Transceiver;
 
 include!("consortium.gen.rs");
 
@@ -53,7 +53,7 @@ not dangle an endpoint.
 #![no_std]
 #![no_main]
 
-use consortium_ipc_transport_memory::Transceiver;
+use consortium_ipc_memory::Transceiver;
 use embassy_executor::Spawner;
 
 include!("consortium.gen.rs");

@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-dbg"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
@@ -398,7 +398,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hmi"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "serde",
@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hmi-pocket"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-hmi",
  "pocket-guest-rquickjs",
@@ -422,8 +422,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-memory"
-version = "0.7.0"
+name = "consortium-ipc-memory"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "crc32fast",
@@ -436,14 +436,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-macros-impl",
 ]
 
 [[package]]
 name = "consortium-macros-impl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -453,11 +453,11 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-macros",
  "libc",
  "thiserror 2.0.21",
@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-tee"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-macros",
@@ -1218,12 +1218,12 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-imx95-app"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hmi",
  "consortium-hmi-pocket",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-runtime-app",
  "melt-pot-imx95-ta",
  "melt-pot-shared",
@@ -1235,7 +1235,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-imx95-ta"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-tee",
  "optee-teec",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-shared"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "serde",

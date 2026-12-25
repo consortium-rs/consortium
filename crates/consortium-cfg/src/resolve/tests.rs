@@ -63,7 +63,7 @@ fn loads_example_manifest() {
     assert_eq!(config.ipc.channels[0].doorbell, "ipcc1");
     assert_eq!(
         config.ipc.channels[0].endpoints[&Party::AcoreNonSecure].chan,
-        0
+        Some(0)
     );
     assert_eq!(
         config.ipc.channels[0].endpoints[&"cm33".parse::<Party>().unwrap()].r#type,

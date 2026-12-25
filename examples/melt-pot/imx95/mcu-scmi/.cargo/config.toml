@@ -22,4 +22,4 @@ rustflags = [
 # this crate (generated init, the shared HIL narration, the SCMI check), the IPC
 # transport and the runtime; everything else, the HAL included, at `info`, since
 # the time driver traces every timer interrupt and would flood the 8 KiB ring.
-DEFMT_LOG = "info,melt_pot_imx95_mcu_scmi=trace,consortium_ipc_transport_memory=trace,consortium_runtime_mcu=trace"
+DEFMT_LOG = "info,melt_pot_imx95_mcu_scmi=trace,consortium_ipc_memory=trace,consortium_runtime_mcu=trace"

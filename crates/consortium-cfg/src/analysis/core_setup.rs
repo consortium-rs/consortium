@@ -61,3 +61,41 @@ pub(crate) fn controllers(ipc: &ShmNode) -> HashMap<VisibleCore, ControllerSetup
     }
     by_core
 }
+
+/// The M7 MPU needs naturally aligned power-of-two regions. Split the
+/// unaligned Linux pool exactly, without changing the cache policy of gaps.
+pub(super) fn rpmsg_mpu(
+    setup: &mut ControllerSetup,
+    core: VisibleCore,
+    table: super::memory_layout::RemoteprocMemoryWindow,
+    windows: [consortium_data::config::MemoryRegion; 3],
+) -> Result<(), crate::CfgError> {
+    let [tx, rx, pool] = windows;
+    let invalid =
+        || crate::CfgError::Manifest(format!("RPMsg windows exceed the {core} MPU layout"));
+    let table_base = u32::try_from(table.origin).map_err(|_| invalid())?;
+    let table_size = u32::try_from(table.length).map_err(|_| invalid())?;
+    if tx.base + tx.length != rx.base {
+        return Err(invalid());
+    }
+    for (mut base, mut size) in [
+        (table_base, table_size),
+        (tx.base, tx.length + rx.length),
+        (pool.base, pool.length),
+    ] {
+        while size != 0 {
+            let length = if core == VisibleCore::Mcore(McoreName::Cm7) {
+                1u32 << base.trailing_zeros().min(size.ilog2())
+            } else {
+                size
+            };
+            if !length.is_multiple_of(32) || !base.is_multiple_of(32) || setup.uncached.len() >= 8 {
+                return Err(invalid());
+            }
+            setup.uncached.push((base, length));
+            size -= length;
+            base = base.checked_add(length).ok_or_else(invalid)?;
+        }
+    }
+    Ok(())
+}

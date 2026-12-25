@@ -167,6 +167,11 @@ fn run(
             };
             dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
         })?;
+        crate::emit::linux::validate_rpmsg(&base, &builder.0.rpmsg).map_err(|error| {
+            dcx.emit_error(
+                Diagnostic::from_cfg_error(&error).at(crate::resolve::path("ipc").key("channel")),
+            )
+        })?;
         builder.0.target.base = Some(Arc::new(base));
         bsp::import(&mut builder)
             .map_err(|error| dcx.emit_error(Diagnostic::from_cfg_error(&error)))?;

@@ -1,38 +1,38 @@
 # COM-B1 RPMsg transport and debug logging
 
 [COM-B1](../roadmap/communication.md#com-b-after-the-clean-out) covers typed
-IPC and optional firmware logging over the same RPMsg link. Steps 1–7
+IPC and optional firmware logging over the same RPMsg link. Steps 1–4 and 6–7
 establish the transport and verify interoperability on hardware.
 [COM-B1.8](#com-b18-debug-logging) then adds a `defmt` endpoint. Shared
 memory remains the default for debugging.
 
 Application and debug endpoints share discovery, address allocation and
 restart handshake. Application messages retain backpressure. Debug frames
-may be dropped to protect application traffic. The crate names, interfaces
-and manifest extensions below are proposed.
+may be dropped to protect application traffic. Generated channels are available. Board verification and the debug backend remain open.
 
 ## Transport overview
 
 _Transport baseline reviewed on 2026-12-19 against `518f423e`._
 
 RPMsg is the message bus Linux already has for talking to a controller core. The vendor
-board packages ship it, and C firmware uses it through OpenAMP or `rpmsg_lite`. This plan
-adds `consortium-ipc-rpmsg`: a Linux half over `/dev/rpmsgN`, and a `no_std`
-half that implements a controller core's end of the virtio rings. A controller core can
-take either end, so two controller cores can also talk to each other without Linux.
+board packages ship it, and C firmware uses it through OpenAMP or `rpmsg_lite`. Each
+RPMsg link has exactly two roles.
 
-A link has a **host** and a **remote**, in OpenAMP's terms. The host owns the buffers and
-starts the bus. Linux is always the host. Between two controller cores, the manifest's
-`primary` is the host. Either end may be a program that does not use Consortium, which this
-plan calls _foreign_.
+- **Linux is the host** (`primary`). The kernel starts the bus, owns the
+  buffers and drives the virtio rings. The Linux adapter uses `/dev/rpmsgN`.
+- **One controller core is the remote** (`secondary`). Its `no_std` firmware
+  waits for the driver and consumes the buffers Linux offers.
+
+A controller cannot host an RPMsg link or connect directly to another
+controller over RPMsg. Either endpoint may use software outside Consortium,
+called a _foreign_ party here. The same roles apply to foreign parties.
 
 When COM-B1 is done:
 
 - `pattern = "rpmsg"` on an `[[ipc.channel]]` gives the same typed `Transceiver` on both
   cores as `pattern = "memory"` does, with no UIO node and no custom shared window;
-- a channel works between Linux and a controller core, and between two controller cores;
-- in both cases either end can be foreign: a stock Linux driver or program, or OpenAMP
-  firmware as host or remote;
+- a Consortium remote works with a stock Linux driver or program, and a Consortium
+  Linux application works with OpenAMP remote firmware;
 - a manifest that gives one mailbox block to both RPMsg and UIO is rejected;
 - STM32MP25, i.MX 93 and i.MX 95 have passed a graded board run;
 - firmware can send debug frames over RPMsg without blocking application traffic.
@@ -44,24 +44,19 @@ bytes, and there is no acknowledged send.
 
 #### In the workspace
 
-- `consortium-runtime-mcu::rsc_table` declares the kernel's resource-table structs and
-  links `RSC_TABLE` into every firmware image. It already advertises an RPMsg vdev: name
-  service feature, two rings of 16 buffers, alignment 16, addresses left to the host.
-  Nothing reads the table back, so Linux brings the bus up and no one answers.
-- `RSC_TABLE` is an immutable `static`, but Linux writes status, features and ring
-  addresses into it. Firmware must read it with volatile loads from memory Linux can
-  write.
-- `IpcPattern` has one variant, `Memory`. The Linux emitter deletes the remoteproc node's
-  `mboxes`, because UIO takes the mailbox. RPMsg needs the opposite.
-- `ipc::hello` is the fingerprint exchange that UART and FDCAN use in `Connect`.
+- A [generated RPMsg channel](../../content/guide/manifest.md#rpmsg)
+  selects a writable resource table for that firmware. The vdev offers name
+  service and two 16-entry rings with alignment 16. Linux assigns addresses.
+  Other firmware keeps only the trace entry.
+- The MP23 and MP25 profiles place the table at `0x812f7000` in its own
+  4 KiB page ending where the DK's first ring starts at `0x812f8000`.
+  The ELF placement is verified. The DK echo run is pending.
+- The Linux emitter keeps remoteproc's mailbox and buffer reservations for RPMsg.
+  The manifest rejects a mailbox shared with UIO.
+- `remote::Channel` and `linux::Linux` implement `Connect` and `Split`.
+  `Params::Consortium` selects the nonce and fingerprint exchange.
+  `Params::Foreign` keeps payloads unchanged. The manifest selects the mode through `foreign`.
 - The submodule `STM32CubeMP2` contains OpenAMP (BSD) and an STM32MP257F-DK echo example.
-
-**The STM32MP2 resource table overlaps a ring.** The chip database puts
-`.resource_table` at `0x812f8000` on MP25. The DK's device tree reserves that same address as
-`vdev0vring0`. Linux loads the table there, then clears the ring when the RPMsg driver
-probes, which wipes the table. It is harmless today only because nothing reads the table
-back. The MP23 database entry has the same address. This is read from the sources, not
-observed on a board.
 
 #### In Linux
 
@@ -122,35 +117,15 @@ Two things follow, and both shape the design:
 2. **On i.MX both rings share one line.** A bell line has one waiter, but a link has at
    least a sender and a receiver. The bells' `LineWait` cannot be used as it is.
 
-#### Between two controller cores
-
-Read in ST's copy of OpenAMP, `STM32CubeMP2`. Of the chips we support, only STM32MP25 has two
-controller cores for user code, the CM33 and the CM0+.
-
-- The rings and buffers work as with Linux. The remote code path is the same one, so a
-  remote cannot tell which kind of host it has.
-- There is no remoteproc, so nothing loads the resource table. The remote writes it into
-  shared memory with a status of 0. The host finds it there, fills in the ring addresses,
-  adds the empty buffers and sets `DRIVER_OK`.
-- **Nothing orders that start.** If the host runs first, it can accept a table left from the
-  last run. The remote then overwrites it, the status returns to 0, and both wait.
-- OpenAMP's host does not announce itself either, so the host must speak first here too.
-- OpenAMP gives an endpoint an address from 1024 up unless the program asks for another. A
-  foreign remote is therefore found by service name, not by address.
-- ST ships no CM33-to-CM0+ RPMsg example. Its CM0+ demo uses IPCC2 as a bare doorbell.
-
 ### Decisions
 
-Decision 6 and two-core links follow the direction given on 2026-12-19. The rest are
-proposed here.
-
-1. **Add three crates and retire `consortium-dbg`.** Steps 1–7 introduce
+1. **Add three crates and retire `consortium-dbg`.** Steps 1–4 and 6–7 introduce
    the transport. Step 8 moves the debug backends into Communication
    crates and puts logger and decoder policy in the existing runtimes.
 
    | Crate                    | Status   | Responsibilities                                                                         |
    | ------------------------ | -------- | ---------------------------------------------------------------------------------------- |
-   | `consortium-ipc-rpmsg`   | New      | Shared wire types, `no_std` remote and host modules, and a Linux adapter behind `unix`   |
+   | `consortium-ipc-rpmsg`   | Existing | Wire types, split rings, `no_std` remote firmware and a Linux adapter behind `unix`      |
    | `consortium-dbg-memory`  | New      | CDBG descriptor, ring reader and writer, overflow and panic flags, epoch and breadcrumbs |
    | `consortium-dbg-rpmsg`   | New      | Local queue, debug endpoint, loss reporting, reconnect handling and Linux packet reader  |
    | `consortium-runtime-mcu` | Existing | Global logger, `defmt` encoding, backend installation and optional panic handler         |
@@ -160,10 +135,9 @@ proposed here.
    backend depends on a runtime. Firmware builds exclude Linux and ELF
    dependencies. The split adds two net members to the [workspace count](../roadmap/simplify.md#workspace-size).
 
-2. **Write both ring ends in Rust.** Binding OpenAMP would bring libmetal and a C
-   toolchain into every firmware build, and each end of a split ring is small. Before
-   starting, check for maintained `no_std` crates. The host end (virtio's driver side) is
-   the likelier one to exist.
+2. **Use the Linux virtio driver.** Firmware uses `RemoteRing`. The Rust
+   `HostRing` models the driver in host tests, including the OpenAMP interop
+   test. Consortium firmware needs no OpenAMP or libmetal dependency.
 3. **Service the interrupt in the vector.** The generated vector acknowledges the line and
    wakes every endpoint. It needs no background task, frees Linux's mailbox at once, and
    handles both the shared MU line and several endpoints on one ring.
@@ -189,6 +163,8 @@ policy above.
 
 ### COM-B1.1 Wire format and rings
 
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+
 _Files:_ `src/wire.rs`, `src/vring.rs`.
 
 - The RPMsg header and the name-service message, encoded little-endian with explicit
@@ -197,7 +173,7 @@ _Files:_ `src/wire.rs`, `src/vring.rs`.
   the kernel's `vring_init` layout. It can take an available buffer, return a used one in
   any order, and say whether the driver wants a notification
   (`VRING_AVAIL_F_NO_INTERRUPT`).
-- `HostRing`, the driver end over the same layout. It clears the ring, offers buffers,
+- `HostRing`, the test driver over the same layout. It clears the ring, offers buffers,
   collects used ones by descriptor index, and reads the opposite flag
   (`VRING_USED_F_NO_NOTIFY`). It checks returned indices and lengths in the same way.
 - Every ring access is volatile, with the fences the virtio specification asks for. The one
@@ -216,6 +192,15 @@ flag race.
 
 ### COM-B1.2 The controller-core remote
 
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026).
+
+COM-B1.6 generates the static, non-cacheable mappings and interrupt
+vector. When using the low-level API directly, wait for
+`rsc_table::rpmsg().and_then(|table| table.driver())`, then pass
+`driver.rings` and the board's mapping bounds to `RpmsgRemote::attach`.
+Bind each local address once with `endpoint`. Call `arm` after installing
+the interrupt handler.
+
 _Files:_ `src/remote.rs`; `consortium-runtime-mcu/src/rsc_table.rs`; `database/memory/`.
 
 #### The resource table
@@ -229,7 +214,7 @@ _Files:_ `src/remote.rs`; `consortium-runtime-mcu/src/rsc_table.rs`; `database/m
 
 #### `RpmsgRemote`
 
-One per core, in a generated `static`, with its state behind a critical section.
+One per core, in a `static`, with its state behind a critical section.
 
 - **Receive.** The drain takes each available buffer, reads its destination, and queues the
   descriptor index on that endpoint. The message stays where it is until `recv` copies it
@@ -243,7 +228,7 @@ One per core, in a generated `static`, with its state behind a critical section.
 
 #### Interrupts
 
-`service_interrupt::<H>()` for this device differs from the bells' version. It
+`RpmsgRemote::service_interrupt()` for this device differs from the bells' version. It
 acknowledges each of the link's lines, then wakes all endpoints, and leaves the lines
 armed. It uses the existing `BellHw` register models, so there is no new MMIO code.
 Acknowledging comes before the scan, so a notification that lands during the scan raises
@@ -261,6 +246,8 @@ for `thumbv8m.main`, `thumbv7em` and `thumbv6m`, which has no compare-and-swap.
 
 ### COM-B1.3 `Connect`, restarts and foreign peers
 
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../communication/index.md#rpmsg).
+
 #### Between two Consortium ends
 
 ```text
@@ -275,7 +262,7 @@ Ack(fingerprint, nonce)              --->  check
 - Each frame starts with one byte that says control or data. A data message could
   otherwise look like a hello. The largest payload is then 495 bytes.
 - The messages are `ipc::hello`'s. Its `exchange` sends from both ends, which firmware
-  cannot do before it knows an address, so add a responder form beside it.
+  cannot do before it knows an address, so firmware uses `hello::respond` after learning the source address.
 - Firmware announces an address once per bus start. Announcing it again is an error in
   Linux, so a reconnect waits for a new hello.
 
@@ -285,11 +272,10 @@ Ack(fingerprint, nonce)              --->  check
 | ------------------------- | ------------------------ | ------------------------------------- |
 | Application restarts      | a hello with a new nonce | a fresh `Connect`                     |
 | remoteproc stops firmware | a reset                  | `EPIPE`, then a new device to look up |
-| Firmware hangs            | nothing                  | nothing until the 15 s write timeout  |
+| Firmware hangs            | nothing                  | caller deadline on nonblocking I/O    |
 
-Links between two controller cores have their own rules, in
-[COM-B1.5](#com-b15-the-controller-core-host). The first two rows return
-`PeerRestarted`, and the caller reunites the halves and connects again, as for `-memory`.
+The first two rows return `PeerRestarted`. The caller reunites the halves and
+connects again, as for `-memory`.
 Detaching from a running core and attaching to one that the bootloader started are out of
 scope.
 
@@ -298,15 +284,13 @@ scope.
 There is no control byte and no hello, and the payload limit is 496 bytes. The rest depends
 on which end is ours:
 
-| Ours                 | Foreign end                        | `Connect` finishes when                       |
-| -------------------- | ---------------------------------- | --------------------------------------------- |
-| Remote               | Linux driver, program, or C host   | the first message arrives, giving the address |
-| Linux application    | C firmware                         | the named device exists and is open           |
-| Host on a controller | C firmware on the other controller | the named service is announced                |
+| Consortium endpoint | Foreign endpoint        | `Connect` finishes when                       |
+| ------------------- | ----------------------- | --------------------------------------------- |
+| Controller remote   | Linux driver or program | the first message arrives, giving the address |
+| Linux application   | Controller firmware     | the named device exists and is open           |
 
-- As a remote, that first message is kept, and is the first one `recv` returns.
-- As a host or a Linux application, the user must send first, because the remote does not
-  know our address until then. The documentation says so.
+- The controller keeps the first message for the first `recv`.
+- Linux sends first so the remote can learn its address.
 - A foreign remote is found by service name. `address` is optional there, and needed only
   when two of its endpoints share a name.
 - The codec must be one the foreign end can read. `ProstCodec` with nanopb works today. A
@@ -316,6 +300,8 @@ _Evidence:_ host tests for both modes: either end starting first, mismatched fin
 failing on both ends, an application restart, and a data message whose bytes equal a hello.
 
 ### COM-B1.4 The Linux half
+
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../communication/index.md#rpmsg).
 
 _Files:_ `src/linux.rs`.
 
@@ -339,48 +325,17 @@ temporary directory and a `SOCK_SEQPACKET` socket pair cover discovery, message 
 `EAGAIN` and peer loss on any Linux host. The kernel's real behaviour is only checked in
 COM-B1.7.
 
-### COM-B1.5 The controller-core host
+### ~~COM-B1.5 The controller-core host~~
 
-_Files:_ `src/host.rs`.
-
-`RpmsgHost` is the other role, with the same endpoints, interrupt handling and send check as
-`RpmsgRemote`. It differs in this:
-
-- **Memory.** It owns one shared window holding the table, both rings and the buffers. The
-  default of 16 buffers each way needs about 17 KiB, and the largest window the CM0+ can
-  reach is LPSRAM3, at 16 KiB. The count is therefore set per link, as a power of two. Eight
-  each way need about 9 KiB.
-- **Start.** Wait for a valid table whose status is 0, set the ring addresses, clear the
-  rings, offer the buffers, then set `DRIVER_OK` and ring.
-- **Names.** It is the name service: an announcement is matched to a channel by service name
-  and, if given, address. Unknown names are logged and ignored.
-- **Addresses.** Descriptors carry the host's address for a buffer. Both cores must see the
-  window at the same address, since a foreign remote will not translate. A manifest where
-  they differ, such as a secure and a non-secure core, is rejected.
-
-On the remote side, a two-core link adds one thing to COM-B1.2: the firmware writes its table
-into the window at start-up, where with Linux the loader does it.
-
-#### Starting in either order
-
-`DRIVER_OK` alone is not trusted, because of the stale-table case above:
-
-- The host keeps checking the status until a channel is announced. If the status has gone
-  back to 0, the remote has just started, so the host sets everything up again.
-- After that, a status the host did not write means the remote restarted. Every endpoint
-  returns `PeerRestarted` and the host starts again.
-- A host that restarts alone finds a table that is already in use. It sets `NEEDS_RESET`. A
-  Consortium remote watches for that, returns `PeerRestarted`, and publishes a fresh table.
-- OpenAMP's remote checks `NEEDS_RESET` only before its first start. So with a foreign
-  remote, restarting only the host also means restarting the remote. This limit is
-  documented.
-
-_Evidence:_ host tests over one heap window with both roles: each start order, a stale table
-from a finished run, a window of random bytes, and each side restarting alone during
-traffic. The optional OpenAMP test of COM-B1.1 runs as remote against `RpmsgHost`, and as
-host against `RpmsgRemote`.
+Linux owns the host role on every link. The driver model in COM-B1.1
+remains useful for testing the remote without a board.
 
 ### COM-B1.6 Manifest and generated code
+
+[Done (2026-12-26)](../changelog/communication.md#dec-26-2026).
+The [manifest guide](../../content/guide/manifest.md#rpmsg) lists supported
+mailboxes and foreign endpoint options. The first connection attaches the
+bus so synchronous initialization can finish before Linux is ready.
 
 ```toml
 [[ipc.channel]]
@@ -394,23 +349,10 @@ party.cm33     = { type = "SensorReading" }
 config.address = 0x100
 config.service = "rpmsg-raw"
 mtu            = 256
-
-# Two controller cores. The CM0+ runs C firmware built elsewhere.
-[[ipc.channel]]
-name           = "lp"
-doorbell       = "ipcc2"
-pattern        = "rpmsg"
-primary        = "cm33"
-secondary      = "cm0p"
-party.cm33     = { type = "PowerMode" }
-party.cm0p     = { type = "PowerStatus", foreign = true }
-config.memory  = { base = 0x000C4000, length = 0x4000 }
-config.buffers = 8
-config.service = "power"
-codec          = "prost"
-mtu            = 128
 ```
 
+- Require `primary = "linux"` and a controller core as `secondary`, including
+  when either party is foreign.
 - `type` is what a party sends, so a foreign party still states one. It is decoded with the
   channel's codec, and must be a type our side can read.
 - A foreign party needs no entry in `[endpoints]`. A foreign Linux party leaves Linux to its
@@ -419,10 +361,9 @@ mtu            = 128
   in name order. 53 is the name service, and addresses from 1024 up are handed out by the
   host. Between two Consortium ends the address identifies the channel.
 - `config.service` defaults to `rpmsg-raw`, and is required when the remote is foreign.
-- `config.memory` and `config.buffers` are for links without Linux, where `memory` is
-  required. Channels between the same two cores share one link and must agree on both. With
-  Linux, the kernel chooses the memory.
-- `chan`, `ack_chan`, `config.cache` and `config.ack` are rejected for this pattern.
+- Linux manages the rings and buffers using the board's reserved regions.
+  Reject `config.memory` and `config.buffers` for RPMsg.
+- Reject `chan`, `ack_chan`, `config.cache` and `config.ack` for this pattern.
   `IpcEndpoint::chan` becomes optional in the schema.
 - The chip database gains, per family, the mailbox lines of the table above and the ring
   and buffer windows. The memory overlap check includes the windows.
@@ -435,10 +376,9 @@ New diagnostics:
 | RPMsg is used on a block or core with no mailbox data in the database  |
 | Two channels on one core share an address, or one is 53 or 1024 and up |
 | `mtu` is over 495 bytes, or 496 with a foreign party                   |
-| Linux is the secondary, or both parties are foreign                    |
-| A link without Linux has no window, or one too small for its buffers   |
-| The two cores see that window at different addresses                   |
-| Channels on one link disagree on window, buffer count or host          |
+| The primary is not Linux or the secondary is not a controller core     |
+| Both parties are foreign                                               |
+| An RPMsg channel specifies `config.memory` or `config.buffers`         |
 | The remote is foreign and `service` is missing                         |
 | The selected board tree has no ring or buffer reservation for the core |
 
@@ -449,17 +389,22 @@ Generated output:
   for manifests with only memory channels.
 - **Kernel.** `REMOTEPROC`, `RPMSG_VIRTIO`, `RPMSG_CHAR` and the family's mailbox driver in
   the kernel configuration fragment.
-- **Firmware.** The `RpmsgRemote` or `RpmsgHost` static, the vector, and a non-cacheable MPU
-  region over the rings and buffers, on cores that have an MPU setup today. The CM0+ has no
-  generated vector, so its firmware writes the one-line vector by hand, as for `-memory`. On i.MX 93 the DRAM windows also join the secure stage's grant
-  table.
+- **Firmware.** The `RpmsgRemote` static, the vector, and a non-cacheable MPU
+  region over the rings and buffers, on cores that have an MPU setup today. The supported remotes are MP25 CM33, i.MX 93 CM33 and i.MX 95 CM7.
+  On i.MX 93 the secure stage grants the MU and attributes the rings and pool
+  to non-secure firmware through the SAU. Board firmware must grant DDR access.
+  [Restart tests](../verification/log/dec-21-platform-runs.md) require system TCM
+  block 30 to stay secure. Four read-only veneers expose only the device status,
+  features and two ring addresses. They occupy a second 32-byte NSC granule
+  only when the firmware uses RPMsg.
 - **Application.** Nothing to map. `Channels` and `Transceiver::connect` look the same as
-  for `-memory`, which needs the endpoint's `Instance` trait split into a common part and a
-  memory part.
+  for `-memory`. Both use `Instance`, with descriptor metadata in `MemoryInstance`.
 
-_Evidence:_ snapshots for the three families, for the two-core link, and for each position of
-the foreign party; one failing manifest per diagnostic, and
-unchanged output for every existing manifest, apart from the vdev entry and the moved table.
+_Evidence:_ `rpmsg_generated_roles` snapshots the three families with both
+Consortium endpoints and each party foreign in turn. Configuration tests
+cover roles, address allocation, memory overlap, mailbox ownership, MTU
+limits and invalid settings. The Linux emitter tests missing reservations
+and mailbox generation. See the [build results](../changelog/communication.md#dec-26-2026).
 
 ### COM-B1.7 Board runs
 
@@ -476,15 +421,10 @@ boards:
 5. **C firmware, our Linux half:** ST's OpenAMP echo, rebuilt to announce `rpmsg-raw`.
 6. **Our firmware, stock Linux:** a channel whose `linux` party is foreign, with
    `service = "rpmsg-tty"`, used from a shell.
-7. **CM33 to CM0+, both ours,** on the STM32MP257F-DK: stages 1 and 2, then each core
-   restarted alone.
-8. **CM33 to CM0+, one in C:** OpenAMP as the remote on the CM0+, then as the host on the
-   CM33. ST has no such example, so we write both test programs.
 
-Stages 5, 6 and 8 are the only evidence that does not rest on our own reading of the protocol
-at both ends. Stages 7 and 8 wait for the CM0+ to have had its first board run. The run also
-records round-trip time and throughput beside `-memory`, for
-the user guide's comparison.
+Stages 5 and 6 check interoperability with independent implementations on
+each side. Record round-trip time and throughput beside `-memory` for the
+user guide's comparison.
 
 The boards' fixed images give the mailbox to UIO, so this run needs a different device tree,
 and the RPMsg modules must be in the kernel. Agree on that before the first run.
@@ -685,20 +625,16 @@ limits of early boot and panic reporting.
 
 ### Order and size
 
-| Item       | Needs                     | Size   |
-| ---------- | ------------------------- | ------ |
-| Table move | —                         | Small  |
-| `COM-B1.1` | —                         | Medium |
-| `COM-B1.2` | B1.1, table move          | Large  |
-| `COM-B1.3` | B1.2                      | Medium |
-| `COM-B1.4` | wire types from B1.1      | Medium |
-| `COM-B1.5` | B1.2, B1.3                | Medium |
-| `COM-B1.6` | B1.2, B1.4; two-core B1.5 | Large  |
-| `COM-B1.7` | B1.1–6 and board images   | Large  |
-| `COM-B1.8` | B1.7 board runs           | Large  |
-
-`COM-B1.5` can follow the Linux path. Nothing in the first five board stages needs it, but the
-role names and the per-party `foreign` key belong in the first version of the manifest.
+| Item       | Needs                    | Size   |
+| ---------- | ------------------------ | ------ |
+| Table move | —                        | Small  |
+| `COM-B1.1` | —                        | Medium |
+| `COM-B1.2` | B1.1, table move         | Large  |
+| `COM-B1.3` | B1.2                     | Medium |
+| `COM-B1.4` | wire types from B1.1     | Medium |
+| `COM-B1.6` | B1.2, B1.4               | Large  |
+| `COM-B1.7` | B1.1–4, B1.6, BSP images | Large  |
+| `COM-B1.8` | B1.7 board runs          | Large  |
 
 Do one early board check after B1.2: hand-written firmware on the STM32MP257F-DK that
 announces one endpoint and echoes to `cat` and `printf`. It tests the rings, the table and the
@@ -714,13 +650,8 @@ mailbox together before any generated code depends on them.
 - **Kernel differences.** ST's and NXP's trees were read at one branch each. The plan avoids
   everything that differed between them and mainline (`POLLOUT`, buffer size, the second
   driver name), but the boards may run other versions.
-- **IPCC2 is shared with Linux.** It has two processor sides, and on the DK's device tree
-  Linux's mailbox driver uses it to reach the CM0+. Whether the CM33 can take that side,
-  and what Linux then loses, such as the CM0+'s shutdown request, must be checked in the
-  reference manual before COM-B1.5 starts.
-- **No `rpmsg_lite` source here.** NXP's C firmware often uses it, and it was not read. As a
-  remote to Linux it follows the kernel's format. Its layout between two controller cores
-  may differ from OpenAMP's, so that case is not claimed.
+- **NXP firmware interoperability.** The OpenAMP echo test covers a C remote.
+  Verify `rpmsg_lite` separately before claiming compatibility with that stack.
 - **One block per pattern.** Moving a board's channels from `-memory` to RPMsg one at a time
   needs a second mailbox block. STM32MP21 and MP23 have only IPCC1 in the database.
 

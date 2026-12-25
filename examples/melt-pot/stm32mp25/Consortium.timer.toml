@@ -29,10 +29,10 @@ workspace = "nested"
 # [remoteproc.cm33]
 # vector = { origin = 0x80100000, length = 0x00001000 }
 # flash = { origin = 0x80101000, length = 0x007ff000, reserve = true }
-# shmem = { origin = 0x812f8000, length = 0x00008000, reserve = true }
+# shmem = { origin = 0x812f7000, length = 0x00001000, reserve = true }
 # ram   = { origin = 0x80a00000, length = 0x00100000, reserve = true }
 
-# The mandatory `SHMEM` window is the vendor map's former `VIRTIO_SHMEM` area.
+# The mandatory `SHMEM` window is the last page before Linux's virtio rings.
 
 [endpoints]
 # Runtime endpoint name -> crate root. `cm33` is the single remote coprocessor.
