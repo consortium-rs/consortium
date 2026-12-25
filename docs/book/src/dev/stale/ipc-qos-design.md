@@ -1,5 +1,7 @@
 # IPC QoS Design
 
+> **Archived.** Historical proposal. See [current guidance](../roadmap/communication.md).
+
 ---
 
 ## Problem

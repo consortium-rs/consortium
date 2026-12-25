@@ -5,7 +5,7 @@ procedure below and its plans ([Stage-C Platform Runs](platform-runs.md),
 [SUP-D Runtime Runs](runtime-runs.md),
 [Re-runs Without a Cold Reset](rerun-state.md) and its [SUP-R plan](sup-r-rerun-plan.md)),
 the dated [engineering logs](log/index.md), and the [vendor errata](vendor-errata.md)
-found along the way. New boards are ordered in the [Boards roadmap](../roadmap/boards.md).
+found along the way. The [board history](../changelog/boards.md) records previous runs.
 
 For Consortium, the ground truth is the code running on real hardware. Host tests, fake
 MMIO and mock doorbells cover the protocol logic; the HIL run is what proves a chip's
@@ -18,14 +18,6 @@ doorbell, shared memory, remoteproc load and debug ring work together on a board
 | [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)                      | Cortex-M33      | 2026-07-23          | [UIO](log/jul-6-uio.md), [remoteproc](log/jul-10-rproc.md), [NVIC](log/jul-11-nvic.md) |
 | [FRDM-i.MX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](log/oct-1-imx93.md)                                                |
 | [FRDM-i.MX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](log/nov-7-imx95.md)                                                 |
-
-Planned (see the [roadmap's decisions](../roadmap/index.md#decisions)):
-
-- **STM32MP235** on the STM32MP257F-DK, from a second SD card flashed with an
-  STM32MP235 board image (`SUP-C1.9`).
-- **STM32MP215**, postponed: its board has no on-board debugger and only Dupont pins for
-  the virtual COM port (`SUP-C1.10`).
-- **i.MX 952**, waiting for NXP to publish its FRDM board (`SUP-C3.7`).
 
 Later investigations on the same boards are in the
 [engineering logs](log/index.md), such as the
@@ -250,7 +242,7 @@ base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and f
   STM32MP2, the System Manager configuration in `imx-boot` on i.MX 95/952, and TRDC
   ops in the firmware's secure stage on i.MX 93. Each SUP-C plan's "Granting
   resources on the board" section has the steps: [STM32MP2](../support/hal/sup-c1-stm32mp2.md#granting-resources-on-the-board),
-  [i.MX 93](../support/hal/sup-c2-imx93.md#granting-resources-on-the-board),
+  [i.MX 93](../stale/sup-c2-imx93.md#granting-resources-on-the-board),
   [i.MX 95/952](../support/hal/sup-c3-imx95.md#granting-resources-on-the-board).
 - **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
   fixups); see each board's bring-up log.

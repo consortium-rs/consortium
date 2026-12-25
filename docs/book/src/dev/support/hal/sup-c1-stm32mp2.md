@@ -13,7 +13,7 @@ shares are built where there are fewest unknowns. They are:
 - the time-driver install in generated code;
 - `init()` pin lowering;
 - the Linux device-tree side of ownership (SUP-C0.4).
-  The [i.MX 93](sup-c2-imx93.md) and
+  The [i.MX 93](../../stale/sup-c2-imx93.md) and
   [i.MX 95/952](sup-c3-imx95.md) plans build on them.
 
 When this step is done:
@@ -89,7 +89,7 @@ Checked against `9d5bdd9`:
    settings on this family describes what the board firmware programs. It claims
    nothing, as an oscillator's `rate` describes the fitted crystal. No firmware file is
    read: the only board-tree import stays the base tree's `clk_hse` fixed clock. See
-   [Board clock declarations](../cfg/pipeline.md#board-clock-declarations).
+   [Board clock declarations](../../stale/pipeline.md#board-clock-declarations).
    - Node kinds: `Oscillator`, `Pll`, `Root` (a flexgen channel: XBAR source,
      pre-divider, final divider), `Divider` (LSMCU, APBx, `TIMGxPRE`, which may double),
      `Mux` (ADC `KERSEL` and the few other kernel muxes) and `Gate` (`PERxCFGR`).
@@ -124,7 +124,7 @@ Checked against `9d5bdd9`:
    rate the controller core needs is its firmware's to change, through the A-core over
    its own IPC channel or, on i.MX 95/952, a direct `consortium-pmi-scmi` call;
    Consortium standardizes neither until a use case asks
-   ([pipeline note](../cfg/pipeline.md#clocks)).
+   ([pipeline note](../../stale/pipeline.md#clocks)).
 5. **Where claims happen** _(decided 2026-12-08: constructors)_. Driver constructors call
    `claim::enable::<T>()` before their first register access, and `Drop` calls
    `claim::disable::<T>()`, as Embassy drivers do with RCC. A refusal is
@@ -144,7 +144,7 @@ Checked against `9d5bdd9`:
 | Step      | Contents                                                                                      | Evidence                                                             | Estimate   |
 | --------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------- |
 | SUP-C1.0  | **Done (2026-12-08).** Chip HALs own the bell singleton constructors                          | HAL and core tests, cfg snapshots, firmware and app graph checks     | 1 day      |
-| SUP-C1.1  | **Done (2026-12-07).** RCC clock reader and gate table in the HAL; `frequency()` on drivers   | fake-MMIO tests against RM0457 formulas; `just test hal host`        | 3–4 days   |
+| SUP-C1.1  | **Done (2026-12-07).** RCC clock reader and gate table in the HAL; `frequency()` on drivers   | fake-MMIO tests against RM0457 formulas; `just test support host`    | 3–4 days   |
 | SUP-C1.2  | **Done (2026-12-08).** RIF register blocks and live CID checks                                | `just pac-verify`, HAL trybuild and fake-MMIO tests, Cortex-M checks | 2 days     |
 | SUP-C1.3  | **Done (2026-12-10).** Claim seam (a); clock chains, board declarations, `CFG0811`; check (b) | IR and `--emit clocks` snapshots; `tests/diag/`; fake backend        | 3–4 days   |
 | SUP-C1.4  | **Done (2026-12-10).** Time driver from generated code; features and knob removed; other TIMs | generated-module snapshots; host tests of the 16-bit path            | 1 day      |
@@ -200,7 +200,7 @@ SUP-C1.3 lands in two parts: the HAL seam and driver claims first (SUP-C1.3a), t
 
 **SUP-C1.3b: done (2026-12-10);** see the [changelog](../../changelog/support.md#dec-10-2026).
 
-Implementation scope follows the [pipeline note's SUP-C list](../cfg/pipeline.md#stages):
+Implementation scope follows the [pipeline note's SUP-C list](../../stale/pipeline.md#stages):
 
 - chain data for kernel clocks behind a mux (FDCAN, the ADCs and others that carry a gate
   but no `clock_root`), in `consortium-data`, checked by `pac-test`, so every owned
@@ -240,7 +240,7 @@ ClockKey`).
     register backend: the RIFSC CID check (SUP-C1.2), then `rcc::enable`/`disable`, and
     `pinctrl::Registers` for pads.
   - **The other backends** come later: `consortium-pmi-cmse` on i.MX 93
-    ([SUP-C2.5](sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend)), and
+    ([SUP-C2.5](../../stale/sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend)), and
     `consortium-pmi-scmi` on i.MX 95/952
     ([SUP-C3.2/SUP-C3.3](sup-c3-imx95.md#sup-c32-pins-over-scmi)).
   - The seam is blocking only, because constructors are synchronous. The PMI
@@ -269,7 +269,7 @@ cannot back the driver.
 
 ### SUP-C1.5: `init()` pin lowering
 
-As [Pin Assignment, SUP-C](pin-assignment.md#sup-c03-lowering-one-family-at-a-time)
+As [Pin Assignment, SUP-C](../../stale/pin-assignment.md#sup-c03-lowering-one-family-at-a-time)
 lists. It lands in two parts, split as SUP-C1.3 was (planned 2026-12-10): a HAL half every
 family needs (SUP-C1.5a), then the shared codegen (SUP-C1.5b).
 
@@ -481,6 +481,6 @@ overridden by a later list.
 - STM32MP21/23 and the CM0+: host-tested per die. Their board runs are SUP-C1.9
   (STM32MP235 on the DK) and SUP-C1.10 (STM32MP215, blocked).
 - The `consortium-pmi-cmse` secure backend for the M33: reserved, see
-  [STM32MP2: Reserved](../pmi/secure-stage.md#stm32mp2-reserved).
+  [STM32MP2: Reserved](../../stale/secure-stage.md#stm32mp2-reserved).
 - Changing a flexgen channel or PLL, from the M33 or through a generated snippet. A
   requested rate is rejected (decision 4).

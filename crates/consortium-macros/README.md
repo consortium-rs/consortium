@@ -1,32 +1,19 @@
 # consortium-macros
 
-The `proc-macro = true` facade for every Consortium procedural macro.
+Procedural macros for Consortium messages, logging, runtime entry and TEE commands.
 
-Do not depend on this crate directly: each runtime crate enables the feature it
-needs and re-exports the macros next to the traits they implement
-(`consortium_core::ipc::IpcSafe`, `consortium_tee::TeeParam`, …).
+Use the re-export next to the API it implements. This lets the consuming
+crate select the macro features it needs.
 
-| Feature   | Macros                                                  |
-| --------- | ------------------------------------------------------- |
-| `ipc`     | `#[derive(IpcSafe)]`, `#[derive(Schema)]`               |
-| `log`     | `expand_captures!` (internal to the logging facade)     |
-| `runtime` | `#[mcu_main]`, `#[app_main]`                            |
-| `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` |
+| Feature   | Public entry point                                                |
+| --------- | ----------------------------------------------------------------- |
+| `ipc`     | `consortium_core::ipc::{IpcSafe, Schema}`                         |
+| `runtime` | `consortium_runtime_app::main` and `consortium_runtime_mcu::main` |
+| `tee`     | `consortium_tee::{TeeParam, tee_command, tee_service}`            |
+| `log`     | Internal capture expansion for `consortium_core::log`             |
 
-A proc-macro crate can export only macros and its code runs inside the compiler,
-so each entry point here is one line that forwards to
-[`consortium-macros-impl`](../consortium-macros-impl), where the expansions are
-ordinary functions with `insta` snapshot tests.
+All features are off by default. Expansion code lives in `consortium-macros-impl`.
 
-## Place in the architecture
+[API reference](https://docs.rs/consortium-macros) · [Guide](https://book.csti.dev/content/guide/runtime.html)
 
-**Contract kernel.** A proc-macro must be its own crate, so every family shares this one
-facade, one feature per family. Each family is owned by the layer it serves (`ipc` and
-`log` by the kernel, `runtime` by the composition roots, `tee` by Expansion), and is
-enabled only by the crate that re-exports it.
-
-See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
-
-## License
-
-Apache-2.0. See [LICENSE](../../LICENSE).
+License: Apache-2.0

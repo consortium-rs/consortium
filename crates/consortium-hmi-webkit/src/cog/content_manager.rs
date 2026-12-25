@@ -45,7 +45,7 @@ impl UserContentManager {
 
     /// Connects `callback` to receive JS messages posted to the channel named `name`.
     ///
-    /// `name` must match a prior call to [`register_script_message_handler`]. The
+    /// `name` must match a prior call to [`register_script_message_handler`](Self::register_script_message_handler). The
     /// closure receives the raw string passed to `postMessage` from JS.
     pub fn connect_script_message(
         &self,

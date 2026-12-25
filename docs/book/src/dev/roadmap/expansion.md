@@ -1,23 +1,32 @@
 # Expansion (`EXP`)
 
+The [TEE and HMI implementations](../expansion/index.md) have host tests.
+CI builds the OP-TEE dependencies but does not run a CA and TA together in
+QEMU. Pocket has desktop and headless rendering. The production display
+backend and hardware runs remain open.
+
 - **`EXP-A` TEE.** A shim over Apache Teaclave's `optee_utee` and `optee_teec`; OP-TEE's
   logic is not ours. _Plans:_ [TEE Subsystem](../expansion/index.md).
-  - `EXP-A1` OP-TEE's QEMU v8 platform in CI, running a CA and a `tee_service!` TA end to
-    end (horizon 1).
-  - `EXP-A2` STM32MP25 (OpenSTLinux ships OP-TEE), then i.MX 93 and i.MX 95.
+  - [ ] `EXP-A1` OP-TEE's QEMU v8 platform in CI, running a CA and a `tee_service!` TA end to
+        end (horizon 1).
+  - [ ] `EXP-A2` STM32MP25 (OpenSTLinux ships OP-TEE), then i.MX 93 and i.MX 95.
 - **`EXP-B` HMI.** `pocket` is the primary engine, `webkit` the supported backup.
   _Plans:_ [HMI Subsystem](../expansion/index.md).
-  - `EXP-B1` Pocket's production shell: DRM/KMS with seat and `libinput`.
-  - `EXP-B2` A run on a board's display. The headless renderer is the simulator.
+  - [ ] `EXP-B1` Pocket's production shell: DRM/KMS with seat and `libinput`.
+  - [ ] `EXP-B2` A run on a board's display. The headless renderer is the simulator.
 - **`EXP-C` NPU inference.** [Plan](#exp-c-npu-inference). Host the model
   on Linux and run inference on the STM32MP25, i.MX 93 and i.MX 95 NPUs.
-  - `EXP-C1` One model and a reference result shared across targets.
-  - `EXP-C2` Verify acceleration on each board with its BSP.
-  - `EXP-C3` Serve predictions to firmware over IPC.
+  - [ ] `EXP-C1` One model and a reference result shared across targets.
+  - [ ] `EXP-C2` Verify acceleration on each board with its BSP.
+  - [ ] `EXP-C3` Serve predictions to firmware over IPC.
 - **`EXP-D` Crypto (`CRY`).** [Late roadmap](#exp-d-crypto-cry). A small Cortex-M
   crypto service with a Consortium call interface and hardware-specific backends.
+  - [ ] [EXP-D1 Service boundary](#exp-d1-service-boundary)
+  - [ ] [EXP-D2 STM32MP2](#exp-d2-stm32mp2)
+  - [ ] [EXP-D3 i.MX 93](#exp-d3-imx-93)
+  - [ ] [EXP-D4 i.MX 95](#exp-d4-imx-95)
 
-QEMU covers the A-core, OP-TEE and Linux side. No simulator models these SoCs' controller
+The proposed QEMU run covers the A-core, OP-TEE and Linux side. No simulator models these SoCs' controller
 cores with their doorbells and shared memory (Renode is worth evaluating per core), so
 simulator coverage is per subsystem, not the whole SoC.
 
@@ -67,6 +76,8 @@ reject unknown models, and report an unavailable NPU to the caller. Measure
 end-to-end latency separately from inference time.
 
 ## EXP-D Crypto (CRY)
+
+This track owns further CMSE work on STM32MP2 and i.MX 93. The [original secure stage design](../stale/secure-stage.md) records the SUP-C2 implementation.
 
 **Late, after the initial HAL breadth work.** The first goal is for Cortex-M
 firmware to use a key without giving the caller its bytes. Keep TLS and other

@@ -2,7 +2,7 @@
 
 **Status:** E1.1–E1.6 are implemented and await hardware verification. E1.7 remains planned. Roadmap items:
 [`SUP-E1.1`–`E1.7`](../../roadmap/support.md#sup-e-hal-breadth). The gap list it works
-from is the [gap analysis](embassy-gap.md#sup-e-breadth).
+from is the [gap analysis](../../stale/references/embassy-gap.md#sup-e-breadth).
 
 `SUP-E` is by demand. This page fixes how each driver gains what Embassy's equivalent
 has, so the work can start whenever a user needs it without reopening design questions.

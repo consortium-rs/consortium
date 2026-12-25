@@ -1,0 +1,85 @@
+# Communication assistance
+
+Start with the affected `consortium-ipc-transport-*` crate or `consortium-dbg`.
+Read [kernel assistance](https://github.com/consortium-rs/consortium/blob/main/AGENTS.md#contract-kernel) for transport bounds, codec
+lifetimes and waits. Keep drivers in [Support](../support/assistance.md).
+The [communication notes](index.md) also include planned protocols.
+
+## Shared memory
+
+- Change `facts.rs`, `descriptor.rs` and `slot.rs` together when layout changes.
+  Check the toolchain's window sizing. Keep slot starts and strides 64-byte
+  aligned so opposite directions never share a maintained cache line.
+- Resolve descriptor directions from the protocol role. An MU's register window
+  comes from the chip database. Test swapped manifest roles without swapping windows.
+- Keep `send` fire-and-forget. Negotiate `FLAG_CHAN_ACK_CAPABLE` at connect and
+  set `FLAG_ACK_REQUESTED` only on messages sent with `send_acked`. Give each
+  acknowledgement waiter its own line. Wake it on CRC rejection too.
+- Test cancellation after publication, a plain send occupying the slot, and
+  mismatched capabilities. Both peers must drain receives for acknowledgements
+  to progress. Check the registration race in `tests/async_tokio/recv.rs`.
+
+Check the observable result at each acknowledgement boundary in
+`consortium-ipc-transport-memory`:
+
+| Condition                                                   | Expected behavior                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Peers disagree on acknowledgement support                   | Connection fails with `DescriptorError::AckMismatch`.                                   |
+| A plain send still occupies the slot                        | `send_acked` returns `Error::NoChannel`. Slot release produces no acknowledgement edge. |
+| The receiver consumes a requested frame but rejects its CRC | Wake the sender and report `Error::PeerIntegrityError`.                                 |
+| The sender cancels after publishing                         | The frame remains available. Only confirmation is lost.                                 |
+
+## Wired transports
+
+For both transports test staggered startup, a lost initial hello and control frames
+arriving during data reception. A frame can exceed the FIFO, so preserve async
+backpressure instead of promising an atomic nonblocking transfer.
+
+- **UART**. Keep COBS framing, channel byte, little-endian CRC32 and delimiter
+  consistent with `rx_buf_len` and `tx_buf_len`. Check resynchronization after
+  corruption. Keep Tokio and embedded blankets in `io.rs` mutually exclusive.
+  `tests/loopback_embedded.rs` checks the HAL halves.
+- **FDCAN**. Use `consortium_hal::bus::can` for both feature sets. Reject equal
+  TX and RX identifiers and retain software filtering with hardware filters.
+  Test classic and FD frames, DLC padding, six-bit sequence wrap, missing
+  continuations and recovery on the next Single or First. The explicit length
+  excludes padding. `tests/chip_halves.rs` checks driver compatibility.
+
+## Debug ring
+
+**Keep CDBG on coherent mappings.** In `consortium-dbg/src/ring.rs`, reject
+non-coherent regions with `RingError::NonCoherentRegion`. Both ends write
+fields on the same cache line. A cache clean can overwrite the peer's updates.
+Supporting independent cache maintenance would require a layout change.
+
+- Never log inside `RingWriter::try_send`. The logger calls it for every frame.
+  A full ring latches `Overflow` and returns `WouldBlock`. A frame that could
+  never fit returns `FrameTooLarge`.
+- Recheck capacity and the read cursor against the mapping on every attempt.
+  Leave an oversized frame unread on `BufferTooSmall`. Limit each drain to
+  its initial write cursor so a busy producer cannot monopolize the reader.
+
+Preserve descriptor discipline when changing debug transport behavior. Host-side tests
+cover descriptor initialization, ring read/write behavior, decoding fixtures, and
+overflow/error flags; `tests/ring.rs` covers the transport view.
+
+Before the logger starts, the i.MX 93 secure stage reports through the ring's header.
+`consortium_dbg::breadcrumb` decodes that marker and any saved fault, and `HostRing`
+returns it as `HostError::SecureStage`. Its layout is written by `consortium-pmi-cmse`'s
+`reset.rs`; keep the two in step, and write nothing else there before the logger.
+
+The optional panic handler emits an error packet, latches panic status in the debug
+descriptor, then waits with the target architecture's WFI instruction.
+
+## Validation
+
+- Run `just test communication host` for transports and debug logging.
+- Use `cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test`
+  for the no-std-shaped shared-memory future path.
+- UART protocol changes should run `cargo test -p consortium-ipc-transport-uart`,
+  `cargo test -p consortium-ipc-transport-uart --no-default-features`, and
+  `cargo test -p consortium-ipc-transport-uart --features unix` for pseudo-terminal
+  integration (Linux only; the `pty_e2e` test is compiled out elsewhere).
+- FDCAN protocol changes should run `cargo test -p consortium-ipc-transport-fdcan` and
+  the same with `--no-default-features`. Both must pass: the second is what proves the
+  one-impl-family claim, since it runs the identical `loopback` test as `no_std`.

@@ -14,36 +14,14 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Implementations of every Consortium procedural macro.
+//! Token expansion functions behind `consortium-macros`.
 //!
-//! `consortium-macros` is the `proc-macro = true` facade: each of its entry points
-//! converts `proc_macro::TokenStream` to `proc_macro2` and calls the function of the
-//! same name here. Keeping the logic in an ordinary library is what lets
-//! `tests/*.rs` snapshot the expansions with `insta` (a proc-macro crate cannot be
-//! called from its own tests).
+//! [`derive_ipc_safe`] and [`derive_schema`] generate message contracts.
+//! [`app_main`] and [`mcu_main`] generate executor entry points.
+//! [`tee_command`] and [`tee_service`] generate the two sides of a TEE call.
+//! Applications should use the public macro re-exports.
 //!
-//! | Family  | Functions                                             | Facade feature |
-//! | ------- | ----------------------------------------------------- | -------------- |
-//! | IPC     | [`derive_ipc_safe`], [`derive_schema`]                | `ipc`          |
-//! | logging | [`expand_captures`]                                   | `log`          |
-//! | runtime | [`mcu_main`], [`app_main`]                            | `runtime`      |
-//! | TEE     | [`tee_service`], [`tee_command`], [`derive_tee_param`] | `tee`          |
-//!
-//! Every family is always compiled here: this crate runs only on the build host, and
-//! the facade's features decide which macros a dependent can name. Reusable `syn`
-//! predicates live in the private `helpers` module; domain policy stays in each
-//! family's module. Expansions name their runtime crates by absolute path
-//! (`::consortium_core::ipc::…`), except the log macro, which threads `$crate` through
-//! from its caller.
-//!
-//! # Place in the architecture
-//!
-//! **Contract kernel**, the expansion half of the proc-macro exception: every family's
-//! expansion lives here behind the facade's feature, but its meaning belongs to the layer
-//! that re-exports it (`tee_service!`'s dispatch is a TEE protocol). It depends on no
-//! workspace crate.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)
 
 mod entry;
 mod helpers;

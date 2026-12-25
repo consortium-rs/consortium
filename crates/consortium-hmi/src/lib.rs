@@ -15,27 +15,27 @@
 // SPDX-License-Identifier: Apache-2.0
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 
-//! Backend-neutral HMI: the command bridge and the input event model.
+//! Shared input events and a command bridge for Consortium user interfaces.
 //!
-//! Rendering backends live in adapter crates such as `consortium-hmi-webkit` and
-//! `consortium-hmi-pocket`. This crate owns only what they share, so product
-//! services depend on neither a browser nor a native UI runtime:
+//! [`input`] defines logical coordinates, IPC-safe events and a pull-based
+//! input source. Disable defaults for `no_std` firmware.
 //!
-//! - [`bridge`] (feature `std`, on by default) — command registration, invocation
-//!   parsing, and response futures.
-//! - [`input`] (always, `no_std`) — [`InputEvent`](input::InputEvent) in logical UI
-//!   coordinates and the pull-based [`InputSource`](input::InputSource) contract.
-//!   Events derive `IpcSafe`, so a real-time core can forward them over IPC; firmware
-//!   depends on this crate with `default-features = false`.
+//! The default `std` feature adds `Bridge`. Register handlers with `handle`
+//! or `handle_async`. The backend must poll the response future to run the
+//! handler and correlate its result with the request ID.
 //!
-//! # Place in the architecture
+//! ```
+//! # #[cfg(feature = "std")]
+//! # {
+//! use consortium_hmi::Bridge;
+//! let mut bridge = Bridge::new();
+//! bridge.handle("ping", |_| r#""pong""#.to_owned());
+//! let request = bridge.dispatch(r#"{"id":1,"cmd":"ping","payload":null}"#).unwrap();
+//! assert_eq!(request.id, 1);
+//! # }
+//! ```
 //!
-//! **Expansion.** It depends only on `consortium-core`: input events derive `IpcSafe`, so a
-//! real-time core can forward them over any IPC transport without this crate depending on
-//! one. The rendering adapters (`consortium-hmi-webkit`, `consortium-hmi-pocket`) are in
-//! the same layer and depend on it.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
 
 #[cfg(feature = "std")]
 pub mod bridge;

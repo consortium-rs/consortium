@@ -295,6 +295,20 @@ class UpdateRustTests(unittest.TestCase):
         rewritten = update_rust.rewrite_channel(text, update_rust.Version(1, 99, 0))
         self.assertEqual(rewritten, text.replace("1.98.1", "1.99.0"))
 
+    def test_host_recipes_expand_to_distinct_rust_commands(self):
+        commands = update_rust.expand_recipes(update_rust.TEST_RECIPES)
+        self.assertTrue(commands)
+        self.assertEqual(len(commands), len(set(commands)))
+        for command in commands:
+            self.assertTrue(
+                command.startswith(("cargo test ", "cargo check ")), command
+            )
+        for subset in ("tee", "hmi"):
+            focused = update_rust.expand_recipes((f"test-expansion-{subset}-host",))
+            self.assertTrue(focused)
+            self.assertTrue(set(focused).issubset(commands))
+        update_rust.test_script(commands, update_rust.STRICT_ENV)
+
     def test_test_output_is_split_per_command(self):
         commands = ["cargo test -p a", "cargo test -p b", "cargo test -p c"]
         script = update_rust.test_script(commands, {"INSTA_UPDATE": "no"})

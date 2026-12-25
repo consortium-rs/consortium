@@ -1,5 +1,7 @@
 # TEE Rust Macro System — Advanced Type System
 
+> **Archived.** Historical proposal. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/expansion/assistance.md).
+
 ## Status
 
 This document describes the **advanced type system** for `#[tee_command]`. Most features listed below are implemented; some remain planned.

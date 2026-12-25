@@ -214,7 +214,7 @@ impl UioDevice {
     ///
     /// `uioN` numbers follow the kernel's probe order, which is not stable
     /// across device trees, so generated code resolves each device by name
-    /// instead; see [`find`] for the matching rules. `base` is the physical
+    /// instead. `base` is the physical
     /// address of the device's first window, used only as a fallback.
     pub fn open_named(name: &str, base: u64, enable_irq: bool) -> Result<Self, UioDeviceError> {
         let uio_id = find(Path::new(SYSFS_UIO), name, base)?;

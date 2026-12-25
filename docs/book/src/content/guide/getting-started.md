@@ -19,25 +19,32 @@ Run `just` at any time to list the current recipes. On Linux, the main host chec
 just check
 ```
 
-Focused checks are quicker while iterating:
+Run `just test <area> host` to check one part of the workspace. Omitting
+`host` selects the same suite.
+
+| Area            | Coverage                                                             |
+| --------------- | -------------------------------------------------------------------- |
+| `kernel`        | Core contracts, doorbells, codecs, IPC derives and shared HAL traits |
+| `toolchain`     | Data, configuration, builder and CLI                                 |
+| `support`       | Chip HALs, SCMI and CMSE                                             |
+| `communication` | Memory, UART, FDCAN and debug logging                                |
+| `expansion`     | TEE and HMI, including Cog/WPE                                       |
+| `composition`   | Runtime entry macros, app and MCU runtimes, shared example messages  |
+| `maintenance`   | Python release, publishing and Rust update scripts                   |
+
+Use `just test expansion tee` or `just test expansion hmi` to run one subset.
+NPU and CRY are planned and have no host suites yet. Cross-target commands
+retain their subsystem names, for example `just test ipc m7`.
+
+On macOS run Rust suites in the full Linux image and Python tests directly
+on the host.
 
 ```bash
-just test ipc host
-just test cfg host
-just test dbg host
+just linux-image-full
+just linux-full 'just test kernel host'
+just linux-full 'just test communication host'
+just test maintenance host
 ```
-
-On macOS, run Rust builds through the repository's Linux container. The base image is
-enough for focused subsystem checks:
-
-```bash
-just linux-image
-just linux 'just test ipc host'
-just linux 'just test cfg host'
-```
-
-The full image adds the WPE and OP-TEE dependencies needed by the complete workspace
-and melt-pot builds.
 
 ## Tour the reference project
 

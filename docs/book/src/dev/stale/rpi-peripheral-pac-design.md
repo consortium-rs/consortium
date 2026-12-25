@@ -1,6 +1,6 @@
 # RIF Subsystem: Peripheral Configuration & PAC Generation Design
 
-> **Stale.** Written 2026-04-06, moved here 2026-12-16. Superseded by [platform management](../support/pmi/index.md) and the [access-control IR](../support/hal/pin-assignment.md#access-control-ir).
+> **Stale.** Written 2026-04-06, moved here 2026-12-16. Superseded by [platform management](references/platform-management.md) and the [access-control IR](pin-assignment.md#access-control-ir).
 
 ## Overview
 
@@ -472,48 +472,48 @@ work is ordered in the [roadmap](../roadmap/index.md)._
 
 ### Phase 1 — Schema & Validation (1 week)
 
-- [ ] Add `PeripheralEntry { master: String, secure: Option<bool>, clock: Option<String> }` to `consortium-data`.
-- [ ] Parse `[peripheral.*]` as `HashMap<String, PeripheralEntry>` in `Config::from_toml()`.
-- [ ] Implement `Config::validate_peripherals()` with rules 1–6.
-- [ ] Extend `CortexMcuCore::from_abbr()` to handle indexed variants (`"cm7_0"`, `"cm7_1"`).
-- [ ] Unit tests for each validation rule and index-suffix resolution.
+- Add `PeripheralEntry { master: String, secure: Option<bool>, clock: Option<String> }` to `consortium-data`.
+- Parse `[peripheral.*]` as `HashMap<String, PeripheralEntry>` in `Config::from_toml()`.
+- Implement `Config::validate_peripherals()` with rules 1–6.
+- Extend `CortexMcuCore::from_abbr()` to handle indexed variants (`"cm7_0"`, `"cm7_1"`).
+- Unit tests for each validation rule and index-suffix resolution.
 
 ### Phase 2 — Chip Database (1 week)
 
-- [ ] Define `ChipPeripheralDb` + `ChipPeripheralEntry` structs (TOML, embedded in `consortium-pac-gen`).
-- [ ] Populate STM32MP257 database (RIFSC index, DTS node name, HAL type path).
-- [ ] Populate i.MX 93 and i.MX 95 databases (TRDC domain index, DTS node, HAL type path).
-- [ ] Expose DB lookup via `consortium-data` API so CLI and pac-gen share it.
+- Define `ChipPeripheralDb` + `ChipPeripheralEntry` structs (TOML, embedded in `consortium-pac-gen`).
+- Populate STM32MP257 database (RIFSC index, DTS node name, HAL type path).
+- Populate i.MX 93 and i.MX 95 databases (TRDC domain index, DTS node, HAL type path).
+- Expose DB lookup via `consortium-data` API so CLI and pac-gen share it.
 
 ### Phase 3 — CLI Subcommands (1 week)
 
-- [ ] Add `peripheral` subcommand group to `consortium-cli` (using `clap`).
-- [ ] Implement `list`, `show`, `validate`, `chip-info` with `--json` and `--unassigned` flags.
-- [ ] Test with STM32MP257 and i.MX 95 fixture configs.
+- Add `peripheral` subcommand group to `consortium-cli` (using `clap`).
+- Implement `list`, `show`, `validate`, `chip-info` with `--json` and `--unassigned` flags.
+- Test with STM32MP257 and i.MX 95 fixture configs.
 
 ### Phase 4 — Code Generation (2 weeks)
 
-- [ ] Create `consortium-pac-gen` crate (binary + library).
-- [ ] Implement CID derivation from `Chip::remoteproc_name()`.
-- [ ] Implement RIFSC emitter (STM32MP2x) with RCC clock-source writes.
-- [ ] Implement TRDC emitter (i.MX 9x) with CCM clock-source writes.
-- [ ] Investigate embassy-stm32 and imxrt-hal `init()` for NVIC/EXTI coverage; emit STM32MP2x C2IMR routing if not covered.
-- [ ] Implement per-firmware `Peripherals` struct emitter (embassy-stm32 / imxrt-hal).
-- [ ] Implement DTS fragment emitter.
-- [ ] Wire into `consortium-builder` as build pipeline step 1.
+- Create `consortium-pac-gen` crate (binary + library).
+- Implement CID derivation from `Chip::remoteproc_name()`.
+- Implement RIFSC emitter (STM32MP2x) with RCC clock-source writes.
+- Implement TRDC emitter (i.MX 9x) with CCM clock-source writes.
+- Investigate embassy-stm32 and imxrt-hal `init()` for NVIC/EXTI coverage; emit STM32MP2x C2IMR routing if not covered.
+- Implement per-firmware `Peripherals` struct emitter (embassy-stm32 / imxrt-hal).
+- Implement DTS fragment emitter.
+- Wire into `consortium-builder` as build pipeline step 1.
 
 ### Phase 5 — Runtime Integration (1 week)
 
-- [ ] `consortium-runtime-mcu`: call generated `configure_rif()` from `init()`.
-- [ ] Example firmware (STM32MP257) using generated `Peripherals` with embassy-stm32.
-- [ ] Example firmware (i.MX 95) using generated `Peripherals` with imxrt-hal.
-- [ ] Integration test: build full config, verify generated files compile for target.
+- `consortium-runtime-mcu`: call generated `configure_rif()` from `init()`.
+- Example firmware (STM32MP257) using generated `Peripherals` with embassy-stm32.
+- Example firmware (i.MX 95) using generated `Peripherals` with imxrt-hal.
+- Integration test: build full config, verify generated files compile for target.
 
 ### Phase 6 — DTS Integration (1 week)
 
-- [ ] Hook DTS fragment generation into `consortium-builder` build pipeline step 1.
-- [ ] Verify generated overlays compile with `dtc`.
-- [ ] Document how to `#include` overlays in the base board DTS.
+- Hook DTS fragment generation into `consortium-builder` build pipeline step 1.
+- Verify generated overlays compile with `dtc`.
+- Document how to `#include` overlays in the base board DTS.
 
 ---
 

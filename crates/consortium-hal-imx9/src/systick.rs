@@ -51,7 +51,7 @@ const COUNTFLAG: u32 = 1 << 16;
 #[cfg(all(target_arch = "arm", target_os = "none"))]
 const PENDSTCLR: u32 = 1 << 25;
 
-/// The core's SysTick, as a [`ReloadCounter`].
+/// The core's SysTick, as a [`ReloadCounter`](consortium_hal::time::ReloadCounter).
 ///
 /// It is the core's own timer, not a chip peripheral, so it has no singleton:
 /// `start` makes one and gives it to the driver.

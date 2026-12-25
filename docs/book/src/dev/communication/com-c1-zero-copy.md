@@ -263,7 +263,7 @@ in [COM-C2](com-c2-formal-models.md) exists by then, change the two together.
 ## Open questions
 
 - Should a channel have more than one slot per direction? Holding a frame would then not
-  stop the peer. The [QoS design](ipc-qos-design.md) also wants depth, so it should be
+  stop the peer. The [QoS design](../stale/ipc-qos-design.md) also wants depth, so it should be
   decided there.
 - Are there users with messages of 1 KiB or more between these cores today? They decide how
   much COM-C1.3 onwards is worth.

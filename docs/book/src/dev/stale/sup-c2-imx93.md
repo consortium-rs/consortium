@@ -1,16 +1,18 @@
 # SUP-C2 i.MX 93: Implementation Plan
 
+> **Archived.** Completed implementation plan. See [current guidance](../support/pmi/index.md).
+
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Revised 2026-12-08: the
 crate becomes `consortium-pmi-cmse`, clock and pad claims become CMSE services that
 generated `init()` calls, and clock rates are never changed. Item SUP-C2 of the
-[roadmap](../../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
-about 3–3.5 weeks. Follows the [STM32MP2 plan](sup-c1-stm32mp2.md), whose shared parts
+[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+about 3–3.5 weeks. Follows the [STM32MP2 plan](../support/hal/sup-c1-stm32mp2.md), whose shared parts
 it reuses: the clock snapshot and check, `frequency()`, the time-driver install,
 `init()` pin lowering, the SUP-C0.4 device-tree side, the doorbell split (SUP-C1.0) and the
 `consortium-hal::claim` seam (SUP-C1.3), to which this step adds a CMSE backend._
 
 On i.MX 93 nobody grants the CM33 its resources, so Consortium does, in the firmware:
-the [secure stage and its CMSE services](../pmi/secure-stage.md) (SUP-C2). The reset stage
+the [secure stage and its CMSE services](secure-stage.md) (SUP-C2). The reset stage
 grants user code what it needs to start and hands over in non-secure state. Generated
 `init()` then claims each owned peripheral's clock and pads through secure entry points,
 as it does on STM32MP2 through registers and on i.MX 95 through SCMI. That makes
@@ -44,8 +46,8 @@ Checked against `9d5bdd9`:
   builds the DMA build's extra TRDC grants (eDMA3, TPM1, LPI2C2) under
   `cfg(dma_check)`. `Consortium.dma.toml` writes the moved layout and the `S_CODE` region
   by hand under `[remoteproc.cm33]`. The routine, the read-only CCM policy and every rule
-  in [Rules the Prototype Paid For](../pmi/secure-stage.md#rules-the-prototype-paid-for)
-  were measured on the FRDM-i.MX93 ([Dec 2 log](../../verification/log/dec-2-imx93-trustzone.md)).
+  in [Rules the Prototype Paid For](secure-stage.md#rules-the-prototype-paid-for)
+  were measured on the FRDM-i.MX93 ([Dec 2 log](../verification/log/dec-2-imx93-trustzone.md)).
   None of it is generated, and it has no CMSE entry points.
 - **Gates.** `hal-imx9::clock::ungate(T::LPCG)` runs in every constructor
   (`clock.rs:72`), from the generated `LPCG` table. `i2c_check.rs` writes LPI2C2's
@@ -83,7 +85,7 @@ Checked against `9d5bdd9`:
 - **TF-A re-initializes `TRDC_N` and `TRDC_W` on resume**, so suspend stays unsupported
   (secure-stage decision 3). `Session` warns for a resource in those domains.
 - **Stable Rust.** The CMSE ABIs are written by hand in assembly
-  ([CMSE on Stable Rust](../pmi/secure-stage.md#cmse-on-stable-rust)). The non-secure
+  ([CMSE on Stable Rust](secure-stage.md#cmse-on-stable-rust)). The non-secure
   side calls the entry points as plain `extern "C"` functions.
 
 ## Decisions
@@ -116,18 +118,18 @@ Checked against `9d5bdd9`:
 
 ## Steps
 
-| Step      | Contents                                                                                                          | Evidence                                                       | Estimate     |
-| --------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------ |
-| SUP-C2.1  | **Done (2026-12-09).** Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first | build for `thumbv8m.main-none-eabihf`; table-walker host tests | 2–3 days     |
-| SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`     | 1.5–2 days   |
-| SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                      | 2 days       |
-| SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                              | 2–3 days     |
-| SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests            | 3 days       |
-| SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots     | 2 days       |
-| SUP-C2.7  | **Done (2026-12-12).** Clock check over CCM and `MX93_PAD_*` encoding                                             | generated snapshots; `dtc` in `just linux-full`                | 1 day        |
-| SUP-C2.8  | **Done (2026-12-12).** `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                 | fixture ELFs in `consortium-builder`; `just test dbg host`     | 1.5 days     |
-| SUP-C2.9  | **Done (2026-12-21).** Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                               | dated log entry                                                | 2 days       |
-| **Total** |                                                                                                                   |                                                                | **~3.5 wks** |
+| Step      | Contents                                                                                                          | Evidence                                                             | Estimate     |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------ |
+| SUP-C2.1  | **Done (2026-12-09).** Reset routine in `consortium-pmi-cmse`: table format, `stage!`, boot section, revoke-first | build for `thumbv8m.main-none-eabihf`; table-walker host tests       | 2–3 days     |
+| SUP-C2.2  | **Done (2026-12-09).** TRDC geometry in `consortium-data`; the TRDC PAC model                                     | `consortium-data` rule tests; `pac-test` against `imx-atf`           | 1.5–2 days   |
+| SUP-C2.3  | **Done (2026-12-11).** `SecureStage` resolver and `Session` checks, `CFG0811`; automatic layout shift             | `tests/diag/` cases; `memory.x` snapshots                            | 2 days       |
+| SUP-C2.4  | **Done (2026-12-11).** `emit::platform::imx93`: plan and grant table (reset, clock and pad entries)               | table snapshots; plan diagnostics                                    | 2–3 days     |
+| SUP-C2.5  | **Done (2026-12-11).** CMSE services and the CMSE claim backend                                                   | fake-register host tests; entry/exit encoding tests                  | 3 days       |
+| SUP-C2.6  | **Done (2026-12-11).** CCM reader, `frequency()`, LPIT1 from CCM; opt-out register backend; `init()` installs     | fake-MMIO tests against `clk-imx93.c`; generated snapshots           | 2 days       |
+| SUP-C2.7  | **Done (2026-12-12).** Clock check over CCM and `MX93_PAD_*` encoding                                             | generated snapshots; `dtc` in `just linux-full`                      | 1 day        |
+| SUP-C2.8  | **Done (2026-12-12).** `csti` layout and CMSE ELF checks; breadcrumb decoding in `consortium-dbg`                 | fixture ELFs in `consortium-builder`; `just test communication host` | 1.5 days     |
+| SUP-C2.9  | **Done (2026-12-21).** Board run on the FRDM-i.MX93 (`HIL P<n>`); prototype deleted                               | dated log entry                                                      | 2 days       |
+| **Total** |                                                                                                                   |                                                                      | **~3.5 wks** |
 
 SUP-C2.1 and SUP-C2.2 are independent. SUP-C2.4 needs both, plus SUP-C2.3. SUP-C2.5 needs SUP-C2.1's table
 format and SUP-C1.3's claim seam. SUP-C2.6 depends only on the HAL and SUP-C2.5's applier, and its
@@ -135,7 +137,7 @@ reader can land first.
 
 ### SUP-C2.1: the reset routine
 
-**Done (2026-12-09);** see the [changelog](../../changelog/support.md#dec-9-2026).
+**Done (2026-12-09);** see the [changelog](../changelog/support.md#dec-9-2026).
 
 - Move `secure.s` into `consortium-pmi-cmse` as `global_asm!`, unchanged except for the
   parts the generator now supplies. The table moves into `.s2_ops` under the symbol the
@@ -148,7 +150,7 @@ reader can land first.
   the previous run's grants, including blocks claimed at runtime. Host test: the walker
   over a fake register file, cold and warm.
 - The reset order is the one in
-  [What the Stage Does](../pmi/secure-stage.md#what-the-stage-does):
+  [What the Stage Does](secure-stage.md#what-the-stage-does):
   1. revoke;
   2. read vectors;
   3. read-only `GLBAC` policy and CCM's block;
@@ -163,7 +165,7 @@ reader can land first.
 
 ### SUP-C2.2: TRDC geometry
 
-**Done (2026-12-09);** see the [changelog](../../changelog/support.md#dec-9-2026).
+**Done (2026-12-09);** see the [changelog](../changelog/support.md#dec-9-2026).
 
 The secure-stage note's `consortium-data` record, per TRDC instance: base, power domain,
 whether TF-A re-initializes it, and for each MBC memory its block count, size and which
@@ -176,7 +178,7 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
 
 ### SUP-C2.3: resolver and `Session` checks
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
 - A `secure_stage` resolver adds `Function::SecureStage` for the CM33 (unless opted out)
   and grants the stage's TCM blocks and the boot section to
@@ -197,7 +199,7 @@ recorded policies against `plat/imx/imx93/trdc_config.h`.
 
 ### SUP-C2.4: the grant table
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
 `emit::platform::imx93`. Its plan maps grants onto units and can fail. Its artifact is
 the `stage!` invocation inside `consortium.gen.rs`, which the generated CM33 module
@@ -220,10 +222,10 @@ The table has three parts:
 
 ### SUP-C2.5: the services and the CMSE backend
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
-As [The Services](../pmi/secure-stage.md#the-services) and
-[CMSE on Stable Rust](../pmi/secure-stage.md#cmse-on-stable-rust) describe:
+As [The Services](secure-stage.md#the-services) and
+[CMSE on Stable Rust](secure-stage.md#cmse-on-stable-rust) describe:
 
 - **Entry points:** `__pmi_cmse_version`, `__pmi_cmse_clock_enable`,
   `__pmi_cmse_clock_disable`, `__pmi_cmse_pad_claim`. Each is an `SG; B.W
@@ -263,7 +265,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.6: reading CCM, and the backends in `init()`
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
 - `hal-imx9::clock` gains a `Clocks` reader for i.MX 93: `CLOCK_ROOT` mux and divider
   over the PLL and PFD outputs. User code can read CCM through the read-only grant. The
@@ -271,7 +273,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
   the LPCG table already is.
 - `frequency()` on i.MX 93 instances returns the snapshot when one is installed, and the
   live read otherwise. `LPIT1_RATE` becomes the i.MX 95/952 fallback only, until the
-  [i.MX 95 plan](sup-c3-imx95.md) replaces it there.
+  [i.MX 95 plan](../support/hal/sup-c3-imx95.md) replaces it there.
 - Every constructor's `clock::ungate` call is replaced by `claim::enable::<T>()`
   (STM32MP2 decision 5), including `hal-imx9::bell::mu`. `ungate` and the CM33 register
   `PadApplier` become `hal-imx9`'s built-in register backend, used only for the opt-out
@@ -293,7 +295,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.7: checks and the device tree
 
-**Done (2026-12-12).** See the [changelog](../../changelog/support.md#dec-12-2026).
+**Done (2026-12-12).** See the [changelog](../changelog/support.md#dec-12-2026).
 
 - Generated CM33 `init()` checks manifest expectations and board rates before starting
   the time driver. It uses the sampled CCM roots and reads supported PLL sources
@@ -307,13 +309,13 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.8: ELF checks and breadcrumbs
 
-**Done (2026-12-12).** See the [changelog](../../changelog/support.md#dec-12-2026).
+**Done (2026-12-12).** See the [changelog](../changelog/support.md#dec-12-2026).
 
 - `consortium-builder` checks the boot layout:
   - `.interrupts` starts at the boot address and fits in the stage's blocks;
   - `.vector_table` starts at the moved vector origin;
   - no user-code segment falls in a stage block.
-- It also runs the [CMSE checks](../pmi/secure-stage.md#cmse-checks):
+- It also runs the [CMSE checks](secure-stage.md#cmse-checks):
   - the NSC region is 32-byte aligned, inside the stage's blocks, and holds only the
     entry-point section;
   - every entry point user code calls resolves into it;
@@ -327,7 +329,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
 
 ### SUP-C2.9: the board run
 
-**Done (2026-12-21).** See the [changelog](../../changelog/support.md#dec-21-2026).
+**Done (2026-12-21).** See the [changelog](../changelog/support.md#dec-21-2026).
 
 `examples/melt-pot/imx93/Consortium.platform.toml`, built to `dist-platform`, owning an
 LPUART and a GPIO pin that Linux's device tree leaves alone. The firmware prints `HIL P<n>`
@@ -374,7 +376,7 @@ Done when P1–P7 pass, the prototype files are deleted, and the run is logged.
 On this family nothing outside the firmware needs rebuilding: the grant is TRDC, and the
 secure side writes it, at reset or in a claim. This section is the register model the
 SUP-C2.4 table follows. It was taken from the prototype (`examples/melt-pot/imx93/mcu/src/secure.rs`,
-deleted in SUP-C2.9) and the [Dec 2 log](../../verification/log/dec-2-imx93-trustzone.md), all measured on the
+deleted in SUP-C2.9) and the [Dec 2 log](../verification/log/dec-2-imx93-trustzone.md), all measured on the
 FRDM-i.MX93.
 
 **Who may write TRDC.** TF-A lets only secure, privileged accesses reach TRDC's
@@ -450,7 +452,7 @@ suspend case (TF-A re-initializing `TRDC_N`/`TRDC_W` on resume) may need it late
 
 - Rate, parent and divider changes on any CM33 clock (decision 2).
 - `regrant()` after suspend and the other
-  [later services](../pmi/secure-stage.md#later-services): SUP-D or later.
+  [later services](secure-stage.md#later-services): SUP-D or later.
 - The STM32MP2 secure backend: reserved, see
-  [STM32MP2: Reserved](../pmi/secure-stage.md#stm32mp2-reserved).
+  [STM32MP2: Reserved](secure-stage.md#stm32mp2-reserved).
 - SUP-R's handshake session and peer-restart detection: after SUP-C.

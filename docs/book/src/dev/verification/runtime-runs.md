@@ -8,11 +8,11 @@ see the [log](log/dec-21-platform-runs.md). The FRDM-i.MX95 has no runtime run.
 [Stage-C Platform Runs](platform-runs.md) and the [SUP-R re-run plan](sup-r-rerun-plan.md)
 do not already cover:
 
-- [SUP-D1.8](../support/hal/sup-d1-gpio-edges.md): GPIO edge interrupts, on the DK and
+- [SUP-D1.8](../stale/sup-d1-gpio-edges.md): GPIO edge interrupts, on the DK and
   the FRDM-i.MX93;
 - SUP-D2: the interrupt executor on both boards (the STM32MP2 unique ID is left out on
   the DK: its OP-TEE denies the M33 BSEC);
-- [SUP-D5](../support/cfg/pipeline.md#systick-sup-d5): the SysTick time driver on both
+- [SUP-D5](../stale/pipeline.md#systick-sup-d5): the SysTick time driver on both
   boards.
 
 **Not covered:** the FRDM-i.MX95 (see [Gaps](#gaps)). CLN-B, CLN-C and CLN-F1/F2 moved

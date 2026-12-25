@@ -1,8 +1,10 @@
 # Secure Stage and CMSE (`consortium-pmi-cmse`)
 
+> **Archived.** This design records the i.MX 93 implementation. See [platform management](../support/pmi/index.md) for current behavior and [EXP-D](../roadmap/expansion.md#exp-d-crypto-cry) for further CMSE work.
+
 **Status:** decided on 2026-12-02, after a hand-written prototype ran the melt-pot
 firmware non-secure on an FRDM-i.MX93
-([engineering log](../../verification/log/dec-2-imx93-trustzone.md)). Revised on 2026-12-08:
+([engineering log](../verification/log/dec-2-imx93-trustzone.md)). Revised on 2026-12-08:
 
 - the crate is renamed from `consortium-pmi-trustzone` to `consortium-pmi-cmse`;
 - the reset stage keeps only what must happen before the handover;
@@ -13,10 +15,10 @@ firmware non-secure on an FRDM-i.MX93
 - _(later on 2026-12-08)_ claims go through `consortium-hal::claim`, a seam in the HAL,
   and this crate provides its i.MX 93 backend instead of a `Claims` handle of its own.
 
-This is roadmap SUP-C2, built in [SUP-C2](../hal/sup-c2-imx93.md). The reset stage,
+This is roadmap SUP-C2, built in [SUP-C2](sup-c2-imx93.md). The reset stage,
 the grant table, the services and generated `init()`'s use of them exist
 (SUP-C2.1–C2.6). On the FRDM-i.MX93 the first boot and a `remoteproc` restart pass
-every graded stage (SUP-C2.9, [Dec 21 log](../../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)).
+every graded stage (SUP-C2.9, [Dec 21 log](../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)).
 
 The i.MX 93 CM33 starts in secure state, and nothing in today's firmware leaves it, so
 user code runs with every right its domain has. On STM32MP2 and i.MX 95 the controller
@@ -34,8 +36,8 @@ It belongs to PMI because granting a core the resources it does not own is PMI's
 On i.MX 95 the System Manager does it from its configuration. On STM32MP2, TF-A and
 OP-TEE do it from their device trees. On i.MX 93 nobody does it for the CM33, so
 Consortium does it in the firmware. PMI also takes over the access-control scope of the
-April [RPI design](../../stale/rpi.md): the
-[access-control IR](../hal/pin-assignment.md#access-control-ir) is where an ownership
+April [RPI design](rpi.md): the
+[access-control IR](pin-assignment.md#access-control-ir) is where an ownership
 decision is made once, and this crate is its i.MX 93 renderer.
 
 ## One sequence on every family
@@ -63,7 +65,7 @@ references per key, so the same calls run on every family against a different ba
 - `consortium-pmi-scmi`'s backend on i.MX 95/952.
 
 Drivers claim in their constructors and release on `Drop`
-([SUP-C, STM32MP2, decision 5](../hal/sup-c1-stm32mp2.md#decisions-to-confirm),
+([SUP-C, STM32MP2, decision 5](../support/hal/sup-c1-stm32mp2.md#decisions-to-confirm),
 decided 2026-12-08). The
 STM32MP25 CM0+ has no TrustZone, and uses the register backend.
 
@@ -101,7 +103,7 @@ Decided on 2026-12-02, revised where marked:
    reads the clock roots for `frequency()` (roadmap SUP-C0.2). The read-only grant is a
    free `TRDC_A` MBC0 policy set to `NP(R) | NU(R)`, confirmed on hardware on
    2026-12-03
-   ([engineering log, Step 10](../../verification/log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
+   ([engineering log, Step 10](../verification/log/dec-2-imx93-trustzone.md#step-10-a-read-only-grant-december-3)).
    Pads and clock gates are applied by services that check each request against the
    grant table, not by reset ops. The HAL's i.MX 93 `clock::ungate` calls and its CM33
    register pad applier go away.
@@ -144,7 +146,7 @@ Decided on 2026-12-02, revised where marked:
 → consortium-core`, and Cargo rejects package cycles even through optional
     dependencies. SUP-C removes the first edge too, by moving the doorbell
     constructors into the chip HALs
-    ([SUP-C, STM32MP2, SUP-C1.0](../hal/sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals)).
+    ([SUP-C, STM32MP2, SUP-C1.0](../support/hal/sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals)).
 
 ## What the Stage Does
 
@@ -325,7 +327,7 @@ waits for a service that needs it.
 
 ## CMSE Checks
 
-**Host (`just test pmi host`):**
+**Host (`just test support host`):**
 
 - **Entry and exit encoding.** The crate is built for `thumbv8m.main-none-eabihf` into
   a fixture ELF, read with `object`. Every `__acle_se_*` stub begins with `SG`
@@ -347,7 +349,7 @@ waits for a service that needs it.
 - every entry point user code calls resolves into that section;
 - the secure stack is reserved, and the `MSPLIM_S` value in the table is its base.
 
-**Hardware (SUP-C's `HIL P<n>`, see the [plan](../hal/sup-c2-imx93.md#sup-c29-the-board-run)):**
+**Hardware (SUP-C's `HIL P<n>`, see the [plan](sup-c2-imx93.md#sup-c29-the-board-run)):**
 
 - `__pmi_cmse_version()` answers from non-secure state with the build's table hash;
 - after each entry point returns, an `asm!` probe reads `r1`–`r3` and `r12` as zero;
@@ -357,6 +359,8 @@ waits for a service that needs it.
 - `set_rate` returns `Unsupported`.
 
 ## STM32MP2: Reserved
+
+The [EXP-D2 roadmap](../roadmap/expansion.md#exp-d2-stm32mp2) supersedes this reservation.
 
 STM32MP2's M33 implements TrustZone too, and resets in secure state at the address
 SYSCFG holds. In the DK's A35-TD configuration that secure side already belongs to the
@@ -517,7 +521,7 @@ The generator, `Session` and the services enforce these:
   CCM's policy must also keep secure write access: `0x0044` (read-only for every world)
   reset the board on restart, `0x6644` passed, with `NSE` set either way. Why the boot
   path needs these is not known; the evidence is the
-  [P7 investigation](../../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)
+  [P7 investigation](../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)
   (FRDM-i.MX93, 2026-12-21).
 
 ## Later Services

@@ -1,10 +1,8 @@
 # Project Roadmap
 
-**Status:** draft for discussion, 2026-12-11. It replaces the HAL implementation order,
-the "suggested order" of the HAL gap analysis, and the stage sections of the
-configuration pipeline note, which all ordered work separately. Several items are early
-ideas, marked _prospective_; they are listed so their dependencies are visible, not
-because they are scheduled.
+**Active. Reviewed 2026-12-25.** A check marks a completed item. Where
+a plan requires hardware verification, host tests alone leave it open.
+Prospective items show dependencies without committing to a schedule.
 
 This page and its sub-roadmaps are the **only** place that orders work and records its
 state. Each track has its own page: [Support](support.md), [Communication](communication.md),
@@ -47,13 +45,13 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 
 ## Summary
 
-| Track                     | Contents                                                                            | State                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                      | `SUP-A` and `SUP-B` done; `SUP-C` built, its board runs open       |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                | `-memory` validated on hardware; wired transports host-tested only |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY) | TEE and HMI work on the host; NPU and CRY planned                  |
-| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                              | Not started; gated on ST and NXP being complete                    |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                    | `CLN-B` done; the rest gated on `SUP-D`                            |
+| Track                     | Contents                                                                            | State                                                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                      | Remaining board runs on MP235, MP215 and i.MX 952. SUP-E1.1–6 await hardware checks.                       |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                | `-memory` validated on hardware; wired transports host-tested only                                         |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY) | TEE and HMI work on the host; NPU and CRY planned                                                          |
+| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                              | Not started; gated on ST and NXP being complete                                                            |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                    | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Measurements, generated code and `CLN-F3` remain open. |
 
 Four rules set the order:
 
@@ -76,18 +74,23 @@ The horizons are ordered; items within one are not, unless a dependency says so.
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
-| Item                                           | Why now                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `SUP-C`, `SUP-D`                               | Critical path                                                                |
-| `COM-A1` Validated rkyv decode without `alloc` | Removes UB from the default no-`alloc` path; one file                        |
-| `COM-A2` Schema fingerprint at `Connect`       | Changes the descriptor format, which is cheapest before anyone depends on it |
-| `COM-A3` Wired transports on hardware          | UART and FDCAN have never run on a board                                     |
-| `EXP-A1` OP-TEE under QEMU in CI               | Independent of the HAL; catches TEE shim errors before a board run           |
-| `SUP-F0` Clock tree. Done (2026-12-23).        | The resolved tree already exists (`csti check --emit clocks`)                |
-| `CLN-A` Measurements for the clean-out         | No code changes; gives the clean-out numbers to work from                    |
+| Item                                             | Why now                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| `SUP-C`, `SUP-D`                                 | Critical path                                                      |
+| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                   |
+| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches              |
+| `COM-A3` Wired transports on hardware            | Graded end-to-end transport runs remain open                       |
+| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run |
+| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                         |
+| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data  |
+| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from          |
 
-**Horizon 2: the clean-out.** `CLN-D` and `CLN-E` (`CLN-B` and `CLN-C` ran early). It starts when `SUP-D` is done. Nothing
-new is added to the workspace while it runs, except fixes.
+**Horizon 2: the clean-out.** `CLN-D` remains open after `SUP-D`.
+`CLN-B`, `CLN-C` and the first two architecture steps landed early.
+
+- [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
+      The user reference, developer notes and contributor assistance now
+      have separate entry points. [Simplify](simplify.md) tracks the remaining work.
 
 **After Horizon 1: `SUP-R`, warm resets from either side** (moved 2026-12-21). It is no
 longer a re-run convenience for HIL: it is supporting a controller core or an A-core
@@ -139,7 +142,7 @@ None open. New questions go here until they are decided.
 - **GPIO edges follow the manifest, and i.MX routes and locks them** (2026-12-19, `SUP-D1`;
   to revisit after the first implementation). Checked against `linux-imx` `lf-6.18.y`, the
   supported kernel, RM0457 and STM32CubeMP2; the evidence is in the
-  [plan](../support/hal/sup-d1-gpio-edges.md#checked-facts).
+  [plan](../stale/sup-d1-gpio-edges.md#checked-facts).
   - The manifest's `interrupt` edge is the hardware edge on both families, programmed once
     by `Input::new`. `"both"` serves every `Wait` method; a single edge serves its own edge
     and the matching level wait, and the others return `gpio::Error::EdgeNotEnabled`.

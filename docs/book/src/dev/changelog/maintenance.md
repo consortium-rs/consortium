@@ -3,6 +3,15 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## Dec 25, 2026
+
+- **CLN-E.** The [User Guide](../../content/guide/index.md) now leads into
+  six reference chapters. Development Notes separate implementation details,
+  hardware evidence and active plans from [historical designs](../stale/index.md).
+  `AGENTS.md` covers the shared kernel and routes contributors to area-specific
+  assistance. Crate overviews and READMEs were reviewed across all 25 packages.
+  Checked the rendered book, internal links, local rustdoc builds and host suites.
+
 ## Dec 19, 2026
 
 - **CLN-F2.** _Done._ The toolchain's dependencies on layer crates are facts only (rule

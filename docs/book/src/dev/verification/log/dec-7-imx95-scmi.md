@@ -1,7 +1,7 @@
 # i.MX 95, December 7, 2026 (SCMI BASE and Agent Rights over the System Manager's MU5)
 
 This run is B8.4, the closing step of the
-[i.MX 95 System Manager binding](../../support/pmi/sup-b2-imx95-binding.md#sup-b24-the-base-check) (P6.1):
+[i.MX 95 System Manager binding](../../stale/sup-b2-imx95-binding.md#sup-b24-the-base-check) (P6.1):
 the first time `consortium-pmi-scmi` talked to a real SCMI platform. The board was the
 FRDM-i.MX95 (`imx95-15x15-frdm`) on its usual image, with the `mx95frdmrpmsg` System
 Manager configuration and the CM7 loaded into TCM by remoteproc. Nothing on the board

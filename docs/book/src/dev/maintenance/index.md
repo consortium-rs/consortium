@@ -1,21 +1,14 @@
 # Maintenance
 
-Maintenance keeps the workspace and these notes small enough to change. Its roadmap track
-is [Simplify (`CLN`)](../roadmap/simplify.md), and what each finished item changed is in
-the [Maintenance changelog](../changelog/maintenance.md). The release runbook is
-`docs/PUBLISHING.md`, outside the book.
+The [maintenance changelog](../changelog/maintenance.md) records repository
+changes. [Maintenance assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/maintenance/assistance.md) covers tooling and releases.
 
-## Keeping these notes
+## Book organization
 
-- **One place orders work.** Only the [roadmap](../roadmap/index.md) and its sub-roadmaps
-  say what comes next and record each item's state. Plans describe how, not when.
-- **Done is a dated marker.** A finished item is marked `Done (YYYY-MM-DD)` in its
-  sub-roadmap and in its plan, and nothing else there. What it delivered, how it was
-  verified and what moved to a later item go into its layer's changelog under that date,
-  with one line in the [project changelog](../changelog/index.md).
-- **Each note lives in its layer.** Support, Communication and Expansion notes go in their
-  layer's section; hardware procedures, engineering logs and vendor errata go under
-  [Board Verification](../verification/index.md).
-- **Superseded notes go to [Stale](../stale/index.md).** A note that describes a design
-  the code no longer follows moves there, in the order it was written, with a banner
-  naming what replaced it. It is not edited further.
+The six chapters after the User Guide present behavior available to application
+authors. Developer Notes describe implementation, maintainers' workflows and
+hardware evidence. Dated engineering logs remain under Board Verification.
+
+The [roadmap](../roadmap/index.md) tracks work by item. Plans stay active
+while any item remains open, blocked, prospective or awaiting verification.
+[Stale](../stale/index.md) holds completed plans and superseded designs.

@@ -15,130 +15,19 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Consortium HAL for STM32MP2 family devices.
+//! `no_std` peripheral drivers for STM32MP2 firmware.
 //!
-//! Peripherals are owned, not addressed. [`init`] hands out the chip's
-//! singletons once as a [`Peripherals`] struct, and each driver's constructor
-//! consumes the one it drives:
+//! Call [`init`] once to obtain [`Peripherals`]. Generated Consortium startup
+//! does this for you. Pass assigned handles to drivers and bind async interrupts
+//! with [`bind_interrupts!`]. See [`claim`] for access control and [`dma`] for
+//! typed DMA requests.
 //!
-//! ```ignore
-//! let p = consortium_hal_stm32mp2::init();
-//! let hw = i2c::HwConfig { frequency: 100_000 };
-//! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let i2c = unsafe { consortium_hal_stm32mp2::i2c::I2c::new_blocking_raw(p.I2C1, hw, 64_000_000, i2c::Config::default()) }?;
-//! ```
+//! Choose one chip feature, `stm32mp25x` (default), `stm32mp23x` or `stm32mp21x`.
+//! Disable default features when changing chips. Enable `rt` for application vectors.
 //!
-//! Because the base address and NVIC line travel with the singleton, no driver
-//! takes its peripheral base as an argument. Safe constructors take an
-//! [`Assigned`] singleton. Bring-up that runs
-//! outside [`init`] — a second-stage loader, a test harness — can still reach a
-//! peripheral through `peripherals::<NAME>::steal()`, which carries the
-//! exclusivity obligation the safe path discharges.
+//! Use cut 2 silicon. Verify RIF grants for peripherals, pins and DMA before access. A denied access can reset the board.
 //!
-//! # Place in the architecture
-//!
-//! **Support.** Every driver for one chip family, over its PAC. It depends on the kernel
-//! (`consortium-core`, `consortium-hal`) and its own PAC, and implements the kernel's seams
-//! on its own types so other layers can take its drivers without naming the chip:
-//!
-//! | Kernel seam                               | Implemented here by                                     |
-//! | ----------------------------------------- | ------------------------------------------------------- |
-//! | `interrupt::InterruptController`          | `nvic::Nvic`, exposed as `interrupt::Controller`        |
-//! | `bus::can::{CanTx, CanRx}`                | `can::CanTx<'_, Async>`, `can::CanRx<'_, Async>`        |
-//! | `embedded-io-async` `Read`/`Write`        | `uart::Uart`, `uart::BufferedUart` and their halves     |
-//!
-//! Its constructors claim their clock gates through the kernel's `claim` seam, whose backend
-//! (a PMI backend, or this crate's own register path) generated `init()` installs.
-//!
-//! No transport, PMI backend or expansion crate depends on it. They meet it only in a
-//! composition root (generated `init()`, the firmware crate), which passes its drivers in.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
-//!
-//! # Layering
-//!
-//! ```text
-//! consortium-core, consortium-hal   kernel: Peri, peripherals!, Line, Irq, seams
-//!   └── consortium-hal-stm32mp2      (this crate) drivers, nvic, generated singletons
-//!         └── consortium-pac-stm32mp2  register blocks, Interrupt, vector table
-//! ```
-//!
-//! Both are re-exported ([`hal`], [`pac`]), so a firmware crate needs one dependency.
-//! [`interrupts`], [`Interrupt`], and — behind `rt` — the `interrupt` attribute macro
-//! come straight from the PAC.
-//!
-//! # Drivers
-//!
-//! The driver modules are always compiled. The manifest and the peripheral
-//! singletons determine which peripherals a core can drive.
-//!
-//! Generated firmware invokes [`time_driver!`] once when the manifest reserves a
-//! supported timer. Its generated `init()` starts the timer using its kernel clock.
-//!
-//! # Chip selection
-//!
-//! `stm32mp21x`, `stm32mp23x`, or `stm32mp25x` — **exactly one**.
-//!
-//! `stm32mp23x` and `stm32mp25x` share one die, memory map and interrupt numbering
-//! (RM0457), so both forward to the PAC's `stm32mp257` chip. Each has its own
-//! singleton map: MP23 lacks the instances its datasheet (DS14634) rules out, such
-//! as I2C3–6, FDCAN3, TIM20, LPDMA and IPCC2. `stm32mp21x` has its own map. Enabling
-//! several is a duplicate-definition error.
-//!
-//! Default is `stm32mp25x`. **A dependent selecting another chip must set
-//! `default-features = false`**, or `stm32mp25x` comes along too and the PAC's
-//! `Interrupt` enum becomes ambiguous.
-//!
-//! # Interrupts are the application's
-//!
-//! The application owns the vector table. Every driver with an async path (ADC,
-//! CAN, DMA, I2C, I3C, the low-power timer, SPI and UART) uses typed bindings,
-//! which define the vector and let the async constructor enable its line, and so
-//! do GPIO edges. The lines reach the NVIC through [`nvic::Nvic`], this crate's
-//! implementation of the kernel's `InterruptController`, which
-//! [`interrupt::Controller`] names for every generated line type.
-//!
-//! ```rust,ignore
-//! consortium_hal_stm32mp2::bind_interrupts!(struct UartIrqs {
-//!     USART2 => uart::BufferedInterruptHandler<peripherals::USART2>;
-//! });
-//! let hw = uart::HwConfig { swap_rx_tx: false, device: None };
-//! // SAFETY: These settings match the platform setup for this UART.
-//! let uart = unsafe { uart::BufferedUart::new_raw(p.USART2, UartIrqs, hw, clock_hz, uart::Config::default(), rx_ring) }?;
-//! ```
-//!
-//! I2C also uses [`bind_interrupts!`].
-//!
-//! ```rust,ignore
-//! consortium_hal_stm32mp2::bind_interrupts!(struct Irqs {
-//!     I2C2 => i2c::InterruptHandler<peripherals::I2C2>;
-//! });
-//! let hw = i2c::HwConfig { frequency: 100_000 };
-//! // SAFETY: The clock and SCL rates match this instance's platform setup.
-//! let i2c = unsafe { I2c::new_raw(p.I2C2, Irqs, hw, clock_hz, i2c::Config::default()) }?;
-//! ```
-//!
-//! Enable `rt` for the PAC vector table that these vectors land in. Constructors take
-//! `Peri<'d, T>`, so a reborrowed singleton can build a driver, drop it, and build it
-//! again.
-//! Doorbell vectors (HSEM, IPCC RX) are not installed here either: `consortium-cfg`
-//! generates them into `consortium.gen.rs`, except on the CM0+, whose firmware writes
-//! its own.
-//!
-//! # Generated code
-//!
-//! `src/peripherals/<chip>.rs` is generated by `scripts/pac/gen_peripherals.py` from
-//! the same `consortium-data` chip dumps that feed `gen_interrupts.py`. It declares the
-//! singletons and invokes each driver's `impl_<driver>!` macro with that instance's
-//! base and interrupt lines — so the generated file is **data only** and the driver module
-//! owns the logic. Re-run the generator after changing a chip dump rather than editing
-//! it.
-//!
-//! # Secure aliases
-//!
-//! The singletons carry only the **non-secure** alias of each peripheral window. That
-//! is why `consortium-cfg` rejects `[peripheral.*]` entries with `secure = true`: there
-//! is no singleton to hand out for the secure view.
+//! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)
 
 #[cfg(test)]
 extern crate std;

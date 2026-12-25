@@ -1,17 +1,15 @@
 # consortium-pmi-cmse
 
-Secure reset stage and CMSE services for the i.MX 93 Cortex-M33. The firmware
-invokes `stage!` once with its reset operations and clock and pad grant tables;
-the secure side depends on `core` alone. With the `mimx93` feature, `Cmse` is the
-non-secure `consortium-hal` claim backend that calls the services. See the crate
-API for the table and linker contracts.
+Secure startup and clock and pad services for the i.MX 93 Cortex-M33.
 
-## Place in the architecture
+Generated firmware uses `stage!` once to apply reset operations and transfer
+control to non-secure code. The secure stage requires only `core`.
+Enable `mimx93` to use the non-secure `Cmse` backend for subsequent claims.
 
-**Support**: the platform-management backend for an Armv8-M core whose controller
-registers are secure. The secure stage depends on `core` alone; the non-secure `Cmse`
-implements the kernel's `claim::ClaimBackend` and depends only on `consortium-hal`.
-`consortium-cfg` depends only on its `facts` module (the table records and the version
-hash, plain data and a `const fn`), and checks `encode_pad` in tests.
+Keep the grant tables, veneers, memory partition and linker script in sync.
+Verify a cold boot and a remoteproc restart when changing the secure policy.
+See the [platform management reference](https://book.csti.dev/support/platform.html).
 
-See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+[API reference](https://docs.rs/consortium-pmi-cmse) · [Guide](https://book.csti.dev/content/guide/runtime.html)
+
+License: Apache-2.0

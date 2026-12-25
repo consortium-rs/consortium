@@ -1,6 +1,6 @@
 # MP25, i.MX 93 and i.MX 95, December 3, 2026 (DMA and IRQ on Hardware)
 
-The first runs close roadmap item P2.5 ([HAL gap roadmap](../../support/hal/embassy-gap.md)).
+The first runs close roadmap item P2.5 ([HAL gap roadmap](../../stale/references/embassy-gap.md)).
 A later run the same day checks the interrupt lines and the IRQSTEER driver of P2.7 on
 the FRDM-i.MX95; see [i.MX 95: Interrupt Lines and IRQSTEER](#imx-95-interrupt-lines-and-irqsteer-p27).
 The request numbers that P2.5 generates from `database/signal` had only been checked

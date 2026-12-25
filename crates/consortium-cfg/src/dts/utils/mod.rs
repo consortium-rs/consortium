@@ -14,8 +14,8 @@
 //! `dt-bindings/interrupt-controller/irq.h` constants, so the same enum can be printed
 //! into a DTS `interrupts` cell and used to configure an NVIC line.
 //!
-//! [`File`]: consortium_cfg::dts::ast::File
-//! [`NodeOverlay`]: consortium_cfg::dts::ast::NodeOverlay
+//! [`File`]: crate::dts::ast::File
+//! [`NodeOverlay`]: crate::dts::ast::NodeOverlay
 
 pub mod edit;
 pub mod irq_method;

@@ -14,28 +14,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Procedural macros for Consortium.
+//! Procedural macros for Consortium messages, logging, runtime entry and TEE commands.
 //!
-//! Each macro family sits behind a feature, enabled by the crate that re-exports it;
-//! user code names the macros through those crates, not through this one.
+//! Use the re-exports in `consortium_core::ipc`, the runtime crates and
+//! `consortium_tee`. The `ipc`, `log`, `runtime` and `tee` features select
+//! independent macro families. No family is enabled by default.
 //!
-//! | Feature   | Macros                                          | Re-exported by            |
-//! | --------- | ----------------------------------------------- | ------------------------- |
-//! | `ipc`     | `#[derive(IpcSafe)]`, `#[derive(Schema)]`       | `consortium-core`         |
-//! | `log`     | `expand_captures!` (internal)                   | `consortium-core`         |
-//! | `runtime` | `#[mcu_main]`, `#[app_main]`                    | the runtime crates        |
-//! | `tee`     | `tee_service!`, `#[tee_command]`, `#[derive(TeeParam)]` | `consortium-tee`  |
-//!
-//! The expansions live in `consortium-macros-impl`, where they are snapshot-tested.
-//!
-//! # Place in the architecture
-//!
-//! **Contract kernel.** A proc-macro must be its own crate, so every family shares this one
-//! facade, one feature per family. Each family is owned by the layer it serves (`ipc` and
-//! `log` by the kernel, `runtime` by the composition roots, `tee` by Expansion), and is
-//! enabled only by the crate that re-exports it.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)
 
 #![cfg_attr(
     not(any(feature = "ipc", feature = "log", feature = "runtime", feature = "tee")),

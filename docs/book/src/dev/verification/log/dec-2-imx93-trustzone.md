@@ -26,7 +26,7 @@ Status on 2026-12-22: 1, 2 and 4 are done, 3 and 5 are open.
 1. **Generate the op table.** _Done: `SUP-C2.4`, and `mcu/src/secure.rs` is gone._ It is hand-written in `mcu/src/secure.rs`;
    `consortium-cfg` should emit it from the manifest (the i.MX 93 renderer of the
    access-control IR), with the block arithmetic from the
-   [TRDC table](../../support/hal/hal-decisions.md#trdc-from-the-cm33).
+   [TRDC table](../../stale/references/hal-decisions.md#trdc-from-the-cm33).
 2. **Make CCM read-only for user code.** _Done: `SUP-C2.5`/`C2.6`._ The prototype grants user code the whole CCM
    because HAL drivers still open their LPCG gates at runtime. The generated stage
    should open the gates itself and grant CCM read-only (Step 10), so `frequency()` can

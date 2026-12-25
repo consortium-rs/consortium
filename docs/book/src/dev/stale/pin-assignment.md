@@ -1,5 +1,7 @@
 # Pin Assignment (Design Note)
 
+> **Archived.** Completed implementation plan. See [current guidance](../../support/pins.md).
+
 **Date:** 2026-11-05, restructured 2026-12-05
 **Status:** Decided. The manifest owns pins ([below](#decision-the-manifest-owns-pins));
 GPIO ownership granularity settled on 2026-12-03; the manifest/runtime boundary,
@@ -8,11 +10,11 @@ GPIO ownership granularity settled on 2026-12-03; the manifest/runtime boundary,
 generator are implemented. See the [implementation plan](#implementation-plan)
 for manifest lowering and board validation.
 **History:** superseded designs and the options weighed are in the
-[HAL changelog](../../changelog/support.md) (Nov 30, Dec 1 and Dec 5 entries for SUP-A6).
+[HAL changelog](../changelog/support.md) (Nov 30, Dec 1 and Dec 5 entries for SUP-A6).
 **Builds on:** the signal databases (`crates/consortium-data/database/signal/`), their
 schema checks (`scripts/pac/test_output.py`), and manifest pin validation
 (`consortium_cfg::Session`). These were steps 1–3 of the pin-data work.
-**Roadmap items:** [SUP-A6 and SUP-C0.3 Typed pins](embassy-gap.md#metadata-and-code-generation),
+**Roadmap items:** [SUP-A6 and SUP-C0.3 Typed pins](references/embassy-gap.md#metadata-and-code-generation),
 with SUP-A6's GPIO modes and SUP-D1 GPIO edge interrupts.
 
 ## Where things stand
@@ -557,7 +559,7 @@ chip-database record (the System Manager's MU lines and SMT window, roadmap SUP-
 It constructs MU5 through `consortium_hal_imx9::bell::mu` and installs the agent
 before `assign_pins!`. The applier uses `Client::blocking_call` during synchronous
 MCU initialization. The same installed agent later serves SUP-C0.1's clock requests.
-See the [i.MX 95/952 plan](sup-c3-imx95.md).
+See the [i.MX 95/952 plan](../support/hal/sup-c3-imx95.md).
 
 - **Every `assign` returns a `Result`.** The register appliers never fail; the SCMI one
   can be denied or time out. Generated `init()` stays infallible and panics with the
@@ -616,7 +618,7 @@ that IR:
 | i.MX 93                                   | Ops in the generated secure stage (pad muxing, clock gates, `NSE`/`PCNS`)                                                                                                                                   |
 | i.MX 95, i.MX 952 (i.MX 94 and 937 later) | System Manager configuration (`imx-sm` `configs/*.cfg`): resources, pins and clocks owned by each logical machine                                                                                           |
 
-Until [SUP-D](../cfg/pipeline.md#sup-d4-complete-generated-trees) the STM32MP2 and
+Until [SUP-D](../support/cfg/sup-d4-complete-generated-trees.md) the STM32MP2 and
 i.MX 95/952 outputs are snippets with a report, not complete files: the entries the
 board's `*-rif.dtsi` or `.cfg` must contain, which the user adds to their own file. A
 RIF firewall keeps its setup in one list property and the SM configuration is one file
@@ -629,7 +631,7 @@ groups, `gpio-line-names`, consumer nodes, disabled nodes) stays its own backend
 
 ## Implementation plan
 
-Step IDs are those of the [roadmap](../../roadmap/index.md). Each
+Step IDs are those of the [roadmap](../roadmap/index.md). Each
 family's lowering lands once, in its final place, as that page requires.
 
 ### SUP-A6: HAL side, with GPIO modes
@@ -716,7 +718,7 @@ SUP-B2 (the i.MX 95 binding) is the i.MX 95 applier's prerequisite.
 The timer split by function lands with SUP-E1.6 timer parity; item 5 already accepts and
 validates `function`.
 
-## Open points
+## Follow-up
 
 - **i.MX speed presets** are header-derived; confirm them against the reference
-  manuals' pad electrical tables before SUP-C's board runs.
+  manuals' pad electrical tables as tracked in [Support](../roadmap/support.md#sup-c-one-family-at-a-time).

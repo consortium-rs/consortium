@@ -14,55 +14,15 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Turns a `Consortium.toml` manifest into validated configuration, generated Rust,
-//! and Linux integration artifacts.
+//! Validate `Consortium.toml` and generate Rust and Linux configuration.
 //!
-//! This is the crate that makes Consortium's "explicit cross-core contracts" idea
-//! pay off. A manifest declares what the system *is* — which cores exist, which
-//! memory windows they share, which doorbell rings which — and this crate checks
-//! that against the chip's real capabilities, then emits the bring-up code and
-//! device-tree nodes that make it so. Firmware and application authors never write
-//! the address arithmetic, the UIO ids, or the doorbell wiring by hand.
+//! Use [`compile_with_diagnostics`] to get a validated [`Frozen`] system or
+//! rendered errors. For a view that retains partial results, use [`pipeline::inspect`].
 //!
-//! The [pipeline] parses and resolves the manifest, applies implicit target claims,
-//! and freezes the resource graph. [analysis] computes shared hardware facts such
-//! as memory layouts and UIO indices. [emit] uses those facts to produce Rust and
-//! Linux device-tree source.
+//! [`analysis`] computes shared layouts for [`emit`]. [`dts`] provides device tree
+//! tools and [`eda`] checks exported netlists against pin assignments.
 //!
-//! The builder drives the backends and handles compilation, staging, and packaging.
-//!
-//! # Place in the architecture
-//!
-//! **Toolchain.** Validation, lowering and the emitters. Its interface with the other
-//! layers is what it emits: the names generated code calls in a layer crate
-//! (`impl_channel!`, `bind_interrupts!`, `<hal>::nvic::…`, `claim::install`, `stage!`)
-//! are part of that crate's public API, so a rename there is a change here too. It links
-//! into no target.
-//!
-//! It depends on a layer crate only for host-buildable facts, each through that crate's
-//! `facts` module with default features off: `consortium_ipc_transport_memory::facts` (the
-//! CIPC window geometry that sizes and validates channel windows) and
-//! `consortium_pmi_cmse::facts` (the secure stage's table records and version hash). Its
-//! dev-dependencies on the chip HALs, both `facts` crates' runtime sides and
-//! `consortium-runtime-app` are tests that compile or check generated code, which is
-//! allowed.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
-//!
-//! # Generated code
-//!
-//! The output is `src/consortium.gen.rs` in each endpoint crate, which the crate
-//! `include!`s. It defines `Config`, endpoint-local `Peripherals` and `Channels`,
-//! and synchronous `init(config)`. Init performs local platform bring-up and
-//! installs unsplit transports; application code connects each channel token
-//! independently before use.
-//!
-//! Because a generated crate cannot be `cargo check`ed before the pipeline has run,
-//! the melt-pot endpoint crates are excluded from the workspace.
-//!
-//! The schema lives in `consortium-data` and is re-exported as [`config`]. Resolver,
-//! analysis, and
-//! output snapshots under `tests/` cover the existing manifest formats.
+//! [Consortium guide](https://book.csti.dev/content/guide/manifest.html)
 
 pub mod analysis;
 pub mod diag;

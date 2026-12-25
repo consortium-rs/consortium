@@ -12,21 +12,13 @@ transports and doorbells are documented in the
 register model of each doorbell (IPCC, MU and HSEM) is documented on its
 `consortium_core::bell` module, next to the shared wait protocol.
 
-Work is ordered in the [Communication roadmap](../roadmap/communication.md); finished items
-are in the [Communication changelog](../changelog/communication.md).
+The [transport reference](../../communication/index.md) covers delivery guarantees.
+[Communication assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/communication/assistance.md) lists implementation constraints and
+test cases. The [changelog](../changelog/communication.md) records protocol revisions.
 
-## Plans
+## Active plans
 
-- [COM-B1 RPMsg Transport](com-b1-rpmsg.md): typed channels over RPMsg, with Linux or
-  between two controller cores, and with non-Consortium code on either end. Not implemented.
-- [COM-C1 Zero-copy `-memory`](com-c1-zero-copy.md): writing and reading messages in the
-  slot, after fixes to slot alignment and ordering, and a measurement. Not implemented.
-- [COM-C2 Formal Models](com-c2-formal-models.md): TLA+ for the memory protocol, litmus
-  tests for its fences, `loom` for waiting, and Kani for framing. Not implemented.
-
-## Proposals
-
-- [IPC QoS Design](ipc-qos-design.md): priority and back-pressure across channels. Not
-  implemented and not on the roadmap.
-
-The original layering vision is kept under [Stale](../stale/ipc-design.md).
+The [Communication roadmap](../roadmap/communication.md) tracks
+[COM-B1 RPMsg](com-b1-rpmsg.md) and the prospective work on
+[COM-C1 zero-copy transfers](com-c1-zero-copy.md) and
+[COM-C2 formal models](com-c2-formal-models.md).

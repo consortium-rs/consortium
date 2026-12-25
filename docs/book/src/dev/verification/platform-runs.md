@@ -3,7 +3,7 @@
 **Date:** 2026-12-15
 **Covers:** the board runs that close SUP-C on each family:
 [SUP-C1.8](../support/hal/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
-[SUP-C2.9](../support/hal/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
+[SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
 [SUP-C3.6](../support/hal/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
 **Not covered:** SUP-C1.9 (STM32MP235 on the DK, see [Gaps](#gaps)), SUP-C1.10 and
 SUP-C3.7 (no board).

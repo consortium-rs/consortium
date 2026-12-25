@@ -4,5 +4,5 @@ error: lifetime may not live long enough
 21 |         |uart| uart.split().1,
    |          ----- ^^^^^^^^^^^^^^ returning this value requires that `'1` must outlive `'2`
    |          |   |
-   |          |   return type of closure is BufferedUartRx<'2>
+   |          |   return type of closure is `BufferedUartRx<'2>`
    |          has type `BufferedUart<'1>`

@@ -9,7 +9,7 @@
 //!
 //! | Item                                                      | Covers                    |
 //! | --------------------------------------------------------- | ------------------------- |
-//! | [`init`]                                                  | Cog initialization         |
+//! | [`init`](init())                                                  | Cog initialization         |
 //! | [`Platform`]                                              | The global platform and its setup |
 //! | [`Shell`]                                                 | Construction, request-handler registration, metadata |
 //! | [`View`], [`Viewport`]                                    | View creation, visibility, fullscreen, viewport membership |

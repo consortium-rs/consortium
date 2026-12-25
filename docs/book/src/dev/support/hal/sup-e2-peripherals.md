@@ -1,8 +1,7 @@
 # SUP-E2: Missing Peripherals
 
 **Status:** planned (2026-12-20). Not started. Roadmap item:
-[`SUP-E2`](../../roadmap/support.md#sup-e-hal-breadth). The inventory is the
-[gap analysis](embassy-gap.md#missing-peripherals-sup-e2).
+[`SUP-E2`](../../roadmap/support.md#sup-e-hal-breadth). See the [ownership inventory](#who-may-program-a-block) below.
 
 `SUP-E2` adds register blocks and drivers that neither chip HAL has. Like `SUP-E1`, it
 is by demand. This page sets the pipeline every new block goes through, sorts the

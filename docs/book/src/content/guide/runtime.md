@@ -84,12 +84,12 @@ Generated initialization performs synchronous, local bring-up:
 - installs each unsplit IPC transport and its two take-once scratch buffers behind the
   matching `c.NAME` token;
 - resets a configured firmware debug ring and starts its host decoder when enabled;
-- brings up the generated Embassy time driver when enabled; and
+- starts the generated Embassy time driver on supported controller cores; and
 - returns only the peripheral singletons allowed by `[peripheral.*]`.
 
-The MCU `Config` controls logger, MPU, NVIC, and time-driver steps. The AP `Config`
-controls tracing, UIO IRQ listeners, and the debug console. Every field defaults to
-`true`. Cache enablement is intentionally not optional when the manifest declares a
+The MCU `Config` controls the logger, MPU and NVIC, with `clock_check` on
+configurations that check rates. The AP `Config` controls tracing, UIO IRQ
+listeners and the debug console. Boolean options default to `true`. Cache enablement is intentionally not optional when the manifest declares a
 cached shared window.
 
 For shared-memory IPC, select the chip on the firmware's HAL dependency. The HAL

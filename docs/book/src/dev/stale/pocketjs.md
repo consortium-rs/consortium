@@ -1,5 +1,7 @@
 # PocketJS Repository and Integration Notes
 
+> **Archived.** Historical proposal. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/expansion/assistance.md).
+
 This page records what PocketJS provides, what is ready to reuse, and what is
 still required to make it Consortium's primary HMI runtime.
 

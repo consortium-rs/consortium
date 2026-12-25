@@ -14,20 +14,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Cog/WPE WebKit backend for [`consortium_hmi`].
+//! Linux kiosk applications using Cog and WPE WebKit.
 //!
-//! `KioskApp` serves the compiled HMI and mounts the [`Bridge`] into the page.
-//! It is built on `cog`, a small safe wrapper over `cogcore-sys` (Cog, GLib/GIO,
-//! WPE and WebKit). Both are Linux-only; elsewhere the crate exports only the
-//! re-exported [`Bridge`].
+//! Register commands on [`Bridge`], attach it to `KioskApp` and load the
+//! frontend before running the GLib main loop. The `cog` module wraps native
+//! handles and GLib errors. Only the bridge is available outside Linux.
 //!
-//! # Place in the architecture
+//! Install the WPE WebKit, WPE, GLib and libsoup development packages and
+//! libclang to build the native bindings.
 //!
-//! **Expansion.** It depends on `consortium-hmi` and `cogcore-sys`, both in the same layer,
-//! and on no kernel or other layer crate: the bridge is the whole interface an application
-//! sees.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
 
 pub use consortium_hmi::Bridge;
 

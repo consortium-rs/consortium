@@ -86,7 +86,7 @@ just check
 ```
 
 ```bash
-just test ipc host
+just test communication host
 ```
 
 Running `just` with no arguments lists the recipes. The end-to-end flow is
@@ -96,7 +96,7 @@ assembles a `dist/` staging tree; see
 [the book](https://book.csti.dev) for the manifest reference.
 
 On macOS, route Rust builds and tests through the Linux container recipes (for example
-`just linux 'just check-ipc-a64'`); Linux-only crates such as `consortium-runtime-app`
+`just linux-full 'just check-ipc-a64'`); Linux-only crates such as `consortium-runtime-app`
 and `consortium-hmi-webkit` cannot compile natively there.
 
 ## Contributing

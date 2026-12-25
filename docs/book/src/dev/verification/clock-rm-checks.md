@@ -2,7 +2,7 @@
 
 The rich melt-pot manifests (`examples/melt-pot/*/Consortium.rich.toml`) declare the
 board clocks the IR cannot know. Some of those declarations, and the clocks still
-shown as unknown in the [rich clock trees](../support/cfg/pipeline.md#rich-peripherals),
+shown as unknown in the [rich clock trees](../stale/pipeline.md#rich-peripherals),
 rest on sources that are not the reference manual (RM): ST's HAL, Linux's clock
 drivers, imx-sm, or a guess at a reset value. This page lists what to check and where
 to look.

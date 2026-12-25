@@ -70,7 +70,7 @@ collects the reasons in one place.
   datasheets.
 - **What we use:** 16 MHz only. The 4 MHz row looks copied from the MP25 datasheet.
 - **Where:** the chip data leaves the row out; see
-  [Clocks](../support/cfg/pipeline.md#oscillators).
+  [Clocks](../stale/pipeline.md#oscillators).
 - **Status:** not reported.
 
 ## NXP
@@ -100,7 +100,7 @@ collects the reasons in one place.
   cannot be compared.
 - **What we use:** each figure at its stated frequency only. At any other trimmed rate
   the range is unknown, and an `expect` below the FRO is the `imprecise_clock` lint.
-- **Where:** [Clocks](../support/cfg/pipeline.md#oscillators).
+- **Where:** [Clocks](../stale/pipeline.md#oscillators).
 - **Status:** not reported.
 
 ### FRDM-i.MX93 expansion header pin 1

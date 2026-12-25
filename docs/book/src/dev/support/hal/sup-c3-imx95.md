@@ -3,8 +3,8 @@
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C3 of the
 [roadmap](../../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
 about 1–1.5 weeks. Follows the [STM32MP2](sup-c1-stm32mp2.md) and
-[i.MX 93](sup-c2-imx93.md) plans, and builds on SUP-B2's
-[System Manager binding](../pmi/sup-b2-imx95-binding.md)._
+[i.MX 93](../../stale/sup-c2-imx93.md) plans, and builds on SUP-B2's
+[System Manager binding](../../stale/sup-b2-imx95-binding.md)._
 
 On i.MX 95/952 the System Manager owns clocks, pins and power, and the M7 asks over
 SCMI. So this step adds no register writes. It adds a generated SCMI agent that carries
@@ -103,7 +103,7 @@ Checked against `9d5bdd9`:
 | SUP-C3.1  | **Done (2026-12-14).** Agent construction in generated `init()` from the record; hand-over to user code | generated-module snapshots; `tests/fake_server.rs` cases              | 1 day        |
 | SUP-C3.2  | **Done (2026-12-14).** SCMI `PadApplier`; `PINCTRL_SETTINGS_CONFIGURE` split to the window; OEM types   | fake-server cases at 104/108 bytes; types checked vs `scmi_pinctrl.h` | 1–1.5 days   |
 | SUP-C3.3  | **Done (2026-12-15).** Clock calls: enable/disable, `CLOCK_RATE_GET` snapshot, runtime check            | IR snapshots; fake-server clock script                                | 1–1.5 days   |
-| SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test hal host` for `mimx95`/`mimx952`                           | 0.5 day      |
+| SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test support host` for `mimx95`/`mimx952`                       | 0.5 day      |
 | SUP-C3.5  | **Done (2026-12-15).** `emit::platform::imx95`: the `.cfg` snippet and report                           | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | SUP-C3.6  | **Done (2026-12-21).** Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
 | SUP-C3.8  | `IRQSTEER_M7 OWNER` in the snippet when an M7 peripheral takes a steered line                           | snippet snapshot for an i.MX 952 LPSPI9 manifest                      | 0.5 day      |

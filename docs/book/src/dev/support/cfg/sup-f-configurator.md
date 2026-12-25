@@ -2,7 +2,7 @@
 
 _Written 2026-12-19, before implementation, against `518f423e`. Item SUP-F of the
 [roadmap](../../roadmap/support.md#sup-f-configurator). Builds on the
-[configuration pipeline](pipeline.md) and shares its package data with
+[configuration pipeline](../../stale/pipeline.md) and shares its package data with
 [SUP-G](sup-g-kicad.md)._
 
 The configurator shows what a manifest means: its clock tree, its pins on the package, and
@@ -28,7 +28,7 @@ Checked against `518f423e`:
 - **Text views exist.** `emit::clocks` renders text and Graphviz DOT, and
   `emit::resources` renders text. Both walk `SystemIr` directly. Nothing emits JSON, and
   `SystemIr` does not implement `Serialize`, although the
-  [pipeline note](pipeline.md#dumps) says it does.
+  [pipeline note](../../stale/pipeline.md#dumps) says it does.
 - **The clock tree is a forest.** `ClockInfo::parent` is one optional resource. The
   largest tree today, the STM32MP25 rich manifest, has 41 nodes and 36 edges.
 - **Errors discard the IR.** A phase that reports an error returns `Err`, and the
