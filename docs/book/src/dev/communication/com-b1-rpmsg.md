@@ -17,7 +17,7 @@ _Transport baseline reviewed on 2026-12-19 against `518f423e`._
 
 RPMsg is the message bus Linux already has for talking to a controller core. The vendor
 board packages ship it, and C firmware uses it through OpenAMP or `rpmsg_lite`. This plan
-adds `consortium-ipc-transport-rpmsg`: a Linux half over `/dev/rpmsgN`, and a `no_std`
+adds `consortium-ipc-rpmsg`: a Linux half over `/dev/rpmsgN`, and a `no_std`
 half that implements a controller core's end of the virtio rings. A controller core can
 take either end, so two controller cores can also talk to each other without Linux.
 
@@ -144,9 +144,23 @@ controller cores for user code, the CM33 and the CM0+.
 Decision 6 and two-core links follow the direction given on 2026-12-19. The rest are
 proposed here.
 
-1. **One new crate, `consortium-ipc-transport-rpmsg`.** Its `remote` and `host` modules are
-   `no_std`, and its `linux` module is behind a `unix` feature, like the UART crate. The
-   wire types are shared. It is its own crate because most users need none of it.
+1. **Keep one existing crate and add three.** Steps 1–7 introduce
+   `consortium-ipc-rpmsg`. Step 8 separates the two debug backends from
+   the shared logger and decoder.
+
+   | Crate                   | Status   | Responsibilities                                                                                                 |
+   | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+   | `consortium-ipc-rpmsg`  | New      | Shared wire types, `no_std` remote and host modules, and a Linux adapter behind `unix`                           |
+   | `consortium-dbg`        | Existing | Global logger, `defmt` encoding, sink contract, optional panic handler, host ELF context and decoding session    |
+   | `consortium-dbg-memory` | New      | CDBG descriptor, packet layout, ring access, overflow and panic flags, epoch, breadcrumbs and mapped host reader |
+   | `consortium-dbg-rpmsg`  | New      | Local queue, debug endpoint, loss reporting, reconnect handling and Linux packet reader                          |
+
+   Both debug backends depend on `consortium-dbg`. Only `consortium-dbg-rpmsg`
+   also depends on `consortium-ipc-rpmsg`. The runtimes and generated
+   initialization select and install the backend. Keep the shared logger
+   independent of both backends and chip HALs, and keep Linux and ELF
+   dependencies out of firmware builds.
+
 2. **Write both ring ends in Rust.** Binding OpenAMP would bring libmetal and a C
    toolchain into every firmware build, and each end of a split ring is small. Before
    starting, check for maintained `no_std` crates. The host end (virtio's driver side) is
@@ -489,17 +503,6 @@ Capture the current behavior in tests before moving code. The firmware
 logger in `crates/consortium-dbg/src/logger.rs` stages one encoded frame
 between `acquire` and `release`. On Linux, `DefmtSession::push_packet`
 already consumes frame bytes independently of how they arrived.
-
-| Crate                   | Responsibilities                                                                                                  |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `consortium-dbg`        | One global logger, `defmt` encoding, sink contract, optional panic handler, host ELF context and decoding session |
-| `consortium-dbg-memory` | CDBG descriptor, packet layout, ring access, overflow and panic flags, epoch, breadcrumbs and mapped host reader  |
-| `consortium-dbg-rpmsg`  | Local queue, RPMsg endpoint, loss reporting, reconnect handling and Linux packet reader                           |
-
-Both backends depend on `consortium-dbg`. The RPMsg backend also depends on
-COM-B1's transport. The runtimes and generated initialization select and
-install the backend. Keep the shared crate independent of both backends
-and chip HALs. Keep Linux and ELF dependencies out of firmware builds.
 
 - Finish encoding before offering a frame to the sink. Its synchronous
   operation accepts or rejects the whole borrowed slice before returning.

@@ -26,7 +26,8 @@
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-  - _Plan:_ [RPMsg transport and debug logging](../communication/com-b1-rpmsg.md).
+  - The [crate split](../communication/com-b1-rpmsg.md#decisions) keeps `consortium-dbg`
+    and adds `consortium-ipc-rpmsg`, `consortium-dbg-memory` and `consortium-dbg-rpmsg`.
   - [ ] **[COM-B1.8 Debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging).**
         After the COM-B1.7 board runs, add an optional RPMsg backend alongside
         the default shared-memory ring. A slow or missing console must never
