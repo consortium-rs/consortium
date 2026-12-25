@@ -144,22 +144,21 @@ controller cores for user code, the CM33 and the CM0+.
 Decision 6 and two-core links follow the direction given on 2026-12-19. The rest are
 proposed here.
 
-1. **Keep one existing crate and add three.** Steps 1–7 introduce
-   `consortium-ipc-rpmsg`. Step 8 separates the two debug backends from
-   the shared logger and decoder.
+1. **Add three crates and retire `consortium-dbg`.** Steps 1–7 introduce
+   the transport. Step 8 moves the debug backends into Communication
+   crates and puts logger and decoder policy in the existing runtimes.
 
-   | Crate                   | Status   | Responsibilities                                                                                                 |
-   | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-   | `consortium-ipc-rpmsg`  | New      | Shared wire types, `no_std` remote and host modules, and a Linux adapter behind `unix`                           |
-   | `consortium-dbg`        | Existing | Global logger, `defmt` encoding, sink contract, optional panic handler, host ELF context and decoding session    |
-   | `consortium-dbg-memory` | New      | CDBG descriptor, packet layout, ring access, overflow and panic flags, epoch, breadcrumbs and mapped host reader |
-   | `consortium-dbg-rpmsg`  | New      | Local queue, debug endpoint, loss reporting, reconnect handling and Linux packet reader                          |
+   | Crate                    | Status   | Responsibilities                                                                         |
+   | ------------------------ | -------- | ---------------------------------------------------------------------------------------- |
+   | `consortium-ipc-rpmsg`   | New      | Shared wire types, `no_std` remote and host modules, and a Linux adapter behind `unix`   |
+   | `consortium-dbg-memory`  | New      | CDBG descriptor, ring reader and writer, overflow and panic flags, epoch and breadcrumbs |
+   | `consortium-dbg-rpmsg`   | New      | Local queue, debug endpoint, loss reporting, reconnect handling and Linux packet reader  |
+   | `consortium-runtime-mcu` | Existing | Global logger, `defmt` encoding, backend installation and optional panic handler         |
+   | `consortium-runtime-app` | Existing | ELF loading, decoding sessions, restart handling and console forwarding                  |
 
-   Both debug backends depend on `consortium-dbg`. Only `consortium-dbg-rpmsg`
-   also depends on `consortium-ipc-rpmsg`. The runtimes and generated
-   initialization select and install the backend. Keep the shared logger
-   independent of both backends and chip HALs, and keep Linux and ELF
-   dependencies out of firmware builds.
+   Only the RPMsg debug backend depends on `consortium-ipc-rpmsg`. Neither
+   backend depends on a runtime. Firmware builds exclude Linux and ELF
+   dependencies. The split adds two net members to the [workspace count](../roadmap/simplify.md#workspace-size).
 
 2. **Write both ring ends in Rust.** Binding OpenAMP would bring libmetal and a C
    toolchain into every firmware build, and each end of a split ring is small. Before
@@ -497,12 +496,26 @@ the RPMsg link it already uses for IPC. A board that needs logs before
 Linux connects, or a panic record after the MCU halts, should keep the
 shared-memory ring. Select one backend per logging core.
 
-#### Shared logger and decoder
+#### Runtime ownership and frame submission
 
 Capture the current behavior in tests before moving code. The firmware
 logger in `crates/consortium-dbg/src/logger.rs` stages one encoded frame
 between `acquire` and `release`. On Linux, `DefmtSession::push_packet`
 already consumes frame bytes independently of how they arrived.
+
+Move the encoder and global logger into `consortium-runtime-mcu`. Generated
+startup installs the selected writer. The logger submits bytes through
+`consortium_core::TrySendTransport`, already implemented by `RingWriter`.
+For RPMsg, implement that contract on the local queue. A successful call
+means the queue accepted the frame, without promising delivery to Linux.
+Keep the concrete writer types out of the logger and select the backend
+at initialization. Keep panic and overflow signaling separate from the
+kernel transport traits.
+
+Move `DefmtContext` and `DefmtSession` into `consortium-runtime-app`.
+Expose them through an optional decoder feature that builds with default
+features disabled and requires neither remoteproc nor a running console.
+Migrate `examples/utils/defmt-host` to this feature and the memory reader.
 
 - Finish encoding before offering a frame to the sink. Its synchronous
   operation accepts or rejects the whole borrowed slice before returning.
@@ -512,7 +525,8 @@ already consumes frame bytes independently of how they arrived.
   oversized frame once and discard it whole. Keep `flush` bounded even
   when no peer exists. Calls before logger initialization remain harmless.
 - Register one global logger and at most one panic handler per firmware
-  binary. Preserve the double-panic guard. Expose a bounded panic hook so
+  binary. The MCU runtime masks interrupts, guards against double panic
+  and halts the core. Expose a bounded panic hook so
   the memory backend can latch its flag without imposing a ring on RPMsg.
 - Feed complete encoded frames into the shared decoder. Keep the matching
   firmware ELF per core. Surface loss, restart and panic events separately
@@ -536,6 +550,12 @@ direct imports of `consortium_dbg::logger`, `ring`, `descriptor`, `host` and
 breadcrumb helpers. Update generated paths, tests and examples together.
 Use runtime re-exports where compatible. Document any direct Rust import
 changes in the migration notes before releasing the split.
+
+Retire `consortium-dbg` only after both backends work. Update the CLI's
+project templates, generated initialization, runtime features, workspace
+tests and release scripts. Remove the old workspace package and direct
+dependency edges together. Previously published versions remain available.
+Do not introduce a forwarding crate.
 
 **Exit check.** Read saved v1 images with the new reader and compare new
 writer output against pre-split fixtures, including a full ring and a
@@ -650,7 +670,10 @@ final link model before stabilizing the schema.
 Add fake-ring and saturation tests to `just test communication host`,
 manifest diagnostics and generated snapshots to `just test toolchain host`,
 and runtime feature combinations to `just test composition host`. Build
-firmware with each backend separately and with logging disabled.
+firmware with each backend separately and with logging disabled. Build
+the standalone decoder, generate a fresh project and check its imports.
+Verify the workspace dependency graph contains no `consortium-dbg` package
+and neither backend pulls in a runtime.
 
 After [COM-B1.7 board runs](#com-b17-board-runs), repeat the
 congestion, reconnect and panic cases on an STM32MP2 IPCC board and an

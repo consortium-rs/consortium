@@ -26,11 +26,12 @@
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-  - The [crate split](../communication/com-b1-rpmsg.md#decisions) keeps `consortium-dbg`
+  - The [crate split](../communication/com-b1-rpmsg.md#decisions) retires `consortium-dbg`
     and adds `consortium-ipc-rpmsg`, `consortium-dbg-memory` and `consortium-dbg-rpmsg`.
   - [ ] **[COM-B1.8 Debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging).**
         After the COM-B1.7 board runs, add an optional RPMsg backend alongside
-        the default shared-memory ring. A slow or missing console must never
+        the default shared-memory ring. The MCU runtime owns logging and panic
+        handling. The app runtime owns decoding and sessions. A slow or missing console must never
         block firmware or exhaust application IPC buffers.
 - [ ] **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose
       [design note](../stale/arch-ffi.md) describes Python and C++ worker pools, which is not AMP.
