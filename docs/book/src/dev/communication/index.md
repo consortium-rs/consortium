@@ -19,6 +19,7 @@ test cases. The [changelog](../changelog/communication.md) records protocol revi
 ## Active plans
 
 The [Communication roadmap](../roadmap/communication.md) tracks
-[COM-B1 RPMsg](com-b1-rpmsg.md) and the prospective work on
+[COM-B1 RPMsg](com-b1-rpmsg.md), its follow-up
+[COM-B4 debug logging over RPMsg](com-b4-debug-rpmsg.md), and prospective work on
 [COM-C1 zero-copy transfers](com-c1-zero-copy.md) and
 [COM-C2 formal models](com-c2-formal-models.md).

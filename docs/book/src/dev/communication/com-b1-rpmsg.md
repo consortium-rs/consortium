@@ -158,6 +158,10 @@ proposed here.
    endpoints on one ring it can then hold all 16 and stop the others. That matches
    `-memory`'s back-pressure, and is documented on the crate.
 
+[COM-B4](com-b4-debug-rpmsg.md) follows this transport. Its debug endpoint
+needs bounded access to shared buffers. Ordinary IPC keeps the backpressure
+policy above.
+
 ## COM-B1.1 Wire format and rings
 
 _Files:_ `src/wire.rs`, `src/vring.rs`.

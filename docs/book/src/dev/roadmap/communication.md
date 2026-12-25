@@ -37,6 +37,16 @@
       `init()`, using the CAN filters and receive FIFO from `SUP-E1.5` and
       UART receive DMA and flow control from `SUP-E1.1`.
 
+- [ ] **`COM-B4` [Debug logging over RPMsg](../communication/com-b4-debug-rpmsg.md).**
+      Start after COM-B1. Keep shared memory as the default. Share the logger
+      and decoder across memory and RPMsg backends. A missing or slow console
+      must never block firmware or exhaust application IPC buffers.
+  - [ ] `COM-B4.1` Extract the frame sink and shared host decoder.
+  - [ ] `COM-B4.2` Move CDBG v1 into `consortium-dbg-memory`.
+  - [ ] `COM-B4.3` Add bounded delivery in `consortium-dbg-rpmsg`.
+  - [ ] `COM-B4.4` Generate backend selection and integrate the Linux console.
+  - [ ] `COM-B4.5` Verify congestion, loss reporting, restarts and panic behavior.
+
 ## COM-C Prospective
 
 - [ ] **`COM-C1` Zero-copy `-memory`.** A send that loans the slot (write in place, then

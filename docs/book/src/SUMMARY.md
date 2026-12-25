@@ -56,6 +56,7 @@
       - [Package Dimensions](dev/support/chip-database/package-dimensions.md)
   - [Communication Layer](dev/communication/index.md)
     - [COM-B1 RPMsg Transport](dev/communication/com-b1-rpmsg.md)
+    - [COM-B4 Debug Logging over RPMsg](dev/communication/com-b4-debug-rpmsg.md)
     - [COM-C1 Zero-copy `-memory`](dev/communication/com-c1-zero-copy.md)
     - [COM-C2 Formal Models](dev/communication/com-c2-formal-models.md)
   - [Expansion Layer](dev/expansion/index.md)
