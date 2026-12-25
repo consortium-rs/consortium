@@ -26,7 +26,7 @@
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-  - _Plan:_ [COM-B1](../communication/com-b1-rpmsg.md).
+  - _Plan:_ [COM-B1](../communication/com-b1-rpmsg.md#com-b1-rpmsg-transport).
 - [ ] **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose
       [design note](../stale/arch-ffi.md) describes Python and C++ worker pools, which is not AMP.
       It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
@@ -37,7 +37,7 @@
       `init()`, using the CAN filters and receive FIFO from `SUP-E1.5` and
       UART receive DMA and flow control from `SUP-E1.1`.
 
-- [ ] **`COM-B4` [Debug logging over RPMsg](../communication/com-b4-debug-rpmsg.md).**
+- [ ] **`COM-B4` [Debug logging over RPMsg](../communication/com-b1-rpmsg.md#com-b4-debug-logging).**
       Start after COM-B1. Keep shared memory as the default. Share the logger
       and decoder across memory and RPMsg backends. A missing or slow console
       must never block firmware or exhaust application IPC buffers.

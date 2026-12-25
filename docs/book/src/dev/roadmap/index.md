@@ -100,7 +100,7 @@ valid only from a power-on reset, and every runbook power-cycles first.
 
 **Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
 `COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest, and
-[COM-B4 debug logging over RPMsg](../communication/com-b4-debug-rpmsg.md) after `COM-B1`.
+[COM-B4 debug logging over RPMsg](../communication/com-b1-rpmsg.md#com-b4-debug-logging) after `COM-B1`.
 Other work includes `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell; `SUP-E`
 HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
