@@ -297,7 +297,7 @@ fn register_image(config: Config, divider: u16, tx: bool) -> SPI_I2SCFGR {
     });
     value.set_CHLEN(config.format != SampleFormat::Bits16);
     value.set_I2SDIV((divider / 2) as u8);
-    value.set_ODD(divider % 2 != 0);
+    value.set_ODD(!(divider.is_multiple_of(2)));
     value.set_MCKOE(matches!(
         config.clock,
         Clock::Controller {

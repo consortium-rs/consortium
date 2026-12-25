@@ -99,6 +99,9 @@ impl<T: Instance> I2c<'_, T, Async> {
         // SAFETY: The caller provides suitable DMA memory and owns the future.
         unsafe {
             self.dma_write::<TX>(address, false, write, tx).await?;
+        }
+        // SAFETY: The caller provides suitable DMA memory and owns the future.
+        unsafe {
             self.dma_read::<RX>(address, true, read, rx).await?;
         }
         self.finish_async().await?;
