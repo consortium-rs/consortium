@@ -250,23 +250,21 @@ impl SignalMap {
     /// Every pad that can carry `<peripheral>_<signal>` (case-insensitive),
     /// e.g. `("usart2", "tx")`.
     ///
-    /// Muxed routes use vendor function names. Dedicated routes use the matched
-    /// chip-map peripheral and signal name.
+    /// Matches the vendor function name or its chip-map peripheral and
+    /// signal name. For example, an STM32 I2S1_CK pad also matches SPI1 CK.
     pub fn signal_routes(&self, peripheral: &str, signal: &str) -> Vec<&Signal> {
         let function = format!("{peripheral}_{signal}").to_ascii_uppercase();
         self.signals
             .iter()
             .filter(|s| {
-                if s.mux == Mux::Dedicated {
-                    s.peripheral
+                (s.mux != Mux::Dedicated && s.function == function)
+                    || (s
+                        .peripheral
                         .as_deref()
                         .is_some_and(|p| p.eq_ignore_ascii_case(peripheral))
                         && s.signal
                             .as_deref()
-                            .is_some_and(|name| name.eq_ignore_ascii_case(signal))
-                } else {
-                    s.function == function
-                }
+                            .is_some_and(|name| name.eq_ignore_ascii_case(signal)))
             })
             .collect()
     }
@@ -404,6 +402,18 @@ mod tests {
 
     /// Every bundled family parses, so a malformed regeneration fails here
     /// rather than at a user's `csti build`.
+    #[test]
+    fn stm32_i2s_routes_share_spi_pin_ownership() {
+        let map = load("stm32mp25").unwrap();
+        let route = map.signal_route("SPI1", "CK", "PD11").unwrap();
+        assert_eq!(route.function, "I2S1_CK");
+        assert_eq!(route.peripheral.as_deref(), Some("SPI1"));
+        assert_eq!(
+            map.signal_route("SPI1", "SCK", "PD11").unwrap().function,
+            "SPI1_SCK"
+        );
+    }
+
     #[test]
     fn every_family_parses() {
         for chip in [

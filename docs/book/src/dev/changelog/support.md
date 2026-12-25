@@ -1272,3 +1272,20 @@ terminals stay separate from supply rails. These colours are a display aid.
   sequence follows the pinned MCUX device headers, the MCUXpresso TPM driver
   and the Linux i.MX TPM counter reset sequence. The
   [HWCHK-E1.6 board runs](../verification/timer-runs.md) are pending.
+
+### Dec 25, 2026
+
+- **SUP-E1.2.** Added typed SPI words, DMA, single-direction and half-duplex
+  operation, hardware chip select and a DMA target. STM32MP2 also gains hardware
+  CRC and circular I²S streams. Register sequences follow RM0457, the
+  [NXP LPSPI driver documentation](https://mcuxpresso.nxp.com/api_doc/dev/721/group__lpspi__driver.html)
+  and [Linux STM32 SPI](https://github.com/torvalds/linux/blob/master/drivers/spi/spi-stm32.c).
+- **SUP-E1.3.** Added rise/fall-aware timing through Fast-mode Plus, typed async
+  DMA and an asynchronous target with seven- and ten-bit address matching.
+  The timing models use RM0457 and the Linux drivers for
+  [STM32 I²C](https://github.com/torvalds/linux/blob/master/drivers/i2c/busses/i2c-stm32f7.c)
+  and [i.MX LPI2C](https://github.com/torvalds/linux/blob/master/drivers/i2c/busses/i2c-imx-lpi2c.c).
+- **SUP-E1.1.** Exposed single-wire transmit direction on i.MX `Uart9`. Flush
+  queued words before returning the shared pin to receive mode.
+- **SUP-E1.5.** Use dual-ID FDCAN filters with identical identifiers for exact
+  standard and extended matches. [STM32 FDCAN AN5348](https://www.st.com/resource/en/application_note/an5348-introduction-to-fdcan-peripherals-for-stm32-mcus-stmicroelectronics.pdf)

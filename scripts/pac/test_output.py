@@ -30,6 +30,7 @@ from signal_db import (
     TOP_KEYS,
     family_peripherals,
     split_dedicated_function,
+    split_stm32_pin_function,
 )
 from trdc import check_imx_atf, trdc_ir
 
@@ -585,6 +586,10 @@ def check_signal_db(family: str, data: dict, peripherals: set[str]) -> list[str]
             expected = split_dedicated_function(family, s["function"], peripherals)
             if (s["peripheral"], s["signal"]) != expected:
                 issues.append(f"  {where}: expected dedicated route {expected}")
+        elif family.startswith("stm32") and s["function"].startswith("I2S"):
+            expected = split_stm32_pin_function(s["function"], peripherals)
+            if (s["peripheral"], s["signal"]) != expected:
+                issues.append(f"  {where}: expected SPI/I2S route {expected}")
         else:
             issues += check_function(s, peripherals, where)
         issues += check_mux(s["mux"], where)

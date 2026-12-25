@@ -35,6 +35,7 @@ from signal_db import (
     family_peripherals,
     split_dedicated_function,
     split_function,
+    split_stm32_pin_function,
     write_signal_db,
 )
 
@@ -197,7 +198,7 @@ def collect_pins(
             peripheral, signal = (
                 split_dedicated_function(family, function, peripherals)
                 if mux["kind"] == "dedicated"
-                else split_function(function, peripherals)
+                else split_stm32_pin_function(function, peripherals)
             )
             signals.append(
                 {

@@ -28,7 +28,7 @@
 //! or an async one dropped mid-flight, is suspended and the peripheral disabled
 //! before control returns, so no half-finished transfer outlives the call.
 //!
-//! This is a byte-oriented full-duplex master. Each `SpiBus` method programs
+//! The controller defaults to full duplex with 8-bit frames. Each `SpiBus` method programs
 //! `CR2.TSIZE` with the frame count and issues one `CR1.CSTART`, so it reads as
 //! a single hardware transaction; buffers longer than the 16-bit `TSIZE` field
 //! are split into back-to-back transactions. Software slave management
@@ -39,12 +39,8 @@
 //! [`Error::Timeout`] if the peripheral stops shifting — for example because
 //! its kernel clock was gated.
 //!
-//! DMA readiness: the byte primitives push through `TXDR` and drain `RXDR`, so
-//! a DMA-backed path can be layered on top by setting `CFG1.TXDMAEN` /
-//! `CFG1.RXDMAEN` and streaming through
-//! [`crate::dma::AnyDmaChannel::write_peripheral`] /
-//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
-//! public shape. The interrupt/polling path is the default and only path today.
+//! Use [`Spi::new_word`] or [`Spi::new_blocking_word`] for a wider FIFO word.
+//! The async driver also accepts typed DMA channels for transactional I/O.
 
 use core::future::poll_fn;
 use core::marker::PhantomData;
@@ -62,17 +58,22 @@ use crate::hal::timeout::Timeout;
 use crate::mode::{Async, Blocking};
 use crate::pac;
 
-/// Fixed 8-bit frame size, expressed as `CFG1.DSIZE` (bits minus one).
-const DSIZE_8BIT: u8 = 7;
+/// A FIFO word supported by this SPI controller.
+pub trait Word: crate::dma::DmaWord + 'static {}
 
-/// Largest frame count a single `CR2.TSIZE` transaction can request.
-const MAX_TSIZE: usize = u16::MAX as usize;
+impl Word for u8 {}
+impl Word for u16 {}
+impl Word for u32 {}
 
 use consortium_hal::bus::spi::{AsyncDeviceBus, DeviceBus, Frame, frames, word_count};
 
 consortium_hal::__spi_device!(crate);
 
 type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
+
+mod dma_transfer;
+pub mod i2s;
+pub use dma_transfer::SpiTarget;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,10 +84,20 @@ pub enum Error {
     Overrun,
     /// A mode fault was detected (`NSS` pulled low while master).
     ModeFault,
+    /// The target ran out of transmit data.
+    Underrun,
     /// A TI-mode frame format error occurred.
     Frame,
     /// A blocking wait ran out of its [`Timeout`] budget.
     Timeout,
+    /// The DMA channel reported a transfer error.
+    Dma(crate::dma::Error),
+    /// The DMA length, direction or peripheral instance is invalid.
+    InvalidDma,
+    /// The operation requires a data direction disallowed by the wiring.
+    Direction,
+    /// The received hardware CRC did not match the calculation.
+    Crc,
 }
 
 impl embedded_hal::spi::Error for Error {
@@ -95,7 +106,12 @@ impl embedded_hal::spi::Error for Error {
             Error::Overrun => ErrorKind::Overrun,
             Error::ModeFault => ErrorKind::ModeFault,
             Error::Frame => ErrorKind::FrameFormat,
-            Error::Timeout => ErrorKind::Other,
+            Error::Crc => ErrorKind::Other,
+            Error::Underrun
+            | Error::Timeout
+            | Error::Dma(_)
+            | Error::InvalidDma
+            | Error::Direction => ErrorKind::Other,
         }
     }
 }
@@ -104,6 +120,46 @@ impl embedded_hal::spi::Error for Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct HwConfig;
+
+/// Data line arrangement for controller transfers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Wiring {
+    /// Separate transmit and receive pins, both used on each frame.
+    #[default]
+    FullDuplex,
+    /// Transmit only, with the receive path disabled.
+    TransmitOnly,
+    /// Receive only, with the transmit path disabled.
+    ReceiveOnly,
+    /// Shared bidirectional data pin. Use separate reads and writes.
+    HalfDuplex,
+}
+
+impl Wiring {
+    fn directions(self, read: bool, write: bool) -> Result<(bool, bool), Error> {
+        match (self, read, write) {
+            (Self::FullDuplex, _, _) => Ok((true, true)),
+            (Self::TransmitOnly | Self::HalfDuplex, false, true) => Ok((true, false)),
+            (Self::ReceiveOnly | Self::HalfDuplex, true, false) => Ok((false, true)),
+            _ => Err(Error::Direction),
+        }
+    }
+}
+
+/// Hardware NSS output on the platform-assigned NSS pin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct HardwareNss {
+    /// Drive NSS high while selected.
+    pub active_high: bool,
+    /// Pulse NSS inactive between frames.
+    pub pulse_between_words: bool,
+    /// Delay from NSS assertion to the first clock, in SCK cycles (0–15).
+    pub setup_cycles: u8,
+    /// Idle time between frames, in SCK cycles (0–15).
+    pub inter_word_cycles: u8,
+}
 
 /// SPI master configuration, applied by the constructors and by
 /// [`SetConfig::set_config`].
@@ -117,6 +173,15 @@ pub struct Config {
     pub mode: Mode,
     /// Transmit the least-significant bit first when `true`.
     pub lsb_first: bool,
+    /// Wiring of the data lines. Default is full duplex.
+    pub wiring: Wiring,
+    /// Frame size in bits. The default is the width of the selected word type.
+    pub frame_bits: Option<u8>,
+    /// Hardware CRC polynomial with the leading coefficient omitted.
+    /// The CRC width equals the frame width.
+    pub crc_polynomial: Option<u32>,
+    /// Enable hardware NSS on the pin assigned to the SPI controller.
+    pub nss: Option<HardwareNss>,
     /// Bound on every blocking wait: one TX slot, one received frame.
     /// Default [`Timeout::DEFAULT`].
     pub timeout: Timeout,
@@ -128,6 +193,10 @@ impl Default for Config {
             frequency: 1_000_000,
             mode: MODE_0,
             lsb_first: false,
+            wiring: Wiring::FullDuplex,
+            frame_bits: None,
+            crc_polynomial: None,
+            nss: None,
             timeout: Timeout::DEFAULT,
         }
     }
@@ -146,6 +215,14 @@ pub enum ConfigError {
     /// above the fastest (`f_clk / 2`) runs at the fastest, which stays within
     /// it.
     FrequencyOutOfRange,
+    /// The instance or FIFO access width does not support this frame size.
+    InvalidFrameSize,
+    /// The selected polynomial or frame size cannot be used for hardware CRC.
+    InvalidCrc,
+    /// An NSS delay does not fit in its four-bit register field.
+    InvalidNssTiming,
+    /// The instance has no I²S mode.
+    NoI2s,
 }
 
 /// Compute `CFG1.MBR` for a target SCK frequency.
@@ -167,29 +244,69 @@ const fn mbr(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
     Ok(mbr)
 }
 
-/// Program a disabled peripheral as a software-NSS master. `CFG1` and `CFG2`
-/// are only writable while `CR1.SPE` is clear, and are left that way: each
-/// transaction sets `SPE` in [`Spi::start`].
-fn program(r: SPI, mbr: u8, (cpol, cpha): (bool, bool), lsb_first: bool) {
-    r.CR1().modify(|w| w.set_SPE(false));
-    r.CFG1().modify(|w| {
-        w.set_DSIZE(DSIZE_8BIT);
+/// Validate the frame size against the FIFO access width and hardware limits.
+fn frame_size<W: Word>(r: SPI, config: &Config) -> Result<u8, ConfigError> {
+    let width = (core::mem::size_of::<W>() * 8) as u8;
+    let bits = config.frame_bits.unwrap_or(width);
+    let minimum = if width == 8 { 4 } else { width / 2 + 1 };
+    let features = r.HWCFGR1().read();
+    let max_bits = if features.DSCFG() == 1 { 32 } else { 16 };
+    if !(minimum..=width.min(max_bits)).contains(&bits) {
+        return Err(ConfigError::InvalidFrameSize);
+    }
+    if let Some(polynomial) = config.crc_polynomial {
+        let min_crc = if max_bits == 32 { 5 } else { 9 };
+        if bits < min_crc
+            || features.CRCCFG() == 0
+            || polynomial & 1 == 0
+            || (bits < 32 && polynomial >> bits != 0)
+            || config.wiring != Wiring::FullDuplex
+        {
+            return Err(ConfigError::InvalidCrc);
+        }
+    }
+    if let Some(nss) = config.nss
+        && (nss.setup_cycles > 15 || nss.inter_word_cycles > 15)
+    {
+        return Err(ConfigError::InvalidNssTiming);
+    }
+    Ok(bits)
+}
+
+/// Program a disabled peripheral. The controller sets SPE and CSTART at the
+/// beginning of each transaction.
+fn program(r: SPI, mbr: u8, bits: u8, config: &Config) {
+    let (cpol, cpha) = mode_bits(config.mode);
+    let nss = config.nss.unwrap_or_default();
+    r.CR1().write(|w| w.set_SSI(config.nss.is_none()));
+    if r.HWCFGR1().read().I2SCFG() != 0 {
+        r.I2SCFGR().write(|w| w.set_I2SMOD(false));
+    }
+    r.CFG1().write(|w| {
+        w.set_DSIZE(bits - 1);
         w.set_FTHLV(0);
         w.set_MBR(mbr);
+        w.set_CRCEN(config.crc_polynomial.is_some());
+        if config.crc_polynomial.is_some() {
+            w.set_CRCSIZE(bits - 1);
+        }
     });
-    r.CFG2().modify(|w| {
+    if let Some(poly) = config.crc_polynomial {
+        r.CRCPOLY().write(|w| w.set_CRCPOLY(poly));
+    }
+    r.CFG2().write(|w| {
         w.set_MASTER(true);
         w.set_CPOL(cpol);
         w.set_CPHA(cpha);
-        w.set_LSBFRST(lsb_first);
-        // Software slave management: keep the peripheral a master without
-        // driving a hardware NSS. `SSI` high avoids a mode fault.
-        w.set_SSM(true);
-        w.set_SSOE(false);
-        w.set_COMM(0);
+        w.set_LSBFRST(config.lsb_first);
+        w.set_SSM(config.nss.is_none());
+        w.set_SSOE(config.nss.is_some());
+        w.set_SSIOP(nss.active_high);
+        w.set_SSOM(nss.pulse_between_words);
+        w.set_MSSI(nss.setup_cycles);
+        w.set_MIDI(nss.inter_word_cycles);
         w.set_AFCNTR(true);
     });
-    r.CR1().modify(|w| w.set_SSI(true));
 }
 
 /// Per-instance interrupt state shared between a [`Spi`] and its IRQ handler.
@@ -216,6 +333,8 @@ impl State {
             || (ier.RXPIE() && sr.RXP())
             || (ier.EOTIE() && sr.EOT())
             || (ier.OVRIE() && sr.OVR())
+            || (ier.UDRIE() && sr.UDR())
+            || (ier.CRCEIE() && sr.CRCE())
             || (ier.MODFIE() && sr.MODF())
             || (ier.TIFREIE() && sr.TIFRE());
         if fire {
@@ -224,6 +343,8 @@ impl State {
                 w.set_RXPIE(false);
                 w.set_EOTIE(false);
                 w.set_OVRIE(false);
+                w.set_UDRIE(false);
+                w.set_CRCEIE(false);
                 w.set_MODFIE(false);
                 w.set_TIFREIE(false);
             });
@@ -331,7 +452,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 /// SPI master over one SPI instance, borrowed for `'d`.
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
-pub struct Spi<'d, M: crate::mode::Mode> {
+pub struct Spi<'d, M: crate::mode::Mode, W: Word = u8> {
     /// The RCC gate, released after [`Drop`] has disabled the controller.
     _claim: crate::claim::Claim,
     regs: SPI,
@@ -339,10 +460,11 @@ pub struct Spi<'d, M: crate::mode::Mode> {
     clock_hz: u32,
     device_words: usize,
     timeout: Timeout,
+    wiring: Wiring,
     /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
     line: Option<Line>,
-    _phantom: PhantomData<(&'d mut (), M)>,
+    _phantom: PhantomData<(&'d mut (), M, W)>,
 }
 
 impl<'d> Spi<'d, Blocking> {
@@ -355,11 +477,7 @@ impl<'d> Spi<'d, Blocking> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
-        let peri = peri.into_assigned();
-        let (peri, _) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, T::frequency(), config) }
+        Self::new_blocking_word(peri, config)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -373,7 +491,8 @@ impl<'d> Spi<'d, Blocking> {
         clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, clock_hz, config, None)
+        // SAFETY: Inherits the explicit platform requirements above.
+        unsafe { Self::new_blocking_word_raw(peri, clock_hz, config) }
     }
 }
 
@@ -403,11 +522,7 @@ impl<'d> Spi<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
-        let peri = peri.into_assigned();
-        let (peri, _) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, T::frequency(), config) }
+        Self::new_word(peri, irqs, config)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -422,6 +537,75 @@ impl<'d> Spi<'d, Async> {
         clock_hz: u32,
         config: Config,
     ) -> Result<Self, ConfigError> {
+        // SAFETY: Inherits the explicit platform requirements above.
+        unsafe { Self::new_word_raw(peri, _irqs, clock_hz, config) }
+    }
+}
+
+impl<'d, W: Word> Spi<'d, Blocking, W> {
+    /// Initialize an SPI instance as a polling master.
+    ///
+    /// The driver reads the kernel clock and claims the RCC gate. The platform
+    /// must leave the instance pinned out. Nothing is touched if `config` is out
+    /// of range.
+    pub fn new_blocking_word<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
+        let peri = peri.into_assigned();
+        let (peri, _) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_word_raw(peri, T::frequency(), config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_word_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, clock_hz, config, None)
+    }
+}
+
+impl<'d, W: Word> Spi<'d, Async, W> {
+    /// Initialize an SPI instance as an interrupt-driven master, and enable
+    /// its interrupt line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. Otherwise as
+    /// [`Spi::new_blocking`].
+    ///
+    pub fn new_word<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        crate::claim::check::<T>().map_err(ConfigError::NotGranted)?;
+        let peri = peri.into_assigned();
+        let (peri, _) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_word_raw(peri, irqs, T::frequency(), config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_word_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        clock_hz: u32,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
         let spi = Self::new_inner(peri, clock_hz, config, Some(T::LINE))?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner` cleared every SPI interrupt enable.
@@ -430,7 +614,7 @@ impl<'d> Spi<'d, Async> {
     }
 }
 
-impl<'d, M: crate::mode::Mode> Spi<'d, M> {
+impl<'d, M: crate::mode::Mode, W: Word> Spi<'d, M, W> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
         clock_hz: u32,
@@ -445,8 +629,9 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         let r = T::regs();
         // Start from a stopped transfer with no interrupt enabled: a previous
         // driver of this instance may have been forgotten mid-transfer.
+        let bits = frame_size::<W>(r, &config)?;
         abort(r);
-        program(r, mbr, mode_bits(config.mode), config.lsb_first);
+        program(r, mbr, bits, &config);
 
         Ok(Self {
             _claim: claim,
@@ -455,6 +640,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
             clock_hz,
             device_words: T::DEVICE_WORDS,
             timeout: config.timeout,
+            wiring: config.wiring,
             line,
             _phantom: PhantomData,
         })
@@ -472,19 +658,27 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         }
     }
 
-    /// Byte-wide view of `TXDR` so each store pushes exactly one 8-bit frame.
-    fn txdr(&self) -> *mut u8 {
-        self.regs.TXDR().as_ptr() as *mut u8
+    /// Word-wide view of `TXDR` so each store pushes exactly one frame.
+    fn txdr(&self) -> *mut W {
+        self.regs.TXDR().as_ptr() as *mut W
     }
 
-    /// Byte-wide view of `RXDR` so each load pops exactly one 8-bit frame.
-    fn rxdr(&self) -> *const u8 {
-        self.regs.RXDR().as_ptr() as *const u8
+    /// Word-wide view of `RXDR` so each load pops exactly one frame.
+    fn rxdr(&self) -> *const W {
+        self.regs.RXDR().as_ptr() as *const W
     }
 
     /// Translate and clear a latched transfer error, if any.
     fn check_error(&self) -> Result<(), Error> {
         let sr = self.regs.SR().read();
+        if sr.CRCE() {
+            self.regs.IFCR().write(|w| w.set_CRCEC(true));
+            return Err(Error::Crc);
+        }
+        if sr.UDR() {
+            self.regs.IFCR().write(|w| w.set_UDRC(true));
+            return Err(Error::Underrun);
+        }
         if sr.OVR() {
             self.regs.IFCR().write(|w| w.set_OVRC(true));
             return Err(Error::Overrun);
@@ -500,7 +694,21 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         Ok(())
     }
 
-    /// Arm a transaction of `len` frames (`1..=MAX_TSIZE`) and assert `CSTART`.
+    fn set_direction(&self, tx: bool, rx: bool) {
+        let comm = if self.wiring == Wiring::HalfDuplex {
+            3
+        } else {
+            match (tx, rx) {
+                (true, false) => 1,
+                (false, true) => 2,
+                _ => 0,
+            }
+        };
+        self.regs.CFG2().modify(|w| w.set_COMM(comm));
+        self.regs.CR1().modify(|w| w.set_HDDIR(tx && !rx));
+    }
+
+    /// Arm a transaction of `len` frames (`1..=self.device_words`) and assert `CSTART`.
     fn start(&self, len: usize) {
         self.regs.CR1().modify(|w| w.set_SPE(false));
         self.regs.CR2().modify(|w| w.set_TSIZE(len as u16));
@@ -510,6 +718,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 
     /// Clear end-of-transfer flags and drop `SPE` after a transaction.
     fn finish(&self) {
+        critical_section::with(|_| self.regs.IER().write(|_| {}));
         self.regs.IFCR().write(|w| {
             w.set_EOTC(true);
             w.set_TXTFC(true);
@@ -519,36 +728,43 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 
     // --- blocking primitives ------------------------------------------------
 
-    fn chunk_blocking(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    fn chunk_blocking(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         let len = read.len().max(write.len());
+        let (tx, rx) = self
+            .wiring
+            .directions(!read.is_empty(), !write.is_empty())?;
+        self.set_direction(tx, rx);
         self.start(len);
         let guard = AbortGuard::new(self.regs);
         for i in 0..len {
-            let tx = write.get(i).copied().unwrap_or(0);
-            self.wait_blocking(|r| r.SR().read().TXP())?;
-            // SAFETY: `txdr` is this instance's transmit data register; a byte
-            // store pushes one 8-bit frame with `DSIZE == 8`.
-            unsafe { self.txdr().write_volatile(tx) };
-            self.wait_blocking(|r| r.SR().read().RXP())?;
-            // SAFETY: `rxdr` is this instance's receive data register; a byte
-            // load pops one received 8-bit frame.
-            let rx = unsafe { self.rxdr().read_volatile() };
-            if let Some(slot) = read.get_mut(i) {
-                *slot = rx;
+            if tx {
+                let word = write.get(i).copied().unwrap_or_default();
+                self.wait_blocking(|r| r.SR().read().TXP())?;
+                // SAFETY: The access width matches the configured frame type.
+                unsafe { self.txdr().write_volatile(word) };
+            }
+            if rx {
+                self.wait_blocking(|r| r.SR().read().RXP())?;
+                // SAFETY: The access width matches the configured frame type.
+                let word = unsafe { self.rxdr().read_volatile() };
+                if let Some(slot) = read.get_mut(i) {
+                    *slot = word;
+                }
             }
         }
+        self.wait_blocking(|r| r.SR().read().EOT())?;
         self.finish();
         guard.defuse();
         Ok(())
     }
 
-    fn transfer_blocking(&mut self, mut read: &mut [u8], mut write: &[u8]) -> Result<(), Error> {
+    fn transfer_blocking(&mut self, mut read: &mut [W], mut write: &[W]) -> Result<(), Error> {
         loop {
             let len = read.len().max(write.len());
             if len == 0 {
                 return Ok(());
             }
-            let chunk = len.min(MAX_TSIZE);
+            let chunk = len.min(self.device_words);
             let (r_head, r_tail) = read.split_at_mut(chunk.min(read.len()));
             let (w_head, w_tail) = write.split_at(chunk.min(write.len()));
             self.chunk_blocking(r_head, w_head)?;
@@ -559,7 +775,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 }
 
 /// Async primitives: only an [`Async`] driver's line reaches the waker.
-impl Spi<'_, Async> {
+impl<W: Word> Spi<'_, Async, W> {
     async fn wait_flag(
         &self,
         arm: fn(&SPI),
@@ -582,6 +798,8 @@ impl Spi<'_, Async> {
     fn arm_errors(r: &SPI) {
         r.IER().modify(|w| {
             w.set_OVRIE(true);
+            w.set_UDRIE(true);
+            w.set_CRCEIE(true);
             w.set_MODFIE(true);
             w.set_TIFREIE(true);
         });
@@ -617,34 +835,57 @@ impl Spi<'_, Async> {
         .await
     }
 
-    async fn chunk_async(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    async fn wait_eot(&self) -> Result<(), Error> {
+        self.wait_flag(
+            |r| {
+                Self::arm_errors(r);
+                r.IER().modify(|w| w.set_EOTIE(true));
+            },
+            |s| match s.check_error() {
+                Err(err) => Some(Err(err)),
+                Ok(()) => s.regs.SR().read().EOT().then_some(Ok(())),
+            },
+        )
+        .await
+    }
+
+    async fn chunk_async(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         let len = read.len().max(write.len());
+        let (tx, rx) = self
+            .wiring
+            .directions(!read.is_empty(), !write.is_empty())?;
+        self.set_direction(tx, rx);
         self.start(len);
         let guard = AbortGuard::new(self.regs);
         for i in 0..len {
-            let tx = write.get(i).copied().unwrap_or(0);
-            self.wait_txp().await?;
-            // SAFETY: byte store to this instance's `TXDR` pushes one frame.
-            unsafe { self.txdr().write_volatile(tx) };
-            self.wait_rxp().await?;
-            // SAFETY: byte load from this instance's `RXDR` pops one frame.
-            let rx = unsafe { self.rxdr().read_volatile() };
-            if let Some(slot) = read.get_mut(i) {
-                *slot = rx;
+            if tx {
+                let word = write.get(i).copied().unwrap_or_default();
+                self.wait_txp().await?;
+                // SAFETY: The access width matches the configured frame type.
+                unsafe { self.txdr().write_volatile(word) };
+            }
+            if rx {
+                self.wait_rxp().await?;
+                // SAFETY: The access width matches the configured frame type.
+                let word = unsafe { self.rxdr().read_volatile() };
+                if let Some(slot) = read.get_mut(i) {
+                    *slot = word;
+                }
             }
         }
+        self.wait_eot().await?;
         self.finish();
         guard.defuse();
         Ok(())
     }
 
-    async fn transfer_async(&mut self, mut read: &mut [u8], mut write: &[u8]) -> Result<(), Error> {
+    async fn transfer_async(&mut self, mut read: &mut [W], mut write: &[W]) -> Result<(), Error> {
         loop {
             let len = read.len().max(write.len());
             if len == 0 {
                 return Ok(());
             }
-            let chunk = len.min(MAX_TSIZE);
+            let chunk = len.min(self.device_words);
             let (r_head, r_tail) = read.split_at_mut(chunk.min(read.len()));
             let (w_head, w_tail) = write.split_at(chunk.min(write.len()));
             self.chunk_async(r_head, w_head).await?;
@@ -687,12 +928,18 @@ fn abort(r: SPI) {
         w.set_EOTC(true);
         w.set_TXTFC(true);
         w.set_UDRC(true);
+        w.set_CRCEC(true);
         w.set_OVRC(true);
         w.set_TIFREC(true);
         w.set_MODFC(true);
         w.set_SUSPC(true);
     });
     r.CR1().modify(|w| w.set_SPE(false));
+    r.CFG1().modify(|w| {
+        w.set_TXDMAEN(false);
+        w.set_RXDMAEN(false);
+    });
+    r.CFG2().modify(|w| w.set_COMM(0));
 }
 
 /// Runs [`abort`] when dropped unless [`defuse`](Self::defuse)d, so an error
@@ -733,7 +980,7 @@ fn mode_bits(mode: Mode) -> (bool, bool) {
 /// Disables the peripheral and the line [`Spi::new`] enabled. A transfer
 /// cannot be in flight here: it borrows the driver, and a dropped async one
 /// has already been suspended through its abort guard.
-impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> Drop for Spi<'_, M, W> {
     fn drop(&mut self) {
         if let Some(line) = self.line {
             crate::interrupt::disable_line(line);
@@ -745,40 +992,45 @@ impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
 
 /// Reprograms the clock, mode, bit order, and timeout between transfers. On
 /// error nothing changes.
-impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> SetConfig for Spi<'_, M, W> {
     type Config = Config;
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
         let mbr = mbr(self.clock_hz, config.frequency)?;
-        program(self.regs, mbr, mode_bits(config.mode), config.lsb_first);
+        let bits = frame_size::<W>(self.regs, config)?;
+        program(self.regs, mbr, bits, config);
         self.timeout = config.timeout;
+        self.wiring = config.wiring;
         Ok(())
     }
 }
 
-impl<M: crate::mode::Mode> ErrorType for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> ErrorType for Spi<'_, M, W> {
     type Error = Error;
 }
 
-impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
-    fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<M: crate::mode::Mode, W: Word> embedded_hal::spi::SpiBus<W> for Spi<'_, M, W> {
+    fn read(&mut self, words: &mut [W]) -> Result<(), Error> {
         self.transfer_blocking(words, &[])
     }
 
-    fn write(&mut self, words: &[u8]) -> Result<(), Error> {
+    fn write(&mut self, words: &[W]) -> Result<(), Error> {
         self.transfer_blocking(&mut [], words)
     }
 
-    fn transfer(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    fn transfer(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         self.transfer_blocking(read, write)
     }
 
-    fn transfer_in_place(&mut self, words: &mut [u8]) -> Result<(), Error> {
+    fn transfer_in_place(&mut self, words: &mut [W]) -> Result<(), Error> {
+        if !words.is_empty() {
+            self.wiring.directions(true, true)?;
+        }
         let len = words.len();
         let mut offset = 0;
         while offset < len {
-            let chunk = (len - offset).min(MAX_TSIZE);
+            let chunk = (len - offset).min(self.device_words);
             let end = offset + chunk;
             self.chunk_in_place_blocking(&mut words[offset..end])?;
             offset = end;
@@ -791,60 +1043,67 @@ impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
     }
 }
 
-impl<M: crate::mode::Mode> Spi<'_, M> {
-    fn chunk_in_place_blocking(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<M: crate::mode::Mode, W: Word> Spi<'_, M, W> {
+    fn chunk_in_place_blocking(&mut self, words: &mut [W]) -> Result<(), Error> {
+        self.set_direction(true, true);
         self.start(words.len());
         let guard = AbortGuard::new(self.regs);
         for word in words.iter_mut() {
             self.wait_blocking(|r| r.SR().read().TXP())?;
-            // SAFETY: byte store to this instance's `TXDR` pushes one frame.
+            // SAFETY: word-width store to this instance's `TXDR` pushes one frame.
             unsafe { self.txdr().write_volatile(*word) };
             self.wait_blocking(|r| r.SR().read().RXP())?;
-            // SAFETY: byte load from this instance's `RXDR` pops one frame.
+            // SAFETY: word-width load from this instance's `RXDR` pops one frame.
             *word = unsafe { self.rxdr().read_volatile() };
         }
+        self.wait_blocking(|r| r.SR().read().EOT())?;
         self.finish();
         guard.defuse();
         Ok(())
     }
 }
 
-impl Spi<'_, Async> {
-    async fn chunk_in_place_async(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<W: Word> Spi<'_, Async, W> {
+    async fn chunk_in_place_async(&mut self, words: &mut [W]) -> Result<(), Error> {
+        self.set_direction(true, true);
         self.start(words.len());
         let guard = AbortGuard::new(self.regs);
         for word in words.iter_mut() {
             self.wait_txp().await?;
-            // SAFETY: byte store to this instance's `TXDR` pushes one frame.
+            // SAFETY: word-width store to this instance's `TXDR` pushes one frame.
             unsafe { self.txdr().write_volatile(*word) };
             self.wait_rxp().await?;
-            // SAFETY: byte load from this instance's `RXDR` pops one frame.
+            // SAFETY: word-width load from this instance's `RXDR` pops one frame.
             *word = unsafe { self.rxdr().read_volatile() };
         }
+        self.wait_eot().await?;
         self.finish();
         guard.defuse();
         Ok(())
     }
 }
 
-impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
-    async fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<W: Word> embedded_hal_async::spi::SpiBus<W> for Spi<'_, Async, W> {
+    async fn read(&mut self, words: &mut [W]) -> Result<(), Error> {
         self.transfer_async(words, &[]).await
     }
 
-    async fn write(&mut self, words: &[u8]) -> Result<(), Error> {
+    async fn write(&mut self, words: &[W]) -> Result<(), Error> {
         self.transfer_async(&mut [], words).await
     }
 
-    async fn transfer(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    async fn transfer(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         self.transfer_async(read, write).await
     }
 
-    async fn transfer_in_place(&mut self, words: &mut [u8]) -> Result<(), Error> {
+    async fn transfer_in_place(&mut self, words: &mut [W]) -> Result<(), Error> {
+        if !words.is_empty() {
+            self.wiring.directions(true, true)?;
+        }
         let len = words.len();
         let mut offset = 0;
         while offset < len {
-            let chunk = (len - offset).min(MAX_TSIZE);
+            let chunk = (len - offset).min(self.device_words);
             let end = offset + chunk;
             self.chunk_in_place_async(&mut words[offset..end]).await?;
             offset = end;
@@ -886,6 +1145,7 @@ impl<M: crate::mode::Mode> DeviceBus for Spi<'_, M> {
             frequency: hw.frequency,
             lsb_first: hw.lsb_first,
             timeout: self.timeout,
+            ..Config::default()
         })
         .map_err(DeviceError::Configuration)?;
         self.regs.CFG2().modify(|w| {
@@ -993,6 +1253,43 @@ impl AsyncDeviceBus for Spi<'_, Async> {
 #[cfg(test)]
 mod tests {
     use super::{ConfigError, mbr};
+
+    #[test]
+    fn programs_frame_size_crc_and_hardware_nss() {
+        use super::{Config, HardwareNss, frame_size, program};
+
+        let mut image = [0u32; 0x400 / 4];
+        // SAFETY: image contains the complete SPI register block.
+        let regs = unsafe { super::SPI::from_ptr(image.as_mut_ptr().cast()) };
+        regs.HWCFGR1().write(|w| {
+            w.set_DSCFG(1);
+            w.set_CRCCFG(1);
+        });
+        let config = Config {
+            frame_bits: Some(24),
+            crc_polynomial: Some(0x86_4cfb),
+            nss: Some(HardwareNss {
+                active_high: true,
+                setup_cycles: 3,
+                inter_word_cycles: 4,
+                pulse_between_words: true,
+            }),
+            ..Config::default()
+        };
+        assert_eq!(
+            frame_size::<u16>(regs, &config),
+            Err(ConfigError::InvalidFrameSize)
+        );
+        program(regs, 2, frame_size::<u32>(regs, &config).unwrap(), &config);
+        assert_eq!(regs.CFG1().read().DSIZE(), 23);
+        assert_eq!(regs.CFG1().read().CRCSIZE(), 23);
+        assert_eq!(regs.CRCPOLY().read().CRCPOLY(), 0x86_4cfb);
+        assert!(regs.CFG1().read().CRCEN());
+        let nss = regs.CFG2().read();
+        assert!(nss.SSOE() && nss.SSIOP() && nss.SSOM() && !nss.SSM());
+        assert_eq!(nss.MSSI(), 3);
+        assert_eq!(nss.MIDI(), 4);
+    }
 
     #[test]
     fn mbr_picks_divider_within_frequency() {

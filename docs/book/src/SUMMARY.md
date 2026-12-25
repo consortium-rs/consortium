@@ -66,6 +66,7 @@
     - [Stage-C Platform Runs](dev/verification/platform-runs.md)
     - [SUP-D Runtime Runs](dev/verification/runtime-runs.md)
     - [UART Hardware Check](dev/verification/uart-runs.md)
+    - [SPI and I²C Hardware Checks](dev/verification/serial-bus-runs.md)
     - [DMA Hardware Check](dev/verification/dma-runs.md)
     - [CAN Hardware Check](dev/verification/can-runs.md)
     - [Timer Hardware Check](dev/verification/timer-runs.md)

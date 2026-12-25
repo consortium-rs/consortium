@@ -897,11 +897,13 @@ unsafe fn configure_ram<const N: usize>(
     let mut std_offset = 0;
     let ext_start = layout.std_count * 4;
     let mut ext_offset = ext_start;
+    // RM0457: dual-ID filters match either identifier. Put the same
+    // identifier in both fields to accept exactly one ID.
     for id in config.filters.ids() {
         match id {
             Id::Standard(id) => {
                 let raw = u32::from(id.as_raw());
-                let word = (2 << 30) | (1 << 27) | (raw << 16) | raw;
+                let word = (1 << 30) | (1 << 27) | (raw << 16) | raw;
                 // SAFETY: one word per standard filter in the assigned slice.
                 unsafe { ram_word(base, offset, std_offset).write_volatile(word) };
                 std_offset += 4;
@@ -914,7 +916,7 @@ unsafe fn configure_ram<const N: usize>(
                 }
                 // SAFETY: two words per extended filter in the assigned slice.
                 unsafe {
-                    ram_word(base, offset, ext_offset + 4).write_volatile((2 << 30) | raw);
+                    ram_word(base, offset, ext_offset + 4).write_volatile((1 << 30) | raw);
                 }
                 ext_offset += 8;
             }
@@ -1322,7 +1324,7 @@ mod tests {
         assert_eq!(r.XIDFC().read().FLESA(), 33);
         assert_eq!(r.GFC().read().ANFS(), 2);
         assert_eq!(r.GFC().read().ANFE(), 2);
-        assert_eq!(ram[32..35], [0x8A34_0234, 0x2123_4567, 0x8123_4567]);
+        assert_eq!(ram[32..35], [0x4A34_0234, 0x2123_4567, 0x4123_4567]);
         assert_eq!(r.RXF0C().read().F0SA(), 35);
         assert_eq!(r.TXBC().read().TBSA(), 35 + 8 * 18);
         assert_eq!(r.TXBC().read().NDTB(), 0);

@@ -185,17 +185,17 @@ and [Missing Peripherals](../support/hal/sup-e2-peripherals.md) (`SUP-E2`), writ
 2026-12-20. When demand allows a choice, take `SUP-E1.5` (the i.MX 9 RX FIFO, which the
 FDCAN IPC transport needs) and `SUP-E1.6` (the generated STM32MP2 TIM PAC) first.
 
-| ID         | Item                                                                                                                                           | Estimate                                                          |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `SUP-E1`   | Per-driver parity with Embassy                                                                                                                 |                                                                   |
-| `SUP-E1.1` | UART: frame formats, 9-bit words, flow control, RS-485, DMA and ring-buffered receive                                                          | Implemented. [Board runs pending](../verification/uart-runs.md).  |
-| `SUP-E1.2` | SPI: word sizes, DMA, target mode, half-duplex, hardware NSS, I2S on MP2                                                                       | 8–10 days                                                         |
-| `SUP-E1.3` | I2C: target mode, 10-bit addressing, async DMA, timing                                                                                         | 6–8 days                                                          |
-| `SUP-E1.4` | DMA: MP2 LPDMA, scatter-gather, priority, RIF CID                                                                                              | Implemented. [Board runs pending](../verification/dma-runs.md).   |
-| `SUP-E1.5` | CAN: FD frames, acceptance filters, more TX buffers, i.MX 9 RX FIFO                                                                            | Implemented. [Board runs pending](../verification/can-runs.md).   |
-| `SUP-E1.6` | Timers: async MP2 capture, the MP2 TIM PAC, QEI and one-pulse on i.MX 9                                                                        | Implemented. [Board runs pending](../verification/timer-runs.md). |
-| `SUP-E1.7` | HSEM mutexes (low priority; HSEM is frozen in favor of IPCC)                                                                                   | 2 days                                                            |
-| `SUP-E2`   | Missing peripherals: STM32MP2 PWR/SYSCFG/RTC/CRC/RNG/SAI/OCTOSPI and later [CRY](expansion.md#exp-d2-stm32mp2) blocks, i.MX SAI/FlexSPI/FlexIO | By block                                                          |
+| ID         | Item                                                                                                                                           | Estimate                                                               |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `SUP-E1`   | Per-driver parity with Embassy                                                                                                                 |                                                                        |
+| `SUP-E1.1` | UART: frame formats, 9-bit words, flow control, RS-485, DMA and ring-buffered receive                                                          | Implemented. [Board runs pending](../verification/uart-runs.md).       |
+| `SUP-E1.2` | SPI: word sizes, DMA, target mode, half-duplex, hardware NSS, I2S on MP2                                                                       | Implemented. [Board runs pending](../verification/serial-bus-runs.md). |
+| `SUP-E1.3` | I2C: target mode, 10-bit addressing, async DMA, timing                                                                                         | Implemented. [Board runs pending](../verification/serial-bus-runs.md). |
+| `SUP-E1.4` | DMA: MP2 LPDMA, scatter-gather, priority, RIF CID                                                                                              | Implemented. [Board runs pending](../verification/dma-runs.md).        |
+| `SUP-E1.5` | CAN: FD frames, acceptance filters, more TX buffers, i.MX 9 RX FIFO                                                                            | Implemented. [Board runs pending](../verification/can-runs.md).        |
+| `SUP-E1.6` | Timers: async MP2 capture, the MP2 TIM PAC, QEI and one-pulse on i.MX 9                                                                        | Implemented. [Board runs pending](../verification/timer-runs.md).      |
+| `SUP-E1.7` | HSEM mutexes (low priority; HSEM is frozen in favor of IPCC)                                                                                   | 2 days                                                                 |
+| `SUP-E2`   | Missing peripherals: STM32MP2 PWR/SYSCFG/RTC/CRC/RNG/SAI/OCTOSPI and later [CRY](expansion.md#exp-d2-stm32mp2) blocks, i.MX SAI/FlexSPI/FlexIO | By block                                                               |
 
 The per-item detail is in the [gap analysis](../support/hal/embassy-gap.md#sup-e-breadth).
 

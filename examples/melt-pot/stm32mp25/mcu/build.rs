@@ -14,6 +14,8 @@ fn main() {
     // the CM33 I2C1, so both run the SUP-A4 I2C check (`i2c_check`).
     println!("cargo:rustc-check-cfg=cfg(platform_check)");
     println!("cargo:rustc-check-cfg=cfg(i2c_check)");
+    println!("cargo:rustc-check-cfg=cfg(serial_bus_check)");
+    println!("cargo:rerun-if-env-changed=CONSORTIUM_SERIAL_BUS_CHECK");
     // `Consortium.runtime.toml` declares the `edge_sense` GPIO; only that build
     // runs the SUP-D runtime run (`src/runtime_check.rs`).
     println!("cargo:rustc-check-cfg=cfg(runtime_check)");
@@ -51,7 +53,13 @@ fn main() {
     if generated.contains("pub USART6:") && generated.contains("pub I2C1:") {
         println!("cargo:rustc-cfg=platform_check");
     }
-    if generated.contains("pub I2C1:") {
+    if generated.contains("pub I2C3:")
+        && generated.contains("pub SPI1:")
+        && generated.contains("pub HPDMA3_Channel1:")
+        && std::env::var_os("CONSORTIUM_SERIAL_BUS_CHECK").is_some()
+    {
+        println!("cargo:rustc-cfg=serial_bus_check");
+    } else if generated.contains("pub I2C1:") {
         println!("cargo:rustc-cfg=i2c_check");
     }
     if generated.contains("pub EDGE_SENSE:") {
