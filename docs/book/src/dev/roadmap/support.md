@@ -200,11 +200,11 @@ Read-only views use the compiler graph, including partial results for invalid ma
 The manifest stays canonical. SUP-F2 will use `toml_edit` to preserve comments and layout.
 _Plan:_ [SUP-F](../support/cfg/sup-f-configurator.md).
 
-| ID         | Item                                                                                                                                                           |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✓ `SUP-F0` | Clock tree as JSON and an offline chart. Done (2026-12-23).                                                                                                    |
-| ✓ `SUP-F1` | Package pinout, diagnostic inspection and ownership grid. Done (2026-12-23).                                                                                   |
-| `SUP-F2`   | Editing, as a static Vite+ page running `consortium-cfg` compiled to WASM, with chip databases loaded per chip; `csti ui` serving a local page is the fallback |
+| ID         | Item                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✓ `SUP-F0` | Clock tree as JSON and an offline chart. Done (2026-12-23).                                                                                                                                 |
+| ✓ `SUP-F1` | Package pinout, diagnostic inspection and ownership grid. Done (2026-12-23).                                                                                                                |
+| `SUP-F2`   | Static Vite+ editor using the [WASM binary of `consortium-cfg`](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary), with per-chip data and an optional native `csti ui` fallback |
 
 ## SUP-G EDA (KiCad)
 

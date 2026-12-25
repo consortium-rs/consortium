@@ -51,11 +51,11 @@ geometry record for each package.
 
 ### Measured: WASM
 
-`consortium-cfg` fails to build for `wasm32-unknown-unknown` for one reason: it takes
-`consortium-ipc-transport-memory` with default features, whose `std` feature pulls in
-`uio` and then `fs2`. With `default-features = false` on that dependency, an otherwise
-unchanged copy builds. A probe module that compiles a manifest and renders both text
-views gave:
+The original probe built `consortium-cfg` for `wasm32-unknown-unknown` after
+disabling the memory transport's default features. That dependency setting
+is now in the manifest. These measurements come from the probe that
+compiled a manifest and rendered both text views. Recheck them against
+the proposed browser binary.
 
 | Measure                                    | Result                      |
 | ------------------------------------------ | --------------------------- |
@@ -280,16 +280,16 @@ whose two claims must both be marked.
 
 ## SUP-F2: editing
 
-Horizon 3. It adds a crate, so it starts after the clean-out.
+Horizon 3. The browser adapter is a binary target of `consortium-cfg`.
+It adds no workspace member. See [CLN-G](../../roadmap/simplify.md#cln-g-package-consolidation)
+for the related native CLI change.
 
 ### SUP-F2.1 Keep the WASM build working
 
-Set `default-features = false` on `consortium-ipc-transport-memory`, add
-`wasm32-unknown-unknown` to `rust-toolchain.toml`, and add a `just check-cfg-wasm` recipe
-to CI. `consortium-cfg` uses that crate only for slot and region sizes.
-
-This one is small enough to do at any time, and doing it early stops new dependencies
-from breaking the target.
+Add `wasm32-unknown-unknown` to `rust-toolchain.toml` and a
+`just check-cfg-wasm` recipe to CI. Check the library first, then the
+binary from SUP-F2.3. Keep default features disabled on the memory
+transport dependency so native UIO dependencies stay out of the browser.
 
 ### SUP-F2.2 Manifest edits
 
@@ -318,16 +318,32 @@ pub fn apply(src: &str, edits: &[Edit]) -> Result<String, EditError>;
 _Evidence:_ a test per edit and spelling. For every melt-pot manifest, an empty edit list
 returns the same bytes, and setting an owner changes only that line.
 
-### SUP-F2.3 The WASM crate
+### SUP-F2.3 The WASM binary
 
-`crates/consortium-cfg-wasm`, a `publish = false` `cdylib` using `wasm-bindgen`. It exports
-`inspect(source)`, `apply(source, edits)` and `chips()`, with JSON strings in and out, and
-keeps no state between calls. A panic aborts the module. The page then creates a new
-instance and shows the error, and loses nothing because it holds the text. The workspace's
-release profile uses `opt-level = 1`, so this crate needs its own profile.
+Declare `consortium-cfg-wasm` as a `[[bin]]` target in
+`crates/consortium-cfg/Cargo.toml`, with `path = "src/bin/wasm.rs"` and
+`required-features = ["wasm"]`. Keep `wasm-bindgen` optional and scoped to
+the WASM target. Gate browser-specific imports and exports by target and
+provide a native entry point for host `--all-features --all-targets` checks.
 
-_Evidence:_ a Node test runs the three rich manifests and compares the JSON with the
-snapshots from `cargo test`. CI fails if the compressed module exceeds 1 MB.
+The binary calls the existing compiler library and exports `inspect(source)`,
+`apply(source, edits)` and `chips()` through `wasm-bindgen`. Use JSON strings
+and keep no state between calls. On a panic the page recreates the module
+and displays the error, retaining the user's manifest text.
+
+Define a size-oriented `wasm` profile in the workspace root inheriting
+`release`. Build the binary explicitly and run the matching `wasm-bindgen`
+CLI with `--target web` on the resulting module for the static page.
+
+```sh
+cargo build -p consortium-cfg --bin consortium-cfg-wasm --features wasm \
+  --target wasm32-unknown-unknown --profile wasm
+```
+
+_Evidence:_ compare the three rich manifests against native JSON snapshots
+in Node, exercise all three exports in the browser and enforce the 1 MB
+compressed module budget. Check that normal library builds omit the adapter
+and native CLI builds do not require the WASM toolchain.
 
 ### SUP-F2.4 The page
 
@@ -352,8 +368,7 @@ line.
 
 ### SUP-F2.5 `csti ui` (only if needed)
 
-The roadmap's fallback. Since the WASM build works, its one remaining use is the board
-data above. Build it only if users need that while editing. It would serve the same page
+The native fallback provides the board data unavailable in the browser. Build it only if users need that while editing. It would serve the same page
 on the loopback address, with `inspect` answered by the native pipeline.
 
 ## Order and size

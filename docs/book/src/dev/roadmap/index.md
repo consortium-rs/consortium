@@ -44,13 +44,13 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 
 ## Summary
 
-| Track                     | Contents                                                                              | State                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                        |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                  | `-memory` validated on hardware; wired transports host-tested only                                         |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                          |
-| **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                   |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Measurements, generated code and `CLN-F3` remain open. |
+| Track                     | Contents                                                                              | State                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                                                                     |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                  | `-memory` validated on hardware; wired transports host-tested only                                                                                      |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                       |
+| **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
 
 Four rules set the order:
 
@@ -85,7 +85,7 @@ clean-out:
 | ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data  |
 | `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from          |
 
-**Horizon 2: the clean-out.** `CLN-D` remains open after `SUP-D`.
+**Horizon 2: the clean-out.** `CLN-D` and [CLN-G package consolidation](simplify.md#cln-g-package-consolidation) remain open after `SUP-D`.
 `CLN-B`, `CLN-C` and the first two architecture steps landed early.
 
 - [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
@@ -114,8 +114,9 @@ None open. New questions go here until they are decided.
 ## Decisions
 
 - **Workspace size.** Prefer [30 or fewer workspace members](simplify.md#workspace-size).
-  COM-B1 brings the total to 28. SUP-F2 adds `consortium-cfg-wasm` for a
-  projected 29. Exceed 30 only when a separate crate is necessary.
+  CLN-G reduces the count from 26 to 24. COM-B1 brings it back to 26.
+  SUP-F2 adds a binary target within `consortium-cfg`. A separate crate
+  can still be justified when necessary.
 
 - **A SysTick core never sleeps** (2026-12-22, `SUP-D5.2`). SysTick lost time across
   `WFE` on the i.MX 93 CM33. Rather than rule per family, every core whose time
