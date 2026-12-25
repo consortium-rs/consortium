@@ -26,7 +26,11 @@
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg's default payload is 496 bytes, the
     kernel copies every message, and there is no `AckSendTransport`.
-  - _Plan:_ [COM-B1](../communication/com-b1-rpmsg.md#com-b1-rpmsg-transport).
+  - _Plan:_ [RPMsg transport and debug logging](../communication/com-b1-rpmsg.md).
+  - [ ] **[COM-B1.8 Debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging).**
+        After the COM-B1.7 board runs, add an optional RPMsg backend alongside
+        the default shared-memory ring. A slow or missing console must never
+        block firmware or exhaust application IPC buffers.
 - [ ] **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose
       [design note](../stale/arch-ffi.md) describes Python and C++ worker pools, which is not AMP.
       It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
@@ -36,16 +40,6 @@
       only, so wired links are set up by hand. Add them to the manifest and generated
       `init()`, using the CAN filters and receive FIFO from `SUP-E1.5` and
       UART receive DMA and flow control from `SUP-E1.1`.
-
-- [ ] **`COM-B4` [Debug logging over RPMsg](../communication/com-b1-rpmsg.md#com-b4-debug-logging).**
-      Start after COM-B1. Keep shared memory as the default. Share the logger
-      and decoder across memory and RPMsg backends. A missing or slow console
-      must never block firmware or exhaust application IPC buffers.
-  - [ ] `COM-B4.1` Extract the frame sink and shared host decoder.
-  - [ ] `COM-B4.2` Move CDBG v1 into `consortium-dbg-memory`.
-  - [ ] `COM-B4.3` Add bounded delivery in `consortium-dbg-rpmsg`.
-  - [ ] `COM-B4.4` Generate backend selection and integrate the Linux console.
-  - [ ] `COM-B4.5` Verify congestion, loss reporting, restarts and panic behavior.
 
 ## COM-C Prospective
 

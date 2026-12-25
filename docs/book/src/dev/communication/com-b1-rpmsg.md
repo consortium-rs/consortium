@@ -1,20 +1,17 @@
-# RPMsg transport and debug logging
+# COM-B1 RPMsg transport and debug logging
 
-The [Communication roadmap](../roadmap/communication.md#com-b-after-the-clean-out)
-tracks two open milestones in this plan.
+[COM-B1](../roadmap/communication.md#com-b-after-the-clean-out) covers typed
+IPC and optional firmware logging over the same RPMsg link. Steps 1–7
+establish the transport and verify interoperability on hardware.
+[COM-B1.8](#com-b18-debug-logging) then adds a `defmt` endpoint. Shared
+memory remains the default for debugging.
 
-1. [COM-B1](#com-b1-rpmsg-transport) establishes the RPMsg link, typed IPC,
-   interoperability and board coverage.
-2. [COM-B4](#com-b4-debug-logging) adds an optional `defmt` endpoint on that
-   link once COM-B1 passes its board runs. Shared memory remains the default
-   for debugging.
-
-Both milestones use the same endpoint discovery, address allocation and
+Application and debug endpoints share discovery, address allocation and
 restart handshake. Application messages retain backpressure. Debug frames
 may be dropped to protect application traffic. The crate names, interfaces
 and manifest extensions below are proposed.
 
-## COM-B1 RPMsg transport
+## Transport overview
 
 _Transport baseline reviewed on 2026-12-19 against `518f423e`._
 
@@ -37,7 +34,8 @@ When COM-B1 is done:
 - in both cases either end can be foreign: a stock Linux driver or program, or OpenAMP
   firmware as host or remote;
 - a manifest that gives one mailbox block to both RPMsg and UIO is rejected;
-- STM32MP25, i.MX 93 and i.MX 95 have passed a graded board run.
+- STM32MP25, i.MX 93 and i.MX 95 have passed a graded board run;
+- firmware can send debug frames over RPMsg without blocking application traffic.
 
 RPMsg does not replace `-memory`. The kernel copies each message, a payload is at most 496
 bytes, and there is no acknowledged send.
@@ -172,7 +170,7 @@ proposed here.
    endpoints on one ring it can then hold all 16 and stop the others. That matches
    `-memory`'s back-pressure, and is documented on the crate.
 
-[COM-B4](#com-b4-debug-logging) follows this transport. Its debug endpoint
+The [COM-B1.8](#com-b18-debug-logging) debug endpoint
 needs bounded access to shared buffers. Ordinary IPC keeps the backpressure
 policy above.
 
@@ -478,61 +476,14 @@ the user guide's comparison.
 The boards' fixed images give the mailbox to UIO, so this run needs a different device tree,
 and the RPMsg modules must be in the kernel. Agree on that before the first run.
 
-### Order and size
-
-| Item       | Needs                     | Size   |
-| ---------- | ------------------------- | ------ |
-| Table move | —                         | Small  |
-| `COM-B1.1` | —                         | Medium |
-| `COM-B1.2` | B1.1, table move          | Large  |
-| `COM-B1.3` | B1.2                      | Medium |
-| `COM-B1.4` | wire types from B1.1      | Medium |
-| `COM-B1.5` | B1.2, B1.3                | Medium |
-| `COM-B1.6` | B1.2, B1.4; two-core B1.5 | Large  |
-| `COM-B1.7` | B1.1–6 and board images   | Large  |
-
-`COM-B1.5` can follow the Linux path. Nothing in the first five board stages needs it, but the
-role names and the per-party `foreign` key belong in the first version of the manifest.
-
-Do one early board check after B1.2: hand-written firmware on the STM32MP257F-DK that
-announces one endpoint and echoes to `cat` and `printf`. It tests the rings, the table and the
-mailbox together before any generated code depends on them.
-
-### Risks
-
-- **A wrong barrier works on a desk and fails under load.** The host tests cannot show
-  hardware reordering. Stage 2 is the check, and it must run on the Cortex-M7 too.
-- **i.MX 93 DRAM access.** The board tree puts the rings at `0xa4000000`. The chip database
-  describes no DRAM the CM33 can reach, and whether the access-control settings allow it
-  has not been checked. If not, the rings move to OCRAM.
-- **Kernel differences.** ST's and NXP's trees were read at one branch each. The plan avoids
-  everything that differed between them and mainline (`POLLOUT`, buffer size, the second
-  driver name), but the boards may run other versions.
-- **IPCC2 is shared with Linux.** It has two processor sides, and on the DK's device tree
-  Linux's mailbox driver uses it to reach the CM0+. Whether the CM33 can take that side,
-  and what Linux then loses, such as the CM0+'s shutdown request, must be checked in the
-  reference manual before COM-B1.5 starts.
-- **No `rpmsg_lite` source here.** NXP's C firmware often uses it, and it was not read. As a
-  remote to Linux it follows the kernel's format. Its layout between two controller cores
-  may differ from OpenAMP's, so that case is not claimed.
-- **One block per pattern.** Moving a board's channels from `-memory` to RPMsg one at a time
-  needs a second mailbox block. STM32MP21 and MP23 have only IPCC1 in the database.
-
-### Open questions
-
-- Is 16 buffers per direction right with Linux? It allows up to 256. The DK's buffer window holds 48
-  in all.
-- Should `foreign = true` also be allowed on memory channels? `COM-B2`'s C API would make a
-  C peer possible there, with the same key.
-
-## COM-B4 Debug logging
+### COM-B1.8 Debug logging
 
 A Linux application should be able to read firmware `defmt` logs through
 the RPMsg link it already uses for IPC. A board that needs logs before
 Linux connects, or a panic record after the MCU halts, should keep the
 shared-memory ring. Select one backend per logging core.
 
-### COM-B4.1 Shared logger and decoder
+#### Shared logger and decoder
 
 Capture the current behavior in tests before moving code. The firmware
 logger in `crates/consortium-dbg/src/logger.rs` stages one encoded frame
@@ -569,7 +520,7 @@ release. Exercise overflow, reentrancy, pre-init logging and a sink that
 always refuses writes. Decode captured frames against the same ELF before
 and after the extraction.
 
-### COM-B4.2 Preserve the memory backend
+#### Preserve the memory backend
 
 Move the ring implementation and `HostRing` to `consortium-dbg-memory`.
 Preserve CDBG v1 magic, offsets, packet sizes, cursor ordering, wraparound,
@@ -587,7 +538,7 @@ changes in the migration notes before releasing the split.
 writer output against pre-split fixtures, including a full ring and a
 restarted writer. Existing memory-only firmware must build without RPMsg.
 
-### COM-B4.3 Bounded RPMsg delivery
+#### Bounded RPMsg delivery
 
 Use a dedicated Consortium endpoint on the COM-B1 link between firmware
 and Linux. Share its resource table, virtqueues and interrupt handling.
@@ -595,7 +546,7 @@ Use the normal `rpmsg-raw` discovery and [hello exchange](#between-two-consortiu
 with a debug protocol fingerprint. Keep application endpoints independent
 of console readiness.
 
-#### Producer and drain task
+##### Producer and drain task
 
 1. Initialize a fixed-capacity firmware queue before starting the endpoint.
    While disconnected, drop frames and count them. Never wait for Linux
@@ -611,7 +562,7 @@ of console readiness.
    and can be accessed safely. Park without waiting for a task, handshake,
    acknowledgement or retry. Queued records can be lost when the core halts.
 
-#### Protect application traffic
+##### Protect application traffic
 
 [COM-B1's backpressure policy](#decisions) lets one endpoint
 retain every buffer on a shared ring. A separate endpoint address alone
@@ -626,7 +577,7 @@ configuration until it can. Keep ordinary IPC delivery semantics unchanged.
 Consume and release inbound debug control buffers promptly, even when the
 console is disabled or restarting.
 
-#### Frames, loss and restart
+##### Frames, loss and restart
 
 Propose one complete encoded frame per data message. COM-B1 allows 495
 payload bytes between Consortium peers after its control byte. A proposed
@@ -646,7 +597,7 @@ decode session. On remoteproc removal, close the stale device and repeat
 discovery for the same core and endpoint. A Linux console restart must
 work without restarting application IPC.
 
-### COM-B4.4 Manifest and runtime integration
+#### Manifest and runtime integration
 
 Extend `consortium-data`'s `DbgCore` and lower it into a backend-specific
 configuration in `consortium-cfg`. Preserve the existing `[dbg]` host
@@ -682,7 +633,7 @@ final link model before stabilizing the schema.
 - Test one Linux process consuming logs from different cores using different
   backends. A missing RPMsg console must not stop other readers.
 
-### COM-B4.5 Verification and completion
+#### Verification and completion
 
 | Scenario                                                | Required result                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -698,10 +649,58 @@ manifest diagnostics and generated snapshots to `just test toolchain host`,
 and runtime feature combinations to `just test composition host`. Build
 firmware with each backend separately and with logging disabled.
 
-After [COM-B1 board runs](#com-b17-board-runs), repeat the
+After [COM-B1.7 board runs](#com-b17-board-runs), repeat the
 congestion, reconnect and panic cases on an STM32MP2 IPCC board and an
 i.MX MU board. Record firmware and BSP versions, queue capacity, returned
 credits, drop counts, application progress and observed panic output in
-the [engineering logs](../verification/log/index.md). Close COM-B4 only
+the [engineering logs](../verification/log/index.md). Close COM-B1.8 only
 after both families pass and the migration guide describes the observed
 limits of early boot and panic reporting.
+
+### Order and size
+
+| Item       | Needs                     | Size   |
+| ---------- | ------------------------- | ------ |
+| Table move | —                         | Small  |
+| `COM-B1.1` | —                         | Medium |
+| `COM-B1.2` | B1.1, table move          | Large  |
+| `COM-B1.3` | B1.2                      | Medium |
+| `COM-B1.4` | wire types from B1.1      | Medium |
+| `COM-B1.5` | B1.2, B1.3                | Medium |
+| `COM-B1.6` | B1.2, B1.4; two-core B1.5 | Large  |
+| `COM-B1.7` | B1.1–6 and board images   | Large  |
+| `COM-B1.8` | B1.7 board runs           | Large  |
+
+`COM-B1.5` can follow the Linux path. Nothing in the first five board stages needs it, but the
+role names and the per-party `foreign` key belong in the first version of the manifest.
+
+Do one early board check after B1.2: hand-written firmware on the STM32MP257F-DK that
+announces one endpoint and echoes to `cat` and `printf`. It tests the rings, the table and the
+mailbox together before any generated code depends on them.
+
+### Risks
+
+- **A wrong barrier works on a desk and fails under load.** The host tests cannot show
+  hardware reordering. Stage 2 is the check, and it must run on the Cortex-M7 too.
+- **i.MX 93 DRAM access.** The board tree puts the rings at `0xa4000000`. The chip database
+  describes no DRAM the CM33 can reach, and whether the access-control settings allow it
+  has not been checked. If not, the rings move to OCRAM.
+- **Kernel differences.** ST's and NXP's trees were read at one branch each. The plan avoids
+  everything that differed between them and mainline (`POLLOUT`, buffer size, the second
+  driver name), but the boards may run other versions.
+- **IPCC2 is shared with Linux.** It has two processor sides, and on the DK's device tree
+  Linux's mailbox driver uses it to reach the CM0+. Whether the CM33 can take that side,
+  and what Linux then loses, such as the CM0+'s shutdown request, must be checked in the
+  reference manual before COM-B1.5 starts.
+- **No `rpmsg_lite` source here.** NXP's C firmware often uses it, and it was not read. As a
+  remote to Linux it follows the kernel's format. Its layout between two controller cores
+  may differ from OpenAMP's, so that case is not claimed.
+- **One block per pattern.** Moving a board's channels from `-memory` to RPMsg one at a time
+  needs a second mailbox block. STM32MP21 and MP23 have only IPCC1 in the database.
+
+### Open questions
+
+- Is 16 buffers per direction right with Linux? It allows up to 256. The DK's buffer window holds 48
+  in all.
+- Should `foreign = true` also be allowed on memory channels? `COM-B2`'s C API would make a
+  C peer possible there, with the same key.

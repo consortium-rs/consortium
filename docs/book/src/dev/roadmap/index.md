@@ -98,9 +98,9 @@ that resets while the other keeps running. It starts once `SUP-D` is done, besid
 clean-out, and lands before Horizon 3 needs it. Until then every hardware result is
 valid only from a power-on reset, and every runbook power-cycles first.
 
-**Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
-`COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest, and
-[COM-B4 debug logging over RPMsg](../communication/com-b1-rpmsg.md#com-b4-debug-logging) after `COM-B1`.
+**Horizon 3: breadth,** picked by demand. The Communication track starts with
+`COM-B1` RPMsg, including [COM-B1.8 debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging),
+followed by `COM-B2` C interop and `COM-B3` wired transports in the manifest.
 Other work includes `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell; `SUP-E`
 HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
