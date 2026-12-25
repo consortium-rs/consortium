@@ -639,7 +639,7 @@ impl Plan {
             "# STM32MP2 resource isolation\n\n\
              OP-TEE decides which core may use each resource, from the board's own device tree. \
              `{SNIPPET_NAME}` lists the entries that tree must contain for this manifest. \
-             Consortium does not install them: merge them, then rebuild OP-TEE and the FIP.\n\n\
+             Consortium does not install them: merge them, then rebuild OP-TEE and the FIP. See [Granting resources on the board](https://book.csti.dev/support/grants.html#stm32mp2).\n\n\
              The cores are CID1 (A-core), CID2 (Cortex-M33) and CID3 (Cortex-M0+).\n\n\
              ## Entries to merge\n\n\
              | Property | Board file | Entry | For |\n| --- | --- | --- | --- |\n"

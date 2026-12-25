@@ -559,7 +559,7 @@ chip-database record (the System Manager's MU lines and SMT window, roadmap SUP-
 It constructs MU5 through `consortium_hal_imx9::bell::mu` and installs the agent
 before `assign_pins!`. The applier uses `Client::blocking_call` during synchronous
 MCU initialization. The same installed agent later serves SUP-C0.1's clock requests.
-See the [i.MX 95/952 plan](../support/hal/sup-c3-imx95.md).
+See the [i.MX 95/952 plan](sup-c3-imx95.md).
 
 - **Every `assign` returns a `Result`.** The register appliers never fail; the SCMI one
   can be denied or time out. Generated `init()` stays infallible and panics with the

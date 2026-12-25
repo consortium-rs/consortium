@@ -10,6 +10,8 @@ The board's running firmware determines which permissions are available.
 | i.MX 93     | Non-secure M33 code requests clock and pad access from a secure stage through CMSE. All-secure firmware can use the register backend. |
 | i.MX 95/952 | The M7 uses an SCMI mailbox to request services from the System Manager. A clock can be readable without permission to change it.     |
 
+[Granting resources on the board](grants.md) explains how to apply and verify those permissions.
+
 ## Clock lifetime and rate
 
 A driver holds a clock claim while it owns the hardware. Splitting a driver

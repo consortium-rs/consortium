@@ -6,7 +6,7 @@ _Written 2026-12-07, before implementation, against `9d5bdd9`. Revised 2026-12-0
 crate becomes `consortium-pmi-cmse`, clock and pad claims become CMSE services that
 generated `init()` calls, and clock rates are never changed. Item SUP-C2 of the
 [roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
-about 3–3.5 weeks. Follows the [STM32MP2 plan](../support/hal/sup-c1-stm32mp2.md), whose shared parts
+about 3–3.5 weeks. Follows the [STM32MP2 plan](sup-c1-stm32mp2.md), whose shared parts
 it reuses: the clock snapshot and check, `frequency()`, the time-driver install,
 `init()` pin lowering, the SUP-C0.4 device-tree side, the doorbell split (SUP-C1.0) and the
 `consortium-hal::claim` seam (SUP-C1.3), to which this step adds a CMSE backend._
@@ -273,7 +273,7 @@ __acle_se_<name>` stub in the NSC section, emitted by one macro that also writes
   the LPCG table already is.
 - `frequency()` on i.MX 93 instances returns the snapshot when one is installed, and the
   live read otherwise. `LPIT1_RATE` becomes the i.MX 95/952 fallback only, until the
-  [i.MX 95 plan](../support/hal/sup-c3-imx95.md) replaces it there.
+  [i.MX 95 plan](sup-c3-imx95.md) replaces it there.
 - Every constructor's `clock::ungate` call is replaced by `claim::enable::<T>()`
   (STM32MP2 decision 5), including `hal-imx9::bell::mu`. `ungate` and the CM33 register
   `PadApplier` become `hal-imx9`'s built-in register backend, used only for the opt-out
@@ -371,7 +371,9 @@ after `init()`, and `run.sh` grades them.
 
 Done when P1–P7 pass, the prototype files are deleted, and the run is logged.
 
-## Granting resources on the board
+## TRDC register model
+
+See [board grants](../../support/grants.md#imx-93) for deployment.
 
 On this family nothing outside the firmware needs rebuilding: the grant is TRDC, and the
 secure side writes it, at reset or in a claim. This section is the register model the
@@ -436,12 +438,6 @@ write was a precise BusFault. CCM goes under that policy at reset.
 - Grants last until the SoC resets. An all-secure firmware loaded after a granting one
   cannot start until the board reboots. SUP-C2.1's revoke-first step fixes this for
   restarts of the generated stage.
-
-**Adding a grant.** Declare the peripheral with `owner = "cm33"`: the generated table
-gets a clock entry, and the driver's claim applies it. Disable the peripheral's node in
-`references/dts/imx93-11x11-frdm.dts`, so Linux does not probe it. Check it from user
-code with a `VERID` read; a missing grant is a precise BusFault with `BFAR` at the
-register.
 
 **The alternative not taken:** granting in TF-A's own table (`trdc_config.h`) and
 rebuilding `imx-boot`. That would grant from boot, but per board image rather than per

@@ -352,3 +352,33 @@ fn parser_reads_continuations_and_sizes() {
     );
     assert_eq!(machines.len(), 1);
 }
+
+#[test]
+fn steered_m7_peripherals_share_one_irqsteer_grant() {
+    let path = repo().join("crates/consortium-cfg/tests/configs/imx952/Consortium.toml");
+    let base = fs::read_to_string(&path).unwrap();
+    let spi = format!("{base}\n[peripheral.lpspi9]\nowner = \"cm7\"\n");
+    let staged = files(&spi, &path);
+    let text = snippet(&staged);
+    assert!(
+        parse(text)["M7"]
+            .iter()
+            .any(|e| e.name == "IRQSTEER_M7" && e.keyword == "OWNER")
+    );
+    insta::with_settings!({snapshot_path => "snapshots/sm", prepend_module_to_snapshot => false}, {
+        insta::assert_snapshot!("imx952_steered", text);
+    });
+
+    let both = format!("{spi}\n[peripheral.wakeup__gpt2]\nowner = \"cm7\"\n");
+    let staged = files(&both, &path);
+    let mut grants = snippet(&staged)
+        .lines()
+        .filter(|l| l.starts_with("IRQSTEER_M7 "));
+    let grant = grants.next().unwrap();
+    assert!(grant.contains("peripheral.lpspi9.owner"));
+    assert!(grant.contains("peripheral.wakeup__gpt2.owner"));
+    assert!(grants.next().is_none());
+
+    let ap = format!("{base}\n[peripheral.lpspi9]\nowner = \"ap\"\n");
+    assert!(!snippet(&files(&ap, &path)).contains("IRQSTEER_M7"));
+}

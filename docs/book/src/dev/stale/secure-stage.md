@@ -65,7 +65,7 @@ references per key, so the same calls run on every family against a different ba
 - `consortium-pmi-scmi`'s backend on i.MX 95/952.
 
 Drivers claim in their constructors and release on `Drop`
-([SUP-C, STM32MP2, decision 5](../support/hal/sup-c1-stm32mp2.md#decisions-to-confirm),
+([SUP-C, STM32MP2, decision 5](sup-c1-stm32mp2.md#decisions-to-confirm),
 decided 2026-12-08). The
 STM32MP25 CM0+ has no TrustZone, and uses the register backend.
 
@@ -146,7 +146,7 @@ Decided on 2026-12-02, revised where marked:
 → consortium-core`, and Cargo rejects package cycles even through optional
     dependencies. SUP-C removes the first edge too, by moving the doorbell
     constructors into the chip HALs
-    ([SUP-C, STM32MP2, SUP-C1.0](../support/hal/sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals)).
+    ([SUP-C, STM32MP2, SUP-C1.0](sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals)).
 
 ## What the Stage Does
 

@@ -54,4 +54,4 @@
       DMA). SDIO is rare between these cores. BLE and 802.15.4 are links to other devices and
       stay in IPC, which covers chip-to-chip links as well as core-to-core ones (an STM32MP257
       driving an STSPIN32G4 over UART or FDCAN); they become concrete with the i.MX 93W
-      (`BRD-A2`).
+      ([BRD-A5](boards.md#brd-a-hardware-evaluation)).

@@ -1,8 +1,10 @@
 # SUP-C1 STM32MP2: Implementation Plan
 
+> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#stm32mp2) for deployment and [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) for additional hardware evaluations.
+
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C1 of the
-[roadmap](../../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
-about 2.5–3 weeks. What each finished step delivered is in the [HAL changelog](../../changelog/support.md)._
+[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+about 2.5–3 weeks. What each finished step delivered is in the [HAL changelog](../changelog/support.md)._
 
 STM32MP2 goes first because it has no secure stage and no SCMI, so the parts every family
 shares are built where there are fewest unknowns. They are:
@@ -13,7 +15,7 @@ shares are built where there are fewest unknowns. They are:
 - the time-driver install in generated code;
 - `init()` pin lowering;
 - the Linux device-tree side of ownership (SUP-C0.4).
-  The [i.MX 93](../../stale/sup-c2-imx93.md) and
+  The [i.MX 93](sup-c2-imx93.md) and
   [i.MX 95/952](sup-c3-imx95.md) plans build on them.
 
 When this step is done:
@@ -73,7 +75,7 @@ Checked against `9d5bdd9`:
 
 - **SUP-R comes after SUP-C** (decided 2026-12-07). Every board run below starts
   from a power-on reset, with a cold reset between attempts, as the
-  [HIL procedure](../../verification/index.md#known-limits) already requires.
+  [HIL procedure](../verification/index.md#known-limits) already requires.
 - **The board image does not change.** HIL runs boot the board's own Yocto image and
   `references/dts/stm32mp257f-dk.dts`. Neither the generated `consortium.dtsi` nor the
   RIF snippet is installed on the board in this step. They are checked on
@@ -89,7 +91,7 @@ Checked against `9d5bdd9`:
    settings on this family describes what the board firmware programs. It claims
    nothing, as an oscillator's `rate` describes the fitted crystal. No firmware file is
    read: the only board-tree import stays the base tree's `clk_hse` fixed clock. See
-   [Board clock declarations](../../stale/pipeline.md#board-clock-declarations).
+   [Board clock declarations](pipeline.md#board-clock-declarations).
    - Node kinds: `Oscillator`, `Pll`, `Root` (a flexgen channel: XBAR source,
      pre-divider, final divider), `Divider` (LSMCU, APBx, `TIMGxPRE`, which may double),
      `Mux` (ADC `KERSEL` and the few other kernel muxes) and `Gate` (`PERxCFGR`).
@@ -120,11 +122,11 @@ Checked against `9d5bdd9`:
    and ungates: no claim backend changes a rate or a parent, and no RCC snippet is
    emitted. The board declarations (decision 1) still matter: they give the snapshot
    its rates and let `expect` be checked at build time. Changing a kernel clock is a
-   board change, made by hand ([step 3 below](#granting-resources-on-the-board)). A
+   board change, made by hand ([clock configuration](../../support/grants.md#stm32mp2)). A
    rate the controller core needs is its firmware's to change, through the A-core over
    its own IPC channel or, on i.MX 95/952, a direct `consortium-pmi-scmi` call;
    Consortium standardizes neither until a use case asks
-   ([pipeline note](../../stale/pipeline.md#clocks)).
+   ([pipeline note](pipeline.md#clocks)).
 5. **Where claims happen** _(decided 2026-12-08: constructors)_. Driver constructors call
    `claim::enable::<T>()` before their first register access, and `Drop` calls
    `claim::disable::<T>()`, as Embassy drivers do with RCC. A refusal is
@@ -162,11 +164,11 @@ SUP-B's IR.
 
 ### SUP-C1.0: doorbell constructors move to the chip HALs
 
-**Done (2026-12-08);** see the [changelog](../../changelog/support.md#dec-8-2026).
+**Done (2026-12-08);** see the [changelog](../changelog/support.md#dec-8-2026).
 
 ### SUP-C1.1: the RCC clock reader
 
-**Done (2026-12-07);** see the [changelog](../../changelog/support.md#dec-7-2026).
+**Done (2026-12-07);** see the [changelog](../changelog/support.md#dec-7-2026).
 
 - `hal-stm32mp2::rcc` (new module): `Clocks`, a read-only view of the tree computed from
   the live registers. It covers the PLL outputs (`PLLxCFGR*`), the flexgen crossbar
@@ -189,18 +191,18 @@ SUP-B's IR.
 
 ### SUP-C1.2: RIF registers and the CID check
 
-**Done (2026-12-08);** see the [changelog](../../changelog/support.md#dec-8-2026).
+**Done (2026-12-08);** see the [changelog](../changelog/support.md#dec-8-2026).
 
 ### SUP-C1.3: clock resolution and generated claims
 
 SUP-C1.3 lands in two parts: the HAL seam and driver claims first (SUP-C1.3a), then the
 `consortium-cfg` half (SUP-C1.3b).
 
-**SUP-C1.3a: done (2026-12-10);** see the [changelog](../../changelog/support.md#dec-10-2026).
+**SUP-C1.3a: done (2026-12-10);** see the [changelog](../changelog/support.md#dec-10-2026).
 
-**SUP-C1.3b: done (2026-12-10);** see the [changelog](../../changelog/support.md#dec-10-2026).
+**SUP-C1.3b: done (2026-12-10);** see the [changelog](../changelog/support.md#dec-10-2026).
 
-Implementation scope follows the [pipeline note's SUP-C list](../../stale/pipeline.md#stages):
+Implementation scope follows the [pipeline note's SUP-C list](pipeline.md#stages):
 
 - chain data for kernel clocks behind a mux (FDCAN, the ADCs and others that carry a gate
   but no `clock_root`), in `consortium-data`, checked by `pac-test`, so every owned
@@ -240,7 +242,7 @@ ClockKey`).
     register backend: the RIFSC CID check (SUP-C1.2), then `rcc::enable`/`disable`, and
     `pinctrl::Registers` for pads.
   - **The other backends** come later: `consortium-pmi-cmse` on i.MX 93
-    ([SUP-C2.5](../../stale/sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend)), and
+    ([SUP-C2.5](sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend)), and
     `consortium-pmi-scmi` on i.MX 95/952
     ([SUP-C3.2/SUP-C3.3](sup-c3-imx95.md#sup-c32-pins-over-scmi)).
   - The seam is blocking only, because constructors are synchronous. The PMI
@@ -261,7 +263,7 @@ ClockKey`).
 
 ### SUP-C1.4: the time driver from generated code
 
-**Done (2026-12-10);** see the [changelog](../../changelog/support.md#dec-10-2026).
+**Done (2026-12-10);** see the [changelog](../changelog/support.md#dec-10-2026).
 
 `CFG0901` keeps TIM3/4/5/12/15 gated on hardware validation. SUP-C1.8 runs TIM2 and one
 16-bit timer the running RIF gives the M33. TIM6 lacks capture/compare channels and
@@ -269,13 +271,13 @@ cannot back the driver.
 
 ### SUP-C1.5: `init()` pin lowering
 
-As [Pin Assignment, SUP-C](../../stale/pin-assignment.md#sup-c03-lowering-one-family-at-a-time)
+As [Pin Assignment, SUP-C](pin-assignment.md#sup-c03-lowering-one-family-at-a-time)
 lists. It lands in two parts, split as SUP-C1.3 was (planned 2026-12-10): a HAL half every
 family needs (SUP-C1.5a), then the shared codegen (SUP-C1.5b).
 
 #### SUP-C1.5a: bank claims and pad refusals, in every chip HAL
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
 - **GPIO bank clocks go through the claim seam.** An assigned pin holds a `Claim` on
   its bank and releases it on drop; the seam's counts cover a bank shared by several
@@ -300,7 +302,7 @@ family needs (SUP-C1.5a), then the shared codegen (SUP-C1.5b).
 
 #### SUP-C1.5b: generated pin lowering
 
-**Done (2026-12-11);** see the [changelog](../../changelog/support.md#dec-11-2026).
+**Done (2026-12-11);** see the [changelog](../changelog/support.md#dec-11-2026).
 
 Shared codegen, landing here once:
 
@@ -322,7 +324,7 @@ family's backend.
 
 ### SUP-C1.6: the RIF snippet
 
-**Done (2026-12-12);** see the [changelog](../../changelog/support.md#dec-12-2026).
+**Done (2026-12-12);** see the [changelog](../changelog/support.md#dec-12-2026).
 
 `emit::platform::stm32mp2`, the first platform backend, in two steps:
 
@@ -342,7 +344,7 @@ family's backend.
 
 ### SUP-C1.7: Linux exclusion (SUP-C0.4)
 
-**Done (2026-12-12);** see the [changelog](../../changelog/support.md#dec-12-2026).
+**Done (2026-12-12);** see the [changelog](../changelog/support.md#dec-12-2026).
 
 In `consortium.dtsi`, from the IR:
 
@@ -393,94 +395,16 @@ resources are chosen from what the running RIF gives CID2, read by `HIL P1`.
 Done when P1–P5 pass from a cold boot, and the run is logged in
 `docs/book/src/maintenance/log/`.
 
-## Granting resources on the board
-
-The board image is fixed for SUP-C, but this is how a resource the M33 does not own
-today is given to it. On this family the grant is RIF, configured by OP-TEE (and, for
-early clocks, TF-A) from their own device trees. SUP-C1.6's snippets hold the entries; these
-steps put them on the board.
-
-**1. Find the boot-firmware tree.** The DK's trees come from an STM32CubeMX project:
-`references/stm32mp257f-dk/CA35/DeviceTree/stm32mp257f-dk/` has one directory per
-component (`tf-a/`, `optee-os/`, `u-boot/`, `kernel/`). OP-TEE's board file,
-`optee-os/stm32mp257f-stm32mp257f-dk-mx.dts`, includes three files Consortium's entries
-go into:
-
-| File               | Holds                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------- |
-| `…-mx-rif.dtsi`    | every RIF list: `&rifsc`, `&gpioa`…`&gpioz`, `&hpdma1`–`3`, `&ipcc1`, `&rcc`, RISAF/RISAB      |
-| `…-mx-rcc.dtsi`    | `st,pll*` and `st,flexgen` (OP-TEE's copy is the complete one)                                 |
-| `…-mx-resmem.dtsi` | reserved-memory nodes (`ipc_shmem`, `cm33_cube_fw`, …) whose RISAF entries are in the RIF file |
-
-That reference project is not exactly what the DK runs (it gives TIM3 to CID1, but the
-M33 drove TIM3 on Dec 3), so start from the tree your image was built from, and use
-`HIL P1`'s CID dump to see what is running.
-
-**2. Edit the RIF lists.** Each list is one property, so an entry is _replaced_ in
-place, never appended: a second entry for the same ID is a duplicate, and an include
-that re-defines the property replaces the whole list. Each entry is
-`RIFPROT(<id>, <semaphore list>, <lock>, <sec>, <priv>, <cid>, <semaphore>, <cfen>)`.
-For a resource the M33 owns, copy the shape ST uses for its CM33 resources: CID2,
-non-secure, filtering on.
-
-```dts
-/* &rifsc: the peripheral */
-RIFPROT(STM32MP25_RIFSC_UART5_ID, RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN)
-/* &gpiog: each pad, by pin number in its bank */
-RIFPROT(RIF_IOPORT_PIN(9), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_NPRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN) /* PG9 */
-/* &hpdma3: a DMA channel */
-RIFPROT(RIF_HPDMA_CHANNEL(0), RIF_UNUSED, RIF_UNLOCK, RIF_NSEC, RIF_PRIV, RIF_CID2, RIF_SEM_DIS, RIF_CFEN)
-```
-
-The M33 only gates its clocks (decision 4), so it needs no `RIF_RCC_RESOURCE(n)` entry
-under `&rcc`: the `PERxCFGR` write is filtered by the peripheral's RIFSC entry above. Shared memory is a `RISAFPROT(...)` on the
-reserved-memory node, with both CIDs in the read and write lists, as `&ipc_shmem`
-already has. SUP-C1.6's snippet prints each entry with the list it belongs in and the
-manifest key that asked for it.
-
-**3. Change the kernel clock by hand, if the board's rate does not suit.** Consortium
-emits nothing for this (decision 4). Edit the channel's
-`FLEXGEN_CFG(<channel>, <XBAR source>, <prediv>, <findiv>)` in OP-TEE's `-mx-rcc.dtsi`.
-TF-A's copy lists only the channels needed before OP-TEE runs (15 of OP-TEE's 39 on
-the DK), and an M33 peripheral is never one of them. Every peripheral on that channel
-changes with it (USART3 and UART5 share one on MP25), including Linux's. Then write the
-new rate as `expect` on the peripheral's clock, so the build and the runtime check
-catch a board that did not take the change.
-
-**4. Keep Linux off it.** In the Linux tree the board boots (for HIL,
-`references/dts/stm32mp257f-dk.dts`), disable the peripheral's node and remove its
-`pinctrl-*` properties. Linux's GPIO driver must not claim the pads either: a pad with
-another CID ignores Linux's writes, so a hog there fails silently. SUP-C1.7's generated
-`consortium.dtsi` does this for boards that boot it.
-
-**5. Rebuild the boot firmware.** With OpenSTLinux, a CubeMX project is built through
-`meta-st-stm32mp-addons`: the project's trees go under that layer's `mx/` directory, and
-the machine configuration names them with `CUBEMX_PROJECT` (the path, relative to the
-layer), `CUBEMX_DTB` (the file stem, `stm32mp257f-stm32mp257f-dk-mx` here) and
-`CUBEMX_PROJECT_NAME`, as ST's
-[device tree guide](https://wiki.st.com/stm32mpu/wiki/How_to_compile_the_device_tree_with_the_Distribution_Package)
-describes. Then rebuild TF-A, OP-TEE and the FIP that packs them (the OP-TEE and TF-A
-recipes, `optee-os-stm32mp` and `tf-a-stm32mp`, in OpenSTLinux), or the whole image. ST's
-community threads report edits under `mx/` that were not picked up, so run
-`bitbake -c cleansstate` on both recipes after an edit, and check the timestamp of the
-FIP in `deploy/images/`.
-
-**6. Flash and check.** Flash the FIP partitions (or the full image) with
-STM32CubeProgrammer's flash layout, or write a new SD card from the layout. Then run
-`HIL P1` from SUP-C1.8, which logs each owned resource's CID as the M33 reads it. A
-resource still showing CID1 means the new OP-TEE did not boot or the entry was
-overridden by a later list.
-
 ## Out of scope
 
 - Installing the snippets or generated tree on the board, and complete `-rif.dtsi`/
   `-rcc.dtsi` files: SUP-D4.
 - Shared (no CID) or A-core-secure pins: rejected until SUP-D4, per the
-  [roadmap's decisions](../../roadmap/index.md#decisions) (2026-12-11).
+  [roadmap's decisions](../roadmap/index.md#decisions) (2026-12-11).
 - EXTI and `Input<'d, Async>`: SUP-D1.
-- STM32MP21/23 and the CM0+: host-tested per die. Their board runs are SUP-C1.9
-  (STM32MP235 on the DK) and SUP-C1.10 (STM32MP215, blocked).
+- STM32MP21/23 and the CM0+: host-tested per die. Their board runs are BRD-A1
+  (STM32MP235 on the DK) and BRD-A3 (STM32MP215, blocked).
 - The `consortium-pmi-cmse` secure backend for the M33: reserved, see
-  [STM32MP2: Reserved](../../stale/secure-stage.md#stm32mp2-reserved).
+  [STM32MP2: Reserved](secure-stage.md#stm32mp2-reserved).
 - Changing a flexgen channel or PLL, from the M33 or through a generated snippet. A
   requested rate is rejected (decision 4).

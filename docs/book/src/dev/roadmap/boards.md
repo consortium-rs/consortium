@@ -9,14 +9,21 @@ all of the following on STM32MP25, i.MX 93 and i.MX 95.
 - [ ] Pass graded shared-memory, UART and FDCAN transport runs.
 - [ ] Run [EXP-A2 and EXP-B2](expansion.md) with OP-TEE and a physical display.
 
-## Candidate boards
+## BRD-A Hardware evaluation
 
-Check each candidate against its reference manual before planning; these notes are from
-memory.
+Evaluate each part in order. Record the board, boot image, manifest and
+observed results in the [engineering logs](../verification/log/index.md).
+A passing run on a related part does not close another part's evaluation.
 
-- [ ] **`BRD-A` NXP:** `BRD-A1` i.MX 94, `BRD-A2` i.MX 93W (integrated radios; ties to
-      `COM-C3`), `BRD-A3` i.MX 937. These reuse the i.MX 9 parsers, so the cost is chip dumps,
-      signal data and a board run.
+- [ ] **BRD-A1 · STM32MP235** — Boot an MP235 image from a second SD card on the STM32MP257F-DK. The [firmware feature selection](../verification/platform-runs.md#gaps) must match the image.
+- [ ] **BRD-A2 · i.MX 952** — Await an evaluation board. Verify the M7 grants on the running System Manager, including an IRQSTEER-routed interrupt.
+- [ ] **BRD-A3 · STM32MP215** — Arrange an external debugger and a serial connection to the board headers.
+- [ ] **BRD-A4 · i.MX 937** — Check the chip map and pin data against the reference manual before bring-up.
+- [ ] **BRD-A5 · i.MX 93W** — Include the radio interfaces relevant to [COM-C3](communication.md#com-c-prospective).
+- [ ] **BRD-A6 · i.MX 94** — Verify the chip map, signal data and controller-core bring-up.
+
+## BRD-B New vendors
+
 - [ ] **`BRD-B` new vendors:** `BRD-B1` TI (for example AM62x), `BRD-B2` Renesas (RZ/G, RZ/V).
       A new vendor needs a parser in `scripts/pac`, a signal database, a PAC and a chip HAL.
       Their ecosystems are RPMsg-based, so `COM-B1` comes first.

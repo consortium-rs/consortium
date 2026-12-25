@@ -346,3 +346,4 @@ Skeletons for each subsystem, most later rewritten.
   typed async DMA, and seven- and ten-bit target addressing
   ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
 - **2026-12-25** **Documentation.** `CLN-E` [reorganized the guide, developer notes and contributor assistance](maintenance.md#dec-25-2026) and refreshed crate documentation.
+- **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks further evaluations.

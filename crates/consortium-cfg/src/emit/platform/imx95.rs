@@ -273,6 +273,7 @@ impl Plan {
         names: &SmNames,
         report: &mut Report<'_>,
     ) -> Result<(), CfgError> {
+        let m7 = ir.target().chipmap(VisibleCore::Mcore(McoreName::Cm7))?;
         for (index, resource) in ir.resources().iter().enumerate() {
             let Some((machine, origin)) = owner(ir, ResourceId(index)) else {
                 continue;
@@ -298,6 +299,31 @@ impl Plan {
                         )?;
                         continue;
                     };
+                    // Steered sources need access to the M7 steering block as well
+                    // as the device. add() combines all requesting manifest paths.
+                    if machine == Machine::M7
+                        && let Some(map) = m7
+                        && let Some(device) = map.peripheral(&singleton)
+                        && device
+                            .irqs
+                            .iter()
+                            .any(|line| map.steering(&line.irq).is_some())
+                    {
+                        let Some(steer) = names.peripheral("IRQSTEER") else {
+                            report(
+                                unmapped(&resource.key, machine, "no M7 IRQSTEER resource"),
+                                origin,
+                                None,
+                            )?;
+                            continue;
+                        };
+                        self.add(
+                            machine,
+                            Section::Resources,
+                            steer.into(),
+                            line(Grant::Owner, "IRQSTEER".into()),
+                        );
+                    }
                     self.add(
                         machine,
                         Section::Resources,
@@ -697,8 +723,7 @@ impl Plan {
              `imx-system-manager` bbappend), rebuild and flash it.\n\
              4. Disable in Linux's device tree every node whose device moved to the M7: \
              `consortium.dtsi` does this for the devices this manifest gives it.\n\n\
-             `docs/book/src/dev/support/hal/sup-c3-imx95.md` (\"Granting resources on the \
-             board\") walks through these steps.\n",
+             [Granting resources on the board](https://book.csti.dev/support/grants.html#imx-95-and-952) walks through these steps.\n",
         );
         writeln!(out, "\nOf the shipped configurations, {}.", self.board).unwrap();
         out

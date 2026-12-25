@@ -240,10 +240,7 @@ base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and f
   report through the debug ring's header, which the HIL trace prints.
 - **Giving a controller core another resource** means RIF (OP-TEE's device tree) on
   STM32MP2, the System Manager configuration in `imx-boot` on i.MX 95/952, and TRDC
-  ops in the firmware's secure stage on i.MX 93. Each SUP-C plan's "Granting
-  resources on the board" section has the steps: [STM32MP2](../support/hal/sup-c1-stm32mp2.md#granting-resources-on-the-board),
-  [i.MX 93](../stale/sup-c2-imx93.md#granting-resources-on-the-board),
-  [i.MX 95/952](../support/hal/sup-c3-imx95.md#granting-resources-on-the-board).
+  ops in the firmware's secure stage on i.MX 93. See [Granting resources on the board](../../support/grants.md).
 - **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
   fixups); see each board's bring-up log.
 

@@ -481,7 +481,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `ClaimError`, so raw constructors became fallible. `hal-imx9` replaces
   `pinctrl::install_applier`/`take_applier` with `claim::install`/`take`.
   Host-tested on every chip feature, with Cortex-M33/M7/M0+ checks; not run on a board.
-  [The plan](../support/hal/sup-c1-stm32mp2.md#sup-c13-clock-resolution-and-generated-claims).
+  [The plan](../stale/sup-c1-stm32mp2.md#sup-c13-clock-resolution-and-generated-claims).
 
   Details:
 
@@ -660,7 +660,7 @@ changed. The work landed in data, platform plumbing and new chips:
 ### Dec 12, 2026
 
 - **SUP-C1.6.** The RIF snippet and report. [The
-  plan](../support/hal/sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
+  plan](../stale/sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
 
   - `consortium-cfg::emit::platform::stm32mp2` maps every grant to its RIF unit: RIFSC
     for peripherals, GPIO pins, EXTI lines, HPDMA channels, IPCC channels (one entry per
@@ -744,7 +744,7 @@ changed. The work landed in data, platform plumbing and new chips:
 ### Dec 14, 2026
 
 - **SUP-C3.1.** The SCMI agent in generated `init()`. [The
-  plan](../support/hal/sup-c3-imx95.md#sup-c31-the-agent-in-init).
+  plan](../stale/sup-c3-imx95.md#sup-c31-the-agent-in-init).
 
   - `consortium-cfg`'s `analysis::scmi` reads each controller core's agent from its
     `Function::ScmiAgent`: the record's MU window singleton (`MU5_MUA`), the `a2p`
@@ -788,7 +788,7 @@ changed. The work landed in data, platform plumbing and new chips:
     checked and linked for `thumbv7em-none-eabihf` with the regenerated module. Not run
     on a board (SUP-C3.6).
 
-- **SUP-C3.2.** Pins over SCMI. [The plan](../support/hal/sup-c3-imx95.md#sup-c32-pins-over-scmi).
+- **SUP-C3.2.** Pins over SCMI. [The plan](../stale/sup-c3-imx95.md#sup-c32-pins-over-scmi).
 
   - `ScmiClaims` is now the pad applier `assign_pins!` goes through on the i.MX 95/952
     M7. Generated `init()` installs it with `.with_iomuxc(<hal>::pinctrl::IOMUXC)`, and
@@ -834,7 +834,7 @@ changed. The work landed in data, platform plumbing and new chips:
 
 ### Dec 15, 2026
 
-- **SUP-C3.3.** Clocks over SCMI. [The plan](../support/hal/sup-c3-imx95.md#sup-c33-clocks-over-scmi).
+- **SUP-C3.3.** Clocks over SCMI. [The plan](../stale/sup-c3-imx95.md#sup-c33-clocks-over-scmi).
 
   - `gen_peripherals.py` writes `SCMI_CLOCKS` into the i.MX 95 and i.MX 952 singleton
     maps, `(singleton, System Manager clock id, shared)` from the chip dump's `clock`
@@ -866,7 +866,7 @@ changed. The work landed in data, platform plumbing and new chips:
     tests for the reads, the checks and their order in `init()` on both dies, and the
     unreadable `expect`. Not run on a board (SUP-C3.6).
 
-- **SUP-C3.4.** `frequency()` and LPIT1. [The plan](../support/hal/sup-c3-imx95.md#sup-c34-frequency-and-lpit1).
+- **SUP-C3.4.** `frequency()` and LPIT1. [The plan](../stale/sup-c3-imx95.md#sup-c34-frequency-and-lpit1).
 
   - `hal-imx9::clock` is no longer inert on i.MX 95/952. `Frequency` and `Clocked` are
     shared by every i.MX 9 chip, and `T::frequency()` answers from the installed SCMI
@@ -888,7 +888,7 @@ changed. The work landed in data, platform plumbing and new chips:
     Not run on a board (SUP-C3.6).
 
 - **SUP-C3.5.** The System Manager snippet and report. [The
-  plan](../support/hal/sup-c3-imx95.md#sup-c35-the-system-manager-snippet-sup-c35).
+  plan](../stale/sup-c3-imx95.md#sup-c35-the-system-manager-snippet-sup-c35).
 
   - `consortium-cfg::emit::platform::imx95` maps the M7's and Linux's grants onto
     `imx-sm` resource names, by logical machine (`name="M7"`, `name="AP"`):
@@ -1265,6 +1265,11 @@ changed. The work landed in data, platform plumbing and new chips:
   The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
 
 ### Dec 25, 2026
+
+- **SUP-C3.8.** The System Manager snippet grants `IRQSTEER_M7 OWNER` once when
+  M7 peripherals use steered interrupts. The i.MX 952 LPSPI9 snapshot and tests
+  cover shared grants, AP ownership and the existing FRDM configuration.
+  This completes SUP-C. [BRD-A2](../roadmap/boards.md#brd-a-hardware-evaluation) remains open.
 
 - **SUP-E1.2.** Added typed SPI words, DMA, single-direction and half-duplex
   operation, hardware chip select and a DMA target. STM32MP2 also gains hardware

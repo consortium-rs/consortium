@@ -1,7 +1,7 @@
 # Support (`SUP`)
 
 Scope: the chip HALs and PACs, their generated glue, the configuration pipeline, the
-platform plumbing a controller core needs to own peripherals, and HIL.
+platform plumbing a controller core needs to own peripherals. [Boards](boards.md) tracks hardware evaluation.
 
 The work has three layers:
 
@@ -26,7 +26,7 @@ Facts the order relies on, all settled:
 
 A check marks a completed item. The [Support changelog](../changelog/support.md)
 records delivery and the [December 21 runs](../verification/log/dec-21-platform-runs.md)
-cover MP257, i.MX 93 and i.MX 95. MP235, MP215 and i.MX 952 have separate gates.
+cover MP257, i.MX 93 and i.MX 95. Additional parts are tracked under [BRD-A](boards.md#brd-a-hardware-evaluation).
 
 ## SUP-0 Groundwork
 
@@ -77,9 +77,8 @@ Done (2026-12-07).
 
 ## SUP-C One family at a time
 
-Each slice lands that family's cross-family items (`SUP-C0`) together with its renderer
-of the access-control IR, and closes with a board run of a real peripheral and pin owned
-by the controller core. _6.5–8 weeks in total._
+**✓ SUP-C** Done (2026-12-25). Each family has its access-control renderer and
+a reference-board run. Additional hardware evaluations belong to [Boards](boards.md#brd-a-hardware-evaluation).
 
 **✓ `SUP-C0` cross-family items.** The following family slices implement each shared requirement.
 
@@ -97,23 +96,19 @@ A rate request on a controller-core peripheral is rejected on every family (`CFG
 decided 2026-12-08, extended to i.MX 95/952 on 2026-12-10): the seam gates and ungates,
 never sets a rate.
 
-**`SUP-C1` STM32MP2** (about 2.5–3 weeks). First, because it has no secure stage and no
-SCMI, so the shared parts are built where there are fewest unknowns.
-_Plan:_ [Stage C, STM32MP2](../support/hal/sup-c1-stm32mp2.md).
+**✓ `SUP-C1` STM32MP2** Done (2026-12-21). [Implementation history](../stale/sup-c1-stm32mp2.md).
 
-| ID           | Item                                                            | State                                    |
-| ------------ | --------------------------------------------------------------- | ---------------------------------------- |
-| ✓ `SUP-C1.0` | Doorbell constructors move to the chip HALs                     | Done (2026-12-08)                        |
-| ✓ `SUP-C1.1` | The RCC clock reader                                            | Done (2026-12-07)                        |
-| ✓ `SUP-C1.2` | RIF registers and the CID check                                 | Done (2026-12-08)                        |
-| ✓ `SUP-C1.3` | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10)                        |
-| ✓ `SUP-C1.4` | The time driver from generated code                             | Done (2026-12-10)                        |
-| ✓ `SUP-C1.5` | `init()` pin lowering                                           | Done (2026-12-11)                        |
-| ✓ `SUP-C1.6` | The RIF snippet and report                                      | Done (2026-12-12)                        |
-| ✓ `SUP-C1.7` | Linux exclusion in `consortium.dtsi`                            | Done (2026-12-12)                        |
-| ✓ `SUP-C1.8` | The board run                                                   | Done (2026-12-21)                        |
-| `SUP-C1.9`   | STM32MP235 board run, on the STM32MP257F-DK with an MP235 image | Open                                     |
-| `SUP-C1.10`  | STM32MP215 board run                                            | Blocked (board has no on-board debugger) |
+| ID           | Item                                                            | State             |
+| ------------ | --------------------------------------------------------------- | ----------------- |
+| ✓ `SUP-C1.0` | Doorbell constructors move to the chip HALs                     | Done (2026-12-08) |
+| ✓ `SUP-C1.1` | The RCC clock reader                                            | Done (2026-12-07) |
+| ✓ `SUP-C1.2` | RIF registers and the CID check                                 | Done (2026-12-08) |
+| ✓ `SUP-C1.3` | Clock resolution and generated claims (`a`: HAL, `b`: manifest) | Done (2026-12-10) |
+| ✓ `SUP-C1.4` | The time driver from generated code                             | Done (2026-12-10) |
+| ✓ `SUP-C1.5` | `init()` pin lowering                                           | Done (2026-12-11) |
+| ✓ `SUP-C1.6` | The RIF snippet and report                                      | Done (2026-12-12) |
+| ✓ `SUP-C1.7` | Linux exclusion in `consortium.dtsi`                            | Done (2026-12-12) |
+| ✓ `SUP-C1.8` | The board run                                                   | Done (2026-12-21) |
 
 **✓ `SUP-C2` i.MX 93** Done (2026-12-21). The [implementation plan](../stale/sup-c2-imx93.md)
 and [secure stage design](../stale/secure-stage.md) record the original CMSE services.
@@ -131,19 +126,17 @@ Further CMSE work belongs to [EXP-D](expansion.md#exp-d-crypto-cry).
 | ✓ `SUP-C2.8` | ELF checks and breadcrumbs                | Done (2026-12-12) |
 | ✓ `SUP-C2.9` | The board run                             | Done (2026-12-21) |
 
-**`SUP-C3` i.MX 95/952** (about 1–1.5 weeks): claims and pads over SCMI, the System Manager
-snippet. _Plan:_ [Stage C, i.MX 95/952](../support/hal/sup-c3-imx95.md).
+**✓ `SUP-C3` i.MX 95/952** Done (2026-12-25). [Implementation history](../stale/sup-c3-imx95.md).
 
-| ID           | Item                                     | State                               |
-| ------------ | ---------------------------------------- | ----------------------------------- |
-| ✓ `SUP-C3.1` | The agent in `init()`                    | Done (2026-12-14)                   |
-| ✓ `SUP-C3.2` | Pins over SCMI                           | Done (2026-12-14)                   |
-| ✓ `SUP-C3.3` | Clocks over SCMI                         | Done (2026-12-15)                   |
-| ✓ `SUP-C3.4` | `frequency()` and LPIT1                  | Done (2026-12-15)                   |
-| ✓ `SUP-C3.5` | The System Manager snippet and report    | Done (2026-12-15)                   |
-| ✓ `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Done (2026-12-21)                   |
-| `SUP-C3.7`   | i.MX 952 board run                       | Blocked (no FRDM-i.MX952 published) |
-| `SUP-C3.8`   | IRQSTEER grant for steered M7 lines      | Open (before `SUP-C3.7`)            |
+| ID           | Item                                     | State             |
+| ------------ | ---------------------------------------- | ----------------- |
+| ✓ `SUP-C3.1` | The agent in `init()`                    | Done (2026-12-14) |
+| ✓ `SUP-C3.2` | Pins over SCMI                           | Done (2026-12-14) |
+| ✓ `SUP-C3.3` | Clocks over SCMI                         | Done (2026-12-15) |
+| ✓ `SUP-C3.4` | `frequency()` and LPIT1                  | Done (2026-12-15) |
+| ✓ `SUP-C3.5` | The System Manager snippet and report    | Done (2026-12-15) |
+| ✓ `SUP-C3.6` | The board run, with `SUP-A4`'s I2C check | Done (2026-12-21) |
+| ✓ `SUP-C3.8` | IRQSTEER grant for steered M7 lines      | Done (2026-12-25) |
 
 ## SUP-R Warm resets from either side
 
@@ -241,7 +234,7 @@ help; reading reference manuals and board runs do not.
 | ------- | ----------------------- |
 | `SUP-A` | 5–6 weeks (done)        |
 | `SUP-B` | 3.5–4.5 weeks (done)    |
-| `SUP-C` | 6.5–8 weeks             |
+| `SUP-C` | 6.5–8 weeks (done)      |
 | `SUP-R` | after Horizon 1         |
 | `SUP-D` | ~4–5 weeks              |
 | **A–C** | **about 17.5–22 weeks** |

@@ -249,10 +249,10 @@ The plans are [SUP-E1 Driver Parity](../../support/hal/sup-e1-driver-parity.md) 
 - EXTI, PWR, SYSCFG, IPCC (the doorbell model lives in
   `consortium_core::bell::ipcc` and its firmware constructor is
   `consortium_hal_stm32mp2::bell::ipcc`, as implemented in
-  [SUP-C1.0](../../support/hal/sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals))
+  [SUP-C1.0](../sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals))
 - RTC, TAMP, WWDG
 - [x] RIF: RIFSC, RISAF, RISAB, IAC
-      ([SUP-C1.2](../../support/hal/sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check))
+      ([SUP-C1.2](../sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check))
 - CRC, RNG, HASH, PKA
 - SAI, SDMMC, OCTOSPI, MDF/ADF, SPDIFRX
 - VREFBUF, DTS
@@ -269,7 +269,7 @@ The plans are [SUP-E1 Driver Parity](../../support/hal/sup-e1-driver-parity.md) 
       _Done (2026-12-07, SUP-B2)._ Generated code calls it from SUP-C3.
 
 - [x] **SUP-C1.6 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
-      CID before initialization ([SUP-C1.2](../../support/hal/sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).
+      CID before initialization ([SUP-C1.2](../sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).
       `csti build` stages the entries the board's OP-TEE needs.
       _Done (2026-12-12, SUP-C1.6)._ The hardware check is SUP-C1.8.
 - **SUP-C2 i.MX 93 secure stage, then non-secure user code.**

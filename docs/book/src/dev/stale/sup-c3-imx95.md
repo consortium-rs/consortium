@@ -1,10 +1,12 @@
 # SUP-C3 i.MX 95/952: Implementation Plan
 
+> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#imx-95-and-952) for deployment and [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) for additional hardware evaluations.
+
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C3 of the
-[roadmap](../../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
 about 1–1.5 weeks. Follows the [STM32MP2](sup-c1-stm32mp2.md) and
-[i.MX 93](../../stale/sup-c2-imx93.md) plans, and builds on SUP-B2's
-[System Manager binding](../../stale/sup-b2-imx95-binding.md)._
+[i.MX 93](sup-c2-imx93.md) plans, and builds on SUP-B2's
+[System Manager binding](sup-b2-imx95-binding.md)._
 
 On i.MX 95/952 the System Manager owns clocks, pins and power, and the M7 asks over
 SCMI. So this step adds no register writes. It adds a generated SCMI agent that carries
@@ -75,7 +77,7 @@ Checked against `9d5bdd9`:
    async LPUART3 from the generated `Irqs`, with internal loopback, and a reborrow round
    trip with `SetConfig` to a second baud rate (`HIL P4`). The I2C variant waits for a
    board whose System Manager configuration grants the M7 an LPI2C
-   ([Granting resources on the board](#granting-resources-on-the-board) says how), at the
+   ([Granting resources on the board](../../support/grants.md#imx-95-and-952) says how), at the
    latest in SUP-D.
 2. **Blocking provider forms.** `init()` needs blocking clock and pin calls. Proposal:
    generated code calls typed blocking helpers on `consortium-pmi-scmi`'s protocol modules
@@ -106,7 +108,7 @@ Checked against `9d5bdd9`:
 | SUP-C3.4  | **Done (2026-12-15).** `frequency()` and the LPIT1 time driver from the snapshot; `clock.rs` cleaned up | `just test support host` for `mimx95`/`mimx952`                       | 0.5 day      |
 | SUP-C3.5  | **Done (2026-12-15).** `emit::platform::imx95`: the `.cfg` snippet and report                           | snapshots; subset test against `mx95frdmrpmsg.cfg`/`mx952*.cfg`       | 1.5–2 days   |
 | SUP-C3.6  | **Done (2026-12-21).** Board run on the FRDM-i.MX95 (`HIL P<n>`)                                        | dated log entry                                                       | 1 day        |
-| SUP-C3.8  | `IRQSTEER_M7 OWNER` in the snippet when an M7 peripheral takes a steered line                           | snippet snapshot for an i.MX 952 LPSPI9 manifest                      | 0.5 day      |
+| SUP-C3.8  | **Done (2026-12-25).** `IRQSTEER_M7 OWNER` in the snippet when an M7 peripheral takes a steered line    | snippet snapshot for an i.MX 952 LPSPI9 manifest                      | 0.5 day      |
 | **Total** |                                                                                                         |                                                                       | **~1.5 wks** |
 
 SUP-C3.1 comes first. SUP-C3.2 and SUP-C3.3 are independent of each other. SUP-C3.5 depends only on
@@ -247,7 +249,7 @@ reorganization decides its fate.
 
 ### SUP-C3.8: the IRQSTEER grant for steered lines
 
-Needed for i.MX 952 support, before its board run (SUP-C3.7). Raised in review of
+[Done (2026-12-25)](../changelog/support.md#dec-25-2026). The i.MX 952 board run is BRD-A2. Raised in review of
 SUP-C3.5 (PR #113) on 2026-12-16.
 
 The snippet grants only resources the manifest names. A peripheral whose interrupt
@@ -262,90 +264,6 @@ i.MX 952, ordinary peripherals such as LPSPI9 and GPT2–5 reach the M7 only thi
   adds `IRQSTEER_M7 OWNER` to LM `"M7"`, citing that peripheral's manifest key.
 - Evidence: a snippet snapshot for an i.MX 952 manifest owning LPSPI9, and the
   `tests/sm.rs` subset check still passing for the melt-pot manifests.
-
-## Granting resources on the board
-
-The board image is fixed for SUP-C, but this is how a resource the M7 does not own
-today (an LPI2C for the I2C check, a DMA5_3 channel, more pads) is given to it. On this
-family the grant lives in the System Manager's configuration, which is compiled into the
-System Manager image inside `imx-boot`. SUP-C3.5's snippet holds the lines; these steps put
-them on the board.
-
-**1. Edit the configuration.** The FRDM boots `configs/other/mx95frdmrpmsg.cfg` from
-`imx-sm` (the i.MX 952 boards use `mx952frdmrpmsg.cfg`/`mx952evkrpmsg.cfg`). Rather than
-edit NXP's file, copy it to `configs/<name>.cfg` (for example `mx95frdmconsortium.cfg`).
-The M7 is the `LM1 name="M7"` section, and Linux is `LM2 name="AP"`. Every resource has
-exactly one `OWNER`, so a grant _moves_ a line from `LM2` to `LM1`; adding it to `LM1`
-alone leaves two owners. For an LPI2C, move all of these:
-
-```text
-# under LM1 (M7), after the existing "# Resources" lines
-LPI2C2              OWNER
-# under LM1, "# Pins"
-PIN_I2C2_SCL        OWNER
-PIN_I2C2_SDA        OWNER
-```
-
-and delete the same three lines from `LM2`. Check the pad names in the file's own
-`PIN_*` list and against SUP-C3.5's snippet; they follow the pad, not the signal. Memory
-grants are `DATA`/`EXEC` lines with `begin`/`end` (the M7's DDR window
-`0x80000000..0x89FFFFFF` is one). No `CLK_*` line is needed for an owned peripheral:
-`LM1` lists none, yet `HIL S2` measured all rights on LPUART3's and CAN1's clocks and
-none on LPI2C1's, so owning a resource carries its clock rights. SUP-C3.5 records this as
-the answer to SUP-C3.5's open point, with that run as evidence.
-
-**2. Regenerate and build the System Manager.** The `.cfg` is not read at run time:
-`configtool.pl` turns it into `configs/<name>/config_*.h`, and those are compiled in.
-
-```bash
-make config=mx95frdmconsortium cfg
-```
-
-```bash
-make config=mx95frdmconsortium all
-```
-
-The first command runs `configs/configtool.pl -i configs/<name>.cfg -o configs/<name>`
-(`sm/makefiles/configtool.mak`; `SMCT=` selects NXP's alternative tool instead). The
-second leaves `build/<name>/m33_image.bin`. It needs the Arm GNU `arm-none-eabi`
-toolchain in `TOOLS`, as `imx-sm`'s README describes. `make config=<name> info` prints
-an overview of the configuration, which is the quickest check that the M7 got the
-resource.
-
-**3. Put it in `imx-boot`.** In Yocto the System Manager is the `imx-system-manager`
-recipe (meta-imx, fetched from `nxp-imx/imx-sm`), and `imx-boot` packs its
-`m33_image.bin` with `imx-mkimage`. The FRDM uses `IMXBOOT_VARIANT = "rpmsg"`. In your
-own layer, add an `imx-system-manager_%.bbappend` that adds the edited configuration
-(`SRC_URI += "file://0001-consortium-m7-grants.patch"`, a patch against
-`configs/other/mx95frdmrpmsg.cfg`). Before relying on it, read the recipe's
-`do_compile` in your meta-imx checkout: if it builds only the pre-generated
-`configs/<name>/` headers and does not run `make … cfg`, the patch must also carry the
-headers step 2 regenerated. Then rebuild:
-
-```bash
-bitbake imx-system-manager imx-boot
-```
-
-Outside Yocto, copy `m33_image.bin` into `imx-mkimage`'s `iMX95/` directory and build
-the same target your BSP's `imx-boot` uses (`IMXBOOT_TARGETS` in the machine
-configuration).
-
-**4. Flash and boot.** Write the new `imx-boot` image to the boot medium with `uuu`, or
-rebuild the `.wic` image that contains it. The System Manager prints a debug monitor on
-the M33 debug UART at boot. A configuration it cannot accept fails there, before Linux.
-
-**5. Keep Linux off it.** The System Manager refuses Linux's accesses once the resource
-belongs to `LM1`, but Linux's driver will still probe and fail noisily. Disable the
-node (`&lpi2c2 { status = "disabled"; };`) in the board tree, which for HIL is
-`references/dts/imx95-15x15-frdm.rpmsg.dts`, and drop any `pinctrl` that uses the pads.
-SUP-C1.7's generated `consortium.dtsi` does the same for boards that boot it. LPI2C2 is a convenient first
-grant on the FRDM: that tree has only an `i2c1` alias for it (`0x44350000`) and no
-device node, so Linux uses nothing on it.
-
-**6. Check from the M7.** `HIL S2`'s probes (`CLOCK_GET_PERMISSIONS`,
-`PINCTRL_REQUEST`, a `VERID` read with bus faults ignored) work for any resource. Add
-the new one to `mcu-scmi`'s expectations and re-run `dist-scmi` before trusting a
-`dist-platform` run on the rebuilt image.
 
 ## Out of scope
 
