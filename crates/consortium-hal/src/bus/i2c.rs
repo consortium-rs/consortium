@@ -98,11 +98,13 @@ impl<B: embedded_hal_async::i2c::I2c<A>, A: AddressMode + Copy> I2cDevice<'_, B,
     }
 }
 
-/// Address encoding used by the chip drivers.
-#[doc(hidden)]
-#[derive(Clone, Copy)]
+/// An unshifted I²C address and its address width.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Address {
+    /// Seven-bit address in the low seven bits.
     Seven(u8),
+    /// Ten-bit address in the low ten bits.
     Ten(u16),
 }
 

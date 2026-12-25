@@ -4356,8 +4356,8 @@
     {
       "pad": "PA13",
       "function": "I2S3_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -4544,8 +4544,8 @@
     {
       "pad": "PA15",
       "function": "I2S3_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -4574,8 +4574,8 @@
     {
       "pad": "PB0",
       "function": "I2S2_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -4644,8 +4644,8 @@
     {
       "pad": "PB1",
       "function": "I2S3_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 1
@@ -4703,8 +4703,8 @@
     {
       "pad": "PB2",
       "function": "I2S2_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -4792,8 +4792,8 @@
     {
       "pad": "PB3",
       "function": "I2S2_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -4962,8 +4962,8 @@
     {
       "pad": "PB5",
       "function": "I2S2_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -5072,8 +5072,8 @@
     {
       "pad": "PB6",
       "function": "I2S2_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -5162,8 +5162,8 @@
     {
       "pad": "PB7",
       "function": "I2S3_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 1
@@ -5262,8 +5262,8 @@
     {
       "pad": "PB8",
       "function": "I2S3_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 1
@@ -5452,8 +5452,8 @@
     {
       "pad": "PB10",
       "function": "I2S3_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 1
@@ -5550,8 +5550,8 @@
     {
       "pad": "PB11",
       "function": "I2S3_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 1
@@ -5830,8 +5830,8 @@
     {
       "pad": "PB14",
       "function": "I2S2_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -6226,8 +6226,8 @@
     {
       "pad": "PC1",
       "function": "I2S3_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -6488,8 +6488,8 @@
     {
       "pad": "PC3",
       "function": "I2S3_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -7272,8 +7272,8 @@
     {
       "pad": "PC9",
       "function": "I2S3_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -7440,8 +7440,8 @@
     {
       "pad": "PC10",
       "function": "I2S3_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -8113,8 +8113,8 @@
     {
       "pad": "PD1",
       "function": "I2S1_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -8282,8 +8282,8 @@
     {
       "pad": "PD2",
       "function": "I2S1_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -8401,8 +8401,8 @@
     {
       "pad": "PD3",
       "function": "I2S2_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -8961,8 +8961,8 @@
     {
       "pad": "PD8",
       "function": "I2S1_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9111,8 +9111,8 @@
     {
       "pad": "PD9",
       "function": "I2S1_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9419,8 +9419,8 @@
     {
       "pad": "PD11",
       "function": "I2S1_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9559,8 +9559,8 @@
     {
       "pad": "PD12",
       "function": "I2S2_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9669,8 +9669,8 @@
     {
       "pad": "PD13",
       "function": "I2S2_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9789,8 +9789,8 @@
     {
       "pad": "PD14",
       "function": "I2S1_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -9996,8 +9996,8 @@
     {
       "pad": "PE0",
       "function": "I2S1_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -10066,8 +10066,8 @@
     {
       "pad": "PE1",
       "function": "I2S1_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -10076,8 +10076,8 @@
     {
       "pad": "PE1",
       "function": "I2S3_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 3
@@ -10125,8 +10125,8 @@
     {
       "pad": "PE2",
       "function": "I2S1_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -10135,8 +10135,8 @@
     {
       "pad": "PE2",
       "function": "I2S3_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 3
@@ -10224,8 +10224,8 @@
     {
       "pad": "PE3",
       "function": "I2S3_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 3
@@ -10314,8 +10314,8 @@
     {
       "pad": "PE4",
       "function": "I2S1_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -10324,8 +10324,8 @@
     {
       "pad": "PE4",
       "function": "I2S3_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 3
@@ -10424,8 +10424,8 @@
     {
       "pad": "PE5",
       "function": "I2S1_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -10434,8 +10434,8 @@
     {
       "pad": "PE5",
       "function": "I2S3_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 3
@@ -11437,8 +11437,8 @@
     {
       "pad": "PF0",
       "function": "I2S3_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -12630,8 +12630,8 @@
     {
       "pad": "PF12",
       "function": "I2S1_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 3
@@ -12750,8 +12750,8 @@
     {
       "pad": "PF13",
       "function": "I2S2_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 4
@@ -12968,8 +12968,8 @@
     {
       "pad": "PF15",
       "function": "I2S2_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 4
@@ -13302,8 +13302,8 @@
     {
       "pad": "PG1",
       "function": "I2S3_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -13487,8 +13487,8 @@
     {
       "pad": "PG2",
       "function": "I2S3_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -14037,8 +14037,8 @@
     {
       "pad": "PG6",
       "function": "I2S1_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 3
@@ -14137,8 +14137,8 @@
     {
       "pad": "PG7",
       "function": "I2S1_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 3
@@ -15141,8 +15141,8 @@
     {
       "pad": "PH3",
       "function": "I2S1_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -15469,8 +15469,8 @@
     {
       "pad": "PH7",
       "function": "I2S1_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -15569,8 +15569,8 @@
     {
       "pad": "PH8",
       "function": "I2S1_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -15746,8 +15746,8 @@
     {
       "pad": "PH10",
       "function": "I2S1_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -15894,8 +15894,8 @@
     {
       "pad": "PH12",
       "function": "I2S3_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -15954,8 +15954,8 @@
     {
       "pad": "PH13",
       "function": "I2S3_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI3",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -16482,8 +16482,8 @@
     {
       "pad": "PI5",
       "function": "I2S1_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 3
@@ -16727,8 +16727,8 @@
     {
       "pad": "PI9",
       "function": "I2S2_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2
@@ -16827,8 +16827,8 @@
     {
       "pad": "PI10",
       "function": "I2S1_CK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI1",
+      "signal": "CK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -16925,8 +16925,8 @@
     {
       "pad": "PI11",
       "function": "I2S2_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -17135,8 +17135,8 @@
     {
       "pad": "PI14",
       "function": "I2S2_WS",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "WS",
       "mux": {
         "kind": "af",
         "af": 2
@@ -17233,8 +17233,8 @@
     {
       "pad": "PI15",
       "function": "I2S2_MCK",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "MCK",
       "mux": {
         "kind": "af",
         "af": 2
@@ -18607,8 +18607,8 @@
     {
       "pad": "PK0",
       "function": "I2S2_SDI",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDI",
       "mux": {
         "kind": "af",
         "af": 2
@@ -18727,8 +18727,8 @@
     {
       "pad": "PK1",
       "function": "I2S2_SDO",
-      "peripheral": null,
-      "signal": null,
+      "peripheral": "SPI2",
+      "signal": "SDO",
       "mux": {
         "kind": "af",
         "af": 2

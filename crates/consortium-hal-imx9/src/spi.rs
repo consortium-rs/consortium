@@ -25,8 +25,7 @@
 //! driver goes out of scope. [`SetConfig`] changes the clock, mode, bit order,
 //! chip select, or timeout of a live driver.
 //!
-//! This is a byte-oriented full-duplex master: every transferred word clocks
-//! eight bits out on the shifter and eight bits in. The driver drives one
+//! The controller defaults to full duplex with 8-bit frames. The driver drives one
 //! hardware chip-select (`PCS`) and holds it asserted for the duration of each
 //! `SpiBus` method call (via the `TCR.CONT` flag), releasing it on the final
 //! word so a bus method reads as one framed transaction. A transfer that
@@ -37,11 +36,8 @@
 //! [`Error::Timeout`] if the module stops shifting — for example because its
 //! functional clock was gated.
 //!
-//! DMA readiness: the byte primitives push through `TDR` and drain `RDR`, so a
-//! DMA-backed path can be layered on top by enabling `DER.TDDE`/`DER.RDDE` and
-//! streaming through [`crate::dma::AnyDmaChannel::write_peripheral`] /
-//! [`crate::dma::AnyDmaChannel::read_peripheral`] without changing this driver's
-//! public shape. The FIFO/interrupt path is the default and only path today.
+//! Use [`Spi::new_word`] or [`Spi::new_blocking_word`] for a wider FIFO word.
+//! The async driver also accepts typed DMA channels for transactional I/O.
 
 use core::future::poll_fn;
 use core::marker::PhantomData;
@@ -59,14 +55,38 @@ use crate::hal::timeout::Timeout;
 use crate::mode::{Async, Blocking};
 use crate::pac;
 
-/// Fixed 8-bit frame size, expressed as `FRAMESZ` (bits minus one).
-const FRAMESZ_8BIT: u16 = 7;
+/// A FIFO word supported by this SPI controller.
+pub trait Word: crate::dma::DmaWord + 'static + Into<u32> {
+    #[doc(hidden)]
+    fn from_fifo(value: u32) -> Self;
+}
+
+impl Word for u8 {
+    fn from_fifo(value: u32) -> Self {
+        value as Self
+    }
+}
+
+impl Word for u16 {
+    fn from_fifo(value: u32) -> Self {
+        value as Self
+    }
+}
+
+impl Word for u32 {
+    fn from_fifo(value: u32) -> Self {
+        value as Self
+    }
+}
 
 use consortium_hal::bus::spi::{AsyncDeviceBus, DeviceBus, Frame, frames, word_count};
 
 consortium_hal::__spi_device!(crate);
 
 type DeviceResult = Result<(), DeviceError<Error, ConfigError>>;
+
+mod dma_transfer;
+pub use dma_transfer::SpiTarget;
 
 /// SPI transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,13 +99,23 @@ pub enum Error {
     Underrun,
     /// A blocking wait ran out of its [`Timeout`] budget.
     Timeout,
+    /// The DMA channel reported a transfer error.
+    Dma(crate::dma::Error),
+    /// The DMA length, direction or peripheral instance is invalid.
+    InvalidDma,
+    /// The operation requires a data direction disallowed by the wiring.
+    Direction,
 }
 
 impl embedded_hal::spi::Error for Error {
     fn kind(&self) -> ErrorKind {
         match self {
             Error::Overrun => ErrorKind::Overrun,
-            Error::Underrun | Error::Timeout => ErrorKind::Other,
+            Error::Underrun
+            | Error::Timeout
+            | Error::Dma(_)
+            | Error::InvalidDma
+            | Error::Direction => ErrorKind::Other,
         }
     }
 }
@@ -101,8 +131,33 @@ pub struct HwConfig {
     pub active_high_pcs: u8,
 }
 
-/// SPI master configuration, applied by the constructors and by
-/// [`SetConfig::set_config`].
+/// Data line arrangement for controller transfers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Wiring {
+    /// Separate transmit and receive pins, both used on each frame.
+    #[default]
+    FullDuplex,
+    /// Transmit only, with the receive path disabled.
+    TransmitOnly,
+    /// Receive only, with the transmit path disabled.
+    ReceiveOnly,
+    /// Shared bidirectional data pin. Use separate reads and writes.
+    HalfDuplex,
+}
+
+impl Wiring {
+    fn directions(self, read: bool, write: bool) -> Result<(bool, bool), Error> {
+        match (self, read, write) {
+            (Self::FullDuplex, _, _) => Ok((true, true)),
+            (Self::TransmitOnly | Self::HalfDuplex, false, true) => Ok((true, false)),
+            (Self::ReceiveOnly | Self::HalfDuplex, true, false) => Ok((false, true)),
+            _ => Err(Error::Direction),
+        }
+    }
+}
+
+/// SPI configuration, applied by the constructors and by [`SetConfig::set_config`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
@@ -113,6 +168,8 @@ pub struct Config {
     pub mode: Mode,
     /// Transmit the least-significant bit first when `true`.
     pub lsb_first: bool,
+    /// Wiring of the data lines. Default is full duplex.
+    pub wiring: Wiring,
     /// Peripheral chip-select line (`PCS[n]`) asserted during transfers.
     pub pcs: u8,
     /// Bound on every blocking wait: one FIFO slot, one received word, the
@@ -126,6 +183,7 @@ impl Default for Config {
             frequency: 1_000_000,
             mode: MODE_0,
             lsb_first: false,
+            wiring: Wiring::FullDuplex,
             pcs: 0,
             timeout: Timeout::DEFAULT,
         }
@@ -166,13 +224,17 @@ const fn sckdiv(clock_hz: u32, frequency: u32) -> Result<u8, ConfigError> {
     }
 }
 
-/// Program a disabled module as a master with SCK divider `div`, then enable
+/// Program a disabled module with SCK divider `div`, then enable
 /// it. `CFGR1` and `CCR` are only writable while `CR.MEN` is clear.
-fn program(r: LPSPI, div: u8, active_high_pcs: u8) {
+fn program(r: LPSPI, div: u8, active_high_pcs: u8, wiring: Wiring, master: bool) {
     r.CR().modify(|w| w.set_MEN(false));
     r.CFGR1().modify(|w| {
-        w.set_MASTER(true);
+        w.set_MASTER(master);
         w.set_PCSPOL(active_high_pcs);
+        // On a shared line both input and output use SDO. Release the output
+        // between frames and whenever the transmit path is masked.
+        w.set_PINCFG(if wiring == Wiring::HalfDuplex { 1 } else { 0 });
+        w.set_OUTCFG(wiring == Wiring::HalfDuplex);
     });
     r.CCR().modify(|w| w.set_SCKDIV(div));
     // Watermarks at zero: `TDF` asserts when the TX FIFO is empty and `RDF`
@@ -318,7 +380,7 @@ impl<T: Instance + InterruptSignal<signal::irq>> Handler<T::Interrupt> for Inter
 /// SPI master over one LPSPI instance, borrowed for `'d`.
 ///
 /// `M` is [`Blocking`] or [`Async`]; see the [module docs](self).
-pub struct Spi<'d, M: crate::mode::Mode> {
+pub struct Spi<'d, M: crate::mode::Mode, W: Word = u8> {
     _claim: crate::claim::Claim,
     regs: LPSPI,
     state: &'static State,
@@ -331,10 +393,11 @@ pub struct Spi<'d, M: crate::mode::Mode> {
     gpio_pcs: Option<u8>,
     active_high_pcs: u8,
     timeout: Timeout,
+    wiring: Wiring,
     /// The line [`Spi::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
     line: Option<Line>,
-    _phantom: PhantomData<(&'d mut (), M)>,
+    _phantom: PhantomData<(&'d mut (), M, W)>,
 }
 
 impl<'d> Spi<'d, Blocking> {
@@ -347,10 +410,7 @@ impl<'d> Spi<'d, Blocking> {
         peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_blocking_raw(peri, hw, config) }
+        Self::new_blocking_word(peri, config)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -364,7 +424,8 @@ impl<'d> Spi<'d, Blocking> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        Self::new_inner(peri, hw, config, None)
+        // SAFETY: Inherits the explicit platform requirements above.
+        unsafe { Self::new_blocking_word_raw(peri, hw, config) }
     }
 }
 
@@ -395,10 +456,7 @@ impl<'d> Spi<'d, Async> {
         irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let peri = peri.into_assigned();
-        let (peri, hw) = peri.into_parts();
-        // SAFETY: Assigned proves this singleton's platform configuration.
-        unsafe { Self::new_raw(peri, irqs, hw, config) }
+        Self::new_word(peri, irqs, config)
     }
 
     /// Initialize with a raw singleton and explicit hardware settings.
@@ -413,7 +471,75 @@ impl<'d> Spi<'d, Async> {
         hw: HwConfig,
         config: Config,
     ) -> Result<Self, ConfigError> {
-        let spi = Self::new_inner(peri, hw, config, Some(T::LINE))?;
+        // SAFETY: Inherits the explicit platform requirements above.
+        unsafe { Self::new_word_raw(peri, _irqs, hw, config) }
+    }
+}
+
+impl<'d, W: Word> Spi<'d, Blocking, W> {
+    /// Initialize an LPSPI instance as a polling master.
+    ///
+    /// `clock_hz` is the instance's functional clock; the platform must leave
+    /// the instance clocked and pinned out. Nothing is touched if `config` is
+    /// out of range.
+    pub fn new_blocking_word<T: Instance + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_blocking_word_raw(peri, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_blocking_word_raw<T: Instance>(
+        peri: Peri<'d, T>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        Self::new_inner(peri, hw, config, None, true)
+    }
+}
+
+impl<'d, W: Word> Spi<'d, Async, W> {
+    /// Initialize an LPSPI instance as an interrupt-driven master, and enable
+    /// its interrupt line.
+    ///
+    /// `_irqs` is the [`bind_interrupts!`](crate::bind_interrupts) struct that
+    /// routes the instance's line to [`InterruptHandler<T>`]. On i.MX 95/952 a
+    /// steered instance's line is its IRQSTEER output. Otherwise as
+    /// [`Spi::new_blocking`].
+    ///
+    pub fn new_word<T: Instance + InterruptSignal<signal::irq> + 'd>(
+        peri: impl crate::IntoAssigned<Assigned = crate::Assigned<'d, T>>,
+        irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let peri = peri.into_assigned();
+        let (peri, hw) = peri.into_parts();
+        // SAFETY: Assigned proves this singleton's platform configuration.
+        unsafe { Self::new_word_raw(peri, irqs, hw, config) }
+    }
+
+    /// Initialize with a raw singleton and explicit hardware settings.
+    ///
+    /// # Safety
+    ///
+    /// The platform must grant access and apply the pins and clocks described by
+    /// this instance's configuration.
+    pub unsafe fn new_word_raw<T: Instance + InterruptSignal<signal::irq>>(
+        peri: Peri<'d, T>,
+        _irqs: impl Binding<T::Interrupt, InterruptHandler<T>>,
+        hw: HwConfig,
+        config: Config,
+    ) -> Result<Self, ConfigError> {
+        let spi = Self::new_inner(peri, hw, config, Some(T::LINE), true)?;
         // SAFETY: `_irqs` proves the line's vector calls `InterruptHandler<T>`,
         // and `new_inner`'s software reset left every LPSPI interrupt enable
         // clear.
@@ -422,12 +548,13 @@ impl<'d> Spi<'d, Async> {
     }
 }
 
-impl<'d, M: crate::mode::Mode> Spi<'d, M> {
+impl<'d, M: crate::mode::Mode, W: Word> Spi<'d, M, W> {
     fn new_inner<T: Instance>(
         peri: Peri<'d, T>,
         hw: HwConfig,
         config: Config,
         line: Option<Line>,
+        master: bool,
     ) -> Result<Self, ConfigError> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
@@ -452,7 +579,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
             w.set_RTF(true);
             w.set_RRF(true);
         });
-        program(r, div, hw.active_high_pcs);
+        program(r, div, hw.active_high_pcs, config.wiring, master);
 
         let (cpol, cpha) = mode_bits(config.mode);
         Ok(Self {
@@ -468,6 +595,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
             gpio_pcs: hw.gpio_pcs,
             active_high_pcs: hw.active_high_pcs,
             timeout: config.timeout,
+            wiring: config.wiring,
             line,
             _phantom: PhantomData,
         })
@@ -495,11 +623,17 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
         1 << self.regs.PARAM().read().TXFIFO()
     }
 
-    /// Program `TCR` for one 8-bit frame, choosing whether to keep `PCS`
+    /// Program `TCR` for one frame, choosing whether to keep `PCS`
     /// asserted afterward (`cont`).
     fn set_frame(&self, cont: bool, continuing: bool) {
+        self.frame_command(cont, continuing, false, false);
+    }
+
+    fn frame_command(&self, cont: bool, continuing: bool, tx_mask: bool, rx_mask: bool) {
         self.regs.TCR().write(|w| {
-            w.set_FRAMESZ(FRAMESZ_8BIT);
+            w.set_TXMSK(tx_mask);
+            w.set_RXMSK(rx_mask);
+            w.set_FRAMESZ((core::mem::size_of::<W>() * 8 - 1) as u16);
             w.set_CPOL(self.cpol);
             w.set_CPHA(self.cpha);
             w.set_LSBF(self.lsb_first);
@@ -526,27 +660,42 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
     // --- blocking primitives ------------------------------------------------
 
     /// Transfer one word, holding `PCS` afterward when `cont` is set (blocking).
-    fn transfer_word(&mut self, tx: u8, cont: bool) -> Result<u8, Error> {
+    fn transfer_word(&mut self, word: W, cont: bool, (tx, rx): (bool, bool)) -> Result<W, Error> {
         // Wait for transmit-FIFO space.
         let depth = self.tx_fifo_len();
         self.wait_blocking(|r| u32::from(r.FSR().read().TXCOUNT()) < depth)?;
-        self.set_frame(cont, false);
-        self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
+        self.frame_command(cont, false, !tx, !rx);
+        if tx {
+            self.regs.TDR().write_value(LPSPI_TDR(word.into()));
+        }
+        if !rx {
+            return Ok(W::default());
+        }
         // Wait for the received word.
         self.wait_blocking(|r| r.FSR().read().RXCOUNT() > 0)?;
-        Ok(self.regs.RDR().read().DATA() as u8)
+        Ok(W::from_fifo(self.regs.RDR().read().DATA()))
     }
 
-    fn transfer_blocking(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    fn transfer_blocking(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         let guard = AbortGuard::new(self.regs);
         let len = read.len().max(write.len());
+        if len == 0 {
+            guard.defuse();
+            return Ok(());
+        }
+        let directions = self
+            .wiring
+            .directions(!read.is_empty(), !write.is_empty())?;
         for i in 0..len {
-            let tx = write.get(i).copied().unwrap_or(0);
+            let tx = write.get(i).copied().unwrap_or_default();
             let cont = i + 1 < len;
-            let rx = self.transfer_word(tx, cont)?;
+            let rx = self.transfer_word(tx, cont, directions)?;
             if let Some(slot) = read.get_mut(i) {
                 *slot = rx;
             }
+        }
+        if !directions.1 {
+            self.flush_blocking()?;
         }
         guard.defuse();
         Ok(())
@@ -554,7 +703,7 @@ impl<'d, M: crate::mode::Mode> Spi<'d, M> {
 }
 
 /// Async primitives: only an [`Async`] driver's line reaches the waker.
-impl Spi<'_, Async> {
+impl<W: Word> Spi<'_, Async, W> {
     async fn wait_flag(
         &self,
         arm: fn(&LPSPI),
@@ -612,25 +761,45 @@ impl Spi<'_, Async> {
         .await
     }
 
-    async fn transfer_word_async(&mut self, tx: u8, cont: bool) -> Result<u8, Error> {
+    async fn transfer_word_async(
+        &mut self,
+        word: W,
+        cont: bool,
+        (tx, rx): (bool, bool),
+    ) -> Result<W, Error> {
         self.wait_tx_space().await?;
-        self.set_frame(cont, false);
-        self.regs.TDR().write_value(LPSPI_TDR(u32::from(tx)));
+        self.frame_command(cont, false, !tx, !rx);
+        if tx {
+            self.regs.TDR().write_value(LPSPI_TDR(word.into()));
+        }
+        if !rx {
+            return Ok(W::default());
+        }
         self.wait_rx().await?;
-        Ok(self.regs.RDR().read().DATA() as u8)
+        Ok(W::from_fifo(self.regs.RDR().read().DATA()))
     }
 
-    async fn transfer_async(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    async fn transfer_async(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         // Covers an error returned through `?` and a future dropped mid-transfer.
         let guard = AbortGuard::new(self.regs);
         let len = read.len().max(write.len());
+        if len == 0 {
+            guard.defuse();
+            return Ok(());
+        }
+        let directions = self
+            .wiring
+            .directions(!read.is_empty(), !write.is_empty())?;
         for i in 0..len {
-            let tx = write.get(i).copied().unwrap_or(0);
+            let tx = write.get(i).copied().unwrap_or_default();
             let cont = i + 1 < len;
-            let rx = self.transfer_word_async(tx, cont).await?;
+            let rx = self.transfer_word_async(tx, cont, directions).await?;
             if let Some(slot) = read.get_mut(i) {
                 *slot = rx;
             }
+        }
+        if !directions.1 {
+            self.flush_blocking()?;
         }
         guard.defuse();
         Ok(())
@@ -706,7 +875,7 @@ fn mode_bits(mode: Mode) -> (bool, bool) {
 /// Disables the module and the line [`Spi::new`] enabled. A transfer cannot
 /// be in flight here: it borrows the driver, and a dropped async one has
 /// already released `PCS` through its abort guard.
-impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> Drop for Spi<'_, M, W> {
     fn drop(&mut self) {
         if let Some(line) = self.line {
             crate::interrupt::disable_line(line);
@@ -725,7 +894,7 @@ impl<M: crate::mode::Mode> Drop for Spi<'_, M> {
 
 /// Reprograms the clock, mode, bit order, chip select, and timeout between
 /// transfers. On error nothing changes.
-impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> SetConfig for Spi<'_, M, W> {
     type Config = Config;
     type ConfigError = ConfigError;
 
@@ -734,40 +903,44 @@ impl<M: crate::mode::Mode> SetConfig for Spi<'_, M> {
             return Err(ConfigError::InvalidChipSelect);
         }
         let div = sckdiv(self.clock_hz, config.frequency)?;
-        program(self.regs, div, self.active_high_pcs);
+        program(self.regs, div, self.active_high_pcs, config.wiring, true);
         (self.cpol, self.cpha) = mode_bits(config.mode);
         self.lsb_first = config.lsb_first;
         self.pcs = config.pcs;
         self.timeout = config.timeout;
+        self.wiring = config.wiring;
         Ok(())
     }
 }
 
-impl<M: crate::mode::Mode> ErrorType for Spi<'_, M> {
+impl<M: crate::mode::Mode, W: Word> ErrorType for Spi<'_, M, W> {
     type Error = Error;
 }
 
-impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
-    fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<M: crate::mode::Mode, W: Word> embedded_hal::spi::SpiBus<W> for Spi<'_, M, W> {
+    fn read(&mut self, words: &mut [W]) -> Result<(), Error> {
         self.transfer_blocking(words, &[])
     }
 
-    fn write(&mut self, words: &[u8]) -> Result<(), Error> {
+    fn write(&mut self, words: &[W]) -> Result<(), Error> {
         // A throwaway read side keeps the receive FIFO drained so a write does
         // not trip an overrun; `transfer_blocking` handles the empty read slice.
         self.transfer_blocking(&mut [], words)
     }
 
-    fn transfer(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    fn transfer(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         self.transfer_blocking(read, write)
     }
 
-    fn transfer_in_place(&mut self, words: &mut [u8]) -> Result<(), Error> {
+    fn transfer_in_place(&mut self, words: &mut [W]) -> Result<(), Error> {
+        if !words.is_empty() {
+            self.wiring.directions(true, true)?;
+        }
         let guard = AbortGuard::new(self.regs);
         let len = words.len();
         for (i, word) in words.iter_mut().enumerate() {
             let cont = i + 1 < len;
-            *word = self.transfer_word(*word, cont)?;
+            *word = self.transfer_word(*word, cont, (true, true))?;
         }
         guard.defuse();
         Ok(())
@@ -778,25 +951,28 @@ impl<M: crate::mode::Mode> embedded_hal::spi::SpiBus<u8> for Spi<'_, M> {
     }
 }
 
-impl embedded_hal_async::spi::SpiBus<u8> for Spi<'_, Async> {
-    async fn read(&mut self, words: &mut [u8]) -> Result<(), Error> {
+impl<W: Word> embedded_hal_async::spi::SpiBus<W> for Spi<'_, Async, W> {
+    async fn read(&mut self, words: &mut [W]) -> Result<(), Error> {
         self.transfer_async(words, &[]).await
     }
 
-    async fn write(&mut self, words: &[u8]) -> Result<(), Error> {
+    async fn write(&mut self, words: &[W]) -> Result<(), Error> {
         self.transfer_async(&mut [], words).await
     }
 
-    async fn transfer(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+    async fn transfer(&mut self, read: &mut [W], write: &[W]) -> Result<(), Error> {
         self.transfer_async(read, write).await
     }
 
-    async fn transfer_in_place(&mut self, words: &mut [u8]) -> Result<(), Error> {
+    async fn transfer_in_place(&mut self, words: &mut [W]) -> Result<(), Error> {
+        if !words.is_empty() {
+            self.wiring.directions(true, true)?;
+        }
         let guard = AbortGuard::new(self.regs);
         let len = words.len();
         for (i, word) in words.iter_mut().enumerate() {
             let cont = i + 1 < len;
-            *word = self.transfer_word_async(*word, cont).await?;
+            *word = self.transfer_word_async(*word, cont, (true, true)).await?;
         }
         guard.defuse();
         Ok(())
@@ -847,6 +1023,7 @@ impl<M: crate::mode::Mode> DeviceBus for Spi<'_, M> {
             lsb_first: hw.lsb_first,
             pcs,
             timeout: self.timeout,
+            ..Config::default()
         })
         .map_err(DeviceError::Configuration)
     }
@@ -939,6 +1116,22 @@ impl AsyncDeviceBus for Spi<'_, Async> {
 #[cfg(test)]
 mod tests {
     use super::{ConfigError, sckdiv};
+
+    #[test]
+    fn half_duplex_uses_sdo_for_input_and_output() {
+        let mut image = [0u32; 0x200 / 4];
+        // SAFETY: image contains the complete LPSPI register block.
+        let regs = unsafe { super::LPSPI::from_ptr(image.as_mut_ptr().cast()) };
+        super::program(regs, 11, 0b10, super::Wiring::HalfDuplex, true);
+        let config = regs.CFGR1().read();
+        assert!(config.MASTER() && config.OUTCFG());
+        assert_eq!(config.PINCFG(), 1);
+        assert_eq!(config.PCSPOL(), 0b10);
+        super::program(regs, 11, 0, super::Wiring::FullDuplex, false);
+        assert_eq!(regs.CFGR1().read().PINCFG(), 0);
+        assert!(!regs.CFGR1().read().OUTCFG());
+        assert!(!regs.CFGR1().read().MASTER());
+    }
 
     #[test]
     fn sckdiv_rounds_up_to_stay_within_frequency() {

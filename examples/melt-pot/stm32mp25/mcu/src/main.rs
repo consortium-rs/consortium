@@ -61,6 +61,8 @@ mod runtime_check;
 mod scatter_check;
 #[cfg(timer_check)]
 mod timer_check;
+#[cfg(serial_bus_check)]
+mod serial_bus_check;
 
 #[consortium_runtime_mcu::main]
 async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -84,6 +86,8 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     scatter_check::run(_p.HPDMA3_Channel0, _p.LPDMA_Channel0);
     #[cfg(uart_check)]
     spawner.spawn(uart_check::run(_p.USART6, _p.USART6_RTS_CTS, _p.HPDMA3_Channel0).unwrap());
+    #[cfg(serial_bus_check)]
+    serial_bus_check::run(_p.SPI1, _p.I2C1, _p.I2C3, _p.HPDMA3_Channel0, _p.HPDMA3_Channel1).await;
     #[cfg(can_check)]
     can_check::run(_p.FDCAN1).await;
     spawner.spawn(hil::monitor().unwrap());

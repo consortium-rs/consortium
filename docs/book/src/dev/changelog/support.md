@@ -33,7 +33,7 @@ changed. The work landed in data, platform plumbing and new chips:
   numbering; confirm it against the RM0506 HPDMA request table before relying on MP21
   LPTIM2 capture DMA.
 
-## SUP-A to SUP-C
+## SUP-A to SUP-G
 
 ### Nov 5, 2026
 
@@ -1211,47 +1211,33 @@ changed. The work landed in data, platform plumbing and new chips:
   add two levels and a list of permitted ties. `config::Lints` now implements
   `Clone` without `Copy`. Editing stays in `SUP-F2`. KiCad symbol and footprint
   generation stay in `SUP-G1` and `SUP-G2`.
+- **SUP-F.** All three JSON reports carry `schema`, `chip`, `view`, `stage`, `diagnostics` and
+  `data`. The clock view contains `nodes`, the pinout contains `balls` and package
+  dimensions in micrometres, and the grid contains `columns` and `rows`. Each row's
+  cells follow column order. A cell or ball lists zero-based indices into the report's
+  diagnostics. Grant paths retain string keys and numeric indices. Label ranges
+  are byte offsets into the original manifest with an exclusive end.
+- **SUP-F.** Clock rates and bounds are integers in hertz. The accompanying `display` strings
+  use the Graphviz frequency formatter, so 32,768 Hz appears as 32.768 kHz and
+  1,200,000,000 Hz appears as 1.2 GHz. Both ends of a range use the same unit.
+- **SUP-F.** The stage describes the graph available to the view. A failed resolution can
+  leave a resolved graph without generated grants. Conflicts found during freeze
+  retain the remapped graph and both claims. Only successful compilation produces
+  a `Frozen` for build emitters.
+- **SUP-F.** The pinout uses `general`, `power`, `ground` and `special` ball kinds. Supply
+  classification follows ST and NXP names. Sense, feedback, capacitor and reference
+  terminals stay separate from supply rails. These colours are a display aid.
 
-#### Inspection report schema 1
+### Dec 24, 2026
 
-All three JSON reports carry `schema`, `chip`, `view`, `stage`, `diagnostics` and
-`data`. The clock view contains `nodes`, the pinout contains `balls` and package
-dimensions in micrometres, and the grid contains `columns` and `rows`. Each row's
-cells follow column order. A cell or ball lists zero-based indices into the report's
-diagnostics. Grant paths retain string keys and numeric indices. Label ranges
-are byte offsets into the original manifest with an exclusive end.
-
-Clock rates and bounds are integers in hertz. The accompanying `display` strings
-use the Graphviz frequency formatter, so 32,768 Hz appears as 32.768 kHz and
-1,200,000,000 Hz appears as 1.2 GHz. Both ends of a range use the same unit.
-
-The stage describes the graph available to the view. A failed resolution can
-leave a resolved graph without generated grants. Conflicts found during freeze
-retain the remapped graph and both claims. Only successful compilation produces
-a `Frozen` for build emitters.
-
-The pinout uses `general`, `power`, `ground` and `special` ball kinds. Supply
-classification follows ST and NXP names. Sense, feedback, capacitor and reference
-terminals stay separate from supply rails. These colours are a display aid.
-
-## SUP-E
-
-- **SUP-E1.1.** Added configurable framing and line controls, the `Uart9`
-  word API, idle-terminated reads, typed UART DMA and circular DMA receive.
-  Register programming follows the pinned MCUX LPUART header and
-  [STM32MP2 RM0457 USART](https://docs.dirba.io/rm0457-stm32mp23-25/78-universal-synchronous-asynchronous-receiver-transmitter-usar/).
-  The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
-
-- **SUP-E1.4.** Added MP25 LPDMA channel bindings, typed request routes and
-  OP-TEE RIF grants. Both DMA HALs apply transfer priority and build finite
-  scatter-gather lists. Register layouts and linking follow the pinned
-  STM32CubeMP2 and NXP MCUX headers, [RM0457 HPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/27-high-performance-direct-memory-access-controller-hpdma/),
-  [RM0457 LPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/28-low-power-direct-memory-access-controller-lpdma/),
-  [NXP AN14726](https://www.nxp.com/docs/en/application-note/AN14726.pdf),
-  [Linux eDMA](https://github.com/torvalds/linux/blob/master/drivers/dma/fsl-edma-common.h)
-  and [Embassy's eDMA builder](https://github.com/embassy-rs/embassy/blob/main/embassy-mcxa/src/dma.rs).
-  The [HWCHK-E1.4 board runs](../verification/dma-runs.md) are pending.
-
+- **SUP-E1.6.** Generated the STM32MP2 TIM PAC with basic, general-purpose,
+  advanced and capture-input register views. The HAL uses typed fields for TIM
+  and adds typed interrupts for input capture and PWM input. Register layouts
+  follow RM0457, RM0506 and the pinned STM32CubeMP2 CMSIS headers.
+- **SUP-E1.6.** Added i.MX 9 TPM quadrature and one-pulse modes. The register
+  sequence follows the pinned MCUX device headers, the MCUXpresso TPM driver
+  and the Linux i.MX TPM counter reset sequence. The
+  [HWCHK-E1.6 board runs](../verification/timer-runs.md) are pending.
 - **SUP-E1.5.** Enabled the 20-entry enhanced RX FIFO on i.MX 93/95/952,
   with a legacy RX FIFO path for classic CAN. Both HALs program standard and
   extended identifier filters at construction, support FIFO-ordered TX, and
@@ -1263,12 +1249,34 @@ terminals stay separate from supply rails. These colours are a display aid.
   [RM0506](https://www.st.com/resource/en/reference_manual/rm0506-stm32mp21xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf)
   and the pinned STM32CubeMP2 CMSIS headers. The
   [HWCHK-E1.5 board runs](../verification/can-runs.md) are pending.
+- **SUP-E1.4.** Added MP25 LPDMA channel bindings, typed request routes and
+  OP-TEE RIF grants. Both DMA HALs apply transfer priority and build finite
+  scatter-gather lists. Register layouts and linking follow the pinned
+  STM32CubeMP2 and NXP MCUX headers, [RM0457 HPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/27-high-performance-direct-memory-access-controller-hpdma/),
+  [RM0457 LPDMA](https://docs.dirba.io/rm0457-stm32mp23-25/28-low-power-direct-memory-access-controller-lpdma/),
+  [NXP AN14726](https://www.nxp.com/docs/en/application-note/AN14726.pdf),
+  [Linux eDMA](https://github.com/torvalds/linux/blob/master/drivers/dma/fsl-edma-common.h)
+  and [Embassy's eDMA builder](https://github.com/embassy-rs/embassy/blob/main/embassy-mcxa/src/dma.rs).
+  The [HWCHK-E1.4 board runs](../verification/dma-runs.md) are pending.
+- **SUP-E1.1.** Added configurable framing and line controls, the `Uart9`
+  word API, idle-terminated reads, typed UART DMA and circular DMA receive.
+  Register programming follows the pinned MCUX LPUART header and
+  [STM32MP2 RM0457 USART](https://docs.dirba.io/rm0457-stm32mp23-25/78-universal-synchronous-asynchronous-receiver-transmitter-usar/).
+  The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
 
-- **SUP-E1.6.** Generated the STM32MP2 TIM PAC with basic, general-purpose,
-  advanced and capture-input register views. The HAL uses typed fields for TIM
-  and adds typed interrupts for input capture and PWM input. Register layouts
-  follow RM0457, RM0506 and the pinned STM32CubeMP2 CMSIS headers.
-- **SUP-E1.6.** Added i.MX 9 TPM quadrature and one-pulse modes. The register
-  sequence follows the pinned MCUX device headers, the MCUXpresso TPM driver
-  and the Linux i.MX TPM counter reset sequence. The
-  [HWCHK-E1.6 board runs](../verification/timer-runs.md) are pending.
+### Dec 25, 2026
+
+- **SUP-E1.2.** Added typed SPI words, DMA, single-direction and half-duplex
+  operation, hardware chip select and a DMA target. STM32MP2 also gains hardware
+  CRC and circular I²S streams. Register sequences follow RM0457, the
+  [NXP LPSPI driver documentation](https://mcuxpresso.nxp.com/api_doc/dev/721/group__lpspi__driver.html)
+  and [Linux STM32 SPI](https://github.com/torvalds/linux/blob/master/drivers/spi/spi-stm32.c).
+- **SUP-E1.3.** Added rise/fall-aware timing through Fast-mode Plus, typed async
+  DMA and an asynchronous target with seven- and ten-bit address matching.
+  The timing models use RM0457 and the Linux drivers for
+  [STM32 I²C](https://github.com/torvalds/linux/blob/master/drivers/i2c/busses/i2c-stm32f7.c)
+  and [i.MX LPI2C](https://github.com/torvalds/linux/blob/master/drivers/i2c/busses/i2c-imx-lpi2c.c).
+- **SUP-E1.1.** Exposed single-wire transmit direction on i.MX `Uart9`. Flush
+  queued words before returning the shared pin to receive mode.
+- **SUP-E1.5.** Use dual-ID FDCAN filters with identical identifiers for exact
+  standard and extended matches. [STM32 FDCAN AN5348](https://www.st.com/resource/en/application_note/an5348-introduction-to-fdcan-peripherals-for-stm32-mcus-stmicroelectronics.pdf)

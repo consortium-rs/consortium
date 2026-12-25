@@ -1,6 +1,6 @@
 # SUP-E1: Per-Driver Parity with Embassy
 
-**Status:** planned (2026-12-20). E1.4a–d, E1.5a–d and E1.6a–c are implemented and await hardware verification. Roadmap items:
+**Status:** E1.1–E1.6 are implemented and await hardware verification. E1.7 remains planned. Roadmap items:
 [`SUP-E1.1`–`E1.7`](../../roadmap/support.md#sup-e-hal-breadth). The gap list it works
 from is the [gap analysis](embassy-gap.md#sup-e-breadth).
 
@@ -72,73 +72,46 @@ payload width applies with parity disabled.
 
 ## SUP-E1.2 SPI
 
-**Where it stands.** `Spi<'d, M>` is a controller with 8-bit words, `Mode`,
-`lsb_first`, `frequency`, and (i.MX) `pcs`. It is interrupt-driven on `Async`, with no
-DMA.
+**Implemented.** The byte constructors still return `Spi<'_, M, u8>` with the word
+type defaulted. Use `new_word` or `new_blocking_word` for `u16` or `u32`. Both HALs
+provide blocking and asynchronous `SpiBus<W>`. STM32 also accepts frame sizes
+from 4 to 32 bits within the selected FIFO access width and instance capability.
 
-**Plan.**
+- The async controller takes typed channels in `transfer_dma`, `write_dma`
+  and `read_dma`. `SpiTarget` takes the same pair of channels for an exchange.
+  The application arms the target before the controller selects it.
+- `Config::wiring` selects full duplex, transmit only, receive only, or a shared
+  bidirectional data line. Use separate reads and writes on the shared line.
+  STM32 uses MOSI for controller half-duplex. i.MX uses SOUT.
+- Generated hardware chip select through the device API remains available.
+  STM32 can also drive an assigned NSS pin directly with `HardwareNss`, including
+  polarity and inter-frame timings. i.MX selects one of the configured PCS lines.
+- STM32 `crc_polynomial` enables hardware CRC at the selected frame width.
+  `spi::i2s::I2s` uses circular DMA for transmit or receive with the assigned I²S
+  pins, and accepts either an external bit clock or a generated sample clock.
 
-- **E1.2a Word sizes.** Make `Spi` generic over a word type (`u8`, `u16`, `u32`;
-  STM32 `CFG1.DSIZE` 4–32 bits, LPSPI `TCR.FRAMESZ`). Implement `embedded_hal::spi::SpiBus<W>`
-  per word, as Embassy does. Moving data through the FIFOs at the frame width needs
-  STM32's `TXDR`/`RXDR` accessed at the word size; the generated PAC already has the
-  register, so this is a driver change.
-- **E1.2b DMA.** Add `transfer_dma`/`write_dma`/`read_dma` behind `TxDma`/`RxDma`, with
-  both channels taken for full duplex. LPSPI needs `DER.TDDE`/`RDDE`; STM32 needs
-  `CFG1.TXDMAEN`/`RXDMAEN` and the `TSIZE` count, which the interrupt path already
-  sets.
-- **E1.2c Half-duplex and single-direction.** TX-only and RX-only (STM32
-  `CFG2.COMM`; LPSPI `TCR.TXMSK`/`RXMSK`), and bidirectional half-duplex on one data
-  line (STM32 `COMM = 3` with `CR1.HDDIR`; LPSPI `CFGR1.PINCFG`/`OUTCFG`).
-- **E1.2d Hardware NSS.** Let the block drive chip select. STM32 needs
-  `CFG2.SSOE`/`SSOM`/`MSSI`/`MIDI`; LPSPI needs `TCR.PCS` with `CFGR1.PCSPOL`.
-  Constructors take the `nss`/`pcs<n>` pin. The `embedded-hal-bus` software CS path
-  stays the default, because it shares a bus between devices.
-- **E1.2e Target (peripheral) mode.** Add a separate `SpiTarget<'d, M>` type, not a
-  config flag, since its API (wait for the controller, fill before CS) differs. On
-  STM32 it needs `CFG2.MASTER = 0` and an `SSM`/`SSI` choice; on LPSPI,
-  `CFGR1.MASTER = 0`. Async only, with DMA.
-- **E1.2f CRC.** STM32 hardware CRC (`CFG1.CRCEN`, `CRCPOLY`, `TXCRC`/`RXCRC`) as
-  an option on `Config`. LPSPI has none, so this is STM32 only.
-- **E1.2g I2S (STM32MP2).** The SPI block's I2S mode (`I2SCFGR`), as an `I2s` type
-  in `hal-stm32mp2::spi::i2s` with the `ck`, `ws`, `sdo`/`sdi` and `mck` pins and a
-  circular DMA writer and reader. The i.MX counterpart is SAI, which is `SUP-E2`.
-
-**Evidence.** Register-image tests for each mode; a trybuild case that `transfer_dma`
-on a channel without `TxDma<T>` fails. `HWCHK-E1.2` runs MOSI–MISO loopback at 8, 16
-and 32 bits by DMA. On boards with two SPI instances, a second instance acts as target.
+Register-image and compile-fail tests cover configuration and DMA request typing.
+[HWCHK-E1.2](../../verification/serial-bus-runs.md) exercises the three DMA word
+widths. Board runs are pending.
 
 ## SUP-E1.3 I2C
 
-**Where it stands.** `I2c<'d, M>` (STM32MP2 `I2c<'d, T, M>`) is a controller with
-7-bit addresses, blocking and async, timing from `clock_hz` and a standard/fast
-choice. It is the reference driver for `SUP-A4`.
+**Implemented.** Both HALs support blocking and asynchronous seven- and ten-bit
+controller transactions. `Config::rise_ns` and `fall_ns` override the I²C
+specification edge limits used to calculate TIMINGR or MCCR0. Rates through
+Fast-mode Plus are supported. For STM32 at 1 MHz, configure the SCL and SDA pads
+for fast open-drain switching through pinctrl.
 
-**Plan.**
+- Typed async DMA handles write, read and repeated-start write/read.
+  Phases shorter than 16 bytes use the interrupt path. The STM32 async methods
+  have an `_async` suffix to preserve the existing blocking DMA entry points.
+- `I2cTarget::listen` reports a write, read or general call. The caller responds
+  through `respond_to_write` or `respond_to_read`. Address matching accepts either
+  address width. Target and controller roles each own their instance.
 
-- **E1.3a 10-bit addressing.** Implement `embedded_hal::i2c::I2c<TenBitAddress>` (STM32
-  `CR2.ADD10`/`HEAD10R`; LPI2C `MTDR` with the `11110xx` header). This is a small,
-  self-contained change.
-- **E1.3b Timing.** Compute STM32 `TIMINGR` from the kernel clock, the bus speed and
-  board `rise_ns`/`fall_ns` (defaults from the I2C specification), using the
-  algorithm in ST's `I2C_Timing_Configuration` tool as Embassy and Linux's
-  `i2c-stm32f7.c` do. For LPI2C, compute `MCCR0`/`MCFGR1.PRESCALE` the same way, as
-  Linux's `i2c-imx-lpi2c.c` does. Add Fast-mode Plus (1 MHz). On STM32MP2 that is
-  the I2C block's own `CR1.FMP` (the IR has it; earlier STM32 families put it in
-  SYSCFG), and the pads need the matching drive strength from `pinctrl`.
-- **E1.3c Async DMA.** Add `write_dma`/`read_dma`/`write_read_dma` (STM32
-  `CR1.TXDMAEN`/`RXDMAEN`; LPI2C `MDER`). They are worth it only for transfers longer
-  than the FIFO, so `write_read` keeps the interrupt path below 16 bytes.
-- **E1.3d Target mode.** Add a separate `I2cTarget<'d, M>` (STM32 `OAR1`/`OAR2` with
-  `ADDR` events; LPI2C's slave registers `SCR`/`SAMR`/`SSR`). Its API is Embassy's
-  `listen()` returning a `Command` (read, write, general call), then `respond_*`. Async
-  only. A controller and target on one instance at once (STM32 dual role) is out of
-  scope until asked for.
-
-**Evidence.** Golden `TIMINGR`/`MCCR0` values for 100 kHz, 400 kHz and 1 MHz at the
-DK and FRDM kernel clocks, checked against Linux's computed values. `HWCHK-E1.3` runs
-two instances on one board as controller and target, plus a 10-bit read from a device
-or the second instance.
+Host tests cover timing register images at 100 kHz, 400 kHz and 1 MHz.
+[HWCHK-E1.3](../../verification/serial-bus-runs.md) exercises a controller,
+target, repeated START and ten-bit addressing. Board runs are pending.
 
 ## SUP-E1.4 DMA
 

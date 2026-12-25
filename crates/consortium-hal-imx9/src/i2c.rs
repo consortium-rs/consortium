@@ -106,9 +106,12 @@ fn address_commands(
 /// Maximum byte count a single `RECEIVE` command can request.
 const MAX_RX_RUN: usize = 256;
 
-use consortium_hal::bus::i2c::Address;
-pub use consortium_hal::bus::i2c::{Device, DeviceHwConfig, I2cDevice};
+pub use consortium_hal::bus::i2c::{Address, Device, DeviceHwConfig, I2cDevice};
 pub use consortium_hal::bus::{DeviceError, SharedBus};
+
+mod dma_transfer;
+mod target;
+pub use target::{Command, I2cTarget};
 
 /// I2C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +120,14 @@ pub use consortium_hal::bus::{DeviceError, SharedBus};
 pub enum Error {
     /// The address does not fit the selected address mode.
     InvalidAddress,
+    /// DMA request type belongs to a different peripheral instance.
+    InvalidDma,
+    /// The DMA channel reported a transfer error.
+    Dma(crate::dma::Error),
+    /// The target response does not match the pending command.
+    UnexpectedCommand,
+    /// The controller sent more bytes than the target's buffer could hold.
+    TargetBufferTooSmall,
     /// A byte was not acknowledged by the target.
     Nack,
     /// Arbitration was lost to another master.
@@ -136,7 +147,13 @@ impl embedded_hal::i2c::Error for Error {
             Error::Nack => ErrorKind::NoAcknowledge(NoAcknowledgeSource::Unknown),
             Error::ArbitrationLoss => ErrorKind::ArbitrationLoss,
             Error::Fifo => ErrorKind::Overrun,
-            Error::InvalidAddress | Error::Timeout | Error::ZeroLengthTransfer => ErrorKind::Other,
+            Error::InvalidDma
+            | Error::Dma(_)
+            | Error::InvalidAddress
+            | Error::UnexpectedCommand
+            | Error::TargetBufferTooSmall
+            | Error::Timeout
+            | Error::ZeroLengthTransfer => ErrorKind::Other,
         }
     }
 }
@@ -158,12 +175,18 @@ pub struct Config {
     /// Bound on every blocking wait: one FIFO slot, one byte, the STOP.
     /// Default [`Timeout::DEFAULT`].
     pub timeout: Timeout,
+    /// SCL rise time in nanoseconds. Defaults to the limit for the bus mode.
+    pub rise_ns: Option<u32>,
+    /// SCL fall time in nanoseconds. Defaults to the limit for the bus mode.
+    pub fall_ns: Option<u32>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             timeout: Timeout::DEFAULT,
+            rise_ns: None,
+            fall_ns: None,
         }
     }
 }
@@ -176,9 +199,10 @@ pub enum ConfigError {
     /// Platform clock claim refused.
     NotGranted(crate::claim::ClaimError),
     /// No prescaler and SCL counts reach [`HwConfig::frequency`] from the
-    /// functional clock: it is zero, above half the clock, or below what the
-    /// largest prescaler and counts can divide down to.
+    /// functional clock while respecting the selected bus mode and edge times.
     FrequencyOutOfRange,
+    /// The target address is reserved or exceeds the selected width.
+    InvalidTargetAddress,
 }
 
 /// LPI2C clock configuration: prescaler exponent and the high/low SCL counts.
@@ -189,43 +213,62 @@ struct ClockConfig {
     clklo: u8,
 }
 
-/// Derive an LPI2C clock configuration from the functional clock and target
-/// bus frequency.
-///
-/// The LPI2C prescales the functional clock by `2^prescale`; the SCL high and
-/// low phases are then `CLKHI + 1` and `CLKLO + 1` prescaled cycles. Both
-/// counts are six bits. This picks the smallest prescaler that keeps the counts
-/// in range and splits the period evenly.
-const fn clock_config(clock_hz: u32, frequency: u32) -> Result<ClockConfig, ConfigError> {
-    if frequency == 0 {
+/// Calculate MCCR0 from the SCL phase minima and edge times. The fixed
+/// cycles in the period include the input filter, as in Linux i2c-imx-lpi2c.
+fn clock_config(clock_hz: u32, frequency: u32, config: Config) -> Result<ClockConfig, ConfigError> {
+    let (low, high, rise_max, fall_max): (u64, u64, u32, u32) = match frequency {
+        1..=100_000 => (4700, 4000, 1000, 300),
+        100_001..=400_000 => (1300, 600, 300, 300),
+        400_001..=1_000_000 => (500, 260, 120, 120),
+        _ => return Err(ConfigError::FrequencyOutOfRange),
+    };
+    let rise = u64::from(config.rise_ns.unwrap_or(rise_max));
+    let fall = u64::from(config.fall_ns.unwrap_or(fall_max));
+    if clock_hz == 0 || rise > u64::from(rise_max) || fall > u64::from(fall_max) {
         return Err(ConfigError::FrequencyOutOfRange);
     }
-    let mut prescale: u8 = 0;
-    while prescale <= 7 {
-        let presc_clock = clock_hz >> prescale;
-        // Full SCL period in prescaled cycles, split into high + low halves.
-        let half = presc_clock / frequency / 2;
-        if half == 0 {
-            // A larger prescaler only shortens the period further.
-            return Err(ConfigError::FrequencyOutOfRange);
-        }
-        // CLKHI/CLKLO are the half-period minus one; must fit in six bits.
-        if half <= 64 {
-            let count = (half - 1) as u8;
+
+    // Keep sub-nanosecond precision when comparing clock and line timings.
+    const PS_PER_SEC: u64 = 1_000_000_000_000;
+    let clock = PS_PER_SEC / u64::from(clock_hz);
+    let period = PS_PER_SEC.div_ceil(u64::from(frequency));
+    if period < 6 * clock {
+        return Err(ConfigError::FrequencyOutOfRange);
+    }
+    for prescale in 0..=7 {
+        let tick = clock << prescale;
+        let fixed = (3 + u64::from(FILTER_CYCLES >> 1)) * tick;
+        let high_min = (high * 1000).div_ceil(tick).saturating_sub(1).max(1);
+        let low_min = (low * 1000).div_ceil(tick).saturating_sub(1).max(1);
+        let total = period
+            .saturating_sub(fixed + (rise + fall) * 1000)
+            .div_ceil(tick);
+        let clkhi = total
+            .div_ceil(3)
+            .min(total.saturating_sub(low_min))
+            .max(high_min)
+            .max(total.saturating_sub(63));
+        let clklo = total.saturating_sub(clkhi).max(low_min);
+        if clkhi <= 63 && clklo <= 63 {
             return Ok(ClockConfig {
                 prescale,
-                clkhi: count,
-                clklo: count,
+                clkhi: clkhi as u8,
+                clklo: clklo as u8,
             });
         }
-        prescale += 1;
     }
     Err(ConfigError::FrequencyOutOfRange)
 }
 
+const FILTER_CYCLES: u8 = 2;
+
 /// Program the timing of a disabled controller, then enable it.
 fn program(r: LPI2C, cfg: ClockConfig) {
     r.MCFGR1().modify(|w| w.set_PRESCALE(cfg.prescale));
+    r.MCFGR2().modify(|w| {
+        w.set_FILTSCL(FILTER_CYCLES);
+        w.set_FILTSDA(FILTER_CYCLES);
+    });
     r.MCCR0().write(|w| {
         w.set_CLKHI(cfg.clkhi);
         w.set_CLKLO(cfg.clklo);
@@ -271,7 +314,12 @@ impl State {
             || (mier.NDIE() && msr.NDF())
             || (mier.EPIE() && msr.EPF())
             || (mier.SDIE() && msr.SDF())
-            || (mier.ALIE() && msr.ALF());
+            || (mier.ALIE() && msr.ALF())
+            || (mier.FEIE() && msr.FEF())
+            || (mier.PLTIE() && msr.PLTF());
+        if target::service_interrupt(r) {
+            self.waker.wake();
+        }
         if fire {
             r.MIER().write(|w| {
                 w.set_TDIE(false);
@@ -280,6 +328,8 @@ impl State {
                 w.set_EPIE(false);
                 w.set_SDIE(false);
                 w.set_ALIE(false);
+                w.set_FEIE(false);
+                w.set_PLTIE(false);
             });
             self.waker.wake();
         }
@@ -381,6 +431,7 @@ pub struct I2c<'d, M: Mode> {
     _claim: crate::claim::Claim,
     regs: LPI2C,
     state: &'static State,
+    hw: HwConfig,
     timeout: Timeout,
     /// The line [`I2c::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -484,7 +535,7 @@ impl<'d, M: Mode> I2c<'d, M> {
         // Owning the singleton for `'d` is what makes exclusive register
         // access safe; it is consumed here and handed back when `'d` ends.
         let _ = peri;
-        let clock = clock_config(hw.clock_hz, hw.frequency)?;
+        let clock = clock_config(hw.clock_hz, hw.frequency, config)?;
         // On i.MX 93 Linux closes the gate of every peripheral no kernel
         // driver claims; the first register access would BusFault without this.
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
@@ -499,6 +550,7 @@ impl<'d, M: Mode> I2c<'d, M> {
             _claim: claim,
             regs: r,
             state: T::state(),
+            hw,
             timeout: config.timeout,
             line,
             _phantom: PhantomData,
@@ -843,6 +895,7 @@ fn recover(r: LPI2C) {
             w.set_ALIE(false);
         })
     });
+    r.MDER().write(|_| {});
     let reset_fifos = || {
         r.MCR().modify(|w| {
             w.set_RTF(true);
@@ -926,12 +979,15 @@ impl<M: Mode> Drop for I2c<'_, M> {
     }
 }
 
-/// Updates the poll budget for runtime operations.
+/// Reconfigures bus timing and the poll budget between transactions.
 impl<M: Mode> SetConfig for I2c<'_, M> {
     type Config = Config;
-    type ConfigError = core::convert::Infallible;
+    type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), Self::ConfigError> {
+        let timing = clock_config(self.hw.clock_hz, self.hw.frequency, *config)?;
+        self.regs.MCR().modify(|w| w.set_MEN(false));
+        program(self.regs, timing);
         self.timeout = config.timeout;
         Ok(())
     }
@@ -985,9 +1041,30 @@ impl embedded_hal_async::i2c::I2c<TenBitAddress> for I2c<'_, Async> {
 
 #[cfg(test)]
 mod tests {
+    use super::Config;
+
     use embedded_hal::i2c::Operation;
 
     use super::{ConfigError, Error, check_operations, clock_config, group_end};
+
+    #[test]
+    fn mccr0_images_cover_the_frdm_bus_modes() {
+        let mut image = [0u32; 0x200 / 4];
+        // SAFETY: image contains the complete LPI2C register block.
+        let regs = unsafe { super::LPI2C::from_ptr(image.as_mut_ptr().cast()) };
+        for (rate, prescale, mccr0) in [
+            (100_000, 1, 0x1830_3038),
+            (400_000, 0, 0x070e_0e1f),
+            (1_000_000, 0, 0x0306_060c),
+        ] {
+            super::program(
+                regs,
+                clock_config(24_000_000, rate, Config::default()).unwrap(),
+            );
+            assert_eq!(regs.MCFGR1().read().PRESCALE(), prescale);
+            assert_eq!(regs.MCCR0().read().0, mccr0);
+        }
+    }
 
     #[test]
     fn ten_bit_address_headers_include_the_read_restart() {
@@ -1005,36 +1082,37 @@ mod tests {
     }
 
     #[test]
-    fn clock_config_standard_mode() {
-        // 24 MHz functional clock, 100 kHz bus: ~120 prescaled cycles/period.
-        let cfg = clock_config(24_000_000, 100_000).unwrap();
-        assert_eq!(cfg.prescale, 1);
-        assert_eq!(cfg.clkhi, cfg.clklo);
-        assert!(cfg.clkhi <= 63);
+    fn clock_config_fits_all_three_bus_modes() {
+        for frequency in [100_000, 400_000, 1_000_000] {
+            assert!(clock_config(64_000_000, frequency, Config::default()).is_ok());
+        }
     }
 
     #[test]
-    fn clock_config_fast_mode_fits() {
-        let cfg = clock_config(80_000_000, 400_000).unwrap();
-        assert!(cfg.clkhi <= 63 && cfg.clklo <= 63);
-    }
-
-    #[test]
-    fn clock_config_rejects_unreachable_frequencies() {
+    fn clock_config_uses_board_edges_and_rejects_out_of_range_inputs() {
+        let default = Config::default();
+        let measured = Config {
+            rise_ns: Some(70),
+            fall_ns: Some(50),
+            ..default
+        };
+        assert_ne!(
+            clock_config(64_000_000, 400_000, default).unwrap(),
+            clock_config(64_000_000, 400_000, measured).unwrap(),
+        );
         let out_of_range = Err(ConfigError::FrequencyOutOfRange);
-        // Too slow for the largest prescaler and counts.
-        assert_eq!(clock_config(1_000_000, 10), out_of_range);
-        // Faster than half the functional clock: used to walk the prescaler
-        // up and clamp to the slowest setting.
-        assert_eq!(clock_config(1_000_000, 600_000), out_of_range);
-        assert_eq!(clock_config(24_000_000, 0), out_of_range);
-        // The extremes that do fit.
-        assert_eq!(clock_config(1_000_000, 500_000).unwrap().clkhi, 0);
+        assert_eq!(clock_config(64_000_000, 1, default), out_of_range);
+        assert_eq!(clock_config(1_000_000, 600_000, default), out_of_range);
+        assert_eq!(clock_config(64_000_000, 0, default), out_of_range);
+        assert_eq!(clock_config(64_000_000, 1_000_001, default), out_of_range);
+        assert_eq!(clock_config(0, 100_000, default), out_of_range);
+        let slow_edges = Config {
+            rise_ns: Some(121),
+            ..default
+        };
         assert_eq!(
-            clock_config(1_000_000 << 7, 1_000_000 / 128)
-                .unwrap()
-                .prescale,
-            7
+            clock_config(64_000_000, 1_000_000, slow_edges),
+            out_of_range
         );
     }
 

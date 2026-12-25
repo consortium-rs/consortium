@@ -2,7 +2,7 @@ use core::mem;
 
 use consortium_hal_imx9::peripherals::LPUART1;
 use consortium_hal_imx9::uart::{
-    BufferedInterruptHandler, BufferedUart, Config, InterruptHandler, Uart,
+    BufferedInterruptHandler, BufferedUart, Config, DataBits, InterruptHandler, Uart, Uart9,
 };
 use consortium_hal_imx9::{Peri, bind_interrupts};
 use embassy_embedded_hal::SetConfig;
@@ -40,6 +40,21 @@ async fn modes(mut peri: Peri<'_, LPUART1>, ring: &'static mut [u8]) {
     tx.flush().await.unwrap();
     rx.read(&mut [0]).await.unwrap();
     drop((tx, rx));
+
+    let mut single_wire = Config::default();
+    single_wire.half_duplex = true;
+    single_wire.data_bits = DataBits::Nine;
+    let mut uart = Uart9::new(
+        unsafe { consortium_hal_imx9::Assigned::new(peri.reborrow(), HW) },
+        Irqs,
+        single_wire,
+    )
+    .unwrap();
+    uart.set_transmit_direction(true);
+    uart.write_word(0x101).await.unwrap();
+    uart.flush().await.unwrap();
+    uart.set_transmit_direction(false);
+    drop(uart);
 
     let mut borrowed_ring = [0; 32];
     BufferedUart::with_buffer(

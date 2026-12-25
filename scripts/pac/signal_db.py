@@ -110,6 +110,19 @@ def split_function(
     return best, function[len(best) + 1 :] or None
 
 
+def split_stm32_pin_function(
+    function: str, peripherals: set[str]
+) -> tuple[str | None, str | None]:
+    """I2S pins route to the same SPI/I2S peripheral singleton."""
+    match = re.fullmatch(r"I2S([0-9]+)_(CK|WS|SDI|SDO|MCK)", function)
+    if match:
+        instance, signal = match.groups()
+        spi = f"SPI{instance}"
+        if spi in peripherals:
+            return spi, signal
+    return split_function(function, peripherals)
+
+
 # Pad-table names that differ from the register block names in the chip dumps.
 # A shared USB host/PHY name or a DDR interface without a matching pad-facing
 # block has no alias.

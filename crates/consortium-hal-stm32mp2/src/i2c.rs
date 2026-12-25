@@ -75,9 +75,12 @@ const CR2_RD_WRN: u32 = 1 << 10;
 /// Maximum byte count a single transfer setup can request (`NBYTES` is 8-bit).
 const MAX_NBYTES: usize = 255;
 
-use consortium_hal::bus::i2c::Address;
-pub use consortium_hal::bus::i2c::{Device, DeviceHwConfig, I2cDevice};
+pub use consortium_hal::bus::i2c::{Address, Device, DeviceHwConfig, I2cDevice};
 pub use consortium_hal::bus::{DeviceError, SharedBus};
+
+mod dma_transfer;
+mod target;
+pub use target::{Command, I2cTarget};
 
 /// I2C transfer error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +89,10 @@ pub use consortium_hal::bus::{DeviceError, SharedBus};
 pub enum Error {
     /// The address does not fit the selected address mode.
     InvalidAddress,
+    /// The target response does not match the pending command.
+    UnexpectedCommand,
+    /// The controller sent more bytes than the target's buffer could hold.
+    TargetBufferTooSmall,
     /// A byte was not acknowledged by the target.
     Nack,
     /// Arbitration was lost to another master.
@@ -104,7 +111,10 @@ impl embedded_hal::i2c::Error for Error {
             Error::Nack => ErrorKind::NoAcknowledge(NoAcknowledgeSource::Unknown),
             Error::ArbitrationLoss => ErrorKind::ArbitrationLoss,
             Error::Bus => ErrorKind::Bus,
-            Error::InvalidAddress | Error::Timeout => ErrorKind::Other,
+            Error::InvalidAddress
+            | Error::UnexpectedCommand
+            | Error::TargetBufferTooSmall
+            | Error::Timeout => ErrorKind::Other,
             Error::Dma(_) => ErrorKind::Other,
         }
     }
@@ -155,7 +165,7 @@ fn check_error(isr: I2C_ISR, expect_stop: bool) -> Result<(), Error> {
     if isr.ARLO() {
         return Err(Error::ArbitrationLoss);
     }
-    if isr.BERR() || (isr.STOPF() && !expect_stop) {
+    if isr.BERR() || isr.OVR() || (isr.STOPF() && !expect_stop) {
         return Err(Error::Bus);
     }
     Ok(())
@@ -177,12 +187,18 @@ pub struct Config {
     /// Bound on every blocking wait: one byte, the free bus, the STOP, a DMA
     /// transfer. Default [`Timeout::DEFAULT`].
     pub timeout: Timeout,
+    /// SCL rise time in nanoseconds. Defaults to the limit for the bus mode.
+    pub rise_ns: Option<u32>,
+    /// SCL fall time in nanoseconds. Defaults to the limit for the bus mode.
+    pub fall_ns: Option<u32>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
             timeout: Timeout::DEFAULT,
+            rise_ns: None,
+            fall_ns: None,
         }
     }
 }
@@ -196,9 +212,10 @@ pub enum ConfigError {
     /// compartment, or an installed claim backend refused its clock gate.
     NotGranted(crate::claim::ClaimError),
     /// No `TIMINGR` setting reaches [`HwConfig::frequency`] from the kernel
-    /// clock: it is zero, above half the clock, or below what the largest
-    /// prescaler and SCL counts can divide down to.
+    /// clock while respecting the selected bus mode and edge times.
     FrequencyOutOfRange,
+    /// The target address is reserved or exceeds the selected width.
+    InvalidTargetAddress,
 }
 
 /// I2C `TIMINGR` field values.
@@ -209,39 +226,75 @@ struct Timing {
     sclh: u8,
     scldel: u8,
     sdadel: u8,
+    fast_plus: bool,
 }
 
-/// Derive `TIMINGR` fields from the kernel clock and target bus frequency.
-///
-/// The I2C prescales the kernel clock by `PRESC + 1`; SCL low and high phases
-/// are `SCLL + 1` and `SCLH + 1` prescaled cycles. This picks the smallest
-/// prescaler that keeps the phase counts in the 8-bit range and splits the
-/// period evenly, with conservative data setup/hold delays. It is an
-/// approximation suitable for standard/fast-mode bring-up, not a rise-time
-/// calibrated table.
-const fn timing(clock_hz: u32, frequency: u32) -> Result<Timing, ConfigError> {
-    if frequency == 0 {
+/// Compute the phase counts and setup/hold windows for TIMINGR using the
+/// STM32 synchronization and filter delay model (Linux i2c-stm32f7).
+fn timing(clock_hz: u32, frequency: u32, config: Config) -> Result<Timing, ConfigError> {
+    let (low, high, rise_max, fall_max, setup, valid): (u64, u64, u32, u32, u64, u64) =
+        match frequency {
+            1..=100_000 => (4700, 4000, 1000, 300, 250, 3450),
+            100_001..=400_000 => (1300, 600, 300, 300, 100, 900),
+            400_001..=1_000_000 => (500, 260, 120, 120, 50, 450),
+            _ => return Err(ConfigError::FrequencyOutOfRange),
+        };
+    let rise = u64::from(config.rise_ns.unwrap_or(rise_max));
+    let fall = u64::from(config.fall_ns.unwrap_or(fall_max));
+    if clock_hz == 0 || rise > u64::from(rise_max) || fall > u64::from(fall_max) {
         return Err(ConfigError::FrequencyOutOfRange);
     }
-    let period = clock_hz / frequency;
-    let mut presc: u32 = 0;
-    while presc < 15 && period / (presc + 1) > 512 {
-        presc += 1;
+
+    // Keep sub-nanosecond precision when comparing clock and line timings.
+    const PS_PER_SEC: u64 = 1_000_000_000_000;
+    let clock = PS_PER_SEC / u64::from(clock_hz);
+    let period = PS_PER_SEC.div_ceil(u64::from(frequency));
+    let fast_plus = frequency > 400_000;
+    // With the analog filter enabled its worst-case delay eats into the
+    // Fast-mode Plus data-valid window. Use the digital path for that mode.
+    let (filter_min, filter_max) = if fast_plus { (0, 0) } else { (50_000, 260_000) };
+    let sync = 2 * clock + filter_min;
+    let sdadel_min = (fall * 1000).saturating_sub(filter_min + 3 * clock);
+    let sdadel_max = (valid * 1000).saturating_sub(rise * 1000 + filter_max + 4 * clock);
+    let minimum_high = (high * 1000).max(clock + 1);
+    let minimum_low = (low * 1000).max(4 * clock + 1);
+    let required = period.saturating_sub(2 * sync + (rise + fall) * 1000);
+    let mut best = None;
+    for presc in 0..=15 {
+        let tick = clock * (u64::from(presc) + 1);
+        let scldel = ((rise + setup) * 1000).div_ceil(tick);
+        let sdadel = sdadel_min.saturating_sub(clock).div_ceil(tick);
+        if scldel > 16 || sdadel > 15 || sdadel * tick + clock > sdadel_max {
+            continue;
+        }
+        let total = required.div_ceil(tick);
+        let high_count = minimum_high.saturating_sub(sync).div_ceil(tick).max(1);
+        let low_count = minimum_low.saturating_sub(sync).div_ceil(tick).max(1);
+        let sclh = (total / 2)
+            .min(total.saturating_sub(low_count))
+            .max(high_count)
+            .max(total.saturating_sub(256));
+        let scll = total.saturating_sub(sclh).max(low_count);
+        if sclh > 256 || scll > 256 {
+            continue;
+        }
+        let duration = (sclh + scll) * tick;
+        if best.is_none_or(|(previous, _)| duration < previous) {
+            best = Some((
+                duration,
+                Timing {
+                    presc,
+                    scll: (scll - 1) as u8,
+                    sclh: (sclh - 1) as u8,
+                    scldel: (scldel - 1) as u8,
+                    sdadel: sdadel as u8,
+                    fast_plus,
+                },
+            ));
+        }
     }
-    let half = period / (presc + 1) / 2;
-    // SCLL/SCLH are the half-period minus one, eight bits each.
-    if half == 0 || half > 256 {
-        return Err(ConfigError::FrequencyOutOfRange);
-    }
-    let count = (half - 1) as u8;
-    Ok(Timing {
-        presc: presc as u8,
-        scll: count,
-        sclh: count,
-        // Conservative fixed delays: a few prescaled cycles each.
-        scldel: 4,
-        sdadel: 2,
-    })
+    best.map(|(_, timing)| timing)
+        .ok_or(ConfigError::FrequencyOutOfRange)
 }
 
 /// Program the timing of a disabled controller, then enable it.
@@ -253,7 +306,11 @@ fn program(r: I2C, t: Timing) {
         w.set_SCLDEL(t.scldel);
         w.set_SDADEL(t.sdadel);
     });
-    r.CR1().modify(|w| w.set_PE(true));
+    r.CR1().modify(|w| {
+        w.set_FMP(t.fast_plus);
+        w.set_ANFOFF(t.fast_plus);
+        w.set_PE(true);
+    });
 }
 
 /// Clear `PE`, which resets the state machine, and wait until it reads back
@@ -287,14 +344,16 @@ impl State {
     fn on_interrupt(&self, r: I2C) {
         let isr = r.ISR().read();
         let cr1 = r.CR1().read();
-        let fire = (cr1.TXIE() && isr.TXIS())
+        let fire = (cr1.ADDRIE() && isr.ADDR())
+            || (cr1.TXIE() && isr.TXIS())
             || (cr1.RXIE() && isr.RXNE())
             || (cr1.TCIE() && (isr.TC() || isr.TCR()))
             || (cr1.STOPIE() && isr.STOPF())
             || (cr1.NACKIE() && isr.NACKF())
-            || (cr1.ERRIE() && (isr.ARLO() || isr.BERR()));
+            || (cr1.ERRIE() && (isr.ARLO() || isr.BERR() || isr.OVR()));
         if fire {
             r.CR1().modify(|w| {
+                w.set_ADDRIE(false);
                 w.set_TXIE(false);
                 w.set_RXIE(false);
                 w.set_TCIE(false);
@@ -407,6 +466,8 @@ pub struct I2c<'d, T: Instance, M: Mode> {
     _claim: crate::claim::Claim,
     regs: I2C,
     state: &'static State,
+    clock_hz: u32,
+    frequency: u32,
     timeout: Timeout,
     /// The line [`I2c::new`] enabled, which [`Drop`] disables. `None` for a
     /// [`Blocking`] driver.
@@ -517,13 +578,15 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
         config: Config,
         line: Option<Line>,
     ) -> Result<Self, ConfigError> {
-        let t = timing(clock_hz, hw.frequency)?;
+        let t = timing(clock_hz, hw.frequency, config)?;
         let claim = crate::claim::enable::<T>().map_err(ConfigError::NotGranted)?;
         let r = T::regs();
         // Configure while the peripheral is disabled, from a clean `CR1`: no
         // interrupt or DMA request is enabled until a transfer asks for one.
         disable(r);
         r.CR1().write_value(pac::peripherals::i2c::I2C_CR1(0));
+        r.OAR1().write(|w| w.set_OA1EN(false));
+        r.OAR2().write(|w| w.set_OA2EN(false));
         program(r, t);
 
         Ok(Self {
@@ -531,6 +594,8 @@ impl<'d, T: Instance, M: Mode> I2c<'d, T, M> {
             _claim: claim,
             regs: r,
             state: T::state(),
+            clock_hz,
+            frequency: hw.frequency,
             timeout: config.timeout,
             line,
             _mode: PhantomData,
@@ -1033,12 +1098,15 @@ impl<T: Instance, M: Mode> Drop for I2c<'_, T, M> {
     }
 }
 
-/// Updates the poll budget for runtime operations.
+/// Reconfigures bus timing and the poll budget between transactions.
 impl<T: Instance, M: Mode> SetConfig for I2c<'_, T, M> {
     type Config = Config;
-    type ConfigError = core::convert::Infallible;
+    type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), Self::ConfigError> {
+        let timing = timing(self.clock_hz, self.frequency, *config)?;
+        disable(self.regs);
+        program(self.regs, timing);
         self.timeout = config.timeout;
         Ok(())
     }
@@ -1092,9 +1160,28 @@ impl<T: Instance> embedded_hal_async::i2c::I2c<TenBitAddress> for I2c<'_, T, Asy
 
 #[cfg(test)]
 mod tests {
+    use super::Config;
+
     use embedded_hal::i2c::Operation;
 
     use super::{ConfigError, group_end, group_len, read_bytes, timing, write_bytes};
+
+    #[test]
+    fn timingr_images_cover_the_dk_bus_modes() {
+        let mut image = [0u32; 0x400 / 4];
+        // SAFETY: image contains the complete I2C register block.
+        let regs = unsafe { super::I2C::from_ptr(image.as_mut_ptr().cast()) };
+        for (rate, timingr, fast_plus) in [
+            (100_000, 0x8082_1b20, false),
+            (400_000, 0x10c6_1026, false),
+            (1_000_000, 0x00a4_0e1d, true),
+        ] {
+            super::disable(regs);
+            super::program(regs, timing(64_000_000, rate, Config::default()).unwrap());
+            assert_eq!(regs.TIMINGR().read().0, timingr);
+            assert_eq!(regs.CR1().read().FMP(), fast_plus);
+        }
+    }
 
     #[test]
     fn unexpected_stop_wakes_every_transfer_wait() {
@@ -1133,30 +1220,35 @@ mod tests {
     }
 
     #[test]
-    fn timing_standard_mode_fits() {
-        let t = timing(64_000_000, 100_000).unwrap();
-        assert!(t.scll == t.sclh);
-        // Fields are 8/4-bit; ensure they are in range.
-        assert!(t.presc <= 15 && t.scldel <= 15 && t.sdadel <= 15);
+    fn timing_fits_all_three_bus_modes() {
+        for frequency in [100_000, 400_000, 1_000_000] {
+            assert!(timing(64_000_000, frequency, Config::default()).is_ok());
+        }
     }
 
     #[test]
-    fn timing_fast_mode_fits() {
-        let t = timing(64_000_000, 400_000).unwrap();
-        assert!(t.presc <= 15);
-    }
-
-    #[test]
-    fn timing_rejects_unreachable_frequencies() {
+    fn timing_uses_board_edges_and_rejects_out_of_range_inputs() {
+        let default = Config::default();
+        let measured = Config {
+            rise_ns: Some(70),
+            fall_ns: Some(50),
+            ..default
+        };
+        assert_ne!(
+            timing(64_000_000, 400_000, default).unwrap(),
+            timing(64_000_000, 400_000, measured).unwrap(),
+        );
         let out_of_range = Err(ConfigError::FrequencyOutOfRange);
-        // Too slow: 16 x 512 kernel cycles is the longest period.
-        assert_eq!(timing(64_000_000, 1_000), out_of_range);
-        // Faster than half the kernel clock: used to program SCLL = 0.
-        assert_eq!(timing(1_000_000, 600_000), out_of_range);
-        assert_eq!(timing(64_000_000, 0), out_of_range);
-        // The extremes that do fit.
-        assert_eq!(timing(1_000_000, 500_000).unwrap().scll, 0);
-        assert_eq!(timing(16 * 512 * 1_000, 1_000).unwrap().presc, 15);
+        assert_eq!(timing(64_000_000, 1, default), out_of_range);
+        assert_eq!(timing(1_000_000, 600_000, default), out_of_range);
+        assert_eq!(timing(64_000_000, 0, default), out_of_range);
+        assert_eq!(timing(64_000_000, 1_000_001, default), out_of_range);
+        assert_eq!(timing(0, 100_000, default), out_of_range);
+        let slow_edges = Config {
+            rise_ns: Some(121),
+            ..default
+        };
+        assert_eq!(timing(64_000_000, 1_000_000, slow_edges), out_of_range);
     }
 
     #[test]

@@ -41,7 +41,7 @@
 # SysTick rate on Linux's clock.
 # docs/book/src/dev/verification/runtime-runs.md is the runbook.
 #
-# The UART, DMA, CAN and timer firmware report HIL E11 and E14 through E16.
+# The peripheral parity firmware reports HIL E11 through E16.
 #
 # imx95 needs the System Manager's `rpmsg` configuration in the boot image
 # (imx-sm configs/other/mx95frdmrpmsg.cfg on the FRDM,
@@ -68,6 +68,10 @@ RUNTIME=0
 grep -q "HIL D1 " "$DIST/firmware/"*.elf 2>/dev/null && RUNTIME=1
 UART_CHECK=0
 grep -q "HIL E11 " "$DIST/firmware/"*.elf 2>/dev/null && UART_CHECK=1
+SPI_CHECK=0
+grep -q "HIL E12 " "$DIST/firmware/"*.elf 2>/dev/null && SPI_CHECK=1
+I2C_PARITY_CHECK=0
+grep -q "HIL E13 " "$DIST/firmware/"*.elf 2>/dev/null && I2C_PARITY_CHECK=1
 SCATTER_CHECK=0
 grep -q "HIL E14 " "$DIST/firmware/"*.elf 2>/dev/null && SCATTER_CHECK=1
 CAN_CHECK=0
@@ -267,6 +271,14 @@ fi
 if [ "$UART_CHECK" = 1 ]; then
   STAGES="$STAGES
 E11 yes HWCHK-E1.1 UART framing, flow control and DMA receive"
+fi
+if [ "$SPI_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E12 yes HWCHK-E1.2 SPI DMA loopback"
+fi
+if [ "$I2C_PARITY_CHECK" = 1 ]; then
+  STAGES="$STAGES
+E13 yes HWCHK-E1.3 I2C DMA and ten-bit target"
 fi
 if [ "$SCATTER_CHECK" = 1 ]; then
   STAGES="$STAGES

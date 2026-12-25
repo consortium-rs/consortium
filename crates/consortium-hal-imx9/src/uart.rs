@@ -1415,6 +1415,12 @@ impl<'d> Uart9<'d, Async> {
 }
 
 impl<M: Mode> Uart9<'_, M> {
+    /// Drive or release the shared TX pin in single-wire mode.
+    /// Flush before switching to receive.
+    pub fn set_transmit_direction(&mut self, transmitting: bool) {
+        self.0.set_transmit_direction(transmitting);
+    }
+
     fn try_read_word(&self) -> Option<Result<u16, Error>> {
         let rx = &self.0.rx.half;
         if let Err(error) = check_and_clear_errors(rx.regs) {
