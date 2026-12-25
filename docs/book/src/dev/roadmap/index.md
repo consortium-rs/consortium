@@ -113,9 +113,9 @@ None open. New questions go here until they are decided.
 
 ## Decisions
 
-- **Workspace size.** Aim for [fewer than 30 members](simplify.md#workspace-size)
-  when the roadmap is complete. COM-B1 adds three packages and retires
-  `consortium-dbg`, a net increase of two.
+- **Workspace size.** Prefer [30 or fewer workspace members](simplify.md#workspace-size).
+  COM-B1 brings the total to 28. SUP-F2 adds `consortium-cfg-wasm` for a
+  projected 29. Exceed 30 only when a separate crate is necessary.
 
 - **A SysTick core never sleeps** (2026-12-22, `SUP-D5.2`). SysTick lost time across
   `WFE` on the i.MX 93 CM33. Rather than rule per family, every core whose time

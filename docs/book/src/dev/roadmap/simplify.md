@@ -1,9 +1,9 @@
 # Simplify (`CLN`)
 
-The workspace had 45 members before `CLN-B` and 26 after. A crate boundary is justified by a proc-macro, publishing
-or licensing (`*-sys` crates, `consortium-data`'s BSD-3-Clause data); a target split a
-feature cannot express; or heavy optional dependencies most users should not compile.
-Anything else merges.
+The workspace had 45 members before `CLN-B` and 26 after. Prefer extending an
+existing crate when a module or feature meets the need. A separate crate
+can be justified by proc-macro requirements, publishing or licensing,
+incompatible build targets, or heavy dependencies that most users can skip.
 
 - [ ] **`CLN-A` Measurements.** Record the crate graph, feature matrix, public
       API size, compile times and generated Rust size together.
@@ -23,18 +23,18 @@ Anything else merges.
 
 ## Workspace size
 
-The target at roadmap completion is **fewer than 30 workspace members**.
-Count the `workspace_members` returned by `cargo metadata --no-deps --format-version 1`,
-including `examples/melt-pot/shared`. Excluded example projects and external
-dependencies do not count.
+Prefer **30 or fewer workspace members**. The current plan leaves room for
+one more member within that preference. If a change would exceed 30,
+explain why an existing crate or feature cannot meet the requirement.
+The count alone does not block a necessary addition.
 
-| Change                                                                          | Projected members |
-| ------------------------------------------------------------------------------- | ----------------: |
-| Current workspace, 25 packages under `crates/` and the shared example           |                26 |
-| Add `consortium-ipc-rpmsg`                                                      |                27 |
-| Add `consortium-dbg-memory` and `consortium-dbg-rpmsg`, retire `consortium-dbg` |                28 |
+| Milestone                                                               | Change                                                                          | Workspace members |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------: |
+| Current                                                                 | 25 packages under `crates/` and `examples/melt-pot/shared`                      |                26 |
+| [COM-B1](../communication/com-b1-rpmsg.md)                              | Add `consortium-ipc-rpmsg`                                                      |                27 |
+| [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)      | Add `consortium-dbg-memory` and `consortium-dbg-rpmsg`, retire `consortium-dbg` |                28 |
+| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-crate) | Add `consortium-cfg-wasm`                                                       |                29 |
 
-This projection covers [COM-B1](../communication/com-b1-rpmsg.md) alone.
-The remaining tracks together have room for one more net member. Account
-for planned additions and consolidations in `CLN-A` before committing to
-new package boundaries, particularly for new chip families and expansion services.
+Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
+This includes unpublished members such as the planned WASM package.
+The projection assumes no other net additions after COM-B1.
