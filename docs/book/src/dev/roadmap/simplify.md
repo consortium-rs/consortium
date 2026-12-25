@@ -81,8 +81,8 @@ Retire the standalone workspace package once those paths work.
 
 ## Workspace size
 
-Prefer **30 or fewer workspace members**. The projected 26 leaves room for
-four more. If a change would exceed 30, explain why an existing crate or
+Prefer **30 or fewer workspace members**. The projection reaches 30
+with the four proposed NPU and CRY packages. If a change would exceed 30, explain why an existing crate or
 feature cannot meet the requirement. The count alone does not block a
 necessary addition.
 
@@ -94,6 +94,10 @@ necessary addition.
 | [COM-B1.1–7](../communication/com-b1-rpmsg.md)                           | Add `consortium-ipc-rpmsg`                                 |                25 |
 | [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)       | Add both debug backends and retire `consortium-dbg`        |                26 |
 | [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`              |                26 |
+| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                                       |                27 |
+| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                                       |                28 |
+| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                              |                29 |
+| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets            |                30 |
 
 Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
 Additional binary targets and registry dependencies do not add members.

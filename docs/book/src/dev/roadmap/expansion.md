@@ -30,6 +30,25 @@ The proposed QEMU run covers the A-core, OP-TEE and Linux side. No simulator mod
 cores with their doorbells and shared memory (Renode is worth evaluating per core), so
 simulator coverage is per subsystem, not the whole SoC.
 
+## Planned packages
+
+The [workspace projection](simplify.md#workspace-size) assumes four new
+packages. The roadmap IDs identify the work. The [architecture](../architecture.md)
+determines which layer owns each package.
+
+| Milestone         | Proposed package          | Layer     | Responsibility                                                           |
+| ----------------- | ------------------------- | --------- | ------------------------------------------------------------------------ |
+| EXP-C             | `consortium-npu`          | Expansion | Linux inference service, model selection and runtime adapters            |
+| EXP-D1            | `consortium-cry`          | Expansion | Chip-independent call interface, service policy and errors               |
+| EXP-D2            | `consortium-cry-stm32mp2` | Support   | STM32MP2 hardware access for the secure M33 service                      |
+| EXP-D3 and EXP-D4 | `consortium-cry-imx9`     | Support   | ELE access for the i.MX 93 secure M33 and the i.MX 95 M7 where permitted |
+
+Keep the provider traits shared by Expansion and Support in the existing
+contract kernel. Generated firmware connects the selected provider to
+`consortium-cry`. Neither layer needs a dependency on the other.
+The two i.MX targets share a package while retaining their distinct access
+policies. The NPU projection assumes runtime adapters fit in one package.
+
 ## EXP-C NPU inference
 
 The Linux application owns the model and schedules inference on the board's

@@ -115,8 +115,9 @@ None open. New questions go here until they are decided.
 
 - **Workspace size.** Prefer [30 or fewer workspace members](simplify.md#workspace-size).
   CLN-G reduces the count from 26 to 24. COM-B1 brings it back to 26.
-  SUP-F2 adds a binary target within `consortium-cfg`. A separate crate
-  can still be justified when necessary.
+  SUP-F2 adds a binary target within `consortium-cfg`. The [proposed NPU
+  and CRY packages](expansion.md#planned-packages) bring the projection to 30.
+  Further additions need a reason to use a separate crate.
 
 - **A SysTick core never sleeps** (2026-12-22, `SUP-D5.2`). SysTick lost time across
   `WFE` on the i.MX 93 CM33. Rather than rule per family, every core whose time
