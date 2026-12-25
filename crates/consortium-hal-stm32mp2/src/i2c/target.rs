@@ -66,6 +66,9 @@ impl<'d> I2cTarget<'d> {
         r.CR1().write(|w| w.set_GCEN(general_call));
         r.CR2().write(|_| {});
         r.OAR2().write(|w| w.set_OA2EN(false));
+        // Clearing PE does not clear OA1EN. Disable matching before
+        // updating the address and address mode.
+        r.OAR1().modify(|w| w.set_OA1EN(false));
         r.OAR1().write(|w| {
             w.set_OA1(if ten_bit { address } else { address << 1 });
             w.set_OA1MODE(ten_bit);
