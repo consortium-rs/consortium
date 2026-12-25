@@ -74,7 +74,7 @@ runs of the secure-stage firmware hit this on the second run.
 
 ## Issue 3: A-Core Suspend Takes Grants Back
 
-Recorded as decision 3 of the [secure stage design](../support/pmi/secure-stage.md#decisions).
+Recorded as decision 3 of the [secure stage design](../stale/secure-stage.md#decisions).
 TF-A rewrites `TRDC_N` and `TRDC_W` from its own table when NICMIX or WAKEUPMIX powers
 back up after a Linux suspend. A non-secure controller-core firmware that kept running
 loses OCRAM (its IPC window and debug ring) and any GPIO2–4 or AIPS2/3 peripheral, with

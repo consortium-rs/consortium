@@ -27,6 +27,11 @@ readme                 = "README.md"
 repository.workspace   = true
 rust-version.workspace = true
 
+# The trusted side documents the shared API without linking a native OP-TEE client.
+[package.metadata.docs.rs]
+no-default-features = true
+features            = ["ta"]
+
 [features]
 ca = ["consortium-core/log-tracing", "dep:optee-teec", "dep:tokio"]
 # Opt-in `defmt` routing for TA-side builds. Not implied by `ta`: `defmt`

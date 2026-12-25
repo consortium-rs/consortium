@@ -116,7 +116,7 @@ Generated `init()` talks to the System Manager as agent `M7` on `MU5`'s A window
 3. Put `build/<name>/m33_image.bin` into `imx-boot` (in Yocto, an `imx-system-manager` bbappend), rebuild and flash it.
 4. Disable in Linux's device tree every node whose device moved to the M7: `consortium.dtsi` does this for the devices this manifest gives it.
 
-`docs/book/src/dev/support/hal/sup-c3-imx95.md` ("Granting resources on the board") walks through these steps.
+[Granting resources on the board](https://book.csti.dev/support/grants.html#imx-95-and-952) walks through these steps.
 
 Of the shipped configurations, NXP's i.MX 952 boards boot `configs/other/mx952frdmrpmsg.cfg` or `configs/other/mx952evkrpmsg.cfg`.
 ==> gaps against other/mx952frdmrpmsg.cfg

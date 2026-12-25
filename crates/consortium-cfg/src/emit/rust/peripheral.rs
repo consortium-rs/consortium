@@ -75,7 +75,7 @@ pub struct PeripheralInstance {
 pub struct Peripherals {
     /// Chip HAL crate path, e.g. `::consortium_hal_imx9`.
     pub hal_crate: String,
-    /// Instances for every core; [`Peripherals::initialize`] filters by core.
+    /// Instances for every core; `Peripherals::initialize` filters by core.
     pub instances: Vec<PeripheralInstance>,
     pub(crate) gpios: Vec<super::assignment::GpioAssignment>,
     pub(crate) family: crate::target::Family,

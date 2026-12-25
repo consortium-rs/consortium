@@ -36,9 +36,9 @@
 //! [`PropValue::Raw`], so an unfamiliar construct round-trips
 //! rather than failing the whole file.
 //!
-//! [`Include`]: consortium_cfg::dts::ast::Include
-//! [`PropValue::Raw`]: consortium_cfg::dts::ast::PropValue::Raw
-//! [`Reference`]: consortium_cfg::dts::ast::Reference
+//! [`Include`]: crate::dts::ast::Include
+//! [`PropValue::Raw`]: crate::dts::ast::PropValue::Raw
+//! [`Reference`]: crate::dts::ast::Reference
 //!
 //! For fragments this module emits, parsing is the inverse of printing:
 //! `parse_dts(x.to_dts())?.to_dts() == x.to_dts()`.

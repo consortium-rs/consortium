@@ -1,5 +1,8 @@
 # Configuration Pipeline (Design Note)
 
+> **Archived.** See the [current pipeline](../toolchain/pipeline.md) and the
+> separate [SUP-D4 proposal](../support/cfg/sup-d4-complete-generated-trees.md).
+
 **Date:** 2026-12-05
 **Status:** SUP-B1.0–B1.5 implemented (2026-12-06). SUP-B1.3 emits Linux DTS fragments and wrappers.
 SUP-B1.5 is the clock and time-driver work; see the [clock](#stages) and
@@ -16,15 +19,15 @@ is a `consortium.dtsi` the board `.dts` includes, plus a two-line wrapper the bu
 compiles. Boot-firmware inputs (RIF, flexgen, the System Manager configuration) are
 snippets with a report, pasted into the user's files. Generating complete, consolidated
 trees and boot-firmware files (one resolved `/ { }`, nodes placed under the parent that
-covers them, edits in place) moves to [SUP-D4](#sup-d4-complete-generated-trees).
+covers them, edits in place) moves to [SUP-D4](../support/cfg/sup-d4-complete-generated-trees.md).
 Comparing reprinted board trees with working ones from the FRDM-i.MX93, FRDM-i.MX95
 and STM32MP257F-DK showed how much that needs, mostly outside the IR.
 **Scope:** the refactor and the fragment output are `SUP-B1`. `SUP-C` adds the
 per-family plans and their snippets. `SUP-D4` adds complete generated trees.
 **Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
-**Builds on:** the [access-control IR](../hal/pin-assignment.md#access-control-ir), the
-[roadmap](../../roadmap/support.md#sup-b-shared-seams) (`SUP-B1`) and the
-[i.MX 93 secure stage](../pmi/secure-stage.md), whose grant table is one of the backends.
+**Builds on:** the [access-control IR](pin-assignment.md#access-control-ir), the
+[roadmap](../roadmap/support.md#sup-b-shared-seams) (`SUP-B1`) and the
+[i.MX 93 secure stage](secure-stage.md), whose grant table is one of the backends.
 
 ## Why change it
 
@@ -606,7 +609,7 @@ kind adds one mapping.
 
 Decided on 2026-12-06 and revised on 2026-12-10. This is the manifest and IR side of
 SUP-C0.1 (clock enable) and SUP-C0.2 (clock frequency) in the
-[roadmap](../../roadmap/index.md). The schema and the IR are stage
+[roadmap](../roadmap/index.md). The schema and the IR are stage
 B. SUP-C claims gates and checks rates. Since 2026-12-10 a controller core never sets
 a rate on any family: requests are rejected (`CFG0811`), and the manifest describes the
 board's tree instead ([Board clock declarations](#board-clock-declarations)).
@@ -1120,7 +1123,7 @@ its own SysTick:
 - **a SysTick core never sleeps** (`SUP-D5.2`, decided 2026-12-22). On the FRDM-i.MX93,
   SysTick stopped, or its exception was taken late, while the CM33 slept in `WFE`, even
   in GPC RUN with `SLEEPDEEP` clear. The DWT cycle counter kept running
-  ([log](../../verification/log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
+  ([log](../verification/log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
   Rather than rule per family, every SysTick core is kept awake:
   - `csti` sets `CONSORTIUM_NEVER_SLEEP` (`consortium_data::config::NEVER_SLEEP_ENV`) on
     that firmware's `cargo build` and `cargo check`;
@@ -1143,7 +1146,7 @@ its own SysTick:
   registration in SUP-C1.4. Other instances open as each passes board validation.
   i.MX 9 moves registration and rate resolution in its family stages.
 - **SUP-D5: implemented (2026-12-20).** `"systick"`, and the CM0+ fallback
-  ([roadmap](../../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
+  ([roadmap](../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
 - **SUP-D5.2: Done (2026-12-22).**
 
 ## Diagnostics
@@ -1252,7 +1255,7 @@ pub struct Diagnostic {
 | `resources` | Ownership, claims and their origins                     |
 | `pinout`    | Package balls, pads and assigned functions              |
 
-All three default to text. Use `--format json` for a [schema 1 report](../../changelog/support.md#inspection-report-schema-1)
+All three default to text. Use `--format json` for a [schema 1 report](../changelog/support.md#dec-23-2026)
 or `--format html` for a standalone interactive page. Only clocks also support
 `--format dot`. The JSON contract belongs to the views in `emit::view`. The
 internal `SystemIr` has no public serialization format.
@@ -1285,15 +1288,15 @@ no parent recorded there.
 
 **STM32MP257F-DK**
 
-![Clock tree for melt-pot on STM32MP257F-DK](clock-trees/stm32mp25.svg)
+![Clock tree for melt-pot on STM32MP257F-DK](../support/cfg/clock-trees/stm32mp25.svg)
 
 **FRDM-i.MX93**
 
-![Clock tree for melt-pot on FRDM-i.MX93](clock-trees/imx93.svg)
+![Clock tree for melt-pot on FRDM-i.MX93](../support/cfg/clock-trees/imx93.svg)
 
 **FRDM-i.MX95**
 
-![Clock tree for melt-pot on FRDM-i.MX95](clock-trees/imx95.svg)
+![Clock tree for melt-pot on FRDM-i.MX95](../support/cfg/clock-trees/imx95.svg)
 
 ### Rich peripherals
 
@@ -1309,15 +1312,15 @@ resources` shows the same manifests by owner.
 
 **STM32MP257F-DK**
 
-![Rich clock tree on STM32MP257F-DK](clock-trees/stm32mp25-rich.svg)
+![Rich clock tree on STM32MP257F-DK](../support/cfg/clock-trees/stm32mp25-rich.svg)
 
 **FRDM-i.MX93**
 
-![Rich clock tree on FRDM-i.MX93](clock-trees/imx93-rich.svg)
+![Rich clock tree on FRDM-i.MX93](../support/cfg/clock-trees/imx93-rich.svg)
 
 **FRDM-i.MX95**
 
-![Rich clock tree on FRDM-i.MX95](clock-trees/imx95-rich.svg)
+![Rich clock tree on FRDM-i.MX95](../support/cfg/clock-trees/imx95-rich.svg)
 
 ## Tests
 
@@ -1360,42 +1363,6 @@ hand-off; it no longer renders any configuration text itself.
 `Session`, `bridge` and `components` go away. Since the project is pre-release, no
 compatibility layer is kept for them.
 
-## SUP-D4: complete generated trees
-
-Deferred on 2026-12-06 from SUP-B1.3, and written down here so the fragment work does not
-close doors. Nothing in this section is built before SUP-D. Every item replaces a
-piece with the complete file it belongs in, using the same inputs, so the schema and the
-IR do not change for it. (The SUP-D SysTick time driver is a runtime item, described
-under [Time driver](#systick-sup-d5).)
-
-- **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
-  applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
-  root, no `/delete-*/` (properties are simply left out). This replaces the wrapper.
-  The printer keeps references as `&label` and prints cells in hex.
-- **Placement by address.** A new node goes under the deepest node whose `ranges` map
-  its window, with `reg` in that parent's `#address-cells`/`#size-cells` and address
-  space. `/reserved-memory` stays where it is.
-- **A `[board]` section and devkit presets.** A custom board names its own file
-  (`[board] dts`, a path beside `Consortium.toml`, plus include directories); a devkit
-  is a `consortium-data` preset naming the vendor kernel's board file, the remoteproc
-  target and the board's secure-world defaults. Exactly one of the two is given, which
-  replaces `[dts] base`. With fragments, a custom board needs none of this: the user
-  includes `consortium.dtsi` in their own build.
-- **Complete boot-firmware files, as base plus edits.** The board's own file (or the
-  preset's) is the base, Consortium rewrites the entries the manifest owns, and prints
-  the whole file. This replaces the snippets:
-  - STM32MP2: OP-TEE's `-rif.dtsi` (RIFSC, GPIO pins, IPCC channels, RISAF/RISAB
-    regions), its `-resmem.dtsi` (the regions RISAF entries hang off) and its
-    `-rcc.dtsi` (flexgen channels for owned peripherals, PLLs left as they are);
-  - i.MX 95: the System Manager configuration (grants and clock defaults).
-- **Conflicts against the base become errors.** An entry the base locks (`RIF_LOCK`),
-  keeps secure (`RIF_SEC`: `I2C7` for the STPMIC2, `IWDG1`), or gives to another core,
-  and that the manifest assigns differently, is reported with the owner it already has.
-  This adds the A-core's secure world as an owner the IR can name.
-- **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
-  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
-  node, and places i.MX 93's `mu1` elsewhere.
-
 ## Migration
 
 All six items are `SUP-B1`. SUP-B1.1 and SUP-B1.2 are pure refactors: their evidence is that every
@@ -1419,7 +1386,7 @@ and a half weeks to `SUP-B`.
 Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
 through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
 `.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
-SUP-B and C, with complete generation in [SUP-D](#sup-d4-complete-generated-trees);
+SUP-B and C, with complete generation in [SUP-D](../support/cfg/sup-d4-complete-generated-trees.md);
 on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
 PLL parameters, `expect` without grants, and runtime checks on by default with
 per-entry and per-build opt-outs. Every manifest rate and tolerance is an integer in Hz: unit

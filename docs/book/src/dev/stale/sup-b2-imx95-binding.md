@@ -1,13 +1,15 @@
 # SUP-B2 i.MX 95 System Manager Binding (Plan)
 
+> **Archived.** Completed implementation plan. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/support/assistance.md#scmi-shared-memory).
+
 **Date:** 2026-12-05
-**Status:** Done (2026-12-07); see the [changelog](../../changelog/support.md#dec-7-2026) and the [board run](../../verification/log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
-[roadmap](../../roadmap/support.md#sup-b-shared-seams)
-(the first SUP-B step is the [Configuration Pipeline](../cfg/pipeline.md), SUP-B1).
+**Status:** Done (2026-12-07); see the [changelog](../changelog/support.md#dec-7-2026) and the [board run](../verification/log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
+[roadmap](../roadmap/support.md#sup-b-shared-seams)
+(the first SUP-B step is the [Configuration Pipeline](pipeline.md), SUP-B1).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; SUP-B supports
 NXP's official and `rpmsg` System Manager configurations only; the BASE board check
 moves into SUP-B. No open questions.
-**Scope:** the first item of [What is not built](index.md#what-is-not-built): which MU,
+**Scope:** the first item of [What is not built](references/platform-management.md#what-is-not-built): which MU,
 which lines and which SMT window the System Manager gives the M7, recorded in the chip
 database, with configuration reserving them. Plus the agent changes the record turns
 out to need. Lowering clock and pin settings into SCMI calls (SUP-C0.1–SUP-C0.3) and the System
@@ -170,7 +172,7 @@ The System Manager owns MU5's B side and uses the A side's lines 0–2 whether o
 firmware ever calls it, so the reservation is unconditional on a chip with a record:
 no `[[ipc.channel]]` may use MU5 on the M7.
 
-In the [pipeline](../cfg/pipeline.md#functions) this is the `ScmiAgent` function the
+In the [pipeline](pipeline.md#functions) this is the `ScmiAgent` function the
 note already sketches:
 
 - a `scmi` resolver adds the grants `DoorbellWindow { MU5, A }` and
@@ -235,12 +237,12 @@ agent in generated `init()`.
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------- |
 | SUP-B2.1  | `PlatformDatabase` schema; the i.MX 95 and i.MX 952 records                                                                                    | `consortium-data` rule test; the `pac-test` provenance check | 1 day            |
 | SUP-B2.3  | The `scmi` resolver and its conflict                                                                                                           | one diagnostic UI test; IR snapshots                         | 0.5–1 day        |
-| SUP-B2.2  | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test pmi host`, `just check-pmi-m`                     | 1–1.5 days       |
+| SUP-B2.2  | SMT CRC32, vendor statuses, ECC-safe access, reply fence, window bound, completion, cross-checked payloads; the `MuDoorbell` same-channel test | `just test support host`, `just check-pmi-m`                 | 1–1.5 days       |
 | SUP-B2.4  | BASE check on the FRDM-i.MX95                                                                                                                  | see below; a dated log entry                                 | 1 day            |
 | **Total** |                                                                                                                                                |                                                              | **3.5–4.5 days** |
 
 The rows are in landing order. All four: done (2026-12-07); see the
-[changelog](../../changelog/support.md#dec-7-2026). The
+[changelog](../changelog/support.md#dec-7-2026). The
 System Manager's CRC is implemented in the agent with its own 16-entry table rather
 than a crate, whose byte- or slice-wise tables cost 1–16 KiB on a controller core. SUP-B2.2 depends on neither SUP-B2.1 nor SUP-B2.3. SUP-B2.4 needs both
 SUP-B2.1's values and SUP-B2.2's CRC and ECC-safe access, since the System Manager answers an
@@ -274,7 +276,7 @@ Passes when: the agent name reads back as `M7`, both completion forms return the
 answers, and one deliberately corrupted CRC comes back with status −129
 (`SM_ERR_CRC_ERROR`), which shows the System Manager checks it.
 
-**Passed on 2026-12-07** ([log](../../verification/log/dec-7-imx95-scmi.md)), on the third run. BASE
+**Passed on 2026-12-07** ([log](../verification/log/dec-7-imx95-scmi.md)), on the third run. BASE
 v2.1, vendor `NXP`, agent 1 `M7`, the same on both forms, and the corrupted CRC came
 back −129. Run 1 used the canonical `shmem` value as an address and bus-faulted. Run 2
 compared the 16-byte name fields whole, including the bytes after the NUL, which the

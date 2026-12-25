@@ -1,5 +1,7 @@
 # HAL Gap Analysis (Against Embassy)
 
+> **Archived.** This document records an earlier design or plan. See the [driver coverage](../../../support/index.md#driver-coverage) for current behavior. The [Support roadmap](../../roadmap/support.md) tracks remaining work on low power and peripheral coverage.
+
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`
 
@@ -116,10 +118,10 @@ instance.
       removed from both PACs. Pins and DMA requests are already in; clock fields (SUP-C0.1),
       every interrupt line (SUP-A3) and register versions remain.
 
-- [ ] **SUP-C0.1 Clock enable/reset per peripheral.** Generate the equivalent of Embassy's
-      `RccPeripheral` (`RCC_INFO` with refcounts for shared enable bits) for MP2 `RCC_xxxCFGR`
-      and i.MX 9 LPCG/`CLOCK_ROOT`, and call it from every constructor. Respect ownership:
-      on MP2 the A35 may own RCC, so make it an opt-in `Config` knob, not a silent write.
+- **SUP-C0.1 Clock enable/reset per peripheral.** Generate the equivalent of Embassy's
+  `RccPeripheral` (`RCC_INFO` with refcounts for shared enable bits) for MP2 `RCC_xxxCFGR`
+  and i.MX 9 LPCG/`CLOCK_ROOT`, and call it from every constructor. Respect ownership:
+  on MP2 the A35 may own RCC, so make it an opt-in `Config` knob, not a silent write.
   - The M33 **never writes the clock tree.** PLLs, flexgen channels (`XBARxCFGR`,
     `FINDIVxCFGR`, `PREDIVxCFGR`) and kernel muxes are RCC _local_ resources. The
     reference RIF config gives every one behind the M33's own peripherals to CID1,
@@ -161,18 +163,18 @@ instance.
       the controller core needs is its firmware's to change, through the A-core or
       a direct SCMI call, and is standardized only on demand.
 
-- [ ] **SUP-C0.2 Kernel-clock frequency.** Replace the `clock_hz` constructor argument with a
-      generated `frequency()` read from the live mux/divider registers (Embassy's
-      `ClockGen::gen_mux`). Keep an override for clocks the core cannot read.
+- **SUP-C0.2 Kernel-clock frequency.** Replace the `clock_hz` constructor argument with a
+  generated `frequency()` read from the live mux/divider registers (Embassy's
+  `ClockGen::gen_mux`). Keep an override for clocks the core cannot read.
 
-- [ ] **SUP-A6, SUP-C0.3 Typed pins.** Generate pad singletons and `PinFor<T, S>` impls with AF (MP2)
-      or IOMUXC mux + input-select (i.MX 9), applied by `assign_pins!` from generated
-      `init()` (constructors do not take signal pins; see the
-      [pin-assignment design](pin-assignment.md)). Reference: Embassy's
-      `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
-      _HAL side done (2026-12-05, SUP-A6); schema done (2026-12-06, SUP-B1.4); lowering
-      done on STM32MP2 and i.MX 93 (2026-12-11, SUP-C1.5, SUP-C2.5) and on i.MX 95/952
-      (2026-12-14, SUP-C3.2)._
+- **SUP-A6, SUP-C0.3 Typed pins.** Generate pad singletons and `PinFor<T, S>` impls with AF (MP2)
+  or IOMUXC mux + input-select (i.MX 9), applied by `assign_pins!` from generated
+  `init()` (constructors do not take signal pins; see the
+  [pin-assignment design](../pin-assignment.md)). Reference: Embassy's
+  `pin_trait_impl!` and `embassy-nxp`'s `generate_iomuxc`.
+  _HAL side done (2026-12-05, SUP-A6); schema done (2026-12-06, SUP-B1.4); lowering
+  done on STM32MP2 and i.MX 93 (2026-12-11, SUP-C1.5, SUP-C2.5) and on i.MX 95/952
+  (2026-12-14, SUP-C3.2)._
 
 - [x] **SUP-A1 Typed DMA requests.** Generate `TxDma<T>`/`RxDma<T>` per peripheral signal, and
       replace the hand tables in both `dma.rs` (MP2 has no USART/SPI/I2C/I3C/SAI entries;
@@ -203,28 +205,28 @@ instance.
       `embassy_embedded_hal::SetConfig` for UART, SPI and I2C so shared-bus helpers work.
       _Done (2026-12-05, SUP-A4)._ Safe constructors take `Assigned<'d, T>`, which reborrows with
       its `HwConfig`; a bare `Peri<'d, T>` goes through the `unsafe` `*_raw` constructors.
-- [ ] **SUP-D1 EXTI / GPIO edge interrupts.** Code landed 2026-12-19: `Input<'d, Async>`
-      with `embedded_hal_async::digital::Wait` over an EXTI driver on MP2 (no
-      `ExtiInput`: the pad's line is a type parameter of its assignment) and RGPIO
-      interrupt 1 on i.MX 9. Open until the board runs (`SUP-D1.8`). Plan:
-      [GPIO Edges](sup-d1-gpio-edges.md).
+- **SUP-D1 EXTI / GPIO edge interrupts.** Code landed 2026-12-19: `Input<'d, Async>`
+  with `embedded_hal_async::digital::Wait` over an EXTI driver on MP2 (no
+  `ExtiInput`: the pad's line is a type parameter of its assignment) and RGPIO
+  interrupt 1 on i.MX 9. Open until the board runs (`SUP-D1.8`). Plan:
+  [GPIO Edges](../sup-d1-gpio-edges.md).
 - [x] **SUP-A6 GPIO modes.** MP2 lacked pull, speed, open-drain, alternate-function and
       analog; i.MX 9 lacked IOMUXC pad control (mux, pull, drive, `SION`, input select).
       _Done (2026-12-05, SUP-A6)._ Open-drain is pad config, alternate functions are applied by
       `assign_pins!`, and `Input<'d, Async>` waits for SUP-D1.
-- [ ] **SUP-C0.2 Clock model.** A read-only view of the clock tree (MP2 flexgen
-      `XBAR`/`FINDIV`/`PREDIV`; i.MX 9 `CLOCK_ROOT`) with a `clocks()` accessor, following
-      `embassy-mcxa/src/clocks`.
-- [ ] **SUP-D3 Low power.** No stop-mode refcounts, RTC wakeup, or `low-power` executor
-      (`embassy-stm32/src/low_power.rs`, `embassy-mcxa/src/clocks/sleep.rs`).
+- **SUP-C0.2 Clock model.** A read-only view of the clock tree (MP2 flexgen
+  `XBAR`/`FINDIV`/`PREDIV`; i.MX 9 `CLOCK_ROOT`) with a `clocks()` accessor, following
+  `embassy-mcxa/src/clocks`.
+- **SUP-D3 Low power.** No stop-mode refcounts, RTC wakeup, or `low-power` executor
+  (`embassy-stm32/src/low_power.rs`, `embassy-mcxa/src/clocks/sleep.rs`).
 - [x] **SUP-D2 Executors and utilities.** `InterruptExecutor` support, `uid`, a `fmt.rs`
       shim, and `defmt::Format` on public config/error types. _Done (2026-12-19)._ The
       i.MX 9 `uid` is `SUP-D2.1`: the ID comes from the EdgeLock Enclave, not a register.
 
 ## SUP-E Breadth
 
-The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
-[SUP-E2 Missing Peripherals](sup-e2-peripherals.md).
+The plans are [SUP-E1 Driver Parity](../../support/hal/sup-e1-driver-parity.md) and
+[SUP-E2 Missing Peripherals](../../support/hal/sup-e2-peripherals.md).
 
 ### Per-driver feature parity (SUP-E1)
 
@@ -244,21 +246,21 @@ The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
 `dma`, `dma_channel`, `fdcan`, `gpio`, `hsem`, `i2c`, `i3c`, `iwdg`, `lptim`, `rcc`, `spi`,
 `timer`, `usart`). Missing, in rough priority for a coprocessor:
 
-- [ ] EXTI, PWR, SYSCFG, IPCC (the doorbell model lives in
-      `consortium_core::bell::ipcc` and its firmware constructor is
-      `consortium_hal_stm32mp2::bell::ipcc`, as implemented in
-      [SUP-C1.0](sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals))
-- [ ] RTC, TAMP, WWDG
+- EXTI, PWR, SYSCFG, IPCC (the doorbell model lives in
+  `consortium_core::bell::ipcc` and its firmware constructor is
+  `consortium_hal_stm32mp2::bell::ipcc`, as implemented in
+  [SUP-C1.0](../sup-c1-stm32mp2.md#sup-c10-doorbell-constructors-move-to-the-chip-hals))
+- RTC, TAMP, WWDG
 - [x] RIF: RIFSC, RISAF, RISAB, IAC
-      ([SUP-C1.2](sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check))
-- [ ] CRC, RNG, HASH, PKA
-- [ ] SAI, SDMMC, OCTOSPI, MDF/ADF, SPDIFRX
-- [ ] VREFBUF, DTS
+      ([SUP-C1.2](../sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check))
+- CRC, RNG, HASH, PKA
+- SAI, SDMMC, OCTOSPI, MDF/ADF, SPDIFRX
+- VREFBUF, DTS
 
 **i.MX 9.**
 
-- [ ] SAI, FlexSPI and FlexIO drivers (the PAC blocks exist for the latter two)
-- [ ] TRDC model (the i.MX counterpart of RIF)
+- SAI, FlexSPI and FlexIO drivers (the PAC blocks exist for the latter two)
+- TRDC model (the i.MX counterpart of RIF)
 
 ## Platform plumbing Embassy never needs
 
@@ -267,28 +269,28 @@ The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
       _Done (2026-12-07, SUP-B2)._ Generated code calls it from SUP-C3.
 
 - [x] **SUP-C1.6 STM32MP2 RIF ownership.** The HAL checks the RIFSC entry or DMA channel
-      CID before initialization ([SUP-C1.2](sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).
+      CID before initialization ([SUP-C1.2](../sup-c1-stm32mp2.md#sup-c12-rif-registers-and-the-cid-check)).
       `csti build` stages the entries the board's OP-TEE needs.
       _Done (2026-12-12, SUP-C1.6)._ The hardware check is SUP-C1.8.
-- [ ] **SUP-C2 i.MX 93 secure stage, then non-secure user code.**
-      The CM33 runs only a short generated secure stage at reset, then branches to user
-      code in non-secure state (`BXNS`), so user code matches the other families' controller
-      cores (see [CPU security state](hal-decisions.md#cpu-security-state)). The secure stage sets up the
-      SAU (non-secure code and data, plus a non-secure-callable region if any secure
-      service exists), routes the user's interrupts with `NVIC_ITNS`, sets `VTOR_NS`, and
-      does any setup that must be secure. _Revised 2026-12-08:_ the stage also keeps a
-      small set of CMSE services (`consortium-pmi-cmse`). Through them, the HAL's claim
-      seam enables clocks and claims pads after the handover. They enable and disable
-      only, take scalar arguments, and are written by hand in assembly because the CMSE
-      ABIs are not stable Rust. STM32MP2's M33 gets the same API over its register
-      backend, with a secure backend reserved. See
-      [Secure Stage and CMSE](../pmi/secure-stage.md).
-      _Prerequisite:_ stock TF-A grants the M33 (DID2) its TCM and every peripheral block
-      for **secure access only** (`secure = true`, TRDC `NSE` clear, in NXP `imx-atf`
-      `plat/imx/imx93/trdc_config.h`), so non-secure code could neither execute from TCM
-      nor reach a peripheral.
+- **SUP-C2 i.MX 93 secure stage, then non-secure user code.**
+  The CM33 runs only a short generated secure stage at reset, then branches to user
+  code in non-secure state (`BXNS`), so user code matches the other families' controller
+  cores (see [CPU security state](hal-decisions.md#cpu-security-state)). The secure stage sets up the
+  SAU (non-secure code and data, plus a non-secure-callable region if any secure
+  service exists), routes the user's interrupts with `NVIC_ITNS`, sets `VTOR_NS`, and
+  does any setup that must be secure. _Revised 2026-12-08:_ the stage also keeps a
+  small set of CMSE services (`consortium-pmi-cmse`). Through them, the HAL's claim
+  seam enables clocks and claims pads after the handover. They enable and disable
+  only, take scalar arguments, and are written by hand in assembly because the CMSE
+  ABIs are not stable Rust. STM32MP2's M33 gets the same API over its register
+  backend, with a secure backend reserved. See
+  [Secure Stage and CMSE](../secure-stage.md).
+  _Prerequisite:_ stock TF-A grants the M33 (DID2) its TCM and every peripheral block
+  for **secure access only** (`secure = true`, TRDC `NSE` clear, in NXP `imx-atf`
+  `plat/imx/imx93/trdc_config.h`), so non-secure code could neither execute from TCM
+  nor reach a peripheral.
 - [x] **SUP-C3.5 i.MX 95/952 System Manager configuration.** The i.MX 95/952 renderer of the
-      [access-control IR](pin-assignment.md#access-control-ir), the counterpart of SUP-C1.6's
+      [access-control IR](../pin-assignment.md#access-control-ir), the counterpart of SUP-C1.6's
       RIF snippet and SUP-C2's grant table. It emits the `imx-sm` `configs/*.cfg` lines for one
       logical machine per core (a snippet with a report until SUP-D generates the whole
       file): each owned peripheral, pad (`PIN_<pad>`), GPIO port, eDMA
@@ -299,16 +301,16 @@ The plans are [SUP-E1 Driver Parity](sup-e1-driver-parity.md) and
       before building: whether a device resource also carries its clock, reset and power
       rights, and whether assigning it ungates its LPCG (see
       [data sources](hal-decisions.md#data-sources)).
-- [ ] **SUP-C0.4 Linux-side exclusion of controller-owned resources.** Today `dts_render.rs`
-      disables a base-tree node only when a UIO doorbell window conflicts with it. A
-      `[peripheral.*]` or GPIO pin owned by a controller core must also keep Linux away: - disable the peripheral's node (`status = "disabled"`) in the generated `consortium.dtsi`,
-      and drop any `pinctrl` hog on its pads (the conflict rule already rejects pads an
-      enabled node uses); - reserve its DMA channels from Linux's driver (`dma-channel-mask` on the i.MX eDMA
-      nodes, as the i.MX 95 bring-up did by hand); - keep its clock on. On i.MX 93, Linux's `clk_disable_unused` gated LPIT1 and MU1_B
-      ([bring-up log](../../verification/log/oct-1-imx93.md)). SUP-C2 makes CCM read-only for user code
-      and opens gates through claims, but a claim made before Linux's late cleanup can
-      still be undone by it, so the DTS may still need to name the clocks
-      ([SUP-C, i.MX 93, decision 3](sup-c2-imx93.md#decisions)). On STM32MP2 RCC RIF and on i.MX 95/952 the SM already refuse Linux.
+- **SUP-C0.4 Linux-side exclusion of controller-owned resources.** Today `dts_render.rs`
+  disables a base-tree node only when a UIO doorbell window conflicts with it. A
+  `[peripheral.*]` or GPIO pin owned by a controller core must also keep Linux away: - disable the peripheral's node (`status = "disabled"`) in the generated `consortium.dtsi`,
+  and drop any `pinctrl` hog on its pads (the conflict rule already rejects pads an
+  enabled node uses); - reserve its DMA channels from Linux's driver (`dma-channel-mask` on the i.MX eDMA
+  nodes, as the i.MX 95 bring-up did by hand); - keep its clock on. On i.MX 93, Linux's `clk_disable_unused` gated LPIT1 and MU1_B
+  ([bring-up log](../../verification/log/oct-1-imx93.md)). SUP-C2 makes CCM read-only for user code
+  and opens gates through claims, but a claim made before Linux's late cleanup can
+  still be undone by it, so the DTS may still need to name the clocks
+  ([SUP-C, i.MX 93, decision 3](../sup-c2-imx93.md#decisions)). On STM32MP2 RCC RIF and on i.MX 95/952 the SM already refuse Linux.
 
       On STM32MP2 and i.MX 95/952 a firewall backs this up; on i.MX 93 before SUP-C2 a
       disabled node is the only thing keeping Linux out.

@@ -38,7 +38,10 @@ just fix
 ```
 
 Use `cargo test -p <crate>` while iterating; full-workspace commands can hit
-platform-sensitive crates. Subsystem bundles are `just test <ipc|tee|hmi|cfg|dbg|codec> host`.
+platform-sensitive crates. Run `just test <area> host` for a [host suite](docs/book/src/content/guide/getting-started.md).
+Choose `kernel`, `toolchain`, `support`, `communication`, `expansion`, `composition`
+or `maintenance`. Use `just test expansion tee` or `just test expansion hmi`
+for a single expansion subsystem.
 
 ### Host execution policy
 
@@ -46,10 +49,10 @@ Run non-Rust-build work directly on the host: Git and GitHub operations, Python 
 `uv`/`uvx`, Vite+ (`vp`), manifest and lockfile updates, formatters, and non-Rust linters.
 
 - **macOS** — route Rust builds, tests, Clippy, and publish verification through the
-  Linux container recipes (`just linux '...'`, `just linux-full '...'`). Linux-only
+  full Linux container (`just linux-full '...'`). Linux-only
   crates (`consortium-runtime-app`, `cogcore-sys`, `consortium-hmi-webkit`)
-  cannot compile natively at all. See the container notes in `AGENTS.md` — in particular,
-  do not set a global `CARGO_TARGET_DIR`, and pass a routable `--dns`.
+  cannot compile natively at all. See the [container notes](docs/book/src/dev/maintenance/assistance.md).
+  Do not set a global `CARGO_TARGET_DIR`, and pass a routable `--dns`.
 - **Linux** — the standard host environment and normal `just`/`cargo` commands.
 - **Windows** — run Rust build transactions inside WSL.
 

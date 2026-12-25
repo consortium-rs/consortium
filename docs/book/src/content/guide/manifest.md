@@ -91,8 +91,7 @@ The conventional application name is `linux`; controller names include `cm33` an
 ### `[[ipc.channel]]`
 
 Each entry describes one bidirectional typed channel. The current manifest pattern is
-`memory`; the UART transport is available as a crate API but is not lowered from this
-table yet.
+`memory`; UART and FDCAN are available through their Rust APIs.
 
 | Field                   | Meaning                                                       |
 | ----------------------- | ------------------------------------------------------------- |

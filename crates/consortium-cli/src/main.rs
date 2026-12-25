@@ -14,48 +14,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! `csti` — the Consortium command-line interface.
+//! Build, inspect and stage a Consortium project from `Consortium.toml`.
 //!
-//! A thin `clap` front end over [`consortium_builder`]. `csti build` drives the whole
-//! `Consortium.toml` pipeline: compile the Linux application and controller firmware
-//! (plus the OP-TEE TA and HMI frontend when the manifest declares them),
-//! post-process the firmware for Linux remoteproc, generate the endpoint modules,
-//! device tree, Kconfig fragment, boot integration, and systemd unit, then assemble a
-//! local `dist/` staging tree with a BitBake recipe.
+//! `csti` is the command-line frontend for `consortium-builder` and
+//! `consortium-cfg`. Use `csti --help` to list operations and `csti <command> --help`
+//! for flags. Build output is staged locally.
 //!
-//! It does **not** deploy: nothing is written to a live target filesystem.
-//!
-//! `csti check` is its fast loop, the `cargo check` of a whole system: it validates
-//! the manifest, writes the generated endpoint modules, and type-checks the
-//! firmware, TA, and application crates without linking or staging anything.
-//!
-//! `csti check --emit` inspects clocks, resources or the package pinout without
-//! building endpoints. `csti eda check` compares the manifest with a KiCad netlist.
-//!
-//! `csti new` scaffolds a project: a `Consortium.toml`, a root Cargo workspace, and
-//! the endpoint crates for one of the supported chips, optionally with an OP-TEE
-//! trusted application and a Cog/WebKit HMI.
-//!
-//! `csti fetch` is its network half: it resolves the same Cargo projects the
-//! build plan does and downloads their dependencies (plus each cross target's
-//! `std` and the HMI frontend's packages) ahead of time, so `csti build
-//! --linux <DIR> --offline` can then run from local caches alone.
-//!
-//! What the CLI adds beyond argument parsing is progress reporting — it passes a
-//! [`BuildReporter`](consortium_builder::BuildReporter) that keeps a persistent step
-//! prompt visible underneath cargo, `vp`, and BitBake output, so a long cross-compile
-//! still says which stage it is in.
-//!
-//! This crate publishes as `csti`, matching the binary: `consortium-cli` and the bare
-//! `consortium` name are both taken on crates.io by unrelated projects. The source
-//! directory keeps its descriptive name, so cargo invocations use `-p csti`.
-//!
-//! # Place in the architecture
-//!
-//! **Toolchain.** Builds use `consortium-builder`. Read-only views and KiCad
-//! netlist checks use `consortium-cfg` directly. The CLI links into no target.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/guide/build-and-deploy.html)
 
 mod build;
 mod check;

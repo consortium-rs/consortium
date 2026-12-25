@@ -46,16 +46,15 @@ CLIPPY_CHANGELOG_URL = (
     "https://raw.githubusercontent.com/rust-lang/rust-clippy/master/CHANGELOG.md"
 )
 
-# The host bundle CI runs (`.github/workflows/host-tests.yml`), plus HMI, which
-# the full Linux image can link. Recipes are expanded into their individual
-# cargo commands so one failing crate does not hide the rest.
+# Expand only Rust suites. Maintenance runs natively and tests this script.
+# The full Linux image also supports the HMI subset skipped by host CI.
 TEST_RECIPES = (
-    "test-dbg-host",
-    "test-codec-host",
-    "test-cfg-host",
-    "test-ipc-host",
-    "test-tee-host",
-    "test-hmi-host",
+    "test-kernel-host",
+    "test-toolchain-host",
+    "test-support-host",
+    "test-communication-host",
+    "test-expansion-host",
+    "test-composition-host",
 )
 # Fail on any snapshot drift: insta and `consortium-cfg`'s artifacts snapshot
 # otherwise rewrite themselves outside CI, and trybuild fails by default.

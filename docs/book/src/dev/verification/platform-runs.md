@@ -2,11 +2,10 @@
 
 **Date:** 2026-12-15
 **Covers:** the board runs that close SUP-C on each family:
-[SUP-C1.8](../support/hal/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
-[SUP-C2.9](../support/hal/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
-[SUP-C3.6](../support/hal/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
-**Not covered:** SUP-C1.9 (STM32MP235 on the DK, see [Gaps](#gaps)), SUP-C1.10 and
-SUP-C3.7 (no board).
+[SUP-C1.8](../stale/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
+[SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
+[SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
+[BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks additional parts.
 
 Each board has a `Consortium.platform.toml` beside its bring-up manifest: the bring-up
 body (IPC, the debug ring, the time driver) plus resources the controller core owns.
@@ -184,15 +183,13 @@ of it that can run here.
 
 ## Gaps
 
-- **SUP-C1.9 (STM32MP235).** The same firmware cannot simply be rebuilt for the MP235
+- **BRD-A1 (STM32MP235).** The same firmware cannot simply be rebuilt for the MP235
   image: the MCU crate selects the HAL's `stm32mp25x` feature in its `Cargo.toml`, and a
   `stm32mp235…` manifest needs `stm32mp23x`. Writing that run needs a way for the
   example to select the chip feature first.
 
 ## After a run
 
-Mark the item `Done (YYYY-MM-DD)` in the [Support roadmap](../roadmap/support.md) and its
-plan only when every stage passes, describe the run in the
-[Support changelog](../changelog/support.md) under that date, add one line to the
-[project changelog](../changelog/index.md), and write the dated log entry with the stage
-table.
+Record the board, image, manifest and stage results in a dated engineering log.
+When all required stages pass, update the [Boards roadmap](../roadmap/boards.md),
+the [board changelog](../changelog/boards.md) and the [project timeline](../changelog/index.md).

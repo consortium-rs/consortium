@@ -1,5 +1,7 @@
 # HAL Decisions
 
+> **Archived.** This document records an earlier design or plan. See the [HAL internals](../../support/hal/index.md) for current behavior.
+
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 
 ## Database
@@ -37,20 +39,20 @@ generated metadata and its lowering (`SUP-A`, `SUP-C0`) is now made, on all thre
 [clock decisions](#clock-decisions-2026-12-03) below the table), so what remains is
 implementation. The i.MX 95/952 halves of SUP-C0.1 and SUP-C0.2 wait on SUP-B2's binding:
 
-| Item             | Decided                                                                                                                                        | Data and hardware facts                                                                                          | Implemented           | Remaining                                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SUP-A2           | Yes: generator-side data, no runtime `METADATA`                                                                                                | Pins, DMA requests, every interrupt line and clock gates generated; `just pac-test` checks them                  | Yes (2026-12-03)      | Register versions, when a driver needs them                                                                                                                 |
-| SUP-C0.1         | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable                                                         | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`                         | No                    | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates are claimed through the [CMSE services](../pmi/secure-stage.md) (SUP-C2) |
-| SUP-C0.2         | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI                                                                   | Confirmed on hardware: the M33 reads flexgen unfiltered                                                          | No                    | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                                            |
-| SUP-A6, SUP-C0.3 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR, `HwConfig`, named `[gpio]`, one `assign_pins!` with per-chip appliers | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF                          | HAL side (2026-12-05) | Schema (SUP-B) and per-family lowering (SUP-C); see the [implementation plan](pin-assignment.md#implementation-plan)                                        |
-| SUP-A1           | Yes; STM32MP2 cut 2 only                                                                                                                       | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes                   | None                                                                                                                                                        |
-| SUP-A4           | Embassy's `interrupt_mod!` / `bind_interrupts!`                                                                                                | None needed                                                                                                      | Yes (2026-12-05)      | i.MX 95 I2C check (SUP-C, step 11)                                                                                                                          |
-| SUP-A3           | Includes the eDMA paired-line fix and the IRQSTEER driver                                                                                      | Direct DMA lines verified on all three boards; IRQSTEER register model and source `n` → input `n - 234` measured | Yes (2026-12-03)      | Measure i.MX 952's steering (assumed alike)                                                                                                                 |
-| SUP-A5           | Typed bindings for each async driver, grouped by CPU vector                                                                                    | None needed                                                                                                      | Implemented           | Hardware check of generated IRQSTEER dispatch                                                                                                               |
+| Item             | Decided                                                                                                                                        | Data and hardware facts                                                                                          | Implemented           | Remaining                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SUP-A2           | Yes: generator-side data, no runtime `METADATA`                                                                                                | Pins, DMA requests, every interrupt line and clock gates generated; `just pac-test` checks them                  | Yes (2026-12-03)      | Register versions, when a driver needs them                                                                                                             |
+| SUP-C0.1         | STM32MP2: gate in generated `init()`, never write the clock tree; i.MX 95: SCMI enable                                                         | RIF behaviour from RM0457 and ST's reference project; i.MX 93 LPCG offsets in `clock.rs`                         | No                    | Generated `enable()`/`reset()` per peripheral, called from `init()`; i.MX 93 gates are claimed through the [CMSE services](../secure-stage.md) (SUP-C2) |
+| SUP-C0.2         | Read live: STM32MP2 RCC; i.MX 93 CCM via a read-only grant; i.MX 95 via SCMI                                                                   | Confirmed on hardware: the M33 reads flexgen unfiltered                                                          | No                    | Generated `frequency()` on STM32MP2; i.MX 93 and i.MX 95 sources                                                                                        |
+| SUP-A6, SUP-C0.3 | Option A, GPIO per pin (STM32MP2) or per port (i.MX), access-control IR, `HwConfig`, named `[gpio]`, one `assign_pins!` with per-chip appliers | i.MX 93 pads and GPIO settled on hardware; i.MX 95 pins over SCMI; STM32MP2 per-pin RIF                          | HAL side (2026-12-05) | Schema (SUP-B) and per-family lowering (SUP-C); see the [implementation plan](../pin-assignment.md#implementation-plan)                                 |
+| SUP-A1           | Yes; STM32MP2 cut 2 only                                                                                                                       | Generated impls checked by `just pac-test`; DMA verified on all three boards (2026-12-03)                        | Yes                   | None                                                                                                                                                    |
+| SUP-A4           | Embassy's `interrupt_mod!` / `bind_interrupts!`                                                                                                | None needed                                                                                                      | Yes (2026-12-05)      | i.MX 95 I2C check (SUP-C, step 11)                                                                                                                      |
+| SUP-A3           | Includes the eDMA paired-line fix and the IRQSTEER driver                                                                                      | Direct DMA lines verified on all three boards; IRQSTEER register model and source `n` → input `n - 234` measured | Yes (2026-12-03)      | Measure i.MX 952's steering (assumed alike)                                                                                                             |
+| SUP-A5           | Typed bindings for each async driver, grouped by CPU vector                                                                                    | None needed                                                                                                      | Implemented           | Hardware check of generated IRQSTEER dispatch                                                                                                           |
 
 Two things to keep in view while implementing. GPIO ownership is per pin on STM32MP2
 and per port on i.MX, with signal pins per pad on every family (decided 2026-12-03 in
-[Ownership granularity](pin-assignment.md#ownership-granularity); ST's own DK
+[Ownership granularity](../pin-assignment.md#ownership-granularity); ST's own DK
 configuration mixes owners within a port, so a uniform per-port rule was dropped). And
 on i.MX 93, SUP-C2 moves pads and clock gates out of driver
 constructors into the secure stage, so SUP-C0.1 and SUP-C0.3 should target that, not
@@ -81,7 +83,7 @@ SUP-C3.5's output later); without them both calls return `DENIED`. The first SUP
 run, enabling and querying LPIT1's clock from the M7, checks that and both decisions.
 Neither can be implemented before SUP-B2's i.MX 95 binding. The STM32MP2 RIF
 renderer's own open points (shared pins, secure A-core pins) are recorded in
-[Ownership granularity](pin-assignment.md#ownership-granularity); they belong to SUP-C1.6,
+[Ownership granularity](../pin-assignment.md#ownership-granularity); they belong to SUP-C1.6,
 not `SUP-C0`.
 
 ### Data sources
@@ -256,10 +258,10 @@ Flexgen rates in the reference config, `src / (prediv + 1) / (findiv + 1)`: chan
 
 What this means beyond SUP-C0.1/SUP-C0.2: the RIF assignment itself (RIFSC, per-pin GPIO, RCC
 resources) lives in the TF-A/OP-TEE device trees, which Consortium does not generate yet.
-Under [Pin Assignment option A](pin-assignment.md#decision-the-manifest-owns-pins), an M33-owned
+Under [Pin Assignment option A](../pin-assignment.md#decision-the-manifest-owns-pins), an M33-owned
 peripheral or pad is only usable if that config gives it to CID2. _Decided
 (2026-11-30):_ `consortium-cfg` **emits** it, through a platform-neutral
-[access-control IR](pin-assignment.md#access-control-ir) rendered as TF-A/OP-TEE
+[access-control IR](../pin-assignment.md#access-control-ir) rendered as TF-A/OP-TEE
 fragments on STM32MP2, `init()` code on i.MX 93, and System Manager configuration on
 i.MX 95/952. This belongs with SUP-C1.6.
 
@@ -339,7 +341,7 @@ input 10, MSGINTR1 (246) input 12 and MSGINTR2 (247) input 13, so source \_n* is
    outputs serving a manifest-owned peripheral. Each vector reads the pending inputs
    for its output and dispatches statically to their typed handlers (SUP-A5).
 5. **Ownership.** The System Manager must grant the M7 the IRQSTEER block and keep its
-   clock on. Through the [access-control IR](pin-assignment.md#access-control-ir), that is
+   clock on. Through the [access-control IR](../pin-assignment.md#access-control-ir), that is
    one more SM-config resource. The stock `mx95frdm.cfg` makes the M7's LM its owner
    (`IRQSTEER_M7 OWNER`), and the M7 reached it under `mx95frdmrpmsg.cfg` on
    2026-12-03.
@@ -374,7 +376,7 @@ offset / 4), DAISY_CFG and CONFIG. No path writes IOMUXC directly. That matches 
 the i.MX 95 SM's SCMI pinctrl has no functions or groups and takes only NXP's OEM config
 types (`nxp,imx95-scmi-pinctrl` binding, 192–195). Whether MCUX's `hal_pinctrl` on the
 CM7 routes to this component was not read directly, but nothing else in the SDK writes SM
-pins. So i.MX 95/952 pins go over SCMI, as the [Pin Assignment](pin-assignment.md#applying-a-pin-assign_pins)
+pins. So i.MX 95/952 pins go over SCMI, as the [Pin Assignment](../pin-assignment.md#applying-a-pin-assign_pins)
 design assumed.
 
 ### Settled on hardware (2026-12-02)

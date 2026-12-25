@@ -1,5 +1,7 @@
 # TEE SDK Design Document
 
+> **Archived.** Historical proposal. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/expansion/assistance.md).
+
 ## Overview
 
 A Rust macro-based SDK for building OP-TEE Trusted Applications (TAs) with ergonomic, type-safe APIs on both the TA (secure world) and CA (normal world) sides. Built on top of Apache Teaclave TrustZone SDK (`optee_utee` / `optee_teec`).

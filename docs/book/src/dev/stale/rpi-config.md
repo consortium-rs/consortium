@@ -1,6 +1,6 @@
 # Configuration in RPI Subsystem
 
-> **Stale.** Written 2026-04-12, moved here 2026-12-16. Superseded by the `[peripheral.<name>]` schema in the [Project Manifest](../../content/guide/manifest.md) and [platform management](../support/pmi/index.md).
+> **Stale.** Written 2026-04-12, moved here 2026-12-16. Superseded by the `[peripheral.<name>]` schema in the [Project Manifest](../../content/guide/manifest.md) and [platform management](references/platform-management.md).
 
 The `RPI` regards `Consortium.toml` as the source of truth for configuration. The `Consortium.toml` is a configuration file that contains information about the resources in the system, such as the partitions, resources, and access control policies.
 

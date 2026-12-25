@@ -1,6 +1,6 @@
 # MP25, i.MX 93 and i.MX 95, December 5, 2026 (Typed Interrupts on Hardware)
 
-This run is step 6 of the [P2.6 + P3.1 plan](../../support/hal/sup-a4-typed-interrupts.md): the
+This run is step 6 of the [P2.6 + P3.1 plan](../../stale/sup-a4-typed-interrupts.md): the
 hardware run for typed interrupt bindings and reborrowable `Peri<'d, T>` drivers. Each
 board ran its `Consortium.dma.toml` build (`dist-dma`, see
 [the HIL procedure](../index.md#i2c-check-sup-a4)). That build now carries two

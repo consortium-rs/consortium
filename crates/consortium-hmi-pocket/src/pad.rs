@@ -26,7 +26,7 @@
 //!
 //! PocketJS has no separate pointer entry: a mouse is presented to the guest
 //! as a **touch contact** at [`POINTER_CONTACT_ID`], present only while a
-//! pointer button is held, plus [`btn::CIRCLE`] in the button mask for the
+//! pointer button is held, plus `btn::CIRCLE` in the button mask for the
 //! duration of the hold. That pairing is what makes a click land on the node
 //! under the cursor rather than on whatever the d-pad last focused, and it
 //! depends on the guest's frame ordering: `render()` runs `runFrameHooks`
@@ -319,7 +319,7 @@ impl PadState {
 
     /// The held PSP button bitmask, for `globalThis.frame`.
     ///
-    /// A held primary pointer button reports as [`btn::CIRCLE`], the button
+    /// A held primary pointer button reports as `btn::CIRCLE`, the button
     /// PocketJS's focus manager treats as activation, so a click fires the
     /// focused node's `onPress`. See the module docs for why this pairs with
     /// the contact rather than replacing it.

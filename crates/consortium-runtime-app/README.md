@@ -1,30 +1,30 @@
 # consortium-runtime-app
 
-The Linux application runtime: remoteproc control, UIO mapping and IRQ fan-out,
-host-side debug consoles, tracing setup, and Tokio entry glue.
+Linux runtime for Consortium applications using Tokio, remoteproc and UIO.
+
+Build the application with `csti` so it receives `consortium.gen.rs` and the
+firmware ELF paths. The `main` attribute supplies the Tokio entry point.
+Call generated initialization explicitly.
 
 ```rust,ignore
+use consortium_runtime_app::ipc_transport;
+
 #[consortium_runtime_app::main]
 async fn main() -> Result<(), ConsortiumError> {
-    let (p, c) = init(Config::default())?;
-    let mut sensor =
-        consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR).await?;
+    let (_peripherals, channels) = init(Config::default())?;
+    let mut sensor = ipc_transport::Transceiver::connect(channels.SENSOR).await?;
     let message = sensor.recv().await?;
     Ok(())
 }
 ```
 
-`p` retains platform resources, with the debug-console field ordered before UIO owners
-so its tasks stop before mappings unmap. Connected transports also retain their own UIO
-owner clones. The entry macro accepts `()` or `Result<(), E: Debug>`; on error it
-initializes tracing, logs, and exits non-zero.
+Here `ipc_transport` is the runtime's shared-memory re-export. Replace
+`SENSOR` and the error type with the names used by your project. Keep the
+peripherals alive so debug tasks retain their UIO mappings.
 
-## Place in the architecture
+Default features are `macros`, `ipc-shm` and `dbg`. Enable `tee` for an
+OP-TEE client and select the chip feature matching the generated doorbells.
 
-**Composition root.** One of the places where layers meet: it opens the UIO devices
-generated code names, drives the kernel's Type-A bells over them, and depends on the
-communication (`consortium-ipc-transport-memory`, `consortium-dbg`) and expansion
-(`consortium-tee`) crates the generated AP module wires together. It may depend on any
-layer; no layer crate may depend on it.
+[API reference](https://docs.rs/consortium-runtime-app) · [Guide](https://book.csti.dev/content/guide/runtime.html)
 
-See the [architecture](../../docs/book/src/dev/architecture.md) for the layers and their rules.
+License: Apache-2.0

@@ -1,7 +1,9 @@
 # SUP-A4 Typed Interrupts with `Peri<'d, T>`: Implementation Plan
 
+> **Archived.** Completed implementation plan. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/support/assistance.md#driver-review).
+
 _Written 2026-12-03, before implementation. Item SUP-A4 of the
-[roadmap](../../roadmap/support.md#sup-a-typed-hal)._
+[roadmap](../roadmap/support.md#sup-a-typed-hal)._
 
 The two items land as one pass because both change every driver constructor in both chip
 HALs. When this pass is done:
@@ -305,7 +307,7 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
    list and the line types in `impl_*!`, regenerate all six maps, and add the `pac-test`
    cross-check. `just pac-verify` must stay clean.
 3. **Driver pass** (about 3–4 days). Work in table order, one commit per driver per HAL,
-   and start with I2C because `consortium-cfg` depends on it. _Done (2026-12-05); see the [changelog](../../changelog/support.md#dec-4-2026)._ Each commit covers the
+   and start with I2C because `consortium-cfg` depends on it. _Done (2026-12-05); see the [changelog](../changelog/support.md#dec-4-2026)._ Each commit covers the
    lifetime, the mode split, the binding, `Drop`, and `SetConfig` where the table lists
    it. It also includes the downstream crate that uses the driver: the UART transport
    with UART, and the FDCAN glue with CAN. It also records the result of the
@@ -316,7 +318,7 @@ builds for the host and for the M-core targets (`just linux-full`) on its own.
 4. **`consortium-cfg`** (about 0.5 day). Generate `Irqs` for I2C, drop the I2C NVIC
    enable, and update the UI tests and snapshots. _Done (2026-12-04)._
 5. **Examples and docs** (about 0.5 day). _Done (2026-12-05)._
-6. **Hardware run** (about 1 day). See the next section. _Done (2026-12-05); see the [changelog](../../changelog/support.md#dec-5-2026)._
+6. **Hardware run** (about 1 day). See the next section. _Done (2026-12-05); see the [changelog](../changelog/support.md#dec-5-2026)._
 
 The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because the
 `Drop` work for reborrowing was not counted there.
@@ -336,9 +338,9 @@ The total is 6–7 days, at the top of the roadmap's 5–7-day estimate, because
   steered line (input masked, output left enabled); and the reference count on split
   drivers.
 - **`just pac-test`.** It checks typelevel names against lines.
-- **The focused bundles:** `just test ipc host`, `cargo test -p consortium-cfg`, and the
-  UART/FDCAN transport commands from AGENTS.md (the FDCAN one with and without default
-  features).
+- Run `just test kernel host`, `just test communication host` and
+  `cargo test -p consortium-cfg`. See [transport checks](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/communication/assistance.md#validation)
+  for individual UART and FDCAN commands.
 
 ## Hardware run
 

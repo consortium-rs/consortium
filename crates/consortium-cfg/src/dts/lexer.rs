@@ -16,7 +16,7 @@
 
 //! DTS tokenizer.
 //!
-//! Turns source text into the token stream [`consortium_cfg::dts::parser`] consumes, attaching a
+//! Turns source text into the token stream [`crate::dts::parser`] consumes, attaching a
 //! [`Span`] to each token so diagnostics can point into the original
 //! file.
 //!
@@ -25,7 +25,7 @@
 //! there is no preprocessor, so `#include` and macro expansion are not handled here (an
 //! [`Include`] is carried through as a path).
 //!
-//! [`Include`]: consortium_cfg::dts::ast::Include
+//! [`Include`]: crate::dts::ast::Include
 
 use logos::Logos;
 

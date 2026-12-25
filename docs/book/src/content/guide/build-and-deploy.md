@@ -174,6 +174,8 @@ dist/
 application-facing files. It is used to generate paths in the systemd unit and runtime
 configuration; `csti` never writes to that path on the build host or target.
 
+See [Granting resources on the board](../../support/grants.md) for applying the staged platform files.
+
 ## Toolchain inputs
 
 The Linux application sysroot is resolved in this order:

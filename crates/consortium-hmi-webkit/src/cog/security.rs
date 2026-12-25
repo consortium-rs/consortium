@@ -4,7 +4,7 @@ use crate::cog::{object::ObjectPtr, raw};
 
 /// Owned wrapper around WebKit's scheme security manager.
 ///
-/// Obtained via [`Shell::security_manager`]. Register custom URI schemes
+/// Obtained via [`Shell::security_manager`](crate::cog::Shell::security_manager). Register custom URI schemes
 /// here before the first page load so WebKit applies the policies to all
 /// navigations.
 #[derive(Clone)]

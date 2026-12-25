@@ -1,10 +1,8 @@
 # Project Roadmap
 
-**Status:** draft for discussion, 2026-12-11. It replaces the HAL implementation order,
-the "suggested order" of the HAL gap analysis, and the stage sections of the
-configuration pipeline note, which all ordered work separately. Several items are early
-ideas, marked _prospective_; they are listed so their dependencies are visible, not
-because they are scheduled.
+**Active. Reviewed 2026-12-25.** A check marks a completed item. Where
+a plan requires hardware verification, host tests alone leave it open.
+Prospective items show dependencies without committing to a schedule.
 
 This page and its sub-roadmaps are the **only** place that orders work and records its
 state. Each track has its own page: [Support](support.md), [Communication](communication.md),
@@ -40,20 +38,19 @@ single timeline of what was completed when.
 Plans follow the same rule: a finished step keeps its design text and gains a
 `Done (YYYY-MM-DD)` marker linking to the changelog entry.
 
-IDs are permanent: a finished item keeps its ID, and a dropped one is struck through,
-not reused. Code comments, diagnostics and docs use these IDs. Commit messages and the
+Keep finished IDs stable and strike through dropped items. The [ID map](#old-id-map) records the December 25 BRD-A renumbering. Code comments, diagnostics and docs use these IDs. Commit messages and the
 dated [engineering logs](../verification/log/index.md) keep the IDs they were written with; the
 [old ID map](#old-id-map) translates them.
 
 ## Summary
 
-| Track                     | Contents                                                                            | State                                                              |
-| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                      | `SUP-A` and `SUP-B` done; `SUP-C` built, its board runs open       |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                | `-memory` validated on hardware; wired transports host-tested only |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY) | TEE and HMI work on the host; NPU and CRY planned                  |
-| **Boards** (`BRD`)        | i.MX 94, i.MX 93W, i.MX 937, then TI and Renesas parts                              | Not started; gated on ST and NXP being complete                    |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                    | `CLN-B` done; the rest gated on `SUP-D`                            |
+| Track                     | Contents                                                                              | State                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                                                                     |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                  | `-memory` validated on hardware; wired transports host-tested only                                                                                      |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                       |
+| **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
 
 Four rules set the order:
 
@@ -72,22 +69,28 @@ Four rules set the order:
 
 The horizons are ordered; items within one are not, unless a dependency says so.
 
-**Horizon 1: until `SUP-D` is done.** Support finishes `SUP-C` and `SUP-D`. The
+**Horizon 1: until `SUP-D` is done.** Support has completed `SUP-C` and continues `SUP-D`. The
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
-| Item                                           | Why now                                                                      |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| `SUP-C`, `SUP-D`                               | Critical path                                                                |
-| `COM-A1` Validated rkyv decode without `alloc` | Removes UB from the default no-`alloc` path; one file                        |
-| `COM-A2` Schema fingerprint at `Connect`       | Changes the descriptor format, which is cheapest before anyone depends on it |
-| `COM-A3` Wired transports on hardware          | UART and FDCAN have never run on a board                                     |
-| `EXP-A1` OP-TEE under QEMU in CI               | Independent of the HAL; catches TEE shim errors before a board run           |
-| `SUP-F0` Clock tree. Done (2026-12-23).        | The resolved tree already exists (`csti check --emit clocks`)                |
-| `CLN-A` Measurements for the clean-out         | No code changes; gives the clean-out numbers to work from                    |
+| Item                                             | Why now                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| ✓ `SUP-C` family implementations                 | [Done (2026-12-25)](support.md#sup-c-one-family-at-a-time)         |
+| `SUP-D`                                          | Critical path                                                      |
+| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                   |
+| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches              |
+| `COM-A3` Wired transports on hardware            | Graded end-to-end transport runs remain open                       |
+| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run |
+| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                         |
+| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data  |
+| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from          |
 
-**Horizon 2: the clean-out.** `CLN-D` and `CLN-E` (`CLN-B` and `CLN-C` ran early). It starts when `SUP-D` is done. Nothing
-new is added to the workspace while it runs, except fixes.
+**Horizon 2: the clean-out.** `CLN-D` and [CLN-G package consolidation](simplify.md#cln-g-package-consolidation) remain open after `SUP-D`.
+`CLN-B`, `CLN-C` and the first two architecture steps landed early.
+
+- [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
+      The user reference, developer notes and contributor assistance now
+      have separate entry points. [Simplify](simplify.md) tracks the remaining work.
 
 **After Horizon 1: `SUP-R`, warm resets from either side** (moved 2026-12-21). It is no
 longer a re-run convenience for HIL: it is supporting a controller core or an A-core
@@ -95,8 +98,10 @@ that resets while the other keeps running. It starts once `SUP-D` is done, besid
 clean-out, and lands before Horizon 3 needs it. Until then every hardware result is
 valid only from a power-on reset, and every runbook power-cycles first.
 
-**Horizon 3: breadth,** picked by demand. Roughly in order of readiness: `COM-B1` RPMsg and
-`COM-B2` FFI as C interop; `COM-B3` wired transports in the manifest; `EXP-A2` TEE on
+**Horizon 3: breadth,** picked by demand. The Communication track starts with
+`COM-B1` RPMsg, including [COM-B1.8 debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging),
+followed by `COM-B2` C interop and `COM-B3` wired transports in the manifest.
+Other work includes `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell; `SUP-E`
 HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
 models and new protocols; `BRD`; [`EXP-C` NPU inference](expansion.md#exp-c-npu-inference).
@@ -107,6 +112,12 @@ models and new protocols; `BRD`; [`EXP-C` NPU inference](expansion.md#exp-c-npu-
 None open. New questions go here until they are decided.
 
 ## Decisions
+
+- **Workspace size.** Prefer [30 or fewer workspace members](simplify.md#workspace-size).
+  CLN-G reduces the count from 26 to 24. COM-B1 brings it back to 26.
+  SUP-F2 adds a binary target within `consortium-cfg`. The [proposed NPU
+  and CRY packages](expansion.md#planned-packages) bring the projection to 30.
+  Further additions need a reason to use a separate crate.
 
 - **A SysTick core never sleeps** (2026-12-22, `SUP-D5.2`). SysTick lost time across
   `WFE` on the i.MX 93 CM33. Rather than rule per family, every core whose time
@@ -139,7 +150,7 @@ None open. New questions go here until they are decided.
 - **GPIO edges follow the manifest, and i.MX routes and locks them** (2026-12-19, `SUP-D1`;
   to revisit after the first implementation). Checked against `linux-imx` `lf-6.18.y`, the
   supported kernel, RM0457 and STM32CubeMP2; the evidence is in the
-  [plan](../support/hal/sup-d1-gpio-edges.md#checked-facts).
+  [plan](../stale/sup-d1-gpio-edges.md#checked-facts).
   - The manifest's `interrupt` edge is the hardware edge on both families, programmed once
     by `Input::new`. `"both"` serves every `Wait` method; a single edge serves its own edge
     and the matching level wait, and the others return `gpio::Error::EdgeNotEnabled`.
@@ -159,11 +170,8 @@ None open. New questions go here until they are decided.
 - **Suspend is unsupported and documented** (2026-12-11). On i.MX 93, TF-A takes OCRAM and
   WAKEUPMIX grants back when Linux resumes, so a non-secure CM33 does not survive A-core
   suspend until `SUP-D3`.
-- **Hardware coverage is planned per part** (2026-12-11). STM32MP235 runs on the
-  STM32MP257F-DK from a second SD card flashed with an STM32MP235 board image (`SUP-C1.9`).
-  STM32MP215 is postponed: its board has no on-board debugger and only Dupont pins for the
-  virtual COM port (`SUP-C1.10`). i.MX 952 waits for NXP to publish its FRDM board
-  (`SUP-C3.7`). A slice is done with its own board run; these runs close separately.
+- **Hardware evaluation is tracked per part** (2026-12-25). [BRD-A](boards.md#brd-a-hardware-evaluation)
+  owns the six evaluations across ST and NXP. Completed family implementations stay under SUP-C.
 - **New crates wait for the clean-out** (2026-12-11). `COM-B1` (RPMsg) starts after `CLN`,
   in the post-clean-out crate shape.
 - **The board gate is the "officially supported" threshold** (2026-12-11). TEE on a board,
@@ -182,6 +190,11 @@ None open. New questions go here until they are decided.
 - **Drivers claim in their constructors** and release on `Drop` (2026-12-08).
 
 ## Old ID map
+
+The December 25 hardware evaluation order replaces the original BRD-A numbering.
+Earlier references to SUP-C1.9, SUP-C3.7 and SUP-C1.10 correspond to BRD-A1,
+BRD-A2 and BRD-A3 respectively. Earlier BRD-A3, BRD-A2 and BRD-A1 correspond
+to BRD-A4, BRD-A5 and BRD-A6 respectively.
 
 For commit messages and dated logs written before 2026-12-11.
 

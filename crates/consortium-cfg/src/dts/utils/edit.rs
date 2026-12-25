@@ -18,7 +18,7 @@
 //!
 //! These support building a merged device tree on top of a vendor base: locating
 //! a node by label, its `compatible` strings, and whether it carries a given
-//! property. Mutation is expressed by appending [`consortium_cfg::dts::NodeOverlay`] items
+//! property. Mutation is expressed by appending [`crate::dts::NodeOverlay`] items
 //! (label overrides with `/delete-property/`, `status = "disabled"`, …) to the
 //! parsed file rather than editing nodes in place.
 

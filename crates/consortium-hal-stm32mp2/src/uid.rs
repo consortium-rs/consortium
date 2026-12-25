@@ -17,7 +17,7 @@
 //! The device's 96-bit unique ID (SUP-D2).
 //!
 //! STM32MP2 keeps the ID in OTP words 5 to 7, which the BSEC shadows at boot into its
-//! fuse value registers (`BSEC_FVRw`, word *w* at offset `4 * w`). [`uid`] reads those
+//! fuse value registers (`BSEC_FVRw`, word *w* at offset `4 * w`). `uid` reads those
 //! three registers, after checking each word's valid flag (`BSEC_OTPVLDRx`), with the
 //! BSEC clock claimed for the duration. The word numbers are U-Boot's
 //! `BSEC_OTP_SERIAL` for STM32MP21/23/25 (`arch/arm/mach-stm32mp/include/mach/stm32.h`),
@@ -84,7 +84,7 @@ impl Uid {
     }
 }
 
-/// Why [`uid`] could not read the ID.
+/// Why `uid` could not read the ID.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Error {

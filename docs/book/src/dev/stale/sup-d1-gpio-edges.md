@@ -1,11 +1,13 @@
 # SUP-D1: GPIO Edge Interrupts
 
+> **Archived.** Completed implementation plan. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/support/assistance.md#driver-review).
+
 **Status:** Done (2026-12-22).
 Facts checked the same day against RM0457 Rev 5, STM32CubeMP2, `linux-imx` `lf-6.18.y`
 (`95410b0`, Nov 26 2026, the supported kernel), MCUX `PERI_RGPIO.h` and `imx-sm`
 (sources below). The decisions are recorded in the
-[roadmap](../../roadmap/index.md#decisions), to revisit after the first implementation. Roadmap item:
-[`SUP-D1`](../../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees).
+[roadmap](../roadmap/index.md#decisions), to revisit after the first implementation. Roadmap item:
+[`SUP-D1`](../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees).
 
 `Input<'d, Async>` and `embedded_hal_async::digital::Wait` on both chip HALs, the
 STM32MP2 EXTI PAC block and driver, the i.MX RGPIO interrupt path, and the generated
@@ -179,16 +181,16 @@ boots before the AP breaks it.
 
 ## Steps
 
-| ID         | Step                                                                                     | Status            | Tests                                                                                |
-| ---------- | ---------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
-| `SUP-D1.1` | EXTI PAC blocks (`exti`, `exti_core`); RGPIO `ICR` restored                              | Done (2026-12-19) | `just pac-regen` reproduces the committed outputs                                    |
-| `SUP-D1.2` | Port values and core controller as generator data; pad → line types                      | Done (2026-12-19) | `just test hal host` for every chip feature                                          |
-| `SUP-D1.3` | Shared `InterruptMode<P>`, `Input<'d, Async>`, `Wait`, `EdgeSlot`; MP2 EXTI driver       | Done (2026-12-19) | `EdgeSlot` and fake-register tests; trybuild: wrong line, wait on a blocking input   |
-| `SUP-D1.4` | `ExtiLine { controller, line }`; RIF entry from the key; CM0+ and flex diagnostics       | Done (2026-12-19) | Diag UI tests; RIF snippet snapshot                                                  |
-| `SUP-D1.5` | RGPIO `IRQS` + `LK`, `GPIOn_1` handler                                                   | Done (2026-12-19) | Fake-register tests (`ISFR[0]` left alone); trybuild: a `GPIOn_0` binding            |
-| `SUP-D1.6` | i.MX 93 `ICNS.NSE1` through the secure stage's pad claim                                 | Done (2026-12-19) | Stage host model and ELF tests; i.MX 93 config snapshot                              |
-| `SUP-D1.7` | Generated assignment type and `Irqs` entries; both public `on_interrupt` removed         | Done (2026-12-19) | cfg snapshots and generated-code trybuild                                            |
-| `SUP-D1.8` | Board runs: one edge per press, no re-entry, cancel-safe wait, and the i.MX checks above | Done (2026-12-22) | DK, FRDM-i.MX93: [SUP-D Runtime Runs](../../verification/runtime-runs.md) (`HIL D1`) |
+| ID         | Step                                                                                     | Status            | Tests                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------- |
+| `SUP-D1.1` | EXTI PAC blocks (`exti`, `exti_core`); RGPIO `ICR` restored                              | Done (2026-12-19) | `just pac-regen` reproduces the committed outputs                                  |
+| `SUP-D1.2` | Port values and core controller as generator data; pad → line types                      | Done (2026-12-19) | `just test support host` for every chip feature                                    |
+| `SUP-D1.3` | Shared `InterruptMode<P>`, `Input<'d, Async>`, `Wait`, `EdgeSlot`; MP2 EXTI driver       | Done (2026-12-19) | `EdgeSlot` and fake-register tests; trybuild: wrong line, wait on a blocking input |
+| `SUP-D1.4` | `ExtiLine { controller, line }`; RIF entry from the key; CM0+ and flex diagnostics       | Done (2026-12-19) | Diag UI tests; RIF snippet snapshot                                                |
+| `SUP-D1.5` | RGPIO `IRQS` + `LK`, `GPIOn_1` handler                                                   | Done (2026-12-19) | Fake-register tests (`ISFR[0]` left alone); trybuild: a `GPIOn_0` binding          |
+| `SUP-D1.6` | i.MX 93 `ICNS.NSE1` through the secure stage's pad claim                                 | Done (2026-12-19) | Stage host model and ELF tests; i.MX 93 config snapshot                            |
+| `SUP-D1.7` | Generated assignment type and `Irqs` entries; both public `on_interrupt` removed         | Done (2026-12-19) | cfg snapshots and generated-code trybuild                                          |
+| `SUP-D1.8` | Board runs: one edge per press, no re-entry, cancel-safe wait, and the i.MX checks above | Done (2026-12-22) | DK, FRDM-i.MX93: [SUP-D Runtime Runs](../verification/runtime-runs.md) (`HIL D1`)  |
 
 Still open beside D1.8: `pac-test` row checks of the EXTI port values. Each of the DK's
 and the FRDM-i.MX93's `Consortium.runtime.toml` declares an interrupt pin and passes

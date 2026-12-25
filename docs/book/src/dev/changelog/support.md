@@ -54,14 +54,14 @@ changed. The work landed in data, platform plumbing and new chips:
 
 - **SUP-C0.1.** _Decision for STM32MP2._ From RM0457 §21.7 (RCC RIF function) and ST's
   CubeMX reference project for the STM32MP257F-DK (`references/stm32mp257f-dk`, A35 trusted
-  domain, M33 non-secure as CID2). See [STM32MP2 RCC and RIF](../support/hal/hal-decisions.md#stm32mp2-rcc-and-rif).
+  domain, M33 non-secure as CID2). See [STM32MP2 RCC and RIF](../stale/references/hal-decisions.md#stm32mp2-rcc-and-rif).
 - **SUP-C0.2.** _Decision for STM32MP2._ Read the live registers, as ST's own M33 HAL
   does. Its UART driver works out the baud divisor through `HAL_RCCEx_GetPeriphCLKFreq`, which
   reads `RCC->XBARxCFGR[ch]` and the PLL registers, and `SystemCoreClockUpdate` does
   the same for the MCU clock, in production boot, from the non-secure M33, in a RIF
   configuration where those resources are CID1 and secure. The RM says a denied access
   is RAZ, so that firmware working implies reads of these registers are not filtered.
-- **SUP-C0.3.** _Decision._ [Pin Assignment option A](../support/hal/pin-assignment.md#decision-the-manifest-owns-pins).
+- **SUP-C0.3.** _Decision._ [Pin Assignment option A](../stale/pin-assignment.md#decision-the-manifest-owns-pins).
   The manifest owns pins, and constructors do **not** take them, unlike Embassy: in an
   AMP system the controller core owns only part of the SoC, so pins are applied by
   each owner's mechanism (DTS `pinctrl` for `ap`, generated `init()` on STM32MP2 and
@@ -108,7 +108,7 @@ changed. The work landed in data, platform plumbing and new chips:
   from the block base, not these absolute addresses.
 - **SUP-A3.** _Scope._ Also fix the generator's lookup of paired eDMA lines (all
   i.MX 95 DMA4/DMA5 and i.MX 93 DMA4 channels currently get `None`, as does i.MX 93
-  ADC1), and include the [IRQSTEER driver](../support/hal/hal-decisions.md#imx-95952-irqsteer) so steered i.MX 95/952
+  ADC1), and include the [IRQSTEER driver](../stale/references/hal-decisions.md#imx-95952-irqsteer) so steered i.MX 95/952
   sources get lines too.
 
 ### Dec 2, 2026
@@ -117,7 +117,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `XBAR0CFGR` = `0x40` (PLL4, enabled) and `FINDIV0CFGR` = `0x42` \\((\div 3)\\), so
   `CK_ICN_HS_MCU` = \\(\dfrac{1200}{3} = 400\\) MHz, matching the TF-A `st,flexgen` entry; and
   channel 9 as `HSI_KER` \\((\div 1)\\) = 64 MHz (see
-  [settled on hardware](../support/hal/hal-decisions.md#settled-on-hardware-2026-12-02)). Keep
+  [settled on hardware](../stale/references/hal-decisions.md#settled-on-hardware-2026-12-02)). Keep
   the manifest's `[peripheral] clock` as the override, and as a cross-check where the
   board is known.
   The kernel rate is the **board's**, not the chip's: the reference CubeMX config
@@ -129,14 +129,14 @@ changed. The work landed in data, platform plumbing and new chips:
   read-write (global policy 7) and locks neither the other policies nor the per-block
   words; the CM33's master assignment passes its TrustZone state through (`SA` = 2).
   The CM33 set and restored `NSE` for one block of its own record (see
-  [TRDC from the CM33](../support/hal/hal-decisions.md#trdc-from-the-cm33)). So the access rules come from
+  [TRDC from the CM33](../stale/references/hal-decisions.md#trdc-from-the-cm33)). So the access rules come from
   Consortium's secure stage, not a TF-A change, with one gap: TF-A rewrites `TRDC_W`
   (WAKEUPMIX: AIPS2/3, GPIO2–4) and `TRDC_N` (NICMIX: OCRAM) from its table when those
   domains power back up (`trdc_w_reinit`, `trdc_n_reinit`), so after a Linux suspend
   those grants revert to secure-only. `TRDC_A` (AONMIX: TCM, AIPS1 peripherals such as
   MU1, LPIT1, LPUART1/2, IOMUXC, CCM, and GPIO1) is never rewritten. Closing the gap
   needs either TF-A's table (emitted through the
-  [access-control IR](../support/hal/pin-assignment.md#access-control-ir)) or user code's resources
+  [access-control IR](../stale/pin-assignment.md#access-control-ir)) or user code's resources
   kept in AONMIX. <br />
   _Order inside the secure stage:_ mux pads and open clock gates (IOMUXC and CCM stay
   secure-only), set `NSE` for user code's TCM blocks, peripherals, GPIO ports and
@@ -153,7 +153,7 @@ changed. The work landed in data, platform plumbing and new chips:
   in `mem0`), and a denied OCRAM access is dropped silently while a denied
   peripheral access is a precise BusFault.
   Design for the generated stage, its build integration and the CMSE direction:
-  [Secure Stage (i.MX 93)](../support/pmi/secure-stage.md).
+  [Secure Stage (i.MX 93)](../stale/secure-stage.md).
   Until the generated stage lands the i.MX 93 firmware runs entirely secure.
 
 ### Dec 3, 2026
@@ -239,8 +239,8 @@ changed. The work landed in data, platform plumbing and new chips:
 
 - **SUP-A1.** _Progress._ Request numbers are generated into
   `database/signal/<family>.json`, and match all 42 hand-written i.MX 9 entries. The
-  traits are not generated yet; see [Pin Assignment](../support/hal/pin-assignment.md#where-things-stand). <br />
-- **SUP-A4.** _Status._ Implemented ([plan](../support/hal/sup-a4-typed-interrupts.md)), and passed on MP25
+  traits are not generated yet; see [Pin Assignment](../stale/pin-assignment.md#where-things-stand). <br />
+- **SUP-A4.** _Status._ Implemented ([plan](../stale/sup-a4-typed-interrupts.md)), and passed on MP25
   and i.MX 93 ([Dec 5 log](../verification/log/dec-5-typed-interrupts.md)); the i.MX 95 `I2C` check
   waits for SUP-C, because the board's System Manager does not grant the M7 `LPI2C1`. Embassy's model is forked into `consortium-hal`, the
   generated maps declare one type per line, and every driver with an async path
@@ -266,7 +266,7 @@ changed. The work landed in data, platform plumbing and new chips:
   SUP-C3.6. A re-run without it passed the IRQSTEER check through `bind_interrupts!`.
 - **SUP-C0.3.** _Decision._ The manifest holds what Linux applies at probe time from the
   device tree; whatever Linux userspace can change later goes in the driver's runtime
-  `Config` ([Manifest and runtime configuration](../support/hal/pin-assignment.md#manifest-and-runtime-configuration)).
+  `Config` ([Manifest and runtime configuration](../stale/pin-assignment.md#manifest-and-runtime-configuration)).
   Pad config (pulls, output type, slew, drive strength) goes on the pin, for muxed
   signals and GPIO alike, with Linux generic-pinconf names (`bias`, `drive`, `slew`, …);
   SPI mode, bit order and rate are child-device settings and stay runtime. Each driver's
@@ -274,20 +274,20 @@ changed. The work landed in data, platform plumbing and new chips:
   pad config is not part of `HwConfig` and travels with `assign_pins!`. Timers split by
   function. GPIO pins are named (`gpio-line-names` on `ap`), `interrupt` defaults to none
   and claims no EXTI line, and `use = "key"` with `code`/`debounce` lowers an `ap` pin to
-  `gpio-keys` ([GPIO pins](../support/hal/pin-assignment.md#gpio-pins)).
+  `gpio-keys` ([GPIO pins](../stale/pin-assignment.md#gpio-pins)).
 - **SUP-C0.3.** _Status._ The manifest schema is on hold until the
-  open GPIO points ([GPIO pins](../support/hal/pin-assignment.md#gpio-pins)) settle; pad singletons, `PinFor` and
+  open GPIO points ([GPIO pins](../stale/pin-assignment.md#gpio-pins)) settle; pad singletons, `PinFor` and
   `assign` do not wait for it.
 - **SUP-C0.3.** _Decision._ GPIO polarity is a Consortium API (`set_active`/`set_inactive`/
   `is_active`) on controller cores and the A-core alike, independent of `embedded-hal`.
   An `ap` GPIO pin lowers to DT only (its `gpio-line-names` entry, or its `use` consumer
   node): generated AP `init()` does not touch the line, since the AP may host several
-  endpoints that could own it ([GPIO pins](../support/hal/pin-assignment.md#gpio-pins)).
+  endpoints that could own it ([GPIO pins](../stale/pin-assignment.md#gpio-pins)).
 - **SUP-C0.3.** _Decision._ GPIO moves to a top-level `[gpio]` section. Generated
   `Peripherals` hands out each controller-core pin by name, and the user builds the
   driver (`Output::new(p.MY_OUTPUT)`, `Input`, `Flex`), which takes the manifest's
   settings from the field and fails to compile against a different `mode`
-  ([GPIO pins](../support/hal/pin-assignment.md#gpio-pins)).
+  ([GPIO pins](../stale/pin-assignment.md#gpio-pins)).
 - **SUP-C0.3.** _Decision._ An input with an interrupt is `Input<'d, Async>`, built by
   `Input::new(p.PIN, Irqs)`, with `Input::new_blocking` for a plain input, following
   the HAL's mode convention; no type names EXTI. This settles the last open GPIO point,
@@ -297,18 +297,18 @@ changed. The work landed in data, platform plumbing and new chips:
   and i.MX 93, and on i.MX 95/952 the SCMI agent, which generated `init()` builds and
   installs, since the HAL cannot depend on `consortium-pmi-scmi` without a cycle through
   `consortium-core`'s chip features. `PinConfig` moves to `consortium-hal`, and every
-  `assign` returns a `Result` ([Appliers](../support/hal/pin-assignment.md#appliers)).
+  `assign` returns a `Result` ([Appliers](../stale/pin-assignment.md#appliers)).
 - **SUP-C0.3.** _Plan._ The design note now carries only the current design, with an
-  [implementation plan](../support/hal/pin-assignment.md#implementation-plan) mapped to roadmap
+  [implementation plan](../stale/pin-assignment.md#implementation-plan) mapped to roadmap
   items SUP-A6, SUP-B1.4, SUP-C0.3 and SUP-D1; the entries above hold what it replaced.
 - **SUP-C0.3.** _Decision._ The `HwConfig` constructor is both `unsafe` (the values must
   match the manifest) and `#[doc(hidden)]`. A GPIO pin's consumer is a typed table,
   `use.key = { code = "KEY_ESC", debounce = 20 }`, replacing the flat
-  `use = "key", code = …, debounce = …` fields ([GPIO pins](../support/hal/pin-assignment.md#gpio-pins)).
+  `use = "key", code = …, debounce = …` fields ([GPIO pins](../stale/pin-assignment.md#gpio-pins)).
 - **SUP-C0.3.** _Decision._ Pad config's `slew` and `drive_strength` become one portable
   `speed = "low" | "medium" | "high" | "very-high"`: one to one onto STM32MP2's
   `OSPEEDR`, and a fixed (`FSEL1`, `DSE`) pair per grade on i.MX, where `vendor.dse`
-  overrides the strength ([Pad config](../support/hal/pin-assignment.md#pad-config)).
+  overrides the strength ([Pad config](../stale/pin-assignment.md#pad-config)).
 - **SUP-C0.3.** _Checked._ Against Linux's bindings: I3C has no open-drain rate property
   (`i2c-scl-hz` is the legacy-I2C rate), so the manifest takes `frequency` and
   `i2c_frequency` and the open-drain rate is runtime; UART inversion is in neither
@@ -316,7 +316,7 @@ changed. The work landed in data, platform plumbing and new chips:
   STM32MP2. i.MX `speed` presets are proposed from MCUX's `FSEL1`/`DSE` tables and
   Linux's board pad words (i.MX 95 documents only fast slew; X5/X6 stay behind
   `vendor.dse`), pending the reference manuals
-  ([Pad config](../support/hal/pin-assignment.md#pad-config)).
+  ([Pad config](../stale/pin-assignment.md#pad-config)).
 - **SUP-C0.3.** _Decision._ The named GPIO pin type is `gpio::Assigned<'d, M>`. Shared and
   secure STM32MP2 pins are out of scope.
 - **SUP-C0.3.** _Decision._ Devices on SPI, I2C, I3C and UART buses are
@@ -324,7 +324,7 @@ changed. The work landed in data, platform plumbing and new chips:
   address, I3C static address/PID, one device per UART) and their probe-time settings
   (SPI mode, bit order, rate, CS polarity; serdev `baud`/`max_baud`) are in the manifest, lowered to
   a child node on `ap` and to a device field plus device `HwConfig` in `.gen.rs` on
-  controller cores ([Bus devices](../support/hal/pin-assignment.md#bus-devices)).
+  controller cores ([Bus devices](../stale/pin-assignment.md#bus-devices)).
 - **SUP-C0.3.** _Decision._ `HwConfig` is intrinsic to the singleton: generated
   `Peripherals` hands out `Assigned<'d, T, H = T::Hw>` (`consortium-hal`), a `Peri` with
   its manifest values, built only by generated code through
@@ -333,7 +333,7 @@ changed. The work landed in data, platform plumbing and new chips:
   which is now an ordinary struct. This supersedes the earlier same-day decisions that
   generated code emits `*_HW` constants passed to the constructor and that
   `HwConfig`'s own constructor is `unsafe` and hidden
-  ([`HwConfig` and `Assigned`](../support/hal/pin-assignment.md#hwconfig-and-assigned)).
+  ([`HwConfig` and `Assigned`](../stale/pin-assignment.md#hwconfig-and-assigned)).
 - **SUP-C0.3.** _Diagnostics._ Custom compile errors (`#[diagnostic::on_unimplemented]`):
   a bare `Peri` passed to a safe constructor (through the sealed `IntoAssigned`), a DMA
   channel that cannot serve a request (i.MX eDMA3 routing; STM32MP2 requests a
@@ -481,7 +481,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `ClaimError`, so raw constructors became fallible. `hal-imx9` replaces
   `pinctrl::install_applier`/`take_applier` with `claim::install`/`take`.
   Host-tested on every chip feature, with Cortex-M33/M7/M0+ checks; not run on a board.
-  [The plan](../support/hal/sup-c1-stm32mp2.md#sup-c13-clock-resolution-and-generated-claims).
+  [The plan](../stale/sup-c1-stm32mp2.md#sup-c13-clock-resolution-and-generated-claims).
 
   Details:
 
@@ -577,7 +577,7 @@ changed. The work landed in data, platform plumbing and new chips:
   invokes the macro yet. Host-tested (`imx93_secure_stage` snapshot, artifact
   snapshots).
 - **SUP-C2.5.** The CMSE services and the claim backend. [The
-  plan](../support/hal/sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend).
+  plan](../stale/sup-c2-imx93.md#sup-c25-the-services-and-the-cmse-backend).
 
   - `stage!` now also emits `__pmi_cmse_version`, `__pmi_cmse_clock_enable`,
     `__pmi_cmse_clock_disable` and `__pmi_cmse_pad_claim`. Each is an `SG; B.W` veneer
@@ -617,7 +617,7 @@ changed. The work landed in data, platform plumbing and new chips:
     (SUP-C2.9).
 
 - **SUP-C2.6.** CCM reading and the backends in `init()`. [The
-  plan](../support/hal/sup-c2-imx93.md#sup-c26-reading-ccm-and-the-backends-in-init).
+  plan](../stale/sup-c2-imx93.md#sup-c26-reading-ccm-and-the-backends-in-init).
 
   - `hal-imx9::clock` (`clock/imx93.rs`) reads each functional root's `CLOCK_ROOT`
     mux and divider over the live PLL and SYS PLL PFD rates. `Clocks::snapshot()`
@@ -660,7 +660,7 @@ changed. The work landed in data, platform plumbing and new chips:
 ### Dec 12, 2026
 
 - **SUP-C1.6.** The RIF snippet and report. [The
-  plan](../support/hal/sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
+  plan](../stale/sup-c1-stm32mp2.md#sup-c16-the-rif-snippet).
 
   - `consortium-cfg::emit::platform::stm32mp2` maps every grant to its RIF unit: RIFSC
     for peripherals, GPIO pins, EXTI lines, HPDMA channels, IPCC channels (one entry per
@@ -744,7 +744,7 @@ changed. The work landed in data, platform plumbing and new chips:
 ### Dec 14, 2026
 
 - **SUP-C3.1.** The SCMI agent in generated `init()`. [The
-  plan](../support/hal/sup-c3-imx95.md#sup-c31-the-agent-in-init).
+  plan](../stale/sup-c3-imx95.md#sup-c31-the-agent-in-init).
 
   - `consortium-cfg`'s `analysis::scmi` reads each controller core's agent from its
     `Function::ScmiAgent`: the record's MU window singleton (`MU5_MUA`), the `a2p`
@@ -788,7 +788,7 @@ changed. The work landed in data, platform plumbing and new chips:
     checked and linked for `thumbv7em-none-eabihf` with the regenerated module. Not run
     on a board (SUP-C3.6).
 
-- **SUP-C3.2.** Pins over SCMI. [The plan](../support/hal/sup-c3-imx95.md#sup-c32-pins-over-scmi).
+- **SUP-C3.2.** Pins over SCMI. [The plan](../stale/sup-c3-imx95.md#sup-c32-pins-over-scmi).
 
   - `ScmiClaims` is now the pad applier `assign_pins!` goes through on the i.MX 95/952
     M7. Generated `init()` installs it with `.with_iomuxc(<hal>::pinctrl::IOMUXC)`, and
@@ -834,7 +834,7 @@ changed. The work landed in data, platform plumbing and new chips:
 
 ### Dec 15, 2026
 
-- **SUP-C3.3.** Clocks over SCMI. [The plan](../support/hal/sup-c3-imx95.md#sup-c33-clocks-over-scmi).
+- **SUP-C3.3.** Clocks over SCMI. [The plan](../stale/sup-c3-imx95.md#sup-c33-clocks-over-scmi).
 
   - `gen_peripherals.py` writes `SCMI_CLOCKS` into the i.MX 95 and i.MX 952 singleton
     maps, `(singleton, System Manager clock id, shared)` from the chip dump's `clock`
@@ -866,7 +866,7 @@ changed. The work landed in data, platform plumbing and new chips:
     tests for the reads, the checks and their order in `init()` on both dies, and the
     unreadable `expect`. Not run on a board (SUP-C3.6).
 
-- **SUP-C3.4.** `frequency()` and LPIT1. [The plan](../support/hal/sup-c3-imx95.md#sup-c34-frequency-and-lpit1).
+- **SUP-C3.4.** `frequency()` and LPIT1. [The plan](../stale/sup-c3-imx95.md#sup-c34-frequency-and-lpit1).
 
   - `hal-imx9::clock` is no longer inert on i.MX 95/952. `Frequency` and `Clocked` are
     shared by every i.MX 9 chip, and `T::frequency()` answers from the installed SCMI
@@ -888,7 +888,7 @@ changed. The work landed in data, platform plumbing and new chips:
     Not run on a board (SUP-C3.6).
 
 - **SUP-C3.5.** The System Manager snippet and report. [The
-  plan](../support/hal/sup-c3-imx95.md#sup-c35-the-system-manager-snippet-sup-c35).
+  plan](../stale/sup-c3-imx95.md#sup-c35-the-system-manager-snippet-sup-c35).
 
   - `consortium-cfg::emit::platform::imx95` maps the M7's and Linux's grants onto
     `imx-sm` resource names, by logical machine (`name="M7"`, `name="AP"`):
@@ -1265,6 +1265,11 @@ changed. The work landed in data, platform plumbing and new chips:
   The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
 
 ### Dec 25, 2026
+
+- **SUP-C3.8.** The System Manager snippet grants `IRQSTEER_M7 OWNER` once when
+  M7 peripherals use steered interrupts. The i.MX 952 LPSPI9 snapshot and tests
+  cover shared grants, AP ownership and the existing FRDM configuration.
+  This completes SUP-C. [BRD-A2](../roadmap/boards.md#brd-a-hardware-evaluation) remains open.
 
 - **SUP-E1.2.** Added typed SPI words, DMA, single-direction and half-duplex
   operation, hardware chip select and a DMA target. STM32MP2 also gains hardware

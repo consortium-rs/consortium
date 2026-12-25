@@ -78,27 +78,21 @@ setup-chiptool:
 build:
     cargo build
 
-# Run tests. With args: `just test ipc host`, `just test hmi host`, `just test tee host`, `just test cfg host`, `just test dbg host`, `just test codec host`, `just test hal host`, `just test pmi host`.
+# Host tests by architecture area. Use expansion tee or expansion hmi for a subset.
 test area="" scope="":
-    @case "{{ area }}:{{ scope }}" in \
+    @case {{ quote(area + ":" + scope) }} in \
         ":") cargo test ;; \
-        "ipc:"|"ipc:host") just test-ipc-host ;; \
-        "ipc:a64") just test-ipc-a64 ;; \
-        "ipc:a32") just test-ipc-a32 ;; \
-        "ipc:m8") just test-ipc-m8 ;; \
-        "ipc:m7") just test-ipc-m7 ;; \
-        "hmi:"|"hmi:host") just test-hmi-host ;; \
-        "hmi:a64") just test-hmi-a64 ;; \
-        "hmi:a32") just test-hmi-a32 ;; \
-        "tee:"|"tee:host") just test-tee-host ;; \
-        "tee:a64") just test-tee-a64 ;; \
-        "tee:a32") just test-tee-a32 ;; \
-        "cfg:"|"cfg:host") just test-cfg-host ;; \
-        "dbg:"|"dbg:host") just test-dbg-host ;; \
-        "codec:"|"codec:host") just test-codec-host ;; \
-        "hal:"|"hal:host") just test-hal-host ;; \
-        "pmi:"|"pmi:host") just test-pmi-host ;; \
-        *) echo "Error: unknown test scope '{{ area }} {{ scope }}'"; echo "Try: just test ipc host | a64 | a32 | m8 | m7, just test hmi host | a64 | a32, just test tee host | a64 | a32, just test cfg host, just test dbg host, just test codec host, just test hal host, or just test pmi host"; exit 1 ;; \
+        kernel:|kernel:host) just test-kernel-host ;; \
+        toolchain:|toolchain:host) just test-toolchain-host ;; \
+        support:|support:host) just test-support-host ;; \
+        communication:|communication:host) just test-communication-host ;; \
+        expansion:|expansion:host) just test-expansion-host ;; \
+        expansion:tee) just test-expansion-tee-host ;; \
+        expansion:hmi) just test-expansion-hmi-host ;; \
+        composition:|composition:host) just test-composition-host ;; \
+        maintenance:|maintenance:host) just test-maintenance-host ;; \
+        ipc:a64|ipc:a32|ipc:m8|ipc:m7|tee:a64|tee:a32|hmi:a64|hmi:a32) just {{ quote("test-" + area + "-" + scope) }} ;; \
+        *) echo "Use just test <area> host (kernel, toolchain, support, communication, expansion, composition, maintenance), expansion tee|hmi, ipc a64|a32|m8|m7, or tee|hmi a64|a32." >&2; exit 1 ;; \
     esac
 
 # Run tests for a specific crate (e.g. `just test-crate ipc`)
@@ -291,7 +285,7 @@ test-ipc-a32:
 # ── HMI (Cog/WPE / Linux) ──────────────────────────────────────────────────
 
 # Run host-side HMI tests, including both adapters and the Cog wrapper layers.
-test-hmi-host:
+test-expansion-hmi-host:
     cargo test -p consortium-hmi
     cargo check -p consortium-hmi --no-default-features
     cargo test -p consortium-hmi-pocket
@@ -340,10 +334,7 @@ build-tee-test:
     RUSTFLAGS="-C panic=abort" cargo build -p consortium-tee-test --release
 
 # Run host TEE tests that do not require OP-TEE runtime libraries.
-test-tee:
-    just test-tee-host
-
-test-tee-host:
+test-expansion-tee-host:
     # `ta` is host-agnostic (no optee-teec/Linux deps) and is required for the
     # tee_command trybuild fixtures to exercise the TA codegen path. CI has no
     # optee-* bindings, so the `ca` path stays disabled.
@@ -429,60 +420,66 @@ build-ipc-m7:
 # Compile M-core IPC crates for thumbv7. Unit tests are not runnable on the host.
 test-ipc-m7: check-ipc-m7
 
-# Run host-side IPC tests, including fake-MMIO std and no-std-shaped wait-future tests.
-test-ipc-host:
-    cargo test -p consortium-core --features std --test ipc_safe_trybuild
-    cargo test -p consortium-ipc-transport-memory
-    cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test
+# ── Host tests by architecture area ─────────────────────────────────────────
+
+# Shared contracts, codecs, bells and IPC derives.
+test-kernel-host:
+    cargo test -p consortium-core --features std --test ipc_safe_trybuild --test schema
     cargo test -p consortium-core --features std,stm32mp25x --lib
     cargo test -p consortium-core --features std,mimx95 --lib
     cargo test -p consortium-core --features std,mimx93 --lib
     cargo test -p consortium-core --features std,mimx952 --lib
     cargo test -p consortium-core --features mimx95 --lib
     cargo test -p consortium-core --features std,gpio --lib
-    cargo test -p consortium-ipc-transport-fdcan
-    cargo test -p consortium-ipc-transport-fdcan --no-default-features
-    cargo test -p consortium-ipc-transport-uart
-    cargo test -p consortium-ipc-transport-uart --no-default-features --test loopback_embedded
-    cargo test -p consortium-ipc-transport-uart --features unix --test pty_e2e
-
-# ── Configuration (host-only) ───────────────────────────────────────────────
-
-# Run host-side configuration tests: schema/validation, lowering, and the
-# codegen/DTS snapshot fixtures. These crates are host-only (no target builds).
-test-cfg-host:
-    cargo test -p consortium-data
-    cargo test -p consortium-cfg
-
-# Run host-side debug-logging tests: descriptor/ring behavior and the logger,
-# plus the defmt `decode` path (defmt-decoder host reader).
-test-dbg-host:
-    cargo test -p consortium-dbg
-    cargo test -p consortium-dbg --features decode
-
-# Run host-side codec tests across all families, plus the derive-macro
-# snapshot/trybuild coverage.
-test-codec-host:
     cargo test -p consortium-core --features postcard,prost,rkyv,alloc --test codec_public_api
     cargo test -p consortium-core --features rkyv --lib --test codec_public_api
+    cargo test -p consortium-hal
+    cargo test -p consortium-macros-impl --test ipc
 
-# Run each HAL's host tests and trybuild suites with one chip selected at a time.
-test-hal-host:
+# Manifest, generation, build pipeline and CLI integration.
+test-toolchain-host:
+    cargo test -p consortium-data
+    cargo test -p consortium-cfg
+    cargo test -p consortium-builder
+    cargo test -p csti
+
+# Run chip features separately, followed by SCMI and the CMSE fixture.
+test-support-host:
     cargo test -p consortium-hal-imx9 --no-default-features --features mimx93
     cargo test -p consortium-hal-imx9 --no-default-features --features mimx95
     cargo test -p consortium-hal-imx9 --no-default-features --features mimx952
     cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp21x
     cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp23x
     cargo test -p consortium-hal-stm32mp2 --no-default-features --features stm32mp25x
-
-# Run host-side platform-management tests: the provider traits, the SCMI agent
-# against its scripted fake platform, and the CMSE services' model and encoding
-# (the latter links a CM33 fixture image).
-test-pmi-host:
-    cargo test -p consortium-hal
     cargo test -p consortium-pmi-scmi
     cargo test -p consortium-pmi-scmi --features std
     cargo test -p consortium-pmi-cmse --features mimx93
+
+# Transport backends, debug ring and host decoder.
+test-communication-host:
+    cargo test -p consortium-ipc-transport-memory
+    cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test
+    cargo test -p consortium-ipc-transport-fdcan
+    cargo test -p consortium-ipc-transport-fdcan --no-default-features
+    cargo test -p consortium-ipc-transport-uart
+    cargo test -p consortium-ipc-transport-uart --no-default-features --test loopback_embedded
+    cargo test -p consortium-ipc-transport-uart --features unix --test pty_e2e
+    cargo test -p consortium-dbg
+    cargo test -p consortium-dbg --features decode
+
+# The full expansion suite needs the Linux Cog/WPE stack.
+test-expansion-host: test-expansion-tee-host test-expansion-hmi-host
+
+# Runtime entry macros, Linux and firmware runtimes, and shared example messages.
+test-composition-host:
+    cargo test -p consortium-macros-impl --test runtime
+    cargo test -p consortium-runtime-app
+    cargo test -p consortium-runtime-mcu
+    cargo test -p melt-pot-shared
+
+# Run release, publishing and toolchain maintenance tests on the native host.
+test-maintenance-host:
+    uv run --project scripts --locked python -m unittest discover -s scripts/tests -v
 
 # Type-check the PMI crates for the controller cores.
 check-pmi-m:

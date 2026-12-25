@@ -53,7 +53,7 @@ expression: rendered(&source)
 ==> README.md
 # STM32MP2 resource isolation
 
-OP-TEE decides which core may use each resource, from the board's own device tree. `stm32mp2-rif.dtsi.snippet` lists the entries that tree must contain for this manifest. Consortium does not install them: merge them, then rebuild OP-TEE and the FIP.
+OP-TEE decides which core may use each resource, from the board's own device tree. `stm32mp2-rif.dtsi.snippet` lists the entries that tree must contain for this manifest. Consortium does not install them: merge them, then rebuild OP-TEE and the FIP. See [Granting resources on the board](https://book.csti.dev/support/grants.html#stm32mp2).
 
 The cores are CID1 (A-core), CID2 (Cortex-M33) and CID3 (Cortex-M0+).
 

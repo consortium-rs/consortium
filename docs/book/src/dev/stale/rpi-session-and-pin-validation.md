@@ -1,6 +1,6 @@
 # RpiSession: Peripheral Configuration & Pin Validation
 
-> **Stale.** Written 2026-04-12, moved here 2026-12-16. Superseded by `consortium_cfg::Session` and [Pin Assignment](../support/hal/pin-assignment.md).
+> **Stale.** Written 2026-04-12, moved here 2026-12-16. Superseded by `consortium_cfg::Session` and [Pin Assignment](pin-assignment.md).
 
 ## Overview
 
@@ -257,14 +257,14 @@ cargo run --example rpi_session_example STM32MP257FAKx
 
 ### Checklist
 
-- [ ] Config loads without errors
-- [ ] `chip.rifsc_family_name()` returns correct family string
-- [ ] RIFSC YAML loads successfully
-- [ ] IOMUX YAML loads successfully
-- [ ] All configured peripherals exist in RIFSC map
-- [ ] All configured pins exist in IOMUX map
-- [ ] All pins support the configured peripheral
-- [ ] `perid` is assigned correctly from RIFSC ID
-- [ ] `position` is derived correctly from mux index
-- [ ] `alias` is formatted as `"PERIPHERAL_FUNCTION"`
-- [ ] DTS generation produces valid STM32_PINMUX macros
+- Config loads without errors
+- `chip.rifsc_family_name()` returns correct family string
+- RIFSC YAML loads successfully
+- IOMUX YAML loads successfully
+- All configured peripherals exist in RIFSC map
+- All configured pins exist in IOMUX map
+- All pins support the configured peripheral
+- `perid` is assigned correctly from RIFSC ID
+- `position` is derived correctly from mux index
+- `alias` is formatted as `"PERIPHERAL_FUNCTION"`
+- DTS generation produces valid STM32_PINMUX macros

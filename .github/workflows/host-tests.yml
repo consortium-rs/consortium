@@ -71,28 +71,26 @@ jobs:
             echo "OPTEE_CLIENT_EXPORT=$HOME/teaclave-trustzone-sdk/optee/optee_client/export_arm64"
           } >> "$GITHUB_ENV"
 
-      - name: Debug logging tests
-        run: just test dbg host
+      - name: Kernel tests
+        run: just test kernel host
 
-      - name: Codec tests
-        run: just test codec host
+      - name: Toolchain tests
+        run: just test toolchain host
 
-      - name: Configuration tests
-        run: just test cfg host
+      - name: Support tests
+        run: just test support host
 
-      - name: HAL tests
-        run: just test hal host
+      - name: Communication tests
+        run: just test communication host
 
-      - name: PMI tests
-        run: just test pmi host
+      - name: Composition root tests
+        run: just test composition host
 
-      - name: IPC tests
-        run: just test ipc host
+      - name: Maintenance tests
+        run: just test maintenance host
 
-      - name: Release script tests
-        run: uv run --project scripts --locked python -m unittest discover -s scripts/tests -v
-
-      - name: TEE tests
+      # The complete expansion suite needs Cog/WPE in the full Linux image.
+      - name: Expansion tests (TEE)
         run: |
           source "$HOME/teaclave-trustzone-sdk/environment"
-          just test tee host
+          just test expansion tee

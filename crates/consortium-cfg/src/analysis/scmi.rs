@@ -17,7 +17,7 @@
 //! The SCMI agent a controller core's generated `init()` builds (SUP-C3.1).
 //!
 //! Every value comes from the chip database's `platform.scmi` record, which
-//! [`resolve`](crate::resolve) turned into a [`Function::ScmiAgent`] holding the
+//! `resolve` turned into a [`Function::ScmiAgent`] holding the
 //! record's window, lines and SMT buffers: the MU window singleton, the request
 //! line, whether the platform rings it back on completion, and the channel's
 //! buffer at the core's peripheral alias. Nothing is written by hand.

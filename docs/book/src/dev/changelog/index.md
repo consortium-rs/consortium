@@ -21,7 +21,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
-- **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership).
+- **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership)
+  ([#115](https://github.com/consortium-rs/consortium/pull/115)).
 
 ## Releases
 
@@ -33,14 +34,14 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 | v0.5.0  | 2026-10-31 | One Type-A bell protocol; HIL green on MP25 and i.MX 93; `csti new`         |
 | v0.6.0  | 2026-11-07 | Signal databases, `consortium-core`, the SCMI agent, i.MX 95 bring-up       |
 | v0.7.0  | 2026-12-05 | Typed HAL (`SUP-A`): typed DMA, interrupts, pins                            |
-
-v0.3.0 has a release commit but no tag.
+| v0.8.0  | 2026-12-22 | Generated platform setup, CIPC v2 reconnection, and SysTick support         |
 
 ## February–March 2026: Inception
 
 - **2026-02-16** Repository created.
 - **2026-03-22** **Core/IPC.** The first traits, the SRAM, DDR and serial regions, a UIO
-  crate and a bare-metal shared-memory transport, with tests and a blueprint.
+  crate and a bare-metal shared-memory transport, with tests and a blueprint
+  ([#1](https://github.com/consortium-rs/consortium/pull/1), [#2](https://github.com/consortium-rs/consortium/pull/2)).
 - **2026-03-29** **cfg.** First chip information and configuration model.
 
 ## April 2026: Exploration across every subsystem
@@ -68,8 +69,6 @@ Skeletons for each subsystem, most later rewritten.
   to lock-then-unlock. Licence changed to Apache-2.0.
 - **2026-04-12** **cfg.** Resource-partition subsystem (RPI), IOMUX database and the first
   `Session` checks.
-- **2026-04-13** **HIL.** First HIL IPC test suite for STM32MP25.
-- **2026-04-16** **HIL.** A Renode image for STM32MP257 (Cortex-A55, since Renode has no A35).
 - **2026-04-19** **HAL.** PAC generator started (in `hampu-pac`): chiptool YAML from vendor
   headers, CCM and LPUART first.
 - **2026-04-25** **IPC/dbg.** One memory-based transport for UIO and bare metal (from
@@ -227,76 +226,124 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-11** **PMI/cfg.** `SUP-C2.3` the secure stage's resolver and `Session`
   checks; `SUP-C2.4` the generated grant table; `SUP-C2.5` the CMSE services and the
   `Cmse` claim backend; `SUP-C2.6` the i.MX 93 CCM reader and the claim backends in
-  generated `init()` ([detail](support.md#dec-11-2026)).
+  generated `init()` ([detail](support.md#dec-11-2026),
+  [#106](https://github.com/consortium-rs/consortium/pull/106)).
 - **2026-12-12** **cfg.** `SUP-C1.6` the STM32MP2 RIF snippet and report in
-  `dist/platform/` ([detail](support.md#dec-12-2026)).
+  `dist/platform/` ([detail](support.md#dec-12-2026),
+  [#108](https://github.com/consortium-rs/consortium/pull/108)).
 - **2026-12-12** **cfg.** `SUP-C1.7` Linux peripheral and DMA exclusion, pinctrl
-  groups and GPIO consumers ([detail](support.md#dec-12-2026)).
+  groups and GPIO consumers ([detail](support.md#dec-12-2026),
+  [#108](https://github.com/consortium-rs/consortium/pull/108)).
 - **2026-12-12** **cfg/HAL.** `SUP-C2.7` the i.MX 93 clock check over CCM and
-  `fsl,pins` rows for Linux ([detail](support.md#dec-12-2026)).
+  `fsl,pins` rows for Linux ([detail](support.md#dec-12-2026),
+  [#108](https://github.com/consortium-rs/consortium/pull/108)).
 - **2026-12-12** **CLI/dbg.** `SUP-C2.8` secure-stage checks on the firmware ELF, and
-  decoding of the stage's breadcrumbs ([detail](support.md#dec-12-2026)).
+  decoding of the stage's breadcrumbs ([detail](support.md#dec-12-2026),
+  [#108](https://github.com/consortium-rs/consortium/pull/108)).
 - **2026-12-14** **PMI/cfg.** `SUP-C3.1` the i.MX 95/952 SCMI agent in generated
   `init()`, shared between the claim seam and `Peripherals::PLATFORM`
-  ([detail](support.md#dec-14-2026)).
+  ([detail](support.md#dec-14-2026), [#111](https://github.com/consortium-rs/consortium/pull/111)).
 - **2026-12-14** **PMI/cfg.** `SUP-C3.2` i.MX 95/952 M7 pins routed through the System
-  Manager with NXP's OEM pinctrl types ([detail](support.md#dec-14-2026)).
+  Manager with NXP's OEM pinctrl types ([detail](support.md#dec-14-2026),
+  [#111](https://github.com/consortium-rs/consortium/pull/111)).
 - **2026-12-15** **PMI/HAL/cfg.** `SUP-C3.3` i.MX 95/952 clock claims over SCMI, and the
   `CLOCK_RATE_GET` snapshot and check in generated `init()`
-  ([detail](support.md#dec-15-2026)).
+  ([detail](support.md#dec-15-2026), [#112](https://github.com/consortium-rs/consortium/pull/112)).
 - **2026-12-15** **HAL/cfg.** `SUP-C3.4` i.MX 95/952 `frequency()` and the LPIT1 time
   driver from the snapshot; `LPIT1_RATE` removed
-  ([detail](support.md#dec-15-2026)).
+  ([detail](support.md#dec-15-2026), [#112](https://github.com/consortium-rs/consortium/pull/112)).
 - **2026-12-15** **cfg/HAL.** `SUP-C3.5` the i.MX 95/952 System Manager configuration
   snippet and report in `dist/platform/`, with the board's subset check
-  ([detail](support.md#dec-15-2026)).
+  ([detail](support.md#dec-15-2026), [#113](https://github.com/consortium-rs/consortium/pull/113)).
 - **2026-12-16** **Core/cfg/HMI.** `CLN-B` crate consolidation: 45 crates to 26, with
   codecs, logging and typed IPC in `consortium-core` and one `consortium-macros`
-  ([detail](maintenance.md#dec-16-2026)).
-- **2026-12-18** **IPC.** `SUP-R1` [CIPC v2 session handshake](support.md#dec-18-2026).
-- **2026-12-18** **IPC.** `SUP-R2` [restart detection and reconnection](support.md#dec-18-2026).
-- **2026-12-18** **Core.** `SUP-R3` [UIO re-arm at open](support.md#dec-18-2026).
-- **2026-12-18** **dbg.** `SUP-R4` [firmware epochs in CDBG](support.md#dec-18-2026).
-- **2026-12-18** **IPC.** `COM-A2` [schema fingerprints at connect](communication.md#dec-18-2026).
+  ([detail](maintenance.md#dec-16-2026), [#114](https://github.com/consortium-rs/consortium/pull/114)).
+- **2026-12-18** **IPC.** `SUP-R1` [CIPC v2 session handshake](support.md#dec-18-2026)
+  ([#117](https://github.com/consortium-rs/consortium/pull/117)).
+- **2026-12-18** **IPC.** `SUP-R2` [restart detection and reconnection](support.md#dec-18-2026)
+  ([#117](https://github.com/consortium-rs/consortium/pull/117)).
+- **2026-12-18** **Core.** `SUP-R3` [UIO re-arm at open](support.md#dec-18-2026)
+  ([#117](https://github.com/consortium-rs/consortium/pull/117)).
+- **2026-12-18** **dbg.** `SUP-R4` [firmware epochs in CDBG](support.md#dec-18-2026)
+  ([#117](https://github.com/consortium-rs/consortium/pull/117)).
+- **2026-12-18** **IPC.** `COM-A2` [schema fingerprints at connect](communication.md#dec-18-2026)
+  ([#117](https://github.com/consortium-rs/consortium/pull/117)).
 - **2026-12-18** **IPC.** `COM-A1` rkyv decode validates without `alloc`;
-  `TrustedArchive` removed ([detail](communication.md#dec-18-2026)).
+  `TrustedArchive` removed ([detail](communication.md#dec-18-2026),
+  [#116](https://github.com/consortium-rs/consortium/pull/116)).
 - **2026-12-18** **Core/IPC/HAL.** `CLN-C` `Sender`/`Receiver`, `Transceiver<P, Tr>` over
   `Protocol` and `Split`, and unused features removed
-  ([detail](maintenance.md#dec-18-2026)).
+  ([detail](maintenance.md#dec-18-2026), [#116](https://github.com/consortium-rs/consortium/pull/116)).
 - **2026-12-19** **Core/IPC/HAL.** `CLN-F1` [four layers over a contract kernel](../architecture.md):
   NVIC access into the chip HALs, the CAN frame seam into `consortium-hal`, and no chip
-  code in the wired transports ([detail](maintenance.md#dec-19-2026)).
+  code in the wired transports ([detail](maintenance.md#dec-19-2026),
+  [#120](https://github.com/consortium-rs/consortium/pull/120)).
 - **2026-12-19** **cfg/CLI.** `CLN-F2` the toolchain reads layer crates only through their
-  `facts` modules, and owns `TEE_UUID_ENV` ([detail](maintenance.md#dec-19-2026)).
+  `facts` modules, and owns `TEE_UUID_ENV` ([detail](maintenance.md#dec-19-2026),
+  [#121](https://github.com/consortium-rs/consortium/pull/121)).
 - **2026-12-19** **HAL/cfg.** `SUP-D2` `[executor.<name>]` interrupt executors, the STM32MP2
   `uid`, the `consortium_core::log` panic/assert/`unwrap!` shim, and `defmt::Format` on
-  the HALs' public types ([detail](support.md#dec-19-2026)).
+  the HALs' public types ([detail](support.md#dec-19-2026),
+  [#121](https://github.com/consortium-rs/consortium/pull/121)).
 - **2026-12-20** **HAL/cfg.** `SUP-D5.1` SysTick on the i.MX 95/952 M7, its rate read over SCMI
-  ([Support](support.md#dec-20-2026)).
+  ([Support](support.md#dec-20-2026), [#121](https://github.com/consortium-rs/consortium/pull/121)).
 - **2026-12-20** **HAL/cfg.** `SUP-D5` the SysTick time driver: `time_driver = "systick"`,
-  and the STM32MP25 CM0+ falls back to it ([detail](support.md#dec-20-2026)).
+  and the STM32MP25 CM0+ falls back to it ([detail](support.md#dec-20-2026),
+  [#121](https://github.com/consortium-rs/consortium/pull/121)).
 - **2026-12-21** **HAL/HIL.** `SUP-C1.8` the STM32MP257F-DK platform run passes every graded
-  stage; the time base is right ([detail](support.md#dec-21-2026)).
+  stage; the time base is right ([detail](support.md#dec-21-2026),
+  [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-21** **HAL/HIL.** `SUP-C3.6` the FRDM-i.MX95 platform and refusal runs pass
-  every graded stage ([detail](support.md#dec-21-2026)).
+  every graded stage ([detail](support.md#dec-21-2026),
+  [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-21** **PMI/HIL.** `SUP-C2.9` the FRDM-i.MX93 platform run passes every graded
-  stage, `remoteproc` restart included ([detail](support.md#dec-21-2026)).
+  stage, `remoteproc` restart included ([detail](support.md#dec-21-2026),
+  [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-22** **HAL/cfg.** `SUP-D5.2` a SysTick core never sleeps, with the
-  `systick_never_sleeps` lint ([detail](support.md#dec-22-2026)).
+  `systick_never_sleeps` lint ([detail](support.md#dec-22-2026),
+  [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-22** **HAL/HIL.** `SUP-D1.8` GPIO edge interrupts pass on the DK and the
-  FRDM-i.MX93, closing `SUP-D1` ([detail](support.md#dec-22-2026)).
+  FRDM-i.MX93, closing `SUP-D1` ([detail](support.md#dec-22-2026),
+  [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-22** **HAL/cfg.** `SUP-F1.1` ball maps for all 20 ST and NXP parts
-  ([detail](support.md#dec-22-2026)).
+  ([detail](support.md#dec-22-2026), [#125](https://github.com/consortium-rs/consortium/pull/125)).
 - **2026-12-22** **HAL/cfg.** `SUP-F1.2` all 13 packages have body and ball dimensions
-  ([detail](support.md#dec-22-2026)).
+  ([detail](support.md#dec-22-2026), [#125](https://github.com/consortium-rs/consortium/pull/125)).
 - **2026-12-22** **HAL/cfg.** `SUP-F1.3` NXP part numbers name their package, and `CFG0105`
-  checks i.MX pads against it ([detail](support.md#dec-22-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-F0.1` clock tree JSON with rates, grants and origins ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-F0.2` searchable offline clock chart ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-F1.4` inspection retains conflicting claims and diagnostics ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-F1.5` package pinouts with assignments and possible functions ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-F1.6` resource ownership grid with reachability and errors ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-G3.1` KiCad S-expression reader and writer ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-G3.2` SoC identification by package or reference ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-G3.3` ball, function and connectivity checks ([detail](support.md#dec-23-2026)).
-- **2026-12-23** **CLI/cfg.** `SUP-G3.4` `csti eda check` with text and JSON diagnostics ([detail](support.md#dec-23-2026)).
+  checks i.MX pads against it ([detail](support.md#dec-22-2026),
+  [#124](https://github.com/consortium-rs/consortium/pull/124)).
+- **2026-12-23** **CLI/cfg.** `SUP-F0.1` clock tree JSON with rates, grants and origins
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-F0.2` searchable offline clock chart
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.4` inspection retains conflicting claims and diagnostics
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.5` package pinouts with assignments and possible functions
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-F1.6` resource ownership grid with reachability and errors
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.1` KiCad S-expression reader and writer
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.2` SoC identification by package or reference
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.3` ball, function and connectivity checks
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **CLI/cfg.** `SUP-G3.4` `csti eda check` with text and JSON diagnostics
+  ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-24** **HAL.** `SUP-E1.1` configurable UART framing, flow control, RS-485,
+  nine-bit words, and circular DMA receive ([detail](support.md#dec-24-2026),
+  [#128](https://github.com/consortium-rs/consortium/pull/128)).
+- **2026-12-24** **HAL.** `SUP-E1.4` DMA scatter-gather and transfer priorities on both
+  HALs, plus STM32MP25 LPDMA request routing and RIF grants
+  ([detail](support.md#dec-24-2026), [#128](https://github.com/consortium-rs/consortium/pull/128)).
+- **2026-12-24** **HAL.** `SUP-E1.5` CAN FD, hardware acceptance filters, FIFO-ordered
+  transmit, and the i.MX 9 enhanced receive FIFO ([detail](support.md#dec-24-2026),
+  [#128](https://github.com/consortium-rs/consortium/pull/128)).
+- **2026-12-25** **HAL.** `SUP-E1.2` wider SPI words, typed DMA, target mode,
+  half-duplex and hardware chip select, plus STM32MP2 CRC and circular I²S DMA
+  ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
+- **2026-12-25** **HAL.** `SUP-E1.3` rise/fall-aware I²C timing through Fast-mode Plus,
+  typed async DMA, and seven- and ten-bit target addressing
+  ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
+- **2026-12-25** **Documentation.** `CLN-E` [reorganized the guide, developer notes and contributor assistance](maintenance.md#dec-25-2026) and refreshed crate documentation.
+- **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks further evaluations.

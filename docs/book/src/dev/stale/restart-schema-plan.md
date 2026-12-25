@@ -1,5 +1,7 @@
 # SUP-R2–R4 and COM-A2 implementation plan
 
+> **Archived.** Completed implementation plan. See [current guidance](../verification/sup-r-rerun-plan.md).
+
 Done (2026-12-18).
 
 When this was planned, the baseline shipped CIPC v1. SUP-R2 depends on the SUP-R1 session exchange, so

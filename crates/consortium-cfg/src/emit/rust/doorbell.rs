@@ -45,7 +45,7 @@ impl BellA {
     ///
     /// A doorbell whose line has no PAC `Interrupt` variant on this core is
     /// skipped: without a variant there is no name to hang the vector on (see
-    /// [`InterruptLine`]), so that core keeps writing it by hand.
+    /// `InterruptLine`), so that core keeps writing it by hand.
     pub fn vectors(&self, core: &VisibleCore, hal_crate: &str) -> Vec<TokenStream> {
         let hal: TokenStream = hal_crate
             .parse()
@@ -93,7 +93,7 @@ impl BellA {
     /// selected by the lowering's chip-family split.
     ///
     /// Lines are driven through that crate's `nvic` helpers and named per
-    /// [`InterruptLine::tokens`], so generated bring-up declares no interrupt
+    /// `InterruptLine::tokens`, so generated bring-up declares no interrupt
     /// enum of its own and never names `cortex_m`.
     ///
     /// Returns `None` when no configured doorbell has an IRQ for `core`.

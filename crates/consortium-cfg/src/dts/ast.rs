@@ -20,7 +20,7 @@
 //! as the label it names, not as a pointer to the node it will eventually reach; an
 //! [`Include`] is a path, not its contents. That keeps every value owned, `Clone`, and
 //! printable in isolation — which is what lets `consortium-cfg` build a fragment
-//! without a resolution pass and lets [`consortium_cfg::dts::codegen`] guarantee deterministic
+//! without a resolution pass and lets [`crate::dts::codegen`] guarantee deterministic
 //! output.
 //!
 //! | Type            | DTS construct                                          |
@@ -40,7 +40,7 @@
 //! model yet can still be emitted verbatim, so `consortium-cfg` is never blocked on
 //! parser coverage.
 //!
-//! Construct these through [`consortium_cfg::dts::builder`] rather than struct literals — the
+//! Construct these through [`crate::dts::builder`] rather than struct literals — the
 //! builders are what make codegen read like its output.
 
 /// A DTS, DTSI, or DTSO file.

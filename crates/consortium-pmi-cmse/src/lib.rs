@@ -14,26 +14,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Secure reset stage and CMSE services for the i.MX 93 Cortex-M33.
+//! Secure startup and clock and pad services for the i.MX 93 Cortex-M33.
 //!
-//! [`stage!`] emits the secure side: the reset routine that grants user code
-//! what it needs to start and hands over in non-secure state, and four CMSE entry
-//! points (`__pmi_cmse_version`, `__pmi_cmse_clock_enable`,
-//! `__pmi_cmse_clock_disable`, `__pmi_cmse_pad_claim`) that grant clocks and pads
-//! from the same table afterwards. It depends on nothing beyond `core`.
+//! [`stage!`] emits the reset routine and CMSE entry points. Invoke it once
+//! with the board's reset operations and grants. Follow the macro's memory
+//! layout and linker requirements.
 //!
-//! With the `mimx93` feature, [`Cmse`] is the non-secure side: the
-//! `consortium_hal::claim` backend that calls those entry points.
+//! The `mimx93` feature adds the non-secure `Cmse` claim backend. [`facts`]
+//! provides table definitions and version information for host tools.
 //!
-//! # Place in the architecture
-//!
-//! **Support**: the platform-management backend for an Armv8-M core whose controller
-//! registers are secure. The secure stage depends on `core` alone; the non-secure `Cmse`
-//! implements the kernel's `claim::ClaimBackend` and depends only on `consortium-hal`.
-//! `consortium-cfg` depends only on its `facts` module (the table records and the version
-//! hash, plain data and a `const fn`), and checks `encode_pad` in tests.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)
 
 #![no_std]
 

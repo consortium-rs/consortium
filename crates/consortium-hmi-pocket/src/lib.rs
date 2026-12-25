@@ -14,20 +14,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Native PocketJS backend for [`consortium_hmi`].
+//! Run PocketJS interfaces with a native, CPU-rendered Consortium backend.
 //!
-//! The prototype hosts a PocketJS bundle in QuickJS through the published
-//! `pocket-runtime` and `pocket-guest-rquickjs` crates, mounts Consortium
-//! application services as a separate native namespace, and rasterizes the
-//! retained UI on the CPU with `pocket-raster`. A production DRM/KMS shell
-//! builds on the same [`PocketApp`] frame contract.
+//! Use [`PocketApp::from_env`] for a staged application or [`PocketApp::from_files`]
+//! for explicit bundle paths. Drive input and JavaScript on the owning thread.
+//! Service responses are delivered at frame boundaries.
 //!
-//! # Place in the architecture
+//! [`FrameRenderer`] writes RGBA8 or XRGB8888 pixels into a caller-owned buffer.
+//! Enable `shell` for the optional desktop window.
 //!
-//! **Expansion.** It depends on `consortium-hmi`, in the same layer, and on the published
-//! PocketJS crates; nothing else in the workspace.
-//!
-//! The development notes' Architecture page describes the layers and their rules.
+//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
 
 mod error;
 mod pad;

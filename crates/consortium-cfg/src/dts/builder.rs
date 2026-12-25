@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Chainable constructors for the [`consortium_cfg::dts::ast`] types.
+//! Chainable constructors for the [`crate::dts::ast`] types.
 //!
 //! Codegen that assembles device trees by struct literal is unreadable: the nesting of
 //! `Node { children: vec![Node { properties: vec![…] }] }` obscures the tree it

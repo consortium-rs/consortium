@@ -126,7 +126,7 @@ they were lost with the reset.
 **Fix:** the probe is removed from `platform_check.rs`. Nothing else in the DK firmware
 touches CA35SS. The [runbook](../platform-runs.md) now says that a reset right after
 `echo start` is an illegal access, and that its ID is on the serial console. The
-[secure-stage note](../../support/pmi/secure-stage.md#stm32mp2-reserved) that planned
+[secure-stage note](../../stale/secure-stage.md#stm32mp2-reserved) that planned
 to confirm the M33's secure side this way now says it needs a read from the A35. The
 rebuilt `dist-platform` firmware is `af0d47119d795d8571263bdaf7549ec7`, with no `svtor`
 string left.
@@ -216,7 +216,7 @@ CID2) and leaves the rest open to every CID, non-secure. Owned resources with fi
 off are what `claim::check` accepts with a warning, and P1's owned half passed. Only its
 refusal half failed, because TIM4 is not another compartment's here. CRYP2 and IWDG3,
 secure and CID2, fit the boot firmware owning the M33's secure side, as the
-[secure-stage note](../../support/pmi/secure-stage.md#stm32mp2-reserved) infers.
+[secure-stage note](../../stale/secure-stage.md#stm32mp2-reserved) infers.
 
 **Fix:** P1's refusal target is now LPTIM1 (17, secure, CID1, filtering on), as the
 runbook prescribes when TIM4 is open.
