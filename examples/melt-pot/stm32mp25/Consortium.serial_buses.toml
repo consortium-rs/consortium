@@ -43,24 +43,24 @@ prediv = 1
 findiv = 1
 
 [peripheral.spi1]
-owner = "cm33"
-secure = false
+owner    = "cm33"
+secure   = false
 pin.mosi = "PD9"
 pin.miso = "PD1"
-pin.sck = "PD11"
+pin.sck  = "PD11"
 
 [peripheral.i2c1]
-owner = "cm33"
-secure = false
+owner     = "cm33"
+secure    = false
 frequency = 400_000
-pin.scl = { pad = "PA3", drive = "open-drain", speed = "very-high" }
-pin.sda = { pad = "PA2", drive = "open-drain", speed = "very-high" }
+pin.scl   = { drive = "open-drain", pad = "PA3", speed = "very-high" }
+pin.sda   = { drive = "open-drain", pad = "PA2", speed = "very-high" }
 
 [peripheral.i2c3]
-owner = "cm33"
-secure = false
-pin.scl = { pad = "PG1", drive = "open-drain", speed = "very-high" }
-pin.sda = { pad = "PG2", drive = "open-drain", speed = "very-high" }
+owner   = "cm33"
+secure  = false
+pin.scl = { drive = "open-drain", pad = "PG1", speed = "very-high" }
+pin.sda = { drive = "open-drain", pad = "PG2", speed = "very-high" }
 
 [peripheral.hpdma3_channel0]
 owner = "cm33"
