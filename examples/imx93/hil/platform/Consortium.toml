@@ -7,7 +7,7 @@
 # `../../shared/platform_check.rs`, which prints graded `HIL P1`..`HIL P6` lines
 # before the IPC stages; `run.sh` grades them, and `HIL P7` with `RESTART=1`.
 # Build with `csti build --manifest Consortium.toml --dist dist-platform`;
-# the runbook is `docs/book/src/dev/verification/platform-runs.md`.
+# the runbook is `docs/book/src/dev/verification/index.md#platform-runs-sup-c`.
 
 # melt-pot on i.MX93: CA55 Linux application + CM33 real-time firmware.
 #
@@ -73,11 +73,15 @@ owner  = "cm33"
 pin.tx = "UART2_TXD"
 pin.rx = "UART2_RXD"
 
-# Carried from SUP-A4: the I2C check on LPI2C2, its gate and TRDC grant now
+# Carried from SUP-A4: the I2C check on LPI2C4, its gate and TRDC grant now
 # from a claim. Its pads stay unmuxed, so the probe expects an error.
-[peripheral.lpi2c2]
+[peripheral.lpi2c4]
 owner     = "cm33"
 frequency = 100_000
+
+[clock.lpi2c4]
+source = "OSC24M"
+div    = 1
 
 # HIL P6: a named output and a pulled-up input on the expansion header.
 [gpio]

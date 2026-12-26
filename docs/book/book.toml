@@ -23,3 +23,14 @@ title = "Consortium Book"
 
 [output.html]
 mathjax-support = true
+
+# Keep published suite URLs pointing into the hardware runbook.
+[output.html.redirect]
+"dev/verification/can-runs.html"        = "index.html#can-loopback"
+"dev/verification/dma-runs.html"        = "index.html#dma-scatter"
+"dev/verification/platform-runs.html"   = "index.html#platform-runs-sup-c"
+"dev/verification/runtime-runs.html"    = "index.html#runtime-runs-sup-d"
+"dev/verification/serial-bus-runs.html" = "index.html#serial-buses"
+"dev/verification/timer-runs.html"      = "index.html#timer-loopback"
+"dev/verification/uart-runs.html"       = "index.html#uart-loopback"
+"dev/verification/wired-runs.html"      = "index.html#wired-ipc-com-a3"

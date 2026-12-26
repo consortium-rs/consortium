@@ -25,8 +25,8 @@ fn generate(src: &str) -> String {
 #[test]
 fn dedicated_links_coexist_with_memory() {
     for (src, uart, can, dma, constructor) in [
-        (IMX, "LPUART2", "CAN1", "DMA3_CH19", "Can::new_fd"),
-        (STM, "USART6", "FDCAN1", "HPDMA3_Channel0", "Can::new("),
+        (IMX, "LPUART3", "CAN2", "DMA4_CH18", "Can::new_fd"),
+        (STM, "USART6", "FDCAN3", "HPDMA3_Channel0", "Can::new("),
     ] {
         let code = generate(src);
         for token in [
@@ -56,8 +56,8 @@ fn dedicated_links_coexist_with_memory() {
 #[test]
 fn wired_only_needs_no_mailbox() {
     let (head, _) = IMX.split_once("[dbg]").unwrap();
-    let (_, tail) = IMX.split_once("[clock.lpuart2]").unwrap();
-    let src = format!("{head}[clock.lpuart2]{tail}");
+    let (_, tail) = IMX.split_once("[clock.lpuart3]").unwrap();
+    let src = format!("{head}[clock.lpuart3]{tail}");
     let frozen = compile_with_diagnostics(&src, Path::new("Consortium.toml")).unwrap();
     assert!(frozen.analyses().unwrap().linux.uio.devices.is_empty());
     let code = generate(&src);
@@ -75,7 +75,7 @@ fn interrupt_uart_and_extended_can() {
     let code = generate(&src.replace("rx_id = 0x221", "extended = true\nrx_id = 0x1fff_ffff"));
     assert!(code.contains("Uart::new(") && code.contains("ExtendedId::new"));
     assert!(!code.contains("into_ring_buffered"));
-    assert!(code.contains("pub DMA3_CH19:"));
+    assert!(code.contains("pub DMA4_CH18:"));
 }
 
 #[test]
@@ -85,12 +85,12 @@ fn invalid_wiring_reports_manifest_locations() {
         ("rx_id = 0x221", "rx_id = 0x800", "identifier exceeds"),
         ("name = \"bus\"", "name = \"SENSOR\"", "duplicate IPC"),
         (
-            "peripheral = \"can1\"",
-            "peripheral = \"lpuart2\"",
+            "peripheral = \"can2\"",
+            "peripheral = \"lpuart3\"",
             "dedicated MCU",
         ),
         (
-            "dma.channel = \"dma3_ch19\"",
+            "dma.channel = \"dma4_ch18\"",
             "dma.channel = \"missing\"",
             "dedicated DMA",
         ),
@@ -101,7 +101,7 @@ fn invalid_wiring_reports_manifest_locations() {
             "baud = 115_200\nrts_cts = true",
             "flow-control",
         ),
-        ("dma3_ch19", "dma3_ch18", "cannot route"),
+        ("dma4_ch18", "dma3_ch19", "cannot route"),
         ("mtu = 128", "mtu = 8", "16-byte hello"),
         ("baud = 115_200", "baud = 0", "positive"),
     ] {

@@ -1,7 +1,5 @@
 [files]
 extend-exclude = [
-  "crates/cogcore-sys/src/bindings_pregenerated.rs",
-  "crates/cogcore-sys/vendor",
   # Vendored chip databases and upstream Linux device trees.
   "crates/consortium-data/database",
   # Generated PAC register/interrupt sources, and the chip HAL singleton maps

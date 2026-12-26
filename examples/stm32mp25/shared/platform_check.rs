@@ -34,8 +34,8 @@
 //!   back from `MODER`/`AFRH`, then 64 bytes sent and `TC` seen. With a jumper
 //!   across pins 8 and 10 the bytes are also compared; without one that
 //!   sub-check is skipped and says so.
-//! - `HIL P5` GPIO: the orange LED (PH6, active low) driven active must read
-//!   `ODR` bit 6 low; the USER2 button (PC11, pulled up) reads high.
+//! - `HIL P5` GPIO: the orange LED (PH6, active high) driven active must read
+//!   `ODR` bit 6 high; the USER2 button (PC11, pulled up) reads high.
 //!
 //! Nothing here reads `CA35SYSCFG`: the M33 is not granted the CA35 subsystem
 //! (CA35SS: IAC ID 157, RCC ID 106), and OP-TEE answers that illegal access with
@@ -346,15 +346,15 @@ async fn p4_pins(usart6: Assigned<'static, USART6>) {
 fn p5_gpio(led: gpio::Assigned<'static, OutputMode>, user2: gpio::Assigned<'static, InputMode>) {
     let mut led = Output::new(led);
     led.set_active();
-    let on_odr = read(GPIOH + ODR) & (1 << 6) == 0;
-    let on_latch = !led.is_set_high();
+    let on_odr = read(GPIOH + ODR) & (1 << 6) != 0;
+    let on_latch = led.is_set_high();
     led.set_inactive();
-    let off_odr = read(GPIOH + ODR) & (1 << 6) != 0;
+    let off_odr = read(GPIOH + ODR) & (1 << 6) == 0;
     // Leave it lit, so the run is visible on the board.
     led.set_active();
     let led_ok = on_odr && on_latch && off_odr;
     defmt::info!(
-        "HIL P5 LED PH6 active->ODR6 low={=bool} inactive->ODR6 high={=bool}",
+        "HIL P5 LED PH6 active->ODR6 high={=bool} inactive->ODR6 low={=bool}",
         on_odr && on_latch,
         off_odr
     );
@@ -366,7 +366,7 @@ fn p5_gpio(led: gpio::Assigned<'static, OutputMode>, user2: gpio::Assigned<'stat
         high
     );
     defmt::info!(
-        "HIL P5 {=str} named output and input (LED3 should be lit)",
+        "HIL P5 {=str} named output and input (LD9 should be lit)",
         verdict(led_ok && high)
     );
     // The LED stays lit for the rest of the run.

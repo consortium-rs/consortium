@@ -21,29 +21,15 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
-- **IPC, HIL** — [COM-A3](communication.md#dec-26-2026) adds UART, classic CAN and CAN FD peer tests and fixes CAN FD hello padding.
-- **Examples** — [CLN-D1](maintenance.md#dec-26-2026) separates family demos and named board suites.
-- **CLI, cfg** — [CLN-D2](maintenance.md#dec-26-2026) generates Rust and linker files under `target/` and configures Cargo and rust-analyzer automatically.
-
-- **IPC, cfg** — [COM-B3](communication.md#dec-26-2026) generates UART and CAN firmware endpoints and renames the CAN transport.
-
-- **IPC** — [COM-C2.6 and COM-C2.7](communication.md#dec-26-2026) link formal models to Rust and check production handshake decisions with Stateright.
-
-- **IPC** — [COM-C2.5](communication.md#dec-26-2026) checks framing with Kani and bounds shared slot reads by channel capacity.
-
-- **Core** — [COM-C2.4](communication.md#dec-26-2026) checks Rust wait paths and seven seeded faults with loom.
-
-- **IPC, Core** — [COM-C2.2](communication.md#dec-26-2026) checks waiting and acknowledgement with TLC and fixes UIO masking and IPCC acknowledgement races.
-
-- **IPC** — [COM-C2.3](communication.md#dec-26-2026) checks AArch64 ordering with herd7 and fixes the raw descriptor acquire.
-
-- **IPC** — [COM-C2.1](communication.md#dec-26-2026) checks the handshake and slots with TLC and fixes a reconnect stall.
-
-- **IPC, runtime** — [COM-B1.7 and COM-B1.8 software](communication.md#dec-26-2026) adds graded board suites, C peer examples and selectable debug logging. Board verification remains open.
-- **IPC, cfg, CLI** — [COM-B1.6](communication.md#dec-26-2026) generates typed RPMsg channels, firmware setup and Linux BSP settings.
-
-- **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership)
-  ([#115](https://github.com/consortium-rs/consortium/pull/115)).
+- **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io.
+- **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation.
+- **IPC.** [C/Rust counter tests](communication.md#rpmsg-counter-interoperability) now exercise the RPMsg remote endpoint and virtqueues in both directions as part of the transport host suite.
+- **Examples.** [Family RPMsg projects](maintenance.md#hardware-runbook) replace the top-level `examples/rpmsg-*` projects. All three families share the counter protocol and C peers.
+- **cfg.** [Linux pin ownership](../toolchain/pipeline.md#ownership-and-visibility) now releases only the pinctrl claims of controllers disabled for firmware. Other active consumers still trigger `CFG0111`.
+- **HIL.** The [hardware runbook](../verification/index.md) consolidates eight suite guides, preserves their old URLs and maps connectors, jumpers and onboard I²C devices for all three boards.
+- **HIL.** [Wired IPC and loopback tests](../verification/index.md#header-wiring) use accessible UART, CAN and timer routes on the DK and FRDM-i.MX93. All six COM-A3 suites linked and staged. Physical runs remain pending.
+- **HIL.** The [i.MX 93 DMA and platform probes](../verification/index.md#onboard-i²c-ownership) use LPI2C4 so Linux retains the PMIC bus. The platform debug build now fits in code TCM.
+- **HIL.** [STM32MP257F-DK checks](maintenance.md#hardware-runbook) use active-high LD9, TIM8, I²C2, I²C8 and SPI6. SPI6 covers 8- and 16-bit frames.
 
 ## Releases
 
@@ -279,6 +265,10 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-16** **Core/cfg/HMI.** `CLN-B` crate consolidation: 45 crates to 26, with
   codecs, logging and typed IPC in `consortium-core` and one `consortium-macros`
   ([detail](maintenance.md#dec-16-2026), [#114](https://github.com/consortium-rs/consortium/pull/114)).
+- **2026-12-16** **CLI/cfg.** `csti check --emit resources` shows [ownership, shared resources and memory maps](../verification/index.md#inspect-resource-ownership)
+  ([#115](https://github.com/consortium-rs/consortium/pull/115)).
+- **2026-12-16** **cfg.** `SUP-D3` [STM32MP2 timer groups](support.md#dec-16-2026) follow the APB clock and check the rate at boot
+  ([#115](https://github.com/consortium-rs/consortium/pull/115)).
 - **2026-12-18** **IPC.** `SUP-R1` [CIPC v2 session handshake](support.md#dec-18-2026)
   ([#117](https://github.com/consortium-rs/consortium/pull/117)).
 - **2026-12-18** **IPC.** `SUP-R2` [restart detection and reconnection](support.md#dec-18-2026)
@@ -295,6 +285,8 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-18** **Core/IPC/HAL.** `CLN-C` `Sender`/`Receiver`, `Transceiver<P, Tr>` over
   `Protocol` and `Split`, and unused features removed
   ([detail](maintenance.md#dec-18-2026), [#116](https://github.com/consortium-rs/consortium/pull/116)).
+- **2026-12-19** **HAL/cfg.** `SUP-D1.1–D1.7` [async GPIO edge waits](support.md#dec-19-2026) and interrupt bindings for both chip HALs
+  ([#118](https://github.com/consortium-rs/consortium/pull/118)).
 - **2026-12-19** **Core/IPC/HAL.** `CLN-F1` [four layers over a contract kernel](../architecture.md):
   NVIC access into the chip HALs, the CAN frame seam into `consortium-hal`, and no chip
   code in the wired transports ([detail](maintenance.md#dec-19-2026),
@@ -320,6 +312,8 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-21** **PMI/HIL.** `SUP-C2.9` the FRDM-i.MX93 platform run passes every graded
   stage, `remoteproc` restart included ([detail](support.md#dec-21-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
+- **2026-12-21** **Tooling.** Updated compatible Rust dependencies and removed the exact `trybuild` pin
+  ([#122](https://github.com/consortium-rs/consortium/pull/122)).
 - **2026-12-22** **HAL/cfg.** `SUP-D5.2` a SysTick core never sleeps, with the
   `systick_never_sleeps` lint ([detail](support.md#dec-22-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
@@ -351,6 +345,10 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
 - **2026-12-23** **CLI/cfg.** `SUP-G3.4` `csti eda check` with text and JSON diagnostics
   ([detail](support.md#dec-23-2026), [#126](https://github.com/consortium-rs/consortium/pull/126)).
+- **2026-12-23** **HAL/cfg.** `SUP-F1` [package pinouts](support.md#dec-23-2026) include dedicated pads and ball centres in micrometres
+  ([#127](https://github.com/consortium-rs/consortium/pull/127)).
+- **2026-12-23** **HAL/HIL.** `SUP-E1.6` [timer support](support.md#dec-24-2026) adds STM32MP2 capture interrupts, i.MX 9 quadrature and one-pulse modes, and [loopback suites](../verification/index.md#timer-loopback)
+  ([#127](https://github.com/consortium-rs/consortium/pull/127)).
 - **2026-12-24** **HAL.** `SUP-E1.1` configurable UART framing, flow control, RS-485,
   nine-bit words, and circular DMA receive ([detail](support.md#dec-24-2026),
   [#128](https://github.com/consortium-rs/consortium/pull/128)).
@@ -368,8 +366,37 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
 - **2026-12-25** **Documentation.** `CLN-E` [reorganized the guide, developer notes and contributor assistance](maintenance.md#dec-25-2026) and refreshed crate documentation.
 - **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks further evaluations.
-- **2026-12-25** **IPC.** `COM-B1.1` [RPMsg wire format and split rings](communication.md#dec-25-2026) passed host and OpenAMP tests in both roles.
-- **2026-12-25** **IPC.** `COM-B1.2` [RPMsg controller remote](communication.md#dec-25-2026) adds mailbox delivery and per-firmware resource tables.
-- **2026-12-25** **IPC.** `COM-B1.3` [RPMsg connections](communication.md#dec-25-2026) check schemas, handle restarts and support foreign peers.
-- **2026-12-25** **IPC.** `COM-B1.4` [Linux RPMsg adapter](communication.md#dec-25-2026) discovers and opens remoteproc endpoints through Tokio.
-- **2026-12-25** **IPC.** [Transport crate names](communication.md#dec-25-2026) now follow `consortium-ipc-*` for memory, UART, FDCAN and RPMsg.
+- **2026-12-26** **IPC.** `COM-B1.1` [RPMsg wire format and split rings](communication.md#dec-25-2026) passed host and OpenAMP tests in both roles
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC.** `COM-B1.2` [RPMsg controller remote](communication.md#dec-25-2026) adds mailbox delivery and per-firmware resource tables
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC.** `COM-B1.3` [RPMsg connections](communication.md#dec-25-2026) check schemas, handle restarts and support foreign peers
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC.** `COM-B1.4` [Linux RPMsg adapter](communication.md#dec-25-2026) discovers and opens remoteproc endpoints through Tokio
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC.** [Transport crate names](communication.md#dec-25-2026) now follow `consortium-ipc-*` for memory, UART, FDCAN and RPMsg
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC/cfg/CLI.** [COM-B1.6](communication.md#dec-26-2026) generates typed RPMsg channels, firmware setup and Linux BSP settings
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC/runtime.** [COM-B1.7 and COM-B1.8](communication.md#dec-26-2026) add graded suites, C peers and selectable debug logging. Board verification remains open
+  ([#131](https://github.com/consortium-rs/consortium/pull/131)).
+- **2026-12-26** **IPC.** [COM-C2.1](communication.md#dec-26-2026) checks the handshake and slots with TLC and fixes a reconnect stall
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **IPC/Core.** [COM-C2.2](communication.md#dec-26-2026) checks waits and acknowledgements with TLC and fixes UIO masking and IPCC acknowledgement races
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **IPC.** [COM-C2.3](communication.md#dec-26-2026) checks AArch64 ordering with herd7 and fixes the raw descriptor acquire
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **Core.** [COM-C2.4](communication.md#dec-26-2026) checks Rust wait paths and seven seeded faults with loom
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **IPC.** [COM-C2.5](communication.md#dec-26-2026) checks framing with Kani and bounds shared slot reads by channel capacity
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **IPC.** [COM-C2.6 and COM-C2.7](communication.md#dec-26-2026) link formal models to Rust and check production handshake decisions with Stateright
+  ([#132](https://github.com/consortium-rs/consortium/pull/132)).
+- **2026-12-26** **IPC/cfg.** [COM-B3](communication.md#dec-26-2026) generates UART and CAN firmware endpoints and renames the CAN transport
+  ([#133](https://github.com/consortium-rs/consortium/pull/133)).
+- **2026-12-26** **CLI/cfg.** [CLN-D2](maintenance.md#dec-26-2026) generates Rust and linker files under `target/` and configures Cargo and rust-analyzer automatically
+  ([#133](https://github.com/consortium-rs/consortium/pull/133)).
+- **2026-12-26** **Examples.** [CLN-D1](maintenance.md#dec-26-2026) separates family demos and named board suites
+  ([#133](https://github.com/consortium-rs/consortium/pull/133)).
+- **2026-12-26** **IPC/HIL.** [COM-A3](communication.md#dec-26-2026) adds UART, classic CAN and CAN FD peer tests and fixes CAN FD hello padding
+  ([#133](https://github.com/consortium-rs/consortium/pull/133)).

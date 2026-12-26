@@ -1,0 +1,23 @@
+mimx9596xvt Imx95
+
+resources
+0: DoorbellChannel { block: "MU5", chan: 0 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].db Generated { by: ScmiAgent }
+1: DoorbellChannel { block: "MU5", chan: 1 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].db Generated { by: ScmiAgent }
+2: DoorbellChannel { block: "MU5", chan: 2 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].db Generated { by: ScmiAgent }
+3: DoorbellWindow { block: "MU5", side: A } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].window Generated { by: ScmiAgent }
+4: Memory("platform.scmi[0].channels[0].shmem") SharedMemory(MemoryRegion { base: 73469952, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].shmem Generated { by: ScmiAgent }
+5: Memory("platform.scmi[0].channels[1].shmem") SharedMemory(MemoryRegion { base: 73470080, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].shmem Generated { by: ScmiAgent }
+6: Memory("platform.scmi[0].channels[2].shmem") SharedMemory(MemoryRegion { base: 73470208, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].shmem Generated { by: ScmiAgent }
+7: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+8: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+9: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+
+functions
+ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(3), channels: [(ResourceId(0), ResourceId(4)), (ResourceId(1), ResourceId(5)), (ResourceId(2), ResourceId(6))] }

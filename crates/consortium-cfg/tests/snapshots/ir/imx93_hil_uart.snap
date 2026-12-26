@@ -1,18 +1,18 @@
 mimx9352xvv Imx93
 
 resources
-0: Peripheral("LPUART2") Peripheral { singleton: "LPUART2" }
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2.owner Declared
-1: DmaChannel("DMA3_CH19") Peripheral { singleton: "DMA3_CH19" }
-  Core(Mcore(Cm33)) Rw peripheral.dma3_ch19.owner Declared
-2: Pad("SAI1_TXC") Pad { mux: Iomuxc { mux_register: 1413218720, mux_mode: 1, input: None, config_register: 1413219152 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2.pin.cts_b Declared
-3: Pad("SAI1_TXD0") Pad { mux: Iomuxc { mux_register: 1413218724, mux_mode: 1, input: None, config_register: 1413219156 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2.pin.rts_b Declared
-4: Pad("UART2_RXD") Pad { mux: Iomuxc { mux_register: 1413218696, mux_mode: 0, input: None, config_register: 1413219128 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2.pin.rx Declared
-5: Pad("UART2_TXD") Pad { mux: Iomuxc { mux_register: 1413218700, mux_mode: 0, input: None, config_register: 1413219132 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2.pin.tx Declared
+0: Peripheral("LPUART3") Peripheral { singleton: "LPUART3" }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.owner Declared
+1: DmaChannel("DMA4_CH18") Peripheral { singleton: "DMA4_CH18" }
+  Core(Mcore(Cm33)) Rw peripheral.dma4_ch18.owner Declared
+2: Pad("GPIO_IO14") Pad { mux: Iomuxc { mux_register: 1413218376, mux_mode: 1, input: Some((1413219356, 0)), config_register: 1413218808 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.tx Declared
+3: Pad("GPIO_IO15") Pad { mux: Iomuxc { mux_register: 1413218380, mux_mode: 1, input: Some((1413219352, 0)), config_register: 1413218812 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.rx Declared
+4: Pad("GPIO_IO16") Pad { mux: Iomuxc { mux_register: 1413218384, mux_mode: 4, input: Some((1413219348, 0)), config_register: 1413218816 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.cts_b Declared
+5: Pad("GPIO_IO17") Pad { mux: Iomuxc { mux_register: 1413218388, mux_mode: 4, input: None, config_register: 1413218820 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.rts_b Declared
 6: DoorbellChannel { block: "MU1", chan: 6 } Doorbell { database_index: 0 }
   Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
 7: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
@@ -41,15 +41,15 @@ resources
   Bsp Rw remoteproc.cm33.shmem Declared
 18: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-19: Clock("lpuart2_gate") Clock(ClockInfo { parent: Some(ResourceId(20)), gate: Some(Lpcg { index: 53, offset: 36160, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-  Core(Mcore(Cm33)) Rw peripheral.lpuart2 Implied { by: Peripheral("LPUART2") }
-20: Clock("lpuart2_root") Clock(ClockInfo { parent: Some(ResourceId(21)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart2")])), check: true, expectations: [], requests: [] })
+19: Clock("lpuart3_gate") Clock(ClockInfo { parent: Some(ResourceId(20)), gate: Some(Lpcg { index: 54, offset: 36224, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpuart3 Implied { by: Peripheral("LPUART3") }
+20: Clock("lpuart3_root") Clock(ClockInfo { parent: Some(ResourceId(21)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpuart3")])), check: true, expectations: [], requests: [] })
 21: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 22: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "dma3_ch19", instance: ResourceId(1), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
-Driver(Driver { name: "lpuart2", instance: ResourceId(0), pins: [("cts_b", ResourceId(2)), ("rts_b", ResourceId(3)), ("rx", ResourceId(4)), ("tx", ResourceId(5))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
+Driver(Driver { name: "dma4_ch18", instance: ResourceId(1), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
+Driver(Driver { name: "lpuart3", instance: ResourceId(0), pins: [("cts_b", ResourceId(4)), ("rts_b", ResourceId(5)), ("rx", ResourceId(3)), ("tx", ResourceId(2))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(11), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(8), data: ResourceId(6), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(9), data: ResourceId(7), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(10), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(18), ResourceId(12), ResourceId(13), ResourceId(14)] }

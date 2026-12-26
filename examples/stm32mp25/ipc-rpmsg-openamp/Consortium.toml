@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[profile]
+chip        = "stm32mp257fak3"
+devkit      = "stm32mp257f-dk"
+deploy_root = "/opt/consortium"
+sysroot     = "/"
+workspace   = "nested"
+shared      = "../../shared"
+
+[endpoints]
+linux = "./app"
+
+[remoteproc.cm33]
+index = 0
+
+[[ipc.channel]]
+name           = "echo"
+pattern        = "rpmsg"
+doorbell       = "ipcc1"
+primary        = "linux"
+secondary      = "cm33"
+mtu            = 496
+party.linux    = { type = "Command" }
+party.cm33     = { foreign = true, type = "SensorReading" }
+config.service = "rpmsg-raw"

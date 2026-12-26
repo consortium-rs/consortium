@@ -2,10 +2,11 @@
 
 ## RPMsg with C peers
 
-Run the same [counter exchange](rpmsg-common/) with a
-[C Linux client and Rust controller](rpmsg-c-linux/) or a
-[Rust Linux client and C controller](rpmsg-c-firmware/). Start on STM32MP257F-DK.
-Both directions also have [FRDM-i.MX93 and FRDM-i.MX95 builds](rpmsg-c-firmware/#frdm-imx93-and-frdm-imx95).
+Each family has `ipc-rpmsg-c-linux` (C Linux client, Rust firmware) and
+`ipc-rpmsg-c-firmware` (Rust Linux client, C firmware). They share the
+[counter protocol](shared/rpmsg/common/) and the [Linux](shared/rpmsg/c-linux/)
+and [OpenAMP](shared/rpmsg/c-firmware/) implementations. For R1–R8, TTY and
+debug logging see the [hardware runbook](../docs/book/src/dev/verification/index.md#rpmsg-board-runs).
 
 ## Utilities
 
@@ -40,8 +41,8 @@ projects and do not imply support for every chip listed.
 - `melt-pot` combines IPC, debug, a trusted application and a web frontend.
   `rich` illustrates peripheral and memory allocation.
 - `hil/<suite>` contains individual hardware tests. See the
-  [wired peer instructions](../docs/book/src/dev/verification/wired-runs.md) and
-  [project map and board runbooks](../docs/book/src/dev/verification/index.md#project-map).
+  [wired peer instructions](../docs/book/src/dev/verification/index.md#wired-ipc-com-a3) and
+  [hardware runbook](../docs/book/src/dev/verification/index.md#project-map).
 
 Each project owns its manifest and endpoint crates. Family-specific helpers live
 in `<family>/shared/`. [shared/](shared/) contains common messages, endpoint

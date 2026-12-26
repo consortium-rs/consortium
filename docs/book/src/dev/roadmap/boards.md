@@ -15,7 +15,7 @@ Evaluate each part in order. Record the board, boot image, manifest and
 observed results in the [engineering logs](../verification/log/index.md).
 A passing run on a related part does not close another part's evaluation.
 
-- [ ] **BRD-A1 · STM32MP235** — Boot an MP235 image from a second SD card on the STM32MP257F-DK. The [firmware feature selection](../verification/platform-runs.md#gaps) must match the image.
+- [ ] **BRD-A1 · STM32MP235** — Boot an MP235 image from a second SD card on the STM32MP257F-DK. The [firmware feature selection](../verification/index.md#platform-gaps) must match the image.
 - [ ] **BRD-A2 · i.MX 952** — Await an evaluation board. Verify the M7 grants on the running System Manager, including an IRQSTEER-routed interrupt.
 - [ ] **BRD-A3 · STM32MP215** — Arrange an external debugger and a serial connection to the board headers.
 - [ ] **BRD-A4 · i.MX 937** — Check the chip map and pin data against the reference manual before bring-up.

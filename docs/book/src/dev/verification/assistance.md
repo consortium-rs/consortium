@@ -8,12 +8,10 @@ target builds and observations on a physical board separate in reports.
 - Select the [family and suite](index.md#project-map) explicitly. Check the
   expected stages with `sh scripts/hil/run.sh <board> <suite> --stages`.
   Keep suite selection independent of generated Rust and firmware symbols.
-- Choose the board, core, manifest and test objective. Start with the minimal
-  bring-up manifest for IPC and logging. Use the appropriate
-  [platform](platform-runs.md), [runtime](runtime-runs.md), [DMA](dma-runs.md),
-  [timer](timer-runs.md), [UART](uart-runs.md), [serial bus](serial-bus-runs.md)
-  or [CAN](can-runs.md) procedure for peripheral work. For external peers,
-  use the [wired IPC runbook](wired-runs.md) and retain both logs.
+- Use the [hardware runbook](index.md#header-wiring) for wiring and suite
+  procedures. Check physical connector numbers against the chip signal data,
+  [onboard I²C devices](index.md#onboard-i²c-ownership) and live BSP ownership.
+  Retain both logs for [wired IPC](index.md#wired-ipc-com-a3).
 - Check [vendor errata](vendor-errata.md) and [restart state](rerun-state.md).
   Record whether the run used a cold boot or a remoteproc restart.
 - Confirm the board has the intended firmware by comparing the staged and
@@ -24,11 +22,11 @@ target builds and observations on a physical board separate in reports.
 - **FRDM-i.MX93**. Preserve the [secure-stage grants](../stale/secure-stage.md#rules-the-prototype-paid-for)
   for system TCM blocks 3–14 and 20–28 and secure write access to CCM/ANATOP
   (`0x6644`). Wider grants or `0x0044` caused resets on restart. Rerun
-  [P7](platform-runs.md#frdm-imx93-sup-c29) after changing either policy.
+  [P7](index.md#frdm-imx93-sup-c29) after changing either policy.
 - **STM32MP2**. Confirm [cut 2](../support/hal/index.md#stm32mp2-silicon-cuts)
   before relying on DMA numbers or FIFO sizes. On the STM32MP257F-DK OpenSTLinux
   image, OP-TEE denied M33 access to BSEC. Reading the UID reset the board
-  (IAC 177). Keep [D3](runtime-runs.md#stm32mp257f-dk) disabled on that setup.
+  (IAC 177). Keep [D3](index.md#stm32mp257f-dk) disabled on that setup.
 
 ## Interpreting evidence
 

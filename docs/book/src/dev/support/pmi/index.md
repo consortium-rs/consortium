@@ -39,6 +39,6 @@ An NXP pin configuration replaces the entire pad-control word. Partial
 changes therefore include a read, and a daisy selector and its value travel
 in one message.
 
-[Platform runs](../../verification/platform-runs.md) record evidence for
+[Platform runs](../../verification/index.md#platform-runs-sup-c) record evidence for
 each family. [Support assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/support/assistance.md#platform-management)
 covers the relevant tests.

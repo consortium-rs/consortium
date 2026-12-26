@@ -1,8 +1,8 @@
 mimx9352xvv Imx93
 
 resources
-0: Peripheral("LPI2C2") Peripheral { singleton: "LPI2C2" }
-  Core(Mcore(Cm33)) Rw peripheral.lpi2c2.owner Declared
+0: Peripheral("LPI2C4") Peripheral { singleton: "LPI2C4" }
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4.owner Declared
 1: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 2: Peripheral("LPUART2") Peripheral { singleton: "LPUART2" }
@@ -51,9 +51,9 @@ resources
   Core(Mcore(Cm33)) Rw gpio.GPIO_IO05 Implied { by: GpioPin("GPIO_IO05") }
   Core(Mcore(Cm33)) Rw gpio.GPIO_IO06 Implied { by: GpioPin("GPIO_IO06") }
 23: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-24: Clock("lpi2c2_gate") Clock(ClockInfo { parent: Some(ResourceId(25)), gate: Some(Lpcg { index: 61, offset: 36672, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-  Core(Mcore(Cm33)) Rw peripheral.lpi2c2 Implied { by: Peripheral("LPI2C2") }
-25: Clock("lpi2c2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+24: Clock("lpi2c4_gate") Clock(ClockInfo { parent: Some(ResourceId(25)), gate: Some(Lpcg { index: 63, offset: 36800, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4 Implied { by: Peripheral("LPI2C4") }
+25: Clock("lpi2c4_root") Clock(ClockInfo { parent: Some(ResourceId(29)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c4")])), check: true, expectations: [], requests: [] })
 26: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(23)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 27: Clock("lpuart2_gate") Clock(ClockInfo { parent: Some(ResourceId(28)), gate: Some(Lpcg { index: 53, offset: 36160, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
@@ -63,7 +63,7 @@ resources
 30: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "lpi2c2", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(24)) })
+Driver(Driver { name: "lpi2c4", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(24)) })
 Driver(Driver { name: "lpuart2", instance: ResourceId(2), pins: [("rx", ResourceId(5)), ("tx", ResourceId(6))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(27)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(12), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(9), data: ResourceId(7), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(10), data: ResourceId(8), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(11), mtu: 64 }

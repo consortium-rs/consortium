@@ -33,18 +33,18 @@ party.cm33    = { chan = 7, type = "SensorReading" }
 config.memory = { base = 0x00480000, length = 0x4000 }
 mtu           = 128
 
-[clock.can1]
+[clock.can2]
 source = "OSC24M"
 div    = 1
 
-[peripheral.can1]
+[peripheral.can2]
 owner  = "cm33"
-pin.tx = "SAI1_TXD0"
-pin.rx = "SAI1_TXC"
+pin.tx = "GPIO_IO25"
+pin.rx = "GPIO_IO27"
 
 [[ipc.wired]]
 name       = "bus"
-peripheral = "can1"
+peripheral = "can2"
 role       = "primary"
 tx         = "Command"
 rx         = "SensorReading"

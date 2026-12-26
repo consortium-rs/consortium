@@ -70,16 +70,17 @@ mtu           = 128
 [peripheral.tpm1]
 owner = "cm33"
 
-# The SUP-A4 check (`mcu/src/i2c_check.rs`) builds LPI2C2 from the generated
-# `Irqs`. Linux's FRDM device tree uses only LPI2C1; LPI2C2's pads are not muxed,
+# The SUP-A4 check (`shared/i2c_check.rs`) builds LPI2C4 from the generated
+# `Irqs`. LPI2C2 stays with Linux for the PMIC; LPI2C4's pads are not muxed,
 # so the probe expects an error, not data. The board configures the 24 MHz root.
-[peripheral.lpi2c2]
+[peripheral.lpi2c4]
 owner     = "cm33"
 secure    = false
 frequency = 100000
 
-[clock.lpi2c2]
-rate = 24_000_000
+[clock.lpi2c4]
+source = "OSC24M"
+div    = 1
 
 # TPM1 uses the AON bus clock in this probe.
 [clock.tpm1]

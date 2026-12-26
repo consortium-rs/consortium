@@ -259,7 +259,7 @@ owner = "cm33"
 
 # The DK's LED3 and USER2 button.
 [gpio]
-PH6  = { active = "low", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
+PH6  = { active = "high", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
 PC11 = { bias = "pull-up", mode = "input", name = "user2", owner = "cm33" }
 
 # ── Linux peripherals ────────────────────────────────────────────────────────

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
-# HWCHK-E1.6. Jumper PF13 to PI7 and PF14 to PF15.
-# See docs/book/src/dev/verification/timer-runs.md.
+# HWCHK-E1.6. Jumper PF13 to PZ0 and PF14 to PZ1.
+# See docs/book/src/dev/verification/index.md#timer-loopback.
 
 [profile]
-# SUP-D5: the M33 counts Embassy time on its SysTick, and TIM2 stays free.
+# SUP-D5: the M33 counts Embassy time on its SysTick, and TIM8 measures the loopback.
 time_driver = "systick"
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM33 firmware target and CA35 application target); they are not
@@ -65,14 +65,14 @@ party.cm33    = { chan = 1, type = "SensorReading" }
 config.memory = { base = 0x00064000, length = 0x4000 }
 mtu           = 128
 
-# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+# The DK boot firmware uses this crystal for the PLL feeding TIM8.
 [clock.hse]
 rate = 40_000_000
 
-[peripheral.tim2]
+[peripheral.tim8]
 owner   = "cm33"
-pin.ch1 = "PI7"
-pin.ch2 = "PF15"
+pin.ch1 = "PZ0"
+pin.ch2 = "PZ1"
 
 [gpio]
 PF13 = { initial = "inactive", mode = "output", name = "timer_phase_a", owner = "cm33" }

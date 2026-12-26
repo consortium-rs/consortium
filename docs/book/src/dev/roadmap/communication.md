@@ -16,7 +16,7 @@
         MTU boundaries, saturation, staggered startup, lost hello recovery,
         corruption handling, CAN filtering and reconnect. Record latency
         and throughput alongside the results.
-  - [ ] Follow the [wired runbook](../verification/wired-runs.md).
+  - [ ] Follow the [wired runbook](../verification/index.md#wired-ipc-com-a3).
         Run UART and classic CAN end to end on STM32MP25 and i.MX 93
         with a physical peer. Run CAN FD with a capable peer. Archive
         board, peer, manifest, firmware revision and logs for each run.

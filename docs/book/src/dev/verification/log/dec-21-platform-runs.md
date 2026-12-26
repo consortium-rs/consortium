@@ -4,7 +4,7 @@ This session started the board runs that close SUP-C. Nothing that landed after 
 [Dec 7 log](dec-7-imx95-scmi.md) had run on a board yet: the claim seam, pins in
 `init()`, the i.MX 93 secure stage, the SCMI agent in `init()`, CIPC v2's session nonce
 and schema fingerprint, GPIO edges, the interrupt executor and the SysTick time driver.
-The [Stage-C Platform Runs](../platform-runs.md) and [SUP-D Runtime Runs](../runtime-runs.md)
+The [Stage-C Platform Runs](../index.md#platform-runs-sup-c) and [SUP-D Runtime Runs](../index.md#runtime-runs-sup-d)
 runbooks list what each run grades.
 
 | Board          | Runs | Result                                                                 |
@@ -124,7 +124,7 @@ worst. The probe ran last, so P1–P5 had probably already printed into the ring
 they were lost with the reset.
 
 **Fix:** the probe is removed from `platform_check.rs`. Nothing else in the DK firmware
-touches CA35SS. The [runbook](../platform-runs.md) now says that a reset right after
+touches CA35SS. The [runbook](../index.md#platform-runs-sup-c) now says that a reset right after
 `echo start` is an illegal access, and that its ID is on the serial console. The
 [secure-stage note](../../stale/secure-stage.md#stm32mp2-reserved) that planned
 to confirm the M33's secure side this way now says it needs a read from the A35. The
@@ -452,7 +452,7 @@ of `/tmp/hil-stm32mp25-20261221-<suffix>.log` on the DK.
 
 #### Results under the original limits
 
-The [runtime runbook](../runtime-runs.md#the-stages) required at least 180 of
+The [runtime runbook](../index.md#the-stages) required at least 180 of
 200 periods at 500 µs while thread mode spins for 100 ms (D2). D4 required a
 200 ms spin within 0.5% of DWT and six alarms, each on time or at most 150 µs
 late. R1 measures the 1 s send period on Linux over ten intervals, within ±2%.
@@ -1663,7 +1663,7 @@ Updated 2026-12-22, after v0.8.0. The platform runs (`SUP-C1.8`, `SUP-C2.9`,
 ### FRDM-i.MX95
 
 - **No runtime run.** It needs a manifest and a free pair of GPIO pads the System
-  Manager grants the M7 ([Gaps](../runtime-runs.md#gaps)).
+  Manager grants the M7 ([Gaps](../index.md#runtime-gaps)).
 - **Debug builds** no longer fit the CM7's 256 KiB code TCM (`.data` over by
   36 bytes for platform, `.rodata` by 2860 for refusal). Use release builds
   (`csti build --release`, `lto = true`), as both runs did.

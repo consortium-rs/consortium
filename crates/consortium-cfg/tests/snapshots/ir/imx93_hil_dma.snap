@@ -1,8 +1,8 @@
 mimx9352xvv Imx93
 
 resources
-0: Peripheral("LPI2C2") Peripheral { singleton: "LPI2C2" }
-  Core(Mcore(Cm33)) Rw peripheral.lpi2c2.owner Declared
+0: Peripheral("LPI2C4") Peripheral { singleton: "LPI2C4" }
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4.owner Declared
 1: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 2: Peripheral("TPM1") Peripheral { singleton: "TPM1" }
@@ -40,9 +40,9 @@ resources
 17: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
 18: Clock("bus_aon_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-19: Clock("lpi2c2_gate") Clock(ClockInfo { parent: Some(ResourceId(20)), gate: Some(Lpcg { index: 61, offset: 36672, shared: false }), setting: Gate, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-  Core(Mcore(Cm33)) Rw peripheral.lpi2c2 Implied { by: Peripheral("LPI2C2") }
-20: Clock("lpi2c2_root") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Stated(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c2")])), check: true, expectations: [], requests: [] })
+19: Clock("lpi2c4_gate") Clock(ClockInfo { parent: Some(ResourceId(20)), gate: Some(Lpcg { index: 63, offset: 36800, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.lpi2c4 Implied { by: Peripheral("LPI2C4") }
+20: Clock("lpi2c4_root") Clock(ClockInfo { parent: Some(ResourceId(22)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("lpi2c4")])), check: true, expectations: [], requests: [] })
 21: Clock("lpit1_gate") Clock(ClockInfo { parent: Some(ResourceId(18)), gate: Some(Lpcg { index: 40, offset: 35328, shared: false }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 22: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
@@ -53,7 +53,7 @@ resources
 functions
 Driver(Driver { name: "dma3_ch23", instance: ResourceId(3), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
 Driver(Driver { name: "dma3_ch24", instance: ResourceId(4), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
-Driver(Driver { name: "lpi2c2", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
+Driver(Driver { name: "lpi2c4", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
 Driver(Driver { name: "tpm1", instance: ResourceId(2), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(24)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(10), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(7), data: ResourceId(5), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(8), data: ResourceId(6), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(9), mtu: 64 }

@@ -7,7 +7,7 @@
 # `../../shared/platform_check.rs`, which prints graded `HIL P1`..`HIL P5` lines
 # before the IPC stages. Build with
 # `csti build --manifest Consortium.toml --dist dist-platform`; the
-# runbook is `docs/book/src/dev/verification/platform-runs.md`.
+# runbook is `docs/book/src/dev/verification/index.md#platform-runs-sup-c`.
 
 # melt-pot on STM32MP257: CA35 Linux application + CM33 real-time firmware.
 # The CM0+ low-power core is intentionally not used by this example.
@@ -96,5 +96,5 @@ pin.sda   = { bias = "pull-up", drive = "open-drain", pad = "PI1" }
 # HIL P5: the orange LED (LED3) and the USER2 button, which has a pull-up on
 # the board and reads high while it is not pressed.
 [gpio]
-PH6  = { active = "low", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
+PH6  = { active = "high", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
 PC11 = { bias = "pull-up", mode = "input", name = "user2", owner = "cm33" }

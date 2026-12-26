@@ -65,4 +65,4 @@ mtu           = 128
 rate = 40_000_000
 
 [gpio]
-PH6 = { active = "low", initial = "inactive", mode = "output", name = "led", owner = "cm33" }
+PH6 = { active = "high", initial = "inactive", mode = "output", name = "led", owner = "cm33" }

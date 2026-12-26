@@ -230,15 +230,15 @@ The plans are [SUP-E1 Driver Parity](../../support/hal/sup-e1-driver-parity.md) 
 
 ### Per-driver feature parity (SUP-E1)
 
-| ID       | Driver | Missing versus Embassy                                                                                                                                                                                                                 |
-| -------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SUP-E1.1 | UART   | Data bits, parity, stop bits; RTS/CTS; RS-485 DE timing; half-duplex; swap/invert; 8× oversampling; `read_until_idle`; break; DMA and `RingBufferedUartRx`                                                                             |
-| SUP-E1.2 | SPI    | 16/32-bit words; DMA; slave mode; TX-only/RX-only/half-duplex; hardware NSS; CRC; I2S (MP2)                                                                                                                                            |
-| SUP-E1.3 | I2C    | Target (slave) mode; 10-bit addressing; async DMA; rise/fall-aware timing and Fast-mode Plus (MP2 `TIMINGR`, LPI2C `MCCR0`)                                                                                                            |
-| SUP-E1.4 | DMA    | MP2 LPDMA channels (IRQs exist, no bindings); general linked-list/scatter-gather (`embassy-mcxa` `ScatterGatherBuilder`); priority; RIF/CID config (MP2)                                                                               |
-| SUP-E1.5 | CAN    | FD frames; hardware acceptance filters; more TX buffers; i.MX 9 RX FIFO instead of one RX mailbox                                                                                                                                      |
-| SUP-E1.6 | Timers | Generated STM32MP2 TIM PAC, async input capture and PWM input, and i.MX 9 TPM quadrature and one-pulse modes implemented. [Board runs pending](../../verification/timer-runs.md). The TPM/LPTMR low-power time base remains by demand. |
-| SUP-E1.7 | HSEM   | Embassy's `hsem` offers mutex lock/unlock; ours is doorbell-only                                                                                                                                                                       |
+| ID       | Driver | Missing versus Embassy                                                                                                                                                                                                                           |
+| -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SUP-E1.1 | UART   | Data bits, parity, stop bits; RTS/CTS; RS-485 DE timing; half-duplex; swap/invert; 8× oversampling; `read_until_idle`; break; DMA and `RingBufferedUartRx`                                                                                       |
+| SUP-E1.2 | SPI    | 16/32-bit words; DMA; slave mode; TX-only/RX-only/half-duplex; hardware NSS; CRC; I2S (MP2)                                                                                                                                                      |
+| SUP-E1.3 | I2C    | Target (slave) mode; 10-bit addressing; async DMA; rise/fall-aware timing and Fast-mode Plus (MP2 `TIMINGR`, LPI2C `MCCR0`)                                                                                                                      |
+| SUP-E1.4 | DMA    | MP2 LPDMA channels (IRQs exist, no bindings); general linked-list/scatter-gather (`embassy-mcxa` `ScatterGatherBuilder`); priority; RIF/CID config (MP2)                                                                                         |
+| SUP-E1.5 | CAN    | FD frames; hardware acceptance filters; more TX buffers; i.MX 9 RX FIFO instead of one RX mailbox                                                                                                                                                |
+| SUP-E1.6 | Timers | Generated STM32MP2 TIM PAC, async input capture and PWM input, and i.MX 9 TPM quadrature and one-pulse modes implemented. [Board runs pending](../../verification/index.md#timer-loopback). The TPM/LPTMR low-power time base remains by demand. |
+| SUP-E1.7 | HSEM   | Embassy's `hsem` offers mutex lock/unlock; ours is doorbell-only                                                                                                                                                                                 |
 
 ### Missing peripherals (SUP-E2)
 

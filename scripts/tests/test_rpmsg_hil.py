@@ -81,25 +81,35 @@ class RpmsgHil(unittest.TestCase):
                                 "foreign"
                             ]
                         )
-                    for side in manifest["endpoints"].values():
-                        if Path(side).name == "mcu":
+                    source = profiles.prepare(board, mode)
+                    self.assertTrue(
+                        source.is_relative_to(profiles.ROOT / "examples" / board)
+                    )
+                    original = tomllib.loads(source.read_text())
+                    self.assertEqual(channels, original["ipc"]["channel"])
+                    self.assertEqual(
+                        (path.parent / manifest["profile"]["shared"]).resolve(),
+                        (source.parent / original["profile"]["shared"]).resolve(),
+                    )
+                    for party, side in manifest["endpoints"].items():
+                        endpoint = (path.parent / side).resolve()
+                        self.assertEqual(
+                            endpoint, source.parent / original["endpoints"][party]
+                        )
+                        cargo = tomllib.loads((endpoint / "Cargo.toml").read_text())
+                        build = endpoint / cargo["package"]["build"]
+                        self.assertTrue(build.is_file())
+                        if endpoint.name == "mcu":
+                            self.assertIn("link::firmware()", build.read_text())
                             self.assertIn(
                                 "-Tlink.x",
-                                (path.parent / side / "link.rs").read_text(),
+                                (profiles.ROOT / "examples/shared/link.rs").read_text(),
                             )
-                            self.assertIn(
-                                "link::firmware()",
-                                (path.parent / side / "build.rs").read_text(),
-                            )
-                        cargo = tomllib.loads(
-                            (path.parent / side / "Cargo.toml").read_text()
-                        )
-                        if "target" in cargo:
-                            cargo = next(iter(cargo["target"].values()))
+                        self.assertTrue((endpoint / cargo["bin"][0]["path"]).is_file())
                         deps = cargo["dependencies"]
-                        features = deps[f"consortium-runtime-{Path(side).name}"][
-                            "features"
-                        ]
+                        features = deps[f"consortium-runtime-{endpoint.name}"].get(
+                            "features", []
+                        )
                         self.assertEqual("dbg-rpmsg" in features, mode == "debug")
                         self.assertEqual(
                             "consortium-ipc-rpmsg" in deps, mode != "memory"

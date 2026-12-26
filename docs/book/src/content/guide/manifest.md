@@ -277,7 +277,10 @@ pull-up.
 A pin table can also select `speed` (`low`, `medium`, `high`, or `very-high`),
 `schmitt`, and family-specific `vendor.dse`. The resolver checks which settings
 the chip supports. With `--linux`, enabled BSP pinctrl consumers also reserve
-their pads and appear in conflict diagnostics.
+their pads and appear in conflict diagnostics. When the generated device tree
+disables a controller assigned to firmware, its Linux pinctrl states release
+their pads. Any other enabled consumer of those pads still causes a conflict.
+Check the devices attached to a bus before transferring it to firmware.
 
 Bus devices belong under `[peripheral.<bus>.device.<name>]`. An SPI device uses
 `cs = { pin = "PA1" }` or `cs = { hw = 0 }` and can specify `mode`, `bit_order`,

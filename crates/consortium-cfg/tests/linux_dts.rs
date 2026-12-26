@@ -332,6 +332,59 @@ PA2 = { owner = "cm33", mode = "input" }
     fs::remove_dir_all(kernel).unwrap();
 }
 
+#[test]
+fn handing_a_controller_to_firmware_releases_only_its_own_pinctrl_claim() {
+    let kernel = std::env::temp_dir().join(format!("consortium-handoff-{}", std::process::id()));
+    let vendor = kernel.join("arch/arm64/boot/dts/st");
+    fs::create_dir_all(&vendor).unwrap();
+    let path = vendor.join("handoff.dts");
+    let board = r#"/dts-v1/;
+/ {
+    #address-cells = <2>;
+    #size-cells = <1>;
+    pads: pins { pinmux = <0x5009 0x5209>; };
+    bus {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges = <0 0 0x40000000 0x10000000>;
+        i2c2: i2c@130000 {
+            compatible = "st,stm32mp25-i2c";
+            reg = <0x130000 0x400>;
+            pinctrl-names = "default";
+            pinctrl-0 = <&pads>;
+        };
+        other { status = "disabled"; pinctrl-0 = <&pads>; };
+    };
+};
+"#;
+    fs::write(&path, board).unwrap();
+    let input = r#"
+[profile]
+chip = "stm32mp257fak3"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+[dts]
+base = "handoff"
+[peripheral.i2c2]
+owner = "cm33"
+pin.sda = "PF0"
+pin.scl = "PF2"
+"#;
+    let dts = render_ownership(input, &kernel);
+    assert!(dts.fragment.contains("&i2c2"));
+    assert!(dts.fragment.contains(r#"status = "disabled""#));
+    assert!(dts.fragment.contains("/delete-property/ pinctrl-0;"));
+    fs::write(&path, board.replace("disabled", "okay")).unwrap();
+    let error = compile_for_linux(input, Path::new("Consortium.toml"), Some(&kernel))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("CFG0111") && error.contains("/bus/other"),
+        "{error}"
+    );
+    fs::remove_dir_all(kernel).unwrap();
+}
+
 const OWNERSHIP_MANIFEST: &str = r#"
 [profile]
 chip = "stm32mp257fak3"

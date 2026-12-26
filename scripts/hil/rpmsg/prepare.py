@@ -14,194 +14,75 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-"""Generate isolated HIL endpoints from the matching melt-pot board profile."""
+"""Select a family project, staging only board overrides for csti."""
 
 import argparse
+import json
+import os
 import re
-import shutil
 import tomllib
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 BOARDS = {
     "stm32mp25": ("cm33", "ipcc1"),
     "imx93": ("cm33", "mu1"),
     "imx95": ("cm7", "mu7"),
 }
+PROJECTS = {
+    "pair": "hil/ipc-rpmsg",
+    "memory": "hil/ipc-memory",
+    "openamp": "ipc-rpmsg-openamp",
+    "tty": "ipc-rpmsg-tty",
+    "debug": "ipc-rpmsg-debug",
+    "c-linux": "ipc-rpmsg-c-linux",
+    "c-firmware": "ipc-rpmsg-c-firmware",
+}
 
 
 def prepare(board, mode, index=0, devkit=None, output=None):
-    core, block = BOARDS[board]
-    source = ROOT / "examples" / board / "melt-pot"
-    base = tomllib.loads((source / "Consortium.toml").read_text())
+    core, _ = BOARDS[board]
+    project = ROOT / "examples" / board / PROJECTS[mode]
+    source = project / "Consortium.toml"
+    text = source.read_text()
+    base = tomllib.loads(text)
     profile = base["profile"]
-    # The FRDM RPMsg boot image needs NXP's matching DTS, including its
-    # eDMA restrictions. Mainline's base FRDM DTS lacks the M7 remoteproc.
-    if board == "imx95" and devkit is None:
-        devkit = "imx95-15x15-frdm-rpmsg"
-    dest = (output or ROOT / "examples/rpmsg-hil") / board / mode
-    dest.mkdir(parents=True, exist_ok=True)
-    counter = mode in ("c-linux", "c-firmware")
-    shared = "rpmsg-common" if counter else "shared"
-    manifest = f"""[profile]
-chip = "{profile["chip"]}"
-devkit = "{devkit or profile["devkit"]}"
-deploy_root = "/opt/consortium"
-sysroot = "/"
-workspace = "nested"
-shared = "../../../../examples/{shared}"
+    if not index and (devkit is None or devkit == profile["devkit"]):
+        return source
 
-[endpoints]
-"""
-    for side, party in [("app", "linux"), ("mcu", core)]:
-        if (side == "app" and mode in ("tty", "c-linux")) or (
-            side == "mcu" and mode in ("openamp", "c-firmware")
-        ):
-            continue
-        manifest += f'{party} = "./{side}"\n'
-        out = dest / side
-        (out / "src").mkdir(parents=True, exist_ok=True)
-        main = (
-            ROOT / f"examples/rpmsg-{mode}/{side}/src/main.rs"
-            if counter
-            else ROOT / f"examples/shared/rpmsg/{side}.rs"
+    dest = (output or ROOT / "target/rpmsg-hil") / board / mode
+    dest.mkdir(parents=True, exist_ok=True)
+
+    # Keep the original endpoint workspaces, Cargo.lock and build scripts.
+    def set_value(key, value):
+        nonlocal text
+        pattern = rf"^{re.escape(key)}\s*=.*$"
+        text, count = re.subn(
+            pattern, lambda _: f"{key} = {json.dumps(value)}", text, flags=re.MULTILINE
         )
-        shutil.copyfile(main, out / "src/main.rs")
-        cargo = (source / side / "Cargo.toml").read_text()
-        cargo = cargo.replace("../../../../crates/", "../../../../../crates/").replace(
-            "../../../shared", "../../../../../examples/shared"
-        )
-        cargo = re.sub(r"^melt-pot-.*-ta = .*\n", "", cargo, flags=re.MULTILINE)
-        cargo = cargo.replace('  "trace",\n', "").replace('  "systick-trace",\n', "")
-        extra = 'embassy-futures = "0.1"\n' if side == "mcu" else ""
-        if mode != "memory":
-            unix = ', features = ["unix"]' if side == "app" else ""
-            extra += (
-                'consortium-ipc-rpmsg = { path = "../../../../../crates/consortium-ipc-rpmsg"'
-                + unix
-                + " }\n"
-            )
-        if side == "mcu" and mode != "memory":
-            cargo = cargo.replace('  "dbg",', '  "logger",')
-        if mode == "debug":
-            runtime = f"consortium-runtime-{side}"
-            if side == "mcu":
-                cargo = cargo.replace('  "logger",', '  "panic-handler",')
-            if side == "app":
-                cargo = cargo.replace(
-                    runtime + " = { features",
-                    runtime + " = { default-features=false, features",
-                )
-            start = cargo.index(
-                "[", cargo.index("features =", cargo.index(runtime + " = {"))
-            )
-            cargo = (
-                cargo[: start + 1]
-                + ('"ipc-shm","macros",' if side == "app" else "")
-                + '"dbg-rpmsg",'
-                + cargo[start + 1 :]
-            )
-        cargo = cargo.replace("melt-pot-shared =", extra + "melt-pot-shared =")
-        if counter:
-            cargo = cargo.replace(f"melt-pot-{board}-{side}", f"rpmsg-counter-{side}")
-            cargo = re.sub(
-                r"^melt-pot-shared = .*",
-                'rpmsg-common = { path = "../../../../../examples/rpmsg-common" }',
-                cargo,
-                flags=re.MULTILINE,
-            )
-            cargo = cargo.replace('  "logger",', '  "panic-handler",')
-            cargo = cargo.replace('"rt-multi-thread"', '"time", "rt-multi-thread"')
-        (out / "Cargo.toml").write_text("[workspace]\n" + cargo)
-        if not (out / "Cargo.lock").exists():
-            shutil.copyfile(ROOT / "Cargo.lock", out / "Cargo.lock")
-        if side == "mcu":
-            shutil.copytree(
-                source / side / ".cargo", out / ".cargo", dirs_exist_ok=True
-            )
-            shutil.copyfile(ROOT / "examples/shared/link.rs", out / "link.rs")
-        (out / "build.rs").write_text(
-            ("mod link; " if side == "mcu" else "")
-            + "fn main(){consortium_builder::build_script::configure();"
-            'println!("cargo:rustc-check-cfg=cfg(hil, values(\\"pair\\",\\"memory\\",\\"tty\\",\\"openamp\\",\\"debug\\"))");'
-            + ("link::firmware();" if side == "mcu" else "")
-            + ("" if counter else f' println!("cargo:rustc-cfg=hil=\\"{mode}\\"");')
-            + "}\n"
-        )
-    frdm95 = board == "imx95" and devkit in (
-        profile["devkit"],
-        "imx95-15x15-frdm-rpmsg",
-    )
-    if mode != "memory" or frdm95:
-        manifest += f"\n[remoteproc.{core}]\n"
+        if count != 1:
+            raise ValueError(f"expected one {key} in {source}")
+
+    for key, path in {"shared": profile["shared"], **base["endpoints"]}.items():
+        set_value(key, os.path.relpath(project / path, dest.resolve()))
     if mode != "memory":
-        manifest += f"index={index}\n"
-    if frdm95:
-        # mx95frdmrpmsg grants the Linux loader M7 TCM, unlike the EVK
-        # where it can also load code into DDR at 0x80000000.
-        for name in ("vector", "flash", "ram"):
-            window = base["remoteproc"][core][name]
-            manifest += (
-                f"{name} = {{ origin = {window['origin']:#x}, length = {window['length']:#x}, "
-                f"reserve = {str(window['reserve']).lower()} }}\n"
-            )
-    if mode == "debug":
-        manifest += f'\n[dbg.{core}]\nbackend="rpmsg"\nlink="echo"\nmtu=255\n'
-    if counter:
-        example = ROOT / f"examples/rpmsg-{mode}/Consortium.toml"
-        channel = example.read_text().split("[[ipc.channel]]", 1)[1]
-        manifest += "\n[[ipc.channel]]" + channel.replace("cm33", core).replace(
-            "ipcc1", block
-        )
-        path = dest / "Consortium.toml"
-        path.write_text(manifest)
-        return path
-    for n, name in enumerate(
-        ["echo", "probe"] if mode in ("pair", "debug") else ["echo"]
-    ):
-        channel = base["ipc"]["channel"][0]
-        manifest += f"""
-[[ipc.channel]]
-name = "{name}"
-pattern = "{"memory" if mode == "memory" else "rpmsg"}"
-doorbell = "{block}"
-primary = "linux"
-secondary = "{core}"
-mtu = {496 if mode in ("tty", "openamp") else 495}
-"""
-        for party, ty in [("linux", "Command"), (core, "SensorReading")]:
-            flags = ""
+        set_value("index", index)
+    if devkit is not None:
+        set_value("devkit", devkit)
+        if board == "imx95" and devkit not in (profile["devkit"], "imx95-15x15-frdm"):
+            # The EVK loader permits DDR. Only FRDM needs the TCM overrides.
+            text = re.sub(r"^(vector|flash|ram)\s*=.*\n", "", text, flags=re.MULTILINE)
             if mode == "memory":
-                flags = f", chan={channel['party'][party]['chan']}"
-            if (party == core and mode == "openamp") or (
-                party == "linux" and mode == "tty"
-            ):
-                flags = ", foreign=true"
-            manifest += f'party.{party}={{type="{ty}"{flags}}}\n'
-        if mode == "memory":
-            window = channel["config"]["memory"]
-            manifest += (
-                f"config.memory={{base={window['base']},length={window['length']}}}\n"
-            )
-        elif mode == "openamp":
-            manifest += 'config.service="rpmsg-raw"\n'
-        else:
-            manifest += f"config.address={256 + n}\n"
-            if mode == "tty":
-                manifest += 'config.service="rpmsg-tty"\n'
-    path = dest / "Consortium.toml"
-    path.write_text(manifest)
+                text = text.replace(f"[remoteproc.{core}]\n", "")
+    path = dest / source.name
+    path.write_text(text)
     return path
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("board", choices=BOARDS)
-    parser.add_argument(
-        "mode",
-        choices=["pair", "memory", "openamp", "tty", "debug", "c-linux", "c-firmware"],
-    )
+    parser.add_argument("mode", choices=PROJECTS)
     parser.add_argument("--index", type=int, default=0)
     parser.add_argument("--devkit")
     print(prepare(**vars(parser.parse_args())))

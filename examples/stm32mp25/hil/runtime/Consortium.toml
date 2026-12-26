@@ -6,7 +6,7 @@
 # lines before the IPC stages. Fit a jumper across pins 8 and 10 of the 40-pin
 # expansion header (PF13 to PF14, the SUP-C1.8 loopback jumper). Build with
 # `csti build --manifest Consortium.toml --dist dist-runtime`; the runbook
-# is `docs/book/src/dev/verification/runtime-runs.md`.
+# is `docs/book/src/dev/verification/index.md#runtime-runs-sup-d`.
 
 [profile]
 # SUP-D5: the M33 counts Embassy time on its SysTick, and TIM2 stays free.

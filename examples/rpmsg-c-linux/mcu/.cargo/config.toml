@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: Apache-2.0
-
-[build]
-target = "thumbv8m.main-none-eabihf"
-
-[env]
-# The runtime dependency needs its resource table selection before build.rs runs.
-CONSORTIUM_RPMSG = "1"

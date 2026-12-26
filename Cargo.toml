@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [workspace]
-members = ["crates/*", "examples/shared"]
+members = ["crates/*", "examples/shared", "examples/shared/rpmsg/common"]
 # Endpoint crates have independent targets and use csti for generation.
 # Keep the shared types in host checks without requiring an installed CLI.
 exclude  = ["examples/imx93", "examples/imx95", "examples/stm32mp25"]

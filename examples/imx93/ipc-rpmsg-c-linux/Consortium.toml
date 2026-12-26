@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[profile]
+chip        = "mimx9352xvv"
+devkit      = "imx93-11x11-frdm"
+deploy_root = "/opt/consortium"
+sysroot     = "/"
+workspace   = "nested"
+shared      = "../../shared/rpmsg/common"
+
+[endpoints]
+cm33 = "./mcu"
+
+[remoteproc.cm33]
+index = 0
+
+[[ipc.channel]]
+name           = "counter"
+pattern        = "rpmsg"
+doorbell       = "mu1"
+primary        = "linux"
+secondary      = "cm33"
+mtu            = 8
+party.linux    = { foreign = true, type = "Packet" }
+party.cm33     = { type = "Packet" }
+config.address = 256
+config.service = "rpmsg-raw"

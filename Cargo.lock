@@ -517,6 +517,8 @@ dependencies = [
 [[package]]
 name = "cogcore-sys"
 version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46d8e673b449fedb2b4f3ab72c6d29d5b8d34d9eae148372060ec32975dfe887"
 dependencies = [
  "bindgen",
  "cc",
@@ -823,6 +825,7 @@ dependencies = [
  "loom",
  "once_cell",
  "portable-atomic",
+ "rpmsg-common",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -3294,6 +3297,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "rpmsg-common"
+version = "0.1.0"
+dependencies = [
+ "consortium-core",
+ "serde",
 ]
 
 [[package]]

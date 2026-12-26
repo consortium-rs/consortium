@@ -33,16 +33,16 @@ party.cm33    = { chan = 7, type = "SensorReading" }
 config.memory = { base = 0x00480000, length = 0x4000 }
 mtu           = 128
 
-[clock.lpuart2]
+[clock.lpuart3]
 source = "OSC24M"
 div    = 1
 
-[peripheral.lpuart2]
+[peripheral.lpuart3]
 owner     = "cm33"
-pin.tx    = "UART2_TXD"
-pin.rx    = "UART2_RXD"
-pin.rts_b = "SAI1_TXD0"
-pin.cts_b = "SAI1_TXC"
+pin.tx    = "GPIO_IO14"
+pin.rx    = "GPIO_IO15"
+pin.rts_b = "GPIO_IO17"
+pin.cts_b = "GPIO_IO16"
 
-[peripheral.dma3_ch19]
+[peripheral.dma4_ch18]
 owner = "cm33"
