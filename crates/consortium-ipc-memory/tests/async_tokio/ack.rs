@@ -490,3 +490,68 @@ fn plain_send_still_reports_a_full_slot_rather_than_waiting() {
         assert!(matches!(error, Error::NoChannel));
     });
 }
+
+#[test]
+fn pending_ipcc_ack_does_not_turn_a_delivery_into_an_error() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use consortium_core::ipc::{Doorbell, TryRecvTransport};
+
+    // The sender observes CONSUMED on its first check and never polls the
+    // line. It can publish again before the first notification is cleared.
+    #[derive(Debug, Default)]
+    struct PendingAck(AtomicUsize);
+
+    impl Doorbell for PendingAck {
+        type Error = std::io::Error;
+
+        fn ring(&self, line: Chan) -> Result<(), std::io::Error> {
+            assert_eq!(line.id(), ACK_BY_S);
+            if self.0.fetch_add(1, Ordering::Relaxed) == 0 {
+                Ok(())
+            } else {
+                Err(std::io::ErrorKind::WouldBlock.into())
+            }
+        }
+
+        fn notify_peer(&self, line: Chan) -> Result<(), std::io::Error> {
+            match self.ring(line) {
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(()),
+                result => result,
+            }
+        }
+
+        async fn wait(&self, _: Chan) -> Result<Chan, std::io::Error> {
+            unreachable!("try_recv never waits")
+        }
+    }
+
+    let mut backing = vec![0u8; REGION_LEN];
+    let base = backing.as_mut_ptr();
+    crate::transport_support::init_two_channel_descriptor(base);
+    // SAFETY: this test owns the mapping and simulates the peer sequentially.
+    let mut receiver = unsafe {
+        SharedMemoryTransport::<Secondary, _, _>::new_acked(
+            ch(DATA_S2P),
+            ch(DATA_P2S),
+            ch(ACK_BY_S),
+            ch(ACK_BY_P),
+            PendingAck::default(),
+            UncachedRegion::new(base, REGION_LEN),
+        )
+    };
+    for value in [1, 2] {
+        // SAFETY: the peer's slot is initially free or was drained below.
+        unsafe {
+            slot::write(
+                base.add(crate::transport_support::A_TO_M_SLOT),
+                &[value],
+                true,
+            )
+        };
+        let mut buf = [0; MTU];
+        assert_eq!(receiver.try_recv(&mut buf).unwrap(), 1);
+        assert_eq!(buf[0], value);
+    }
+    assert_eq!(receiver.doorbell().0.load(Ordering::Relaxed), 2);
+}

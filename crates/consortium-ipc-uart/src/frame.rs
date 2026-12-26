@@ -191,6 +191,9 @@ pub(crate) fn decode_frame(acc: &mut [u8], chan: u8) -> Result<Body, FrameError>
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,6 +366,21 @@ mod tests {
         let mut acc = [0u8; 8];
         assert_eq!(deframer.push(&mut acc, 0x00), Push::Skipped);
         assert_eq!(deframer.push(&mut acc, 0x00), Push::Skipped);
+    }
+
+    #[test]
+    fn round_trip_across_cobs_block_boundary() {
+        // The channel and the first 253 nonzero payload bytes fill a block.
+        for n in [252, 253, 254, 255] {
+            let bytes = [0xff; 255];
+            let mut inner = [0; inner_len(255)];
+            let mut wire = [0; max_frame_len(255)];
+            let used = encode_frame(CHAN, &bytes[..n], &mut inner, &mut wire[..max_frame_len(n)]);
+            assert_eq!(wire[used - 1], 0);
+            assert!(!wire[..used - 1].contains(&0));
+            assert_eq!(decode_frame(&mut wire[..used - 1], CHAN), Ok(Body::Data(n)));
+            assert_eq!(&wire[1..1 + n], &bytes[..n]);
+        }
     }
 
     #[test]

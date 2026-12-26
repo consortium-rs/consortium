@@ -471,6 +471,9 @@ impl<'a> Segmenter<'a> {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use super::*;

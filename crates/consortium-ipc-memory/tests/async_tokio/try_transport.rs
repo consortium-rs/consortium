@@ -127,3 +127,27 @@ fn spin_until_reports_the_deadline() {
     assert!(matches!(err, BlockingError::TimedOut));
     assert_eq!(budget, 0);
 }
+
+#[test]
+fn corrupt_length_cannot_copy_beyond_the_channel() {
+    let mut backing = vec![0; REGION_LEN].into_boxed_slice();
+    let base = backing.as_mut_ptr();
+    let (mut primary, mut secondary) = pair(base);
+    primary.try_send(&[1; MTU]).unwrap();
+    // The first slot has a neighbouring slot in the same allocation. Lie about
+    // the length while leaving the CRC of the full, valid prefix in place.
+    let offset = consortium_ipc_memory::slot_offset(0, MTU);
+    // SAFETY: slot zero starts with an aligned length word. Neither endpoint
+    // accesses the shared window during this simulated header corruption.
+    unsafe {
+        base.add(offset)
+            .cast::<u32>()
+            .write_volatile((MTU + 1) as u32)
+    };
+    let mut buf = [0xa5; MTU + 1];
+    let result = secondary.try_recv(&mut buf);
+    assert_eq!(buf[MTU], 0xa5);
+    assert!(matches!(result, Err(TryError::WouldBlock)));
+    primary.try_send(b"next").unwrap();
+    assert_eq!(secondary.try_recv(&mut buf).unwrap(), 4);
+}

@@ -8,6 +8,47 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Dec 26, 2026
 
+- **COM-C2.6 Formal CI and model links.** [The drift check](../communication/formal.md#com-c26-model-links-and-evidence)
+  verifies 35 bidirectional references. The workflow reports revisions for
+  the evidence table. Local negative controls cover renamed functions,
+  changed mappings and missing actions. The draft PR exercise remains pending.
+
+- **COM-C2.7 Production handshake.** [Stateright](../communication/formal.md#com-c27-production-handshake)
+  explored 26,708 states with up to two restarts. Stateright and TLC both
+  caught the missing nonce comparison. Both erased-echo replays passed.
+  The Cortex-M probe grew by 20 bytes with unchanged caller frame size.
+
+- **COM-C2.5 Framing and slot bounds.** [Kani harnesses](../communication/formal.md#com-c25-framing-and-slot-bounds)
+  check UART framing, classic CAN and CAN FD reassembly and shared slot reads.
+  The receive path caps the copy at the channel capacity and rejects oversized
+  lengths even when the prefix CRC matches. The host regression previously
+  overwrote the extra destination byte and now passes. The formal job checks
+  seeded UART overflow and CAN sequence faults.
+
+- **COM-C2.4 Rust wait paths.** [Loom checks](../communication/formal.md#com-c24-wait-paths-with-loom)
+  exercised Type-A service, cancellation, `park_until` and GPIO registration
+  with a bound of two preemptions. All seven seeded faults triggered the
+  expected assertions. The formal workflow runs the same checks.
+
+- **COM-C2.2 Waiting and acknowledgement.** [TLC checks](../communication/formal.md#com-c22-waiting-and-acknowledgement)
+  caught a stale UIO mask and a pending IPCC acknowledgement reported as
+  a delivery error. The service now holds the register lock across the
+  status read and mask. Acknowledgements use `notify_peer`. Both host
+  regressions failed before the fixes. The kernel, communication, support
+  and UIO suites passed afterwards. Hardware IRQ timing remains unverified.
+
+- **COM-C2.3 AArch64 ordering.** [Eight herd7 cases](../communication/formal.md#com-c23-aarch64-memory-ordering)
+  cover publication, reuse and descriptor magic. An acquire now orders the
+  raw descriptor header read. Checked optimized AArch64 assembly, the
+  communication host suite and Clippy. The model assumes coherent Normal
+  memory in one shareability domain. Board verification remains open.
+
+- **COM-C2.1 CIPC model.** Added [TLC checks](../communication/formal.md)
+  and the formal workflow. Ordered slot publication and reuse with fences.
+  The secondary retries an erased echo even when the primary nonce repeats.
+  The firmware-style regression failed before the fix and the communication
+  host suite passed after it. See COM-C2.3 for AArch64 ordering.
+
 - **COM-B1.7 C peers.** Added [counter examples](../../communication/index.md#foreign-peers)
   and R7/R8 in the [runbook](../verification/index.md#rpmsg-board-runs).
   Host datagram tests cover both directions. Rust release builds passed with

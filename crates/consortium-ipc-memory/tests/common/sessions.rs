@@ -23,6 +23,33 @@ where
     let mut primary =
         unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, a, region.clone()) };
     let mut secondary = unsafe { SharedMemoryTransport::<Secondary, _, _>::new(rx, tx, b, region) };
+    // Lose the echo while the secondary waits for confirmation. On the
+    // firmware path both primary publications use nonce 1. Bound the polls
+    // so a missed retry fails the test instead of hanging the executor.
+    {
+        let s = secondary.connect(layout);
+        pin_mut!(s);
+        {
+            let p = primary.connect(layout);
+            pin_mut!(p);
+            assert!(poll!(&mut p).is_pending());
+            assert!(poll!(&mut s).is_pending());
+        }
+        // SAFETY: both futures are idle and the test owns the whole mapping.
+        unsafe { base.write_bytes(0, 1024) };
+        let reconnect = async { futures::join!(primary.connect(layout), s) };
+        pin_mut!(reconnect);
+        let mut completed = false;
+        for _ in 0..8 {
+            if let core::task::Poll::Ready((p, s)) = poll!(&mut reconnect) {
+                p.unwrap();
+                s.unwrap();
+                completed = true;
+                break;
+            }
+        }
+        assert!(completed, "secondary did not restore its erased echo");
+    }
     // A pending edge cannot stand in for the secondary's echo.
     secondary.doorbell().ring(rx).unwrap();
     {

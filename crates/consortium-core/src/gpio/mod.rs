@@ -105,12 +105,11 @@
 use core::{
     future::Future,
     pin::Pin,
-    sync::atomic::{AtomicBool, Ordering, fence},
     task::{Context, Poll},
 };
 
+use crate::sync::{AtomicBool, AtomicWaker, Ordering, fence, register};
 use crate::{Chan, Doorbell, MaybeSend};
-use atomic_waker::AtomicWaker;
 use embedded_hal::digital::OutputPin;
 
 mod error;
@@ -127,7 +126,17 @@ pub struct GpioSignal {
 
 impl GpioSignal {
     /// A signal with nothing pending.
+    #[cfg(not(loom))]
     pub const fn new() -> Self {
+        Self {
+            pending: AtomicBool::new(false),
+            waker: AtomicWaker::new(),
+        }
+    }
+
+    // Loom objects belong to one execution and cannot be const-initialized.
+    #[cfg(loom)]
+    pub fn new() -> Self {
         Self {
             pending: AtomicBool::new(false),
             waker: AtomicWaker::new(),
@@ -153,7 +162,7 @@ impl Default for GpioSignal {
 #[cfg(not(feature = "std"))]
 type PinCell<P> = core::cell::RefCell<P>;
 #[cfg(feature = "std")]
-type PinCell<P> = std::sync::Mutex<P>;
+type PinCell<P> = crate::sync::Mutex<P>;
 
 /// A single-line doorbell that pulses an output pin and waits on a [`GpioSignal`].
 pub struct GpioDoorbell<P> {
@@ -220,7 +229,7 @@ impl Future for GpioWait {
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         // Register before checking, so a wake landing between the two is seen by
         // the check or wakes this task — never neither.
-        self.signal.waker.register(cx.waker());
+        register(&self.signal.waker, cx.waker());
         // Load then store rather than `swap`: ARMv6-M (the STM32MP25 CM0+) has no
         // atomic read-modify-write. A wake landing between the two folds into this
         // completion, which is harmless — the transport re-reads shared memory, so

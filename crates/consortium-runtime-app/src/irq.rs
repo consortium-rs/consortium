@@ -94,6 +94,7 @@ pub(crate) fn start_irq(fd: &File, services: &Services) -> std::io::Result<()> {
 /// `async_fd` wraps the UIO character device (or, in tests, a socketpair
 /// standing in for it). [`crate::uio::UioDevice`] aborts the spawned task on
 /// drop, so the loop does not outlive the mmap it wakes waiters against.
+// TLA: Wait.IRQ
 pub(crate) async fn irq_loop(async_fd: AsyncFd<File>, services: Services) {
     loop {
         consortium_core::log::trace!("irq_loop: waiting for M→A interrupt");
@@ -183,6 +184,7 @@ pub(crate) fn run_services(services: &Services) {
 /// use; the read exists to consume the fd's readiness. `Read` is implemented for
 /// `&File`, so the read goes through the borrowed fd without duplicating it (the
 /// `mut fd` binding lets `read_exact` take `&mut &File`).
+// TLA: Line.Service
 fn drain_count(mut fd: &File) -> std::io::Result<()> {
     let mut count = [0u8; 4];
     fd.read_exact(&mut count)?;
@@ -195,6 +197,7 @@ fn drain_count(mut fd: &File) -> std::io::Result<()> {
 /// `Write` is implemented for `&File`, so — unlike the previous implementation,
 /// which `try_clone`d the fd on every interrupt — this writes through the
 /// borrowed fd directly, with no per-IRQ `dup(2)`.
+// TLA: Line.Service
 fn rearm_irq(mut fd: &File) -> std::io::Result<()> {
     consortium_core::log::trace!("irq_loop: re-arming UIO interrupt");
     fd.write_all(&1u32.to_ne_bytes())

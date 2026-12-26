@@ -23,6 +23,7 @@
 //! parts alone.
 
 fn main() {
+    println!("cargo::rustc-check-cfg=cfg(loom)");
     println!("cargo::rustc-check-cfg=cfg(armv7m)");
     println!("cargo::rustc-check-cfg=cfg(armv8m)");
 

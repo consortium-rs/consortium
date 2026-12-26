@@ -1,0 +1,107 @@
+name: formal
+
+on:
+  push:
+    branches: [main]
+    paths: &covered
+      - 'formal/**'
+      - 'crates/consortium-ipc-memory/**'
+      - 'crates/consortium-ipc-uart/**'
+      - 'crates/consortium-ipc-fdcan/**'
+      - 'crates/consortium-hal/src/bus/can**'
+      - 'crates/consortium-core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - 'crates/consortium-runtime-app/src/irq.rs'
+      - 'crates/consortium-runtime-app/src/uio.rs'
+      - '.github/workflows/formal.yml'
+      - 'justfile'
+  pull_request:
+    paths: *covered
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.0.3
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@v4
+      - run: just formal-drift
+      - name: Record the last change to each verification scope
+        run: python3 formal/history.py >> "$GITHUB_STEP_SUMMARY"
+
+  stateright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: extractions/setup-just@v4
+      - name: Check production handshake, stale echo and restart replays
+        run: just formal-stateright
+
+  tla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: extractions/setup-just@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install and verify TLC
+        run: just setup-tla
+      - name: Check CIPC slots, handshake and restarts
+        run: just formal-memory
+      - name: Check doorbell waits, acknowledgements and expected deadlock
+        run: just formal-wait
+
+  herd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: extractions/setup-just@v4
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: '4.14.2'
+      - name: Install and verify herdtools7
+        run: |
+          export HERD_SWITCH="$(opam switch show)"
+          echo "HERD_SWITCH=$HERD_SWITCH" >> "$GITHUB_ENV"
+          just setup-herd
+      - name: Check Arm memory ordering and unfenced controls
+        run: just formal-herd
+
+  loom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: extractions/setup-just@v4
+      - name: Check Rust wait paths and seeded counterexamples
+        run: just formal-loom
+
+  kani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: extractions/setup-just@v4
+      - name: Install and verify Kani
+        run: just setup-kani
+      - name: Check framing, slot bounds and seeded failures
+        run: just formal-kani
+      - name: Exercise the real CRC and COBS block boundary
+        run: cargo test --locked -p consortium-ipc-uart --lib round_trip_across_cobs_block_boundary
+      - name: Exercise oversized slot lengths in the memory transport
+        run: cargo test --locked -p consortium-ipc-memory --test async_tokio_test corrupt_length_cannot_copy_beyond_the_channel

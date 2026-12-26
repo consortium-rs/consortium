@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+set -euo pipefail
+
+version=1.8.0
+digest=9b36e67cd0e1200c7c9cb7cb33ee3b23ace9df55d15e90a9a939f04a5a771ea1
+dir="${XDG_DATA_HOME:-$HOME/.local/share}/consortium"
+jar="$dir/tla2tools-$version.jar"
+java=java
+if [[ -n ${JAVA_HOME:-} ]]; then
+    java="$JAVA_HOME/bin/java"
+elif [[ $OSTYPE == darwin* ]] && command -v brew >/dev/null; then
+    jdk="$(brew --prefix openjdk@21)/bin/java"
+    if [[ -x $jdk ]]; then java="$jdk"; fi
+fi
+
+verify() {
+    printf '%s  %s\n' "$digest" "$1" | shasum -a 256 -c - >/dev/null
+}
+
+if [[ ${1:-} == --setup ]]; then
+    "$java" -version
+    if [[ ! -f $jar ]] || ! verify "$jar"; then
+        mkdir -p "$dir"
+        tmp=$(mktemp "$dir/download.XXXXXX")
+        trap 'rm -f "$tmp"' EXIT
+        curl -fsSL --retry 3 --retry-all-errors "https://github.com/tlaplus/tlaplus/releases/download/v$version/tla2tools.jar" -o "$tmp"
+        verify "$tmp"
+        mv "$tmp" "$jar"
+    fi
+    echo "Verified $jar"
+    exit 0
+fi
+
+verify "$jar" || { echo 'Run just setup-tla first.' >&2; exit 1; }
+exec "$java" -XX:+UseParallelGC -Xmx2g -cp "$jar" tlc2.TLC "$@"

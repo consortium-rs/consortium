@@ -58,6 +58,8 @@ mod doorbell;
 mod future;
 mod sealed;
 mod side;
+#[cfg(any(feature = "bell", feature = "gpio"))]
+mod sync;
 mod transport;
 
 pub use {

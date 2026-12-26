@@ -40,6 +40,8 @@ struct Regs {
     log: Mutex<Vec<(&'static str, u32)>>,
     /// Stretch every register read-modify-write so concurrent ones would overlap.
     slow_rmw: AtomicBool,
+    /// A service snapshot must stay current until disarm_all applies it.
+    snapshot: AtomicBool,
     /// Set while a read-modify-write is in flight.
     in_rmw: AtomicBool,
     /// Read-modify-writes that started while another was still in flight.
@@ -71,7 +73,7 @@ impl Regs {
         if !self.slow_rmw.load(Ordering::SeqCst) {
             return f();
         }
-        if self.in_rmw.swap(true, Ordering::SeqCst) {
+        if self.in_rmw.swap(true, Ordering::SeqCst) || self.snapshot.load(Ordering::SeqCst) {
             self.overlaps.fetch_add(1, Ordering::SeqCst);
         }
         std::thread::sleep(std::time::Duration::from_micros(50));
@@ -138,7 +140,12 @@ unsafe impl BellHw for FakeBell {
     }
 
     fn asserted(&self) -> LineSet {
-        self.0.status.load(Ordering::SeqCst)
+        let status = self.0.status.load(Ordering::SeqCst);
+        if self.0.slow_rmw.load(Ordering::SeqCst) {
+            self.0.snapshot.store(true, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_micros(50));
+        }
+        status
     }
 
     fn waker(&self, id: u8) -> &atomic_waker::AtomicWaker {
@@ -146,6 +153,7 @@ unsafe impl BellHw for FakeBell {
     }
 
     unsafe fn disarm_all(&self, lines: LineSet) {
+        self.0.snapshot.store(false, Ordering::SeqCst);
         self.0.rmw(|| {
             self.0.record("disarm_all", lines);
             self.0.enabled.fetch_and(!lines, Ordering::SeqCst);

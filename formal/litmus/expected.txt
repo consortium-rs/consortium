@@ -1,0 +1,8 @@
+Magic Never
+MagicNoAcquire Sometimes
+MagicNoFence Sometimes
+Publish Never
+PublishNoFence Sometimes
+Reuse Never
+ReuseBranched Never
+ReuseNoFence Sometimes

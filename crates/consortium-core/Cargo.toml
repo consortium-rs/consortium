@@ -50,6 +50,10 @@ cortex-m = "0.7"
 [target.'cfg(not(target_has_atomic = "ptr"))'.dependencies]
 atomic-waker = { features = ["portable-atomic"], optional = true, version = "1.1.2" }
 
+# Only the dedicated host wait-path model is compiled with --cfg loom.
+[target.'cfg(loom)'.dependencies]
+loom = { features = ["futures"], optional = true, version = "=0.7.3" }
+
 [dev-dependencies]
 critical-section = { features = ["std"], version = "1.2.0" }
 futures          = "0.3"

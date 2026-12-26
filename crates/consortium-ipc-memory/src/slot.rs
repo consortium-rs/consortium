@@ -24,13 +24,15 @@
 //! [12..12+mtu]  payload : [u8]
 //! ```
 //!
-//! Write order: payload → len → flags (ensures receiver sees consistent data).
+//! Write order: payload → len → crc → flags (ensures receiver sees consistent data).
 //! Read order:  check flags → read len → copy payload → write FLAG_CONSUMED.
 //!
 //! `FLAG_ACK_REQUESTED` is the sender's per-message request for an acknowledgement.
 //! It rides in the same single flags store that publishes `FLAG_VALID`, so it adds no
 //! ordering constraint, and the receiver reports it back through [`ReadOutcome`] so the
 //! transport can ring the ack line for exactly the messages that asked for one.
+use core::sync::atomic::{Ordering, fence};
+
 use consortium_core::Region;
 
 use crate::utils::{rv_u32, wv_u32};
@@ -53,7 +55,7 @@ pub const FLAG_ACK_REQUESTED: u32 = 1 << 3;
 pub enum ReadOutcome {
     /// A message was copied into the caller's buffer and the slot marked consumed.
     Delivered { len: usize, ack_requested: bool },
-    /// The payload failed its CRC check; the slot is flagged and no bytes are delivered.
+    /// The payload exceeded the buffer or failed its CRC check. No bytes are delivered.
     Corrupt { ack_requested: bool },
     /// The slot held nothing readable.
     Empty,
@@ -89,6 +91,7 @@ impl ReadOutcome {
 ///
 /// # Safety
 /// `base` must point to a slot of at least `SLOT_HEADER + payload.len()` bytes.
+// TLA: Memory.Send Memory.AckSender Wait.Publish
 pub unsafe fn write(base: *mut u8, payload: &[u8], ack: bool) {
     // SAFETY: caller guarantees the slot header is valid.
     debug_assert!(unsafe { is_consumed(base) });
@@ -109,8 +112,26 @@ pub unsafe fn write(base: *mut u8, payload: &[u8], ack: bool) {
     } else {
         FLAG_VALID
     };
+    // A peer may scan before the doorbell. Publish only after the entire
+    // frame is visible (formal/tla/Memory.tla and formal/litmus/Publish.litmus).
+    fence(Ordering::Release);
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
     unsafe { wv_u32(base, 4, flags) };
+}
+
+/// Read a validated channel even when the caller provides a larger buffer.
+///
+/// # Safety
+/// `base` must point to a valid slot of `size` bytes including the header.
+pub(crate) unsafe fn read_channel_slot<R: Region>(
+    base: *mut u8,
+    size: usize,
+    buf: &mut [u8],
+    region: &R,
+) -> ReadOutcome {
+    let limit = (size - SLOT_HEADER).min(buf.len());
+    // SAFETY: the validated channel contains a header and at least limit payload bytes.
+    unsafe { try_read(base, &mut buf[..limit], region) }
 }
 
 /// Copy the slot payload into `buf` and mark it CONSUMED.
@@ -120,12 +141,15 @@ pub unsafe fn write(base: *mut u8, payload: &[u8], ack: bool) {
 ///
 /// # Safety
 /// `base` must point to a valid slot of at least `SLOT_HEADER + buf.len()` bytes.
+// TLA: Memory.Receive Memory.AckReceiver
 pub unsafe fn try_read<R: Region>(base: *mut u8, buf: &mut [u8], region: &R) -> ReadOutcome {
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
     let flags = unsafe { rv_u32(base, 4) };
     if flags & FLAG_VALID == 0 {
         return ReadOutcome::Empty;
     }
+
+    fence(Ordering::Acquire);
 
     // Captured before the flags word is overwritten below.
     let ack_requested = flags & FLAG_ACK_REQUESTED != 0;
@@ -142,7 +166,11 @@ pub unsafe fn try_read<R: Region>(base: *mut u8, buf: &mut [u8], region: &R) -> 
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
     let crc_stored = unsafe { rv_u32(base, 8) };
 
-    if crc_calculated != crc_stored {
+    // Both outcomes permit reuse. Finish reading before returning ownership
+    // (formal/litmus/Reuse.litmus).
+    fence(Ordering::Release);
+    // An oversized frame is invalid even if its CRC matches the copied prefix.
+    if n != len || crc_calculated != crc_stored {
         // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
         unsafe { wv_u32(base, 4, FLAG_INTEGRITY_ERROR) };
         region.flush();
@@ -189,5 +217,13 @@ pub unsafe fn ack_requested(base: *const u8) -> bool {
 pub unsafe fn is_consumed(base: *const u8) -> bool {
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
     let flags = unsafe { rv_u32(base, 4) };
-    flags == 0 || (flags & FLAG_CONSUMED != 0) || (flags & FLAG_INTEGRITY_ERROR != 0)
+    let free = flags == 0 || flags & (FLAG_CONSUMED | FLAG_INTEGRITY_ERROR) != 0;
+    if free {
+        fence(Ordering::Acquire);
+    }
+    free
 }
+
+#[cfg(kani)]
+#[path = "slot/proofs.rs"]
+mod proofs;
