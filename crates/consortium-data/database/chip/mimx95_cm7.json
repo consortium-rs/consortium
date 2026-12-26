@@ -69,6 +69,36 @@
       "description": "Low Power UART 2"
     },
     {
+      "name": "ELE_MU0_MUA",
+      "value": 21,
+      "description": "AONMIX Sentinel MU0 SideA interrupt"
+    },
+    {
+      "name": "ELE_MU1_MUA",
+      "value": 22,
+      "description": "AONMIX Sentinel MU1 SideA interrupt"
+    },
+    {
+      "name": "ELE_MU2_MUA",
+      "value": 23,
+      "description": "AONMIX Sentinel MU2 SideA interrupt"
+    },
+    {
+      "name": "ELE_MU3_MUA",
+      "value": 24,
+      "description": "AONMIX Sentinel MU3 SideA interrupt"
+    },
+    {
+      "name": "ELE_MU4_MUA",
+      "value": 25,
+      "description": "AONMIX Sentinel MU4 SideA interrupt"
+    },
+    {
+      "name": "ELE_MU5_MUA",
+      "value": 26,
+      "description": "AONMIX Sentinel MU5 SideA interrupt"
+    },
+    {
       "name": "V2X_FH_APCH0",
       "value": 27,
       "description": "V2X-FH MU APCH0 (APP0) interrupt"
@@ -2629,6 +2659,72 @@
         {
           "signal": "30_31",
           "name": "DMA5_4_30_31"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU0_MUA",
+      "base_address": "0x47520000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU0_MUA"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU1_MUA",
+      "base_address": "0x47530000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU1_MUA"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU2_MUA",
+      "base_address": "0x47540000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU2_MUA"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU3_MUA",
+      "base_address": "0x47550000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU3_MUA"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU4_MUA",
+      "base_address": "0x47560000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU4_MUA"
+        }
+      ]
+    },
+    {
+      "name": "ELE_MU5_MUA",
+      "base_address": "0x47570000",
+      "block": "mu/MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU5_MUA"
         }
       ]
     },

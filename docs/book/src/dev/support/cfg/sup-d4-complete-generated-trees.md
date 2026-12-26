@@ -1,6 +1,6 @@
 # SUP-D4: Complete generated trees
 
-**Status** Proposed. The [current pipeline](../../toolchain/pipeline.md) produces
+**Status** Proposed under [TCH-A](../../roadmap/toolchain.md#tch-a-complete-platform-generation). The [current pipeline](../../toolchain/pipeline.md) produces
 fragments. The [SUP-B1 design](../../stale/pipeline.md#emission) records the decision
 on 2026-12-06 to ship Linux fragments and boot-firmware snippets first.
 

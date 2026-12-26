@@ -1,5 +1,9 @@
 # Simplify (`CLN`)
 
+> **2026 archive · 26 December.** Status and IDs below belong to the original plan.
+> See the [2027 roadmap](../../index.md) for current priorities and the
+> [board checklist](../../board-runs.md) for outstanding evidence.
+
 The workspace had 45 members before `CLN-B` and 26 after. Prefer extending an
 existing crate when a module or feature meets the need. A separate crate
 can be justified by proc-macro requirements, publishing or licensing,
@@ -7,30 +11,30 @@ incompatible build targets, or heavy dependencies that most users can skip.
 
 - [ ] **`CLN-A` Measurements.** Record the crate graph, feature matrix, public
       API size, compile times and generated Rust size together.
-- [x] **`CLN-B` Crate consolidation.** [Done (2026-12-16)](../changelog/maintenance.md#dec-16-2026).
-- [x] **`CLN-C` API cleanup.** [Done (2026-12-18)](../changelog/maintenance.md#dec-18-2026).
-- [x] **[CLN-D Generated code and examples](#cln-d-generated-code-and-examples).** [Done](../changelog/maintenance.md#dec-26-2026).
-- [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
-      The [guide](../../content/guide/index.md) and six reference chapters cover
+- [x] **`CLN-B` Crate consolidation.** [Done (2026-12-16)](../../../changelog/maintenance.md#dec-16-2026).
+- [x] **`CLN-C` API cleanup.** [Done (2026-12-18)](../../../changelog/maintenance.md#dec-18-2026).
+- [x] **[CLN-D Generated code and examples](#cln-d-generated-code-and-examples).** [Done](../../../changelog/maintenance.md#dec-26-2026).
+- [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../../../changelog/maintenance.md#dec-25-2026).
+      The [guide](../../../../content/guide/index.md) and six reference chapters cover
       the current workspace. Contributor assistance lives alongside the source.
-- [ ] **`CLN-F` [Architecture](../architecture.md).**
+- [ ] **`CLN-F` [Architecture](../../../architecture.md).**
   - [x] `CLN-F1` Kernel interrupt and CAN interfaces, with chip glue in the HALs.
-        [Done (2026-12-19)](../changelog/maintenance.md#dec-19-2026).
+        [Done (2026-12-19)](../../../changelog/maintenance.md#dec-19-2026).
   - [x] `CLN-F2` Toolchain dependencies on host-buildable facts.
-        [Done (2026-12-19)](../changelog/maintenance.md#dec-19-2026).
+        [Done (2026-12-19)](../../../changelog/maintenance.md#dec-19-2026).
   - [ ] `CLN-F3` Architecture-neutral `Line` naming with the first non-Cortex-M HAL.
 - [ ] **[CLN-G Package consolidation](#cln-g-package-consolidation)**
 
 ## CLN-D Generated code and examples
 
-The [COM-A3 wired suites](../verification/index.md#wired-ipc-com-a3) use the family
+The [COM-A3 wired suites](../../../verification/index.md#wired-ipc-com-a3) use the family
 projects and explicit HIL runner from `CLN-D1`. Track generated Rust size under `CLN-A` and move repeated
 logic into runtime helpers where possible.
 
 ### CLN-D2 Generate endpoint files under target
 
-[Done (2026-12-26)](../changelog/maintenance.md#dec-26-2026).
-See [endpoint generation and editor setup](../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
+[Done (2026-12-26)](../../../changelog/maintenance.md#dec-26-2026).
+See [endpoint generation and editor setup](../../../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
 for migration and configuration.
 
 - [x] **CLN-D2.1** Share endpoint generation across `generate`, `check` and `build`.
@@ -48,7 +52,7 @@ for migration and configuration.
 
 ### CLN-D1 Separate examples and hardware tests
 
-Completed. See the [project map](../verification/index.md#project-map). Directory names describe shared platform behavior.
+Completed. See the [project map](../../../verification/index.md#project-map). Directory names describe shared platform behavior.
 Each manifest still selects a concrete chip and board. Grouping a chip here
 does not establish hardware support.
 
@@ -77,12 +81,12 @@ does not establish hardware support.
 
 The Cog bindings are external. The CLI move remains open. The final toolchain has
 three library packages. `consortium-data` owns schema and chip data,
-`consortium-cfg` builds the [SUP-F2 browser adapter](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary),
+`consortium-cfg` builds the [SUP-F2 browser adapter](../../../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary),
 and `consortium-builder` builds the native CLI.
 
 ### CLN-G1 Extract cogcore-sys
 
-Completed. [Implementation and verification](../changelog/maintenance.md#cln-g1-cog-bindings).
+Completed. [Implementation and verification](../../../changelog/maintenance.md#cln-g1-cog-bindings).
 The [standalone crate](https://github.com/consortium-rs/cogcore-sys) owns
 the raw bindings, vendored sources, licenses and Linux CI.
 `consortium-hmi-webkit` retains the safe wrappers and consumes the published
@@ -122,19 +126,19 @@ Retire the standalone workspace package once those paths work.
 ## Workspace size
 
 Prefer **30 or fewer workspace members**. Both shared example packages
-count even though neither publishes. The proposed CRY HALs need separate
-packages for their distinct chip dependencies. Revisit the count before
+count even though neither publishes. The projection counts separate clients for
+TF-M and NXP ELE so each can use its own SDK bindings. Revisit the count before
 adding the last backend.
 
-| Milestone                                                                | Change                                          | Workspace members |
-| ------------------------------------------------------------------------ | ----------------------------------------------- | ----------------: |
-| Current after [CLN-G1](#cln-g1-extract-cogcore-sys)                      | 26 publishable packages and two shared examples |                28 |
-| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`        |                27 |
-| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`   |                27 |
-| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                            |                28 |
-| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                            |                29 |
-| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                   |                30 |
-| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets |                31 |
+| Milestone                                                                      | Change                                          | Workspace members |
+| ------------------------------------------------------------------------------ | ----------------------------------------------- | ----------------: |
+| Current after [CLN-G1](#cln-g1-extract-cogcore-sys)                            | 26 publishable packages and two shared examples |                28 |
+| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                            | Build `csti` inside `consortium-builder`        |                27 |
+| [SUP-F2.3](../../../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`   |                27 |
+| [EXP-C](expansion.md#exp-c-npu-inference)                                      | Add `consortium-npu`                            |                28 |
+| [EXP-D1](expansion.md#exp-d1-service-boundary)                                 | Add `consortium-cry`                            |                29 |
+| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                         | Add `consortium-cry-tfm`                        |                30 |
+| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                                | Add `consortium-cry-ele` for i.MX               |                31 |
 
 Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
 Additional binary targets and registry dependencies do not add members.

@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-05
 **Status:** Done (2026-12-07); see the [changelog](../changelog/support.md#dec-7-2026) and the [board run](../verification/log/dec-7-imx95-scmi.md)). Plan for SUP-B2 of the
-[roadmap](../roadmap/support.md#sup-b-shared-seams)
+[roadmap](../roadmap/archive/2026/support.md#sup-b-shared-seams)
 (the first SUP-B step is the [Configuration Pipeline](pipeline.md), SUP-B1).
 Decided on 2026-12-05: i.MX 952 uses the same MU5 sides as i.MX 95; SUP-B supports
 NXP's official and `rpmsg` System Manager configurations only; the BASE board check

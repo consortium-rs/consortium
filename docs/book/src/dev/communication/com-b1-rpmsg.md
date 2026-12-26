@@ -1,6 +1,6 @@
 # COM-B1 RPMsg transport and debug logging
 
-[COM-B1](../roadmap/communication.md#com-b-after-the-clean-out) covers typed
+[COM-B1](../roadmap/archive/2026/communication.md#com-b-after-the-clean-out) covers typed
 IPC and optional firmware logging over the same RPMsg link. Steps 1–4 and 6–7
 establish the transport and verify interoperability on hardware.
 [COM-B1.8](#com-b18-debug-logging) then adds a `defmt` endpoint. Shared
@@ -8,7 +8,9 @@ memory remains the default for debugging.
 
 Application and debug endpoints share discovery, address allocation and
 restart handshake. Application messages retain backpressure. Debug frames
-may be dropped to protect application traffic. Generated channels are available. Board verification and the debug backend remain open.
+may be dropped to protect application traffic. Generated channels and both debug backends are available.
+[Hardware interoperability and debug stress tests](../roadmap/board-runs.md#communication-checks)
+remain open.
 
 ## Transport overview
 
@@ -136,7 +138,7 @@ Two things follow, and both shape the design:
    protocol in `consortium-ipc-memory`. The RPMsg backend uses
    `consortium-ipc-rpmsg` for discovery, negotiation and shared buffer
    ownership. Neither backend depends on a runtime. Firmware builds
-   exclude Linux and ELF dependencies. The split adds two net members to the [workspace count](../roadmap/simplify.md#workspace-size).
+   exclude Linux and ELF dependencies. The split adds two net members to the [workspace count](../roadmap/archive/2026/simplify.md#workspace-size).
 
 2. **Use the Linux virtio driver.** Firmware uses `RemoteRing`. The Rust
    `HostRing` models the driver in host tests, including the OpenAMP interop

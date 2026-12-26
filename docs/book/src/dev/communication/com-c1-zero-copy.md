@@ -1,7 +1,7 @@
 # COM-C1 Zero-copy `-memory`: Implementation Plan
 
-_Written 2026-12-19, before implementation, against `518f423e`. Item COM-C1 of the
-[roadmap](../roadmap/communication.md#com-c-prospective). Depends on `COM-A1`, which is done:
+_Written 2026-12-19, before implementation, against `518f423e`. Item COM-C1 continues under COM-E in the
+[roadmap](../roadmap/communication.md#com-e-zero-copy-memory). Depends on `COM-A1`, which is done:
 every rkyv decode is validated._
 
 A message over `-memory` is copied twice on top of its encoding: from the sender's scratch

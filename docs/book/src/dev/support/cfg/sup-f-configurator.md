@@ -1,7 +1,7 @@
 # SUP-F Configurator: Implementation Plan
 
-_Written 2026-12-19, before implementation, against `518f423e`. Item SUP-F of the
-[roadmap](../../roadmap/support.md#sup-f-configurator). Builds on the
+_Written 2026-12-19, before implementation, against `518f423e`. The remaining SUP-F work continues under TCH-B and TCH-C in the
+[roadmap](../../roadmap/toolchain.md#tch-b-interactive-configuration). Builds on the
 [configuration pipeline](../../stale/pipeline.md) and shares its package data with
 [SUP-G](sup-g-kicad.md)._
 
@@ -281,7 +281,7 @@ whose two claims must both be marked.
 ## SUP-F2: editing
 
 Horizon 3. The browser adapter is a binary target of `consortium-cfg`.
-It adds no workspace member. See [CLN-G](../../roadmap/simplify.md#cln-g-package-consolidation)
+It adds no workspace member. See [CLN-G](../../roadmap/archive/2026/simplify.md#cln-g-package-consolidation)
 for the related native CLI change.
 
 ### SUP-F2.1 Keep the WASM build working

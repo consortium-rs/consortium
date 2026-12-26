@@ -1,9 +1,9 @@
 # SUP-C3 i.MX 95/952: Implementation Plan
 
-> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#imx-95-and-952) for deployment and [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) for additional hardware evaluations.
+> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#imx-95-and-952) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C3 of the
-[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+[roadmap](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time). Estimate:
 about 1–1.5 weeks. Follows the [STM32MP2](sup-c1-stm32mp2.md) and
 [i.MX 93](sup-c2-imx93.md) plans, and builds on SUP-B2's
 [System Manager binding](sup-b2-imx95-binding.md)._

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# FRDM-i.MX95 D3. Boot mx95frdmrpmsg with this suite's DTB.
+# The M7 runs from TCM. Reserve one separate DDR page for ELE GET_INFO.
+[profile]
+chip          = "mimx9596xvt"
+devkit        = "imx95-15x15-frdm-rpmsg"
+shared        = "../../../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-imx"
+workspace     = "nested"
+
+[dts]
+
+[remoteproc.cm7]
+vector = { length = 0x00001000, origin = 0x00000000, reserve = false }
+flash  = { length = 0x0003F000, origin = 0x00001000, reserve = false }
+ram    = { length = 0x00040000, origin = 0x20000000, reserve = false }
+
+[endpoints]
+linux = "./app"
+cm7   = "./mcu"
+
+[dbg]
+mode = "auto"
+
+[dbg.cm7]
+memory = { base = 0x88304000, length = 0x2000 }
+mtu    = 64
+
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu7"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm7"
+party.linux   = { chan = 6, type = "Command" }
+party.cm7     = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x88300000, length = 0x4000 }
+mtu           = 128
+
+[remoteproc.cm7.regions.ELE_INFO]
+origin  = 0x88306000
+length  = 0x1000
+write   = true
+reserve = true
+
+[peripheral.ele_mu5_mua]
+owner = "cm7"

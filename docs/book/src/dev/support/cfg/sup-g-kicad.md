@@ -1,7 +1,7 @@
 # SUP-G KiCad: Implementation Plan
 
-_Written 2026-12-19, before implementation, against `518f423e` and KiCad 10.0.8. Item
-SUP-G of the [roadmap](../../roadmap/support.md#sup-g-eda-kicad). Uses the ball maps and
+_Written 2026-12-19, before implementation, against `518f423e` and KiCad 10.0.8. The remaining
+SUP-G work continues under TCH-D in the [roadmap](../../roadmap/toolchain.md#tch-d-eda). Uses the ball maps and
 package geometry of [SUP-F1](sup-f-configurator.md#sup-f1-pinout-and-ownership-grid)._
 
 A board's schematic and its `Consortium.toml` both say which ball carries which signal.
