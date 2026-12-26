@@ -123,7 +123,7 @@ shared = "../../../../examples/{shared}"
             shutil.copyfile(ROOT / "examples/shared/link.rs", out / "link.rs")
         (out / "build.rs").write_text(
             ("mod link; " if side == "mcu" else "")
-            + 'fn main(){consortium_builder::build_script::configure();'
+            + "fn main(){consortium_builder::build_script::configure();"
             'println!("cargo:rustc-check-cfg=cfg(hil, values(\\"pair\\",\\"memory\\",\\"tty\\",\\"openamp\\",\\"debug\\"))");'
             + ("link::firmware();" if side == "mcu" else "")
             + ("" if counter else f' println!("cargo:rustc-cfg=hil=\\"{mode}\\"");')

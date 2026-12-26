@@ -18,7 +18,7 @@
 members = ["crates/*", "examples/shared"]
 # Endpoint crates have independent targets and use csti for generation.
 # Keep the shared types in host checks without requiring an installed CLI.
-exclude = ["examples/imx93", "examples/imx95", "examples/stm32mp25"]
+exclude  = ["examples/imx93", "examples/imx95", "examples/stm32mp25"]
 resolver = "2"
 
 # `cargo shear` walks each crate's source tree looking for files no `mod`/`include!`
