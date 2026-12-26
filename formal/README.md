@@ -119,7 +119,7 @@ runs `just setup-herd` and `just formal-herd`. The loom job runs
 workspace manifest, lockfile or Rust toolchain trigger the workflow.
 The Kani job runs `just setup-kani`, `just formal-kani` and the UART block
 boundary test and the oversized slot regression. Changes to the UART and
-FDCAN transports also trigger it. The Stateright job runs `just formal-stateright`.
+CAN transports also trigger it. The Stateright job runs `just formal-stateright`.
 The drift job runs `just formal-drift` and records the revision table in the job
 summary. Keep the workflow advisory during the first month of stable runs.
 
@@ -364,9 +364,9 @@ more iterations. Keep unwinding assertions enabled.
 | UART `arbitrary_decode`        | Any 0–8 bytes and channel. The real COBS decoder and frame parser return without panicking.                                                                                                                               |
 | UART `uart_round_trip`         | Any channel and 0–2 payload bytes through the real COBS encoder and decoder. The wire fits `max_frame_len`, has a single trailing zero and recovers every payload byte.                                                   |
 | UART `uart_wrapper_round_trip` | Any 0–32 payload bytes. Verify framing, length, delimiter and payload recovery assuming a reversible codec with one byte of overhead.                                                                                     |
-| FDCAN `reassembly_step`        | Any 0–64 frame bytes and MTU up to 96. Start idle or collecting with `got < total <= mtu` and a six-bit sequence. Preserve those bounds, reject sequence gaps and bound the delivered length.                             |
-| FDCAN `classic_round_trip`     | Payloads of 0–32 bytes through 8-byte frames, including up to five segments.                                                                                                                                              |
-| FDCAN `fd_round_trip`          | Payloads of 0–72 bytes through 64-byte frames, including arbitrary padding up to the next legal DLC.                                                                                                                      |
+| CAN `reassembly_step`          | Any 0–64 frame bytes and MTU up to 96. Start idle or collecting with `got < total <= mtu` and a six-bit sequence. Preserve those bounds, reject sequence gaps and bound the delivered length.                             |
+| CAN `classic_round_trip`       | Payloads of 0–32 bytes through 8-byte frames, including up to five segments.                                                                                                                                              |
+| CAN `fd_round_trip`            | Payloads of 0–72 bytes through 64-byte frames, including arbitrary padding up to the next legal DLC.                                                                                                                      |
 | Memory `slot_bounds`           | Any header and payload in one aligned 44-byte slot, with a destination of 0–40 bytes. `read_channel_slot` limits `try_read` to the 32-byte payload. A delivered length must equal the header length and fit both buffers. |
 
 The round trips check an arbitrary byte position, so every position within
@@ -390,6 +390,15 @@ receiver a buffer larger than its channel and checks that an oversized length
 leaves the extra byte untouched and the next valid frame readable.
 
 ## COM-C2.6 Model links and evidence
+
+On 2026-12-26 [PR #132](https://github.com/consortium-rs/consortium/pull/132)
+passed all six formal jobs on the [draft PR](https://github.com/consortium-rs/consortium/actions/runs/51915057113)
+and again on [main at `0f691c23`](https://github.com/consortium-rs/consortium/actions/runs/51918633167).
+The jobs check the expected counterexamples internally. For example, the
+[Kani log](https://github.com/consortium-rs/consortium/actions/runs/51915057113/job/160508902318)
+records the seeded UART bounds failure and CAN sequence gap after all eight
+unmodified harnesses passed. Requiring the workflow remains a separate
+decision after a month of stable runs.
 
 Run `just formal-drift` when changing the handshake, slot protocol, wait
 helpers, Type-A bells or Linux IRQ service. An action's `\* Rust:` comment
@@ -417,7 +426,7 @@ and records these columns from the checkout it actually checked.
 | COM-C2.2 | TLC wake and acknowledgement progress           | One waiter per line, bounded messages, fair service               | Core wait and bell, UIO IRQ, memory scan and send    |
 | COM-C2.3 | herd7 forbidden AArch64 observations            | Eight litmus cases, coherent Inner Shareable memory               | Slot and descriptor barriers                         |
 | COM-C2.4 | loom wake and cancellation safety               | Two preemptions, simulated registers and waker                    | Core bell, GPIO and wait futures                     |
-| COM-C2.5 | Kani framing and slot bounds                    | Per-harness byte limits above, abstract CRC                       | UART and FDCAN framing, memory slot reader           |
+| COM-C2.5 | Kani framing and slot bounds                    | Per-harness byte limits above, abstract CRC                       | UART and CAN framing, memory slot reader             |
 | COM-C2.6 | Python reference consistency                    | 18 action definitions, 35 links, adjacent declarations            | Named functions in the three TLA+ modules            |
 | COM-C2.7 | Stateright agreement and nonce echoes           | Two restarts, equal layouts and schemas, sequential word accesses | Both Connect implementations and handshake decisions |
 

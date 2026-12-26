@@ -45,6 +45,8 @@ pub struct UartTransportTx<W> {
     /// [`frame::tx_buf_len`].
     buf: &'static mut [u8],
     mtu: usize,
+    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
+    nonce: u32,
 }
 
 /// Receive half of a UART transport: accumulates wire bytes, deframes and
@@ -69,8 +71,6 @@ pub struct UartTransportRx<R> {
 pub struct UartTransport<R, W> {
     tx: UartTransportTx<W>,
     rx: UartTransportRx<R>,
-    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
-    nonce: u32,
 }
 
 impl<W> UartTransportTx<W> {
@@ -92,7 +92,13 @@ impl<W> UartTransportTx<W> {
                 got: buf.len(),
             });
         }
-        Ok(Self { chan, io, buf, mtu })
+        Ok(Self {
+            chan,
+            io,
+            buf,
+            mtu,
+            nonce: 0,
+        })
     }
 
     /// The [`Chan`] whose byte is stamped into every frame header.
@@ -235,8 +241,14 @@ impl<R, W> UartTransport<R, W> {
         Ok(Self {
             tx: UartTransportTx::new(chan, tx_io, tx_buf, mtu)?,
             rx: UartTransportRx::new(chan, rx_io, rx_buf, mtu)?,
-            nonce: 0,
         })
+    }
+
+    /// Restore the halves of a split endpoint, retaining its hello nonce and receive state.
+    pub fn reunite(tx: UartTransportTx<W>, rx: UartTransportRx<R>) -> Self {
+        assert_eq!(tx.chan, rx.chan);
+        assert_eq!(tx.mtu, rx.mtu);
+        Self { tx, rx }
     }
 
     /// The [`Chan`] both halves are bound to.
@@ -358,8 +370,8 @@ impl<R: UartRead, W: UartWrite<Error = R::Error>> Connect for UartTransport<R, W
     /// Exchange the COM-A2 hello ([`hello::exchange`]) as control frames.
     /// Requires an MTU of at least [`hello::LEN`] in both directions.
     async fn connect(&mut self, fingerprint: u64) -> Result<(), Self::Error> {
-        self.nonce = hello::next_nonce(self.nonce);
-        let nonce = self.nonce;
+        self.tx.nonce = hello::next_nonce(self.tx.nonce);
+        let nonce = self.tx.nonce;
         let control = frame::control_chan(self.tx.chan.into());
         let actual = hello::exchange(
             &mut ControlHalf(&mut self.tx, control),

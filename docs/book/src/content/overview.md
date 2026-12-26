@@ -31,7 +31,7 @@ Consortium.toml + shared types + endpoint crates
 ## What Consortium provides
 
 - **Typed IPC.** Allocation-free channels combine a transport, codec, direction, and
-  message type. Shared-memory, UART, and FDCAN transports use the same core contracts.
+  message type. Shared-memory, UART, and CAN transports use the same core contracts.
 - **Cross-core configuration.** Chip databases validate memory placement, doorbell
   channels, visible cores, peripheral ownership, and generated Linux integration.
 - **Generated bring-up.** A generated `init(Config)` returns the endpoint's owned

@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! FDCAN-backed [`SendTransport`]/[`RecvTransport`] implementations.
+//! CAN-backed [`SendTransport`]/[`RecvTransport`] implementations.
 //!
 //! CAN is a *wired* transport with an implicit, transport-coupled (Type-B)
 //! doorbell: the arrival of a frame is itself the notification, so unlike the
@@ -39,18 +39,20 @@ use crate::can::{CanFrame, CanRx, CanTx};
 use crate::error::Error;
 use crate::frame::{self, ControlReassembler, FD_PAYLOAD, Push, Reassembler, Segmenter};
 
-/// Send half of an FDCAN transport: segments payloads and transmits them under
+/// Send half of a CAN transport: segments payloads and transmits them under
 /// this endpoint's identifier. Pass it to `Sender<…>`.
-pub struct FdcanTransportTx<T> {
+pub struct CanTransportTx<T> {
     chan: Chan,
     id: Id,
     io: T,
     mtu: usize,
+    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
+    nonce: u32,
 }
 
-/// Receive half of an FDCAN transport: filters by identifier and reassembles
+/// Receive half of a CAN transport: filters by identifier and reassembles
 /// segmented messages. Pass it to `Receiver<…>`.
-pub struct FdcanTransportRx<R> {
+pub struct CanTransportRx<R> {
     chan: Chan,
     id: Id,
     io: R,
@@ -62,16 +64,14 @@ pub struct FdcanTransportRx<R> {
     control: ControlReassembler<{ hello::LEN }>,
 }
 
-/// Full-duplex FDCAN transport pairing a send and a receive half.
+/// Full-duplex CAN transport pairing a send and a receive half.
 ///
 /// The halves carry independent controller types so a split HAL driver's halves
 /// fit directly. [`split`](Self::split) yields them for simultaneous
 /// `Sender<…>` / `Receiver<…>` endpoints.
-pub struct FdcanTransport<T, R> {
-    tx: FdcanTransportTx<T>,
-    rx: FdcanTransportRx<R>,
-    /// The last COM-A2 hello's run nonce ([`hello::next_nonce`]).
-    nonce: u32,
+pub struct CanTransport<T, R> {
+    tx: CanTransportTx<T>,
+    rx: CanTransportRx<R>,
 }
 
 /// Reject an MTU the protocol cannot describe, shared by every constructor.
@@ -85,7 +85,7 @@ fn check_mtu<E>(mtu: usize) -> Result<(), Error<E>> {
     Ok(())
 }
 
-impl<T: CanTx> FdcanTransportTx<T> {
+impl<T: CanTx> CanTransportTx<T> {
     /// Construct a send half transmitting under `id`.
     ///
     /// Every frame this half emits carries `id`; the peer's receive half must be
@@ -99,7 +99,13 @@ impl<T: CanTx> FdcanTransportTx<T> {
     ) -> Result<Self, Error<core::convert::Infallible>> {
         Self::check_frame_capacity();
         check_mtu(mtu)?;
-        Ok(Self { chan, id, io, mtu })
+        Ok(Self {
+            chan,
+            id,
+            io,
+            mtu,
+            nonce: 0,
+        })
     }
 
     fn check_frame_capacity() {
@@ -148,7 +154,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
             frames += 1;
         }
         consortium_core::log::trace!(
-            "fdcan send: {} payload bytes in {} frames on {:?}",
+            "can send: {} payload bytes in {} frames on {:?}",
             payload.len(),
             frames,
             self.chan
@@ -177,7 +183,7 @@ impl<T: CanTx> FdcanTransportTx<T> {
     }
 }
 
-impl<R: CanRx> FdcanTransportRx<R> {
+impl<R: CanRx> CanTransportRx<R> {
     /// Construct a receive half listening on `id`.
     ///
     /// `buf` is caller-provided scratch of at least
@@ -250,7 +256,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
                     // An acknowledgement can still be in flight after both ends
                     // finished the hello; it is not data.
                     consortium_core::log::debug!(
-                        "fdcan recv: dropped control frame on {:?}",
+                        "can recv: dropped control frame on {:?}",
                         self.chan
                     );
                 } else if let Some(message) = self.control.push(f.data()) {
@@ -262,7 +268,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
             }
             if control {
                 consortium_core::log::debug!(
-                    "fdcan recv: dropped frame awaiting hello on {:?}",
+                    "can recv: dropped frame awaiting hello on {:?}",
                     self.chan
                 );
                 continue;
@@ -280,7 +286,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
                 Ok(Push::Consumed) => {}
                 Ok(Push::Message { len }) => {
                     consortium_core::log::trace!(
-                        "fdcan recv: {} byte message on {:?}",
+                        "can recv: {} byte message on {:?}",
                         len,
                         self.chan
                     );
@@ -289,7 +295,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
                 }
                 Err(e) => {
                     consortium_core::log::warn!(
-                        "fdcan recv: dropped frame on {:?}: {:?}",
+                        "can recv: dropped frame on {:?}: {:?}",
                         self.chan,
                         e
                     );
@@ -299,7 +305,7 @@ impl<R: CanRx> FdcanTransportRx<R> {
     }
 }
 
-impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
+impl<T: CanTx, R: CanRx> CanTransport<T, R> {
     /// Construct a full-duplex transport.
     ///
     /// `tx_id` and `rx_id` must differ, and equality is rejected with
@@ -309,7 +315,7 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
     /// self-reception, as bring-up self-tests use, echoes every frame back.
     ///
     /// Two halves on genuinely separate buses may share an identifier; build
-    /// them with [`FdcanTransportTx::new`] and [`FdcanTransportRx::new`]
+    /// them with [`CanTransportTx::new`] and [`CanTransportRx::new`]
     /// directly, which do not pair the two directions.
     pub fn new(
         chan: Chan,
@@ -339,19 +345,27 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
         if tx_id == rx_id {
             return Err(Error::SameIdentifier);
         }
-        FdcanTransportTx::<T>::check_frame_capacity();
-        FdcanTransportRx::<R>::check_buffer(mtu, rx_buf.len())?;
+        CanTransportTx::<T>::check_frame_capacity();
+        CanTransportRx::<R>::check_buffer(mtu, rx_buf.len())?;
         let (tx_io, rx_io) = controller(Filters::exact(rx_id)).map_err(Error::Can)?;
         Ok(Self {
-            tx: FdcanTransportTx {
+            tx: CanTransportTx {
                 chan,
                 id: tx_id,
                 io: tx_io,
                 mtu,
+                nonce: 0,
             },
-            rx: FdcanTransportRx::from_validated(chan, rx_id, rx_io, rx_buf, mtu),
-            nonce: 0,
+            rx: CanTransportRx::from_validated(chan, rx_id, rx_io, rx_buf, mtu),
         })
+    }
+
+    /// Restore the halves of a split endpoint, retaining its hello nonce and receive state.
+    pub fn reunite(tx: CanTransportTx<T>, rx: CanTransportRx<R>) -> Self {
+        assert_eq!(tx.chan, rx.chan);
+        assert_eq!(tx.mtu, rx.mtu);
+        assert_ne!(tx.id, rx.id);
+        Self { tx, rx }
     }
 
     /// The [`Chan`] both halves are bookkeeping for.
@@ -361,20 +375,20 @@ impl<T: CanTx, R: CanRx> FdcanTransport<T, R> {
 }
 
 /// Separates the halves for a simultaneous `Sender<…>` and `Receiver<…>`.
-impl<T, R> Split for FdcanTransport<T, R> {
-    type Tx = FdcanTransportTx<T>;
-    type Rx = FdcanTransportRx<R>;
+impl<T, R> Split for CanTransport<T, R> {
+    type Tx = CanTransportTx<T>;
+    type Rx = CanTransportRx<R>;
 
     fn split(self) -> (Self::Tx, Self::Rx) {
         (self.tx, self.rx)
     }
 }
 
-impl<T: CanTx> TransportErrorTrait for FdcanTransportTx<T> {
+impl<T: CanTx> TransportErrorTrait for CanTransportTx<T> {
     type Error = Error<T::Error>;
 }
 
-impl<T: CanTx> SendTransport for FdcanTransportTx<T> {
+impl<T: CanTx> SendTransport for CanTransportTx<T> {
     async fn send(&mut self, data: &[u8]) -> Result<(), Self::Error> {
         self.send_segmented(data).await
     }
@@ -384,11 +398,11 @@ impl<T: CanTx> SendTransport for FdcanTransportTx<T> {
     }
 }
 
-impl<R: CanRx> TransportErrorTrait for FdcanTransportRx<R> {
+impl<R: CanRx> TransportErrorTrait for CanTransportRx<R> {
     type Error = Error<R::Error>;
 }
 
-impl<R: CanRx> RecvTransport for FdcanTransportRx<R> {
+impl<R: CanRx> RecvTransport for CanTransportRx<R> {
     async fn recv(&mut self, buf: &mut [u8]) -> Result<usize, Self::Error> {
         if buf.len() < self.mtu {
             return Err(Error::BufferTooSmall {
@@ -406,11 +420,11 @@ impl<R: CanRx> RecvTransport for FdcanTransportRx<R> {
 
 // The full-duplex impls require both halves to agree on the controller's error
 // type, so the transport as a whole has one.
-impl<T: CanTx, R: CanRx<Error = T::Error>> TransportErrorTrait for FdcanTransport<T, R> {
+impl<T: CanTx, R: CanRx<Error = T::Error>> TransportErrorTrait for CanTransport<T, R> {
     type Error = Error<T::Error>;
 }
 
-impl<T: CanTx, R: CanRx<Error = T::Error>> SendTransport for FdcanTransport<T, R> {
+impl<T: CanTx, R: CanRx<Error = T::Error>> SendTransport for CanTransport<T, R> {
     // Spelled as an explicit RPITIT rather than an `async fn` so delegation is a
     // plain forward instead of another future layer.
     fn send(&mut self, data: &[u8]) -> impl Future<Output = Result<(), Self::Error>> + MaybeSend {
@@ -422,7 +436,7 @@ impl<T: CanTx, R: CanRx<Error = T::Error>> SendTransport for FdcanTransport<T, R
     }
 }
 
-impl<T: CanTx, R: CanRx<Error = T::Error>> RecvTransport for FdcanTransport<T, R> {
+impl<T: CanTx, R: CanRx<Error = T::Error>> RecvTransport for CanTransport<T, R> {
     fn recv(
         &mut self,
         buf: &mut [u8],
@@ -435,14 +449,14 @@ impl<T: CanTx, R: CanRx<Error = T::Error>> RecvTransport for FdcanTransport<T, R
     }
 }
 
-impl<T: CanTx, R: CanRx<Error = T::Error>> Connect for FdcanTransport<T, R> {
+impl<T: CanTx, R: CanRx<Error = T::Error>> Connect for CanTransport<T, R> {
     /// Canonical channel fingerprint from `consortium_core::ipc::fingerprint`.
     type Params = u64;
 
     /// Exchange the COM-A2 hello ([`hello::exchange`]) as control frames.
     async fn connect(&mut self, fingerprint: u64) -> Result<(), Self::Error> {
-        self.nonce = hello::next_nonce(self.nonce);
-        let nonce = self.nonce;
+        self.tx.nonce = hello::next_nonce(self.tx.nonce);
+        let nonce = self.tx.nonce;
         let actual = hello::exchange(
             &mut ControlHalf(&mut self.tx),
             &mut ControlHalf(&mut self.rx),
@@ -463,7 +477,7 @@ impl<T: CanTx, R: CanRx<Error = T::Error>> Connect for FdcanTransport<T, R> {
 /// The halves as the COM-A2 hello sees them: control frames only.
 struct ControlHalf<'a, H>(&'a mut H);
 
-impl<T: CanTx> hello::ControlTx for ControlHalf<'_, FdcanTransportTx<T>> {
+impl<T: CanTx> hello::ControlTx for ControlHalf<'_, CanTransportTx<T>> {
     type Error = Error<T::Error>;
 
     fn send_control(
@@ -474,7 +488,7 @@ impl<T: CanTx> hello::ControlTx for ControlHalf<'_, FdcanTransportTx<T>> {
     }
 }
 
-impl<R: CanRx> hello::ControlRx for ControlHalf<'_, FdcanTransportRx<R>> {
+impl<R: CanRx> hello::ControlRx for ControlHalf<'_, CanTransportRx<R>> {
     type Error = Error<R::Error>;
 
     fn recv_control(

@@ -90,7 +90,7 @@ export const site: Site = {
     links: {
       secure: '#[tee_command]',
       controller: 'Transceiver + doorbell',
-      wired: 'FDCAN / UART',
+      wired: 'CAN / UART',
     },
     footnote:
       'Badged parts are not production-ready: TEE code compiles against Teaclave but has not passed a board run, the HMI has not been graded on a display, and the integration layers are planned.',
@@ -140,8 +140,8 @@ export const site: Site = {
         name: 'UART',
         crate: 'consortium-ipc-uart',
         signal: 'byte arrival',
-        desc: '`COBS(chan | payload | CRC32)` framing. Tokio serial on Linux, an IRQ-buffered `BufferedUart` on firmware.',
-        status: 'Crate API · not yet hardware-tested',
+        desc: '`COBS(chan | payload | CRC32)` framing. Tokio serial on Linux, optional RX DMA and RTS/CTS on firmware.',
+        status: 'Generated MCU endpoint · awaiting board tests',
         accent: 'accent2',
       },
       {
@@ -153,11 +153,11 @@ export const site: Site = {
         accent: 'accent',
       },
       {
-        name: 'FDCAN',
-        crate: 'consortium-ipc-fdcan',
+        name: 'CAN',
+        crate: 'consortium-ipc-can',
         signal: 'frame arrival',
         desc: 'One header byte segments messages across classic or FD frames. Each direction binds its own CAN identifier.',
-        status: 'Crate API · not yet hardware-tested',
+        status: 'Generated MCU endpoint · awaiting board tests',
         accent: 'accent2',
       },
     ],
@@ -196,7 +196,7 @@ export const site: Site = {
       },
       {
         category: 'Transport',
-        name: 'consortium-ipc-fdcan',
+        name: 'consortium-ipc-can',
         desc: 'Segmented IPC over classic and FD CAN frames.',
         accent: 'accent2',
       },

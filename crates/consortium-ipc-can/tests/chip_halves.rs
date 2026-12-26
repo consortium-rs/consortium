@@ -21,17 +21,17 @@
 
 use consortium_core::ipc::{RecvTransport, SendTransport};
 use consortium_hal_imx9::mode::Async;
-use consortium_ipc_fdcan::FdcanTransport;
+use consortium_ipc_can::CanTransport;
 
 fn assert_transport<T: SendTransport + RecvTransport>() {}
 
 #[test]
 fn imx9_halves_fit_the_transport() {
     use consortium_hal_imx9::can::{CanRx, CanTx};
-    assert_transport::<FdcanTransport<CanTx<'static, Async>, CanRx<'static, Async>>>();
-    assert_transport::<FdcanTransport<CanTx<'static, Async, 64>, CanRx<'static, Async, 64>>>();
+    assert_transport::<CanTransport<CanTx<'static, Async>, CanRx<'static, Async>>>();
+    assert_transport::<CanTransport<CanTx<'static, Async, 64>, CanRx<'static, Async, 64>>>();
     assert_eq!(
-        <CanTx<'static, Async, 64> as consortium_ipc_fdcan::CanTx>::MAX_PAYLOAD,
+        <CanTx<'static, Async, 64> as consortium_ipc_can::CanTx>::MAX_PAYLOAD,
         64
     );
 }
@@ -39,10 +39,10 @@ fn imx9_halves_fit_the_transport() {
 #[test]
 fn stm32mp2_halves_fit_the_transport() {
     use consortium_hal_stm32mp2::can::{CanRx, CanTx};
-    assert_transport::<FdcanTransport<CanTx<'static, Async>, CanRx<'static, Async>>>();
-    assert_transport::<FdcanTransport<CanTx<'static, Async, 64>, CanRx<'static, Async, 64>>>();
+    assert_transport::<CanTransport<CanTx<'static, Async>, CanRx<'static, Async>>>();
+    assert_transport::<CanTransport<CanTx<'static, Async, 64>, CanRx<'static, Async, 64>>>();
     assert_eq!(
-        <CanTx<'static, Async, 64> as consortium_ipc_fdcan::CanTx>::MAX_PAYLOAD,
+        <CanTx<'static, Async, 64> as consortium_ipc_can::CanTx>::MAX_PAYLOAD,
         64
     );
 }
@@ -51,7 +51,7 @@ fn stm32mp2_halves_fit_the_transport() {
 fn filtered_constructor_passes_the_receive_id_to_the_controller() {
     use consortium_core::ipc::Chan;
     use consortium_hal::bus::can::{CanErrorType, CanRx, CanTx, Filters, Frame};
-    use consortium_ipc_fdcan::{Error, rx_buf_len};
+    use consortium_ipc_can::{Error, rx_buf_len};
     use embedded_can::StandardId;
 
     struct Controller;
@@ -76,7 +76,7 @@ fn filtered_constructor_passes_the_receive_id_to_the_controller() {
         }
     }
 
-    type Transport = FdcanTransport<Controller, Controller>;
+    type Transport = CanTransport<Controller, Controller>;
     let tx_id = StandardId::new(0x101).unwrap().into();
     let rx_id = StandardId::new(0x102).unwrap().into();
     let buf = Box::leak(Box::new([0; rx_buf_len(64)]));

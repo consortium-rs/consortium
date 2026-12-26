@@ -15,10 +15,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 [package]
-description            = "Segmenting FDCAN IPC transport for Consortium"
+description            = "Segmenting CAN IPC transport for Consortium"
 edition.workspace      = true
 license.workspace      = true
-name                   = "consortium-ipc-fdcan"
+name                   = "consortium-ipc-can"
 version.workspace      = true
 authors.workspace      = true
 categories.workspace   = true

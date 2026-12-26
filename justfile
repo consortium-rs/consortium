@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-dbg-memory consortium-dbg-rpmsg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-rpmsg consortium-ipc-fdcan consortium-ipc-memory consortium-ipc-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
+lint_crates := "consortium-builder consortium-cfg csti consortium-dbg-memory consortium-dbg-rpmsg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-rpmsg consortium-ipc-can consortium-ipc-memory consortium-ipc-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -364,21 +364,21 @@ check-ipc-m8:
     cargo check -p consortium-core --target {{ m8_target }}
     cargo check -p consortium-ipc-memory --target {{ m8_target }} --no-default-features
     cargo check -p consortium-core --target {{ m8_target }} --features mimx93
-    cargo check -p consortium-ipc-fdcan --target {{ m8_target }} --no-default-features
+    cargo check -p consortium-ipc-can --target {{ m8_target }} --no-default-features
     cargo check -p consortium-ipc-uart --target {{ m8_target }} --no-default-features
     cargo check -p consortium-hal-stm32mp2 --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo check -p consortium-hal-imx9 --target {{ m8_target }} --no-default-features --features mimx93
     cargo check -p consortium-runtime-mcu --target {{ m8_target }}
     cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-shm,mimx93
     cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-uart
-    cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-fdcan
+    cargo check -p consortium-runtime-mcu --target {{ m8_target }} --no-default-features --features ipc-can
     cargo check -p consortium-core --target {{ m8_target }} --features stm32mp25x
 
 build-ipc-m8:
     cargo build -p consortium-core --release --target {{ m8_target }}
     cargo build -p consortium-ipc-memory --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-core --release --target {{ m8_target }} --features mimx93
-    cargo build -p consortium-ipc-fdcan --release --target {{ m8_target }} --no-default-features
+    cargo build -p consortium-ipc-can --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-ipc-uart --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-hal-stm32mp2 --release --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo build -p consortium-hal-imx9 --release --target {{ m8_target }} --no-default-features --features mimx93
@@ -393,12 +393,12 @@ test-ipc-m8: check-ipc-m8
 check-ipc-m7:
     cargo check -p consortium-core --target {{ m7_target }}
     cargo check -p consortium-ipc-memory --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-fdcan --target {{ m7_target }} --no-default-features
+    cargo check -p consortium-ipc-can --target {{ m7_target }} --no-default-features
     cargo check -p consortium-ipc-uart --target {{ m7_target }} --no-default-features
     cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-runtime-mcu --target {{ m7_target }}
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-uart
-    cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-fdcan
+    cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-can
     cargo check -p consortium-core --target {{ m7_target }} --features stm32mp25x
     cargo check -p consortium-core --target {{ m7_target }} --features mimx95
     # i.MX 952: the MU doorbell and runtime, plus every HAL driver (including the
@@ -410,7 +410,7 @@ check-ipc-m7:
 build-ipc-m7:
     cargo build -p consortium-core --release --target {{ m7_target }}
     cargo build -p consortium-ipc-memory --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-fdcan --release --target {{ m7_target }} --no-default-features
+    cargo build -p consortium-ipc-can --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-ipc-uart --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-hal-imx9 --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-runtime-mcu --release --target {{ m7_target }}
@@ -463,8 +463,8 @@ test-communication-host:
     cargo test -p consortium-ipc-rpmsg --features unix --lib --test remote
     cargo test -p consortium-ipc-memory
     cargo test -p consortium-ipc-memory --no-default-features --test async_atomic_waker_test
-    cargo test -p consortium-ipc-fdcan
-    cargo test -p consortium-ipc-fdcan --no-default-features
+    cargo test -p consortium-ipc-can
+    cargo test -p consortium-ipc-can --no-default-features
     cargo test -p consortium-ipc-uart
     cargo test -p consortium-ipc-uart --no-default-features --test loopback_embedded
     cargo test -p consortium-ipc-uart --features unix --test pty_e2e

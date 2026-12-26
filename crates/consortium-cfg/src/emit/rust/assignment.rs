@@ -91,6 +91,7 @@ pub(crate) enum Select {
 }
 
 pub(super) struct Codegen {
+    pub consumed: TokenStream,
     pub definition: TokenStream,
     pub init: TokenStream,
     pub value: TokenStream,
@@ -129,9 +130,15 @@ impl Fields {
 }
 
 impl Peripherals {
-    pub(super) fn assignment(&self, core: VisibleCore, platform: Platform) -> Codegen {
+    pub(super) fn assignment(
+        &self,
+        core: VisibleCore,
+        platform: Platform,
+        wired: &std::collections::BTreeSet<String>,
+    ) -> Codegen {
         let hal: Path = syn::parse_str(&self.hal_crate).expect("valid HAL path");
         let mut fields = Fields::default();
+        let mut consumed = TokenStream::new();
         let mut init = TokenStream::new();
         for instance in self.instances.iter().filter(|p| p.owner == core) {
             let singleton = ident(&instance.singleton);
@@ -148,6 +155,15 @@ impl Peripherals {
                     #hal::assign_pins!(&__p.#singleton, { #(#pins,)* })
                         .unwrap_or_else(|error| error.panic_for(#site));
                 });
+            }
+            if wired.contains(&instance.singleton) {
+                let hw = hardware(&hal, self.family, instance).expect("wired driver hardware");
+                consumed.extend(quote! {
+                    /// SAFETY: The assigned peripheral and routes are consumed only by this link.
+                    #[allow(non_snake_case)]
+                    let #singleton = unsafe { #hal::Assigned::new(__p.#singleton, #hw) };
+                });
+                continue;
             }
             if let Some(hw) = hardware(&hal, self.family, instance) {
                 fields.push(
@@ -245,7 +261,7 @@ impl Peripherals {
                 value,
             );
         }
-        let takes_singletons = !fields.definitions.is_empty();
+        let takes_singletons = !fields.definitions.is_empty() || !consumed.is_empty();
         match platform {
             Platform::Mmio => {}
             Platform::None => unimplemented!("{core}: a core with no platform backend"),
@@ -265,6 +281,7 @@ impl Peripherals {
             values,
         } = fields;
         Codegen {
+            consumed,
             takes_singletons,
             definition: quote! {
                 /// Hardware assigned to this endpoint.

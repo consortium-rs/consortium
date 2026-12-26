@@ -51,14 +51,10 @@
       It becomes two things: C headers for `IpcSafe` types and a C API over the transports,
       which is what `COM-B1`'s C peers need; and a Zenoh bridge that publishes channels off the
       board.
-- [ ] **`COM-B3` Wired transports in the manifest.** `[[ipc.channel]]` describes shared memory
-      only, so wired links are set up by hand. Add them to the manifest and generated
-      `init()`, using the CAN filters and receive FIFO from `SUP-E1.5` and
-      UART receive DMA and flow control from `SUP-E1.1`.
-      Rename `consortium-ipc-fdcan` to `consortium-ipc-can` and `FdcanTransport` and its
-      halves to `CanTransport`, `CanTransportTx` and `CanTransportRx`. Use the common CAN
-      name in the manifest and generated code for both classic CAN and CAN FD. Keep
-      peripheral names such as FDCAN and FlexCAN in the chip HALs.
+- [x] **`COM-B3` Wired transports in the manifest.** [Generated MCU endpoints](../../content/guide/manifest.md#wired-endpoints)
+      support UART with optional receive DMA and RTS/CTS, classic CAN and CAN FD.
+      See [verification](../changelog/communication.md#dec-26-2026). Board traffic
+      remains under `COM-A3`.
 
 ## COM-C Prospective
 
@@ -67,29 +63,13 @@
       `Decoded<'_>` already borrows the scratch buffer. Depends on `COM-A1`: reading a peer's memory in place is only sound with
       validation, and the slot must stay the receiver's for the whole borrow.
       _Plan:_ [COM-C1](../communication/com-c1-zero-copy.md).
-- [ ] **`COM-C2` Formal models of the IPC protocols.** TLA+ with TLC for the slot handshake,
-      acknowledgement, `park_until`'s lost-wakeup ordering and peer restart, starting with the
-      properties a functional-safety case would cite; Kani for the
-      framing code (COBS, CRC, FDCAN segmentation never panic and round-trip); `loom` for the
-      waker paths.
-      _Plan:_ [COM-C2](../communication/com-c2-formal-models.md).
-      [COM-C2.1](../communication/formal.md) covers the v2 handshake and slots.
-      [COM-C2.2](../communication/formal.md#com-c22-waiting-and-acknowledgement)
-      checks wait cancellation, IRQ service and acknowledgement.
-      [COM-C2.3](../communication/formal.md#com-c23-aarch64-memory-ordering)
-      checks AArch64 ordering.
-      [COM-C2.4](../communication/formal.md#com-c24-wait-paths-with-loom)
-      checks Rust wait paths with loom.
-      [COM-C2.5](../communication/formal.md#com-c25-framing-and-slot-bounds)
-      checks bounded framing and slot reads with Kani.
-      [COM-C2.6](../communication/formal.md#com-c26-model-links-and-evidence)
-      links actions to Rust functions and runs the formal workflow. The draft PR
-      exercise and stability period are still pending.
-      [COM-C2.7](../communication/formal.md#com-c27-production-handshake)
-      checks production handshake decisions with Stateright. Review board costs
-      before expanding to slots and acknowledgements.
+- [x] **`COM-C2` Formal models of the IPC protocols.** [PR #132](https://github.com/consortium-rs/consortium/pull/132)
+      delivered COM-C2.1–7. [Verification evidence](../communication/formal.md#com-c26-model-links-and-evidence)
+      covers TLC, herd7, loom, Kani, drift checks and Stateright. Keep CI advisory
+      for its first stable month. Measure board costs before extending Stateright
+      to slots and acknowledgements.
 - [ ] **`COM-C3` New protocols.** SPI is the natural next wired transport (target mode needs
       DMA). SDIO is rare between these cores. BLE and 802.15.4 are links to other devices and
       stay in IPC, which covers chip-to-chip links as well as core-to-core ones (an STM32MP257
-      driving an STSPIN32G4 over UART or FDCAN); they become concrete with the i.MX 93W
+      driving an STSPIN32G4 over UART or CAN); they become concrete with the i.MX 93W
       ([BRD-A5](boards.md#brd-a-hardware-evaluation)).

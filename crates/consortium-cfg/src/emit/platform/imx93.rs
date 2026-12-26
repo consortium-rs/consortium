@@ -182,6 +182,17 @@ pub(crate) fn plan(
                     .ok_or_else(|| err_for(resource, "no matching MU in the CM33 map"))?;
                 add_clock(database, resource, entry, (base, len), &mut clocks)?;
             }
+            Function::Wired {
+                core: owner,
+                dma: Some((_, memory)),
+                ..
+            } if *owner == core => {
+                let resource = &ir[*memory];
+                let window = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("validated UART DMA window");
+                add_memory(database, window, resource, &mut ocram, &["OCRAM"])?;
+            }
             Function::DebugRing {
                 core: debug_core,
                 memory,

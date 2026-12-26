@@ -27,6 +27,9 @@ pub struct Ipc {
     /// `[[ipc.channel]]`: declared IPC channels.
     #[serde(default, rename = "channel")]
     pub channels: Vec<IpcChannel>,
+    /// Local controller endpoints whose peers are off-chip.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wired: Vec<WiredChannel>,
 }
 
 /// A `[[ipc.channel]]` entry.
@@ -131,4 +134,55 @@ pub struct IpcEndpoint {
     /// Rust message type carried by this endpoint.
     #[serde(rename = "type")]
     pub r#type: String,
+}
+
+/// One dedicated peripheral. The owner is inherited from [peripheral.<name>].
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WiredChannel {
+    pub name: String,
+    pub peripheral: String,
+    pub role: WiredRole,
+    pub tx: String,
+    pub rx: String,
+    pub mtu: u16,
+    #[serde(default)]
+    pub codec: Codec,
+    pub config: WiredConfig,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WiredRole {
+    Primary,
+    Secondary,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "pattern", rename_all = "lowercase", deny_unknown_fields)]
+pub enum WiredConfig {
+    Uart {
+        chan: u8,
+        baud: u32,
+        #[serde(default)]
+        rts_cts: bool,
+        dma: Option<UartDma>,
+    },
+    Can {
+        tx_id: u32,
+        rx_id: u32,
+        #[serde(default)]
+        extended: bool,
+        bitrate: u32,
+        /// Select CAN FD by supplying a data phase rate.
+        data_bitrate: Option<u32>,
+    },
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UartDma {
+    pub channel: String,
+    /// Dedicated, DMA-visible SRAM for the ring and any link node.
+    pub memory: MemoryRegion,
 }

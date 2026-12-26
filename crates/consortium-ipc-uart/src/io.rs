@@ -21,7 +21,7 @@
 //! `embedded_io_async`'s unnameable `async fn` futures cannot be proven `Send`
 //! generically — so the transport cannot be generic over those traits directly
 //! without a second, `std`-only copy over Tokio's. Instead the `MaybeSend`
-//! bounds live here, as in the FDCAN transport's `CanTx`/`CanRx`, and the
+//! bounds live here, as in the CAN transport's `CanTx`/`CanRx`, and the
 //! backend is chosen by which blanket impl the `std` feature compiles:
 //!
 //! - without `std`: every [`embedded_io_async::Read`]/[`Write`](embedded_io_async::Write);

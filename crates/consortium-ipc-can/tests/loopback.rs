@@ -19,8 +19,8 @@
 //! This one file runs under **both** feature sets:
 //!
 //! ```bash
-//! cargo test -p consortium-ipc-fdcan
-//! cargo test -p consortium-ipc-fdcan --no-default-features
+//! cargo test -p consortium-ipc-can
+//! cargo test -p consortium-ipc-can --no-default-features
 //! ```
 //!
 //! That is the point, and the difference from the UART transport, which needs a
@@ -34,10 +34,10 @@ use std::sync::{Arc, Mutex};
 
 use consortium_core::codec::PostcardCodec;
 use consortium_core::ipc::{Chan, Connect, Receiver, RecvTransport, SendTransport, Sender, Split};
-use consortium_ipc_fdcan::embedded_can::{Frame as _, Id, StandardId};
-use consortium_ipc_fdcan::{
-    CanErrorType, CanFrame, CanRx, CanTx, Error, FdcanTransport, FdcanTransportRx,
-    FdcanTransportTx, rx_buf_len,
+use consortium_ipc_can::embedded_can::{Frame as _, Id, StandardId};
+use consortium_ipc_can::{
+    CanErrorType, CanFrame, CanRx, CanTransport, CanTransportRx, CanTransportTx, CanTx, Error,
+    rx_buf_len,
 };
 use futures::executor::block_on;
 use serde::{Deserialize, Serialize};
@@ -61,7 +61,7 @@ struct TestFrame {
     data: Vec<u8>,
 }
 
-impl consortium_ipc_fdcan::embedded_can::Frame for TestFrame {
+impl consortium_ipc_can::embedded_can::Frame for TestFrame {
     fn new(id: impl Into<Id>, data: &[u8]) -> Option<Self> {
         (data.len() <= 8).then(|| Self {
             id: id.into(),
@@ -208,7 +208,7 @@ fn scratch(n: usize) -> &'static mut [u8] {
 
 fn chan(id: u8) -> Chan {
     // SAFETY: test-local logical channel byte, used only for bookkeeping; the
-    // FDCAN transport puts the CAN identifier on the wire, not this.
+    // CAN transport puts the CAN identifier on the wire, not this.
     unsafe { Chan::new_unchecked(id) }
 }
 
@@ -221,13 +221,13 @@ fn id(raw: u16) -> Id {
 fn endpoints(
     ch: Chan,
 ) -> (
-    FdcanTransport<Wire, Wire>,
-    FdcanTransport<Wire, Wire>,
+    CanTransport<Wire, Wire>,
+    CanTransport<Wire, Wire>,
     (Wire, Wire),
 ) {
     let a_to_b = Wire::default();
     let b_to_a = Wire::default();
-    let a = FdcanTransport::new(
+    let a = CanTransport::new(
         ch,
         id(ID_A),
         id(ID_B),
@@ -237,7 +237,7 @@ fn endpoints(
         MTU,
     )
     .expect("buffer sized by rx_buf_len");
-    let b = FdcanTransport::new(
+    let b = CanTransport::new(
         ch,
         id(ID_B),
         id(ID_A),
@@ -275,7 +275,9 @@ fn connect_exchanges_schema() {
             )
         ));
         // The refused round left acknowledgements on the bus; the next round's
-        // nonce makes both sides ignore them.
+        // nonce makes both sides ignore them, even after reuniting the halves.
+        let (tx, rx) = a.split();
+        let mut a = CanTransport::reunite(tx, rx);
         let (x, y) = futures::join!(a.connect(1), b.connect(1));
         x.unwrap();
         y.unwrap();
@@ -459,7 +461,7 @@ fn undersized_recv_buffer_is_rejected() {
 fn undersized_reassembly_buffer_is_rejected_at_construction() {
     // The transports hold a controller, which need not be `Debug`, so match
     // rather than `expect_err`.
-    let Err(err) = FdcanTransportRx::new(
+    let Err(err) = CanTransportRx::new(
         chan(1),
         id(ID_A),
         Wire::<TestFrame>::default(),
@@ -482,7 +484,7 @@ fn identical_transmit_and_receive_identifiers_are_rejected() {
     // Both halves see every frame on the bus, so a shared identifier makes an
     // endpoint reassemble its own traffic — certain under the loopback /
     // self-reception mode the chip HALs expose for bring-up self-tests.
-    let Err(err) = FdcanTransport::new(
+    let Err(err) = CanTransport::new(
         chan(1),
         id(ID_A),
         id(ID_A),
@@ -504,7 +506,7 @@ fn identical_transmit_and_receive_identifiers_are_rejected() {
 fn fd_frames_round_trip_across_awkward_segment_lengths() {
     let a_to_b = Wire::<FdFrame>::default();
     let b_to_a = Wire::<FdFrame>::default();
-    let mut a = FdcanTransport::new(
+    let mut a = CanTransport::new(
         chan(1),
         id(ID_A),
         id(ID_B),
@@ -514,7 +516,7 @@ fn fd_frames_round_trip_across_awkward_segment_lengths() {
         MTU,
     )
     .expect("buffer sized by rx_buf_len");
-    let mut b = FdcanTransport::new(
+    let mut b = CanTransport::new(
         chan(1),
         id(ID_B),
         id(ID_A),
@@ -552,7 +554,7 @@ fn fd_frames_round_trip_across_awkward_segment_lengths() {
 #[test]
 fn mtu_beyond_the_length_field_is_rejected() {
     let too_big = u16::MAX as usize + 1;
-    let Err(err) = FdcanTransportTx::new(chan(1), id(ID_A), Wire::<TestFrame>::default(), too_big)
+    let Err(err) = CanTransportTx::new(chan(1), id(ID_A), Wire::<TestFrame>::default(), too_big)
     else {
         panic!("an mtu past the u16 total-length field should be rejected");
     };

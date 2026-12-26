@@ -180,7 +180,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-fdcan"
+name = "consortium-ipc-can"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
@@ -246,7 +246,7 @@ version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg-memory",
- "consortium-ipc-fdcan",
+ "consortium-ipc-can",
  "consortium-ipc-memory",
  "consortium-ipc-uart",
  "consortium-macros",

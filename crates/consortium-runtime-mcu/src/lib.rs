@@ -46,8 +46,8 @@ mod panic;
 #[cfg(feature = "dbg-rpmsg")]
 pub use consortium_dbg_rpmsg as dbg_rpmsg;
 
-#[cfg(feature = "ipc-fdcan")]
-pub use consortium_ipc_fdcan;
+#[cfg(feature = "ipc-can")]
+pub use consortium_ipc_can;
 
 pub use consortium_core;
 

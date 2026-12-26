@@ -25,6 +25,7 @@ use crate::emit::rust::{debug::DebugLogs, ipc::ShmNode, peripheral::Peripherals}
 #[derive(Debug)]
 pub struct CoreSetup {
     pub ipc: ShmNode,
+    pub(crate) wired: Vec<consortium_data::config::ipc::WiredChannel>,
     pub debug: DebugLogs,
     pub peripherals: Peripherals,
     pub(crate) core_peripherals: HashMap<VisibleCore, Vec<String>>,

@@ -18,7 +18,7 @@ is kept under [Stale](stale/architecture.md).
  │             │          ┌───────────────┐    ┌───────────────┐    ┌───────────────┐
  │             │          │    Support    │    │ Communication │    │   Expansion   │
  │             │          │ PACs · chip   │    │ memory · uart │    │ tee · hmi     │
- │             │          │ HALs · PMI    │    │ fdcan · dbg   │    │ (npu · cry)   │
+ │             │          │ HALs · PMI    │    │ can · dbg     │    │ (npu · cry)   │
  │             │          │ backends      │    │ rpmsg · (ffi) │    │               │
  └──────┬──────┘          └───────┬───────┘    └───────┬───────┘    └───────┬───────┘
         ▼                         ▼                    ▼                    ▼
@@ -105,7 +105,7 @@ kernel, not each other.
 | ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------- |
 | Toolchain     | The manifest, chip databases, validation, lowering, code generation, builds | `consortium-data`, `consortium-cfg`, `consortium-builder`, `csti`                                                  | `SUP` today |
 | Support       | Implementations for specific silicon                                        | `consortium-pac-*`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse` | `SUP`       |
-| Communication | Moving typed messages between cores and chips                               | `consortium-ipc-memory`, `-uart`, `-fdcan`, `-rpmsg`, `consortium-dbg-memory`, `consortium-dbg-rpmsg`; later FFI   | `COM`       |
+| Communication | Moving typed messages between cores and chips                               | `consortium-ipc-memory`, `-uart`, `-can`, `-rpmsg`, `consortium-dbg-memory`, `consortium-dbg-rpmsg`; later FFI     | `COM`       |
 | Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`, `cogcore-sys`; later NPU and CRY                 | `EXP`       |
 
 ### Toolchain
@@ -132,7 +132,7 @@ knowing the other.
 
 ### Communication
 
-Communication carries typed messages over shared memory, UART, FDCAN and
+Communication carries typed messages over shared memory, UART, CAN and
 RPMsg. Firmware can also send encoded `defmt` frames over a memory ring or
 a dedicated RPMsg endpoint.
 `consortium-ipc-rpmsg` uses `consortium-core` for non-cacheable regions,
@@ -173,7 +173,7 @@ the kernel's `codec`, and the HMI's input events are `IpcSafe`.
 
 **R1: layers depend only downward.** A layer crate's published dependencies are the
 kernel, crates of its own layer, and external crates. Dev-dependencies are exempt: a test
-may check one layer against another (`consortium-ipc-fdcan`'s
+may check one layer against another (`consortium-ipc-can`'s
 `tests/chip_halves.rs` compiles both chip HALs' CAN halves into the transport), and cargo
 strips dev-dependencies from the published manifest.
 
@@ -248,14 +248,16 @@ Now neither names a chip:
   `Uart`, `BufferedUart` and their halves. The transport's `UartRead`/`UartWrite` are
   blanket-implemented over it (or Tokio's IO under `std`), so the re-exports carried
   nothing.
-- **FDCAN.** The frame seam (`CanFrame`, `CanTx`, `CanRx`) moved to
+- **CAN.** The frame seam (`CanFrame`, `CanTx`, `CanRx`) moved to
   `consortium_hal::bus::can`. Each chip HAL implements it on its own
   `can::CanTx<'_, Async>`/`can::CanRx<'_, Async>`, and the transport re-exports the
-  traits. The halves go straight in: `FdcanTransport::new(chan, tx_id, rx_id, tx, rx,
-rx_buf)`.
+  traits. Pass the halves to `CanTransport::new(chan, tx_id, rx_id, tx, rx, rx_buf, mtu)`.
 
-The composition root now does the wiring: the application today, and generated `init()`
-once `COM-B3` puts wired links in the manifest.
+Generated firmware `init()` consumes the assigned drivers for
+[dedicated wired endpoints](../content/guide/manifest.md#wired-endpoints).
+It installs a filtered CAN or CAN FD controller, or a UART with optional
+RTS/CTS and receive DMA. The MCU runtime re-exports the selected transport
+through `ipc-can` and `ipc-uart`. Handwritten composition remains available.
 
 ### Interrupts
 

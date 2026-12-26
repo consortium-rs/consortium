@@ -14,10 +14,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Error type shared by the FDCAN transport halves.
+//! Error type shared by the CAN transport halves.
 
-/// Errors surfaced by [`FdcanTransportTx`](crate::FdcanTransportTx) and
-/// [`FdcanTransportRx`](crate::FdcanTransportRx).
+/// Errors surfaced by [`CanTransportTx`](crate::CanTransportTx) and
+/// [`CanTransportRx`](crate::CanTransportRx).
 ///
 /// Message-level corruption (a frame carrying a foreign identifier, a remote
 /// frame, a reserved header kind, a sequence gap, a continuation with no

@@ -84,7 +84,9 @@ async fn connect_checks_schema_before_traffic() {
         )
     ));
     // The refused round left acknowledgements on the wire; the next round's
-    // nonce makes both sides ignore them.
+    // nonce makes both sides ignore them, even after reuniting the halves.
+    let (tx, rx) = a.split();
+    let mut a = UartTransport::reunite(tx, rx);
     let (x, y) = tokio::join!(bring_up(&mut a, 1), bring_up(&mut b, 1));
     x.unwrap();
     y.unwrap();

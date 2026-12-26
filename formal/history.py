@@ -19,6 +19,7 @@ SCOPES = {
         MEMORY,
         "crates/consortium-ipc-uart",
         "crates/consortium-ipc-fdcan",
+        "crates/consortium-ipc-can",
         "formal/kani.py",
         "formal/kani.sh",
     ],

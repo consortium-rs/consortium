@@ -21,6 +21,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **IPC, cfg** — [COM-B3](communication.md#dec-26-2026) generates UART and CAN firmware endpoints and renames the CAN transport.
+
 - **IPC** — [COM-C2.6 and COM-C2.7](communication.md#dec-26-2026) link formal models to Rust and check production handshake decisions with Stateright.
 
 - **IPC** — [COM-C2.5](communication.md#dec-26-2026) checks framing with Kani and bounds shared slot reads by channel capacity.

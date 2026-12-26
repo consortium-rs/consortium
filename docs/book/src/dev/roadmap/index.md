@@ -47,7 +47,7 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 | Track                     | Contents                                                                              | State                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                                                                     |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-fdcan`, `-rpmsg`; later `-spi` and others; FFI                  | `-memory` validated on hardware; wired transports host-tested only                                                                                      |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-can`, `-rpmsg`; later `-spi` and others; FFI                    | `-memory` validated on hardware; wired transports host-tested only                                                                                      |
 | **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                       |
 | **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                |
 | **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
@@ -101,11 +101,12 @@ valid only from a power-on reset, and every runbook power-cycles first.
 **Horizon 3: breadth,** picked by demand. The Communication track starts with
 `COM-B1` RPMsg between a Linux host and a controller-core remote, including
 [COM-B1.8 debug logging](../communication/com-b1-rpmsg.md#com-b18-debug-logging),
-followed by `COM-B2` C interop and `COM-B3` wired transports in the manifest.
+and `COM-B2` C interop. [COM-B3 wired endpoints and COM-C2 formal checks](../changelog/communication.md#dec-26-2026)
+are implemented.
 Other work includes `EXP-A2` TEE on
 hardware, `EXP-B` the Pocket production shell; `SUP-E`
-HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy, formal
-models and new protocols; `BRD`; [`EXP-C` NPU inference](expansion.md#exp-c-npu-inference).
+HAL breadth; `SUP-F2` manifest editing and `SUP-G1`–`G2` KiCad symbols and footprints; `COM-C` zero-copy
+and new protocols; `BRD`; [`EXP-C` NPU inference](expansion.md#exp-c-npu-inference).
 [`EXP-D` Crypto (CRY)](expansion.md#exp-d-crypto-cry) comes late, after initial `SUP-E` work.
 
 ## Questions for Discussion

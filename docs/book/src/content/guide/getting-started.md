@@ -27,7 +27,7 @@ Run `just test <area> host` to check one part of the workspace. Omitting
 | `kernel`        | Core contracts, doorbells, codecs, IPC derives and shared HAL traits |
 | `toolchain`     | Data, configuration, builder and CLI                                 |
 | `support`       | Chip HALs, SCMI and CMSE                                             |
-| `communication` | Memory, UART, FDCAN and debug logging                                |
+| `communication` | Memory, UART, CAN and debug logging                                  |
 | `expansion`     | TEE and HMI, including Cog/WPE                                       |
 | `composition`   | Runtime entry macros, app and MCU runtimes, shared example messages  |
 | `maintenance`   | Python release, publishing and Rust update scripts                   |

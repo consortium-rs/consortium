@@ -46,6 +46,7 @@ pub(crate) mod executor;
 mod pins;
 mod rpmsg;
 pub(crate) mod secure_stage;
+mod wired;
 
 pub(crate) type Report<'a> =
     dyn FnMut(CfgError, ManifestPath, Option<ManifestPath>) -> Result<(), CfgError> + 'a;
@@ -84,6 +85,7 @@ impl Resolver<'_> {
         self.resolve_rpmsg(&mut ir);
         self.resolve_debug(&mut ir);
         self.resolve_drivers(&mut ir, report)?;
+        self.resolve_wired(&mut ir);
         self.resolve_gpio(&mut ir, report)?;
         self.resolve_remoteproc(&mut ir, &remoteproc);
         ir.0.remoteproc = remoteproc;
@@ -563,6 +565,7 @@ impl Resolver<'_> {
         let windows = self.shared_windows();
         let windows = self.validate_memory(&windows, validation, report)?;
         self.validate_ipc(validation, report)?;
+        self.validate_wired(report)?;
         self.validate_dbg(report)?;
         // After IPC and dbg, so an unknown core or a doorbell party the chip
         // lacks reports as that rather than as a window the core cannot reach.
@@ -1147,6 +1150,24 @@ impl Resolver<'_> {
                     memory,
                     cache: channel.cache(),
                     cores: vec![channel.primary.core(), channel.secondary.core()],
+                });
+            }
+        }
+        for (index, link) in self.config.ipc.wired.iter().enumerate() {
+            if let consortium_data::config::ipc::WiredConfig::Uart { dma: Some(dma), .. } =
+                &link.config
+                && let Some(port) = self.config.peripheral.get(&link.peripheral)
+            {
+                windows.push(SharedWindow {
+                    path: path("ipc")
+                        .key("wired")
+                        .index(index)
+                        .key("config")
+                        .key("dma")
+                        .key("memory"),
+                    memory: dma.memory,
+                    cache: false,
+                    cores: vec![port.owner],
                 });
             }
         }

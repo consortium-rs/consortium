@@ -17,15 +17,15 @@
 
 //! Segment typed messages across classic CAN or CAN FD frames.
 //!
-//! [`FdcanTransport::new`] takes [`CanTx`] and [`CanRx`] halves, distinct
+//! [`CanTransport::new`] takes [`CanTx`] and [`CanRx`] halves, distinct
 //! transmit and receive IDs and a buffer sized by [`rx_buf_len`].
-//! [`FdcanTransport::new_filtered`] supplies an exact RX filter to the controller factory.
+//! [`CanTransport::new_filtered`] supplies an exact RX filter to the controller factory.
 //!
 //! Use [`frames_for`] to estimate bus traffic. Connect both peers before splitting
 //! the transport. Disable the default `std` feature for firmware.
 //!
 //! ```
-//! use consortium_ipc_fdcan::{CLASSIC_PAYLOAD, FD_PAYLOAD, frames_for};
+//! use consortium_ipc_can::{CLASSIC_PAYLOAD, FD_PAYLOAD, frames_for};
 //! assert!(frames_for(32, CLASSIC_PAYLOAD) > 1);
 //! assert_eq!(frames_for(32, FD_PAYLOAD), 1);
 //! ```
@@ -49,5 +49,5 @@ pub use {
         CLASSIC_PAYLOAD, FD_PAYLOAD, FIRST_EXTRA, HEADER_LEN, MAX_MTU, MIN_FRAME_PAYLOAD,
         continue_max, first_max, frames_for, padded_len, rx_buf_len, single_max,
     },
-    transport::{FdcanTransport, FdcanTransportRx, FdcanTransportTx},
+    transport::{CanTransport, CanTransportRx, CanTransportTx},
 };

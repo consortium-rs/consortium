@@ -46,6 +46,7 @@ consortium-core = { features = [
 consortium-runtime-mcu = { default-features = false, features = [
   "dbg",
   "defmt",
+  "ipc-can",
   "ipc-uart",
   "macros",
 ], path = "../../../../crates/consortium-runtime-mcu", version = "0.8.0" }

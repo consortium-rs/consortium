@@ -201,7 +201,7 @@ pub(crate) enum FrameError {
 /// Control frames (the COM-A2 hello) take the kind code the data protocol
 /// reserves, `0b11`, so the data reassembler never sees them. The low six bits
 /// are `[last:1 | index:5]`, and the body is the next slice of the control
-/// message: a classic CAN frame carries 7 of a hello's 12 bytes.
+/// message: a classic CAN frame carries 7 of a hello's 16 bytes.
 const CONTROL_KIND: u8 = 0b11;
 const CONTROL_LAST: u8 = 0x20;
 const CONTROL_INDEX: u8 = 0x1F;
@@ -405,7 +405,7 @@ impl Reassembler {
     fn note_abandoned(&self) {
         if let State::Collecting { total, got, .. } = self.state {
             warn!(
-                "fdcan recv: abandoning partial message, {} of {} bytes collected",
+                "can recv: abandoning partial message, {} of {} bytes collected",
                 got, total
             );
         }

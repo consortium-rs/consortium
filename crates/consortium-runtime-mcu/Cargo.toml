@@ -40,7 +40,7 @@ macros = ["dep:consortium-macros"]
 # `defmt` directly, since `defmt`'s macros expand to literal `defmt::` paths.
 defmt = [
   "consortium-core/log-defmt",
-  "consortium-ipc-fdcan?/defmt",
+  "consortium-ipc-can?/defmt",
   "consortium-ipc-memory?/defmt",
   "consortium-ipc-uart?/defmt",
   "dep:defmt",
@@ -49,10 +49,10 @@ mimx93 = ["consortium-core/mimx93", "mimx9x"]
 mimx95 = ["consortium-core/mimx95", "mimx9x"]
 mimx952 = ["consortium-core/mimx952", "mimx9x"]
 mimx9x = []
-# Wired FDCAN transport (segmented over CAN frames), an alternative to shared
+# Wired CAN transport (segmented over CAN frames), an alternative to shared
 # memory. It names no chip: pass it a chip HAL's split `Can` halves.
-ipc-fdcan = ["dep:consortium-ipc-fdcan"]
-ipc-shm   = ["dep:consortium-ipc-memory"]
+ipc-can = ["dep:consortium-ipc-can"]
+ipc-shm = ["dep:consortium-ipc-memory"]
 # Wired UART transport (COBS/CRC-framed), an alternative to shared memory.
 ipc-uart   = ["dep:consortium-ipc-uart"]
 stm32mp21x = ["consortium-core/stm32mp21x"]
@@ -64,7 +64,7 @@ consortium-core = { default-features = false, path = "../consortium-core", versi
 critical-section = { optional = true, version = "1.2" }
 consortium-dbg-memory = { default-features = false, optional = true, path = "../consortium-dbg-memory", version = "0.8.0" }
 consortium-dbg-rpmsg = { optional = true, path = "../consortium-dbg-rpmsg", version = "0.8.0" }
-consortium-ipc-fdcan = { default-features = false, optional = true, path = "../consortium-ipc-fdcan", version = "0.8.0" }
+consortium-ipc-can = { default-features = false, optional = true, path = "../consortium-ipc-can", version = "0.8.0" }
 consortium-ipc-memory = { default-features = false, optional = true, path = "../consortium-ipc-memory", version = "0.8.0" }
 consortium-ipc-uart = { default-features = false, optional = true, path = "../consortium-ipc-uart", version = "0.8.0" }
 consortium-macros = { features = [

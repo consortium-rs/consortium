@@ -465,6 +465,25 @@ impl Plan {
                         )?;
                     }
                 }
+                Function::Wired {
+                    core,
+                    dma: Some((_, memory)),
+                    link,
+                    ..
+                } => {
+                    if let Some(machine) = Machine::of(*core) {
+                        let region = ir.memory(*memory);
+                        self.memory(
+                            names,
+                            report,
+                            machine,
+                            Grant::Data,
+                            system(region.base, region.length),
+                            format!("UART DMA for {}", link.name),
+                            ir[*memory].grants[0].origin.path.clone(),
+                        )?;
+                    }
+                }
                 Function::DebugRing { core, memory, .. } => {
                     let range = {
                         let region = ir.memory(*memory);

@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROOFS = {
     "memory": ["slot_bounds"],
-    "fdcan": ["reassembly_step", "classic_round_trip", "fd_round_trip"],
+    "can": ["reassembly_step", "classic_round_trip", "fd_round_trip"],
     "uart": [
         "deframer_step",
         "arbitrary_decode",
@@ -90,7 +90,7 @@ def main():
         (scratch / "crates").mkdir()
         for crate in (ROOT / "crates").iterdir():
             dest = scratch / "crates" / crate.name
-            if crate.name in ("consortium-ipc-uart", "consortium-ipc-fdcan"):
+            if crate.name in ("consortium-ipc-uart", "consortium-ipc-can"):
                 shutil.copytree(crate, dest)
             elif crate.is_dir():
                 dest.symlink_to(crate)
@@ -104,7 +104,7 @@ def main():
                 "index out of bounds",
             ),
             (
-                "fdcan",
+                "can",
                 "reassembly_step",
                 "if low != next_seq {",
                 "if false {",

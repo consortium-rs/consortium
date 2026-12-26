@@ -19,7 +19,7 @@
 //! It is the kernel's [`consortium_hal::bus::can`], re-exported: the traits live
 //! below both this crate and the chip HALs, so each chip HAL implements them on
 //! its own `can::CanTx<'_, Async>`/`can::CanRx<'_, Async>` halves and a driver
-//! reaches [`FdcanTransport`](crate::FdcanTransport) with no adapter. Any other
+//! reaches [`CanTransport`](crate::CanTransport) with no adapter. Any other
 //! driver, such as the loopback test's fake bus, implements them the same way.
 
 pub use consortium_hal::bus::can::{CanErrorType, CanFrame, CanRx, CanTx};

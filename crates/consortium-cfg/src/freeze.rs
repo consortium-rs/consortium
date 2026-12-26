@@ -461,6 +461,15 @@ impl SystemIr {
                     && has(endpoint.data, owner, line)
                     && endpoint.ack.is_none_or(|ack| has(ack, owner, line))
             }),
+            Function::Wired {
+                core, port, dma, ..
+            } => {
+                let owner = Owner::Core(*core);
+                has(*port, owner, peripheral)
+                    && dma.is_none_or(|(channel, region)| {
+                        has(channel, owner, peripheral) && has(region, owner, memory)
+                    })
+            }
             Function::DebugRing {
                 core,
                 memory: region,
