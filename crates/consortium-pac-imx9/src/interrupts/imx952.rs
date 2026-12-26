@@ -32,6 +32,18 @@ pub enum Interrupt {
     LPUART1 = 19,
     #[doc = "AONMIX LPUART TX interrupt"]
     LPUART2 = 20,
+    #[doc = "AONMIX Sentinel MU0 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU0_MUA = 21,
+    #[doc = "AONMIX Sentinel MU1 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU1_MUA = 22,
+    #[doc = "AONMIX Sentinel MU2 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU2_MUA = 23,
+    #[doc = "AONMIX Sentinel MU3 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU3_MUA = 24,
+    #[doc = "AONMIX Sentinel MU4 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU4_MUA = 25,
+    #[doc = "AONMIX Sentinel MU5 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"]
+    ELE_MU5_MUA = 26,
     #[doc = "AONMIX LPTPM global interrupt"]
     TPM1 = 29,
     #[doc = "AONMIX LPTPM global interrupt"]
@@ -460,6 +472,12 @@ unsafe extern "C" {
     fn LPTMR1();
     fn LPUART1();
     fn LPUART2();
+    fn ELE_MU0_MUA();
+    fn ELE_MU1_MUA();
+    fn ELE_MU2_MUA();
+    fn ELE_MU3_MUA();
+    fn ELE_MU4_MUA();
+    fn ELE_MU5_MUA();
     fn TPM1();
     fn TPM2();
     fn WDOG1();
@@ -684,12 +702,24 @@ pub static __INTERRUPTS: [Vector; 240] = [
     Vector { handler: LPTMR1 }, // 18: LPTMR1
     Vector { handler: LPUART1 }, // 19: LPUART1
     Vector { handler: LPUART2 }, // 20: LPUART2
-    Vector { reserved: 0 },   // 21: reserved
-    Vector { reserved: 0 },   // 22: reserved
-    Vector { reserved: 0 },   // 23: reserved
-    Vector { reserved: 0 },   // 24: reserved
-    Vector { reserved: 0 },   // 25: reserved
-    Vector { reserved: 0 },   // 26: reserved
+    Vector {
+        handler: ELE_MU0_MUA,
+    }, // 21: ELE_MU0_MUA
+    Vector {
+        handler: ELE_MU1_MUA,
+    }, // 22: ELE_MU1_MUA
+    Vector {
+        handler: ELE_MU2_MUA,
+    }, // 23: ELE_MU2_MUA
+    Vector {
+        handler: ELE_MU3_MUA,
+    }, // 24: ELE_MU3_MUA
+    Vector {
+        handler: ELE_MU4_MUA,
+    }, // 25: ELE_MU4_MUA
+    Vector {
+        handler: ELE_MU5_MUA,
+    }, // 26: ELE_MU5_MUA
     Vector { reserved: 0 },   // 27: reserved
     Vector { reserved: 0 },   // 28: reserved
     Vector { handler: TPM1 }, // 29: TPM1

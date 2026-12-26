@@ -1,7 +1,7 @@
 # COM-C2 Formal Models of the IPC Protocols: Implementation Plan
 
 _Written 2026-12-19, before implementation, against `518f423e`. Item COM-C2 of the
-[roadmap](../roadmap/communication.md#com-c-prospective)._
+[roadmap](../roadmap/archive/2026/communication.md#com-c-prospective)._
 
 Host tests run the interleavings we thought of. The bugs that have cost board time here were
 the others: a doorbell edge lost between a check and a wait, and a handshake completed by an

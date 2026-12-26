@@ -6,8 +6,8 @@
 Facts checked the same day against RM0457 Rev 5, STM32CubeMP2, `linux-imx` `lf-6.18.y`
 (`95410b0`, Nov 26 2026, the supported kernel), MCUX `PERI_RGPIO.h` and `imx-sm`
 (sources below). The decisions are recorded in the
-[roadmap](../roadmap/index.md#decisions), to revisit after the first implementation. Roadmap item:
-[`SUP-D1`](../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees).
+[roadmap](../roadmap/archive/2026/index.md#decisions), to revisit after the first implementation. Roadmap item:
+[`SUP-D1`](../roadmap/archive/2026/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees).
 
 `Input<'d, Async>` and `embedded_hal_async::digital::Wait` on both chip HALs, the
 STM32MP2 EXTI PAC block and driver, the i.MX RGPIO interrupt path, and the generated

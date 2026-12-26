@@ -1,9 +1,9 @@
 # SUP-C1 STM32MP2: Implementation Plan
 
-> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#stm32mp2) for deployment and [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) for additional hardware evaluations.
+> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#stm32mp2) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C1 of the
-[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+[roadmap](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time). Estimate:
 about 2.5–3 weeks. What each finished step delivered is in the [HAL changelog](../changelog/support.md)._
 
 STM32MP2 goes first because it has no secure stage and no SCMI, so the parts every family
@@ -400,7 +400,7 @@ Done when P1–P5 pass from a cold boot, and the run is logged in
 - Installing the snippets or generated tree on the board, and complete `-rif.dtsi`/
   `-rcc.dtsi` files: SUP-D4.
 - Shared (no CID) or A-core-secure pins: rejected until SUP-D4, per the
-  [roadmap's decisions](../roadmap/index.md#decisions) (2026-12-11).
+  [roadmap's decisions](../roadmap/archive/2026/index.md#decisions) (2026-12-11).
 - EXTI and `Input<'d, Async>`: SUP-D1.
 - STM32MP21/23 and the CM0+: host-tested per die. Their board runs are BRD-A1
   (STM32MP235 on the DK) and BRD-A3 (STM32MP215, blocked).

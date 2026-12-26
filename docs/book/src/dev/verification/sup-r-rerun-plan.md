@@ -3,8 +3,8 @@
 **Date:** 2026-12-05
 **Status:** Plan for SUP-R (moved after SUP-C on 2026-12-07; SUP-R1–R4 done
 2026-12-18; moved after Horizon 1 and widened to warm resets from either side on
-2026-12-21, which reopens the warm-`reboot` decision below as `SUP-R6`) of the
-[roadmap](../roadmap/support.md#sup-r-warm-resets-from-either-side).
+2026-12-21, which reopens the warm-`reboot` decision below as `SUP-R6`) under
+[2027/INT-A](../roadmap/integration.md#int-a-warm-resets).
 Decided on 2026-12-05: warm `reboot` is not supported and is not a SUP-R event;
 firmware recovers from a restarted peer by reconnecting through `unsplit`; i.MX 95 is
 measured on the FRDM's TCM layout only, until SUP-C3.5 emits a System Manager configuration

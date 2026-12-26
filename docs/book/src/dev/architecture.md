@@ -74,7 +74,7 @@ The kernel is three crates rather than one because their audiences differ. Every
 links `consortium-core`, including Tokio applications and host tools;
 `consortium-hal` brings `embassy-hal-internal`, `embassy-sync` and `critical-section`,
 which only firmware wants. A crate boundary for "heavy dependencies most users should not
-compile" is one of the reasons [Simplify](roadmap/simplify.md) accepts.
+compile" is one of the reasons [Simplify](roadmap/archive/2026/simplify.md) accepts.
 
 `consortium-macros-impl` holds every expansion, including ones whose meaning belongs to a
 layer (`tee_service!`'s dispatch is a TEE protocol). That is the proc-macro exception: a
@@ -88,16 +88,16 @@ calls cross a boundary, and a **protocol**, what they mean. Mechanisms are kerne
 protocols belong to layers. Two layers that use the same mechanism therefore share the
 kernel, not each other.
 
-| Mechanism (kernel)                                | Protocols on it (layer)                                                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Region` + `Doorbell` (a mailbox)                 | CIPC descriptor and slots (Communication); SCMI shared-memory transport, later RPMI (Support, PMI)      |
-| `Region` alone, through `TrySend`/`TryRecv`       | CDBG debug ring (Communication)                                                                         |
-| Byte stream (`embedded-io-async`, Tokio IO)       | COBS/CRC UART framing (Communication)                                                                   |
-| Frame link (`consortium_hal::bus::can`)           | CAN segmentation (Communication)                                                                        |
-| Interrupt line (`Line`, `InterruptController`)    | Every driver's handler (Support)                                                                        |
-| Clock and pad claim (`claim`)                     | RCC/RIF registers, the i.MX 93 secure stage, SCMI `CLOCK_CONFIG_SET` (Support)                          |
-| Secure-gateway call (Armv8-M non-secure callable) | The PMI stage ABI (Support); planned CRY calls (Expansion, `EXP-D`). Not yet a kernel module: see below |
-| C ABI                                             | C interop for `IpcSafe` types (Communication, `COM-B2`)                                                 |
+| Mechanism (kernel)                                | Protocols on it (layer)                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Region` + `Doorbell` (a mailbox)                 | CIPC descriptor and slots (Communication); SCMI shared-memory transport, later RPMI (Support, PMI) |
+| `Region` alone, through `TrySend`/`TryRecv`       | CDBG debug ring (Communication)                                                                    |
+| Byte stream (`embedded-io-async`, Tokio IO)       | COBS/CRC UART framing (Communication)                                                              |
+| Frame link (`consortium_hal::bus::can`)           | CAN segmentation (Communication)                                                                   |
+| Interrupt line (`Line`, `InterruptController`)    | Every driver's handler (Support)                                                                   |
+| Clock and pad claim (`claim`)                     | RCC/RIF registers, the i.MX 93 secure stage, SCMI `CLOCK_CONFIG_SET` (Support)                     |
+| Secure-gateway call (Armv8-M non-secure callable) | The PMI stage ABI (Support). TF-M supplies its own PSA Crypto client interface                     |
+| C ABI                                             | C interop for `IpcSafe` types (Communication, `COM-B2`)                                            |
 
 ## The layers
 
@@ -123,9 +123,9 @@ names generated code calls (`impl_channel!`, `install`, `bind_interrupts!`,
 injects (`CSTI_*`, `CONSORTIUM_HMI_*`, `CONSORTIUM_TEE_UUID`).
 Those names are part of each layer's public API: renaming one is a toolchain change too.
 
-Toolchain work currently carries `SUP` IDs (`SUP-B1`, `SUP-F`, `SUP-G`), because owning
-peripherals and generating their `init()` is Support's critical path. Its notes stay
-under [Support Layer](support/index.md) (`support/cfg/`).
+The [Toolchain roadmap](roadmap/toolchain.md) uses `TCH` IDs from 2027.
+Earlier plans for `SUP-B1`, `SUP-D4`, `SUP-F` and `SUP-G` retain their original
+IDs under [Support](support/index.md) (`support/cfg/`).
 
 ### Support
 
@@ -171,7 +171,7 @@ a runtime. See [debug logging](communication/com-b1-rpmsg.md#com-b18-debug-loggi
 ### Expansion
 
 Expansion is what an application uses on top of the platform: the TEE shim, the HMI, and
-later NPU inference (`EXP-C`) and Cortex-M crypto (`EXP-D`, CRY). The
+later NPU inference (`EXP-D`) and Cortex-M crypto (`EXP-C`, CRY). The
 [Expansion roadmap](roadmap/expansion.md) describes the planned backends.
 The kernel supplies the shared contracts. For example, the TEE's parameter conversion uses
 the kernel's `codec`, and the HMI's input events are `IpcSafe`.
@@ -239,11 +239,10 @@ drivers, `pmi` for user code), and its backends are bound per platform by mechan
 (SCMI, CMSE, later RPMI).
 
 The secure-gateway mechanism is still inside `consortium-pmi-cmse` (hand-written
-assembly, because the CMSE ABIs are not stable Rust). When PMI and CRY share that gateway on Cortex-M33,
-move the common veneer mechanism into the kernel (R2). Support keeps the PMI ABI,
-platform setup and hardware drivers. Expansion defines CRY calls and key policy.
-The generated secure image composes the services without a dependency between
-layers. The proposed direct Cortex-M7 path to ELE needs no CMSE gateway.
+assembly, because the CMSE ABIs are not stable Rust). [EXP-C](roadmap/expansion.md#exp-c-crypto-cry)
+uses the TF-M PSA Crypto client or NXP's ELE API. Expansion owns the client
+wrappers. The platform service enforces key permissions. Neither client
+requires a new Consortium gateway or a change to the PMI ABI.
 
 ### Wired transports
 

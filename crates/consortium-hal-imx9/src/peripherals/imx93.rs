@@ -1632,6 +1632,9 @@ mod watchdog_bindings {
     crate::watchdog::impl_watchdog!(WDOG5, 0x424b_0000, { irq: Line::Nvic(81) => WDOG5 });
 }
 
+/// ELE mailbox for the controller core (non-secure view on M33).
+pub(crate) const ELE_BASE: usize = 0x4754_0000;
+
 /// CCM-relative LPCG offset by singleton name, from the chip dump's
 /// `clock` records (MCUX `clock_ip_name_t`).
 pub(crate) const LPCG: &[(&str, u32)] = &[

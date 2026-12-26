@@ -5,7 +5,7 @@
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Revised 2026-12-08: the
 crate becomes `consortium-pmi-cmse`, clock and pad claims become CMSE services that
 generated `init()` calls, and clock rates are never changed. Item SUP-C2 of the
-[roadmap](../roadmap/support.md#sup-c-one-family-at-a-time). Estimate:
+[roadmap](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time). Estimate:
 about 3–3.5 weeks. Follows the [STM32MP2 plan](sup-c1-stm32mp2.md), whose shared parts
 it reuses: the clock snapshot and check, `frequency()`, the time-driver install,
 `init()` pin lowering, the SUP-C0.4 device-tree side, the doorbell split (SUP-C1.0) and the

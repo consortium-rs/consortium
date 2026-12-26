@@ -1176,6 +1176,39 @@ def check_scmi_config(path, agent, mu_bases, buffer_offset, buffer_size, window_
         }, f"SMT buffer on line {db} differs from the MU SRAM layout"
 
 
+def check_ele_grants(path, ddr):
+    """Check the existing shared DDR window against each profile, before merging ranges."""
+    from parse_sm_nxp import logical_lines
+
+    source = "\n".join(logical_lines(path))
+    for owner, name, access, permission in (
+        ("DOM0", "ELE", "DATA", "rw"),
+        ("LM1", "M7", "EXEC", "full"),
+    ):
+        section = re.search(
+            rf'^{owner}\s+name="{name}".*?(?=^(?:DOM|LM)\d+\s|\Z)',
+            source,
+            re.MULTILINE | re.DOTALL,
+        )
+        assert section, f"missing {owner} {name}"
+        body = section[0]
+        if name == "M7":
+            assert re.search(r"^MU_ELE5\s+OWNER\b", body, re.MULTILINE), (
+                "M7 does not own MU_ELE5"
+            )
+        assert re.search(rf"^{access}:\s+perm={permission}\b", body, re.MULTILINE), (
+            f"{name}: unexpected {access} permission"
+        )
+        spans = re.findall(
+            rf"^DDR\s+{access},\s*begin=(0x\w+),\s*end=(0x\w+)", body, re.MULTILINE
+        )
+        assert any(
+            int(begin, 16) <= ddr["base"]
+            and ddr["base"] + ddr["length"] <= int(end, 16) + 1
+            for begin, end in spans
+        ), f"{name}: shared DDR window exceeds grant"
+
+
 def test_scmi_provenance():
     sm = REPO / "submodules" / "imx-sm"
     try:
@@ -1201,6 +1234,7 @@ def test_scmi_provenance():
     for chip in ("mimx95", "mimx952"):
         database = yaml.safe_load((OUTPUT_DIR / "memory" / f"{chip}.yaml").read_text())
         (agent,) = database["platform"]["scmi"]
+        (ddr,) = [r for r in database["memory"]["regions"] if r["name"] == "DDR"]
         (doorbell,) = [
             d
             for d in database["peripheral"]["doorbells"]
@@ -1214,6 +1248,7 @@ def test_scmi_provenance():
         for name in agent["source"]:
             try:
                 (path,) = (sm / "configs").rglob(f"{name}.cfg")
+                check_ele_grants(path, ddr)
                 check_scmi_config(
                     path,
                     agent,
@@ -1231,9 +1266,29 @@ def test_scmi_provenance():
 
 
 #: Resources NXP's rpmsg configurations give the M7 that no CM7 singleton is:
-#: the CPU, its fault reactions, the ELE and V2X mailboxes, and (i.MX 952) the
+#: the CPU, its fault reactions, the V2X mailboxes, and (i.MX 952) the
 #: M7's address translation unit.
-SM_NOT_SINGLETONS = re.compile(r"^(M7P|ATU_M7|MU_ELE\d+|V2X_\w+|FAULT_\w+)$")
+SM_NOT_SINGLETONS = re.compile(r"^(M7P|ATU_M7|V2X_\w+|FAULT_\w+)$")
+
+
+def check_ele_mailboxes(family, committed):
+    """Check all six windows against the independent i.MX 952 MCUX definitions."""
+    chip = json.loads((OUTPUT_DIR / "chip" / f"{family}_cm7.json").read_text())
+    instances = {
+        p["name"]: p for p in chip["peripherals"] if p["name"].startswith("ELE_MU")
+    }
+    numbers = {irq["name"]: irq["value"] for irq in chip["irqs"]}
+    assert len(instances) == 6, f"unexpected ELE windows: {list(instances)}"
+    block = "mu/MU" if family == "mimx95" else "s3mu/S3MU"
+    for index in range(6):
+        name = f"ELE_MU{index}_MUA"
+        assert instances[name]["block"] == block, f"{name}: wrong register block"
+        assert (
+            int(instances[name]["base_address"], 16) == 0x47520000 + index * 0x10000
+        ), f"{name}: wrong system address"
+        assert numbers[name] == 21 + index, f"{name}: wrong ELE vector"
+        assert instances[name]["irqs"] == [{"signal": None, "name": name}], name
+        assert committed["peripherals"][name] == f"MU_ELE{index}", name
 
 
 def test_sm_names():
@@ -1250,6 +1305,7 @@ def test_sm_names():
             assert committed == build(family, device), (
                 "differs from a fresh parse_sm_nxp.py"
             )
+            check_ele_mailboxes(family, committed)
             resources = set(committed["resources"])
             for singleton, name in committed["peripherals"].items():
                 assert name in resources, f"{singleton} maps to unknown {name}"

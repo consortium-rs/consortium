@@ -721,4 +721,4 @@ validates `function`.
 ## Follow-up
 
 - **i.MX speed presets** are header-derived; confirm them against the reference
-  manuals' pad electrical tables as tracked in [Support](../roadmap/support.md#sup-c-one-family-at-a-time).
+  manuals' pad electrical tables as tracked in [Support](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time).

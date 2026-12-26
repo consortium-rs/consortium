@@ -101,6 +101,27 @@ def resources(device: str) -> dict[str, list[tuple[str, int, int, int]]]:
     return found
 
 
+def ele_anchors(device: str) -> dict[str, int]:
+    """Two adjacent AON slots documented by SM, absent from the i.MX 95 M7 headers."""
+    root = SM / "devices" / device
+    headers = {
+        "MIMX95": ("MIMX95_FSB.h", "MIMX95_MU.h"),
+        "MIMX952": ("periph/PERI_FSB.h", "fsl_device_registers.h"),
+    }
+    anchors = {}
+    for name, header in zip(("FSB", "MU_ELE0"), headers[device], strict=True):
+        path = root / header
+        match = re.search(
+            rf"^#define\s+{name}_BASE\s+\((0x[\da-fA-F]+)[uU]?\)",
+            path.read_text(),
+            re.MULTILINE,
+        )
+        if not match:
+            raise ValueError(f"{path}: missing {name}_BASE")
+        anchors[name] = int(match[1], 16)
+    return anchors
+
+
 def calibrate(
     defined: dict[str, list[tuple[str, int, int, int]]], bases: dict[str, int]
 ) -> dict[tuple[str, int], tuple[int, int]]:
@@ -148,6 +169,17 @@ def windows(
                 base, size = memories[(mbc, memory)]
                 out.append((base + first * size, base + (last + 1) * size, name))
     return out
+
+
+def ele_mailboxes(device: str) -> dict[str, int]:
+    """Recover the ELE windows from the SM slot table, using MCUX singleton names."""
+    defined = resources(device)
+    ranges = windows(defined, calibrate(defined, ele_anchors(device)))
+    return {
+        f"ELE_MU{match[1]}_MUA": start
+        for start, _, name in ranges
+        if (match := re.fullmatch(r"MU_ELE(\d+)", name))
+    }
 
 
 def holder(
@@ -233,7 +265,7 @@ def build(family: str, device: str) -> dict:
         if p.get("base_address")
     }
     defined = resources(device)
-    memories = calibrate(defined, bases)
+    memories = calibrate(defined, bases | ele_anchors(device))
     ranges = windows(defined, memories)
 
     peripherals = {}
@@ -242,6 +274,12 @@ def build(family: str, device: str) -> dict:
             peripherals[name] = name
         elif (resource := holder(ranges, base, start_only=True)) is not None:
             peripherals[name] = resource
+
+    for resource in defined:
+        if match := re.fullmatch(r"MU_ELE(\d+)", resource):
+            singleton = f"ELE_MU{match[1]}_MUA"
+            if peripherals.get(singleton) != resource:
+                raise ValueError(f"{device}: expected {singleton} to map to {resource}")
 
     dma = {}
     for p in chip["peripherals"]:

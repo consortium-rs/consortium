@@ -102,6 +102,7 @@ class HilSuites(unittest.TestCase):
                     hmi=ids("H", 5),
                     tee=ids("T", 5),
                     scmi=ids("S", 2),
+                    uid={"D3", "D3I"},
                 )
             else:
                 suites.update(

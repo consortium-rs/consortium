@@ -1,6 +1,6 @@
 # Secure Stage and CMSE (`consortium-pmi-cmse`)
 
-> **Archived.** This design records the i.MX 93 implementation. See [platform management](../support/pmi/index.md) for current behavior and [EXP-D](../roadmap/expansion.md#exp-d-crypto-cry) for further CMSE work.
+> **Archived.** This design records the i.MX 93 implementation. See [platform management](../support/pmi/index.md) for current behavior and [EXP-C](../roadmap/expansion.md#exp-c-crypto-cry) for further CMSE work.
 
 **Status:** decided on 2026-12-02, after a hand-written prototype ran the melt-pot
 firmware non-secure on an FRDM-i.MX93
@@ -360,7 +360,7 @@ waits for a service that needs it.
 
 ## STM32MP2: Reserved
 
-The [EXP-D2 roadmap](../roadmap/expansion.md#exp-d2-stm32mp2) supersedes this reservation.
+The [EXP-C2 roadmap](../roadmap/expansion.md#exp-c2-tf-m-through-psa-crypto) supersedes this reservation.
 
 STM32MP2's M33 implements TrustZone too, and resets in secure state at the address
 SYSCFG holds. In the DK's A35-TD configuration that secure side already belongs to the

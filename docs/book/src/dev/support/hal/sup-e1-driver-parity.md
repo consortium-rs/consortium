@@ -1,7 +1,7 @@
 # SUP-E1: Per-Driver Parity with Embassy
 
-**Status:** E1.1–E1.6 are implemented and await hardware verification. E1.7 remains planned. Roadmap items:
-[`SUP-E1.1`–`E1.7`](../../roadmap/support.md#sup-e-hal-breadth). The gap list it works
+**Status:** E1.1–E1.6 are implemented and await hardware verification. Roadmap items:
+[`SUP-E1.1`–`E1.6`](../../roadmap/board-runs.md#driver-checks--sup-e1). The gap list it works
 from is the [gap analysis](../../stale/references/embassy-gap.md#sup-e-breadth).
 
 `SUP-E` is by demand. This page fixes how each driver gains what Embassy's equivalent
@@ -11,7 +11,7 @@ dependency is named below.
 
 ## Rules for every item
 
-These hold across the seven items, so the per-item sections do not repeat them.
+These hold across the six active items, so the per-item sections do not repeat them.
 
 1. **Both HALs, one shape.** A feature lands in `consortium-hal-stm32mp2` and
    `consortium-hal-imx9` together when both blocks have it. The two may differ in
@@ -215,21 +215,13 @@ are pending.
 ported to the generated API; `HWCHK-E1.6`, which reads a quadrature encoder (or two
 GPIOs driven in quadrature) on both families and measures one async capture period.
 
-## SUP-E1.7 HSEM mutexes
+## SUP-E1.7 Cross-core mutual exclusion (deferred)
 
-Low priority: HSEM is frozen in favor of IPCC for doorbells.
-
-**Where it stands.** `consortium_core::bell::hsem` uses HSEM only as a doorbell.
-
-**Plan.** Add `hal-stm32mp2::hsem::Hsem` with `try_lock(id) -> Option<Guard>` (1-step
-read lock, `RLR`), `lock(id).await` over the semaphore's free interrupt, and the guard
-unlocking on drop with the core's `COREID` and process ID. Semaphores used by the HSEM
-doorbell are excluded at the type level: the doorbell owns its index as a singleton,
-and `consortium-cfg` gives `[peripheral.hsem]` users the rest. An RIF-filtered
-semaphore refused for this core is `ClaimError`.
-
-**Evidence.** Register-image tests; `HWCHK-E1.7` has the A35 and the M33 contend for
-one semaphore, with Linux using `hwspinlock`.
+The HSEM mutex driver is out of scope. Existing HSEM doorbell support stays
+unchanged. Future work may define a common cross-core locking protocol
+across doorbell implementations. Specify how peers establish exclusive
+ownership, publish a release and recover after a peer resets. Use doorbells
+to wake waiters, who must recheck ownership after each notification.
 
 ## Estimates
 
@@ -241,6 +233,5 @@ one semaphore, with Linux using `hwspinlock`.
 | `SUP-E1.4` | 5–7 days  |                                    |
 | `SUP-E1.5` | 7–9 days  | E1.5a alone is 2 days              |
 | `SUP-E1.6` | 6–8 days  | E1.6a is 3 days, mostly IR patches |
-| `SUP-E1.7` | 2 days    |                                    |
 
 Each estimate excludes its board run.

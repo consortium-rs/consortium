@@ -11,7 +11,7 @@ The active plans cover [complete trees](../support/cfg/sup-d4-complete-generated
 [driver parity](../support/hal/sup-e1-driver-parity.md),
 [missing peripherals](../support/hal/sup-e2-peripherals.md),
 [warm resets](../verification/sup-r-rerun-plan.md) and
-[further CMSE services](../roadmap/expansion.md#exp-d-crypto-cry).
+[further CMSE services](../roadmap/expansion.md#exp-c-crypto-cry).
 
 ## Dated notes
 

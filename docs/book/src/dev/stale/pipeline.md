@@ -26,7 +26,7 @@ and STM32MP257F-DK showed how much that needs, mostly outside the IR.
 per-family plans and their snippets. `SUP-D4` adds complete generated trees.
 **Replaces:** the `Session` → `bridge` → `components` structure of `consortium-cfg`.
 **Builds on:** the [access-control IR](pin-assignment.md#access-control-ir), the
-[roadmap](../roadmap/support.md#sup-b-shared-seams) (`SUP-B1`) and the
+[roadmap](../roadmap/archive/2026/support.md#sup-b-shared-seams) (`SUP-B1`) and the
 [i.MX 93 secure stage](secure-stage.md), whose grant table is one of the backends.
 
 ## Why change it
@@ -1146,7 +1146,7 @@ its own SysTick:
   registration in SUP-C1.4. Other instances open as each passes board validation.
   i.MX 9 moves registration and rate resolution in its family stages.
 - **SUP-D5: implemented (2026-12-20).** `"systick"`, and the CM0+ fallback
-  ([roadmap](../roadmap/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
+  ([roadmap](../roadmap/archive/2026/support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees)).
 - **SUP-D5.2: Done (2026-12-22).**
 
 ## Diagnostics
