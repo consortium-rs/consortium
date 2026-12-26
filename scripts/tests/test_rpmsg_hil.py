@@ -32,18 +32,61 @@ class RpmsgHil(unittest.TestCase):
     def test_profiles(self):
         with TemporaryDirectory() as tmp:
             for board, (core, _) in profiles.BOARDS.items():
-                for mode in ["pair", "tty", "openamp", "memory", "debug"]:
+                for mode in [
+                    "pair",
+                    "tty",
+                    "openamp",
+                    "memory",
+                    "debug",
+                    "c-linux",
+                    "c-firmware",
+                ]:
                     path = profiles.prepare(board, mode, 2, output=Path(tmp))
                     manifest = tomllib.loads(path.read_text())
-                    self.assertEqual("linux" in manifest["endpoints"], mode != "tty")
-                    self.assertEqual(core in manifest["endpoints"], mode != "openamp")
+                    self.assertEqual(
+                        "linux" in manifest["endpoints"], mode not in ("tty", "c-linux")
+                    )
+                    self.assertEqual(
+                        core in manifest["endpoints"],
+                        mode not in ("openamp", "c-firmware"),
+                    )
                     channels = manifest["ipc"]["channel"]
                     self.assertEqual(
                         len(channels), 2 if mode in ("pair", "debug") else 1
                     )
                     if mode != "memory":
                         self.assertEqual(manifest["remoteproc"][core]["index"], 2)
+                    if board == "imx95":
+                        self.assertEqual(
+                            manifest["profile"]["devkit"], "imx95-15x15-frdm-rpmsg"
+                        )
+                        m7 = manifest["remoteproc"]["cm7"]
+                        for key, origin in [
+                            ("vector", 0),
+                            ("flash", 0x1000),
+                            ("ram", 0x20000000),
+                        ]:
+                            self.assertEqual(m7[key]["origin"], origin)
+                            self.assertFalse(m7[key]["reserve"])
+                    if mode.startswith("c-"):
+                        channel = channels[0]
+                        self.assertEqual(
+                            channel["config"], {"address": 256, "service": "rpmsg-raw"}
+                        )
+                        self.assertEqual(channel["mtu"], 8)
+                        self.assertEqual(channel["secondary"], core)
+                        self.assertEqual(channel["doorbell"], profiles.BOARDS[board][1])
+                        self.assertTrue(
+                            channel["party"]["linux" if mode == "c-linux" else core][
+                                "foreign"
+                            ]
+                        )
                     for side in manifest["endpoints"].values():
+                        if board == "stm32mp25" and Path(side).name == "mcu":
+                            self.assertIn(
+                                "-Tlink.x",
+                                (path.parent / side / "build.rs").read_text(),
+                            )
                         cargo = tomllib.loads(
                             (path.parent / side / "Cargo.toml").read_text()
                         )
@@ -57,6 +100,12 @@ class RpmsgHil(unittest.TestCase):
                         self.assertEqual(
                             "consortium-ipc-rpmsg" in deps, mode != "memory"
                         )
+
+    def test_imx95_evk_keeps_ddr_defaults(self):
+        with TemporaryDirectory() as tmp:
+            path = profiles.prepare("imx95", "c-linux", 1, "imx95-19x19-evk", Path(tmp))
+            manifest = tomllib.loads(path.read_text())
+            self.assertEqual(manifest["remoteproc"]["cm7"], {"index": 1})
 
     def test_restart_grading(self):
         with TemporaryDirectory() as tmp:
@@ -73,7 +122,7 @@ class RpmsgHil(unittest.TestCase):
 
             executable(
                 root / "cat",
-                'case "$(/bin/cat "$1")" in start) echo running;; *) echo offline;; esac',
+                'case "$1" in */state) case "$(/bin/cat "$1")" in start) echo running;; *) echo offline;; esac;; *) /bin/cat "$1";; esac',
             )
             executable(root / "app/test", 'echo "probe $1"; exit "${FAIL:-0}"')
             executable(root / "timeout", 'shift; exec "$@"')
@@ -103,3 +152,31 @@ class RpmsgHil(unittest.TestCase):
             self.assertNotEqual(
                 subprocess.run(cmd, check=False, env=dict(env, FAIL="1")).returncode, 0
             )
+
+            # Two boards expose the same service. Select only this remoteproc.
+            for directory in ("class", "dev", "other"):
+                (root / directory).mkdir()
+            for owner, name in [("sys", "rpmsg7"), ("other", "rpmsg1")]:
+                node = root / owner / name
+                node.mkdir()
+                (node / "name").write_text("rpmsg-raw")
+                (node / "dst").write_text("256")
+                (root / "class" / name).symlink_to(node)
+                (root / "dev" / name).touch()
+            env.update(RPMSG_CLASS=str(root / "class"), RPMSG_DEV=str(root / "dev"))
+            for mode, app, stage, arg in [
+                ("c-linux", "rpmsg-counter-c", "R7", str(root / "dev/rpmsg7")),
+                ("c-firmware", "rpmsg-counter-app", "R8", ""),
+            ]:
+                cmd[-1] = mode
+                executable(
+                    root / "app" / app,
+                    f'''[ "$1" = "{arg}" ] || exit 1
+echo sequence=0 value=0 result=1
+echo sequence=4660 value=305463295 result=305463296
+echo sequence=65535 value=4294967295 result=$FAIL''',
+                )
+                subprocess.run(cmd, check=True, env=env)
+                self.assertIn(f"{stage} PASS", (root / "log").read_text())
+                bad = subprocess.run(cmd, check=False, env=dict(env, FAIL="1"))
+                self.assertNotEqual(bad.returncode, 0)

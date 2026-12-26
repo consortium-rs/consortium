@@ -21,7 +21,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
-- **IPC, runtime** — [COM-B1.7 and COM-B1.8 software](communication.md#dec-26-2026) adds graded board suites and selectable debug logging. Board verification remains open.
+- **IPC, runtime** — [COM-B1.7 and COM-B1.8 software](communication.md#dec-26-2026) adds graded board suites, C peer examples and selectable debug logging. Board verification remains open.
 - **IPC, cfg, CLI** — [COM-B1.6](communication.md#dec-26-2026) generates typed RPMsg channels, firmware setup and Linux BSP settings.
 
 - **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership)

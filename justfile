@@ -458,6 +458,7 @@ test-support-host:
 
 # Transport backends, debug ring and host decoder.
 test-communication-host:
+    cargo test --manifest-path examples/rpmsg-common/Cargo.toml
     cargo test -p consortium-ipc-rpmsg
     cargo test -p consortium-ipc-rpmsg --features unix --lib --test remote
     cargo test -p consortium-ipc-memory

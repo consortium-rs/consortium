@@ -56,6 +56,20 @@ learns the peer address on connection and returns that first message on
 the first receive. Linux can omit the destination with `None` when the
 service name is unique on that remote processor.
 
+The [counter examples](https://github.com/consortium-rs/consortium/tree/main/examples/rpmsg-common)
+use `rpmsg-raw` at address 256. In `examples/rpmsg-c-linux`, a C program
+writes to rpmsg_char and the Rust controller replies. In
+`examples/rpmsg-c-firmware`, a Rust client sends the same requests to a C
+OpenAMP controller. Both send one eight-byte packet per datagram. The first
+two bytes are version 1 and opcode 1 (request) or 0x81 (reply). A two-byte
+sequence and four-byte counter follow in little-endian order. The reply
+preserves the sequence and increments the counter with wraparound.
+Use fixed byte arrays in Postcard so the C side can read those offsets directly.
+
+Start on STM32MP257F-DK. The [board runs](../dev/verification/index.md#rpmsg-board-runs)
+use the same protocol on i.MX 93 and i.MX 95. The C startup supplied here
+targets the DK.
+
 For a custom service such as `vendor-echo` without a dedicated kernel driver,
 load `rpmsg_char` and install a rule such as
 `/etc/udev/rules.d/80-rpmsg-echo.rules` on the target before starting firmware.

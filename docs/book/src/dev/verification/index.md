@@ -251,6 +251,35 @@ csti build --release --linux /root/linux \
 Use `stm32mp25`, `imx93` or `imx95` and the board's actual remoteproc
 index. Override the board DTS stem with `--devkit` if necessary. Generation
 overwrites the selected project under the ignored `examples/rpmsg-hil`.
+
+For **FRDM-i.MX95**, `imx95` defaults to NXP's
+[RPMsg DTS](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm-rpmsg.dts).
+Use the matching `mx95frdmrpmsg` boot image. The DTS includes the
+[FRDM base](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts)
+with the M7 remoteproc and MU7 mailboxes and adjusts DMA access for this
+image. The [bring-up log](log/nov-7-imx95.md) documents the boot failure
+with a mismatched tree. The saved UIO tree under `references/dts` lacks
+the mailbox bindings needed for RPMsg.
+
+All FRDM modes inherit the melt-pot M7 TCM layout. Linux can load the vector
+page at 0, code at `0x1000` and data at `0x20000000` in the M7 address space.
+The resource table remains at `0x88220000` in DDR. The 19x19 EVK selection
+keeps the chip's DDR defaults. An EVK build cannot verify FRDM placement.
+
+For R7 and R8 use the [counter build instructions](https://github.com/consortium-rs/consortium/tree/main/examples/rpmsg-common).
+Run `csti build` for the selected profile first, then stage the C peer in
+the same dist directory. For example, after generating and building both
+STM32MP257F-DK profiles into `dist-c-linux` and `dist-c-firmware`, run
+
+```sh
+make -C examples/rpmsg-c-linux CC=aarch64-linux-gnu-gcc DIST="$PWD/dist-c-linux"
+make -C examples/rpmsg-c-firmware/stm32mp25 DIST="$PWD/dist-c-firmware"
+```
+
+R7 uses the same C application across the three families. R8 needs the
+board's own C ELF. The supplied CubeMP2 build targets STM32MP257F-DK.
+Keep R8 pending on i.MX until the corresponding M33 or M7 port is available.
+
 Copy the matching dist tree and the whole `scripts/hil` directory to the
 board. Boot the matching device tree. Run as root, for example
 
@@ -262,13 +291,15 @@ The runner stops the existing application and controller, installs the
 firmware and prints the log path under `/tmp`. Use the **same mode** for
 generation and execution. A timeout, mismatch or failed restart fails the run.
 
-| Mode      | Evidence                                                                                                                                                                                                                                                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pair`    | R1 connects both endpoints, checks 1, 255 and 495 bytes and averages 100 round trips. R3 pauses the probe receiver for two seconds and checks all 64 replies while echo traffic runs. R2 checks every sequence and payload in both directions for 600 seconds. R4 reruns the application ten times, then restarts remoteproc ten times and probes each boot. |
-| `memory`  | Boot the UIO image. Collect the same 495-byte round-trip and throughput figures on the same board with the same build options.                                                                                                                                                                                                                               |
-| `openamp` | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
-| `tty`     | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
-| `debug`   | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
+| Mode         | Evidence                                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pair`       | R1 connects both endpoints, checks 1, 255 and 495 bytes and averages 100 round trips. R3 pauses the probe receiver for two seconds and checks all 64 replies while echo traffic runs. R2 checks every sequence and payload in both directions for 600 seconds. R4 reruns the application ten times, then restarts remoteproc ten times and probes each boot. |
+| `memory`     | Boot the UIO image. Collect the same 495-byte round-trip and throughput figures on the same board with the same build options.                                                                                                                                                                                                                               |
+| `openamp`    | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
+| `tty`        | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
+| `c-linux`    | R7 runs the C client against Rust firmware. Select the rpmsg_char device by remoteproc, service and destination.                                                                                                                                                                                                                                             |
+| `c-firmware` | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit.                                                                                                                                                                                                                   |
+| `debug`      | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
 
 Shorten smoke tests with `DURATION` and `RESTARTS`. Keep both defaults for
 acceptance. For COM-B1.8 repeat on IPCC and MU after the paired runs.

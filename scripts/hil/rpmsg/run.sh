@@ -17,7 +17,12 @@
 # Invoked by scripts/hil/run.sh after identifying the board's remoteproc.
 set -eu
 mode=$1
-case "$mode" in pair|tty|memory|openamp|debug) ;; *) exit 2 ;; esac
+case "$mode" in
+  c-linux) APP=rpmsg-counter-c ;;
+  c-firmware) APP=rpmsg-counter-app ;;
+  pair|tty|memory|openamp|debug) ;;
+  *) exit 2 ;;
+esac
 seconds=${DURATION:-600}
 restarts=${RESTARTS:-10}
 [ "$seconds" -gt 0 ] && [ "$restarts" -gt 0 ] || exit 2
@@ -40,6 +45,29 @@ start() {
 probe() {
   timeout "$(($1+60))" "$DIST/app/$APP" "$1"
 }
+# Linux allocates the device number at probe time, including after restarts.
+counter_device() {
+  i=0
+  while [ "$i" -lt 15 ]; do
+    match=
+    for path in "${RPMSG_CLASS:-/sys/class/rpmsg}"/rpmsg[0-9]*; do
+      [ -r "$path/name" ] || continue
+      case "$(readlink -f "$path")" in
+        */"${RPROC##*/}"/*) ;;
+        *) continue ;;
+      esac
+      [ "$(cat "$path/name")" = rpmsg-raw ] || continue
+      [ "$(cat "$path/dst")" = 256 ] || continue
+      [ -z "$match" ] || { echo "ambiguous counter device" >&2; return 1; }
+      match="${RPMSG_DEV:-/dev}/${path##*/}"
+    done
+    if [ -n "$match" ] && [ -e "$match" ]; then echo "$match"; return; fi
+    i=$((i+1))
+    sleep 1
+  done
+  echo "missing rpmsg-raw endpoint 256 on $RPROC" >&2
+  return 1
+}
 install_dir=${FIRMWARE_DIR:-/lib/firmware}
 stop
 cp "$firmware" "$install_dir/$FW_NAME"
@@ -47,6 +75,20 @@ sha256sum "$firmware" "$install_dir/$FW_NAME"
 echo "$FW_NAME" >"$RPROC/firmware"
 start
 case "$mode" in
+  c-linux|c-firmware)
+    set --
+    stage=R8
+    if [ "$mode" = c-linux ]; then
+      device=$(counter_device)
+      set -- "$device"
+      stage=R7
+    fi
+    result=$(timeout 20 "$DIST/app/$APP" "$@")
+    echo "$result"
+    [ "$result" = "sequence=0 value=0 result=1
+sequence=4660 value=305463295 result=305463296
+sequence=65535 value=4294967295 result=0" ]
+    echo "$stage PASS $mode" ;;
   tty)
     tty=${RPMSG_TTY:-/dev/ttyRPMSG0}
     i=0

@@ -426,9 +426,13 @@ boards:
 5. **C firmware, our Linux half:** ST's OpenAMP echo, rebuilt to announce `rpmsg-raw`.
 6. **Our firmware, stock Linux:** a channel whose `linux` party is foreign, with
    `service = "rpmsg-tty"`, used from a shell.
+7. **C Linux and Rust firmware** exchange the three [counter packets](../../communication/index.md#foreign-peers)
+   through rpmsg_char. Check sequence, carry and wraparound.
+8. **Rust Linux and C firmware** repeat the same exchange with the languages reversed.
 
-Stages 5 and 6 check interoperability with independent implementations on
-each side. Record round-trip time and throughput beside `-memory` for the
+Stages 5 and 6 check independent echo implementations. Stages 7 and 8
+exercise typed payloads and the foreign endpoint in each role. Start with
+the STM32MP257F-DK OpenAMP port. The i.MX boards still need C firmware ports. Record round-trip time and throughput beside `-memory` for the
 user guide's comparison.
 
 The boards' fixed images give the mailbox to UIO, so this run needs a different device tree,
