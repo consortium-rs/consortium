@@ -17,15 +17,14 @@
 //! SUP-A4 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
-//! The DMA and platform suites give the CM33
-//! `[peripheral.lpi2c2]`; Linux's FRDM device tree uses only LPI2C1. Its
-//! pads are not muxed and no device is wired, so each probe write to
+//! LPI2C2 stays with Linux for the PMIC. The DMA and platform suites give
+//! the CM33 LPI2C4 with its pads unmuxed, so each probe write to
 //! [`PROBE_ADDRESS`] is expected to end in an error (a NACK, most likely)
 //! that the driver can only observe through its interrupt. The check passes
 //! if:
 //!
 //! 1. the line is masked before the driver exists;
-//! 2. `I2c::new(p.LPI2C2, Irqs, …)` enables it;
+//! 2. `I2c::new(p.LPI2C4, Irqs, …)` enables it;
 //! 3. the probe resolves (with any result) before [`DEADLINE`];
 //! 4. dropping the driver masks the line again;
 //! 5. the same singleton, reborrowed, builds a second driver, `set_config`
@@ -33,12 +32,12 @@
 //!    line.
 //!
 //! A timeout logs `MSR` to distinguish a stalled bus from a missing interrupt.
-//! The manifest grants LPI2C2 to the CM33. The board owns its clock root.
+//! The manifest grants LPI2C4 to the CM33. The board owns its clock root.
 
 use consortium_hal_imx9::Assigned;
 use consortium_hal_imx9::i2c::{self, I2c};
-use consortium_hal_imx9::interrupt::typelevel::{Interrupt, LPI2C2 as Line};
-use consortium_hal_imx9::peripherals::LPI2C2;
+use consortium_hal_imx9::interrupt::typelevel::{Interrupt, LPI2C4 as Line};
+use consortium_hal_imx9::peripherals::LPI2C4;
 use embassy_embedded_hal::SetConfig;
 use embassy_time::{Duration, Instant, with_timeout};
 use embedded_hal_async::i2c::I2c as _;
@@ -47,17 +46,17 @@ use embedded_hal_async::i2c::I2c as _;
 const PROBE_ADDRESS: u8 = 0x3F;
 /// Far longer than one address byte at 100 kHz (about 0.1 ms).
 const DEADLINE: Duration = Duration::from_millis(50);
-/// LPI2C2's `MSR`, read raw when a probe times out.
-const MSR: usize = 0x4435_0014;
+/// LPI2C4's `MSR`, read raw when a probe times out.
+const MSR: usize = 0x4254_0014;
 
 /// Run after the DMA check, before the IPC bring-up.
-pub async fn run(mut peri: Assigned<'static, LPI2C2>) {
+pub async fn run(mut peri: Assigned<'static, LPI2C4>) {
     let before = Line::is_enabled();
 
     let config = i2c::Config::default();
     let first = match I2c::new(peri.reborrow(), crate::Irqs, config) {
         Ok(mut i2c) => {
-            defmt::info!("HWCHK-I2C probe LPI2C2 ok");
+            defmt::info!("HWCHK-I2C probe LPI2C4 ok");
             let enabled = Line::is_enabled();
             let resolved = probe(&mut i2c, "first").await;
             drop(i2c);
@@ -115,7 +114,7 @@ async fn probe(i2c: &mut I2c<'_, consortium_hal_imx9::hal::mode::Async>, step: &
             true
         }
         Err(_) => {
-            // SAFETY: LPI2C2's status register, owned by this check; a read
+            // SAFETY: LPI2C4's status register, owned by this check; a read
             // has no side effect.
             let msr = unsafe { core::ptr::read_volatile(MSR as *const u32) };
             defmt::error!(

@@ -216,6 +216,17 @@ impl Ownership {
         })
     }
 
+    fn disables(&self, node: &Node, addresses: &[u64]) -> bool {
+        (!node.compatible().is_empty() || node.get_property("gpio-controller").is_some())
+            && addresses.iter().any(|addr| self.disabled.contains(addr))
+    }
+
+    /// A controller handed to firmware loses all its Linux pinctrl states.
+    /// Match the translated register address exactly as the renderer does.
+    pub(crate) fn releases_pins(&self, tree: &ResolvedTree, path: &str, node: &Node) -> bool {
+        !self.disabled.is_empty() && self.disables(node, &register_addresses(tree, path, node))
+    }
+
     pub(crate) fn render(&self, tree: &ResolvedTree, base: &File) -> Result<String, CfgError> {
         if self.is_empty() {
             return Ok(String::new());
@@ -242,11 +253,7 @@ impl Ownership {
                         .push((target.clone(), node));
                 }
             }
-            if (!node.compatible().is_empty() || node.get_property("gpio-controller").is_some())
-                && addresses
-                    .iter()
-                    .any(|address| self.disabled.contains(address))
-            {
+            if self.disables(node, &addresses) {
                 let mut overlay = NodeOverlay::new(target.clone())
                     .property(Property::string("status", "disabled"));
                 for property in &node.properties {

@@ -15,6 +15,6 @@ include!("../../../../../shared/hil/sensor.rs");
 async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError> {
     let (p, c) = init(Config::default());
     hil::launched();
-    serial_bus_check::run(p.SPI1, p.I2C1, p.I2C3, p.HPDMA3_Channel0, p.HPDMA3_Channel1).await;
+    serial_bus_check::run(p.SPI6, p.I2C2, p.I2C8, p.HPDMA3_Channel0, p.HPDMA3_Channel1).await;
     exercise(spawner, c, |_| {}).await
 }

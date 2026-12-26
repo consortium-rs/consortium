@@ -3,8 +3,43 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## CLN-G1 Cog bindings
+
+The [standalone package](https://github.com/consortium-rs/cogcore-sys)
+owns bindgen, the Cog 0.19.1 source snapshot at `b19d72a`, the C headers
+and licenses. The WebKit adapter keeps the safe wrappers and uses the
+[existing 0.8.0 release](https://crates.io/crates/cogcore-sys/0.8.0).
+The registry checksum, both license files and vendored sources were checked.
+The publisher discovers 26 packages and excludes the bindings.
+
+The WebKit and HMI suites passed in a clean AArch64 Linux workspace
+without the bindings checkout. The unpacked standalone archive passed its
+native test against WPE WebKit 2.52.4. The Armv7 library built against
+Debian WPE WebKit 2.48.3 headers and its tests passed `cargo check`.
+Bindgen produced eight warnings about 32-bit C size parameters. The
+target size assertion passed. The standalone CI workflow runs native
+amd64 and arm64 tests and links Armv7 tests. Hosted runs remain pending.
+
+## Hardware runbook
+
+The [hardware runbook](../verification/index.md) now groups the suite
+procedures, connector map and [physical jumpers](../verification/index.md#header-wiring).
+Each family owns its RPMsg interop manifests. The selector reuses the checked-in
+endpoints and stages board overrides under `target/`. The wired links, UART
+loopback, timer and DK serial buses use expansion or onboard connectors.
+BSP import releases pinctrl claims for the exact controllers disabled in
+the generated Linux tree. Other consumers still reserve their pads.
+The i.MX93 probe leaves the PMIC on LPI2C2 and uses LPI2C4. DK P5 now
+checks active-high LD9, and SPI6 covers 8- and 16-bit frames. The C firmware
+built for all three targets, and both FRDM images passed emulated counter
+exchanges. All six COM-A3 suites linked and staged. The DK builds skipped
+the remoteproc check because the local kernel tree lacks M33 support.
+Verify with OpenSTLinux before running on hardware. Physical runs remain pending.
+
 ## Dec 26, 2026
 
+- **CLN-D.** Both implementation steps are complete. The
+  [hardware runbook](../verification/index.md) tracks physical checks separately.
 - **CLN-D1.** [Family projects](../verification/index.md#project-map) separate
   examples from board tests. Each suite selects its own endpoints and the runner
   grades an explicit stage list. The 32 migrated IR snapshots are unchanged.

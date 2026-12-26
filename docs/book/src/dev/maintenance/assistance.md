@@ -33,7 +33,7 @@ Local CLI documentation lives under `node_modules/vite-plus/docs`.
 ## Linux Builds on macOS (Apple `container`)
 
 The `*-a64` / `*-a32` recipes refuse to run on a non-Linux host, and the Linux-only
-crates (`consortium-runtime-app`, `cogcore-sys`, `consortium-hmi-webkit`) cannot be
+crates (`consortium-runtime-app`, `consortium-hmi-webkit`) cannot be
 compiled on macOS at all. On Apple Silicon, Apple `container` boots a _native_
 arm64 Linux VM, so `aarch64-unknown-linux-gnu` is a **native** build there and the
 melt-pot manifests' `[profile] sysroot = "/"` resolves to the image root — no Yocto
@@ -105,11 +105,11 @@ touching a manifest:
   version of the npm `@pocketjs/framework` pinned in `examples/pocket-hmi/package.json`;
   bump both together, since the guest rejects a bundle of another binding
   generation. It declares its own `rust-version = "1.93"` because
-  those crates require it. `melt-pot-shared` is `publish = false` as an example crate.
+  those crates require it. Both `melt-pot-shared` and `rpmsg-common` set `publish = false`.
 - MSRV is `rust-version = "1.87"` in `[workspace.package]`, enforced by clippy's
   `incompatible_msrv` on every `just lint`. Raise it rather than `#[allow]`-ing.
-- `cogcore-sys` and `consortium-data` redistribute vendor material and carry
-  compound SPDX expressions instead of inheriting `Apache-2.0`.
+- `consortium-data` carries a compound license for vendor material.
+  `cogcore-sys` is an external registry dependency with independent releases.
 
 Run `just publish-dry` for full workspace verification. On macOS this recipe
 invokes `just linux-full` automatically. The partial `just publish-dry-host`

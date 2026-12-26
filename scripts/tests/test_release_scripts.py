@@ -222,6 +222,7 @@ class ReleaseTests(unittest.TestCase):
                 "[dev-dependencies]\n"
                 'dependency = { path = "../dependency" }\n\n'
                 "[target.'cfg(unix)'.dependencies]\n"
+                'cogcore-sys = "0.8.0"\n'
                 'dependency = { features = ["std"], path = "../dependency" }\n'
             )
 
@@ -232,6 +233,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn('version = "0.2.0"', consumer_text)
             self.assertIn('dependency = { path = "../dependency" }', consumer_text)
             self.assertIn('# dependency = { path = "../dependency" }', consumer_text)
+            self.assertIn('cogcore-sys = "0.8.0"', consumer_text)
             consumer_document = release.tomlkit.parse(consumer_text)
             self.assertEqual(
                 consumer_document["target"]["cfg(unix)"]["dependencies"]["dependency"][

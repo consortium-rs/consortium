@@ -1,0 +1,10 @@
+stm32mp257fak3 Stm32mp2
+
+resources
+0: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+1: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+2: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+3: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+4: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+
+functions

@@ -25,6 +25,69 @@ def ids(prefix, count):
 
 
 class HilSuites(unittest.TestCase):
+    def test_header_routes(self):
+        # Physical connector positions in the hardware runbook. The DK
+        # needs an external CAN transceiver, while P12 uses onboard CAN2.
+        for board, uart, can, pins in [
+            (
+                "imx93",
+                "lpuart3",
+                "can2",
+                {
+                    8: "GPIO_IO14",
+                    10: "GPIO_IO15",
+                    11: "GPIO_IO17",
+                    36: "GPIO_IO16",
+                    22: "GPIO_IO25",
+                    13: "GPIO_IO27",
+                },
+            ),
+            (
+                "stm32mp25",
+                "usart6",
+                "fdcan3",
+                {8: "PF13", 10: "PF14", 11: "PG5", 36: "PF15", 12: "PD2", 38: "PD1"},
+            ),
+        ]:
+            root = ROOT / "examples" / board
+            for suite in (
+                "ipc-uart",
+                "ipc-can",
+                "ipc-wired",
+                "hil/ipc-uart",
+                "hil/ipc-can",
+                "hil/ipc-can-fd",
+                "hil/uart",
+            ):
+                with self.subTest(board=board, suite=suite):
+                    devices = tomllib.loads(
+                        (root / suite / "Consortium.toml").read_text()
+                    )["peripheral"]
+                    if "uart" in suite or suite == "ipc-wired":
+                        route = devices[uart]["pin"]
+                        self.assertEqual(
+                            (route["tx"], route["rx"]), (pins[8], pins[10])
+                        )
+                        if suite == "hil/uart":
+                            suffix = "_b" if board == "imx93" else ""
+                            self.assertEqual(
+                                (route["rts" + suffix], route["cts" + suffix]),
+                                (pins[11], pins[36]),
+                            )
+                    if "can" in suite or suite == "ipc-wired":
+                        tx, rx = (22, 13) if board == "imx93" else (12, 38)
+                        self.assertEqual(
+                            devices[can]["pin"], {"tx": pins[tx], "rx": pins[rx]}
+                        )
+
+    def test_frdm_pmics_stay_off_the_probe_bus(self):
+        for suite in ("dma", "platform"):
+            path = ROOT / "examples/imx93/hil" / suite / "Consortium.toml"
+            manifest = tomllib.loads(path.read_text())
+            self.assertNotIn("lpi2c2", manifest["peripheral"])
+            self.assertNotIn("lpi2c2", manifest["clock"])
+            self.assertNotIn("pin", manifest["peripheral"]["lpi2c4"])
+
     def test_stage_contracts(self):
         baseline = ids("A", 12) | ids("M", 8)
         for board, platform in [("imx93", 6), ("imx95", 4), ("stm32mp25", 5)]:

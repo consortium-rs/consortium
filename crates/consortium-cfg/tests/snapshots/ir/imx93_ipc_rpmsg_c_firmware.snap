@@ -1,0 +1,7 @@
+mimx9352xvv Imx93
+
+resources
+0: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+1: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+
+functions

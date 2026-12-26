@@ -1,0 +1,41 @@
+mimx9596xvt Imx95
+
+resources
+0: Peripheral("LPIT1") Peripheral { singleton: "LPIT1" }
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+1: DoorbellChannel { block: "MU5", chan: 0 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].db Generated { by: ScmiAgent }
+2: DoorbellChannel { block: "MU5", chan: 1 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].db Generated { by: ScmiAgent }
+3: DoorbellChannel { block: "MU5", chan: 2 } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].db Generated { by: ScmiAgent }
+4: DoorbellChannel { block: "MU7", chan: 5 } Doorbell { database_index: 5 }
+  Core(Mcore(Cm7)) Rw ipc.channel[0].doorbell Declared
+5: DoorbellWindow { block: "MU5", side: A } Doorbell { database_index: 4 }
+  Platform(ScmiAgent) Rw platform.scmi[0].window Generated { by: ScmiAgent }
+6: DoorbellWindow { block: "MU7", side: B } Doorbell { database_index: 5 }
+  Core(Mcore(Cm7)) Rw ipc.channel[0].doorbell Declared
+7: Memory("platform.scmi[0].channels[0].shmem") SharedMemory(MemoryRegion { base: 73469952, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[0].shmem Generated { by: ScmiAgent }
+8: Memory("platform.scmi[0].channels[1].shmem") SharedMemory(MemoryRegion { base: 73470080, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[1].shmem Generated { by: ScmiAgent }
+9: Memory("platform.scmi[0].channels[2].shmem") SharedMemory(MemoryRegion { base: 73470208, length: 128 })
+  Platform(ScmiAgent) Rw platform.scmi[0].channels[2].shmem Generated { by: ScmiAgent }
+10: Memory("remoteproc.cm7.flash") RemoteprocMemory { origin: 4096, length: 258048, reserved: false }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.flash Declared
+11: Memory("remoteproc.cm7.ram") RemoteprocMemory { origin: 536870912, length: 262144, reserved: false }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.ram Declared
+12: Memory("remoteproc.cm7.shmem") RemoteprocMemory { origin: 2283929600, length: 4096, reserved: true }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.shmem Declared
+13: Memory("remoteproc.cm7.vector") RemoteprocMemory { origin: 0, length: 4096, reserved: false }
+  Core(Mcore(Cm7)) Rw remoteproc.cm7.vector Declared
+14: Clock("busaon") Clock(ClockInfo { parent: None, gate: Some(Scmi { id: 43, root: "BUSAON", shared: true }), setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
+15: Clock("fro") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+16: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+17: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+
+functions
+Remoteproc { core: Mcore(Cm7), regions: [ResourceId(13), ResourceId(10), ResourceId(12), ResourceId(11)] }
+TimeDriver { core: Mcore(Cm7), timer: Some(ResourceId(0)), clock: Some(ResourceId(14)) }
+ScmiAgent { core: Mcore(Cm7), record: 0, window: ResourceId(5), channels: [(ResourceId(1), ResourceId(7)), (ResourceId(2), ResourceId(8)), (ResourceId(3), ResourceId(9))] }

@@ -20,12 +20,12 @@ async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError>
     hil::launched();
     platform_check::run(
         &mut p.LPUART2,
-        &mut p.LPI2C2,
+        &mut p.LPI2C4,
         p.PROBE_OUT,
         p.PROBE_IN,
         p.PLATFORM,
     )
     .await;
-    i2c_check::run(p.LPI2C2).await;
+    i2c_check::run(p.LPI2C4).await;
     exercise(spawner, c, |_| {}).await
 }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# HWCHK-E1.2 and HWCHK-E1.3. See dev/verification/serial-bus-runs.md.
+# HWCHK-E1.2 and HWCHK-E1.3. See dev/verification/index.md#serial-buses.
 
 [profile]
 chip          = "stm32mp257fak3"
@@ -37,30 +37,30 @@ mtu           = 128
 [clock.hse]
 rate = 40_000_000
 
-[clock.ck_flexgen_20]
+[clock.ck_flexgen_18]
 source = "hsi"
 prediv = 1
 findiv = 1
 
-[peripheral.spi1]
+[peripheral.spi6]
 owner    = "cm33"
 secure   = false
-pin.mosi = "PD9"
-pin.miso = "PD1"
-pin.sck  = "PD11"
+pin.mosi = "PC7"
+pin.miso = "PC4"
+pin.sck  = "PF7"
 
-[peripheral.i2c1]
+[peripheral.i2c2]
 owner     = "cm33"
 secure    = false
 frequency = 400_000
-pin.scl   = { drive = "open-drain", pad = "PA3", speed = "very-high" }
-pin.sda   = { drive = "open-drain", pad = "PA2", speed = "very-high" }
+pin.scl   = { drive = "open-drain", pad = "PF2", speed = "very-high" }
+pin.sda   = { drive = "open-drain", pad = "PF0", speed = "very-high" }
 
-[peripheral.i2c3]
+[peripheral.i2c8]
 owner   = "cm33"
 secure  = false
-pin.scl = { drive = "open-drain", pad = "PG1", speed = "very-high" }
-pin.sda = { drive = "open-drain", pad = "PG2", speed = "very-high" }
+pin.scl = { drive = "open-drain", pad = "PZ4", speed = "very-high" }
+pin.sda = { drive = "open-drain", pad = "PZ3", speed = "very-high" }
 
 [peripheral.hpdma3_channel0]
 owner = "cm33"

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[build]
+target-dir = "target"
+target     = "thumbv8m.main-none-eabihf"
+
+[env]
+DEFMT_LOG        = "info,rpmsg_counter_mcu=trace,consortium_ipc_memory=trace,consortium_runtime_mcu=trace"
+CONSORTIUM_RPMSG = "1"

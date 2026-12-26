@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "rpmsg-counter-mcu"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../shared/firmware.rs"
+
+[[bin]]
+name = "rpmsg-counter-mcu"
+path = "../../../shared/rpmsg/c-linux/mcu.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+rpmsg-common                  = { path = "../../../shared/rpmsg/common", version = "0.1.0" }
+consortium-core               = { features = ["defmt", "postcard"], workspace = true }
+consortium-ipc-memory         = { features = ["defmt"], workspace = true }
+consortium-ipc-rpmsg          = { workspace = true }
+consortium-runtime-mcu        = { features = ["defmt", "macros", "panic-handler"], workspace = true }
+consortium-hal-imx9.workspace = true
+consortium-pmi-cmse.workspace = true
+cortex-m.workspace            = true
+cortex-m-rt.workspace         = true
+defmt.workspace               = true
+embassy-executor.workspace    = true

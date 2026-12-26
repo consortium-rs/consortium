@@ -9,8 +9,8 @@
 #   sh peek.sh imx93-ccm <root> [root ...]   # an i.MX 93 CCM root, decoded
 #   sh peek.sh imx93-gpc                     # the CM33's GPC sleep control, decoded
 #
-# Example, the FRDM-i.MX93 LPI2C2 and LPUART2 roots:
-#   sh peek.sh imx93-ccm 34 26
+# Example, the FRDM-i.MX93 LPI2C4 and LPUART2 roots:
+#   sh peek.sh imx93-ccm 36 26
 
 set -eu
 

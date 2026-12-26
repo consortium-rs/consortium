@@ -18,6 +18,6 @@ async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError>
     let (p, c) = init(Config::default());
     hil::launched();
     dma_check::run(p.TPM1, p.DMA3_CH23, p.DMA3_CH24).await;
-    i2c_check::run(p.LPI2C2).await;
+    i2c_check::run(p.LPI2C4).await;
     exercise(spawner, c, |_| {}).await
 }

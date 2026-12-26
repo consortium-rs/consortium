@@ -6,9 +6,24 @@ the [project changelog](index.md) has one line per item.
 
 Work from before the roadmap existed is in the [project changelog](index.md).
 
+## RPMsg counter interoperability
+
+The C client and C responder tests now run under `consortium-ipc-rpmsg`.
+Both directions pass counter messages through `RpmsgRemote` and the host
+virtqueues. Unix datagrams connect the fixture to the C processes.
+The tests cover malformed requests, corrupt replies and counter wraparound.
+The example protocol stays in `examples/shared/rpmsg/common` as an unpublished
+workspace member and a test-only dependency of the transport.
+
+Both tests passed with the default and `unix` features in
+`just test communication host`. Run them alone with
+`cargo test -p consortium-ipc-rpmsg --test remote interop::`.
+The [R7 and R8 board runs](../verification/index.md#rpmsg-board-runs)
+still require hardware.
+
 ## Dec 26, 2026
 
-- **COM-A3 test suites.** The [wired runbook](../verification/wired-runs.md)
+- **COM-A3 test suites.** The [wired runbook](../verification/index.md#wired-ipc-com-a3)
   covers W1–W9 on i.MX 93 and STM32MP25. All three peer modes passed
   against the Rust transports over host pipes. CAN FD now accepts the
   three zero padding bytes on a 20-byte control frame containing a

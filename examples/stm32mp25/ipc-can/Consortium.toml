@@ -42,14 +42,14 @@ source = "hsi"
 prediv = 1
 findiv = 1
 
-[peripheral.fdcan1]
+[peripheral.fdcan3]
 owner  = "cm33"
-pin.tx = "PB9"
-pin.rx = "PB11"
+pin.tx = "PD2"
+pin.rx = "PD1"
 
 [[ipc.wired]]
 name       = "bus"
-peripheral = "fdcan1"
+peripheral = "fdcan3"
 role       = "primary"
 tx         = "Command"
 rx         = "SensorReading"

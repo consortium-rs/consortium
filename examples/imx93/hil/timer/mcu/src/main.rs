@@ -15,6 +15,6 @@ include!("../../../../../shared/hil/sensor.rs");
 async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError> {
     let (p, c) = init(Config::default());
     hil::launched();
-    timer_check::run(p.TPM3, p.TIMER_PHASE_A, p.TIMER_PHASE_B).await;
+    timer_check::run(p.TPM4, p.TIMER_PHASE_A, p.TIMER_PHASE_B).await;
     exercise(spawner, c, |_| {}).await
 }

@@ -47,4 +47,4 @@ IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(6), e
 DebugRing { core: Mcore(Cm33), memory: ResourceId(5), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(10), ResourceId(7), ResourceId(9), ResourceId(8)] }
 TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(0)), clock: Some(ResourceId(14)) }
-Gpio(Gpio { name: "led", pin: ResourceId(11), exti: None, mode: Some(Output), active: Low, initial: Some(Inactive), interrupt: None, use_: None })
+Gpio(Gpio { name: "led", pin: ResourceId(11), exti: None, mode: Some(Output), active: High, initial: Some(Inactive), interrupt: None, use_: None })

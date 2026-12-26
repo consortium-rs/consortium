@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[profile]
+chip        = "mimx9596xvt"
+devkit      = "imx95-15x15-frdm-rpmsg"
+deploy_root = "/opt/consortium"
+sysroot     = "/"
+workspace   = "nested"
+shared      = "../../shared/rpmsg/common"
+
+[endpoints]
+cm7 = "./mcu"
+
+[remoteproc.cm7]
+index  = 0
+vector = { length = 0x1000, origin = 0x0, reserve = false }
+flash  = { length = 0x3f000, origin = 0x1000, reserve = false }
+ram    = { length = 0x40000, origin = 0x20000000, reserve = false }
+
+[[ipc.channel]]
+name           = "counter"
+pattern        = "rpmsg"
+doorbell       = "mu7"
+primary        = "linux"
+secondary      = "cm7"
+mtu            = 8
+party.linux    = { foreign = true, type = "Packet" }
+party.cm7      = { type = "Packet" }
+config.address = 256
+config.service = "rpmsg-raw"

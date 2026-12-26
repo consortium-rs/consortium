@@ -62,7 +62,7 @@ and then generated**:
   shared by the client-application and trusted-application sides.
 - **HMI** — `consortium-hmi`, a backend-neutral command bridge between the UI and the
   application, with a shared `no_std` input-event model, adapted to Cog/WPE WebKit by
-  `consortium-hmi-webkit` (over the `cogcore-sys` bindings) or to the native PocketJS
+  `consortium-hmi-webkit` (over the external [`cogcore-sys`](https://github.com/consortium-rs/cogcore-sys) bindings) or to the native PocketJS
   runtime by `consortium-hmi-pocket`.
 - **PAC** — `consortium-pac-imx9` and `consortium-pac-stm32mp2`, generated `no_std`
   peripheral access crates produced from vendor material by the `just pac-*` recipes and
@@ -119,12 +119,7 @@ A sponsorship page is coming soon.
 
 Consortium is licensed under the [Apache License, Version 2.0](LICENSE).
 
-Two crates redistribute vendor material and carry compound SPDX expressions instead:
-
-| Crate             | SPDX                          |
-| ----------------- | ----------------------------- |
-| `consortium-data` | `Apache-2.0 AND BSD-3-Clause` |
-| `cogcore-sys`     | `Apache-2.0 AND MIT`          |
+`consortium-data` redistributes vendor data under `Apache-2.0 AND BSD-3-Clause`.
 
 Linux device trees are not bundled; `csti build --linux` reads them from the user's
 kernel checkout. Unless you state otherwise, any contribution you intentionally submit

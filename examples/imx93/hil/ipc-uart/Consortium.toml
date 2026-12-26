@@ -33,21 +33,21 @@ party.cm33    = { chan = 7, type = "SensorReading" }
 config.memory = { base = 0x00480000, length = 0x4000 }
 mtu           = 128
 
-[clock.lpuart2]
+[clock.lpuart3]
 source = "OSC24M"
 div    = 1
 
-[peripheral.lpuart2]
+[peripheral.lpuart3]
 owner  = "cm33"
-pin.tx = "UART2_TXD"
-pin.rx = "UART2_RXD"
+pin.tx = "GPIO_IO14"
+pin.rx = "GPIO_IO15"
 
-[peripheral.dma3_ch19]
+[peripheral.dma4_ch18]
 owner = "cm33"
 
 [[ipc.wired]]
 name       = "wire"
-peripheral = "lpuart2"
+peripheral = "lpuart3"
 role       = "secondary"
 tx         = "SensorReading"
 rx         = "Command"
@@ -57,5 +57,5 @@ mtu        = 128
 pattern     = "uart"
 baud        = 115_200
 chan        = 7
-dma.channel = "dma3_ch19"
+dma.channel = "dma4_ch18"
 dma.memory  = { base = 0x00488000, length = 1024 }

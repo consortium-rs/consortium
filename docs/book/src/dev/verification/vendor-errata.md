@@ -112,8 +112,8 @@ collects the reasons in one place.
   **EXPI on the right** of the header. This was checked against NXP's public PCB layout
   for the board, `LAY-94611_B2.brd`. Count from there before fitting a jumper or probe,
   such as the runtime run's GPIO_IO05-to-GPIO_IO06 jumper.
-- **Where:** [Runtime runs, FRDM-i.MX93](runtime-runs.md#frdm-imx93) and
-  [Platform runs, FRDM-i.MX93](platform-runs.md#frdm-imx93-sup-c29).
+- **Where:** [Runtime runs, FRDM-i.MX93](index.md#frdm-imx93) and
+  [Platform runs, FRDM-i.MX93](index.md#frdm-imx93-sup-c29).
 - **Status:** not reported.
 
 ### `imx-gpu-sdk` recipe

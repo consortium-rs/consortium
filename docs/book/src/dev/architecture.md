@@ -106,7 +106,7 @@ kernel, not each other.
 | Toolchain     | The manifest, chip databases, validation, lowering, code generation, builds | `consortium-data`, `consortium-cfg`, `consortium-builder`, `csti`                                                  | `SUP` today |
 | Support       | Implementations for specific silicon                                        | `consortium-pac-*`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse` | `SUP`       |
 | Communication | Moving typed messages between cores and chips                               | `consortium-ipc-memory`, `-uart`, `-can`, `-rpmsg`, `consortium-dbg-memory`, `consortium-dbg-rpmsg`; later FFI     | `COM`       |
-| Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`, `cogcore-sys`; later NPU and CRY                 | `EXP`       |
+| Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`; later NPU and CRY                                | `EXP`       |
 
 ### Toolchain
 
@@ -146,7 +146,9 @@ The `unix` feature enables the Linux Tokio adapter over `rpmsg_char`.
 Generated modules use the endpoint storage and `Instance` contract in
 `consortium-ipc-memory` for both transports. Only memory channels implement
 `MemoryInstance`. RPMsg firmware shares one `remote::Bus` per controller.
-`HostRing` models the kernel's queues for tests. FFI (`COM-B2`) is planned. The layer consumes the kernel's
+`HostRing` models the kernel's queues for tests. The C/Rust interoperability
+tests use the example counter protocol (`rpmsg-common`) as a dev-dependency.
+FFI (`COM-B2`) is planned. The layer consumes the kernel's
 transport traits and mechanisms and names no chip: wired transports take any driver
 implementing the kernel's byte or frame seam.
 
@@ -173,6 +175,9 @@ later NPU inference (`EXP-C`) and Cortex-M crypto (`EXP-D`, CRY). The
 [Expansion roadmap](roadmap/expansion.md) describes the planned backends.
 The kernel supplies the shared contracts. For example, the TEE's parameter conversion uses
 the kernel's `codec`, and the HMI's input events are `IpcSafe`.
+On Linux, `consortium-hmi-webkit` owns the safe Cog wrappers and uses
+[`cogcore-sys`](https://github.com/consortium-rs/cogcore-sys) from crates.io
+for raw bindings and bundled Cog Core sources.
 
 ## Rules
 

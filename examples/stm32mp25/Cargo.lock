@@ -274,6 +274,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "consortium-dbg-rpmsg"
+version = "0.8.0"
+dependencies = [
+ "atomic-waker",
+ "consortium-core",
+ "consortium-ipc-rpmsg",
+ "critical-section",
+ "embassy-futures",
+]
+
+[[package]]
 name = "consortium-hal"
 version = "0.8.0"
 dependencies = [
@@ -397,7 +408,9 @@ version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg-memory",
+ "consortium-dbg-rpmsg",
  "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
  "consortium-macros",
  "defmt-decoder",
  "defmt-parser",
@@ -415,6 +428,7 @@ version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-dbg-memory",
+ "consortium-dbg-rpmsg",
  "consortium-ipc-can",
  "consortium-ipc-memory",
  "consortium-ipc-uart",
@@ -1943,6 +1957,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpmsg-common"
+version = "0.1.0"
+dependencies = [
+ "consortium-core",
+ "serde",
+]
+
+[[package]]
+name = "rpmsg-counter-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-app",
+ "rpmsg-common",
+ "tokio",
+]
+
+[[package]]
+name = "rpmsg-counter-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-stm32mp2",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-futures",
+ "rpmsg-common",
+]
+
+[[package]]
 name = "rustc_version"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2216,6 +2269,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "stm32mp25-ipc-rpmsg-debug-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "stm32mp25-ipc-rpmsg-debug-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-stm32mp2",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-futures",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
 name = "stm32mp25-ipc-rpmsg-mcu"
 version = "0.8.0"
 dependencies = [
@@ -2230,6 +2315,37 @@ dependencies = [
  "defmt 1.2.0",
  "embassy-executor",
  "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
+name = "stm32mp25-ipc-rpmsg-openamp-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "stm32mp25-ipc-rpmsg-tty-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-stm32mp2",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-futures",
  "melt-pot-shared",
 ]
 

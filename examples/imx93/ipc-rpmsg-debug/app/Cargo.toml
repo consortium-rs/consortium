@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "imx93-ipc-rpmsg-debug-app"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../shared/rpmsg/interop.rs"
+
+[[bin]]
+name = "imx93-ipc-rpmsg-debug-app"
+path = "../../../shared/rpmsg/app.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace = true
+consortium-core = { features = ["mimx93", "postcard", "std"], workspace = true }
+consortium-ipc-memory = { features = ["std"], workspace = true }
+consortium-ipc-rpmsg = { features = ["unix"], workspace = true }
+consortium-runtime-app = { default-features = false, features = [
+  "dbg-rpmsg",
+  "ipc-shm",
+  "macros",
+  "mimx93",
+], path = "../../../../crates/consortium-runtime-app", version = "0.8.0" }
+tokio.workspace = true

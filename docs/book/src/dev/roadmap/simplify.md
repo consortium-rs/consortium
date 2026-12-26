@@ -9,7 +9,7 @@ incompatible build targets, or heavy dependencies that most users can skip.
       API size, compile times and generated Rust size together.
 - [x] **`CLN-B` Crate consolidation.** [Done (2026-12-16)](../changelog/maintenance.md#dec-16-2026).
 - [x] **`CLN-C` API cleanup.** [Done (2026-12-18)](../changelog/maintenance.md#dec-18-2026).
-- [ ] **[CLN-D Generated code and examples](#cln-d-generated-code-and-examples).**
+- [x] **[CLN-D Generated code and examples](#cln-d-generated-code-and-examples).** [Done](../changelog/maintenance.md#dec-26-2026).
 - [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
       The [guide](../../content/guide/index.md) and six reference chapters cover
       the current workspace. Contributor assistance lives alongside the source.
@@ -23,7 +23,7 @@ incompatible build targets, or heavy dependencies that most users can skip.
 
 ## CLN-D Generated code and examples
 
-The [COM-A3 wired suites](../verification/wired-runs.md) use the family
+The [COM-A3 wired suites](../verification/index.md#wired-ipc-com-a3) use the family
 projects and explicit HIL runner from `CLN-D1`. Track generated Rust size under `CLN-A` and move repeated
 logic into runtime helpers where possible.
 
@@ -75,29 +75,18 @@ does not establish hardware support.
 
 ## CLN-G Package consolidation
 
-Both steps are open and can land independently. The final toolchain has
+The Cog bindings are external. The CLI move remains open. The final toolchain has
 three library packages. `consortium-data` owns schema and chip data,
 `consortium-cfg` builds the [SUP-F2 browser adapter](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary),
 and `consortium-builder` builds the native CLI.
 
 ### CLN-G1 Extract cogcore-sys
 
-Move the raw bindings, vendored Cog sources, headers, build script and
-license notices together to a standalone repository. Keep the safe Cog
-wrappers and HMI integration in `consortium-hmi-webkit`.
-
-1. Preserve the crates.io package name, ownership and release history.
-   Replace inherited workspace metadata with standalone values and document
-   the vendored revision and native dependencies.
-2. Establish independent Linux CI for the packaged sources and bindings.
-   Verify the host, AArch64 and Armv7 builds against the supported WPE SDKs.
-3. Switch `consortium-hmi-webkit` to a verified registry release before
-   removing the local package. Update the lockfile, host and cross-target
-   recipes, publishing order and Rust upgrade checks.
-
-**Exit check.** Run the WebKit integration tests from a clean checkout
-without a sibling bindings repository. Verify the published package includes
-the C sources and licenses and that the release pipeline no longer publishes it.
+Completed. [Implementation and verification](../changelog/maintenance.md#cln-g1-cog-bindings).
+The [standalone crate](https://github.com/consortium-rs/cogcore-sys) owns
+the raw bindings, vendored sources, licenses and Linux CI.
+`consortium-hmi-webkit` retains the safe wrappers and consumes the published
+`cogcore-sys` 0.8.0 release. No sibling checkout is required.
 
 ### CLN-G2 Move csti into consortium-builder
 
@@ -132,22 +121,20 @@ Retire the standalone workspace package once those paths work.
 
 ## Workspace size
 
-Prefer **30 or fewer workspace members**. The projection reaches 30
-with the four proposed NPU and CRY packages. If a change would exceed 30, explain why an existing crate or
-feature cannot meet the requirement. The count alone does not block a
-necessary addition.
+Prefer **30 or fewer workspace members**. Both shared example packages
+count even though neither publishes. The proposed CRY HALs need separate
+packages for their distinct chip dependencies. Revisit the count before
+adding the last backend.
 
-| Milestone                                                                | Change                                              | Workspace members |
-| ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------: |
-| Current                                                                  | 26 packages under `crates/` and `examples/shared`   |                27 |
-| [CLN-G1](#cln-g1-extract-cogcore-sys)                                    | Consume `cogcore-sys` from the registry             |                26 |
-| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`            |                25 |
-| [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)       | Add both debug backends and retire `consortium-dbg` |                26 |
-| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`       |                26 |
-| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                                |                27 |
-| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                                |                28 |
-| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                       |                29 |
-| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets     |                30 |
+| Milestone                                                                | Change                                          | Workspace members |
+| ------------------------------------------------------------------------ | ----------------------------------------------- | ----------------: |
+| Current after [CLN-G1](#cln-g1-extract-cogcore-sys)                      | 26 publishable packages and two shared examples |                28 |
+| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`        |                27 |
+| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`   |                27 |
+| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                            |                28 |
+| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                            |                29 |
+| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                   |                30 |
+| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets |                31 |
 
 Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
 Additional binary targets and registry dependencies do not add members.

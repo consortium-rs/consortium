@@ -17,6 +17,11 @@ available to consumers.
 A resource identifies hardware. A grant associates its use with an owner.
 A peripheral and its pads can therefore participate in the same conflict
 analysis as GPIO, chip selects and reservations from the imported board tree.
+When a controller moves to firmware, BSP import and Linux emission use
+the same translated register addresses to identify the disabled node.
+Only that consumer releases its pinctrl groups. A second enabled consumer
+on the same pads still produces `CFG0111`.
+
 A memory window also has a set of cores that can address it. Visibility
 depends on grants as well as numerical address ranges.
 

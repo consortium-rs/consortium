@@ -167,7 +167,7 @@ fmt-check:
 # Format only Consortium workspace crates. Running `cargo fmt` from the virtual
 # workspace also discovers local path dependencies, including vendor submodules.
 rustfmt *args:
-    @for manifest in crates/*/Cargo.toml examples/shared/Cargo.toml; do \
+    @for manifest in crates/*/Cargo.toml examples/shared/Cargo.toml examples/shared/rpmsg/common/Cargo.toml; do \
         cargo fmt --manifest-path "$manifest" {{ args }} || exit 1; \
     done
 
@@ -196,7 +196,7 @@ check:
 # ── Release (crates.io) ──────────────────────────────────────────────────────
 
 # Crates that cannot build on macOS; excluded from the macOS-only dry run
-nonlinux_excludes := "--exclude cogcore-sys --exclude consortium-hmi-webkit --exclude consortium-runtime-app"
+nonlinux_excludes := "--exclude consortium-hmi-webkit --exclude consortium-runtime-app"
 
 # Report which crate names are already claimed on crates.io
 publish-names:
@@ -290,12 +290,10 @@ test-expansion-hmi-host:
     cargo check -p consortium-hmi --no-default-features
     cargo test -p consortium-hmi-pocket
     cargo test -p consortium-hmi-webkit
-    cargo test -p cogcore-sys
 
 # Run/compile HMI tests for aarch64 Linux.
 test-hmi-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core HMI tests require Linux"; exit 1; }
-    cargo test -p cogcore-sys --target {{ a64_target }}
     cargo test -p consortium-hmi --target {{ a64_target }}
     cargo test -p consortium-hmi-webkit --target {{ a64_target }}
     cargo test -p consortium-hmi-pocket --target {{ a64_target }}
@@ -303,7 +301,6 @@ test-hmi-a64:
 # Run/compile HMI tests for armv7 Linux.
 test-hmi-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core HMI tests require Linux"; exit 1; }
-    cargo test -p cogcore-sys --target {{ a32_target }}
     cargo test -p consortium-hmi --target {{ a32_target }}
     cargo test -p consortium-hmi-webkit --target {{ a32_target }}
     cargo test -p consortium-hmi-pocket --target {{ a32_target }}
@@ -467,7 +464,6 @@ test-support-host:
 
 # Transport backends, debug ring and host decoder.
 test-communication-host:
-    cargo test --manifest-path examples/rpmsg-common/Cargo.toml
     cargo test -p consortium-ipc-rpmsg
     cargo test -p consortium-ipc-rpmsg --features unix --lib --test remote
     cargo test -p consortium-ipc-memory

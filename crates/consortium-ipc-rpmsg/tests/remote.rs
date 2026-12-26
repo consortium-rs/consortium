@@ -14,6 +14,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+#[cfg(unix)]
+#[path = "remote/interop.rs"]
+mod interop;
+
 use atomic_waker::AtomicWaker;
 use consortium_core::{
     RecvTransport, SendTransport, TryError, TryRecvTransport, TrySendTransport, UncachedRegion,

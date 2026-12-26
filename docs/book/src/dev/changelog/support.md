@@ -1237,7 +1237,7 @@ changed. The work landed in data, platform plumbing and new chips:
 - **SUP-E1.6.** Added i.MX 9 TPM quadrature and one-pulse modes. The register
   sequence follows the pinned MCUX device headers, the MCUXpresso TPM driver
   and the Linux i.MX TPM counter reset sequence. The
-  [HWCHK-E1.6 board runs](../verification/timer-runs.md) are pending.
+  [HWCHK-E1.6 board runs](../verification/index.md#timer-loopback) are pending.
 - **SUP-E1.5.** Enabled the 20-entry enhanced RX FIFO on i.MX 93/95/952,
   with a legacy RX FIFO path for classic CAN. Both HALs program standard and
   extended identifier filters at construction, support FIFO-ordered TX, and
@@ -1248,7 +1248,7 @@ changed. The work landed in data, platform plumbing and new chips:
   [RM0457](https://docs.dirba.io/rm0457-stm32mp23-25/83-controller-area-network-with-flexible-data-rate-fdcan/),
   [RM0506](https://www.st.com/resource/en/reference_manual/rm0506-stm32mp21xx-advanced-armbased-3264bit-mpus-stmicroelectronics.pdf)
   and the pinned STM32CubeMP2 CMSIS headers. The
-  [HWCHK-E1.5 board runs](../verification/can-runs.md) are pending.
+  [HWCHK-E1.5 board runs](../verification/index.md#can-loopback) are pending.
 - **SUP-E1.4.** Added MP25 LPDMA channel bindings, typed request routes and
   OP-TEE RIF grants. Both DMA HALs apply transfer priority and build finite
   scatter-gather lists. Register layouts and linking follow the pinned
@@ -1257,12 +1257,12 @@ changed. The work landed in data, platform plumbing and new chips:
   [NXP AN14726](https://www.nxp.com/docs/en/application-note/AN14726.pdf),
   [Linux eDMA](https://github.com/torvalds/linux/blob/master/drivers/dma/fsl-edma-common.h)
   and [Embassy's eDMA builder](https://github.com/embassy-rs/embassy/blob/main/embassy-mcxa/src/dma.rs).
-  The [HWCHK-E1.4 board runs](../verification/dma-runs.md) are pending.
+  The [HWCHK-E1.4 board runs](../verification/index.md#dma-scatter) are pending.
 - **SUP-E1.1.** Added configurable framing and line controls, the `Uart9`
   word API, idle-terminated reads, typed UART DMA and circular DMA receive.
   Register programming follows the pinned MCUX LPUART header and
   [STM32MP2 RM0457 USART](https://docs.dirba.io/rm0457-stm32mp23-25/78-universal-synchronous-asynchronous-receiver-transmitter-usar/).
-  The [HWCHK-E1.1 board runs](../verification/uart-runs.md) are pending.
+  The [HWCHK-E1.1 board runs](../verification/index.md#uart-loopback) are pending.
 
 ### Dec 25, 2026
 

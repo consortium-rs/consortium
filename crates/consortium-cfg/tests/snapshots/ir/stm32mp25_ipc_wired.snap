@@ -1,16 +1,16 @@
 stm32mp257fak3 Stm32mp2
 
 resources
-0: Peripheral("FDCAN1") Peripheral { singleton: "FDCAN1" }
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1.owner Declared
+0: Peripheral("FDCAN3") Peripheral { singleton: "FDCAN3" }
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3.owner Declared
 1: Peripheral("USART6") Peripheral { singleton: "USART6" }
   Core(Mcore(Cm33)) Rw peripheral.usart6.owner Declared
 2: DmaChannel("HPDMA3_Channel0") Peripheral { singleton: "HPDMA3_Channel0" }
   Core(Mcore(Cm33)) Rw peripheral.hpdma3_channel0.owner Declared
-3: Pad("PB11") Pad { mux: Af(7), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1.pin.rx Declared
-4: Pad("PB9") Pad { mux: Af(7), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1.pin.tx Declared
+3: Pad("PD1") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.rx Declared
+4: Pad("PD2") Pad { mux: Af(9), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.tx Declared
 5: Pad("PF13") Pad { mux: Af(3), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.usart6.pin.tx Declared
 6: Pad("PF14") Pad { mux: Af(3), electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
@@ -42,9 +42,9 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 18: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
-19: GpioPort("GPIOB") Intrinsic
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1.pin.rx Implied { by: Pad("PB11") }
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1.pin.tx Implied { by: Pad("PB9") }
+19: GpioPort("GPIOD") Intrinsic
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.rx Implied { by: Pad("PD1") }
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.tx Implied { by: Pad("PD2") }
 20: GpioPort("GPIOF") Intrinsic
   Core(Mcore(Cm33)) Rw peripheral.usart6.pin.cts Implied { by: Pad("PF15") }
   Core(Mcore(Cm33)) Rw peripheral.usart6.pin.rx Implied { by: Pad("PF14") }
@@ -55,7 +55,7 @@ resources
 23: Clock("ck_flexgen_20") Clock(ClockInfo { parent: Some(ResourceId(29)), gate: None, setting: Root { div: 1 }, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("ck_flexgen_20")])), check: true, expectations: [], requests: [] })
 24: Clock("ck_flexgen_26") Clock(ClockInfo { parent: Some(ResourceId(29)), gate: None, setting: Root { div: 1 }, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("ck_flexgen_26")])), check: true, expectations: [], requests: [] })
 25: Clock("ck_ker_fdcan") Clock(ClockInfo { parent: Some(ResourceId(24)), gate: Some(Rcc { register: "FDCANCFGR", offset: 2016, enable: 1, reset: Some(0), lp_enable: Some(2), shared: true }), setting: Gate, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
-  Core(Mcore(Cm33)) Rw peripheral.fdcan1 Implied { by: Peripheral("FDCAN1") }
+  Core(Mcore(Cm33)) Rw peripheral.fdcan3 Implied { by: Peripheral("FDCAN3") }
 26: Clock("ck_ker_hpdma3") Clock(ClockInfo { parent: Some(ResourceId(30)), gate: Some(Rcc { register: "HPDMA3CFGR", offset: 1380, enable: 1, reset: Some(0), lp_enable: Some(2), shared: true }), setting: Gate, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.hpdma3_channel0 Implied { by: DmaChannel("HPDMA3_Channel0") }
 27: Clock("ck_ker_usart6") Clock(ClockInfo { parent: Some(ResourceId(23)), gate: Some(Rcc { register: "USART6CFGR", offset: 1936, enable: 1, reset: Some(0), lp_enable: Some(2), shared: false }), setting: Gate, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
@@ -68,12 +68,12 @@ resources
 33: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
-Driver(Driver { name: "fdcan1", instance: ResourceId(0), pins: [("rx", ResourceId(3)), ("tx", ResourceId(4))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(25)) })
+Driver(Driver { name: "fdcan3", instance: ResourceId(0), pins: [("rx", ResourceId(3)), ("tx", ResourceId(4))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(25)) })
 Driver(Driver { name: "hpdma3_channel0", instance: ResourceId(2), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(26)) })
 Driver(Driver { name: "usart6", instance: ResourceId(1), pins: [("cts", ResourceId(7)), ("rts", ResourceId(8)), ("rx", ResourceId(6)), ("tx", ResourceId(5))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(27)) })
 IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(13), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(11), data: ResourceId(9), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(11), data: ResourceId(10), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(12), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(18), ResourceId(15), ResourceId(17), ResourceId(16)] }
 TimeDriver { core: Mcore(Cm33), timer: None, clock: None }
-Wired { core: Mcore(Cm33), link: WiredChannel { name: "bus", peripheral: "fdcan1", role: Primary, tx: "Command", rx: "SensorReading", mtu: 128, codec: Postcard, config: Can { tx_id: 544, rx_id: 545, extended: false, bitrate: 500000, data_bitrate: None } }, port: ResourceId(0), dma: None }
+Wired { core: Mcore(Cm33), link: WiredChannel { name: "bus", peripheral: "fdcan3", role: Primary, tx: "Command", rx: "SensorReading", mtu: 128, codec: Postcard, config: Can { tx_id: 544, rx_id: 545, extended: false, bitrate: 500000, data_bitrate: None } }, port: ResourceId(0), dma: None }
 Wired { core: Mcore(Cm33), link: WiredChannel { name: "serial", peripheral: "usart6", role: Secondary, tx: "SensorReading", rx: "Command", mtu: 128, codec: Postcard, config: Uart { chan: 7, baud: 115200, rts_cts: true, dma: Some(UartDma { channel: "hpdma3_channel0", memory: MemoryRegion { base: 425984, length: 1024 } }) } }, port: ResourceId(1), dma: Some((ResourceId(2), ResourceId(14))) }

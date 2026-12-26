@@ -25,7 +25,7 @@
 //!   as zero (the core runs non-secure), and `__pmi_cmse_version()` answers the
 //!   crate's `facts::ABI_VERSION` (2) with the table hash. The AP's breadcrumb decoder reports the stage only
 //!   when it stops short, so reaching this line is the "stage complete".
-//! - `HIL P2` ownership: LPUART2 and LPI2C2 read back `VERID` under a claim;
+//! - `HIL P2` ownership: LPUART2 and LPI2C4 read back `VERID` under a claim;
 //!   LPI2C1 (Linux's, not in the table) bus-faults on a read; a `*_raw`
 //!   constructor on LPI2C1 is refused as `NotGranted`, not a fault; a change
 //!   to LPUART2's CCM root divider does not take, and a write to an IOMUXC mux
@@ -53,7 +53,7 @@ use consortium_hal_imx9::gpio::{self, Flex, FlexMode, Input, InputMode};
 use consortium_hal_imx9::hal::pmi::{ClockId, ClockProvider};
 use consortium_hal_imx9::i2c::{self, ConfigError, I2c};
 use consortium_hal_imx9::pac::peripherals::lpuart::LPUART;
-use consortium_hal_imx9::peripherals::{LPI2C1, LPI2C2, LPUART2};
+use consortium_hal_imx9::peripherals::{LPI2C1, LPI2C4, LPUART2};
 use consortium_hal_imx9::uart::{self, Uart};
 use consortium_hal_imx9::{Assigned, clock};
 use consortium_pmi_cmse::facts::ABI_VERSION;
@@ -67,7 +67,7 @@ const CPUID: usize = 0xE000_ED00;
 const CPUID_NS_ALIAS: usize = 0xE002_ED00;
 const LPUART2_BASE: usize = 0x4439_0000;
 const LPI2C1_VERID: usize = 0x4434_0000;
-const LPI2C2_VERID: usize = 0x4435_0000;
+const LPI2C4_VERID: usize = 0x4254_0000;
 /// CCM root 26 (LPUART2) control: `CCM + 26 * 0x80`.
 const CCM_LPUART2_ROOT: usize = 0x4445_0000 + 26 * 0x80;
 /// The low bit of the root's `DIV` field (bits 7:0).
@@ -89,13 +89,13 @@ unsafe extern "C" {
 /// Run the stages; never returns early, so every stage prints its verdict.
 pub async fn run(
     lpuart2: &mut Assigned<'static, LPUART2>,
-    lpi2c2: &mut Assigned<'static, LPI2C2>,
+    lpi2c4: &mut Assigned<'static, LPI2C4>,
     out: gpio::Assigned<'static, FlexMode>,
     input: gpio::Assigned<'static, InputMode>,
     mut platform: Cmse,
 ) {
     p1_handover(&platform);
-    p2_ownership(lpuart2, lpi2c2);
+    p2_ownership(lpuart2, lpi2c4);
     p3_cmse(lpuart2, &mut platform).await;
     p4_clocks(&mut platform).await;
     p5_pins(lpuart2);
@@ -141,7 +141,7 @@ fn p1_handover(platform: &Cmse) {
     );
 }
 
-fn p2_ownership(lpuart2: &mut Assigned<'static, LPUART2>, lpi2c2: &mut Assigned<'static, LPI2C2>) {
+fn p2_ownership(lpuart2: &mut Assigned<'static, LPUART2>, lpi2c4: &mut Assigned<'static, LPI2C4>) {
     // Claimed blocks: a driver holds the gate while VERID is read.
     let uart_verid = match Uart::new_blocking(lpuart2.reborrow(), uart::Config::default()) {
         Ok(uart) => {
@@ -154,19 +154,19 @@ fn p2_ownership(lpuart2: &mut Assigned<'static, LPUART2>, lpi2c2: &mut Assigned<
             0
         }
     };
-    let i2c_verid = match I2c::new_blocking(lpi2c2.reborrow(), i2c::Config::default()) {
+    let i2c_verid = match I2c::new_blocking(lpi2c4.reborrow(), i2c::Config::default()) {
         Ok(i2c) => {
-            let verid = read(LPI2C2_VERID);
+            let verid = read(LPI2C4_VERID);
             drop(i2c);
             verid
         }
         Err(e) => {
-            defmt::error!("HIL P2 LPI2C2 driver refused: {}", defmt::Debug2Format(&e));
+            defmt::error!("HIL P2 LPI2C4 driver refused: {}", defmt::Debug2Format(&e));
             0
         }
     };
     defmt::info!(
-        "HIL P2 claimed LPUART2 VERID={=u32:#x} LPI2C2 VERID={=u32:#x}",
+        "HIL P2 claimed LPUART2 VERID={=u32:#x} LPI2C4 VERID={=u32:#x}",
         uart_verid,
         i2c_verid
     );

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "stm32mp25-ipc-rpmsg-tty-mcu"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../shared/rpmsg/interop.rs"
+
+[[bin]]
+name = "stm32mp25-ipc-rpmsg-tty-mcu"
+path = "../../../shared/rpmsg/mcu.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace         = true
+consortium-core                   = { features = ["defmt", "postcard"], workspace = true }
+consortium-ipc-memory             = { features = ["defmt"], workspace = true }
+consortium-ipc-rpmsg              = { workspace = true }
+consortium-runtime-mcu            = { features = ["defmt", "logger", "macros"], workspace = true }
+consortium-hal-stm32mp2.workspace = true
+cortex-m.workspace                = true
+cortex-m-rt.workspace             = true
+defmt.workspace                   = true
+embassy-executor.workspace        = true
+embassy-futures.workspace         = true

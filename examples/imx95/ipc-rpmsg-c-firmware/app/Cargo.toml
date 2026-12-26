@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "rpmsg-counter-app"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../shared/application.rs"
+
+[[bin]]
+name = "rpmsg-counter-app"
+path = "../../../shared/rpmsg/c-firmware/app.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+rpmsg-common                     = { path = "../../../shared/rpmsg/common", version = "0.1.0" }
+consortium-core                  = { features = ["mimx95", "postcard", "std"], workspace = true }
+consortium-ipc-memory            = { features = ["std"], workspace = true }
+consortium-ipc-rpmsg             = { features = ["unix"], workspace = true }
+consortium-runtime-app.workspace = true
+tokio                            = { features = ["time"], workspace = true }

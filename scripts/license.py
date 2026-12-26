@@ -49,7 +49,7 @@ def eligible(path: Path) -> bool:
         return False
     if path.match("crates/consortium-hal-*/src/peripherals/*.rs"):
         return False
-    return path.name != "bindings_pregenerated.rs" and ".gen." not in path.name
+    return ".gen." not in path.name
 
 
 def sources() -> list[Path]:

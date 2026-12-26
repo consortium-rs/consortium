@@ -50,7 +50,7 @@ Run non-Rust-build work directly on the host: Git and GitHub operations, Python 
 
 - **macOS** — route Rust builds, tests, Clippy, and publish verification through the
   full Linux container (`just linux-full '...'`). Linux-only
-  crates (`consortium-runtime-app`, `cogcore-sys`, `consortium-hmi-webkit`)
+  crates (`consortium-runtime-app`, `consortium-hmi-webkit`)
   cannot compile natively at all. See the [container notes](docs/book/src/dev/maintenance/assistance.md).
   Do not set a global `CARGO_TARGET_DIR`, and pass a routable `--dns`.
 - **Linux** — the standard host environment and normal `just`/`cargo` commands.
@@ -189,6 +189,6 @@ useful information for a reviewer. A silent submission is not.
 ## License
 
 By contributing, you agree that your contributions are licensed under the Apache License,
-Version 2.0, unless you state otherwise. Note the exceptions for crates that redistribute
-vendor material (`consortium-data`, `cogcore-sys`). Linux device-tree sources are
+Version 2.0, unless you state otherwise. See `consortium-data` for the additional terms on
+redistributed vendor material. Linux device-tree sources are
 not bundled; tests use synthetic fixtures or an explicit kernel checkout.

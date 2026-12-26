@@ -7,7 +7,7 @@
 # stages. Fit a jumper from GPIO_IO05 to GPIO_IO06 (the pads of the SUP-C2.9
 # GPIO check, which Linux's FRDM device tree leaves alone). Build with
 # `csti build --manifest Consortium.toml --dist dist-runtime`; the
-# runbook is `docs/book/src/dev/verification/runtime-runs.md`.
+# runbook is `docs/book/src/dev/verification/index.md#runtime-runs-sup-d`.
 
 # melt-pot on i.MX93: CA55 Linux application + CM33 real-time firmware.
 #

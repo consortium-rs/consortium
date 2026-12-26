@@ -55,7 +55,8 @@ Keep service registration and response futures in `consortium-hmi` independent
 of the backend and executor. Preserve the `no_std`, `IpcSafe` input model in
 `consortium_hmi::input`.
 
-- Keep raw Cog bindings in `cogcore-sys`. In `consortium-hmi-webkit::cog`,
+- Keep raw Cog bindings in the [standalone repository](https://github.com/consortium-rs/cogcore-sys).
+  Consume published releases from crates.io. In `consortium-hmi-webkit::cog`,
   expose GLib/GIO types through safe wrappers and document ownership, refcounts
   and lifetimes at each unsafe block. Verify debug URL and packaged dist behavior.
 - See the [HMI guide](../../content/introduction/hmi.md). Keep the Rust

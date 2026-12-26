@@ -1,37 +1,35 @@
-# Board Verification
+# Hardware runbook
 
-This section holds how Consortium is checked on hardware: the hardware-in-the-loop
-procedure below and its plans ([Stage-C Platform Runs](platform-runs.md),
-[SUP-D Runtime Runs](runtime-runs.md),
-[Re-runs Without a Cold Reset](rerun-state.md) and its [SUP-R plan](sup-r-rerun-plan.md)),
-the dated [engineering logs](log/index.md), and the [vendor errata](vendor-errata.md)
-found along the way. The [board history](../changelog/boards.md) records previous runs.
-
-For Consortium, the ground truth is the code running on real hardware. Host tests, fake
-MMIO and mock doorbells cover the protocol logic; the HIL run is what proves a chip's
-doorbell, shared memory, remoteproc load and debug ring work together on a board.
+Start with the [board procedure](#procedure) and [header wiring](#header-wiring).
+Choose one suite at a time. Power off before moving jumpers or changing peers.
+Record the firmware revision, boot image, wiring, checksums and stage results
+in the [engineering log](log/index.md). See [vendor errata](vendor-errata.md),
+[restart limits](rerun-state.md), the [SUP-R plan](sup-r-rerun-plan.md) and
+[board history](../changelog/boards.md) before comparing results.
 
 ## Project map
 
-From `examples/<family>/`, use the following paths for imx93, imx95 and stm32mp25.
-Each directory has a `Consortium.toml`, an application and firmware.
+Paths are relative to `examples/<family>/`. Each project has a
+`Consortium.toml`. For foreign peers, build only the Rust side with `csti`.
 
-| Former melt-pot manifest       | Project                                                               | Availability                                       |
-| ------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------- |
-| `Consortium.toml`              | `melt-pot/`                                                           | All three                                          |
-| `Consortium.rich.toml`         | `rich/`                                                               | All three, resource inspection                     |
-| `Consortium.<suite>.toml`      | `hil/bringup/`, `hil/platform/`, `hil/dma/`                           | All three                                          |
-| `Consortium.<suite>.toml`      | `hil/runtime/`, `hil/uart/`, `hil/can/`, `hil/scatter/`, `hil/timer/` | imx93 and stm32mp25                                |
-| `Consortium.serial_buses.toml` | `hil/serial-buses/`                                                   | stm32mp25                                          |
-| `Consortium.<suite>.toml`      | `hil/scmi/`, `hil/refusal/`, `hil/tee/`, `hil/hmi/`                   | imx95                                              |
-| `Consortium.wired.toml`        | `ipc-wired/`                                                          | imx93 and stm32mp25, compile-only combined fixture |
+| Procedure                                                                                           | Project                                                | Families              |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------- |
+| [Bring-up](#procedure) and [ownership](#inspect-resource-ownership)                                 | `hil/bringup`, `rich`                                  | All three             |
+| [Platform](#platform-runs-sup-c)                                                                    | `hil/platform`, plus `hil/refusal` on imx95            | All three             |
+| [Runtime](#runtime-runs-sup-d)                                                                      | `hil/runtime`                                          | imx93, stm32mp25      |
+| [DMA](#dma-check-sup-a1), [IRQ](#irq-check-sup-a3), [I2C](#i2c-check-sup-a4)                        | `hil/dma`                                              | See individual checks |
+| [SCMI](#scmi-check-sup-b2-sup-b24)                                                                  | `hil/scmi`, also `hil/tee` and `hil/hmi` for expansion | imx95                 |
+| [UART](#uart-loopback), [CAN](#can-loopback), [timer](#timer-loopback), [DMA scatter](#dma-scatter) | `hil/uart`, `hil/can`, `hil/timer`, `hil/scatter`      | imx93, stm32mp25      |
+| [SPI and I²C](#serial-buses)                                                                        | `hil/serial-buses`                                     | stm32mp25             |
+| [Wired IPC](#wired-ipc-com-a3)                                                                      | `hil/ipc-uart`, `hil/ipc-can`, `hil/ipc-can-fd`        | imx93, stm32mp25      |
+| [RPMsg and memory](#rpmsg-board-runs)                                                               | `hil/ipc-rpmsg`, `hil/ipc-memory`, `ipc-rpmsg-*`       | All three             |
 
 Run `sh scripts/hil/run.sh imx93 platform --stages` on the host to list
 the grading contract. Replace `--stages` with the staged directory on the
 board. The suite name selects the expected application and stages. For
 `ipc-memory` and `ipc-rpmsg`, copy the entire `scripts/hil/` directory.
 These projects use the memory and pair checks in the RPMsg runner below.
-Use the [wired IPC runbook](wired-runs.md) for `ipc-uart`, `ipc-can` and
+See the [wired IPC section](#wired-ipc-com-a3) for `ipc-uart`, `ipc-can` and
 `ipc-can-fd` on imx93 and stm32mp25. These suites require a physical peer.
 
 ## Boards
@@ -47,13 +45,79 @@ Later investigations on the same boards are in the
 [Phase 2 hardware checks](log/dec-2-hw-checks.md) and the
 [i.MX 93 secure stage](log/dec-2-imx93-trustzone.md).
 
+## Header wiring
+
+Use the board identifiers printed on the PCB. Keep power connected to P1
+on FRDM-i.MX93 even when debugging through P16.
+
+| Board          | Power | Debug       | Ethernet | 40-pin expansion | Other connectors                                                                           |
+| -------------- | ----- | ----------- | -------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| STM32MP257F-DK | CN21  | CN21 STLINK | CN16     | CN5              | CN15 USB DRP, CN19 USB host, CN1 HDMI, CN2 LVDS, CN8 CSI                                   |
+| FRDM-i.MX93    | P1    | P16         | P4, P3   | P11 EXPI         | P12 custom, P14 SWD, P17 USB host, P2 USB-C, P5 HDMI, P6 CSI, P7 DSI                       |
+| FRDM-i.MX95    | J25   | J1          | J5, J6   | J19 EXPI         | J2 custom, J20 CAN2, J21 CAN5, J4 USB host, J3 USB-C, J17 HDMI, J14 LVDS, J11 CSI, J10 DSI |
+
+### FRDM 10-pin headers
+
+| Physical pin | FRDM-i.MX93 P12             | FRDM-i.MX95 J2    |
+| ------------ | --------------------------- | ----------------- |
+| 1 / 2        | 3.3 V / 5 V                 | 3.3 V / 5 V       |
+| 3 / 4        | ADC_IN0 / ADC_IN1           | ADC_IN0 / ADC_IN1 |
+| 5 / 6        | I3C_INT / GND               | I2C_INT / GND     |
+| 7 / 9        | I3C_SCL / I3C_SDA (I²C/I3C) | I2C_SCL / I2C_SDA |
+| 8 / 10       | CAN_H / CAN_L               | CAN_H / CAN_L     |
+
+**Never fit the UART jumper on P12 or J2.** Pins 8 and 10 on these
+connectors are the transceiver's differential bus pair. Fit UART jumpers
+only on the 40-pin header.
+
+The [FRDM-i.MX95 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts)
+selects UART3/GPIO on expander line 3 and CAN2+5/GPIO on line 4.
+Low selects the peripheral and high selects GPIO. Check the GPIO hogs
+before using J19 for blink. Select GPIO for blink and UART3 for the platform test. CAN2 uses GPIO_IO25/27 and CAN5 uses
+GPIO_IO22/23. Both routes share the CAN selector. Verify the transceiver
+silent control and Linux ownership before using J20 or J21. The current
+M7 platform test checks the CAN1 clock only.
+
+### Expansion header jumpers
+
+Numbers below are **physical positions on CN5, P11 or J19** unless a different connector is named.
+Match pin 1 to the board marking. The FRDM-i.MX95 header uses the
+`XPI_GPIO_IOxx` net names for `GPIO_IOxx`. Pin 6 is ground on all three.
+Leave supply pins 1, 2, 4 and 17 disconnected for signal loopbacks.
+Confirm the I/O voltage, isolate conflicting Linux drivers and external
+outputs, and apply the staged pin and peripheral grants before running.
+Check alternate functions against `crates/consortium-data/database/signal/`
+for the specific chip. Header labels show only some of the available functions.
+
+| Suite        | STM32MP257F-DK                | FRDM-i.MX93                                      | FRDM-i.MX95                             |
+| ------------ | ----------------------------- | ------------------------------------------------ | --------------------------------------- |
+| Blink        | LD9 (PH6)                     | GPIO_IO05 at 29                                  | GPIO_IO14 at 8                          |
+| Platform     | Optional USART6 loopback 8–10 | Optional GPIO 29–31, UART uses internal loopback | LPUART3 on 8/10, internal loopback only |
+| Runtime GPIO | 8–10                          | 29–31                                            | No suite                                |
+| UART driver  | 8–10 and 11–36                | 8–10 and 11–36                                   | No suite                                |
+| UART peer    | TX 8, RX 10                   | TX 8, RX 10                                      | No suite                                |
+| CAN peer     | TX 12, RX 38                  | P12 CAN_H 8, CAN_L 10                            | No suite                                |
+| Timer        | 8–15 and 10–16                | 31–29 and 26–40                                  | No suite                                |
+| SPI and I²C  | 19–21, 28–5 and 27–3          | No suite                                         | No suite                                |
+
+Remove the loopbacks before attaching a peer. The CAN driver suite uses
+internal loopback without a cable. For external CAN the DK needs a transceiver. FRDM-i.MX93 uses P12 as described in [wired IPC](#wired-ipc-com-a3). On i.MX95 the platform and refusal suites use SCMI to route
+GPIO_IO14/15. Disconnect the blink LED before running them. A mux route
+alone does not establish a System Manager grant or a passing hardware run.
+
 ## Procedure
+
+For a physical run, use the board BSP and a cold boot. Copy the staged
+directory and `scripts/hil/` together. In the examples below, `sh run.sh`
+assumes the runner is beside the staged directory. Keep its `rpmsg/`
+subdirectory for all RPMsg and memory comparison runs. If you preserve the
+repository layout, use `sh scripts/hil/run.sh` instead.
 
 1. **Build the bring-up tree.** Each family has a `hil/bringup/Consortium.toml`
    (`examples/<board>/`) with only IPC, the debug ring and the time driver, so a
    run exercises exactly those. Build it in the Linux container with
    `csti build --linux <kernel> --manifest hil/bringup/Consortium.toml --dist dist-bringup`
-   (add `--skip-remoteproc-check` against a mainline checkout).
+   with the matching BSP. Use `--skip-remoteproc-check` only for a compile check when the kernel tree lacks the board remoteproc node. For DK deployment use the OpenSTLinux BSP.
 2. **Copy it to the board and check it landed.** Run `sync` before power-cycling, and
    compare the board's `md5sum` of `firmware/<core>.elf` with the build's: an unsynced
    copy reverts on reboot and silently reruns the old firmware.
@@ -166,10 +230,31 @@ After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 
 ## I2C Check (SUP-A4)
 
+### Onboard I²C ownership
+
+These are **7-bit addresses** from UM12181 table 11 and UM12472 table 9.
+Keep the bus number with each address. The header labels alone do not
+identify a free controller. Check the running device tree, firmware grants
+and board revision before assigning any instance.
+
+| Bus     | FRDM-i.MX93                                                             | FRDM-i.MX95                                                                         |
+| ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| MX-I2C1 | U748 expander `0x20`, U719 HDMI bridge `0x4C`                           | U4 PMIC `0x08`, U6/U7 regulators `0x29`/`0x2A`, U14 expander `0x20`, U42 RTC `0x53` |
+| MX-I2C2 | U725 expander `0x22`, U701 PMIC `0x25`, U10 EEPROM `0x50`               | U13 expander `0x22`, U43 EEPROM `0x50`                                              |
+| MX-I2C3 | U712/U705 USB PD `0x50`/`0x52`, U740 RTC `0x53`, U710 USB switch `0x71` | U22/U51 USB PD `0x50`/`0x52`                                                        |
+| MX-I2C4 | No device listed. Confirm the BSP leaves it unused.                     | U33 HDMI bridge `0x4C`, U17 backlight `0x62`                                        |
+
+On i.MX93 leave LPI2C2 with Linux. Both the DMA and platform checks
+now use **unmuxed LPI2C4**. Before boot, confirm the staged device
+tree retains the PMIC and U725 and that no Linux client needs LPI2C4.
+The earlier LPI2C2 results apply only to their original images.
+On i.MX95 keep the refusal test. No external bus scan is required.
+
+### Interrupt probe
+
 On MP25 and i.MX 93 the same `dist-dma` build also runs `shared/i2c_check.rs`. It
 builds an async I2C driver from the `Irqs` struct the generated module binds and logs
-`HWCHK-I2C` lines. The instance is one Linux's device tree leaves alone, declared in the
-DMA manifest: I2C1 on STM32MP25 and LPI2C2 on i.MX 93. Its pads are not muxed and no
+`HWCHK-I2C` lines. The manifest selects I2C1 on STM32MP25 and LPI2C4 on i.MX 93. Its pads are not muxed and no
 device is wired, so a write to `0x3F` ends in an error the driver sees only through its
 interrupt, normally `Err(Nack)`.
 
@@ -180,15 +265,14 @@ interrupt, normally `Err(Nack)`.
 
 Each board needs some setup:
 
-- **i.MX 93:** the secure stage adds a TRDC grant for LPI2C2, and the check sets its CCM
-  root to the 24 MHz oscillator, because Linux turns off unclaimed roots (`root=` shows
-  the before and after values).
+- **i.MX 93:** the secure stage adds a TRDC grant for LPI2C4, and the manifest selects
+  OSC24M with divider 1 for CCM root 36. Keep Linux awake during the run.
 - **STM32MP25:** the driver's claim checks I2C1's RIF grant and opens its RCC gate
   (SUP-C1.3a); the check writes no RCC register.
 - **i.MX 95:** not run. The RPMsg System Manager configuration does not grant the M7
   LPI2C1 (a BusFault on its first register access, 2026-12-05), or any other LPI2C. The
   platform refusal run grades the driver's `NotGranted` there instead
-  ([P5](platform-runs.md#frdm-imx95-sup-c36), passed 2026-12-21).
+  ([P5](#frdm-imx95-sup-c36), passed 2026-12-21).
 
 A `FAIL no result` line logs the controller's status register (`MSR` on i.MX, `ISR` on
 STM32MP25), which tells a stalled bus apart from a missing interrupt.
@@ -235,20 +319,632 @@ expected value. A different System Manager configuration changes the expectation
 not the probes. Passed on 2026-12-07, all 13 graded results as configured
 ([log](log/dec-7-imx95-scmi.md#run-4-the-agents-rights-hil-s2)).
 
-## Platform Runs (SUP-C)
+## Platform runs (SUP-C)
 
-Each board's `hil/platform/Consortium.toml` closes SUP-C for its family: graded `HIL P<n>`
-stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
-measurement. All three passed on 2026-12-21. Build it to `dist-platform` and follow
-[Stage-C Platform Runs](platform-runs.md).
+The platform suite covers
+[SUP-C1.8](../stale/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
+[SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
+[SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
+[BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks additional parts.
 
-## Runtime Runs (SUP-D)
+Each board has a `hil/platform/Consortium.toml` beside its bring-up manifest: the bring-up
+body (IPC, the debug ring, the time driver) plus resources the controller core owns.
+The suite firmware runs `shared/platform_check.rs` once after
+`init()`, before the IPC stages. It prints graded `HIL P<n> PASS`/`FAIL` lines into the
+debug ring, so `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages. The
+application adds one measurement, `HIL R1`: the firmware's 1 s send period on Linux's
+clock, which `run.sh` grades at 1 s ± 2%.
 
-Each of the DK's and the FRDM-i.MX93's `hil/runtime/Consortium.toml` puts the controller
-core's time driver on SysTick and adds an interrupt executor and a jumpered pair of
-GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor and the SysTick time
-base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and follow
-[SUP-D Runtime Runs](runtime-runs.md).
+The [December 21 results](log/dec-21-platform-runs.md) cover the previous
+images. Repeat P5 on the DK with the active-high LD9 setting from
+[UM3385](https://community.st.com/ysqtg83639/attachments/ysqtg83639/stm32-mpu-products-forum/14555/1/um3385-discovery-kit-with-stm32mp257f-mpu-stmicroelectronics%201.pdf)
+and the CubeMP2 BSP. Release Linux's orange LED node before claiming PH6.
+Repeat the i.MX93 checks including P7 after moving the probe to LPI2C4.
+Build i.MX95 in release mode to fit M7 code TCM.
+
+### Platform procedure
+
+Follow the [bring-up procedure](#procedure), with a different manifest
+and tree. On the build host, in the Linux container (`just linux-full`), from the
+board's example directory:
+
+```bash
+csti build --release --linux /root/linux --manifest hil/platform/Consortium.toml --dist dist-platform
+```
+
+Then:
+
+1. **Copy `dist-platform/` to the board, `sync`, and compare `md5sum` of
+   `firmware/<core>.elf`** with the build's. An unsynced copy reverts on power-off.
+2. **Run it** as root: `sh run.sh <board> platform dist-platform`. The platform suite runs for 25 s (R1 needs ten send periods after the handshake).
+3. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry each
+   item closes with. Copy the stage table and every `HIL P` line into it.
+
+Run from a power-on reset: earlier runs leave state behind
+([Re-runs Without a Cold Reset](rerun-state.md)). The one exception is the i.MX 93
+restart stage below, which is what it tests.
+
+### STM32MP257F-DK (SUP-C1.8)
+
+Resources, chosen from what the DK's reference configuration gives the M33
+(`CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`): USART6 on PF13/PF14
+(pins 8 and 10 of the 40-pin expansion header; Linux's DK device tree leaves `usart6`
+disabled), I2C1 on PG13/PI1 (the carried SUP-A4 check), the orange LED (LD9, BSP LED3, PH6, active high) and
+the USER2 button (B4, PC11, pulled up on the board).
+
+| Stage | Passes when                                                                                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1    | TIM2, USART6 and I2C1 have a static CID2 (or disabled) RIFSC filter, and LPTIM1 (secure, CID1 on the board's OP-TEE) is refused by `claim::check` as `NotGranted` |
+| P2    | HSE reads 40 MHz live, and the USART6, I2C1 and TIM2 snapshot rates equal the live tree; TIM2's measured rate is logged                                           |
+| P3    | 200 ms of Embassy time, spun on so the core stays awake, takes 200 ms ± 2% in core cycles                                                                         |
+| P4    | PF13/PF14 read back alternate function 3, 64 bytes leave USART6 and `TC` sets; with a jumper across header pins 8 and 10 all 64 also come back                    |
+| P5    | LD9 driven active reads `ODR` bit 6 high (and the LED stays lit), inactive reads it low; USER2 reads high while not pressed                                       |
+| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                    |
+
+Optional: a jumper across pins 8 and 10 of the expansion header (PF13 to PF14) turns
+P4's send into a loopback. Without it, P4 says `loopback skipped`.
+
+What to look for:
+
+- **P3 and R1 settle the 3× question** from the [Dec 5 log](log/dec-5-typed-interrupts.md#stm32mp25-the-time-base-runs-about-3-fast).
+  P2's `TIM2 measured_hz` is the number. P2 and P3 measure against the M33's cycle
+  counter and take the core clock to be flexgen channel 0 (`ck_icn_hs_mcu`). If P2's
+  measurement and P3 fail while R1 passes, that assumption is wrong, not the time base:
+  the logged `flexgen0_hz` and `ls_mcu_hz` say which node the core runs from.
+- **P1 LPTIM1.** The board's OP-TEE leaves CID filtering off for most peripherals,
+  TIM4 included, which ST's CubeMX configuration gives CID1
+  ([Dec 21 log](log/dec-21-platform-runs.md#p1-every-rifsc-filter-reads-disabled)).
+  If the line warns that LPTIM1 is not another compartment's either, run
+  `cat /sys/kernel/debug/stm32_firewall/rifsc` on the board, pick an entry with
+  filtering enabled and a CID other than 2, and change the check.
+- **A board reset right after `echo start`** is OP-TEE's answer to an access RIF does
+  not allow: the console shows `stm32_iac_itr` with an `IAC exception ID`, then
+  `Forced system reset: Panic` (`CFG_STM32_PANIC_ON_IAC_EVENT`). Nothing reaches the
+  ring, so read the ID on the serial console. ID 157 is the CA35 subsystem (CA35SS,
+  RCC ID 106): the first attempt (2026-12-21) read `CA35SYSCFG`'s `M33_INITSVTOR_CR`
+  from the M33, and the probe has been removed.
+- **`HWCHK-I2C`** lines follow the P stages: the SUP-A4 check, now with its pads muxed
+  and no hand-written RCC write. Expect `done pass=true`.
+
+Repeating P3 with a 16-bit `time_driver` timer is a second build and waits until P1
+shows one owned (`CFG0901` gates the others until then).
+
+### FRDM-i.MX93 (SUP-C2.9)
+
+Resources Linux's FRDM device tree leaves alone: LPUART2 (disabled there) on
+UART2_TXD/RXD, LPI2C4 (the carried SUP-A4 check, pads unmuxed), GPIO_IO05 as a releasable
+output and GPIO_IO06 as a pulled-up input (no pinctrl group uses either pad; both are on
+the expansion header). The secure stage's generated grant table gives each to the
+CM33. Pin 1 of that header is top-left with EXPI on its right, which the
+manual doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)).
+
+| Stage | Passes when                                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P1    | `CPUID` reads non-zero and its `SCB_NS` alias zero (the core is non-secure), and `__pmi_cmse_version()` answers ABI 2 (1 before SUP-D1.6); the table hash is logged                                    |
+| P2    | LPUART2 and LPI2C4 read back `VERID` under a claim; LPI2C1 bus-faults; `I2c::new_blocking_raw` on LPI2C1 is `NotGranted`; a change to LPUART2's CCM root divider does not take; an IOMUXC write faults |
+| P3    | `r1`–`r3` and `r12` are zero after a CMSE entry returns; with no claim held LPUART2's `VERID` bus-faults, and reads again under a new claim; `set_rate` is `Unsupported`                               |
+| P4    | LPIT1 reads 400/3 MHz, and LPUART2's snapshot rate equals what the CMSE provider reads live                                                                                                            |
+| P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                                   |
+| P6    | GPIO_IO05 follows high and low in `PDOR`. GPIO_IO06 reads high while driven high and after release                                                                                                     |
+| P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                                |
+| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                         |
+
+P6 accepts either wiring. With the runtime jumper fitted, expect GPIO_IO06
+to read `true/false/true` as GPIO_IO05 drives high, drives low and then switches
+to input. Without it, expect `true/true/true`. The middle sample reports whether
+the input followed the low drive. Only the released sample tests the pull-up.
+A high middle sample with a jumper fitted calls for a wiring check even if P6 passes.
+
+Run P7 as `RESTART=1 sh run.sh imx93 platform dist-platform`. With remoteproc offline,
+the script clears the 256-byte CIPC descriptor and 16-byte CDBG header before
+both starts. P7 requires fresh P1–P6 passes in
+`/tmp/hil-imx93-<timestamp>-restart.log`. It prints the kernel messages from
+stop through start and saves them beside the log as `*-restart-dmesg.log`.
+IPC is graded on the first run only.
+
+If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
+means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
+also finished initializing secure state, before reading the non-secure TCM
+vectors ([Dec 2 failure](log/dec-2-imx93-trustzone.md)). A fault marker
+`0x5ec0f0nn` retains the last step. A zero word leaves both a failed start and
+a failure before the first OCRAM write possible. Check the kernel messages,
+TCM reload and reset vector before attributing it to either.
+
+What to look for:
+
+- **Probes that fault** go through `CCR.BFHFNMIGN` under `FAULTMASK`, as the i.MX 95
+  `HIL S2` does. That needs the secure stage's `AIRCR.BFHFNMINS`, set at handover. A
+  `hardfault:` line in place of a P2 or P3 result means a fault reached the core anyway:
+  its `bfar` names the block.
+- **P2's CCM write** flips the low bit of LPUART2's own root divider and reads it back.
+  If the value changed, the grant is read-write: the check puts the old value back, logs
+  `TOOK (restored)`, and fails. A bus fault or an unchanged value both pass. The IOMUXC
+  write writes back the value it read, so it changes nothing even when accepted; it
+  passes only if it faults.
+- **P5's mux readback** is weak evidence on its own (mode 0 is also the reset value);
+  the loopback is the stage's real check.
+- Not automated, from the plan: decision 3's measurement (start the CM33 from U-Boot
+  before Linux's late cleanup, and record whether LPUART2's gate survives). Do it once
+  by hand and note it in the log entry.
+
+### FRDM-i.MX95 (SUP-C3.6)
+
+The board image must carry the System Manager's `mx95frdmrpmsg` configuration. The
+host test `crates/consortium-cfg/tests/sm.rs` checks that it grants every line the
+melt-pot manifests' `dist/platform/imx95-sm.cfg.snippet` asks for, so the snippet
+needs no installing for this run.
+
+Resources: LPUART3 on GPIO_IO14/15 with `clock = { expect = 24_000_000 }`, and CAN1.
+
+| Stage | Passes when                                                                                                                                         |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1    | generated `init()` handed the SCMI agent over, and an async, doorbell-completed `CLOCK_RATE_GET` matches the snapshot                               |
+| P2    | LPUART3 is at its 24 MHz `expect`, LPIT1's root (BUSAON) at 400/3 MHz, and CAN1's rate is non-zero and agrees async                                 |
+| P3    | 64 bytes round-trip through LPUART3's internal loopback, its pads routed over SCMI                                                                  |
+| P4    | an async LPUART3 built from the generated `Irqs` enables its line, round-trips at 115200 and 230400 through `SetConfig`, and masks the line on drop |
+| R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                      |
+
+Then the refusal build, as a second run:
+
+```bash
+csti build --linux /root/linux --manifest hil/refusal/Consortium.toml --dist dist-refusal
+```
+
+`sh run.sh imx95 refusal dist-refusal` grades P1–P4 again plus **P5**: LPI2C1, which the FRDM's
+System Manager keeps for itself, is refused at its clock claim as
+`NotGranted(Denied(_))` rather than faulting.
+
+The roadmap names SUP-C3.6 "with SUP-A4's I2C check". On this board that check needs an
+LPI2C the System Manager grants the M7, and `mx95frdmrpmsg` grants none; P5 is the part
+of it that can run here.
+
+### Platform gaps
+
+- **BRD-A1 (STM32MP235).** The same firmware cannot simply be rebuilt for the MP235
+  image: the MCU crate selects the HAL's `stm32mp25x` feature in its `Cargo.toml`, and a
+  `stm32mp235…` manifest needs `stm32mp23x`. Writing that run needs a way for the
+  example to select the chip feature first.
+
+### Platform after a run
+
+Record the board, image, manifest and stage results in a dated engineering log.
+When all required stages pass, update the [Boards roadmap](../roadmap/boards.md),
+the [board changelog](../changelog/boards.md) and the [project timeline](../changelog/index.md).
+
+## Runtime runs (SUP-D)
+
+The [December runtime runs](log/dec-21-platform-runs.md) passed on the DK
+and FRDM-i.MX93. The suite covers the following checks.
+
+- [SUP-D1.8](../stale/sup-d1-gpio-edges.md): GPIO edge interrupts, on the DK and
+  the FRDM-i.MX93;
+- SUP-D2: the interrupt executor on both boards (the STM32MP2 unique ID is left out on
+  the DK: its OP-TEE denies the M33 BSEC);
+- [SUP-D5](../stale/pipeline.md#systick-sup-d5): the SysTick time driver on both
+  boards.
+
+**Not covered:** the FRDM-i.MX95 (see [Gaps](#runtime-gaps)). CLN-B, CLN-C and CLN-F1/F2 moved
+code without changing what runs on a board; the bring-up and platform runs on current
+firmware are their check.
+
+Each of the two boards has a `hil/runtime/Consortium.toml` beside its bring-up manifest: the
+bring-up body (IPC and the debug ring) with `time_driver = "systick"`, an
+`[executor.fast]` on an interrupt line nothing else raises, and two `[gpio]` pads, an
+output (`edge_drive`) and an input taking both edges (`edge_sense`), joined by a jumper.
+The suite firmware runs `mcu/src/runtime_check.rs` once after
+`init()`, before the IPC stages. It prints graded `HIL D<n> PASS`/`FAIL` lines into the
+debug ring. `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages and the
+application's `HIL R1`, which here measures the SysTick rate.
+
+Use `opt-level = 2` in the MCU's `[profile.dev]` even for debug builds when
+the image fits. SysTick reload and wake latency depend on compiler optimization.
+Record the MCU profile with the hardware log. The DK's December 21 traces used
+a 500 µs D2 period, 90% of periods and a 150 µs D4 limit. Keep those verdicts with
+the limits they ran under. The current limits are a 2 ms period, half of the periods
+and 1 ms lateness. Both boards passed under them.
+
+The STM32MP25 runtime firmware also prints ungraded `HIL DWT` measurements.
+At 400 MHz, divide cycles by 400 for µs. The trace records alarm programming,
+SysTick entry, task enqueue and task poll. `split` separates queue processing,
+rearming, the handler tail and executor dispatch. SPI8 can preempt SysTick,
+so `tail_to_poll` can be negative. DWT may pause in sleep. Use the SysTick
+entry lag and the graded elapsed time alongside it. After D4, `pair` repeats
+5 ms waits with different preceding delays and `DDR` compares arithmetic and
+loads. Neither probe contributes to the verdict.
+
+### Runtime procedure
+
+Follow the [platform-run procedure](#platform-procedure), with a different
+manifest and tree. On the build host, in the Linux container (`just linux-full`), from
+the board's example directory:
+
+```bash
+csti build --linux /root/linux --manifest hil/runtime/Consortium.toml --dist dist-runtime
+```
+
+Then:
+
+1. **Fit the jumper** (below), with the board powered off.
+2. **Copy `dist-runtime/` to the board, `sync`, and compare `md5sum` of
+   `firmware/<core>.elf`** with the build's.
+3. **Run it** as root, from a power-on reset: `sh run.sh <board> runtime dist-runtime`.
+   The runtime suite runs for 25 s, as R1 needs.
+4. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry. Copy
+   the stage table and every `HIL D` line into it, including the measurements the
+   verdict lines do not show (`max_latency_us`, the alarm table, the core clock).
+
+### The stages
+
+| Stage | Passes when                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1    | The input follows the output both ways (else `FAIL` naming the jumper). 100 toggles each complete an armed `wait_for_any_edge` within 1 ms, alternating rising and falling. An armed wait with no edge times out (20 ms). After a wait is dropped by its timeout, an edge with nothing armed does not complete the next wait, and the edge after it does. `wait_for_low` on a low input completes at once |
+| D2    | The fast executor sleeps 2 ms per period while thread mode spins for 100 ms. It completes at least half of 50 periods and at most one extra (25–51 inclusive).                                                                                                                                                                                                                                            |
+| D3    | Left out on the DK: its OP-TEE denies the M33 BSEC, and `uid::uid()`'s read made OP-TEE reset the board (IAC ID 177). Neither current runtime suite emits D3.                                                                                                                                                                                                                                             |
+| D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 1 ms late                                                                                                                                                                                |
+| R1    | The firmware's 1 s send period, timed with SysTick, is 1 s ± 2% on Linux's clock                                                                                                                                                                                                                                                                                                                          |
+
+What each stage tells apart:
+
+- **D1** is the SUP-D1 pattern on silicon: the handler records the edge and the wait
+  completes only on a record made after it armed. The cancel step fails if a dropped
+  wait leaves its slot armed (the unarmed edge would complete the next wait) or if
+  re-arming loses an edge. On i.MX 93 it also shows that `ISFR[1]` flags the pin whose
+  `IRQS` is set, and that the secure stage's `ICNS.NSE1` lets the non-secure CM33 take
+  it. Both were open facts in the plan, and both held on 2026-12-22.
+- **D2** fails, with about zero periods, if the executor does not preempt thread mode:
+  the interrupt was never pended, its priority is not above thread mode's, or the
+  vector is missing. A count above 51 exceeds the one-period allowance.
+- **SysTick is not a deadline timer, so D2 and D4 do not grade latency** (decided
+  2026-12-21). Its wakes cost a lap reload and the executor's dispatch, 170–300 µs on
+  the DK at `opt-level = 2` and about 1 ms unoptimized. D2's floor and D4's 1 ms bound
+  catch only a wrong driver: an executor that never preempts, an early wake, or an
+  alarm a lap (42 ms or more) late. Firmware that needs tight wake timing should use a
+  dedicated timer.
+- **D4 and R1 split the time base.** D4 compares SysTick with the cycle counter, and
+  both count the core clock, so D4 checks the driver's lap arithmetic (time extended
+  across reloads, an alarm moved into a later lap) regardless of the clock rate. R1
+  compares the same time base with Linux's clock, so it checks the rate that
+  `systick::core_frequency()` read. D4 passing while R1 fails points at the rate
+  (STM32MP2 `Flexgen(0)`, i.MX 93 the `M33` CCM root); the reverse points at the
+  driver.
+
+### STM32MP257F-DK
+
+The M33 counts on its SysTick (TIM2 stays free). The executor is on `SPI8` (vector 156),
+which nothing in the manifest raises. The pads are PF13 (`edge_drive`) and PF14
+(`edge_sense`, pulled down, both edges on `EXTI1_14`): the SUP-C1.8 USART6 pads, which
+Linux's DK device tree leaves alone. **Jumper pins 8 and 10** of the 40-pin expansion
+header (PF13 to PF14), as for the SUP-C1.8 UART loopback. The RIF snippet staged in
+`dist-runtime/platform/` gives the M33 both pads and EXTI1 line 14; apply it to the
+boot firmware as for the platform run.
+
+### FRDM-i.MX93
+
+The CM33 counts on its SysTick (LPIT1 stays free). The executor is on `LPSPI8`
+(vector 194). The pads are GPIO_IO05 (`edge_drive`) and GPIO_IO06 (`edge_sense`, pulled
+down, both edges on `GPIO2_1`): the SUP-C2.9 GPIO pads, which Linux's FRDM device tree
+leaves alone. **Jumper GPIO_IO05 to GPIO_IO06 (29–31)** on the expansion header. Pin 1 is top-left with EXPI on the header's right; the manual
+doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)). The secure
+stage claims both pads, and its pad claim sets `ICNS.NSE1` (stage ABI 2). There is no
+D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
+
+### Runtime gaps
+
+- **FRDM-i.MX95.** SysTick now backs the M7 (`SUP-D5.1`), but the run is not written
+  yet: the M7's GPIO grants under `mx95frdmrpmsg.cfg` have not been checked against a
+  pair of free pads. Its D1.8 facts (the reset value of `ICNS`, whether the M7 reaches
+  `ICR`/`ISFR[1]` as reset leaves them) stay open.
+- **`ICR.LK` against a Linux probe.** Linux probes the GPIO port at boot, before
+  remoteproc loads the firmware, so these runs never show that `LK` keeps an armed pin
+  through a probe. Checking it means rebinding `gpio-vf610` while a pin is armed, which
+  needs the check to run past the IPC stages.
+- **SysTick across sleep.** On the FRDM-i.MX93 SysTick stops, or its exception comes late,
+  while the core sleeps
+  ([Run 14](log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
+  Since `SUP-D5.2` a SysTick core never sleeps on any family, so these runs exercise
+  SysTick awake. D4 times its alarms on SysTick and cannot see it stop; R1 can.
+  **Power-cycle before every runtime run.**
+- **The DK's never-sleep image** has not run. Its passing run slept between wakes.
+
+### Runtime after a run
+
+`SUP-D1.8` is done. For a later run (a new board, or changed firmware), describe the run in the [Support changelog](../changelog/support.md) under that date,
+add one line to the [project changelog](../changelog/index.md), and write the dated log
+entry under [Engineering Logs](log/index.md) with the stage table and the `HIL D` lines.
+A failing stage goes into the log with its trace, and the item stays open.
+
+## UART loopback
+
+HWCHK-E1.1 builds firmware for FRDM-i.MX93 and STM32MP257F-DK. The MCU
+first sends a 7E1 byte with hardware flow control and waits for the idle flag.
+It then sends four 9N1 words, including words that differ only in bit 8.
+The last stage sends 10,000 numbered 100-byte IPC payloads at 115200 baud
+and receives them through the circular DMA ring. A CRC drop, wrong payload,
+missing frame, or receive timeout fails the run.
+
+Fit a local loopback before powering the board. Use pads or board test points
+at the board's I/O voltage and disconnect any other driver on those signals.
+
+| Board          | UART    | Jumper TX to RX               | Jumper RTS to CTS              |
+| -------------- | ------- | ----------------------------- | ------------------------------ |
+| FRDM-i.MX93    | LPUART3 | GPIO_IO14 to GPIO_IO15 (8–10) | GPIO_IO17 to GPIO_IO16 (11–36) |
+| STM32MP257F-DK | USART6  | PF13 to PF14 (8–10)           | PG5 to PF15 (11–36)            |
+
+From the board's directory under `examples`, build the UART manifest
+against the board's Linux BSP checkout.
+
+```sh
+csti build --manifest hil/uart/Consortium.toml --linux /path/to/bsp-linux --dist dist-uart
+```
+
+Boot with the generated device tree and ownership configuration. Copy
+`dist-uart` and `scripts/hil/run.sh` to the board and run as root.
+
+```sh
+sh run.sh imx93 uart dist-uart
+# On STM32MP257F-DK
+sh run.sh stm32mp25 uart dist-uart
+```
+
+The runner allows 150 seconds for the million-byte transfer and grades the
+firmware's `HIL E11 PASS` or `HIL E11 FAIL` line. Board runs are pending.
+
+## Serial buses
+
+The STM32MP257F-DK firmware runs both checks from `hil/serial-buses/Consortium.toml`.
+Run this suite on a dedicated image. On the DK, Linux can use I2C2 for
+the IMX335 camera at `0x1A` and the ILI2511 touch controller at `0x41`.
+The generated tree disables that Linux controller for this test. Disconnect
+the camera and touch accessories before bridging the two buses, and restore
+the normal image afterward. Confirm GPIOZ and I2C8 access in secure firmware,
+a common I/O voltage and suitable pull-ups before attaching the jumpers.
+
+| Check         | Connection                                                                 |
+| ------------- | -------------------------------------------------------------------------- |
+| SPI6 loopback | PC7 (19, MOSI) to PC4 (21, MISO). Observe PF7 (23, SCK).                   |
+| I²C clock     | PF2 (28, I2C2 SCL) to PZ4 (5, I2C8 SCL). Pull up to the shared I/O supply. |
+| I²C data      | PF0 (27, I2C2 SDA) to PZ3 (3, I2C8 SDA). Pull up to the shared I/O supply. |
+
+Build from `examples/stm32mp25` against the board BSP, boot with the
+generated device tree and ownership configuration, then copy the dist directory
+and `scripts/hil/run.sh` to the board.
+
+```sh
+csti build --manifest hil/serial-buses/Consortium.toml \
+  --linux /path/to/bsp-linux --dist dist-serial-buses
+sh run.sh stm32mp25 serial-buses dist-serial-buses
+```
+
+- **HWCHK-E1.2** sends and compares 8- and 16-bit SPI6 frames over HPDMA.
+  The runner grades `HIL E12`. SPI6 is limited to 16 bits on MP257. A 32-bit test needs SPI1, SPI2 or SPI3 and a separate fixture with all three signals routed. A two-instance SPI target run still needs a
+  fixture with chip select wired to the target.
+- **HWCHK-E1.3** connects the I2C2 controller to the I2C8 target. It runs a
+  seven-bit DMA write and repeated-start read, then reads the same payload
+  from a ten-bit target. The runner grades `HIL E13`. To measure another mode
+  on the scope, change I2C2's `frequency` to 100,000 or 1,000,000 Hz and rebuild.
+  Check the SCL rise and fall times before using 1 MHz.
+
+Board runs are pending. The first i.MX run needs a separate fixture and manifest.
+
+## DMA scatter
+
+`HWCHK-E1.4` gathers three source ranges into one destination using a hardware
+descriptor chain. FRDM-i.MX93 uses eDMA3 channel 23. STM32MP257F-DK runs the
+same check with HPDMA3 channel 0 in SRAM2 and LPDMA channel 0 in LPSRAM3.
+The firmware compares all nine destination words after each chain completes.
+
+From the corresponding directory under `examples`, build against the
+board's Linux BSP checkout.
+
+```sh
+csti build --manifest hil/scatter/Consortium.toml --linux /path/to/bsp-linux --dist dist-scatter
+```
+
+Apply the generated platform ownership configuration and boot with the generated
+device tree. On STM32MP25, merge the LPDMA channel and clock entries into the
+OP-TEE tree and apply the LPSRAM3 RISAL grant. The staged
+`stm32mp2-rif.dtsi.snippet` includes a device node for BSPs that omit LPDMA.
+Copy `dist-scatter` and `scripts/hil/run.sh` to the board and run as root.
+
+```sh
+sh run.sh imx93 scatter dist-scatter
+# On STM32MP257F-DK:
+sh run.sh stm32mp25 scatter dist-scatter
+```
+
+The check logs `HIL E14 PASS` once all chains on the board pass.
+
+## CAN loopback
+
+`HWCHK-E1.5` runs internal CAN loopback on FRDM-i.MX93 (CAN1) and
+STM32MP257F-DK (FDCAN1). It sends 1000 classic frames at 500 kbit/s and another
+1000 CAN FD frames with 64-byte payloads and a 2 Mbit/s data phase.
+
+The firmware queues bursts of 16 frames on i.MX 93 and eight on STM32MP25
+before reading the RX FIFO. It alternates the two accepted identifiers to
+check submission order, transmits a third identifier to exercise hardware
+filtering, and compares every byte of each received frame. A PASS requires
+all frames to arrive in order without overrun. Internal loopback requires no
+jumpers or CAN transceivers.
+
+From the corresponding directory under `examples`, build the CAN
+manifest against the board's Linux BSP checkout.
+
+```sh
+csti build --manifest hil/can/Consortium.toml --linux /path/to/bsp-linux --dist dist-can
+```
+
+Boot with the generated device tree and platform ownership configuration.
+Copy `dist-can` and `scripts/hil/run.sh` to the board and run the check as root.
+
+```sh
+sh run.sh imx93 can dist-can
+# On STM32MP257F-DK:
+sh run.sh stm32mp25 can dist-can
+```
+
+The run reports `HIL E15 PASS` after both frame formats pass.
+
+## Timer loopback
+
+`HWCHK-E1.6` drives one quadrature cycle with two GPIO outputs and expects
+four counts in either direction. The STM32MP25 run then measures the interval
+between two driven rising edges with asynchronous input capture. The i.MX 93
+run checks that a software-triggered one-shot raises the TPM overflow flag.
+
+| Board          | Phase A jumper                           | Phase B jumper                           |
+| -------------- | ---------------------------------------- | ---------------------------------------- |
+| STM32MP257F-DK | PF13 to PZ0 (TIM8_CH1, 8–15)             | PF14 to PZ1 (TIM8_CH2, 10–16)            |
+| FRDM-i.MX93    | GPIO_IO06 to GPIO_IO05 (TPM4_CH0, 31–29) | GPIO_IO07 to GPIO_IO21 (TPM4_CH1, 26–40) |
+
+On FRDM-i.MX93 the TPM4 pair avoids GPIO_IO04, shared with the green LED. Remove any runtime jumper before fitting the timer jumpers. On the DK, grant GPIOZ and TIM8 to the M33. TIM8 uses the capture/compare interrupt and a prescaler to fit the 20 ms interval in 16 bits.
+
+Use the board schematic to locate the pads and fit the jumpers with power off.
+From the corresponding `examples` board directory, build the timer
+manifest against the board's Linux BSP checkout.
+
+```sh
+csti build --manifest hil/timer/Consortium.toml --linux /path/to/bsp-linux --dist dist-timer
+```
+
+Boot with the generated device tree and apply the generated platform ownership
+configuration. Copy `dist-timer` and `scripts/hil/run.sh` to the board, then
+run the board check as root.
+
+```sh
+sh run.sh stm32mp25 timer dist-timer
+# Or on FRDM-i.MX93:
+sh run.sh imx93 timer dist-timer
+```
+
+The firmware logs `HIL E16 PASS` after both checks on its board. A failure
+includes the measured quadrature delta, a capture timeout, a capture tick
+count, or a missing overflow flag. Wire-level i.MX pulse timing can be checked
+on a routed TPM output using a scope.
+
+## Wired IPC (COM-A3)
+
+Run one suite at a time between an M33 and an external Linux peer. The
+board's Linux application drains the debug ring and exercises shared memory
+throughout. The external peer exercises the generated wired endpoint. E11
+and E15 remain separate [UART](#uart-loopback) and [CAN](#can-loopback) driver
+checks.
+
+### Setup
+
+| Board          | Family      | UART TX / RX                              | CAN connection                   |
+| -------------- | ----------- | ----------------------------------------- | -------------------------------- |
+| FRDM-i.MX93    | `imx93`     | LPUART3 on GPIO_IO14 / GPIO_IO15 (8 / 10) | CAN2 via P12, CAN_H 8 / CAN_L 10 |
+| STM32MP257F-DK | `stm32mp25` | USART6 on PF13 / PF14 (8 / 10)            | FDCAN3 on PD2 / PD1 (12 / 38)    |
+
+On the **DK**, use an external CAN transceiver with CN5 pin 12 (TX)
+and pin 38 (RX). On **FRDM-i.MX93**, use the onboard TJA1051T/3 and
+P12 pins 8 (CAN_H), 10 (CAN_L) and 6 (GND). Set both SW3 switches ON.
+GPIO_IO25 and GPIO_IO27 are the controller TX and RX nets shared with
+P11 positions 22 and 13. Leave those positions open. Verify the staged tree disables
+Linux `flexcan2` and ensure the board keeps U725 P2_7 (CAN_STBY) low for
+normal operation when the Linux driver is disabled. Verify the routing
+against [UM12181, sections 1.7 and 2, P12 and CAN](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/imx-processors/240994/1/UM12181.pdf)
+and the [FRDM-i.MX93 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts).
+
+Check the schematic and pad routing for the board revision. Remove loopback
+jumpers and isolate any other driver, including a debug console on the same
+pins. With power off, wire the selected link.
+
+- **UART** uses a voltage-compatible logic-level adapter. Cross TX to RX,
+  connect ground, and leave RTS and CTS disconnected. The peer sets
+  115200 baud, 8N1 and no flow control. Both boards use circular RX DMA. Reserve DMA4 channel 18 on i.MX93 for LPUART3 RX and HPDMA3 channel 0 on the DK for USART6 RX.
+- **CAN** needs a transceiver between controller TX/RX and CANH/CANL.
+  Connect CANH to CANH and CANL to CANL, use a common reference and check
+  for one 120 Ω termination at each end. Enable the transceiver. Use an
+  isolated test bus with an active SocketCAN adapter. For FD, both ends
+  and the transceivers must support bit-rate switching at 2 Mbit/s.
+  The M33 transmits standard ID `0x220` and accepts `0x221`.
+
+### Build and stage
+
+From the repository root in the Linux build environment, set `board` and
+`suite` to one of the six combinations. On macOS use `just linux-full` and
+the matching BSP mounted at `/root/linux`. The i.MX 93 wired MCU projects
+enable size optimization and LTO even for debug builds to fit code TCM.
+
+```sh
+board=imx93                  # or stm32mp25
+suite=ipc-uart               # or ipc-can or ipc-can-fd
+project=examples/$board/hil/$suite
+dist=dist-$board-$suite
+csti build --linux /root/linux --manifest "$project/Consortium.toml" --dist "$dist"
+cp "$project/Consortium.toml" "$dist/"
+```
+
+Record `git rev-parse HEAD` on the host. Use OpenSTLinux with the M33
+remoteproc node for the DK. A build made with `--skip-remoteproc-check`
+against a kernel missing that node cannot boot this firmware. Apply the
+generated ownership grants and device tree, including DMA access for UART.
+Follow the [board procedure](#procedure) and start from a cold boot.
+Keep Linux awake on i.MX 93. Suspend loses the shared memory windows.
+Copy the staged directory and `scripts/hil/run.sh` to the board.
+
+### Start the peer first
+
+Copy `scripts/hil/wired.py` to the peer. Use Python 3 on Linux. For CAN,
+configure a dedicated, idle interface before starting the peer. Choose one
+of these commands with the interface down, then bring it up.
+
+```sh
+# Classic CAN
+sudo ip link set can0 type can bitrate 500000 fd off
+# OR CAN FD
+sudo ip link set can0 type can bitrate 500000 dbitrate 2000000 fd on
+sudo ip link set can0 up
+```
+
+Run the matching command and wait for `READY`. The peer waits up to 120 s
+for the first hello and allows 15 s between checkpoints thereafter.
+
+```sh
+python3 wired.py ipc-uart /dev/ttyUSB0 >peer.log 2>&1
+# OR
+python3 wired.py ipc-can can0 >peer.log 2>&1
+# OR
+python3 wired.py ipc-can-fd can0 >peer.log 2>&1
+```
+
+Watch `tail -f peer.log` in another terminal. On the board as root, use the
+matching family, suite and directory. Replace the revision with the recorded
+commit. The default run lasts 40 s. The wired task starts after 3 s and
+has a 30 s deadline. Restart the peer for every board run.
+
+```sh
+REVISION=your-commit-hash sh run.sh imx93 ipc-uart dist-imx93-ipc-uart
+```
+
+### Grading and evidence
+
+Require both `RESULT: PASS` on the board and `PEER RESULT PASS` on the
+peer, with zero exit codes. Missing required stages, a timeout or any
+failure invalidates the run. The identifiers group checks by purpose.
+The on-wire order is W5, W2, W1, W6, W3, W4, W7, W8, W9.
+
+| Stage | Required observation                                                                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1    | Connect accepts the expected schema. A subsequent ACK with one fingerprint bit flipped produces the exact schema mismatch.                                                |
+| W2    | All 16 signed postcard commands return the matching temperature and sequence. The peer records mean round-trip time in microseconds.                                      |
+| W3    | Echo 0, 1, 7, 8, 9, 63, 64, 127 and 128 bytes exactly. A 129-byte MCU send returns the MTU error.                                                                         |
+| W4    | The MCU sends 256 consecutive 128-byte messages without pacing. The peer checks every byte and sequence before confirming the burst and records payload bytes per second. |
+| W5    | The peer delays its first ACK by 500 ms. The MCU measures at least 400 ms before connecting.                                                                              |
+| W6    | The peer discards the MCU hello and starts its own exchange. The MCU returns the peer nonce in an ACK.                                                                    |
+| W7    | A UART frame with a bad CRC or a CAN transfer missing continuation 1 is discarded. The next valid marker is echoed.                                                       |
+| W8    | A valid packet on UART channel 8 instead of 7, or CAN ID `0x222` instead of `0x221`, is ignored before a good marker.                                                     |
+| W9    | The same transport reconnects with a fresh nonce, ignores a stale wrong-schema ACK and exchanges a final marker with peer confirmation.                                   |
+
+Archive the staged manifest, Git revision, board and BSP revisions, wiring,
+peer model and interface settings, `peer.log`, runner summary and the
+`/tmp/hil-<board>-<timestamp>-<suite>.log` file containing artifact hashes.
+Record results separately for each combination in the
+[engineering log](log/index.md). Keep failed logs with the failed stage.
+The Linux host test `cargo test -p melt-pot-shared --test wired` substitutes
+pipes for the adapter and controller. Its timings describe local software only.
 
 ## RPMsg board runs
 
@@ -256,21 +952,24 @@ COM-B1.7 starts on STM32MP257F-DK, followed by i.MX 93 and i.MX 95.
 Agree on the test image before switching a board. Use the BSP's Linux
 mailbox driver, remoteproc, virtio RPMsg, name service and rpmsg_char.
 Enable rpmsg_tty for R6. Check the [device selection rules](../../communication/index.md#rpmsg).
-The normal UIO image cannot share that mailbox. On i.MX 95 also select
+The UIO baseline requires a separate boot image. On i.MX 95 also select
 the System Manager configuration that permits Linux to boot the M7.
 
-Generate a separate project for each mode. For example, on a Linux build
-host with the FRDM-i.MX93 kernel tree at `/root/linux`, run
+Use `pair` for `hil/ipc-rpmsg` and `memory` for `hil/ipc-memory`.
+The other modes select `ipc-rpmsg-<mode>`. From the repository root on the
+build host, set `KERNEL` to the matching BSP kernel checkout.
 
 ```sh
-python3 scripts/hil/rpmsg/prepare.py imx93 pair --index 0
-csti build --release --linux /root/linux \
-  --manifest examples/rpmsg-hil/imx93/pair/Consortium.toml --dist dist-pair
+board=imx93
+mode=pair
+manifest=$(python3 scripts/hil/rpmsg/prepare.py "$board" "$mode" --index 0)
+csti build --release --linux "$KERNEL" --manifest "$manifest" --dist "dist-$mode"
 ```
 
-Use `stm32mp25`, `imx93` or `imx95` and the board's actual remoteproc
-index. Override the board DTS stem with `--devkit` if necessary. Generation
-overwrites the selected project under the ignored `examples/rpmsg-hil`.
+The selector prints the family manifest by default. A different remoteproc
+index or `--devkit` stages a manifest under `target/rpmsg-hil/<board>/<mode>/`
+that references the same endpoints. Run both commands in the same build
+environment. On macOS the Linux container mounts a separate target volume.
 
 For **FRDM-i.MX95**, `imx95` defaults to NXP's
 [RPMsg DTS](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm-rpmsg.dts).
@@ -281,42 +980,47 @@ image. The [bring-up log](log/nov-7-imx95.md) documents the boot failure
 with a mismatched tree. The saved UIO tree under `references/dts` lacks
 the mailbox bindings needed for RPMsg.
 
-All FRDM modes inherit the melt-pot M7 TCM layout. Linux can load the vector
+All FRDM-i.MX95 modes use the same M7 TCM layout. Linux can load the vector
 page at 0, code at `0x1000` and data at `0x20000000` in the M7 address space.
 The resource table remains at `0x88220000` in DDR. The 19x19 EVK selection
 keeps the chip's DDR defaults. An EVK build cannot verify FRDM placement.
 
-For R7 and R8 use the [counter build instructions](https://github.com/consortium-rs/consortium/tree/main/examples/rpmsg-common).
-Run `csti build` for the selected profile first, then stage the C peer in
-the same dist directory. For example, after generating and building both
-STM32MP257F-DK profiles into `dist-c-linux` and `dist-c-firmware`, run
+### Building the C peers
+
+For R7 and R8 select `c-linux` or `c-firmware` above. Stage the C peer in
+the same dist directory after building the Rust endpoint. R8 uses CMake 3.x,
+Arm GNU Toolchain with GCC 12 or later and newlib nano. Initialize
+`submodules/STM32CubeMP2` recursively for all R8 builds and
+`submodules/mcux-devices-imx` for FRDM.
 
 ```sh
-make -C examples/rpmsg-c-linux CC=aarch64-linux-gnu-gcc DIST="$PWD/dist-c-linux"
-make -C examples/rpmsg-c-firmware/stm32mp25 DIST="$PWD/dist-c-firmware"
+peers=examples/shared/rpmsg
+dist="$PWD/dist-$mode"
+case "$mode" in
+  c-linux) make -C "$peers/c-linux" CC=aarch64-linux-gnu-gcc DIST="$dist" ;;
+  c-firmware)
+    case "$board" in
+      stm32mp25) make -C "$peers/c-firmware/stm32mp25" DIST="$dist" ;;
+      imx93|imx95) make -C "$peers/c-firmware/imx9" BOARD="$board" DIST="$dist" ;;
+    esac ;;
+esac
 ```
 
-R7 uses the same C application across the three families. For R8 on
-FRDM-i.MX93 or FRDM-i.MX95, set `board` to `imx93` or `imx95`. Build the
-`c-firmware` Linux profile to `dist-$board` and add the matching C ELF.
-The optional `test` target runs the actual ELF against simulated MU registers
-and split rings. It needs `uv` on the build host.
+Use the DK's non-secure M33 ELF loader. Check for `firmware/cm33.elf`
+on the DK and i.MX93, or `firmware/cm7.elf` on i.MX95. For FRDM R8,
+append `test` to the Make command with `uv` installed to run the ELF
+against simulated MU registers and rings. Record emulation separately.
+See the [counter protocol and expected replies](https://github.com/consortium-rs/consortium/tree/main/examples/shared/rpmsg/common).
 
-```sh
-make -C examples/rpmsg-c-firmware/imx9 BOARD="$board" DIST="$PWD/dist-$board" test
-```
-
-Check that the dist tree contains `firmware/cm33.elf` for i.MX 93 or
-`firmware/cm7.elf` for i.MX 95. On the board use
-`RPMSG_HIL=c-firmware sh scripts/hil/run.sh "$board" "dist-$board"`.
-Record the R8 result separately from emulation. The emulator does not enforce
-the M33 security partition or model real cache and mailbox behavior.
+### Running and grading RPMsg
 
 Copy the matching dist tree and the whole `scripts/hil` directory to the
 board. Boot the matching device tree. Run as root, for example
 
 ```sh
-RPMSG_HIL=pair sh scripts/hil/run.sh imx93 dist-pair
+board=imx93
+mode=pair
+RPMSG_HIL="$mode" sh scripts/hil/run.sh "$board" "dist-$mode"
 ```
 
 The runner stops the existing application and controller, installs the
@@ -340,7 +1044,7 @@ counts, throughput, latency, debug buffer returns, reported losses and
 observed panic behavior in the [engineering logs](log/index.md). Compare
 against the memory run before publishing performance guidance.
 
-## Board Setup Notes
+## Board setup notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image
   (`IMXBOOT_VARIANT = "rpmsg"`; `configs/other/mx95frdmrpmsg.cfg` on the FRDM). The

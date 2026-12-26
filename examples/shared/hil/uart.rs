@@ -4,7 +4,7 @@
 #[cfg(feature = "imx9")]
 use consortium_hal_imx9::{
     self as hal,
-    peripherals::{DMA3_CH19 as RxChannel, LPUART2 as Port},
+    peripherals::{DMA4_CH18 as RxChannel, LPUART3 as Port},
 };
 #[cfg(feature = "stm32mp2")]
 use consortium_hal_stm32mp2::{

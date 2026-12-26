@@ -22,7 +22,9 @@ UART_CHECK=0 SPI_CHECK=0 I2C_PARITY_CHECK=0 SCATTER_CHECK=0 CAN_CHECK=0 TIMER_CH
 if [ -n "${RPMSG_HIL:-}" ]; then
   DIST="${2:-.}"
   case "$RPMSG_HIL" in
-    pair|tty|memory|openamp|debug) APP="melt-pot-$BOARD-app" ;;
+    pair) APP="hil-$BOARD-ipc-rpmsg-app" ;;
+    memory) APP="hil-$BOARD-ipc-memory-app" ;;
+    tty|openamp|debug) APP="$BOARD-ipc-rpmsg-$RPMSG_HIL-app" ;;
     c-linux) APP=rpmsg-counter-c ;;
     c-firmware) APP=rpmsg-counter-app ;;
     *) echo "unsupported RPMsg mode: $RPMSG_HIL" >&2; exit 2 ;;

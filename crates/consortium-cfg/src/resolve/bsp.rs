@@ -58,6 +58,7 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
     }
     let tree = base.resolved();
     let phandles = phandles(tree);
+    let ownership = crate::emit::linux::ownership::Ownership::from_ir(&ir.0)?;
     let mut claims = BTreeMap::new();
     walk_enabled(tree.root(), "/", &mut |consumer, consumer_path| {
         for property in &consumer.properties {
@@ -71,6 +72,11 @@ pub(crate) fn import(ir: &mut IrBuilder) -> Result<(), CfgError> {
             let Some(value) = &property.value else {
                 continue;
             };
+            // Skip this consumer only. Another enabled device can still
+            // reference the same group and must retain its claim.
+            if ownership.releases_pins(tree, consumer_path, consumer) {
+                return;
+            }
             for group in groups(value, tree, &phandles) {
                 let label = group.labels.first().map(String::as_str);
                 let mut pads = BTreeSet::new();

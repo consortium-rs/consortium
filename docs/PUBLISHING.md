@@ -5,11 +5,14 @@ published, what is deliberately not, and the constraints that are easy to trip o
 
 ## What ships
 
-44 of the 45 workspace packages publish. One does not:
+26 of the 28 workspace packages publish. The two shared example packages,
+`melt-pot-shared` and `rpmsg-common`, set `publish = false`.
 
-| Package           | Why it is `publish = false` |
-| ----------------- | --------------------------- |
-| `melt-pot-shared` | Example support crate       |
+[`cogcore-sys`](https://github.com/consortium-rs/cogcore-sys) has an independent
+release cycle. The WebKit adapter consumes it from crates.io. For a bindings
+update, verify the published version first, then update the adapter requirement
+and workspace lockfile and run `just test expansion hmi` on Linux. Consortium
+release bumps and publishing order exclude the bindings.
 
 ## Name mapping
 
@@ -21,12 +24,7 @@ Two of the natural names were already taken on crates.io by unrelated projects:
   it has always installed. Its source still lives in `crates/consortium-cli/`,
   so `cargo` invocations use `-p csti` against a directory of the older name.
 
-Every other `consortium-*` name, plus `cogcore-sys`, was free as of
-the last check. Re-verify before a first publish:
-
-```bash
-for d in crates/*/; do n=$(basename "$d"); curl -sf "https://crates.io/api/v1/crates/$n" >/dev/null && echo "TAKEN: $n"; done
-```
+Check the registry before claiming a new package name.
 
 ## PocketJS
 
@@ -102,9 +100,8 @@ and risk a cycle.
 
 ## Rust verification on macOS
 
-`cogcore-sys`, `consortium-hmi-webkit`, and `consortium-runtime-app`
-cannot compile on macOS at all — `cogcore-sys`'s build script panics outright with
-"cogcore-sys only supports Linux". The release and publish scripts still run on
+Verify `consortium-hmi-webkit` and `consortium-runtime-app` on Linux so the
+native WebKit integration runs with its WPE dependencies. The release and publish scripts still run on
 the host, but delegate Rust verification for these crates to the Linux
 container. The actual crates.io upload runs on the host with `--no-verify`, so
 it uses the host's Cargo credentials.
@@ -122,7 +119,7 @@ just publish          # host script; Linux verify, then host upload
 manifests, but it is not a release gate:
 
 ```bash
-just publish-dry-host   # macOS; skips the four Linux-only crates
+just publish-dry-host   # macOS; excludes consortium-hmi-webkit and consortium-runtime-app
 ```
 
 If a container run dies with `VZErrorDomain Code=2 "The storage device attachment
@@ -144,13 +141,8 @@ do not add an `#[allow]`.
 
 ## Third-party content and licenses
 
-Two crates redistribute vendor material and carry compound SPDX expressions
-instead of inheriting the workspace `Apache-2.0`:
-
-| Crate             | License                       | Vendored content                                                     |
-| ----------------- | ----------------------------- | -------------------------------------------------------------------- |
-| `cogcore-sys`     | `Apache-2.0 AND MIT`          | `vendor/include/` Cog sources                                        |
-| `consortium-data` | `Apache-2.0 AND BSD-3-Clause` | `database/signal/` from ST and NXP pin/DMA data; notices in `NOTICE` |
+`consortium-data` carries `Apache-2.0 AND BSD-3-Clause` for ST and NXP
+pin and DMA data in `database/signal/`. See its `NOTICE`.
 
 Linux device-tree sources are not packaged. `csti build --linux` reads the selected
 board sources and includes directly from the user's kernel checkout.
@@ -164,8 +156,7 @@ plain `Apache-2.0`. Worth a licensing decision before a 1.0.
 Every crate directory carries its own copy of the Apache-2.0 `LICENSE`, so the
 text travels with the `.crate` tarball as Apache-2.0 §4(a) asks — the SPDX
 `license` field alone would satisfy crates.io but ship no license text. Cargo
-picks the file up automatically for crates with no `include` key; `cogcore-sys`
-has an explicit `include` list and names `LICENSE` there. **A new crate needs `cp LICENSE crates/<name>/LICENSE`**, and an `include`
+picks the file up automatically for crates with no `include` key. **A new crate needs `cp LICENSE crates/<name>/LICENSE`**, and an `include`
 list needs the entry.
 
 ## Known gaps

@@ -10,7 +10,7 @@ use consortium_hal_stm32mp2::{
     dma::DmaChannel,
     i2c::{self, Address, Command, I2c, I2cTarget},
     mode::Async,
-    peripherals::{HPDMA3_Channel0, HPDMA3_Channel1, I2C1, I2C3, SPI1},
+    peripherals::{HPDMA3_Channel0, HPDMA3_Channel1, I2C2, I2C8, SPI6},
     spi::{self, Spi},
 };
 use embassy_time::{Duration, with_timeout};
@@ -25,14 +25,13 @@ const OUT: [u8; 32] = *b"consortium i2c dma board test...";
 struct Scratch {
     spi8: ([u8; 4], [u8; 4]),
     spi16: ([u16; 4], [u16; 4]),
-    spi32: ([u32; 4], [u32; 4]),
     i2c: ([u8; 32], [u8; 32]),
 }
 
 pub async fn run(
-    mut spi: Assigned<'_, SPI1>,
-    controller: Assigned<'_, I2C1>,
-    mut target: Assigned<'_, I2C3>,
+    mut spi: Assigned<'_, SPI6>,
+    controller: Assigned<'_, I2C2>,
+    mut target: Assigned<'_, I2C8>,
     tx: Assigned<'_, HPDMA3_Channel0>,
     rx: Assigned<'_, HPDMA3_Channel1>,
 ) {
@@ -50,17 +49,16 @@ pub async fn run(
     let memory = unsafe { &mut *(0x2006_7800 as *mut MaybeUninit<Scratch>) }.write(Scratch {
         spi8: ([0x81, 0x2a, 0xf0, 0x55], [0; 4]),
         spi16: ([0x8101, 0x2a02, 0xf003, 0x5504], [0; 4]),
-        spi32: ([0x8101_8421, 0x2a02_1234, 0xf003_cafe, 0x5504_7396], [0; 4]),
         i2c: (OUT, [0; 32]),
     });
 
     let spi_result = async {
         spi_loopback(spi.reborrow(), &mut tx, &mut rx, &mut memory.spi8).await?;
-        spi_loopback(spi.reborrow(), &mut tx, &mut rx, &mut memory.spi16).await?;
-        spi_loopback(spi, &mut tx, &mut rx, &mut memory.spi32).await
+        // SPI6 is a partial instance on MP257 and supports up to 16 bits.
+        spi_loopback(spi, &mut tx, &mut rx, &mut memory.spi16).await
     };
     match with_timeout(TIMEOUT, spi_result).await {
-        Ok(Ok(())) => defmt::info!("HIL E12 PASS SPI 8/16/32-bit DMA loopback"),
+        Ok(Ok(())) => defmt::info!("HIL E12 PASS SPI 8/16-bit DMA loopback"),
         Ok(Err(reason)) => defmt::error!("HIL E12 FAIL {}", reason),
         Err(_) => defmt::error!("HIL E12 FAIL timeout"),
     }
@@ -122,7 +120,7 @@ pub async fn run(
 }
 
 async fn spi_loopback<W: spi::Word + PartialEq>(
-    peri: Assigned<'_, SPI1>,
+    peri: Assigned<'_, SPI6>,
     tx: &mut DmaChannel<'_, HPDMA3_Channel0, Async>,
     rx: &mut DmaChannel<'_, HPDMA3_Channel1, Async>,
     buffers: &mut ([W; 4], [W; 4]),
@@ -132,7 +130,7 @@ async fn spi_loopback<W: spi::Word + PartialEq>(
     let (sent, received) = buffers;
     // SAFETY: Buffers are in the reserved coherent SRAM and the timeout drops
     // the future before either DMA channel or buffer is reused.
-    unsafe { spi.transfer_dma::<SPI1, _, _>(tx, rx, received, sent).await }
+    unsafe { spi.transfer_dma::<SPI6, _, _>(tx, rx, received, sent).await }
         .map_err(|_| "SPI DMA transfer")?;
     if received != sent {
         return Err("SPI DMA readback");
