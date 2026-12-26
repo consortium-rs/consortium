@@ -5,7 +5,7 @@
 Run the same [counter exchange](rpmsg-common/) with a
 [C Linux client and Rust controller](rpmsg-c-linux/) or a
 [Rust Linux client and C controller](rpmsg-c-firmware/). Start on STM32MP257F-DK.
-The HIL profiles also cover i.MX 93 and i.MX 95. Their C controller ports are pending.
+Both directions also have [FRDM-i.MX93 and FRDM-i.MX95 builds](rpmsg-c-firmware/#frdm-imx93-and-frdm-imx95).
 
 ## Utilities
 

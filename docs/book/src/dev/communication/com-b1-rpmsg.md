@@ -432,7 +432,11 @@ boards:
 
 Stages 5 and 6 check independent echo implementations. Stages 7 and 8
 exercise typed payloads and the foreign endpoint in each role. Start with
-the STM32MP257F-DK OpenAMP port. The i.MX boards still need C firmware ports. Record round-trip time and throughput beside `-memory` for the
+the STM32MP257F-DK OpenAMP port. On both FRDM boards the C firmware polls
+the MU and serves the same endpoint. The i.MX 93 secure stage snapshots
+the four negotiated fields after DRIVER_OK before handing off to OpenAMP.
+The i.MX 95 M7 reads the resource table directly. Record round-trip time
+and throughput beside `-memory` for the
 user guide's comparison.
 
 The boards' fixed images give the mailbox to UIO, so this run needs a different device tree,

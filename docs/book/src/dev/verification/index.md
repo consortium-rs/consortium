@@ -276,9 +276,21 @@ make -C examples/rpmsg-c-linux CC=aarch64-linux-gnu-gcc DIST="$PWD/dist-c-linux"
 make -C examples/rpmsg-c-firmware/stm32mp25 DIST="$PWD/dist-c-firmware"
 ```
 
-R7 uses the same C application across the three families. R8 needs the
-board's own C ELF. The supplied CubeMP2 build targets STM32MP257F-DK.
-Keep R8 pending on i.MX until the corresponding M33 or M7 port is available.
+R7 uses the same C application across the three families. For R8 on
+FRDM-i.MX93 or FRDM-i.MX95, set `board` to `imx93` or `imx95`. Build the
+`c-firmware` Linux profile to `dist-$board` and add the matching C ELF.
+The optional `test` target runs the actual ELF against simulated MU registers
+and split rings. It needs `uv` on the build host.
+
+```sh
+make -C examples/rpmsg-c-firmware/imx9 BOARD="$board" DIST="$PWD/dist-$board" test
+```
+
+Check that the dist tree contains `firmware/cm33.elf` for i.MX 93 or
+`firmware/cm7.elf` for i.MX 95. On the board use
+`RPMSG_HIL=c-firmware sh scripts/hil/run.sh "$board" "dist-$board"`.
+Record the R8 result separately from emulation. The emulator does not enforce
+the M33 security partition or model real cache and mailbox behavior.
 
 Copy the matching dist tree and the whole `scripts/hil` directory to the
 board. Boot the matching device tree. Run as root, for example

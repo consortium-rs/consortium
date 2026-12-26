@@ -53,8 +53,8 @@ make -C examples/rpmsg-c-linux CC=aarch64-linux-gnu-gcc DIST="$PWD/dist-$mode"
 ```
 
 Use `stm32mp25` (M33/IPCC1), `imx93` (M33/MU1) or `imx95` (M7/MU7).
-For R8 set `mode=c-firmware` and replace the Make step with the board's C
-firmware build. Only the DK C startup is supplied so far.
+For R8 follow the [C firmware build](../rpmsg-c-firmware/) for the DK or
+either FRDM. Each port uses the same OpenAMP counter callback.
 
 ### FRDM-i.MX95
 
@@ -65,8 +65,8 @@ mailbox driver for R7 and R8. The existing UIO image takes MU7 away from
 remoteproc. The mainline FRDM tree lacks the M7 node.
 
 The FRDM loader writes M7 TCM. The vector page starts at 0, code at
-`0x1000` and RAM at `0x20000000`. A future C port must use this placement
-too. The RPMsg rings, buffer pool and resource table stay in shared DDR.
+`0x1000` and RAM at `0x20000000`. Both C and Rust firmware use this layout.
+The RPMsg rings, buffer pool and resource table stay in shared DDR.
 Only select `--devkit imx95-19x19-evk` for the EVK, whose boot configuration
 also permits loading code into DDR.
 

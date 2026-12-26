@@ -13,8 +13,10 @@ Work from before the roadmap existed is in the [project changelog](index.md).
   Host datagram tests cover both directions. Rust release builds passed with
   a synthetic STM32MP257F-DK device tree, FRDM-i.MX93, FRDM-i.MX95 and
   i.MX 95 EVK trees. Verified the FRDM M7 TCM layout and compiled the
-  RPMsg DTBs against NXP linux-imx `95410b04686f`. Cross-compiled the Linux C client and the DK OpenAMP M33 ELF.
-  Board runs and i.MX C firmware ports remain pending.
+  RPMsg DTBs against NXP linux-imx `95410b04686f`. Cross-compiled the Linux
+  C client and all three OpenAMP images. The FRDM M33 and M7 ELFs announced
+  the service, rejected a bad version and replied to three counter requests
+  under Arm emulation. Physical board runs remain pending.
 - **COM-B1.7 and COM-B1.8 software.** Added the [board suites](../verification/index.md#rpmsg-board-runs)
   and [logging backends](../../communication/index.md#debug-output). Host tests cover
   CDBG v1 images, loss counters, queue saturation, transmit reservation and

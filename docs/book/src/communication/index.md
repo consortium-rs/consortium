@@ -67,8 +67,8 @@ preserves the sequence and increments the counter with wraparound.
 Use fixed byte arrays in Postcard so the C side can read those offsets directly.
 
 Start on STM32MP257F-DK. The [board runs](../dev/verification/index.md#rpmsg-board-runs)
-use the same protocol on i.MX 93 and i.MX 95. The C startup supplied here
-targets the DK.
+use the same protocol on i.MX 93 and i.MX 95. The [C firmware](https://github.com/consortium-rs/consortium/tree/main/examples/rpmsg-c-firmware)
+includes startup for all three boards and host emulation tests for both FRDM images.
 
 For a custom service such as `vendor-echo` without a dedicated kernel driver,
 load `rpmsg_char` and install a rule such as
