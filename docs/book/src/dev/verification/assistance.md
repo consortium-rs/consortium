@@ -5,6 +5,9 @@ target builds and observations on a physical board separate in reports.
 
 ## Before a run
 
+- Select the [family and suite](index.md#project-map) explicitly. Check the
+  expected stages with `sh scripts/hil/run.sh <board> <suite> --stages`.
+  Keep suite selection independent of generated Rust and firmware symbols.
 - Choose the board, core, manifest and test objective. Start with the minimal
   bring-up manifest for IPC and logging. Use the appropriate
   [platform](platform-runs.md), [runtime](runtime-runs.md), [DMA](dma-runs.md),

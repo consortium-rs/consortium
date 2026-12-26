@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Rich peripherals on i.MX 93: a balanced split of the SoC between the CA55
+# (Linux) and the CM33, written to be read through the pipeline's views rather
+# than to pass a board run. Every kind of assignment the manifest can express
+# appears at least once:
+#
+# - peripherals on both sides, with and without pins;
+# - DMA channels (four eDMA3 channels for the CM33; Linux keeps eDMA4 and the
+#   rest of eDMA3);
+# - memory: two IPC windows over two message units, one with acknowledged
+#   sends, and the debug ring, all in OCRAM;
+# - clocks: the CM33's CCM roots, declared at their reset setting and read
+#   and checked by generated `init()`.
+#
+# Observe it with:
+#
+#   csti check --manifest Consortium.toml --emit resources   # who owns what
+#   csti check --manifest Consortium.toml --emit clocks      # the clock tree
+#   csti build --manifest Consortium.toml --dist dist-rich    # TRDC grant table, dtsi, init()
+# The firmware leaves the extra peripherals unused.
+
+[profile]
+chip          = "mimx9352xvv"
+devkit        = "imx93-11x11-frdm"
+shared        = "../../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-imx"
+workspace     = "nested"
+# The time driver keeps the family default, LPIT1.
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+# ── Memory ───────────────────────────────────────────────────────────────────
+
+# OCRAM (0x00480000, 256 KiB) holds all three windows: the sensor link, the
+# defmt ring, then the control link.
+[dbg.cm33]
+memory = { base = 0x00484000, length = 0x2000 }
+mtu    = 64
+
+# Telemetry from the CM33 over MU1, fire-and-forget.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 6, type = "Command" }
+party.cm33    = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x00480000, length = 0x4000 }
+mtu           = 128
+
+# Commands to the CM33 over MU2 that Linux waits on: `send_acked` resolves once
+# the CM33 has taken the message, signalled on MU2 lines 4 and 5.
+[[ipc.channel]]
+name          = "control"
+doorbell      = "mu2"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { ack_chan = 4, chan = 6, type = "Command" }
+party.cm33    = { ack_chan = 5, chan = 7, type = "SensorReading" }
+config.memory = { base = 0x00486000, length = 0x2000 }
+config.ack    = true
+mtu           = 256
+
+# ── Clocks ───────────────────────────────────────────────────────────────────
+
+# The CM33's CCM roots at their reset setting, mux 0 (the 24 MHz oscillator)
+# divided by one: neither TF-A nor Linux touches a root whose device Linux
+# does not use. Generated `init()` reads the CCM at boot and checks each root
+# against these. Linux's roots stay its clock framework's, so they are not
+# declared.
+[clock.lpuart3]
+source = "OSC24M"
+div    = 1
+
+[clock.lpspi3]
+source = "OSC24M"
+div    = 1
+
+[clock.lpi2c4]
+source = "OSC24M"
+div    = 1
+
+[clock.can1]
+source = "OSC24M"
+div    = 1
+
+[clock.lptmr2]
+source = "OSC24M"
+div    = 1
+
+# ── CM33 peripherals ─────────────────────────────────────────────────────────
+
+# A second UART on the expansion header.
+[peripheral.lpuart3]
+owner  = "cm33"
+pin.tx = "GPIO_IO14"
+pin.rx = "GPIO_IO15"
+
+# A SPI controller with one chip select.
+[peripheral.lpspi3]
+owner    = "cm33"
+pin.sck  = "GPIO_IO11"
+pin.sin  = "GPIO_IO09"
+pin.sout = "GPIO_IO10"
+pin.pcs0 = "GPIO_IO08"
+
+# An I2C controller.
+[peripheral.lpi2c4]
+owner     = "cm33"
+frequency = 400_000
+pin.scl   = "GPIO_IO03"
+pin.sda   = "GPIO_IO02"
+
+# A PWM output on TPM3 channel 0.
+[peripheral.tpm3]
+owner   = "cm33"
+pin.ch0 = "GPIO_IO04"
+
+# CAN FD (Linux keeps CAN2), a low-power timer and the CM33's watchdog.
+[peripheral.can1]
+owner = "cm33"
+
+[peripheral.lptmr2]
+owner = "cm33"
+
+[peripheral.wdog3]
+owner = "cm33"
+
+# Four eDMA3 channels for the CM33's drivers. eDMA3's request routing is fixed,
+# so a driver takes the channel its request number names.
+[peripheral.dma3_ch20]
+owner = "cm33"
+
+[peripheral.dma3_ch21]
+owner = "cm33"
+
+[peripheral.dma3_ch22]
+owner = "cm33"
+
+[peripheral.dma3_ch23]
+owner = "cm33"
+
+# A named output and a pulled-up input on the expansion header.
+[gpio]
+GPIO_IO05 = { initial = "inactive", mode = "output", name = "probe_out", owner = "cm33" }
+GPIO_IO06 = { bias = "pull-up", mode = "input", name = "probe_in", owner = "cm33" }
+
+# ── Linux peripherals ────────────────────────────────────────────────────────
+
+# What the FRDM's device tree enables. Their pins and clocks stay the board
+# tree's; declaring them makes the grant table give them to Linux and shows
+# them in the views.
+[peripheral.lpuart1]
+owner = "ap"
+
+[peripheral.lpi2c1]
+owner = "ap"
+
+[peripheral.lpi2c3]
+owner = "ap"
+
+[peripheral.can2]
+owner = "ap"
+
+[peripheral.enet_qos]
+owner = "ap"
+
+[peripheral.usdhc1]
+owner = "ap"
+
+[peripheral.usdhc2]
+owner = "ap"
+
+[peripheral.adc1]
+owner = "ap"

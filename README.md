@@ -93,7 +93,7 @@ just test communication host
 Running `just` with no arguments lists the recipes. The end-to-end flow is
 `csti build --linux <KERNEL_TREE>`, which runs the `Consortium.toml` pipeline and
 assembles a `dist/` staging tree; see
-`examples/melt-pot/` for worked i.MX93, i.MX95, and STM32MP25 systems, and
+`examples/` for worked i.MX93, i.MX95, and STM32MP25 systems, and
 [the book](https://book.csti.dev) for the manifest reference.
 
 On macOS, route Rust builds and tests through the Linux container recipes (for example

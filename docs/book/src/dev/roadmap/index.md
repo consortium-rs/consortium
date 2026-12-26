@@ -50,7 +50,7 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 | **Communication** (`COM`) | `-memory`, `-uart`, `-can`, `-rpmsg`; later `-spi` and others; FFI                    | `-memory` validated on hardware; wired transports host-tested only                                                                                                 |
 | **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                                  |
 | **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                           |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-D2`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D1`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-D1`, `CLN-D2`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
 
 Four rules set the order:
 
@@ -87,7 +87,7 @@ clean-out:
 
 **Horizon 2: the clean-out.** [CLN-D2 automatic generation](simplify.md#cln-d2-generate-endpoint-files-under-target)
 is complete. The [CLN-D1 example and hardware test split](simplify.md#cln-d1-separate-examples-and-hardware-tests)
-will supply the harness for `COM-A3`. [CLN-G package consolidation](simplify.md#cln-g-package-consolidation)
+supplies the harness for `COM-A3`. [CLN-G package consolidation](simplify.md#cln-g-package-consolidation)
 remains open after `SUP-D`.
 `CLN-B`, `CLN-C` and the first two architecture steps landed early.
 

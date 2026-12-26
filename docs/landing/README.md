@@ -29,6 +29,6 @@ tab to the manifest panel is one entry in `manifest.tabs`.
 The page is rendered to static HTML at build time by the `landing-prerender`
 plugin in `vite.config.ts`, so the shipped page needs no JavaScript to read.
 
-Keep snippets in step with the crates: they mirror `examples/melt-pot` and the
+Keep snippets in step with the crates: they mirror `examples` and the
 current `Consortium.toml` schema (`docs/book/src/content/guide/manifest.md`).
 When an API changes, update the snippet and any claim in `site.ts` with it.

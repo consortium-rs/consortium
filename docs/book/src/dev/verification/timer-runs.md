@@ -11,11 +11,11 @@ run checks that a software-triggered one-shot raises the TPM overflow flag.
 | FRDM-i.MX93    | GPIO_IO05 to GPIO_IO04 (TPM3_CH0) | GPIO_IO06 to GPIO_IO20 (TPM3_CH1) |
 
 Use the board schematic to locate the pads and fit the jumpers with power off.
-From the corresponding `examples/melt-pot` board directory, build the timer
+From the corresponding `examples` board directory, build the timer
 manifest against the board's Linux BSP checkout.
 
 ```sh
-csti build --manifest Consortium.timer.toml --linux /path/to/bsp-linux --dist dist-timer
+csti build --manifest hil/timer/Consortium.toml --linux /path/to/bsp-linux --dist dist-timer
 ```
 
 Boot with the generated device tree and apply the generated platform ownership
@@ -23,9 +23,9 @@ configuration. Copy `dist-timer` and `scripts/hil/run.sh` to the board, then
 run the board check as root.
 
 ```sh
-sh run.sh stm32mp25 dist-timer
+sh run.sh stm32mp25 timer dist-timer
 # Or on FRDM-i.MX93:
-sh run.sh imx93 dist-timer
+sh run.sh imx93 timer dist-timer
 ```
 
 The firmware logs `HIL E16 PASS` after both checks on its board. A failure

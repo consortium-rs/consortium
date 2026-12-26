@@ -200,8 +200,8 @@ independently with [the channel token](../../communication/index.md#wired-links)
   the RX identifier into its FIFO and the transport checks it again.
 
 Complete compile examples are in
-[i.MX 93](https://github.com/consortium-rs/consortium/blob/main/examples/melt-pot/imx93/Consortium.wired.toml)
-and [STM32MP25](https://github.com/consortium-rs/consortium/blob/main/examples/melt-pot/stm32mp25/Consortium.wired.toml).
+[i.MX 93](https://github.com/consortium-rs/consortium/blob/main/examples/imx93/ipc-wired/Consortium.toml)
+and [STM32MP25](https://github.com/consortium-rs/consortium/blob/main/examples/stm32mp25/ipc-wired/Consortium.toml).
 Check pin availability, transceivers and termination on your board.
 
 ### `[dbg]` and `[dbg.<core>]`

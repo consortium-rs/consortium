@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "hil-stm32mp25-can-app"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../../shared/application.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace        = true
+consortium-core                  = { features = ["postcard", "std", "stm32mp25x"], workspace = true }
+consortium-ipc-memory            = { features = ["std"], workspace = true }
+consortium-runtime-app.workspace = true
+tokio.workspace                  = true

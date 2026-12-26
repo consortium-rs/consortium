@@ -22,7 +22,7 @@ use consortium_cfg::{
 };
 use std::path::Path;
 
-const MANIFEST: &str = include_str!("../../../examples/melt-pot/stm32mp25/Consortium.rich.toml");
+const MANIFEST: &str = include_str!("../../../examples/stm32mp25/rich/Consortium.toml");
 const NET: &str = include_str!("eda/rich.net");
 
 fn check(src: &str, net: &str, reference: Option<&str>) -> Vec<(String, Level)> {

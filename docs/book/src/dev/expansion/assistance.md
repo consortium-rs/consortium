@@ -40,7 +40,7 @@ pull `std` into a TA and conflict with the panic handler in `optee_utee`.
 `just test expansion tee` checks the shared TA library on
 `aarch64-unknown-none` to catch accidental `std` dependencies before running
 the host tests. To exercise the Linux-targeted TA binary too, set
-`TA_DEV_KIT_DIR` and run `csti check --manifest examples/melt-pot/imx93/Consortium.toml`.
+`TA_DEV_KIT_DIR` and run `csti check --manifest examples/imx93/melt-pot/Consortium.toml`.
 Confirm that the trusted application step ran.
 
 Check the trybuild cases in `consortium-tee` and

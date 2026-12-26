@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "hil-imx93-ipc-memory-mcu"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../../shared/rpmsg/memory.rs"
+
+[[bin]]
+name = "hil-imx93-ipc-memory-mcu"
+path = "../../../../shared/rpmsg/mcu.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace     = true
+consortium-core               = { features = ["defmt", "postcard"], workspace = true }
+consortium-ipc-memory         = { features = ["defmt"], workspace = true }
+consortium-runtime-mcu        = { features = ["dbg", "defmt", "macros"], workspace = true }
+consortium-hal-imx9.workspace = true
+consortium-pmi-cmse.workspace = true
+cortex-m.workspace            = true
+cortex-m-rt.workspace         = true
+defmt.workspace               = true
+embassy-executor.workspace    = true

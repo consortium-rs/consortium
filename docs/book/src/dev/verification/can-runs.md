@@ -11,20 +11,20 @@ filtering, and compares every byte of each received frame. A PASS requires
 all frames to arrive in order without overrun. Internal loopback requires no
 jumpers or CAN transceivers.
 
-From the corresponding directory under `examples/melt-pot`, build the CAN
+From the corresponding directory under `examples`, build the CAN
 manifest against the board's Linux BSP checkout.
 
 ```sh
-CONSORTIUM_CAN_CHECK=1 csti build --manifest Consortium.can.toml --linux /path/to/bsp-linux --dist dist-can
+csti build --manifest hil/can/Consortium.toml --linux /path/to/bsp-linux --dist dist-can
 ```
 
 Boot with the generated device tree and platform ownership configuration.
 Copy `dist-can` and `scripts/hil/run.sh` to the board and run the check as root.
 
 ```sh
-sh run.sh imx93 dist-can
+sh run.sh imx93 can dist-can
 # On STM32MP257F-DK:
-sh run.sh stm32mp25 dist-can
+sh run.sh stm32mp25 can dist-can
 ```
 
 The run reports `HIL E15 PASS` after both frame formats pass.

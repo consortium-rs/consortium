@@ -581,7 +581,7 @@
           "message": "",
           "path": ["peripheral", "lpi2c4", "owner"],
           "primary": true,
-          "range": { "end": 4332, "start": 4326 }
+          "range": { "end": 3927, "start": 3921 }
         }
       ],
       "level": "warning",
@@ -596,7 +596,7 @@
           "message": "",
           "path": ["peripheral", "lpspi3", "owner"],
           "primary": true,
-          "range": { "end": 4179, "start": 4173 }
+          "range": { "end": 3774, "start": 3768 }
         }
       ],
       "level": "warning",
@@ -611,7 +611,7 @@
           "message": "",
           "path": ["peripheral", "lptmr2", "owner"],
           "primary": true,
-          "range": { "end": 4634, "start": 4628 }
+          "range": { "end": 4229, "start": 4223 }
         }
       ],
       "level": "warning",
@@ -626,7 +626,7 @@
           "message": "",
           "path": ["peripheral", "lpuart3", "owner"],
           "primary": true,
-          "range": { "end": 4057, "start": 4051 }
+          "range": { "end": 3652, "start": 3646 }
         }
       ],
       "level": "warning",
@@ -641,7 +641,7 @@
           "message": "",
           "path": ["peripheral", "tpm3", "owner"],
           "primary": true,
-          "range": { "end": 4470, "start": 4464 }
+          "range": { "end": 4065, "start": 4059 }
         }
       ],
       "level": "warning",
@@ -656,7 +656,7 @@
           "message": "",
           "path": ["peripheral", "wdog3", "owner"],
           "primary": true,
-          "range": { "end": 4669, "start": 4663 }
+          "range": { "end": 4264, "start": 4258 }
         }
       ],
       "level": "warning",
@@ -671,7 +671,7 @@
           "message": "",
           "path": ["ipc", "channel", 1, "party", "cm33"],
           "primary": true,
-          "range": { "end": 2923, "start": 2873 }
+          "range": { "end": 2518, "start": 2468 }
         }
       ],
       "level": "warning",
@@ -686,7 +686,7 @@
           "message": "",
           "path": ["dbg", "cm33", "memory"],
           "primary": true,
-          "range": { "end": 2136, "start": 2098 }
+          "range": { "end": 1731, "start": 1693 }
         }
       ],
       "level": "warning",
@@ -701,7 +701,7 @@
           "message": "",
           "path": ["ipc", "channel", 0, "config", "memory"],
           "primary": true,
-          "range": { "end": 2492, "start": 2454 }
+          "range": { "end": 2087, "start": 2049 }
         }
       ],
       "level": "warning",
@@ -716,7 +716,7 @@
           "message": "",
           "path": ["ipc", "channel", 1, "config", "memory"],
           "primary": true,
-          "range": { "end": 2978, "start": 2940 }
+          "range": { "end": 2573, "start": 2535 }
         }
       ],
       "level": "warning",
@@ -731,7 +731,7 @@
           "message": "",
           "path": ["gpio", "GPIO_IO05"],
           "primary": true,
-          "range": { "end": 5125, "start": 5048 }
+          "range": { "end": 4720, "start": 4643 }
         }
       ],
       "level": "warning",

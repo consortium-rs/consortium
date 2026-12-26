@@ -21,6 +21,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **Examples** — [CLN-D1](maintenance.md#dec-26-2026) separates family demos and named board suites.
 - **CLI, cfg** — [CLN-D2](maintenance.md#dec-26-2026) generates Rust and linker files under `target/` and configures Cargo and rust-analyzer automatically.
 
 - **IPC, cfg** — [COM-B3](communication.md#dec-26-2026) generates UART and CAN firmware endpoints and renames the CAN transport.

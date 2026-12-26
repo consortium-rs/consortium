@@ -23,14 +23,14 @@ use consortium_cfg::{compile_with_diagnostics, emit::resources};
 #[test]
 fn resource_dumps_match_snapshots() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let examples = root.join("../../examples/melt-pot");
+    let examples = root.join("../../examples");
     let dir = root.join("tests/snapshots/resources");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|value| value == "1");
     if update {
         fs::create_dir_all(&dir).unwrap();
     }
     for board in ["stm32mp25", "imx93", "imx95"] {
-        let manifest = examples.join(board).join("Consortium.rich.toml");
+        let manifest = examples.join(board).join("rich/Consortium.toml");
         let source = fs::read_to_string(&manifest).unwrap();
         let frozen = compile_with_diagnostics(&source, &manifest)
             .unwrap_or_else(|error| panic!("{board}: {error}"));

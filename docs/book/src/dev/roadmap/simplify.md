@@ -23,8 +23,7 @@ incompatible build targets, or heavy dependencies that most users can skip.
 
 ## CLN-D Generated code and examples
 
-With automatic generation in place, split the examples and hardware tests
-under `CLN-D1`. Add the [COM-A3 wired suites](communication.md#com-a-horizon-1)
+The family projects and explicit HIL runner landed under `CLN-D1`. Add the [COM-A3 wired suites](communication.md#com-a-horizon-1)
 to that harness. Track generated Rust size under `CLN-A` and move repeated
 logic into runtime helpers where possible.
 
@@ -49,7 +48,7 @@ for migration and configuration.
 
 ### CLN-D1 Separate examples and hardware tests
 
-Group projects by family. Directory names describe shared platform behavior.
+Completed. See the [project map](../verification/index.md#project-map). Directory names describe shared platform behavior.
 Each manifest still selects a concrete chip and board. Grouping a chip here
 does not establish hardware support.
 
@@ -59,17 +58,17 @@ does not establish hardware support.
 | `imx93/`                    | MIMX93, MIMX93W, potentially MIMX91 | i.MX 9 without a dedicated system manager. Limit any MIMX91 work to Expansion and SUP-F/G. |
 | `imx95/`                    | MIMX95, MIMX952, MIMX937, MIMX94    | i.MX 9 with a dedicated system manager                                                     |
 
-- [ ] Give each applicable example (`blink`, `ipc-memory`, `ipc-rpmsg`,
+- [x] Give each applicable example (`blink`, `ipc-memory`, `ipc-rpmsg`,
       `ipc-uart`, `ipc-can`, `scmi`, `melt-pot`) its own directory,
       `Consortium.toml` and endpoint crates. Keep board setup in
       `examples/<family>/shared/` and reusable application, protocol and
       test logic in `examples/shared/`.
-- [ ] Put independent graded projects under `examples/<family>/hil/<suite>/`.
+- [x] Put independent graded projects under `examples/<family>/hil/<suite>/`.
       Separate bring-up, platform, runtime, DMA, timer, UART and CAN driver
       checks from IPC suites. Select suites explicitly in `scripts/hil/`
       and preserve existing stage IDs. Remove generated Rust parsing from
       build scripts and log-string inspection from suite discovery.
-- [ ] Map every existing manifest to a project. Update workspace paths,
+- [x] Map every existing manifest to a project. Update workspace paths,
       build recipes, RPMsg staging, CI, snapshot discovery and runbooks.
       Check each migrated project and compare stage coverage before retiring
       the old layout.
@@ -138,17 +137,17 @@ with the four proposed NPU and CRY packages. If a change would exceed 30, explai
 feature cannot meet the requirement. The count alone does not block a
 necessary addition.
 
-| Milestone                                                                | Change                                                     | Workspace members |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------- | ----------------: |
-| Current                                                                  | 26 packages under `crates/` and `examples/melt-pot/shared` |                27 |
-| [CLN-G1](#cln-g1-extract-cogcore-sys)                                    | Consume `cogcore-sys` from the registry                    |                26 |
-| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`                   |                25 |
-| [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)       | Add both debug backends and retire `consortium-dbg`        |                26 |
-| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`              |                26 |
-| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                                       |                27 |
-| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                                       |                28 |
-| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                              |                29 |
-| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets            |                30 |
+| Milestone                                                                | Change                                              | Workspace members |
+| ------------------------------------------------------------------------ | --------------------------------------------------- | ----------------: |
+| Current                                                                  | 26 packages under `crates/` and `examples/shared`   |                27 |
+| [CLN-G1](#cln-g1-extract-cogcore-sys)                                    | Consume `cogcore-sys` from the registry             |                26 |
+| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`            |                25 |
+| [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)       | Add both debug backends and retire `consortium-dbg` |                26 |
+| [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`       |                26 |
+| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                                |                27 |
+| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                                |                28 |
+| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-stm32mp2`                       |                29 |
+| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-imx9` for both i.MX targets     |                30 |
 
 Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
 Additional binary targets and registry dependencies do not add members.

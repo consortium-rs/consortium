@@ -48,7 +48,7 @@ just test maintenance host
 
 ## Tour the reference project
 
-`examples/melt-pot/` contains equivalent systems for STM32MP25, i.MX95, and i.MX93.
+`examples/` contains equivalent systems for STM32MP25, i.MX95, and i.MX93.
 Each has:
 
 ```text
@@ -60,8 +60,8 @@ ta/               optional OP-TEE trusted application
 website/          optional Cog/WPE frontend
 ```
 
-Start with `examples/melt-pot/stm32mp25/Consortium.toml` or
-`examples/melt-pot/imx95/Consortium.toml`. These manifests track the current builder and
+Start with `examples/stm32mp25/melt-pot/Consortium.toml` or
+`examples/imx95/melt-pot/Consortium.toml`. These manifests track the current builder and
 chip databases.
 
 The app and firmware build scripts [generate endpoint modules automatically](build-and-deploy.md#endpoint-generation-and-editor-setup).
@@ -77,7 +77,7 @@ used by the selected HMI and TEE configuration. From a prepared Linux host:
 ```bash
 cargo run -p csti -- build \
   --linux /path/to/linux \
-  --manifest examples/melt-pot/imx95/Consortium.toml \
+  --manifest examples/imx95/melt-pot/Consortium.toml \
   --dist dist/imx95 \
   --release \
   --skip-tee-sign
@@ -87,7 +87,7 @@ On macOS, the repository's full Linux image supplies the Linux-only dependencies
 
 ```bash
 just linux-image-full
-just linux-full 'cargo run -p csti -- build --linux /root/linux --manifest examples/melt-pot/imx95/Consortium.toml --dist dist/imx95 --release --skip-tee-sign'
+just linux-full 'cargo run -p csti -- build --linux /root/linux --manifest examples/imx95/melt-pot/Consortium.toml --dist dist/imx95 --release --skip-tee-sign'
 ```
 
 `--linux` is required: it points at a kernel checkout that supplies the board DTS and

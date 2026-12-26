@@ -5,6 +5,12 @@ What each finished `CLN` item changed and how it was checked. The
 
 ## Dec 26, 2026
 
+- **CLN-D1.** [Family projects](../verification/index.md#project-map) separate
+  examples from board tests. Each suite selects its own endpoints and the runner
+  grades an explicit stage list. The 32 migrated IR snapshots are unchanged.
+  Checked all 52 projects and staged i.MX 93 bring-up against Linux. No board
+  runs were performed for this migration.
+
 - **CLN-D2.** [Endpoint generation](../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
   now publishes modules and linker maps in per-configuration directories
   under `target/consortium/generated/`. The fingerprint covers the manifest,

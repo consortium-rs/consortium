@@ -82,9 +82,13 @@ class RpmsgHil(unittest.TestCase):
                             ]
                         )
                     for side in manifest["endpoints"].values():
-                        if board == "stm32mp25" and Path(side).name == "mcu":
+                        if Path(side).name == "mcu":
                             self.assertIn(
                                 "-Tlink.x",
+                                (path.parent / side / "link.rs").read_text(),
+                            )
+                            self.assertIn(
+                                "link::firmware()",
                                 (path.parent / side / "build.rs").read_text(),
                             )
                         cargo = tomllib.loads(

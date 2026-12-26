@@ -1648,7 +1648,7 @@ mod tests {
     #[test]
     fn mandatory_shmem_feeds_dts_as_a_direct_window() {
         let ir = analyze_manifest(include_str!(
-            "../../../../../examples/melt-pot/stm32mp25/Consortium.toml"
+            "../../../../../examples/stm32mp25/melt-pot/Consortium.toml"
         ));
         let base = parse_dts(
             r#"/dts-v1/;

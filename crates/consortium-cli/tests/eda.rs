@@ -22,7 +22,7 @@ fn check() -> Command {
         "eda",
         "check",
         "--manifest",
-        "../../examples/melt-pot/stm32mp25/Consortium.rich.toml",
+        "../../examples/stm32mp25/rich/Consortium.toml",
         "--netlist",
     ]);
     cmd

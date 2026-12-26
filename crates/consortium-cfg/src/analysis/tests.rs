@@ -483,17 +483,17 @@ fn stm32mp2_links_vectors_at_the_remoteproc_origin() {
 fn memory_x_snapshots_match_structured_layouts() {
     let cases = [
         (
-            include_str!("../../../../examples/melt-pot/imx95/Consortium.toml"),
+            include_str!("../../../../examples/imx95/melt-pot/Consortium.toml"),
             "cm7",
             include_str!("../../tests/snapshots/memory/imx95.x"),
         ),
         (
-            include_str!("../../../../examples/melt-pot/imx93/Consortium.toml"),
+            include_str!("../../../../examples/imx93/melt-pot/Consortium.toml"),
             "cm33",
             include_str!("../../tests/snapshots/memory/imx93.x"),
         ),
         (
-            include_str!("../../../../examples/melt-pot/stm32mp25/Consortium.toml"),
+            include_str!("../../../../examples/stm32mp25/melt-pot/Consortium.toml"),
             "cm33",
             include_str!("../../tests/snapshots/memory/stm32mp25.x"),
         ),

@@ -792,7 +792,7 @@ mod tests {
     use super::*;
     use crate::{compile, diag::DiagCtxt, emit::rust};
 
-    const MELT_POT: &str = include_str!("../../../../../examples/melt-pot/imx93/Consortium.toml");
+    const MELT_POT: &str = include_str!("../../../../../examples/imx93/melt-pot/Consortium.toml");
 
     fn frozen(source: &str) -> crate::Frozen {
         let path = Path::new("Consortium.toml");

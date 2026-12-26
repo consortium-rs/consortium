@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "hil-imx95-hmi-app"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../../shared/application.rs"
+
+[features]
+default = ["hmi"]
+hmi     = []
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace        = true
+consortium-core                  = { features = ["mimx95", "postcard", "std"], workspace = true }
+consortium-ipc-memory            = { features = ["std"], workspace = true }
+consortium-runtime-app.workspace = true
+tokio.workspace                  = true
+serde.workspace                  = true
+consortium-hmi.workspace         = true
+consortium-hmi-pocket.workspace  = true
+serde_json.workspace             = true

@@ -1,6 +1,6 @@
 # Clock Checks Against the Reference Manuals
 
-The rich melt-pot manifests (`examples/melt-pot/*/Consortium.rich.toml`) declare the
+The rich melt-pot manifests (`examples/*/rich/Consortium.toml`) declare the
 board clocks the IR cannot know. Some of those declarations, and the clocks still
 shown as unknown in the [rich clock trees](../stale/pipeline.md#rich-peripherals),
 rest on sources that are not the reference manual (RM): ST's HAL, Linux's clock

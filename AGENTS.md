@@ -166,7 +166,7 @@ tools run on the host. Keep frontend installs on the host too.
 
 ### Workspace and tools
 
-- The workspace includes `crates/*` and `examples/melt-pot/shared`. Build excluded
+- The workspace includes `crates/*` and `examples/shared`. Build excluded
   endpoint crates through `csti build` so generated modules and build variables exist.
   The CLI lives in `crates/consortium-cli` and its Cargo package is `csti`.
 - Use Rust 2024 and the pinned toolchain. Respect the workspace MSRV and any

@@ -33,7 +33,7 @@ BOARDS = {
 
 def prepare(board, mode, index=0, devkit=None, output=None):
     core, block = BOARDS[board]
-    source = ROOT / "examples/melt-pot" / board
+    source = ROOT / "examples" / board / "melt-pot"
     base = tomllib.loads((source / "Consortium.toml").read_text())
     profile = base["profile"]
     # The FRDM RPMsg boot image needs NXP's matching DTS, including its
@@ -43,7 +43,7 @@ def prepare(board, mode, index=0, devkit=None, output=None):
     dest = (output or ROOT / "examples/rpmsg-hil") / board / mode
     dest.mkdir(parents=True, exist_ok=True)
     counter = mode in ("c-linux", "c-firmware")
-    shared = "rpmsg-common" if counter else "melt-pot/shared"
+    shared = "rpmsg-common" if counter else "shared"
     manifest = f"""[profile]
 chip = "{profile["chip"]}"
 devkit = "{devkit or profile["devkit"]}"
@@ -65,12 +65,12 @@ shared = "../../../../examples/{shared}"
         main = (
             ROOT / f"examples/rpmsg-{mode}/{side}/src/main.rs"
             if counter
-            else HERE / f"{side}.rs"
+            else ROOT / f"examples/shared/rpmsg/{side}.rs"
         )
         shutil.copyfile(main, out / "src/main.rs")
         cargo = (source / side / "Cargo.toml").read_text()
         cargo = cargo.replace("../../../../crates/", "../../../../../crates/").replace(
-            "../../shared", "../../../../../examples/melt-pot/shared"
+            "../../../shared", "../../../../../examples/shared"
         )
         cargo = re.sub(r"^melt-pot-.*-ta = .*\n", "", cargo, flags=re.MULTILINE)
         cargo = cargo.replace('  "trace",\n', "").replace('  "systick-trace",\n', "")
@@ -120,18 +120,12 @@ shared = "../../../../examples/{shared}"
             shutil.copytree(
                 source / side / ".cargo", out / ".cargo", dirs_exist_ok=True
             )
-        # On STM32MP2 melt-pot passes linker flags from build.rs. The i.MX
-        # profiles already pass them through .cargo/config.toml.
-        link = ""
-        if board == "stm32mp25" and side == "mcu":
-            link = "".join(
-                f'println!("cargo:rustc-link-arg-bins={arg}");'
-                for arg in ("--nmagic", "-Tlink.x", "-Tdefmt.x")
-            )
+            shutil.copyfile(ROOT / "examples/shared/link.rs", out / "link.rs")
         (out / "build.rs").write_text(
-            'fn main(){consortium_builder::build_script::configure();'
+            ("mod link; " if side == "mcu" else "")
+            + 'fn main(){consortium_builder::build_script::configure();'
             'println!("cargo:rustc-check-cfg=cfg(hil, values(\\"pair\\",\\"memory\\",\\"tty\\",\\"openamp\\",\\"debug\\"))");'
-            + link
+            + ("link::firmware();" if side == "mcu" else "")
             + ("" if counter else f' println!("cargo:rustc-cfg=hil=\\"{mode}\\"");')
             + "}\n"
         )

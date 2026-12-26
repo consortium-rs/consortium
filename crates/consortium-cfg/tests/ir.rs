@@ -14,6 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+mod example_projects;
 use std::path::Path;
 
 use consortium_cfg::{
@@ -452,10 +453,7 @@ fn manifest_ir_matches_snapshots() {
         .into_iter()
         .map(|input| ("cfg", input))
         .collect();
-    for family in ["imx93", "imx95", "stm32mp25"] {
-        let dir = crate_dir.join("../../examples/melt-pot").join(family);
-        cases.extend(manifests(&dir).into_iter().map(|input| (family, input)));
-    }
+    cases.extend(example_projects::manifests());
 
     let snapshots = crate_dir.join("tests/snapshots/ir");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|flag| flag == "1");
@@ -490,12 +488,22 @@ fn manifest_ir_matches_snapshots() {
             writeln!(snapshot, "{function:?}").unwrap();
         }
         // `.ls-lint.yml` requires snake_case snapshot names.
-        let stem = input
-            .file_stem()
-            .unwrap()
-            .to_string_lossy()
-            .to_lowercase()
-            .replace('.', "_");
+        let stem = if family == "cfg" {
+            input
+                .file_stem()
+                .unwrap()
+                .to_string_lossy()
+                .to_lowercase()
+                .replace('.', "_")
+        } else {
+            let path = input
+                .strip_prefix(crate_dir.join("../../examples").join(family))
+                .unwrap();
+            path.parent()
+                .unwrap()
+                .to_string_lossy()
+                .replace(['/', '\\', '-'], "_")
+        };
         let path = snapshots.join(format!("{family}_{stem}.snap"));
         if update {
             fs::write(&path, snapshot).unwrap();

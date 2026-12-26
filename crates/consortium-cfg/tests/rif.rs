@@ -111,14 +111,15 @@ fn other_families_and_empty_manifests_stage_nothing() {
 
 fn melt_pot(name: &str) -> String {
     let path = root()
-        .join("examples/melt-pot/stm32mp25")
-        .join(format!("{name}.toml"));
+        .join("examples/stm32mp25")
+        .join(name)
+        .join("Consortium.toml");
     fs::read_to_string(path).unwrap()
 }
 
 #[test]
 fn melt_pot_rich_matches_snapshot() {
-    let source = melt_pot("Consortium.rich");
+    let source = melt_pot("rich");
     insta::with_settings!({snapshot_path => "snapshots/rif", prepend_module_to_snapshot => false}, {
         insta::assert_snapshot!("melt_pot_rich", rendered(&source));
     });
@@ -170,9 +171,9 @@ fn melt_pot_entries_against_the_dk_reference() {
         ("rifsc", "STM32MP25_RIFSC_SPI1_ID"),
     ];
     for (manifest, expected) in [
-        ("Consortium.bringup", &[][..]),
-        ("Consortium", &spi1),
-        ("Consortium.dma", &[("rifsc", "STM32MP25_RIFSC_TIM3_ID")]),
+        ("hil/bringup", &[][..]),
+        ("melt-pot", &spi1),
+        ("hil/dma", &[("rifsc", "STM32MP25_RIFSC_TIM3_ID")]),
     ] {
         let snippet = &files(&melt_pot(manifest))[0].1;
         let ours = entries(snippet);
@@ -206,7 +207,7 @@ fn dk_reference_needs_the_shared_window_carved_out() {
     let sram2 = rif.split("&cm33_sram2 {").nth(1).unwrap();
     assert!(sram2.contains("RIF_CFEN, RIF_CID2_BF, RIF_CID2_BF, RIF_UNUSED)>;"));
 
-    let snippet = &files(&melt_pot("Consortium.bringup"))[0].1;
+    let snippet = &files(&melt_pot("hil/bringup"))[0].1;
     // The debug ring and the channel are adjacent and have the same owners.
     assert!(
         snippet.contains("reg = <0x0 0xa062000 0x0 0x6000>;"),

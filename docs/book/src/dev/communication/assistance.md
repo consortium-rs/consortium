@@ -32,7 +32,7 @@ Check the observable result at each acknowledgement boundary in
 ## Wired transports
 
 For `[[ipc.wired]]` changes, run `consortium-cfg`'s `wired` and `ir` tests and
-check both melt-pot `Consortium.wired.toml` manifests through `csti check`.
+check both `ipc-wired/Consortium.toml` manifests through `csti check`.
 Keep DMA memory in the platform access plans and out of Linux UIO.
 See [the manifest guide](../../content/guide/manifest.md#wired-endpoints).
 

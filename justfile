@@ -167,7 +167,7 @@ fmt-check:
 # Format only Consortium workspace crates. Running `cargo fmt` from the virtual
 # workspace also discovers local path dependencies, including vendor submodules.
 rustfmt *args:
-    @for manifest in crates/*/Cargo.toml examples/melt-pot/shared/Cargo.toml; do \
+    @for manifest in crates/*/Cargo.toml examples/shared/Cargo.toml; do \
         cargo fmt --manifest-path "$manifest" {{ args }} || exit 1; \
     done
 
@@ -443,6 +443,15 @@ test-toolchain-host:
     cargo test -p consortium-cfg
     cargo test -p consortium-builder
     cargo test -p csti
+
+# Generate all family examples and HIL suites without a BSP or hardware.
+generate-examples:
+    cargo build --locked -p csti
+    for family in imx93 imx95 stm32mp25; do \
+        for manifest in examples/$family/*/Consortium.toml examples/$family/hil/*/Consortium.toml; do \
+            target/debug/csti generate --manifest "$manifest" || exit 1; \
+        done; \
+    done
 
 # Run chip features separately, followed by SCMI and the CMSE fixture.
 test-support-host:

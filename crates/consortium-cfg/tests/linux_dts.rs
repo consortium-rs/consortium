@@ -32,31 +32,20 @@ use consortium_cfg::{
     pipeline::compile_for_linux,
 };
 
+mod example_projects;
+
 #[test]
-fn melt_pot_wrappers_compile_with_kernel_includes() {
+fn example_wrappers_compile_with_kernel_includes() {
     let Some(kernel) = std::env::var_os("CONSORTIUM_TEST_KERNEL") else {
         return;
     };
     let kernel = PathBuf::from(kernel);
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/melt-pot");
     let mut errors = Vec::new();
     let mut verified = 0;
-    for family in ["imx93", "imx95", "stm32mp25"] {
-        for entry in fs::read_dir(root.join(family)).unwrap() {
-            let path = entry.unwrap().path();
-            if !path
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("Consortium")
-                || path.extension().is_none_or(|ext| ext != "toml")
-            {
-                continue;
-            }
-            match verify(&path, &kernel) {
-                Ok(_) => verified += 1,
-                Err(error) => errors.push(format!("{}: {error}", path.display())),
-            }
+    for (_, path) in example_projects::manifests() {
+        match verify(&path, &kernel) {
+            Ok(_) => verified += 1,
+            Err(error) => errors.push(format!("{}: {error}", path.display())),
         }
     }
     assert!(
@@ -66,7 +55,7 @@ fn melt_pot_wrappers_compile_with_kernel_includes() {
         errors.join("\n")
     );
     assert!(verified > 0);
-    eprintln!("Compiled {verified} melt-pot device trees.");
+    eprintln!("Compiled {verified} example device trees.");
 }
 
 #[test]
@@ -76,7 +65,7 @@ fn board_fragments_match_snapshots() {
     };
     let kernel = PathBuf::from(kernel);
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let examples = crate_dir.join("../../examples/melt-pot");
+    let examples = crate_dir.join("../../examples");
     let snapshots = crate_dir.join("tests/snapshots/dts_fragments");
     let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|flag| flag == "1");
     if update {
@@ -87,7 +76,7 @@ fn board_fragments_match_snapshots() {
         ("imx95", "imx95-15x15-frdm"),
         ("stm32mp25", "stm32mp257f-dk"),
     ] {
-        let manifest = examples.join(family).join("Consortium.toml");
+        let manifest = examples.join(family).join("melt-pot/Consortium.toml");
         let dts = verify(&manifest, &kernel).unwrap_or_else(|error| panic!("{board}: {error}"));
         assert_eq!(dts.wrapper_name, format!("{board}-consortium.dts"));
         assert_eq!(
@@ -182,7 +171,7 @@ fn stm32mp257_dtb_drops_mailboxes_added_by_bsp_override() {
     )
     .unwrap();
     let manifest = "Consortium.bringup.toml";
-    let input = include_str!("../../../examples/melt-pot/stm32mp25/Consortium.bringup.toml");
+    let input = include_str!("../../../examples/stm32mp25/hil/bringup/Consortium.toml");
     let frozen = compile_for_linux(input, Path::new(manifest), Some(&kernel)).unwrap();
     let rendered = linux::render(&frozen, &kernel, &["cm33".into()], true)
         .unwrap()
@@ -449,7 +438,7 @@ fn stm32_ownership_wrapper_compiles_on_openstlinux() {
     compile_wrapper(&kernel, &dts).unwrap();
 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/melt-pot/stm32mp25/Consortium.dma.toml");
+        .join("../../examples/stm32mp25/hil/dma/Consortium.toml");
     let dts = verify(&manifest, &kernel).unwrap();
     for label in ["timers3", "i2c1"] {
         assert!(

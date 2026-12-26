@@ -3,8 +3,8 @@ use consortium_cfg::{compile_with_diagnostics, emit::rust, render};
 use consortium_data::config::VisibleCore;
 use std::path::Path;
 
-const IMX: &str = include_str!("../../../examples/melt-pot/imx93/Consortium.wired.toml");
-const STM: &str = include_str!("../../../examples/melt-pot/stm32mp25/Consortium.wired.toml");
+const IMX: &str = include_str!("../../../examples/imx93/ipc-wired/Consortium.toml");
+const STM: &str = include_str!("../../../examples/stm32mp25/ipc-wired/Consortium.toml");
 
 fn normalized_imx() -> String {
     IMX.lines()
