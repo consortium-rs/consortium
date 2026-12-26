@@ -17,7 +17,7 @@
 #![no_std]
 #![no_main]
 
-include!("consortium.gen.rs");
+consortium_runtime_mcu::include_generated!();
 
 #[consortium_runtime_mcu::main]
 async fn main(_spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError> {

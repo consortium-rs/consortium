@@ -32,7 +32,7 @@
 //!   previous build left the real image on disk it is embedded as usual; otherwise
 //!   an empty stand-in is written next to where it would be (see
 //!   [`placeholder_elf_path`]) so the application still type-checks. The generated
-//!   module then points at that stand-in until the next `csti build` rewrites it.
+//!   module then points at that stand-in until the next `csti build` selects the real image.
 //! - **Host provisioning is optional.** The device tree is rendered (not written or
 //!   compiled) only when a `--linux` checkout is supplied, and the TA is checked
 //!   only when an OP-TEE dev kit is available: a TA build script needs
@@ -50,7 +50,6 @@ use super::firmware::{FirmwareBuildPlan, firmware_elf_path, plan_firmware_builds
 use super::tee::{TeeToolchain, plan_ta_build};
 use super::{
     CargoOptions, PipelineError, StepRunner, elf_map, load_manifest_for_linux, resolve_ty_crate,
-    write_generated_memory_x, write_generated_module,
 };
 use crate::compile::application::ApplicationCompiler;
 use crate::compile::firmware::{FirmwareCompiler, original_elf_path};
@@ -238,6 +237,23 @@ async fn run_inner(
     consortium_core::log::trace!("check run: manifest {}", config.manifest_path.display());
     let frozen = load_manifest_for_linux(&config.manifest_path, config.linux.as_deref()).await?;
     let plan = plan_check(&frozen, &config).await?;
+    execute(&frozen, plan, &config, reporter).await
+}
+
+/// Run the same check plan that the CLI presented, without resolving it again.
+pub async fn execute(
+    frozen: &Frozen,
+    mut plan: CheckPlan,
+    config: &CheckConfig,
+    reporter: Option<&dyn BuildReporter>,
+) -> Result<CheckPlan, PipelineError> {
+    super::generate::prepare(
+        frozen,
+        &config.manifest_path,
+        &mut plan.firmware,
+        plan.application.as_mut(),
+        &plan.placeholder_elfs,
+    )?;
 
     let total = plan.firmware.len()
         + usize::from(plan.ta.is_some())
@@ -248,8 +264,6 @@ async fn run_inner(
         let detail = format!("{} ({})", fw.core, fw.config.target);
         steps
             .run("Check firmware", Some(&detail), async {
-                write_generated_module(&fw.config.path, &fw.generated).await?;
-                write_generated_memory_x(&fw.config).await?;
                 FirmwareCompiler::check_with_reporter(&fw.config, reporter).await?;
                 Ok(())
             })
@@ -269,29 +283,12 @@ async fn run_inner(
         let app_detail = app.config.target.clone();
         steps
             .run("Check application", Some(&app_detail), async {
-                for path in &plan.placeholder_elfs {
-                    write_placeholder_elf(path).await?;
-                }
-                write_generated_module(&app.config.path, &app.generated).await?;
                 ApplicationCompiler::check_with_reporter(&app.config, reporter).await?;
                 Ok(())
             })
             .await?;
     }
     Ok(plan)
-}
-
-/// Writes an empty stand-in ELF, creating its directory if the firmware has never
-/// been built for this profile.
-async fn write_placeholder_elf(path: &Path) -> Result<(), PipelineError> {
-    let io_error = |source| PipelineError::GeneratedWrite {
-        path: path.display().to_string(),
-        source,
-    };
-    if let Some(parent) = path.parent() {
-        tokio::fs::create_dir_all(parent).await.map_err(io_error)?;
-    }
-    tokio::fs::write(path, []).await.map_err(io_error)
 }
 
 #[cfg(test)]

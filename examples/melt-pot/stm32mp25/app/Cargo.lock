@@ -224,6 +224,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "consortium-builder"
+version = "0.8.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "consortium-core"
 version = "0.8.0"
 dependencies = [
@@ -681,6 +689,7 @@ dependencies = [
 name = "melt-pot-stm32mp25-app"
 version = "0.8.0"
 dependencies = [
+ "consortium-builder",
  "consortium-core",
  "consortium-ipc-memory",
  "consortium-runtime-app",

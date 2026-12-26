@@ -110,6 +110,11 @@ kernel, not each other.
 
 ### Toolchain
 
+Endpoint crates use `consortium-builder` as a host build dependency with
+only the `build-script` feature. The adapter reads prepared output or runs
+`csti generate`. The default `pipeline` feature owns validation, rendering
+and compilation. Neither runtime depends on the builder.
+
 The toolchain turns a `Consortium.toml` into running endpoints. It runs on the build
 host and never on a target, so it is the one layer that does not link into firmware. Its
 interface with the other layers is **its output**: the manifest schema it accepts, the

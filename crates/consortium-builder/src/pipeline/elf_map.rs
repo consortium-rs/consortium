@@ -30,7 +30,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use consortium_cfg::config::{VisibleCore, Workspace};
+use consortium_cfg::config::{CSTI_MANIFEST_PATH_ENV, VisibleCore, Workspace};
 use consortium_cfg::emit::rust::debug::ElfLocation;
 
 use super::PipelineError;
@@ -67,9 +67,8 @@ pub fn resolve_dbg_elf_paths(
 /// `target/` holds it: `CSTI_MANIFEST_PATH` in a [unified](Workspace::Unified)
 /// workspace, `CSTI_MCU_PATH` in a [nested](Workspace::Nested) one.
 ///
-/// Falls back to the absolute path when the ELF is not under that directory, or
-/// when a nested manifest declares several firmware crates (so there is no single
-/// `CSTI_MCU_PATH`).
+/// For multiple nested firmware crates use the project directory as a
+/// common base. Only paths outside both roots need a literal host path.
 pub fn embed_locations(
     dbg_elfs: &HashMap<VisibleCore, PathBuf>,
     workspace: &CstiWorkspace,
@@ -84,7 +83,10 @@ pub fn embed_locations(
         .map(|(core, path)| {
             let location = match base.and_then(|base| path.strip_prefix(base).ok()) {
                 Some(relative) => ElfLocation::relative_to(env, relative),
-                None => ElfLocation::verbatim(path.clone()),
+                None => match path.strip_prefix(&workspace.manifest_dir) {
+                    Ok(relative) => ElfLocation::relative_to(CSTI_MANIFEST_PATH_ENV, relative),
+                    Err(_) => ElfLocation::verbatim(path.clone()),
+                },
             };
             (*core, location)
         })
@@ -117,6 +119,7 @@ mod tests {
             layout,
             manifest_dir: PathBuf::from("/proj"),
             mcu_dir: mcu_dir.map(PathBuf::from),
+            out_dir: None,
         }
     }
 
@@ -153,11 +156,14 @@ mod tests {
     }
 
     #[test]
-    fn nested_without_a_single_mcu_falls_back_to_absolute() {
+    fn nested_without_a_single_mcu_uses_the_project_root() {
         let elf = PathBuf::from("/proj/mcu/target/thumbv8m.main-none-eabihf/debug/fw_original.elf");
         let elfs = HashMap::from([(cm33(), elf.clone())]);
         let located = embed_locations(&elfs, &workspace(Workspace::Nested, None));
-        assert_eq!(located[&cm33()], ElfLocation::verbatim(elf));
+        assert_eq!(
+            located[&cm33()],
+            ElfLocation::relative_to(CSTI_MANIFEST_PATH_ENV, elf.strip_prefix("/proj").unwrap())
+        );
     }
 
     #[test]

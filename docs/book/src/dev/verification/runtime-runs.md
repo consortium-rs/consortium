@@ -57,15 +57,12 @@ csti build --linux /root/linux --manifest Consortium.runtime.toml --dist dist-ru
 
 Then:
 
-1. **Restore the committed generated files.** The build rewrites
-   `mcu/src/consortium.gen.rs`, `app/src/consortium.gen.rs` and `mcu/memory.x`;
-   `git checkout` them before committing anything.
-2. **Fit the jumper** (below), with the board powered off.
-3. **Copy `dist-runtime/` to the board, `sync`, and compare `md5sum` of
+1. **Fit the jumper** (below), with the board powered off.
+2. **Copy `dist-runtime/` to the board, `sync`, and compare `md5sum` of
    `firmware/<core>.elf`** with the build's.
-4. **Run it** as root, from a power-on reset: `sh run.sh <board> dist-runtime`.
+3. **Run it** as root, from a power-on reset: `sh run.sh <board> dist-runtime`.
    `run.sh` sees `HIL D1` in the firmware ELF and runs for 25 s, as R1 needs.
-5. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry. Copy
+4. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry. Copy
    the stage table and every `HIL D` line into it, including the measurements the
    verdict lines do not show (`max_latency_us`, the alarm table, the core clock).
 

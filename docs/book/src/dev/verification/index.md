@@ -137,9 +137,7 @@ logs `HWCHK-IRQ` lines:
   the check logs every asserted input. The send rings MU7 side A (source 244), so expect
   `asserted input=10`; a send may also see nothing if Linux masked MU7_A first.
 
-Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
-app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before
-committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
+After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 <deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
 `sync` keeps the old firmware.
 

@@ -21,6 +21,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **CLI, cfg** — [CLN-D2](maintenance.md#dec-26-2026) generates Rust and linker files under `target/` and configures Cargo and rust-analyzer automatically.
+
 - **IPC, cfg** — [COM-B3](communication.md#dec-26-2026) generates UART and CAN firmware endpoints and renames the CAN transport.
 
 - **IPC** — [COM-C2.6 and COM-C2.7](communication.md#dec-26-2026) link formal models to Rust and check production handshake decisions with Stateright.

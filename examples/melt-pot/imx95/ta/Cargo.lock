@@ -25,7 +25,7 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "consortium-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-macros",
  "cortex-m",
@@ -35,14 +35,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-macros-impl",
 ]
 
 [[package]]
 name = "consortium-macros-impl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-tee"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-macros",
@@ -150,7 +150,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "melt-pot-imx95-ta"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-tee",
  "optee-teec",

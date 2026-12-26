@@ -27,16 +27,38 @@ readme                 = "README.md"
 repository.workspace   = true
 rust-version.workspace = true
 
+[features]
+default = ["pipeline"]
+pipeline = [
+  "build-script",
+  "dep:consortium-cfg",
+  "dep:consortium-core",
+  "dep:fs2",
+  "dep:object",
+  "dep:syn",
+  "dep:tempfile",
+  "dep:thiserror",
+  "dep:tokio",
+  "dep:toml",
+  "dep:uuid",
+]
+build-script = ["dep:serde", "dep:serde_json"]
+
 [dependencies]
-consortium-cfg  = { path = "../consortium-cfg", version = "0.8.0" }
-object          = "0.41"
-serde           = { features = ["derive"], version = "1.0.230" }
-syn             = "3.0"
-thiserror       = "2.0.21"
-tokio           = { features = ["full"], version = "1.55.0" }
-toml            = "1.2.3"
-uuid            = "1.26.1"
-consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
+fs2 = { optional = true, version = "0.4.3" }
+tempfile = { optional = true, version = "3" }
+serde_json = { optional = true, version = "1" }
+consortium-cfg = { optional = true, path = "../consortium-cfg", version = "0.8.0" }
+object = { optional = true, version = "0.41" }
+serde = { features = ["derive"], optional = true, version = "1.0.230" }
+syn = { optional = true, version = "3.0" }
+thiserror = { optional = true, version = "2.0.21" }
+tokio = { features = ["full"], optional = true, version = "1.55.0" }
+toml = { optional = true, version = "1.2.3" }
+uuid = { optional = true, version = "1.26.1" }
+consortium-core = { features = [
+  "log-tracing",
+], optional = true, path = "../consortium-core", version = "0.8.0" }
 
 [dev-dependencies]
 # Checks that the injected `CONSORTIUM_TEE_UUID` name matches the one TA build scripts read.

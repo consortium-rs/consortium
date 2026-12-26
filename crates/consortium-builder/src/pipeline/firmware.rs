@@ -41,7 +41,7 @@ pub struct FirmwareBuildPlan {
     /// The `cargo build` parameters for this firmware.
     pub config: FirmwareConfiguration,
     /// The generated per-core init module, rendered to Rust source, to be
-    /// written into the firmware crate before building.
+    /// published under the project target directory before building.
     pub generated: String,
 }
 

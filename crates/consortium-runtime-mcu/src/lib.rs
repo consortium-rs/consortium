@@ -115,3 +115,11 @@ macro_rules! static_buf {
 }
 
 pub use static_cell;
+
+/// Include the endpoint module selected by `consortium_builder::build_script::configure()`.
+#[macro_export]
+macro_rules! include_generated {
+    () => {
+        include!(concat!(env!("CSTI_OUT_DIR"), "/consortium.gen.rs"));
+    };
+}

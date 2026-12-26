@@ -17,7 +17,7 @@
 use consortium_core::{RecvTransport, SendTransport};
 use consortium_ipc_memory::Transceiver;
 use std::time::{Duration, Instant};
-include!("consortium.gen.rs");
+consortium_runtime_app::include_generated!();
 
 fn packet(seq: u64) -> [u8; 495] {
     let mut p = [seq as u8; 495];

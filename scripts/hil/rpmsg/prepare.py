@@ -129,7 +129,7 @@ shared = "../../../../examples/{shared}"
                 for arg in ("--nmagic", "-Tlink.x", "-Tdefmt.x")
             )
         (out / "build.rs").write_text(
-            'fn main(){println!("cargo:rerun-if-changed=memory.x");'
+            'fn main(){consortium_builder::build_script::configure();'
             'println!("cargo:rustc-check-cfg=cfg(hil, values(\\"pair\\",\\"memory\\",\\"tty\\",\\"openamp\\",\\"debug\\"))");'
             + link
             + ("" if counter else f' println!("cargo:rustc-cfg=hil=\\"{mode}\\"");')

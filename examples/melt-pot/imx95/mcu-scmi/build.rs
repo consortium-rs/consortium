@@ -15,7 +15,5 @@
 // SPDX-License-Identifier: Apache-2.0
 
 fn main() {
-    // `csti build` generates this from the lowered remoteproc layout before
-    // Cargo starts; changing the manifest must therefore relink the firmware.
-    println!("cargo:rerun-if-changed=memory.x");
+    consortium_builder::build_script::configure_with_manifest("../Consortium.scmi.toml");
 }

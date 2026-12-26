@@ -17,6 +17,11 @@ the user crate's own dependency) and dispatches the outcome through `MainOutcome
 does not call generated initialization. An error is logged, then MCU parks with `wfi` or
 the application exits non-zero. There is no `#[fail]` macro or name-shadow dispatch.
 
+For application and firmware crates, keep `consortium_builder::build_script::configure()`
+in `build.rs` and the runtime's `include_generated!()` at the crate root.
+The [Cargo harness](../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
+selects the generated directory through `CSTI_OUT_DIR`.
+
 Generated `consortium.gen.rs` exposes Embassy-shaped resources. `Config` is
 `#[non_exhaustive]`, has public boolean fields, and has a hand-written `Default` enabling
 every manifest-selected step. MCU `init(Config) -> (Peripherals, Channels)` is
@@ -69,9 +74,9 @@ build-host directories: `CSTI_MANIFEST_PATH` (the absolute directory holding
 `Consortium.toml`) and `CSTI_MCU_PATH` (the absolute firmware crate root, set only when
 the manifest declares exactly one). The generated AP module `include_bytes!`es each
 `[dbg.<core>]` ELF as `concat!(env!("CSTI_MCU_PATH"), "/target/...")` for a `nested`
-workspace, or relative to `CSTI_MANIFEST_PATH` for a `unified` one, so the committed
+workspace, or relative to `CSTI_MANIFEST_PATH` for a `unified` one, so the generated
 `consortium.gen.rs` carries no build-host path. A nested manifest with several firmware
-crates has no single `CSTI_MCU_PATH` and falls back to absolute paths.
+crates uses `CSTI_MANIFEST_PATH` for images under the project root.
 
 Run `just test composition host` for runtimes, entry macros and shared example
 messages. Add `just test toolchain host` for generated artifacts. Exercise the affected

@@ -16,7 +16,7 @@
 
 # The SUP-B2.4 SCMI check firmware, built by `csti build --manifest
 # ../Consortium.scmi.toml`. Like `../mcu`, it `include!`s the generated
-# `src/consortium.gen.rs` and is excluded from the workspace so it builds into
+# `consortium.gen.rs` and is excluded from the workspace so it builds into
 # its own `target/`.
 [package]
 description = "melt-pot i.MX95 Cortex-M7 firmware: BASE over the System Manager's SCMI channel"
@@ -72,3 +72,8 @@ panic = "abort"
 [profile.release]
 lto   = true
 panic = "abort"
+
+[build-dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../../../crates/consortium-builder", version = "0.8.0" }

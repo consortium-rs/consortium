@@ -54,6 +54,9 @@ See [Build and deploy](../../content/guide/build-and-deploy.md) and
 
 - Keep `csti fetch` usable without code generation or the OP-TEE SDK. Forward
   offline and release flags consistently to firmware, TA and application builds.
+- Keep `generate`, `check` and `build` on the same output publisher. Generation
+  must work without Cargo, an SDK or a kernel. Exercise the build-script-only
+  feature separately and check the CLI JSON contract with `cargo test -p csti --test generate`.
 - Plain `csti check` writes generated files. It can substitute a check ELF for
   missing firmware and skip TA checks without `TA_DEV_KIT_DIR`. Verify packaging
   with `csti build` when changing linked or staged artifacts.

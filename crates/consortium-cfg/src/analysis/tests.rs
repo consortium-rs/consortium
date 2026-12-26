@@ -350,7 +350,7 @@ fn single_window_doorbell_side_still_follows_the_role() {
 /// The i.MX 93 CM33 runs from TCM rather than a DDR carveout, so its
 /// windows carry `reserve: false` and the pipeline still gets a complete
 /// memory contract — without one, `csti build` fails outright at
-/// `write_generated_memory_x`.
+/// `consortium_builder::pipeline::generate`.
 #[test]
 fn imx93_cm33_remoteproc_lowers_to_a_tcm_layout() {
     let manifest = r#"
@@ -480,22 +480,22 @@ fn stm32mp2_links_vectors_at_the_remoteproc_origin() {
 }
 
 #[test]
-fn example_memory_x_files_match_structured_layouts() {
+fn memory_x_snapshots_match_structured_layouts() {
     let cases = [
         (
             include_str!("../../../../examples/melt-pot/imx95/Consortium.toml"),
             "cm7",
-            include_str!("../../../../examples/melt-pot/imx95/mcu/memory.x"),
+            include_str!("../../tests/snapshots/memory/imx95.x"),
         ),
         (
             include_str!("../../../../examples/melt-pot/imx93/Consortium.toml"),
             "cm33",
-            include_str!("../../../../examples/melt-pot/imx93/mcu/memory.x"),
+            include_str!("../../tests/snapshots/memory/imx93.x"),
         ),
         (
             include_str!("../../../../examples/melt-pot/stm32mp25/Consortium.toml"),
             "cm33",
-            include_str!("../../../../examples/melt-pot/stm32mp25/mcu/memory.x"),
+            include_str!("../../tests/snapshots/memory/stm32mp25.x"),
         ),
     ];
     for (manifest, core, expected) in cases {

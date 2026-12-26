@@ -51,6 +51,59 @@ when overriding their addresses. The builder checks the linked addresses
 and renames `cortex-m-rt`'s `.vector_table` to `.isr_vectors` in the deployable
 ELF. It retains the original ELF for debugging.
 
+## Endpoint generation and editor setup
+
+`csti new` sets this up for you. To migrate an existing app or firmware crate,
+add the build dependency and call the harness from its `build.rs`. Keep any
+existing linker arguments and remove the old source-relative include and
+local `memory.x` search path. Remove obsolete generated files from the crate
+after checking for local edits.
+
+```toml
+[build-dependencies]
+consortium-builder = { version = "0.8", default-features = false, features = ["build-script"] }
+```
+
+```rust,ignore
+fn main() {
+    consortium_builder::build_script::configure();
+}
+```
+
+At the crate root use `consortium_runtime_app::include_generated!();` on Linux
+or `consortium_runtime_mcu::include_generated!();` in firmware. The harness
+sets `CSTI_OUT_DIR` and adds the firmware linker search directory.
+
+For rust-analyzer, enable Cargo build scripts and open the endpoint crate.
+Select its target triple if the editor does not pick up its Cargo configuration.
+The editor process needs `csti` on its PATH or `CSTI` set to the executable.
+Cargo finds the nearest ancestor `Consortium.toml` starting at the crate
+directory. Set `CSTI_MANIFEST` to select another file. Relative overrides are
+resolved from the crate. After changing editor environment variables, reload
+the workspace. For direct Cargo checks the harness stages the Rust module
+in Cargo's `OUT_DIR`, which rust-analyzer indexes even when the project's
+cache sits outside the endpoint crate. Generated paths need no editor configuration.
+
+To inspect the files from the project root without compiling, run
+
+```bash
+csti generate
+csti generate --manifest Consortium.toml --endpoint-path mcu --format json
+```
+
+Generation validates the system offline and writes each Rust endpoint under
+`target/consortium/generated/<configuration-id>/<endpoint>/` beside the
+manifest. Each directory has `consortium.gen.rs`. Firmware also has `memory.x`.
+The JSON response gives the version, endpoint, paths, inputs, outputs,
+environment and linker search directory. Omitting `--endpoint-path` returns
+an array for the whole project. Diagnostics go to stderr.
+
+Cargo and editors can use a placeholder for missing debug firmware.
+Use `csti build` for deployment so the app embeds the real firmware ELF and
+the pipeline supplies target settings to dependencies, post-processes the
+firmware and stages the artifacts. Both `csti check` and `csti build` prepare
+outputs before invoking Cargo, so their build scripts skip the CLI call.
+
 ## Type-checking without a build
 
 `csti check` is the pipeline's `cargo check`. It validates the manifest, writes each

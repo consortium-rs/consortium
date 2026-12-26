@@ -37,3 +37,8 @@ consortium-runtime-app = { default-features = false, features = [
 ], path = "../../../crates/consortium-runtime-app" }
 consortium-ipc-rpmsg = { features = ["unix"], path = "../../../crates/consortium-ipc-rpmsg" }
 tokio = { features = ["macros", "rt", "time"], version = "1" }
+
+[build-dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../../crates/consortium-builder", version = "0.8.0" }

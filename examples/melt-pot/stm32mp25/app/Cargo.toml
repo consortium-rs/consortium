@@ -14,10 +14,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# This crate is built by the `consortium` build pipeline, which writes the
-# generated `src/consortium.gen.rs` (UIO bring-up, IPC transceivers, defmt
-# console) this application `include!`s, then compiles it. It is intentionally
-# excluded from the workspace so it builds into its own per-crate `target/`.
+# The Cargo build script selects generated files under the project target directory.
 [package]
 description = "melt-pot Linux application for STM32MP25 Cortex-A35"
 edition     = "2024"
@@ -65,3 +62,8 @@ tokio      = { features = ["macros", "rt-multi-thread", "sync"], version = "1" }
 # glue (see `consortium_runtime_app::__rt::init_tracing`), so the app only needs
 # the `tracing` facade for its own log macros.
 tracing = "0.1.45"
+
+[build-dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../../../crates/consortium-builder", version = "0.8.0" }

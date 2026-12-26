@@ -28,7 +28,7 @@ Fixed-width integers are intentional. References, pointers, function pointers,
 ```rust,ignore
 use consortium_ipc_memory::Transceiver;
 
-include!("consortium.gen.rs");
+consortium_runtime_app::include_generated!();
 
 #[consortium_runtime_app::main]
 async fn main() -> Result<(), ConsortiumError> {
@@ -56,7 +56,7 @@ not dangle an endpoint.
 use consortium_ipc_memory::Transceiver;
 use embassy_executor::Spawner;
 
-include!("consortium.gen.rs");
+consortium_runtime_mcu::include_generated!();
 
 #[consortium_runtime_mcu::main]
 async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {

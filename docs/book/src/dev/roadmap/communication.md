@@ -5,10 +5,21 @@
 - [x] **`COM-A1` Validated rkyv decode without `alloc`.** [Done (2026-12-18)](../changelog/communication.md#dec-18-2026).
       The low-level validator checks the archive before borrowing it.
 - [x] **`COM-A2` Schema fingerprint at `Connect`.** [Done (2026-12-18)](../changelog/communication.md#dec-18-2026).
-      Shared memory exchanges fingerprints in CIPC v2. UART and FDCAN
+      Shared memory exchanges fingerprints in CIPC v2. UART and CAN
       exchange hello frames. Applications still own schema migration.
-- [ ] **`COM-A3` Wired transports on hardware:** UART and FDCAN on MP25 and i.MX 93, as graded
-      HIL stages.
+- [ ] **`COM-A3` Wired transports on hardware.** Use the generated `COM-B3`
+      endpoints and [CLN-D1 hardware harness](simplify.md#cln-d1-separate-examples-and-hardware-tests).
+  - [ ] Add `ipc-uart`, `ipc-can` and, where supported, `ipc-can-fd` projects
+        with shared peer logic, wiring instructions, timeouts and explicit
+        pass/fail criteria. Keep HAL loopback stages E11 and E15 separate.
+  - [ ] Grade W1–W9 for handshake and schema mismatch, typed round trips,
+        MTU boundaries, saturation, staggered startup, lost hello recovery,
+        corruption handling, CAN filtering and reconnect. Record latency
+        and throughput alongside the results.
+  - [ ] Run UART and classic CAN end to end on STM32MP25 and i.MX 93
+        with a physical peer. Run CAN FD with a capable peer. Archive
+        board, peer, manifest, firmware revision and logs for each run.
+        Keep hardware verification open until the graded runs pass.
 
 ## COM-B After the clean-out
 

@@ -82,12 +82,10 @@ Things that are easy to get wrong here:
 - **The kernel tree is mounted at `/root/linux`.** `linux-run`/`linux-shell` mount
   host `~/Developer/linux` (override with `CONSORTIUM_LINUX_KERNEL`), shallow-cloning
   torvalds/linux there first if it is missing, so `csti build` inside the container
-  takes `--linux /root/linux`. Build endpoints with `csti build`, not a raw
-  `cargo build` in the endpoint crate: only the pipeline regenerates
-  `consortium.gen.rs`/`memory.x`, injects the build env, and post-processes firmware.
-- Running the pipeline rewrites the committed `src/consortium.gen.rs`. Its debug-ELF
-  `include_bytes!` paths are relative to `CSTI_MCU_PATH`, so they no longer differ
-  between host and container, but review other regenerated output before committing.
+  takes `--linux /root/linux`. Use `csti build` to post-process and stage firmware.
+- Generated Rust and linker files live under the manifest directory's
+  `target/consortium/generated/`. Run `csti generate` to inspect them without
+  a kernel or SDK. Keep the checked-in linker snapshots in sync with layout changes.
 
 ## Publishing
 

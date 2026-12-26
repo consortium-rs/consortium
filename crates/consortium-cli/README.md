@@ -16,7 +16,8 @@ csti check
 csti build --linux /path/to/linux --offline
 ```
 
-`check` writes generated endpoint sources. `build` adds linked binaries,
+`csti generate` writes endpoint modules and linker maps under the project's
+`target/consortium/generated/` without running Cargo. `check` also type-checks them. `build` adds linked binaries,
 firmware and deployment files under `dist/`. Deploy those files separately.
 
 ## Inspect without building

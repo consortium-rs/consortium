@@ -15,9 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 fn main() {
-    // `csti build` generates this from the lowered remoteproc layout before
-    // Cargo starts; changing the manifest must therefore relink the firmware.
-    println!("cargo:rerun-if-changed=memory.x");
+    let out = consortium_builder::build_script::configure().out_dir;
 
     // `Consortium.dma.toml` declares `[peripheral.lpuart3]`, so the module
     // `csti build` generates from it hands out `LPUART3`; only that build runs the
@@ -30,8 +28,8 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(dma_check)");
     println!("cargo:rustc-check-cfg=cfg(platform_check)");
     println!("cargo:rustc-check-cfg=cfg(refusal_check)");
-    println!("cargo:rerun-if-changed=src/consortium.gen.rs");
-    let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
+    let generated =
+        std::fs::read_to_string(out.join("consortium.gen.rs")).expect("generated endpoint");
     let platform = generated.contains("pub CAN1:");
     if platform {
         println!("cargo:rustc-cfg=platform_check");

@@ -19,7 +19,7 @@
 
 use consortium_core::{RecvTransport, SendTransport};
 use consortium_ipc_memory::Transceiver;
-include!("consortium.gen.rs");
+consortium_runtime_mcu::include_generated!();
 
 #[cfg(not(hil = "debug"))]
 #[panic_handler]

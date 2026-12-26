@@ -16,12 +16,8 @@
 
 [workspace]
 members = ["crates/*", "examples/melt-pot/shared"]
-# The per-endpoint example crates are built by the `consortium` build pipeline,
-# not plain `cargo build`: each `include!`s a generated `src/consortium.gen.rs`
-# and builds into its own per-crate `target/` (matching the pipeline's ELF-path
-# resolution). Excluding them keeps `cargo check`/`just check` on the workspace
-# from requiring those generated modules to be present. The `shared` crate has
-# no generated code and stays a member so host checks cover it.
+# Endpoint crates have independent targets and use csti for generation.
+# Keep the shared types in host checks without requiring an installed CLI.
 exclude = [
   "examples/melt-pot/imx93/app",
   "examples/melt-pot/imx93/mcu",

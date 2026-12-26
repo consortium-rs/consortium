@@ -9,8 +9,7 @@ incompatible build targets, or heavy dependencies that most users can skip.
       API size, compile times and generated Rust size together.
 - [x] **`CLN-B` Crate consolidation.** [Done (2026-12-16)](../changelog/maintenance.md#dec-16-2026).
 - [x] **`CLN-C` API cleanup.** [Done (2026-12-18)](../changelog/maintenance.md#dec-18-2026).
-- [ ] **`CLN-D` Generated code and examples.** Reduce `consortium.gen.rs` and
-      separate application examples from hardware fixtures (`CLN-D1`).
+- [ ] **[CLN-D Generated code and examples](#cln-d-generated-code-and-examples).**
 - [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).
       The [guide](../../content/guide/index.md) and six reference chapters cover
       the current workspace. Contributor assistance lives alongside the source.
@@ -21,6 +20,59 @@ incompatible build targets, or heavy dependencies that most users can skip.
         [Done (2026-12-19)](../changelog/maintenance.md#dec-19-2026).
   - [ ] `CLN-F3` Architecture-neutral `Line` naming with the first non-Cortex-M HAL.
 - [ ] **[CLN-G Package consolidation](#cln-g-package-consolidation)**
+
+## CLN-D Generated code and examples
+
+With automatic generation in place, split the examples and hardware tests
+under `CLN-D1`. Add the [COM-A3 wired suites](communication.md#com-a-horizon-1)
+to that harness. Track generated Rust size under `CLN-A` and move repeated
+logic into runtime helpers where possible.
+
+### CLN-D2 Generate endpoint files under target
+
+[Done (2026-12-26)](../changelog/maintenance.md#dec-26-2026).
+See [endpoint generation and editor setup](../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
+for migration and configuration.
+
+- [x] **CLN-D2.1** Share endpoint generation across `generate`, `check` and `build`.
+- [x] **CLN-D2.2** Return versioned JSON for the project or a selected endpoint.
+- [x] **CLN-D2.3** Isolate configurations, serialize publication per project and
+      restore missing files without touching unchanged outputs.
+- [x] **CLN-D2.4** Run the installed CLI from the lightweight Cargo harness
+      when the caller has not prepared the endpoint.
+- [x] **CLN-D2.5** Include generated Rust through both runtimes and expose
+      firmware linker maps to Cargo.
+- [x] **CLN-D2.6** Verify Cargo invalidation, concurrent generation and
+      rust-analyzer completion and navigation for Linux and Cortex-M.
+- [x] **CLN-D2.7** Migrate templates, examples and RPMsg fixtures. Keep
+      linker expectations under the configuration crate's test snapshots.
+
+### CLN-D1 Separate examples and hardware tests
+
+Group projects by family. Directory names describe shared platform behavior.
+Each manifest still selects a concrete chip and board. Grouping a chip here
+does not establish hardware support.
+
+| Directory under `examples/` | Family                              | Scope                                                                                      |
+| --------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `stm32mp25/`                | STM32MP21, STM32MP23, STM32MP25     | STM32MP2                                                                                   |
+| `imx93/`                    | MIMX93, MIMX93W, potentially MIMX91 | i.MX 9 without a dedicated system manager. Limit any MIMX91 work to Expansion and SUP-F/G. |
+| `imx95/`                    | MIMX95, MIMX952, MIMX937, MIMX94    | i.MX 9 with a dedicated system manager                                                     |
+
+- [ ] Give each applicable example (`blink`, `ipc-memory`, `ipc-rpmsg`,
+      `ipc-uart`, `ipc-can`, `scmi`, `melt-pot`) its own directory,
+      `Consortium.toml` and endpoint crates. Keep board setup in
+      `examples/<family>/shared/` and reusable application, protocol and
+      test logic in `examples/shared/`.
+- [ ] Put independent graded projects under `examples/<family>/hil/<suite>/`.
+      Separate bring-up, platform, runtime, DMA, timer, UART and CAN driver
+      checks from IPC suites. Select suites explicitly in `scripts/hil/`
+      and preserve existing stage IDs. Remove generated Rust parsing from
+      build scripts and log-string inspection from suite discovery.
+- [ ] Map every existing manifest to a project. Update workspace paths,
+      build recipes, RPMsg staging, CI, snapshot discovery and runbooks.
+      Check each migrated project and compare stage coverage before retiring
+      the old layout.
 
 ## CLN-G Package consolidation
 

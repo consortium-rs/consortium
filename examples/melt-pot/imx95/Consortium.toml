@@ -24,8 +24,8 @@ kernel_recipe = "linux-imx"
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
 
-# The CM7 runs from TCM, as in `Consortium.bringup.toml` (the two share
-# `mcu/memory.x`): the FRDM's rpmsg System Manager config lets Linux write the
+# The CM7 runs from TCM, as in `Consortium.bringup.toml`.
+# The FRDM's rpmsg System Manager config lets Linux write the
 # M7 TCM but not the chip default's DDR code carveout. On an EVK, whose rpmsg
 # config grants that DDR, drop this table to inherit the DDR defaults
 # (vector 0x80000000, flash 0x80001000, ram 0x80800000, all reserved).

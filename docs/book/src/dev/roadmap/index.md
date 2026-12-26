@@ -44,13 +44,13 @@ dated [engineering logs](../verification/log/index.md) keep the IDs they were wr
 
 ## Summary
 
-| Track                     | Contents                                                                              | State                                                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                                                                     |
-| **Communication** (`COM`) | `-memory`, `-uart`, `-can`, `-rpmsg`; later `-spi` and others; FFI                    | `-memory` validated on hardware; wired transports host-tested only                                                                                      |
-| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                       |
-| **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                |
-| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
+| Track                     | Contents                                                                              | State                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Support** (`SUP`)       | `-hal`, chip HALs and PACs, chip database, `-cfg`, `-pmi`, HIL                        | ✓ SUP-C complete. SUP-E1.1–6 await hardware checks.                                                                                                                |
+| **Communication** (`COM`) | `-memory`, `-uart`, `-can`, `-rpmsg`; later `-spi` and others; FFI                    | `-memory` validated on hardware; wired transports host-tested only                                                                                                 |
+| **Expansion** (`EXP`)     | TEE shim, HMI (`pocket` first, `webkit` kept), NPU inference, Cortex-M crypto (CRY)   | TEE and HMI work on the host; NPU and CRY planned                                                                                                                  |
+| **Boards** (`BRD`)        | [BRD-A hardware evaluation](boards.md#brd-a-hardware-evaluation), then TI and Renesas | Six parts awaiting evaluation. New vendors remain gated.                                                                                                           |
+| **Simplify** (`CLN`)      | Fewer crates, smaller APIs, smaller generated code, shorter docs                      | ✓ `CLN-B`, `CLN-C`, `CLN-D2`, `CLN-E`, `CLN-F1` and `CLN-F2`. Open items include `CLN-A`, `CLN-D1`, `CLN-F3` and [CLN-G](simplify.md#cln-g-package-consolidation). |
 
 Four rules set the order:
 
@@ -73,19 +73,22 @@ The horizons are ordered; items within one are not, unless a dependency says so.
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
-| Item                                             | Why now                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------ |
-| ✓ `SUP-C` family implementations                 | [Done (2026-12-25)](support.md#sup-c-one-family-at-a-time)         |
-| `SUP-D`                                          | Critical path                                                      |
-| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                   |
-| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches              |
-| `COM-A3` Wired transports on hardware            | Graded end-to-end transport runs remain open                       |
-| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run |
-| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                         |
-| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data  |
-| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from          |
+| Item                                             | Why now                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| ✓ `SUP-C` family implementations                 | [Done (2026-12-25)](support.md#sup-c-one-family-at-a-time)                    |
+| `SUP-D`                                          | Critical path                                                                 |
+| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                              |
+| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches                         |
+| `COM-A3` Wired transports on hardware            | [Suites and physical peer runs](communication.md#com-a-horizon-1) remain open |
+| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run            |
+| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                                    |
+| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data             |
+| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                     |
 
-**Horizon 2: the clean-out.** `CLN-D` and [CLN-G package consolidation](simplify.md#cln-g-package-consolidation) remain open after `SUP-D`.
+**Horizon 2: the clean-out.** [CLN-D2 automatic generation](simplify.md#cln-d2-generate-endpoint-files-under-target)
+is complete. The [CLN-D1 example and hardware test split](simplify.md#cln-d1-separate-examples-and-hardware-tests)
+will supply the harness for `COM-A3`. [CLN-G package consolidation](simplify.md#cln-g-package-consolidation)
+remains open after `SUP-D`.
 `CLN-B`, `CLN-C` and the first two architecture steps landed early.
 
 - [x] **`CLN-E` Documentation.** [Done (2026-12-25)](../changelog/maintenance.md#dec-25-2026).

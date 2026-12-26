@@ -8,8 +8,13 @@ operation that matches the artifacts you need.
 | Function       | Result                                                                        |
 | -------------- | ----------------------------------------------------------------------------- |
 | `run_fetch`    | Cached dependencies, targets and frontend packages for offline use            |
+| `run_generate` | Generated modules, linker maps and endpoint metadata without compiling        |
 | `run_check`    | Generated endpoint modules and type checks without linking or staging         |
 | `run_pipeline` | Linked binaries, remoteproc firmware, configuration and local deployment tree |
+
+For endpoint build scripts, disable default features and enable only
+`build-script`. Call `consortium_builder::build_script::configure()` to
+use prepared output or run the installed `csti generate` automatically.
 
 Supply a Linux kernel checkout for device tree integration. TAs need an
 OP-TEE development kit. Keep the per-endpoint `target/` directories intact

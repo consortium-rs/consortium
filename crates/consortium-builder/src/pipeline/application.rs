@@ -47,9 +47,9 @@ pub(super) fn foreign_linux(frozen: &Frozen) -> bool {
 pub struct ApplicationBuildPlan {
     /// `cargo build` parameters for the Linux application.
     pub config: ApplicationConfiguration,
-    /// The generated AP init module, rendered to Rust source, to be written into
-    /// the application crate before building. Its `DbgRingSpec`s already embed the
-    /// resolved firmware ELF paths.
+    /// Debug images referenced by the generated module, including check stand-ins.
+    pub debug_images: Vec<PathBuf>,
+    /// Rendered AP init module with the resolved firmware ELF paths.
     pub generated: String,
 }
 
@@ -111,6 +111,7 @@ pub fn plan_application_build(
     })?;
 
     Ok(ApplicationBuildPlan {
+        debug_images: resolved_dbg_elfs.values().cloned().collect(),
         config: ApplicationConfiguration {
             path,
             target,

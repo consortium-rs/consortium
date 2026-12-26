@@ -14,10 +14,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# This crate is built by the `consortium` build pipeline, which writes the
-# generated `src/consortium.gen.rs` (IPC endpoints + MPU/NVIC bring-up) this
-# firmware `include!`s, then cross-compiles it. It is intentionally excluded
-# from the workspace so it builds into its own per-crate `target/`.
+# The Cargo build script selects generated files under the project target directory.
 [package]
 description = "melt-pot MCU firmware for STM32MP25 Cortex-M33"
 edition     = "2024"
@@ -80,3 +77,8 @@ opt-level = 2
 [profile.release]
 lto = true
 # panic = "abort"
+
+[build-dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../../../crates/consortium-builder", version = "0.8.0" }

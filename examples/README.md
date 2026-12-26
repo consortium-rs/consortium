@@ -62,14 +62,10 @@ melt-pot/
 
 ### Building
 
-The per-endpoint crates (`app`, `mcu`, `ta`) are built by the `csti` pipeline,
-not plain `cargo build`. The pipeline reads `Consortium.toml`, resolves the chip
-database, and writes a generated `src/consortium.gen.rs` into each crate (IPC
-endpoints, interrupt vectors, MPU/NVIC and time-driver bring-up on the firmware
-side; UIO bring-up, IPC transceivers, and the defmt console on the app side) that
-the crate `include!`s, and injects the build-time environment that code reads.
-The generated modules are committed, with build-host paths expressed relative to
-`CSTI_MCU_PATH` so they do not differ between machines. The per-endpoint crates
+Use `csti check` to check a project and `csti build` for staged artifacts.
+With `csti` on PATH, the Cargo build scripts also run `csti generate` for
+standalone checks and editors. Generated modules and firmware linker maps
+live under the project's `target/consortium/generated/`. The per-endpoint crates
 are excluded from the root workspace and build into their own per-crate
 `target/`; only `shared/` is a workspace member.
 

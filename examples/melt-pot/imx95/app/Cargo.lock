@@ -369,6 +369,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "consortium-builder"
+version = "0.8.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "consortium-core"
 version = "0.8.0"
 dependencies = [
@@ -1197,6 +1205,7 @@ dependencies = [
 name = "melt-pot-imx95-app"
 version = "0.8.0"
 dependencies = [
+ "consortium-builder",
  "consortium-core",
  "consortium-hmi",
  "consortium-hmi-pocket",

@@ -33,14 +33,11 @@ csti build --linux /root/linux --manifest Consortium.platform.toml --dist dist-p
 
 Then:
 
-1. **Restore the committed generated files.** The build rewrites
-   `mcu/src/consortium.gen.rs`, `app/src/consortium.gen.rs` and `mcu/memory.x`;
-   `git checkout` them before committing anything.
-2. **Copy `dist-platform/` to the board, `sync`, and compare `md5sum` of
+1. **Copy `dist-platform/` to the board, `sync`, and compare `md5sum` of
    `firmware/<core>.elf`** with the build's. An unsynced copy reverts on power-off.
-3. **Run it** as root: `sh run.sh <board> dist-platform`. `run.sh` sees `HIL P1` in the
+2. **Run it** as root: `sh run.sh <board> dist-platform`. `run.sh` sees `HIL P1` in the
    firmware ELF and runs for 25 s (R1 needs ten send periods after the handshake).
-4. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry each
+3. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry each
    item closes with. Copy the stage table and every `HIL P` line into it.
 
 Run from a power-on reset: earlier runs leave state behind

@@ -53,3 +53,8 @@ opt-level = 2
 
 [profile.release]
 lto = true
+
+[build-dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../../crates/consortium-builder", version = "0.8.0" }

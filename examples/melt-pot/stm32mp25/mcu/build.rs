@@ -15,9 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 fn main() {
-    // `csti build` generates this from the lowered remoteproc layout before
-    // Cargo starts; changing the manifest must therefore relink the firmware.
-    println!("cargo:rerun-if-changed=memory.x");
+    let out = consortium_builder::build_script::configure().out_dir;
 
     // `Consortium.dma.toml` declares `[peripheral.tim3]`, so the module
     // `csti build` generates from it hands out `TIM3`; only that build runs the
@@ -50,8 +48,8 @@ fn main() {
     // `time_driver = "systick"` (the runtime manifest) leaves TIM2 unused, so
     // `HIL M2` grades the SysTick exception instead (`src/hil.rs`).
     println!("cargo:rustc-check-cfg=cfg(systick_time_driver)");
-    println!("cargo:rerun-if-changed=src/consortium.gen.rs");
-    let generated = std::fs::read_to_string("src/consortium.gen.rs").unwrap_or_default();
+    let generated =
+        std::fs::read_to_string(out.join("consortium.gen.rs")).expect("generated endpoint");
     if generated.contains("pub USART6_RTS_CTS:")
         && std::env::var_os("CONSORTIUM_UART_CHECK").is_some()
     {
