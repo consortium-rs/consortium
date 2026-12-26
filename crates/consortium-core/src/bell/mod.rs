@@ -74,11 +74,12 @@ pub mod mu;
 use core::{
     future::Future,
     pin::Pin,
-    sync::atomic::{Ordering, compiler_fence, fence},
+    sync::atomic::compiler_fence,
     task::{Context, Poll},
 };
 
 use crate::log::{debug, trace};
+use crate::sync::{AtomicWaker, Ordering, fence, register, serialized};
 use crate::{Chan, ChanValidate, Doorbell, MaybeSend};
 
 /// Error reported by a Type-A doorbell.
@@ -185,7 +186,7 @@ pub unsafe trait BellHw: Clone + Sync + 'static {
     /// table indexed by instance is the natural shape — because the handle that
     /// services the interrupt (a fresh [`at`](Self::at) on firmware, a clone on
     /// Linux) is not the one the waiter registered through.
-    fn waker(&self, id: u8) -> &atomic_waker::AtomicWaker;
+    fn waker(&self, id: u8) -> &AtomicWaker;
 }
 
 /// Blocks whose outgoing line can be checked before publishing data.
@@ -225,30 +226,6 @@ impl<H: BellHw> ChanValidate for BellA<H> {
             Ok(unsafe { Chan::new_unchecked(id) })
         }
     }
-}
-
-#[cfg(not(feature = "std"))]
-#[inline]
-fn serialized<R>(f: impl FnOnce() -> R) -> R {
-    critical_section::with(|_| f())
-}
-
-// On `std` the "ISR" is the UIO IRQ task, which Tokio may run on another worker
-// thread than the waiter, so masking nothing would let the two read-modify-writes
-// interleave and lose one (a line left masked parks its receiver forever). One
-// process-wide lock covers every instance: a register window can be mapped more
-// than once (one `BellA` per channel on a shared block), so a per-instance lock
-// would not serialize them, and the critical sections are a handful of MMIO
-// accesses.
-#[cfg(feature = "std")]
-#[inline]
-fn serialized<R>(f: impl FnOnce() -> R) -> R {
-    static RMW: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    // A panic inside `f` leaves no invariant behind the lock to poison.
-    let _guard = RMW
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    f()
 }
 
 /// A Type-A doorbell over register model `H`.
@@ -314,6 +291,7 @@ impl<H: BellHw> BellA<H> {
 impl<H: BellHw> Doorbell for BellA<H> {
     type Error = BellError;
 
+    // TLA: Wait.Notify Line.Ring
     fn notify_peer(&self, ch: Chan) -> Result<(), BellError> {
         match self.ring(ch) {
             Err(BellError::Busy) if H::BUSY_IS_PENDING => Ok(()),
@@ -321,6 +299,7 @@ impl<H: BellHw> Doorbell for BellA<H> {
         }
     }
 
+    // TLA: Wait.Stray Line.Ring
     fn ring(&self, ch: Chan) -> Result<(), BellError> {
         trace!("BellA::ring(ch = {:?})", ch);
         let line = line_of::<H>(ch)?;
@@ -356,6 +335,7 @@ impl<'a, H: BellHw> LineWait<'a, H> {
 }
 
 impl<H: BellHw> Drop for LineWait<'_, H> {
+    // TLA: Wait.Cancel Line.DropLine
     fn drop(&mut self) {
         if !self.armed {
             return;
@@ -375,6 +355,7 @@ impl<H: BellHw> Drop for LineWait<'_, H> {
 impl<H: BellHw> Future for LineWait<'_, H> {
     type Output = Result<Chan, BellError>;
 
+    // TLA: Line.PollLine
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         // Every field is `Unpin`, so the future never needs pinning in place.
         let this = self.get_mut();
@@ -383,7 +364,7 @@ impl<H: BellHw> Future for LineWait<'_, H> {
             Err(err) => return Poll::Ready(Err(err)),
         };
 
-        this.bell.hw.waker(this.ch.id()).register(cx.waker());
+        register(this.bell.hw.waker(this.ch.id()), cx.waker());
 
         compiler_fence(Ordering::SeqCst);
 
@@ -427,11 +408,15 @@ impl<H: BellHw> Future for LineWait<'_, H> {
 /// `no_std` re-entering the ISR, on `std` re-firing the UIO IRQ. The woken wait then
 /// acknowledges its line, and the next wait unmasks it again. The status is read raw,
 /// so a line that is already masked is still serviced.
+// TLA: Memory.AckIRQ Wait.IRQ Line.Service
 fn service<H: BellHw>(hw: &H) {
-    let asserted = hw.asserted();
-    serialized(|| {
-        // SAFETY: the set came straight from `asserted`.
+    // A UIO worker must not apply an old snapshot after a waiter has
+    // consumed the signal and armed a new wait (Wait.tla, StaleMask).
+    let asserted = serialized(|| {
+        let asserted = hw.asserted();
+        // SAFETY: the set came straight from `asserted` under the same lock.
         unsafe { hw.disarm_all(asserted) };
+        asserted
     });
     for id in 0..H::CHANNELS {
         if asserted & (1 << id) != 0 {

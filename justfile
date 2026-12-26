@@ -915,3 +915,50 @@ pac-ci: pac-parse-all pac-test pac-validate
     @echo "PAC Pipeline Complete"
     @echo "=========================================="
     bash scripts/pac/test_summary.sh
+
+# Download and verify the pinned TLA+ tools (requires Java 21)
+setup-tla:
+    @formal/tlc --setup
+
+# Check CIPC slots, handshake and restarts
+formal-memory: setup-tla
+    @bash formal/check.sh memory
+
+# Check doorbell waits, acknowledgement and the unsplit deadlock
+formal-wait: setup-tla
+    @bash formal/check.sh wait
+
+# Run both TLC suites and their seeded counterexamples
+formal-tla: formal-memory formal-wait
+
+# Install the pinned herdtools7 in a dedicated opam switch
+setup-herd:
+    @bash formal/herd.sh --setup
+
+# Check AArch64 memory ordering and unfenced controls
+formal-herd:
+    @bash formal/herd.sh
+
+# Explore wait interleavings and verify the seeded faults
+formal-loom:
+    @if [ "$(uname -s)" = Darwin ]; then just linux-full 'python3 formal/loom.py'; else python3 formal/loom.py; fi
+
+# Install the pinned Kani verifier and matching Rust toolchain
+setup-kani:
+    @bash formal/kani.sh --setup
+
+# Prove bounded framing and slot safety with Kani
+formal-kani:
+    @bash formal/kani.sh
+
+# Validate links between TLA+ actions and production Rust
+formal-drift:
+    @python3 formal/drift.py
+    @python3 -m unittest formal.test_drift
+
+# Explore the production CIPC handshake and replay the erased echo
+formal-stateright:
+    @if [ "$(uname -s)" = Darwin ]; then just linux-full 'bash formal/stateright.sh'; else bash formal/stateright.sh; fi
+
+# Run all formal checks
+formal: formal-drift formal-tla formal-herd formal-loom formal-kani formal-stateright

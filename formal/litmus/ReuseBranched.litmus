@@ -1,0 +1,15 @@
+AArch64 ReuseBranched
+"Unfenced sensitivity check with a control dependency on each store"
+{
+  payload=1; flags=1;
+  0:X1=payload; 0:X2=flags;
+  1:X1=payload; 1:X2=flags;
+}
+ P0            | P1            ;
+ LDR W0,[X1]   | LDR W0,[X2]   ;
+ CBZ W0,done0  | CMP W0,#2     ;
+ MOV W3,#2     | B.NE done1    ;
+ STR W3,[X2]   | MOV W3,#2     ;
+ done0: NOP    | STR W3,[X1]   ;
+               | done1: NOP    ;
+exists (0:X0=2 /\ 1:X0=2)

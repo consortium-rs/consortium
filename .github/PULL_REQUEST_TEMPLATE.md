@@ -23,6 +23,10 @@ or a target you do not have — rather than leaving it implied.
 
 ```
 
+<!-- If a covered transport, doorbell, wait helper or UIO service changed
+without a formal/ change, review formal/README.md and note why the models
+still apply or which assumptions need a follow-up. -->
+
 ## Checklist
 
 - [ ] `just lint` and `just check` pass (via the Linux container recipes on macOS).

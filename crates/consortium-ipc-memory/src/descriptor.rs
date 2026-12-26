@@ -417,6 +417,7 @@ pub unsafe fn set_state(base: *mut u8, state: DescState) {
 /// - `base` is valid for at least 256 bytes (the aligned v2 descriptor)
 /// - Memory is DMA-coherent and not accessed concurrently
 /// - `num_channels` and `transfer_size` do not cause out-of-bounds slot offsets
+// TLA: Memory.PrimaryStep
 pub(crate) unsafe fn publish_descriptor(base: *mut u8, layout: DescriptorLayout) {
     let DescriptorLayout {
         num_channels,
@@ -473,16 +474,31 @@ pub(crate) unsafe fn publish_descriptor(base: *mut u8, layout: DescriptorLayout)
     unsafe { wv_u32(base, MAGIC_OFFSET, MAGIC_WORD) };
 }
 
+/// Read the publication word before any part of the descriptor it protects.
+/// The raw descriptor_ack path has no outer Connect acquire. A compiler
+/// fence alone allows the stale read in formal/litmus/MagicNoAcquire.litmus.
+///
+/// # Safety
+/// The caller supplies a word-aligned, readable descriptor header.
+unsafe fn published_header(base: *const u8) -> DescriptorHeader {
+    // SAFETY: the first word is aligned and every bit pattern is a DescriptorMagic.
+    let magic = unsafe { base.cast::<DescriptorMagic>().read_volatile() };
+    core::sync::atomic::fence(Ordering::Acquire);
+    // SAFETY: the version byte lies in the same mapped header.
+    let version = unsafe { rv_u8(base, VERSION_OFFSET) };
+    DescriptorHeader::new(magic, version)
+}
+
 /// Has the primary published a descriptor whose magic and version match?
 ///
 /// The readiness gate for the secondary: the primary writes the magic last, so
 /// a match implies the body is complete.
 ///
 /// # Safety
-/// `base` must be valid for the descriptor header and DMA-coherent.
+/// `base` must be word-aligned, valid for the descriptor header and DMA-coherent.
 pub(crate) unsafe fn descriptor_published(base: *const u8) -> bool {
     // SAFETY: caller guarantees the descriptor header is present at `base`.
-    let header = unsafe { DescriptorHeader::from_raw_ptr(base) };
+    let header = unsafe { published_header(base) };
     header.check(MAGIC, VERSION).is_ok()
 }
 
@@ -492,6 +508,7 @@ pub(crate) unsafe fn descriptor_published(base: *const u8) -> bool {
 /// # Safety
 /// `base` must be valid for at least 256
 /// bytes. All accesses use `read_volatile`; the region must be DMA-coherent.
+// TLA: Memory.SecondaryStep
 pub(crate) unsafe fn accept_descriptor(
     base: *mut u8,
     layout: DescriptorLayout,
@@ -504,14 +521,11 @@ pub(crate) unsafe fn accept_descriptor(
     } = layout;
     let num_channels = num_channels as usize;
     // SAFETY: caller guarantees the descriptor header is present at `base`.
-    let header = unsafe { DescriptorHeader::from_raw_ptr(base) };
+    let header = unsafe { published_header(base) };
     header.check(MAGIC, VERSION).map_err(|e| {
         consortium_core::log::trace!("accept_descriptor: header magic/version check failed");
         DescriptorError::Header(e)
     })?;
-
-    // Acquire the body writes published before the magic on the primary side.
-    compiler_fence(Ordering::Acquire);
 
     // SAFETY: caller guarantees the fixed descriptor fields are valid and coherent.
     let num_ch = unsafe { rv_u8(base, NUM_CHANNELS_OFFSET) };
@@ -597,6 +611,7 @@ pub(crate) unsafe fn accept_descriptor(
 /// Commit only after validating the entire publication and checking its session.
 /// # Safety
 /// The caller owns the secondary's writes to the aligned descriptor.
+// TLA: Memory.SecondaryStep
 pub(crate) unsafe fn commit_descriptor(base: *mut u8, desc: &Descriptor) {
     // SAFETY: both fields lie in the fixed header.
     unsafe { wv_u32(base, RX_TRANSFER_SIZE_OFFSET, desc.rx_mtu.max(desc.tx_mtu)) };
@@ -659,7 +674,7 @@ impl<D: Doorbell, R: RegionSharedMemoryTransportable> SharedMemoryTransport<Seco
     /// on both peers for traffic and restart detection.
     ///
     /// # Safety
-    /// `base` must be valid for at least 256 bytes (the aligned v2 descriptor).
+    /// `base` must be word-aligned and valid for at least 256 bytes (the v2 descriptor).
     /// All accesses use `read_volatile`; the region must be DMA-coherent.
     ///
     /// [`Connect::connect`]: consortium_core::ipc::Connect::connect

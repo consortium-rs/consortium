@@ -1,0 +1,13 @@
+AArch64 ReuseNoFence
+"slot::try_read returns ownership, is_consumed allows the next write"
+{
+  payload=1; flags=1;
+  0:X1=payload; 0:X2=flags;
+  1:X1=payload; 1:X2=flags;
+}
+ P0            | P1            ;
+ LDR W0,[X1]   | LDR W0,[X2]   ;
+ NOP           | NOP           ;
+ MOV W3,#2     | MOV W3,#2     ;
+ STR W3,[X2]   | STR W3,[X1]   ;
+exists (0:X0=2 /\ 1:X0=2)

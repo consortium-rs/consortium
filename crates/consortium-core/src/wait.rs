@@ -104,6 +104,7 @@ pub fn yield_now() -> impl Future<Output = ()> {
 ///
 /// No timeout: callers own the deadline, as with
 /// [`Connect::connect`](crate::Connect::connect).
+// TLA: Wait.Task Line.PollLine
 pub async fn park_until<C: ?Sized, D: Doorbell, T, E>(
     cx: &mut C,
     doorbell: impl Fn(&C) -> &D,

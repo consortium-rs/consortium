@@ -615,6 +615,7 @@ dependencies = [
  "defmt 1.2.0",
  "embedded-hal 1.0.0",
  "futures",
+ "loom",
  "postcard",
  "prost",
  "rkyv",

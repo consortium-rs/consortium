@@ -33,6 +33,7 @@ use crate::{
         read_channel, required_region_len, slot_offset,
     },
     error::Error,
+    handshake::{self, Probe, Store},
     slot_internal as slot,
     utils::{rv_u8, rv_u32, wv_u32},
 };
@@ -73,6 +74,22 @@ impl<D, R: Region> Link<D, R> {
         unsafe { wv_u32(self.base, offset, value) }
     }
 
+    #[inline]
+    fn store(&self, action: Store) {
+        match action {
+            Store::Primary(n) => self.put(PRIMARY, n),
+            Store::Secondary(n) => self.put(SECONDARY, n),
+            Store::Confirm(n) => self.put(CONFIRM, n),
+            Store::SchemaLow(n) => self.put(PEER_SCHEMA, n),
+            Store::SchemaHigh(n) => self.put(PEER_SCHEMA + 4, n),
+            Store::ClearAck => self.put(ACK, 0),
+            Store::Ack(n) => {
+                core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
+                self.put(ACK, n);
+            }
+        }
+    }
+
     fn nonce(&self, offset: usize) -> u32 {
         self.region.invalidate();
         let previous = self.word(offset);
@@ -84,9 +101,10 @@ impl<D, R: Region> Link<D, R> {
                 return n;
             }
         }
-        previous.wrapping_add(1).max(1)
+        handshake::next_nonce(previous)
     }
 
+    // TLA: Memory.Restart
     fn restarted(&self) -> bool {
         self.sessions.is_some_and(|(p, s)| {
             self.word(0) != MAGIC_WORD || self.word(PRIMARY) != p || self.word(SECONDARY) != s
@@ -153,6 +171,7 @@ enum Acquire {
 ///
 /// Always begins with a region invalidate, so the pass observes the peer's consumption
 /// rather than a stale cache line.
+// TLA: Memory.Send
 fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
     link: &Link<D, R>,
     data: &[u8],
@@ -231,6 +250,7 @@ fn acquire_tx_slot<S: Side, D: Doorbell, R: Region>(
 ///
 /// Every TX slot still holding an untaken message is [`TryError::WouldBlock`]: depth
 /// is one frame per direction, so the peer is reported rather than queued behind.
+// TLA: Memory.Send
 fn try_send_bytes<S: Side, D: Doorbell, R: Region>(
     link: &Link<D, R>,
     tx: &TxState,
@@ -305,6 +325,7 @@ enum Scan<D: Doorbell> {
 ///
 /// Always begins with a region invalidate, so each pass observes what the peer
 /// published rather than a stale cache line.
+// TLA: Memory.Receive Memory.AckReceiver
 fn scan_once<S: Side, D: Doorbell, R: Region>(
     link: &Link<D, R>,
     rx: &RxState,
@@ -370,7 +391,7 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
     );
 
     // SAFETY: `slot_base` is a valid slot; `buf` is exclusively owned by the caller.
-    let outcome = unsafe { slot::try_read(slot_base, buf, region) };
+    let outcome = unsafe { slot::read_channel_slot(slot_base, channel.size as usize, buf, region) };
 
     // Acknowledge before reporting.  `try_read` has already flushed the consumed (or
     // integrity-error) flag, so the peer can observe the state change the moment the line
@@ -390,7 +411,9 @@ fn scan_once<S: Side, D: Doorbell, R: Region>(
             channel_id,
             ch_ack
         );
-        if let Err(error) = link.doorbell.ring(ch_ack) {
+        // The sender can observe CONSUMED before polling its ack line.
+        // An older pending IPCC notification still prompts a slot recheck.
+        if let Err(error) = link.doorbell.notify_peer(ch_ack) {
             return Scan::Failed(Error::Doorbell(error));
         }
     }
@@ -465,6 +488,7 @@ unsafe fn slot_of(base: *mut u8, channel_id: u8) -> *mut u8 {
 ///
 /// Only the channel *index* survives between phases and the slot pointer is
 /// re-derived from it, for the `Send` reason [`park_until`] gives.
+// TLA: Memory.AckSender
 async fn send_acked_bytes<S: Side, D: Doorbell, R: Region>(
     link: &mut Link<D, R>,
     tx: &TxState,
@@ -930,6 +954,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
 {
     type Params = DescriptorLayout;
 
+    // TLA: Memory.PrimaryStep
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
         let link = &mut self.link;
         assert!(link.region.len() >= required_region_len(params.num_channels as usize, params.mtu));
@@ -937,9 +962,10 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
         link.put(0, 0);
         link.region.flush();
         core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
-        link.put(PRIMARY, p);
-        link.put(CONFIRM, 0);
-        link.put(ACK, 0);
+        let [primary, confirm, ack] = handshake::publication(p);
+        link.store(primary);
+        link.store(confirm);
+        link.store(ack);
         for i in 0..params.num_channels as usize {
             let slot = slot_offset(i, params.mtu);
             for offset in (0..slot::SLOT_HEADER).step_by(4) {
@@ -954,7 +980,8 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
             .map_err(Error::Doorbell)?;
         let s = park_until(link, self.rx.ch, |link| {
             link.region.invalidate();
-            if link.word(ACK) != p {
+            let step = Probe::Ack.advance(link.word(ACK), p, 0);
+            if step == Probe::Park {
                 return Ok(Readiness::Park);
             }
             core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
@@ -968,7 +995,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
                 .into());
             }
             let s = link.word(SECONDARY);
-            Ok(if s != 0 {
+            Ok(if step.advance(s, p, 0) == Probe::Ready {
                 Readiness::Ready(s)
             } else {
                 Readiness::Park
@@ -976,7 +1003,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
         })
         .await?;
         consume_pending(&mut link.doorbell, self.rx.ch).await?;
-        link.put(CONFIRM, s);
+        link.store(Store::Confirm(s));
         link.region.flush();
         link.doorbell
             .notify_peer(self.tx.ch)
@@ -999,6 +1026,7 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
 {
     type Params = DescriptorLayout;
 
+    // TLA: Memory.SecondaryStep
     async fn connect(&mut self, params: DescriptorLayout) -> Result<(), Self::Error> {
         let link = &mut self.link;
         assert!(link.region.len() >= DESCRIPTOR_LENGTH);
@@ -1006,17 +1034,20 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
         loop {
             let (p, result) = park_until(link, self.rx.ch, |link| {
                 link.region.invalidate();
-                if link.word(0) != MAGIC_WORD {
+                let step = Probe::Magic.advance(u32::from(link.word(0) == MAGIC_WORD), 0, s);
+                if step == Probe::Park {
                     return Ok(Readiness::Park);
                 }
                 core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
                 let p = link.word(PRIMARY);
+                let step = step.advance(p, p, s);
                 // SAFETY: the mapping covers the full descriptor. A concurrent
                 // publication invalidates both success and validation errors.
                 let result = unsafe { accept_descriptor(link.base, params) };
                 core::sync::atomic::fence(core::sync::atomic::Ordering::Acquire);
                 link.region.invalidate();
-                if link.word(0) != MAGIC_WORD || link.word(PRIMARY) != p {
+                let step = step.advance(u32::from(link.word(0) == MAGIC_WORD), p, s);
+                if step == Probe::Retry || step.advance(link.word(PRIMARY), p, s) == Probe::Retry {
                     return Ok(Readiness::Yield);
                 }
                 match result {
@@ -1037,11 +1068,11 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
                 // SAFETY: the descriptor was validated against this publication.
                 unsafe { commit_descriptor(link.base, desc) };
             }
-            link.put(SECONDARY, s);
-            link.put(PEER_SCHEMA, params.fingerprint as u32);
-            link.put(PEER_SCHEMA + 4, (params.fingerprint >> 32) as u32);
-            core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
-            link.put(ACK, p);
+            let [secondary, low, high, ack] = handshake::echo(p, s, params.fingerprint);
+            link.store(secondary);
+            link.store(low);
+            link.store(high);
+            link.store(ack);
             link.region.flush();
             link.doorbell
                 .notify_peer(self.tx.ch)
@@ -1049,16 +1080,29 @@ impl<D: Doorbell + Send, R: RegionSharedMemoryTransportable + Send> Connect
             result?;
             let confirmed = park_until(link, self.rx.ch, |link| {
                 link.region.invalidate();
-                Ok(
-                    // SAFETY: the header is within the mapping checked above.
-                    if link.word(PRIMARY) != p || !unsafe { descriptor_published(link.base) } {
-                        Readiness::Ready(false)
-                    } else if link.word(CONFIRM) == s {
-                        Readiness::Ready(true)
-                    } else {
-                        Readiness::Park
-                    },
-                )
+                let step = Probe::CheckPrimary.advance(link.word(PRIMARY), p, s);
+                if step == Probe::Retry {
+                    return Ok(Readiness::Ready(false));
+                }
+                // SAFETY: the header is within the mapping checked above.
+                let published = unsafe { descriptor_published(link.base) };
+                let step = step.advance(published.into(), p, s);
+                if step == Probe::Retry {
+                    return Ok(Readiness::Ready(false));
+                }
+                let step = step.advance(link.word(SECONDARY), p, s);
+                if step == Probe::Retry {
+                    return Ok(Readiness::Ready(false));
+                }
+                let step = step.advance(link.word(ACK), p, s);
+                if step == Probe::Retry {
+                    return Ok(Readiness::Ready(false));
+                }
+                Ok(if step.advance(link.word(CONFIRM), p, s) == Probe::Ready {
+                    Readiness::Ready(true)
+                } else {
+                    Readiness::Park
+                })
             })
             .await?;
             if confirmed {

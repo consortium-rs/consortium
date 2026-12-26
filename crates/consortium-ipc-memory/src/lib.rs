@@ -34,6 +34,7 @@ mod descriptor;
 mod endpoint;
 mod error;
 pub mod facts;
+mod handshake;
 #[path = "slot.rs"]
 mod slot_internal;
 mod transport;

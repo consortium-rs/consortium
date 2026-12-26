@@ -82,9 +82,24 @@ decoder on reconnect and use the ELF for the selected core. See the
 
 ## Validation
 
+- Run [`just formal-drift`](formal.md#com-c26-model-links-and-evidence) after
+  changing a mapped TLA+ action or Rust function. Review semantics even if
+  the function keeps its name.
+- For handshake changes run [`just formal-stateright`](formal.md#com-c27-production-handshake)
+  and `just formal-memory`. Keep the production transitions allocation-free
+  and TLC independent of the Rust checker.
+- For changes to `park_until`, Type-A interrupt service or slot acknowledgements,
+  review [the wait model](formal.md#com-c22-waiting-and-acknowledgement) and run
+  `just formal-wait` on the host. Keep the IRQ status read and mask under one
+  lock. Use `notify_peer` for acknowledgements that recheck slot state.
+- Run [`just formal-loom`](formal.md#com-c24-wait-paths-with-loom) for
+  changes to wait registration, cancellation, Type-A masking or GPIO signals.
 - Run `just test communication host` for transports and debug logging.
 - Use `cargo test -p consortium-ipc-memory --no-default-features --test async_atomic_waker_test`
   for the no-std-shaped shared-memory future path.
+- For UART framing, CAN segmentation or shared slot read changes, run
+  [`just formal-kani`](formal.md#com-c25-framing-and-slot-bounds) after `just setup-kani`.
+  Keep the CRC and COBS boundary tests in the ordinary host suite.
 - UART protocol changes should run `cargo test -p consortium-ipc-uart`,
   `cargo test -p consortium-ipc-uart --no-default-features`, and
   `cargo test -p consortium-ipc-uart --features unix` for pseudo-terminal

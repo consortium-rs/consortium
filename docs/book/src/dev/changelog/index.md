@@ -21,6 +21,18 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **IPC** — [COM-C2.6 and COM-C2.7](communication.md#dec-26-2026) link formal models to Rust and check production handshake decisions with Stateright.
+
+- **IPC** — [COM-C2.5](communication.md#dec-26-2026) checks framing with Kani and bounds shared slot reads by channel capacity.
+
+- **Core** — [COM-C2.4](communication.md#dec-26-2026) checks Rust wait paths and seven seeded faults with loom.
+
+- **IPC, Core** — [COM-C2.2](communication.md#dec-26-2026) checks waiting and acknowledgement with TLC and fixes UIO masking and IPCC acknowledgement races.
+
+- **IPC** — [COM-C2.3](communication.md#dec-26-2026) checks AArch64 ordering with herd7 and fixes the raw descriptor acquire.
+
+- **IPC** — [COM-C2.1](communication.md#dec-26-2026) checks the handshake and slots with TLC and fixes a reconnect stall.
+
 - **IPC, runtime** — [COM-B1.7 and COM-B1.8 software](communication.md#dec-26-2026) adds graded board suites, C peer examples and selectable debug logging. Board verification remains open.
 - **IPC, cfg, CLI** — [COM-B1.6](communication.md#dec-26-2026) generates typed RPMsg channels, firmware setup and Linux BSP settings.
 

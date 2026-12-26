@@ -60,15 +60,18 @@ The first is from the roadmap. The rest are proposed here.
 3. **TLA+ with TLC for the protocols,** not P. The protocol is two state machines over
    shared memory, which is what TLA+ describes directly. P is built around machines that
    exchange messages, so the shared window would itself have to be modeled as one.
-4. **One tool per question.** TLA+ checks the design, litmus tests check memory ordering,
-   `loom` checks the real wait code, and Kani checks the real framing code. No tool is asked
-   to do another's job.
+4. **One tool per question.** TLA+ checks the design, Stateright checks production Rust
+   state transitions, litmus tests check memory ordering, `loom` checks the real wait code,
+   and Kani checks the real framing code.
 5. **Every check must be able to fail.** Each has at least one seeded bug that it has to
    catch, run in CI next to the good case.
 6. **Small bounds, stated.** Two sides, one slot per direction, up to three messages and two
    restarts in the CI run. Larger bounds run by hand.
 
 ## COM-C2.1 The slot and handshake model
+
+Implemented for CIPC v2. See [running formal checks](formal.md) for setup,
+checked bounds, regression cases and assumptions about restarts.
 
 _Files:_ `formal/tla/Memory.tla` with one `.cfg` per configuration; `formal/README.md`.
 
@@ -110,6 +113,9 @@ a real bug found is fixed with a host test that reproduces it.
 
 ## COM-C2.2 Waiting and acknowledgement
 
+See [the wait and acknowledgement checks](formal.md#com-c22-waiting-and-acknowledgement)
+for the model bounds, reproducible failures and two fixes.
+
 _Files:_ `formal/tla/Wait.tla`, and the acknowledgement steps in `Memory.tla`.
 
 `Wait.tla` models `park_until`, `LineWait` and the interrupt service over one doorbell line,
@@ -132,6 +138,9 @@ before masking, acknowledging on arm, and acknowledging on cancel.
 
 ## COM-C2.3 Memory ordering on Arm
 
+See [the AArch64 cases and their limits](formal.md#com-c23-aarch64-memory-ordering)
+for the checked instructions, setup and results.
+
 _Files:_ `formal/litmus/*.litmus`.
 
 Two or three litmus tests for `herd7` with Arm's published AArch64 model: publish then
@@ -147,6 +156,8 @@ lists them as assumptions.
 _Evidence:_ the expected result for each file is checked in, and CI compares.
 
 ## COM-C2.4 `loom` on the wait path
+
+Implemented. See [running loom](formal.md#com-c24-wait-paths-with-loom) for the bound and counterexamples.
 
 _Files:_ a `sync` module in `consortium-core` that names the atomics, fence, waker and lock;
 `tests/loom_wait.rs`.
@@ -171,7 +182,9 @@ that exists in this code fails.
 
 ## COM-C2.5 Kani on the framing code
 
-_Files:_ `#[cfg(kani)] mod proofs` beside each `frame.rs`.
+See [running Kani](formal.md#com-c25-framing-and-slot-bounds) for setup, actual bounds and assumptions.
+
+_Files:_ `#[cfg(kani)] mod proofs` beside each `frame.rs` and the memory transport's `slot.rs`.
 
 | Code                   | Proved for every input within the bound                                      |
 | ---------------------- | ---------------------------------------------------------------------------- |
@@ -196,6 +209,9 @@ check, and a sequence number that is not compared.
 
 ## COM-C2.6 CI and keeping models true
 
+[Model links and evidence](formal.md#com-c26-model-links-and-evidence) records the local
+checks and revision reporting. The remote draft PR exercise remains pending.
+
 - A `just formal` recipe runs everything. Each tool has its own recipe, and its version is
   pinned with a checksum: the TLA+ tools jar, Kani, and `herd7`.
 - A separate `formal.yml` workflow runs when the covered files or `formal/` change, and weekly.
@@ -210,6 +226,35 @@ check, and a sequence number that is not compared.
 _Evidence:_ a PR that breaks each seeded property is stopped by the workflow, tried once on a
 draft PR.
 
+## COM-C2.7 Check production Rust transitions with Stateright
+
+See the [bounded search and cost comparison](formal.md#com-c27-production-handshake).
+The production decisions live in `handshake.rs`. The standalone checker lives in
+`formal/stateright`.
+
+Start with the two `Connect` implementations in `consortium-ipc-memory/src/transport.rs`.
+Extract their decisions into an allocation-free `no_std` state machine. The transport
+executes its actions against the shared window and doorbells. A host-only Stateright
+harness calls the same Rust transition functions against simulated memory and lines.
+Keep Stateright out of firmware dependencies.
+
+1. Allow a scheduling choice at each shared access. Exercise both boot orders, a retained
+   or zeroed window, repeated nonces and up to two restarts under the
+   [COM-C2.1 assumptions](formal.md).
+2. Check session agreement and nonce echoes against independent predicates corresponding
+   to `Agreement` and `Echo` in `Memory.tla`. Keep safety checks in both tools. TLC also
+   checks eventual connection and delivery under explicit fairness assumptions.
+3. Run the bounded search and a seeded missing nonce comparison in the `formal` workflow.
+   Require both checkers to catch the stale echo. Replay the erased-echo regression
+   in the Rust host tests and retain `LostEcho` as a TLC liveness check.
+
+_Evidence:_ record explored bounds, counterexamples and the production functions exercised.
+Compare firmware size, stack usage and transport throughput before and after extraction on
+the same target and build profile. Review those results before extending the harness to
+slot ownership and acknowledgement. The safety result covers Rust decisions under the
+modeled observations. Arm ordering, raw memory accesses and interrupt behavior still
+need separate verification.
+
 ## Order and size
 
 | Item       | Needs              | Size   |
@@ -220,6 +265,7 @@ draft PR.
 | `COM-C2.4` | —                  | Medium |
 | `COM-C2.5` | —                  | Medium |
 | `COM-C2.6` | First of C2.1–C2.5 | Small  |
+| `COM-C2.7` | C2.1               | Medium |
 
 Start with C2.1 for the first property only, without acknowledgement, and add CI for it. That
 gives a usable result early. C2.5 needs no protocol knowledge and is the best piece to hand to
