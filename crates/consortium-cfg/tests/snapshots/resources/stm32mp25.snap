@@ -56,7 +56,7 @@
   memory     ipc.channel[1].config.memory  0x00040000..0x00042000 8 KiB; ipc "control"  <- declared ipc.channel[1].config.memory
   memory     remoteproc.cm33.flash         0x80101000..0x80900000 8188 KiB; remoteproc cm33 flash  <- declared remoteproc.cm33.flash
   memory     remoteproc.cm33.ram           0x80a00000..0x80b00000 1 MiB; remoteproc cm33 ram  <- declared remoteproc.cm33.ram
-  memory     remoteproc.cm33.shmem         0x812f8000..0x81300000 32 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
+  memory     remoteproc.cm33.shmem         0x812f7000..0x812f8000 4 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
   memory     remoteproc.cm33.vector        0x80100000..0x80101000 4 KiB; remoteproc cm33 vector  <- declared remoteproc.cm33.vector
   clock      ck_ker_adc3                   133 MHz  <- implied by peripheral ADC3 peripheral.adc3
   clock      ck_ker_fdcan                  64 MHz  <- implied by peripheral FDCAN1 peripheral.fdcan1
@@ -85,4 +85,4 @@
   0x80100000..0x80101000     4 KiB  -         remoteproc cm33 vector      cm33  reserved
   0x80101000..0x80900000  8188 KiB  -         remoteproc cm33 flash       cm33  reserved
   0x80a00000..0x80b00000     1 MiB  -         remoteproc cm33 ram         cm33  reserved
-  0x812f8000..0x81300000    32 KiB  -         remoteproc cm33 shmem       cm33  reserved
+  0x812f7000..0x812f8000     4 KiB  -         remoteproc cm33 shmem       cm33  reserved

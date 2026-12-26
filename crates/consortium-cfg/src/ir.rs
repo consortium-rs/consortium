@@ -479,8 +479,29 @@ impl Function {
     }
 }
 
+/// A resolved RPMsg service, independent of CIPC slots and UIO mappings.
+#[derive(Debug, Clone)]
+pub(crate) struct RpmsgChannel {
+    pub name: String,
+    pub host_type: String,
+    pub remote_type: String,
+    pub host_foreign: bool,
+    pub remote_foreign: bool,
+    pub address: Option<u32>,
+    pub service: String,
+    pub mtu: u32,
+    pub codec: Codec,
+    pub core: VisibleCore,
+    pub index: u32,
+    pub compatible: String,
+    pub bus: consortium_data::database::schema::RpmsgBus,
+    /// Optional dedicated debug service on this link (address, frame limit).
+    pub debug: Option<(u32, u8)>,
+}
+
 #[derive(Debug, Clone)]
 pub struct SystemIr {
+    pub(crate) rpmsg: Vec<RpmsgChannel>,
     pub(crate) target: Target,
     pub(crate) resources: Vec<Resource>,
     pub(crate) index: BTreeMap<ResourceKey, ResourceId>,
@@ -554,6 +575,7 @@ impl IrBuilder {
             functions: Vec::new(),
             debug_mode: DbgMode::default(),
             remoteproc: Default::default(),
+            rpmsg: Vec::new(),
         })
     }
 

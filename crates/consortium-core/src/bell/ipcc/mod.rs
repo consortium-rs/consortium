@@ -69,7 +69,7 @@ use self::registers::{
     cr::{ChannelRegister, ControlRegister, StatusSetClearRegister},
     offsets,
 };
-use super::{BellA, BellError, BellHw, LineSet};
+use super::{BellA, BellError, BellHw, LineSet, TxReady};
 
 #[cfg(any(
     all(feature = "stm32mp21x", feature = "stm32mp23x"),
@@ -213,6 +213,12 @@ impl<S: Side, const N: usize> Ipcc<S, N> {
     }
 }
 
+impl<S: Side, const N: usize> TxReady for Ipcc<S, N> {
+    fn tx_ready(&self, line: u8) -> bool {
+        self.channels(Self::outgoing_status()) & (1 << line) == 0
+    }
+}
+
 // SAFETY: `PHYS_BASE` comes from the vetted `base::BASE` table; `raw_pending` and
 // `asserted` read the raw `CyTOCxSR`, not the `CxMR`-filtered view; every write
 // touches only the channel bits it is given; status bit `n` is channel `n`, `< 16`.
@@ -239,7 +245,7 @@ unsafe impl<S: Side, const N: usize> BellHw for Ipcc<S, N> {
     }
 
     fn ring(&self, line: u8) -> Result<(), BellError> {
-        if self.channels(Self::outgoing_status()) & (1 << line) != 0 {
+        if !self.tx_ready(line) {
             return Err(BellError::Busy);
         }
         let mut reg = StatusSetClearRegister::from_bits(0);

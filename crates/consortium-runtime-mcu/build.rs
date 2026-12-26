@@ -23,6 +23,12 @@
 //! `RBAR`/`RLAR`/`MAIR` code on ARMv8-M cores (e.g. `thumbv8m.main`).
 
 fn main() {
+    // Mirrors consortium_cfg::config::RPMSG_ENV without pulling host tooling into firmware.
+    println!("cargo::rustc-check-cfg=cfg(rpmsg)");
+    println!("cargo::rerun-if-env-changed=CONSORTIUM_RPMSG");
+    if std::env::var("CONSORTIUM_RPMSG").as_deref() == Ok("1") {
+        println!("cargo::rustc-cfg=rpmsg");
+    }
     println!("cargo::rustc-check-cfg=cfg(armv7m)");
     println!("cargo::rustc-check-cfg=cfg(armv8m)");
 

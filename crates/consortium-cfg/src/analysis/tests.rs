@@ -447,31 +447,36 @@ fn remoteproc_defaults_and_partial_overrides_lower_once() {
     assert!(memory.contains("RAM (rwx) : ORIGIN = 0x81000000, LENGTH = 0x400000"));
     assert!(memory.contains("m_rsc_tbl_in_dram (rw) : ORIGIN = 0x88220000"));
     assert!(memory.contains("} > m_rsc_tbl_in_dram\n} INSERT AFTER .rodata;"));
+}
 
-    let stm = analyze(
-        r#"
+#[test]
+fn stm32mp2_links_vectors_at_the_remoteproc_origin() {
+    for chip in ["stm32mp235fak3", "stm32mp257fak3"] {
+        let stm = analyze(&format!(
+            r#"
             [profile]
-            chip = "stm32mp257fak3"
+            chip = "{chip}"
             shared = "./shared"
             deploy_root = "/opt/consortium"
 
             [endpoints]
             cm33 = "./mcu"
         "#,
-    );
-    let stm_layout = &stm.linux.memory.remoteproc[&"cm33".parse().unwrap()];
-    assert_eq!(stm_layout.vector_section, ".isr_vectors");
-    // STM32MP2 keeps the vector window separate: `FLASH` is the flash window
-    // as declared and no `_stext` is pinned.
-    assert_eq!(stm_layout.vector_placement, VectorPlacement::Separate);
-    let stm_memory = stm_layout.linker_memory().unwrap().render();
-    assert!(stm_memory.contains("NS_VECTOR_TBL (rwx) : ORIGIN = 0x80100000, LENGTH = 0x1000"));
-    assert!(stm_memory.contains("FLASH (rx) : ORIGIN = 0x80101000, LENGTH = 0x7ff000"));
-    assert!(!stm_memory.contains("_stext"));
-    assert!(stm_memory.contains("SHMEM (rwx) : ORIGIN = 0x812f8000, LENGTH = 0x8000"));
-    assert!(stm_memory.contains("RAM (rwx) : ORIGIN = 0x80a00000, LENGTH = 0x100000"));
-    assert!(!stm_memory.contains("VIRTIO_SHMEM"));
-    assert!(stm_memory.contains("} > SHMEM\n} INSERT AFTER .rodata;"));
+        ));
+        let stm_layout = &stm.linux.memory.remoteproc[&"cm33".parse().unwrap()];
+        assert_eq!(stm_layout.vector_section, ".isr_vectors");
+        // cortex-m-rt puts the vector table at ORIGIN(FLASH). Reserve its first
+        // page for the vectors while preserving the declared code address.
+        assert_eq!(stm_layout.vector_placement, VectorPlacement::Flash);
+        let stm_memory = stm_layout.linker_memory().unwrap().render();
+        assert!(stm_memory.contains("NS_VECTOR_TBL (rwx) : ORIGIN = 0x80100000, LENGTH = 0x1000"));
+        assert!(stm_memory.contains("FLASH (rx) : ORIGIN = 0x80100000, LENGTH = 0x800000"));
+        assert!(stm_memory.contains("_stext = 0x80101000;"));
+        assert!(stm_memory.contains("SHMEM (rwx) : ORIGIN = 0x812f7000, LENGTH = 0x1000"));
+        assert!(stm_memory.contains("RAM (rwx) : ORIGIN = 0x80a00000, LENGTH = 0x100000"));
+        assert!(!stm_memory.contains("VIRTIO_SHMEM"));
+        assert!(stm_memory.contains("} > SHMEM\n} INSERT AFTER .rodata;"));
+    }
 }
 
 #[test]
@@ -756,4 +761,135 @@ fn imx95_systick_reads_the_m7_root_and_frees_lpit1() {
     assert_eq!(clocks.reads.get(&95).map(String::as_str), Some("m7"));
     // LPIT1's BUSAON root is read only for the LPIT1 time driver.
     assert!(!clocks.reads.contains_key(&43), "{:?}", clocks.reads);
+}
+
+#[test]
+fn only_a_linux_hosted_rpmsg_bus_requests_a_vdev() {
+    let base = r#"
+        [profile]
+        chip = "stm32mp257fak3"
+        shared = "./shared"
+        deploy_root = "/opt/consortium"
+        [endpoints]
+        cm33 = "./mcu"
+    "#;
+    let channel = r#"
+        [[ipc.channel]]
+        name = "echo"
+        doorbell = "ipcc1"
+        pattern = "rpmsg"
+        primary = "linux"
+        secondary = "cm33"
+        party.linux = { type = "Command", foreign = true }
+        party.cm33 = { type = "SensorReading" }
+        mtu = 496
+    "#;
+    assert!(!analyze(base).linux.memory.remoteproc[&cm33()].rpmsg);
+    let source = format!("{base}{channel}");
+    let ir = analyze(&source);
+    assert!(ir.linux.memory.remoteproc[&cm33()].rpmsg);
+    assert!(ir.cores.ipc.transceivers().is_empty());
+    assert!(ir.linux.uio.devices.is_empty());
+    for invalid in [
+        source.replace("linux", "cm0p"),
+        source.replace("cm33", "linux"),
+        source.replace("ipcc1", "hsem"),
+        source.replace("496", "497"),
+        format!("{source}\nconfig.memory = {{ base = 0x00060000, length = 0x4000 }}"),
+        format!(
+            "{source}{}",
+            channel.replace("rpmsg", "memory").replace("echo", "other")
+        ),
+    ] {
+        assert!(
+            compile_with_diagnostics(&invalid, Path::new("Consortium.toml")).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn rpmsg_addresses_and_invalid_settings() {
+    let source = r#"[profile]
+chip="stm32mp257fak3"
+shared="./shared"
+deploy_root="/opt"
+[endpoints]
+linux='./linux'
+cm33='./cm33'
+[remoteproc.cm33]
+index=2
+[[ipc.channel]]
+name="sensor"
+pattern="rpmsg"
+doorbell="ipcc1"
+primary="linux"
+secondary="cm33"
+mtu=495
+party.linux={type="Command", foreign=false}
+party.cm33={type="Reading", foreign=false}
+"#;
+    let channel = &source[source.find("[[ipc.channel]]").unwrap()..];
+    let fixed = channel.replace("sensor", "fixed") + "config.address=256\n";
+    let a = analyze(&format!(
+        "{source}{fixed}{}",
+        channel.replace("sensor", "alpha")
+    ));
+    assert_eq!(
+        a.linux
+            .rpmsg
+            .iter()
+            .map(|c| (c.name.as_str(), c.address))
+            .collect::<Vec<_>>(),
+        [
+            ("alpha", Some(257)),
+            ("fixed", Some(256)),
+            ("sensor", Some(258))
+        ]
+    );
+    let overlap = source.replace("index=2", "index=2\nshmem.origin=0x812f8000");
+    let error = compile_with_diagnostics(&overlap, Path::new("Consortium.toml"))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("RPMsg reservation"), "{error}");
+    let mut code = crate::render(rust::initialize(
+        &a,
+        cm33(),
+        &syn::parse_str("::shared").unwrap(),
+    ))
+    .unwrap();
+    code.retain(|c| !c.is_whitespace());
+    assert_eq!(code.matches("static__CONSORTIUM_RPMSG:").count(), 1);
+    assert_eq!(
+        code.matches("__CONSORTIUM_RPMSG.service_interrupt()")
+            .count(),
+        1
+    );
+    assert_eq!(code.matches("__rpmsg_device().await?.channel(").count(), 3);
+    for bad in [
+        source.replace("495", "496"),
+        source.replace(
+            "primary=\"linux\"\nsecondary=\"cm33\"",
+            "primary='cm33'\nsecondary='linux'",
+        ),
+        source.replace("foreign=false", "foreign=true"),
+        source.replace("Reading\", foreign=false", "Reading\", foreign=true"),
+        source.replace("Reading\",", "Reading\",chan=0,"),
+        source.replace("Command\",", "Command\",ack_chan=1,"),
+        source.replace("linux='./linux'", ""),
+        source.replace("Command", "*mut u8"),
+        format!("{source}config.address=53"),
+        format!("{source}config.address=1024"),
+        format!("{source}config.address=256\n{fixed}"),
+        format!("{source}config.service=''"),
+        format!("{source}config.buffers=4"),
+        format!("{source}config.ack=false"),
+        format!("{source}config.cache=false"),
+    ] {
+        assert!(
+            compile_with_diagnostics(&bad, Path::new("Consortium.toml")).is_err(),
+            "{bad}"
+        );
+    }
 }

@@ -88,10 +88,9 @@ necessary addition.
 
 | Milestone                                                                | Change                                                     | Workspace members |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------- | ----------------: |
-| Current                                                                  | 25 packages under `crates/` and `examples/melt-pot/shared` |                26 |
-| [CLN-G1](#cln-g1-extract-cogcore-sys)                                    | Consume `cogcore-sys` from the registry                    |                25 |
-| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`                   |                24 |
-| [COM-B1.1–7](../communication/com-b1-rpmsg.md)                           | Add `consortium-ipc-rpmsg`                                 |                25 |
+| Current                                                                  | 26 packages under `crates/` and `examples/melt-pot/shared` |                27 |
+| [CLN-G1](#cln-g1-extract-cogcore-sys)                                    | Consume `cogcore-sys` from the registry                    |                26 |
+| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`                   |                25 |
 | [COM-B1.8](../communication/com-b1-rpmsg.md#com-b18-debug-logging)       | Add both debug backends and retire `consortium-dbg`        |                26 |
 | [SUP-F2.3](../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`              |                26 |
 | [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                                       |                27 |

@@ -77,7 +77,7 @@ async fn main() -> Result<(), ConsortiumError> {
     let rx_state = Arc::clone(&state);
     let link = async move {
         hil::connect_requested();
-        let mut sensor = ::consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR)
+        let mut sensor = ::consortium_ipc_memory::Transceiver::connect(c.SENSOR)
             .await
             .inspect_err(|e| hil::connect_failed(e))?;
         hil::connected();
@@ -113,7 +113,7 @@ async fn main() -> Result<(), ConsortiumError> {
                     if matches!(
                         e,
                         consortium_core::ipc::ChannelError::Transport(
-                            consortium_ipc_transport_memory::Error::PeerRestarted
+                            consortium_ipc_memory::Error::PeerRestarted
                         )
                     ) {
                         std::process::exit(1);

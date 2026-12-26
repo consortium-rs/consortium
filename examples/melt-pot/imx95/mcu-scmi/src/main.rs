@@ -105,7 +105,7 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
     spawner.spawn(hil::monitor().unwrap());
 
     hil::connecting();
-    let mut sensor = ::consortium_ipc_transport_memory::Transceiver::connect(c.SENSOR)
+    let mut sensor = ::consortium_ipc_memory::Transceiver::connect(c.SENSOR)
         .await
         .inspect_err(|e| defmt::error!("HIL M6 FAIL Connect returned {}", e))?;
     hil::connected();
@@ -121,10 +121,10 @@ async fn main(spawner: Spawner) -> Result<(), ConsortiumError> {
         if matches!(
             sent,
             Err(consortium_core::ipc::ChannelError::Transport(
-                consortium_ipc_transport_memory::Error::PeerRestarted
+                consortium_ipc_memory::Error::PeerRestarted
             ))
         ) {
-            sensor = consortium_ipc_transport_memory::Transceiver::reconnect(sensor).await?;
+            sensor = consortium_ipc_memory::Transceiver::reconnect(sensor).await?;
             continue;
         }
         hil::sent(reading.seq, sent.is_ok());

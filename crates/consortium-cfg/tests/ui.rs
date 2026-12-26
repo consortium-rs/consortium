@@ -23,7 +23,7 @@
 //! and compiled with `trybuild`:
 //!
 //! - `tests/ui/portable/<config>__<core>.rs`: controller cores (M/R). These name
-//!   only `no_std`-friendly crates (`consortium-core`, `consortium-ipc-transport-memory`,
+//!   only `no_std`-friendly crates (`consortium-core`, `consortium-ipc-memory`,
 //!   `-doorbell-*`, `-shared-memory`, `-codec`) and compile on any host.
 //! - `tests/ui/linux/<config>__ap.rs`: the AP/Linux side, which additionally
 //!   names `consortium-runtime-app` (`#![cfg(target_os = "linux")]`). These are

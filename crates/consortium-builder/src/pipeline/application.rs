@@ -33,6 +33,16 @@ use super::{CargoOptions, PipelineError, elf_map};
 use crate::compile::application::ApplicationConfiguration;
 use crate::compile::env::{CstiWorkspace, HmiConfig};
 
+pub(super) fn foreign_linux(frozen: &Frozen) -> bool {
+    let manifest = frozen.manifest();
+    !manifest.endpoints.contains_key(&Party::AcoreNonSecure)
+        && manifest.ipc.channels.iter().any(|c| {
+            c.endpoints
+                .get(&Party::AcoreNonSecure)
+                .is_some_and(|p| p.foreign)
+        })
+}
+
 /// A resolved application build plus its generated AP init module.
 pub struct ApplicationBuildPlan {
     /// `cargo build` parameters for the Linux application.

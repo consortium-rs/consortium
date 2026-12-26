@@ -31,4 +31,4 @@ rustflags = [
 # transport and the runtime. Everything else, the HAL included, is `info`: the
 # time driver traces every timer interrupt, which floods the 8 KiB ring in
 # moments while nothing drains it before the AP application starts.
-DEFMT_LOG = "info,melt_pot_imx93_mcu=trace,consortium_ipc_transport_memory=trace,consortium_runtime_mcu=trace"
+DEFMT_LOG = "info,melt_pot_imx93_mcu=trace,consortium_ipc_memory=trace,consortium_runtime_mcu=trace"

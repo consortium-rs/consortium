@@ -23,7 +23,7 @@ ordinary Rust code may not read a structure in place. See
 
 ## Where things stand
 
-Checked in `consortium-ipc-transport-memory` and `consortium-core`.
+Checked in `consortium-ipc-memory` and `consortium-core`.
 
 **The copies.** With `RkyvCodec` there are more than two, because encoding first builds the
 archive in a buffer of its own:

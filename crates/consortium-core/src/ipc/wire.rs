@@ -218,11 +218,11 @@ impl<T: Schema> Schema for alloc::vec::Vec<T> {
     const SCHEMA: u64 = schema("vec", &[T::SCHEMA]);
 }
 
-/// The link-level hello of framed transports (UART, FDCAN), which have no
+/// The link-level hello of framed transports (UART, FDCAN, RPMsg), which have no
 /// descriptor to publish a fingerprint in (COM-A2).
 ///
-/// A hello frame is 12 bytes: `CIH`, a kind byte (`H` hello, `A` acknowledgement)
-/// and the sender's channel fingerprint, little-endian. The transport carries it as
+/// A hello frame is 16 bytes: `CIH`, a kind byte (`H` hello, `A` acknowledgement)
+/// and the sender's fingerprint and nonce, little-endian. The transport carries it as
 /// a *control* frame that its data path can tell apart and drops, because the
 /// exchange below can leave one acknowledgement in flight after both sides finish.
 pub mod hello {
@@ -330,6 +330,19 @@ pub mod hello {
         ) -> impl Future<Output = Result<usize, Self::Error>> + MaybeSend;
     }
 
+    /// Respond to an initiating peer after the transport learns its address.
+    /// Send this even on mismatch so both peers can compare fingerprints.
+    /// An acknowledgement never elicits another acknowledgement.
+    pub fn respond(peer: Frame, fingerprint: u64) -> Option<[u8; LEN]> {
+        (peer.kind == Kind::Hello).then(|| {
+            encode(Frame {
+                kind: Kind::Ack,
+                fingerprint,
+                nonce: peer.nonce,
+            })
+        })
+    }
+
     /// Run the exchange and return the peer's fingerprint; the caller compares it.
     ///
     /// Each side sends a hello carrying `nonce`, then waits for the first control
@@ -381,12 +394,7 @@ pub mod hello {
             }
             peer
         };
-        if peer.kind == Kind::Hello {
-            let ack = encode(Frame {
-                kind: Kind::Ack,
-                fingerprint,
-                nonce: peer.nonce,
-            });
+        if let Some(ack) = respond(peer, fingerprint) {
             tx.send_control(&ack).await?;
         }
         Ok(peer.fingerprint)

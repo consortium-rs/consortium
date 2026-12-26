@@ -1,3 +1,19 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
 //! Shared-memory IPC code generation: the largest component, and the one that
 //! removes the most hand-written firmware.
 //!
@@ -61,7 +77,7 @@ pub struct Channel {
 /// `scratch` is the channel MTU; only [`RkyvCodec`](consortium_core::codec::RkyvCodec)
 /// is generic over it, sizing the on-stack serialization scratch in the
 /// `no_std` (no-`alloc`) encode path. The other codecs ignore it.
-fn codec_path(codec: Codec, scratch: u32) -> TokenStream {
+pub(super) fn codec_path(codec: Codec, scratch: u32) -> TokenStream {
     match codec {
         Codec::Postcard => quote::quote! { ::consortium_core::codec::PostcardCodec },
         Codec::Prost => quote::quote! { ::consortium_core::codec::ProstCodec },
@@ -82,8 +98,29 @@ pub fn initialize_instances(
     hal_crate: &str,
     available: &[String],
 ) -> TokenStream {
-    let (doorbell_params, sources) = node.doorbell_sources(core, available);
-    let markers = node
+    initialize_all(
+        node,
+        core,
+        uio_ident,
+        ty_crate,
+        hal_crate,
+        available,
+        &super::rpmsg::Bindings::default(),
+    )
+}
+
+pub(super) fn initialize_all(
+    node: &ShmNode,
+    core: VisibleCore,
+    uio_ident: &Ident,
+    ty_crate: &Path,
+    hal_crate: &str,
+    available: &[String],
+    rpmsg: &super::rpmsg::Bindings,
+) -> TokenStream {
+    let (mut doorbell_params, sources) = node.doorbell_sources(core, available);
+    doorbell_params.extend(rpmsg.singleton.clone());
+    let mut markers = node
         .transceivers
         .iter()
         .map(|t| Ident::new(&t.name.to_ascii_uppercase(), Span::call_site()))
@@ -127,7 +164,7 @@ pub fn initialize_instances(
                 _ => quote::quote! {},
             };
             quote::quote! {
-                ::consortium_ipc_transport_memory::impl_channel!(
+                ::consortium_ipc_memory::impl_channel!(
                     #marker,
                     #side_ty,
                     #doorbell_ty,
@@ -150,17 +187,26 @@ pub fn initialize_instances(
         .map(|((t, source), marker)| {
             let transport = t.build_field_init(core, uio_ident, source.clone(), hal_crate);
             quote::quote! {
-                ::consortium_ipc_transport_memory::install::<channels::#marker>(#transport);
+                ::consortium_ipc_memory::install::<channels::#marker>(#transport);
             }
         })
         .collect::<Vec<_>>();
 
+    markers.extend(rpmsg.markers.iter().cloned());
+    let rpmsg_types = &rpmsg.items;
+    let rpmsg_install = &rpmsg.install;
     let installer = if core == VisibleCore::Ap {
+        let uio_ident = if installs.is_empty() && !rpmsg.markers.is_empty() {
+            quote::format_ident!("_uio")
+        } else {
+            uio_ident.clone()
+        };
         quote::quote! {
             fn __consortium_install_channels(
                 #uio_ident: &[::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>],
             ) -> ::core::result::Result<(), ::consortium_runtime_app::uio::UioDeviceError> {
                 #(#installs)*
+                #rpmsg_install
                 ::core::result::Result::Ok(())
             }
         }
@@ -176,13 +222,15 @@ pub fn initialize_instances(
             #[cfg(target_arch = "arm")]
             fn __consortium_install_channels(#(#parameters),*) {
                 #(#installs)*
+                #rpmsg_install
             }
         }
     };
 
     quote::quote! {
-        ::consortium_ipc_transport_memory::channels!(#(#markers),*);
+        ::consortium_ipc_memory::channels!(#(#markers),*);
         #(#instance_impls)*
+        #rpmsg_types
         #installer
     }
 }
@@ -221,18 +269,17 @@ impl Transceiver {
     pub fn max_channels(&self) -> u32 {
         // Length <= Descriptor + message slot * max channels.
         let total_len = u64::from(self.region.length);
-        let slot_base =
-            consortium_ipc_transport_memory::facts::slot_offset(0, self.mtu as usize) as u64;
-        let slot_size = u64::from(consortium_ipc_transport_memory::facts::SLOT_HEADER as u32)
-            + u64::from(self.mtu);
+        let slot_base = consortium_ipc_memory::facts::slot_offset(0, self.mtu as usize) as u64;
+        let slot_size =
+            u64::from(consortium_ipc_memory::facts::SLOT_HEADER as u32) + u64::from(self.mtu);
         let first_slot_end = slot_base.saturating_add(slot_size);
         if total_len < first_slot_end {
             return 0;
         }
 
-        let stride = consortium_ipc_transport_memory::facts::slot_stride(self.mtu as usize) as u64;
+        let stride = consortium_ipc_memory::facts::slot_stride(self.mtu as usize) as u64;
         let slots = 1 + (total_len - first_slot_end) / stride;
-        let slots = slots.min(consortium_ipc_transport_memory::facts::CHANNEL_NUM_MAX as u64);
+        let slots = slots.min(consortium_ipc_memory::facts::CHANNEL_NUM_MAX as u64);
         (slots / 2 * 2) as u32
     }
 
@@ -371,7 +418,7 @@ impl Transceiver {
             /// window, whose offset 0x00 holds the descriptor, and the
             /// channels/doorbell are this side's.
             unsafe {
-                ::consortium_ipc_transport_memory::SharedMemoryTransport::<#transport_side_ty, _, _>::#constructor(
+                ::consortium_ipc_memory::SharedMemoryTransport::<#transport_side_ty, _, _>::#constructor(
                     chan_tx,
                     chan_rx,
                     #ack_arguments
@@ -639,7 +686,7 @@ impl fmt::Display for DoorbellMeta {
 }
 
 /// The transport-installer parameter that carries `singleton`.
-fn doorbell_param(singleton: &Ident) -> Ident {
+pub(super) fn doorbell_param(singleton: &Ident) -> Ident {
     format_ident!("__db_{}", singleton.to_string().to_lowercase())
 }
 
@@ -818,8 +865,8 @@ mod tests {
         assert!(!code.contains("chan_ack"));
     }
 
-    const SLOT_BASE: u32 = consortium_ipc_transport_memory::facts::slot_offset(0, 4) as u32;
-    const SLOT_STRIDE: u32 = consortium_ipc_transport_memory::facts::slot_stride(4) as u32;
+    const SLOT_BASE: u32 = consortium_ipc_memory::facts::slot_offset(0, 4) as u32;
+    const SLOT_STRIDE: u32 = consortium_ipc_memory::facts::slot_stride(4) as u32;
 
     #[test]
     fn max_channels_is_zero_when_only_descriptor_fits() {
@@ -837,7 +884,7 @@ mod tests {
 
     #[test]
     fn max_channels_counts_pair_without_trailing_padding() {
-        let exact = consortium_ipc_transport_memory::facts::required_region_len(2, 128) as u32;
+        let exact = consortium_ipc_memory::facts::required_region_len(2, 128) as u32;
         assert_eq!(exact, 0x24c);
         assert_eq!(transceiver(exact, 128).max_channels(), 2);
         assert_eq!(transceiver(exact - 1, 128).max_channels(), 0);
@@ -845,7 +892,7 @@ mod tests {
 
     #[test]
     fn max_channels_saturates_at_channel_num_max() {
-        let max = consortium_ipc_transport_memory::facts::CHANNEL_NUM_MAX as u32;
+        let max = consortium_ipc_memory::facts::CHANNEL_NUM_MAX as u32;
         assert_eq!(transceiver(u32::MAX, 4).max_channels(), max);
     }
 

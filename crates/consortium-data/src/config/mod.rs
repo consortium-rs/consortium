@@ -44,7 +44,7 @@ pub use acore_name::AcoreName;
 pub use clock::{ClockNode, ClockOptions, OscillatorMode, PeripheralClock};
 pub use codec::Codec;
 pub use core::{Core, VisibleCore};
-pub use dbg::{Dbg, DbgCore, DbgMode};
+pub use dbg::{Dbg, DbgBackend, DbgCore, DbgMode};
 pub use device::{BitOrder, BusDevice, ChipSelect};
 pub use dts::Dts;
 pub use endpoints::Endpoints;
@@ -56,7 +56,9 @@ pub use memory::MemoryRegion;
 pub use party::Party;
 pub use peripheral::{Peripheral, TimerFunction};
 pub use pin::{Edge, Gpio, GpioMode, GpioUse, Initial, PadConfig, Pin, Polarity};
-pub use profile::{CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, NEVER_SLEEP_ENV, Profile, Workspace};
+pub use profile::{
+    CSTI_MANIFEST_PATH_ENV, CSTI_MCU_PATH_ENV, NEVER_SLEEP_ENV, Profile, RPMSG_ENV, Workspace,
+};
 pub use rcore_name::RcoreName;
 pub use remoteproc::{
     Remoteproc, RemoteprocCore, RemoteprocRegion, RemoteprocSection, RemoteprocWindowOverride,

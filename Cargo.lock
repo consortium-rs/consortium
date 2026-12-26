@@ -585,7 +585,7 @@ dependencies = [
  "consortium-data",
  "consortium-hal-imx9",
  "consortium-hal-stm32mp2",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-pmi-cmse",
  "consortium-runtime-app",
  "insta",
@@ -637,18 +637,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-dbg"
+name = "consortium-dbg-memory"
 version = "0.8.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
- "cortex-m",
- "defmt 1.2.0",
- "defmt-decoder",
- "defmt-parser",
  "hex",
- "riscv",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "consortium-dbg-rpmsg"
+version = "0.8.0"
+dependencies = [
+ "atomic-waker",
+ "consortium-core",
+ "consortium-ipc-rpmsg",
+ "critical-section",
+ "embassy-futures",
 ]
 
 [[package]]
@@ -762,7 +768,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-fdcan"
+name = "consortium-ipc-fdcan"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
@@ -777,7 +783,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-memory"
+name = "consortium-ipc-memory"
 version = "0.8.0"
 dependencies = [
  "atomic-waker",
@@ -802,7 +808,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-uart"
+name = "consortium-ipc-rpmsg"
+version = "0.8.0"
+dependencies = [
+ "atomic-waker",
+ "consortium-core",
+ "critical-section",
+ "libc",
+ "libloading",
+ "loom",
+ "once_cell",
+ "portable-atomic",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "consortium-ipc-uart"
 version = "0.8.0"
 dependencies = [
  "cobs 0.5.1",
@@ -881,11 +904,17 @@ name = "consortium-runtime-app"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
- "consortium-dbg",
- "consortium-ipc-transport-memory",
+ "consortium-dbg-memory",
+ "consortium-dbg-rpmsg",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
  "consortium-macros",
  "consortium-tee",
+ "defmt-decoder",
+ "defmt-parser",
+ "hex",
  "libc",
+ "object 0.41.1",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -898,12 +927,14 @@ name = "consortium-runtime-mcu"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
- "consortium-dbg",
- "consortium-ipc-transport-fdcan",
- "consortium-ipc-transport-memory",
- "consortium-ipc-transport-uart",
+ "consortium-dbg-memory",
+ "consortium-dbg-rpmsg",
+ "consortium-ipc-fdcan",
+ "consortium-ipc-memory",
+ "consortium-ipc-uart",
  "consortium-macros",
  "cortex-m",
+ "critical-section",
  "defmt 1.2.0",
  "portable-atomic",
  "static_cell",
@@ -2785,7 +2816,10 @@ version = "0.41.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61d294bc254b94d6535104c15fed6c315463ff2fd097f2c8ee4786c70431001b"
 dependencies = [
+ "crc32fast",
  "flate2",
+ "hashbrown",
+ "indexmap",
  "memchr",
  "ruzstd",
 ]
@@ -2795,6 +2829,10 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+dependencies = [
+ "critical-section",
+ "portable-atomic",
+]
 
 [[package]]
 name = "once_cell_polyfill"
@@ -2843,12 +2881,6 @@ checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
 ]
-
-[[package]]
-name = "pastey"
-version = "0.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
 name = "peg"
@@ -3225,36 +3257,6 @@ checksum = "663ba70707f96e871406fe10d68128412e619b06d1d47cb91c3a4c6501176240"
 dependencies = [
  "bytecheck",
 ]
-
-[[package]]
-name = "riscv"
-version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e42cdafa0aa3f0f956b7993cace26de5dafff7bb4f2c5b1dcb2c3723f4267a4f"
-dependencies = [
- "critical-section",
- "embedded-hal 1.0.0",
- "pastey",
- "riscv-macros",
- "riscv-types",
-]
-
-[[package]]
-name = "riscv-macros"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ad9f6dda08d90d091bc0743967cab369b8fe39ea74b26783ba2ca5c0ce39e86"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "riscv-types"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3f2ad9f15a07f4a0e1677124f9120ce7e83ab7e1ca7186af0ca9da529b62e80"
 
 [[package]]
 name = "rkyv"

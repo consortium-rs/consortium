@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Debug-logging IR: one defmt-over-shared-memory ring per coprocessor.
+//! Debug-logging IR for memory rings and dedicated RPMsg endpoints.
 //!
 //! A logging core's generated `init()` hands its resolved ring to
 //! `ConsortiumLogger::init` ([`DebugRing::initialize_controller`]); the AP's
@@ -116,8 +116,8 @@ impl DebugRing {
                 quote! {
                     /// SAFETY: the ring is this core's validated `[dbg]` window,
                     /// written only by this logger and read by the host.
-                    unsafe { ::consortium_dbg::logger::ConsortiumLogger::init((#base) as *mut u8, #len) }
-                    ::consortium_runtime_mcu::log::info!("firmware epoch {}", ::consortium_dbg::logger::ConsortiumLogger::epoch());
+                    unsafe { ::consortium_runtime_mcu::logger::ConsortiumLogger::init((#base) as *mut u8, #len) }
+                    ::consortium_runtime_mcu::log::info!("firmware epoch {}", ::consortium_runtime_mcu::logger::ConsortiumLogger::epoch());
                 }
             }
             Err(_) => {
@@ -132,18 +132,88 @@ impl DebugRing {
     }
 }
 
-/// Every coprocessor that declares a `[dbg.<core>]` ring, keyed by logging core,
+/// The Linux selector and matching image for a dedicated debug endpoint.
+#[derive(Debug, Clone)]
+pub(crate) struct RpmsgLog {
+    pub index: u32,
+    pub address: u32,
+    pub mtu: u8,
+    pub elf: ElfLocation,
+}
+
+/// Every coprocessor that declares a `[dbg.<core>]` backend, keyed by logging core,
 /// plus the host consumption [`DbgMode`] selected by `[dbg] mode`.
 #[derive(Debug, Clone, Default)]
 pub struct DebugLogs {
     rings: HashMap<VisibleCore, DebugRing>,
     mode: DbgMode,
+    rpmsg: HashMap<VisibleCore, RpmsgLog>,
 }
 
 impl DebugLogs {
     /// Builds the IR from a resolved per-core ring map and the host mode.
     pub fn new(rings: HashMap<VisibleCore, DebugRing>, mode: DbgMode) -> Self {
-        Self { rings, mode }
+        Self {
+            rings,
+            mode,
+            rpmsg: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn with_rpmsg(
+        mut self,
+        links: impl Iterator<Item = (VisibleCore, RpmsgLog)>,
+    ) -> Self {
+        self.rpmsg.extend(links);
+        self
+    }
+
+    pub fn cores(&self) -> impl Iterator<Item = VisibleCore> + '_ {
+        self.rings.keys().chain(self.rpmsg.keys()).copied()
+    }
+
+    pub(super) fn rpmsg_host(&self) -> Option<HostCodegen> {
+        if self.rpmsg.is_empty() {
+            return None;
+        }
+        let mut specs: Vec<_> = self.rpmsg.iter().collect();
+        specs.sort_by_key(|(core, _)| core.to_string());
+        let ty = match self.mode {
+            DbgMode::Auto => quote!(::consortium_runtime_app::rpmsg_console::Console),
+            DbgMode::Interface => quote!(::consortium_runtime_app::rpmsg_console::Spec),
+        };
+        let items = specs.into_iter().map(|(core, endpoint)| {
+            let RpmsgLog {
+                index,
+                address,
+                mtu,
+                elf,
+            } = endpoint;
+            let label = core.to_string();
+            let path = elf.to_tokens();
+            let spec = quote! {
+                ::consortium_runtime_app::rpmsg_console::Spec {
+                    label: #label,
+                    index: #index,
+                    address: #address,
+                    mtu: #mtu,
+                    elf: include_bytes!(#path),
+                }
+            };
+            match self.mode {
+                DbgMode::Auto => quote!(#ty::spawn(#spec)),
+                DbgMode::Interface => spec,
+            }
+        });
+        Some(HostCodegen {
+            field_name: format_ident!("rpmsg_console"),
+            field: quote!(pub rpmsg_console: ::std::vec::Vec<#ty>),
+            init: quote! {
+                let rpmsg_console = if config.dbg_console {
+                    ::std::vec::Vec::from([#(#items),*])
+                } else { ::std::vec::Vec::new() };
+            },
+        })
     }
 
     /// Every resolved logger, keyed by the coprocessor it runs on.
@@ -172,6 +242,11 @@ impl DebugLogs {
     /// pipeline's `resolve_dbg_elf_paths` guarantees every `[dbg.<core>]` ring is
     /// present, so a leftover placeholder means a bug upstream.
     pub fn with_resolved_elf_paths(mut self, resolved: &HashMap<VisibleCore, ElfLocation>) -> Self {
+        for (core, endpoint) in &mut self.rpmsg {
+            if let Some(path) = resolved.get(core) {
+                endpoint.elf = path.clone();
+            }
+        }
         for (core, ring) in self.rings.iter_mut() {
             if let Some(elf) = resolved.get(core) {
                 ring.elf = elf.clone();
@@ -321,7 +396,7 @@ mod tests {
         let tokens = init.to_string();
         assert!(
             tokens.contains(
-                ":: consortium_dbg :: logger :: ConsortiumLogger :: init ((541097984usize) as * mut u8 , 8192u16)"
+                ":: consortium_runtime_mcu :: logger :: ConsortiumLogger :: init ((541097984usize) as * mut u8 , 8192u16)"
             ),
             "{tokens}"
         );

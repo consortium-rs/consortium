@@ -90,6 +90,8 @@ fn ring_reports_busy_while_outgoing_channel_is_occupied() {
     regs[offsets::C1TOC2SR / 4] = occupied(2);
     let db = doorbell(&mut regs);
 
+    assert!(!db.hw().tx_ready(2));
+    assert!(db.hw().tx_ready(1));
     assert_eq!(db.ring(ch(2)), Err(BellError::Busy));
     assert_eq!(regs[offsets::C1SCR / 4], 0);
 }

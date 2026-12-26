@@ -54,7 +54,7 @@ pub fn kernel_fragment(frozen: &Frozen) -> Result<KconfigFragment, CfgError> {
         fragment.set("UIO", Value::BuiltIn, &origins)?;
         fragment.set("UIO_PDRV_GENIRQ", Value::Module, &origins)?;
     }
-    if !layout.memory.remoteproc.is_empty() {
+    if !layout.memory.remoteproc.is_empty() || !layout.rpmsg.is_empty() {
         let origins = origins(|info| matches!(info, ResourceInfo::RemoteprocMemory { .. }));
         fragment.set("REMOTEPROC", Value::BuiltIn, &origins)?;
         fragment.set(
@@ -65,6 +65,16 @@ pub fn kernel_fragment(frozen: &Frozen) -> Result<KconfigFragment, CfgError> {
             Value::BuiltIn,
             &origins,
         )?;
+    }
+    if !layout.rpmsg.is_empty() {
+        let origins = origins(|info| matches!(info, ResourceInfo::Doorbell { .. }));
+        let driver = match frozen.target().family {
+            Family::Stm32mp2 => "STM32_IPCC",
+            _ => "IMX_MBOX",
+        };
+        for symbol in ["MAILBOX", driver, "RPMSG", "RPMSG_VIRTIO", "RPMSG_CHAR"] {
+            fragment.set(symbol, Value::BuiltIn, &origins)?;
+        }
     }
     Ok(fragment)
 }
@@ -138,11 +148,11 @@ pub enum HmiAssets {
 pub struct RecipeSpec {
     pub recipe_name: String,
     pub deploy_root: String,
-    pub app_bin: String,
+    pub app_bin: Option<String>,
     pub firmware: Vec<String>,
     pub ta: Option<String>,
     pub hmi: Option<HmiAssets>,
-    pub systemd_unit: String,
+    pub systemd_unit: Option<String>,
     pub uio: bool,
 }
 
@@ -178,7 +188,7 @@ impl RecipeSpec {
             "app",
             &[],
             format!("{deploy}/app"),
-            std::slice::from_ref(&self.app_bin),
+            self.app_bin.as_slice(),
             0o755,
         );
         let mut firmware = self.firmware.clone();
@@ -188,7 +198,7 @@ impl RecipeSpec {
             "systemd",
             &[SystemdUnitDir],
             String::new(),
-            std::slice::from_ref(&self.systemd_unit),
+            self.systemd_unit.as_slice(),
             0o644,
         );
         if let Some(ta) = &self.ta {
@@ -228,11 +238,14 @@ impl RecipeSpec {
         );
         file.assign("SRC_URI", Operator::Assign, BbValue::List(sources));
         file.assign("S", Operator::Assign, BbValue::Text("${UNPACKDIR}".into()));
-        file.assign(
-            "SYSTEMD_SERVICE:${PN}",
-            Operator::Assign,
-            BbValue::Text(self.systemd_unit.clone()),
-        );
+        if let Some(unit) = &self.systemd_unit {
+            file.assign(
+                "SYSTEMD_SERVICE:${PN}",
+                Operator::Assign,
+                BbValue::Text(unit.clone()),
+            );
+            file.inherit_systemd = true;
+        }
         if self.uio {
             file.assign(
                 "RDEPENDS:${PN}",
@@ -241,7 +254,6 @@ impl RecipeSpec {
             );
         }
         file.assign("FILES:${PN}", Operator::Append, BbValue::List(package));
-        file.inherit_systemd = true;
         file
     }
 }
@@ -255,7 +267,7 @@ pub fn dist_readme(
     recipe: Option<&str>,
 ) -> String {
     let mut out = String::from("# Consortium distribution\n\n");
-    out.push_str("The application and firmware are under `app/` and `firmware/`. The systemd service is under `systemd/`. Optional trusted application and HMI files are under `ta/`, `www/`, or `hmi/`.\n");
+    out.push_str("Generated endpoints are staged under `app/` or `firmware/`. A generated Linux application includes a service under `systemd/`. Optional trusted application and HMI files are under `ta/`, `www/`, or `hmi/`.\n");
     if let Some(name) = wrapper {
         out.push_str("\n## Linux device tree\n\n");
         let dtb = name.strip_suffix(".dts").unwrap_or(name);
@@ -314,11 +326,11 @@ mod tests {
         let recipe = RecipeSpec {
             recipe_name: "example".into(),
             deploy_root: r#"/opt/consortium "apps""#.into(),
-            app_bin: "melt-pot-app".into(),
+            app_bin: Some("melt-pot-app".into()),
             firmware: vec!["cm33.elf".into()],
             ta: None,
             hmi: Some(HmiAssets::Pocket),
-            systemd_unit: "consortium-app.service".into(),
+            systemd_unit: Some("consortium-app.service".into()),
             uio: true,
         }
         .file()

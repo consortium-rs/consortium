@@ -1,0 +1,175 @@
+---
+source: crates/consortium-cfg/tests/rpmsg.rs
+expression: code
+---
+#[cfg(target_arch = "arm")]
+type __RpmsgHw = ::consortium_core::bell::mu::Mu<::consortium_core::Secondary, 1usize>;
+#[cfg(target_arch = "arm")]
+static __CONSORTIUM_RPMSG: ::consortium_ipc_rpmsg::remote::Bus<__RpmsgHw, 1usize> = ::consortium_ipc_rpmsg::remote::Bus::new();
+#[cfg(target_arch = "arm")]
+async fn __rpmsg_device() -> Result<
+    &'static ::consortium_ipc_rpmsg::remote::RpmsgRemote<__RpmsgHw, 16, 1usize>,
+    ::consortium_ipc_rpmsg::remote::Error,
+> {
+    // SAFETY: this bus exclusively owns the claimed mailbox and the
+    // non-cacheable BSP reservations. Driver readiness precedes access.
+    unsafe {
+        __CONSORTIUM_RPMSG
+            .ready(
+                [5u8, 5u8],
+                [256u32],
+                || __rpmsg_secure_driver().map(|d| (d.features, d.rings)),
+                || ::consortium_ipc_rpmsg::remote::Memory {
+                    rings: [
+                        ::consortium_ipc_rpmsg::remote::Mapping {
+                            da: 2751463424usize as u64,
+                            region: ::consortium_core::UncachedRegion::new(
+                                2751463424usize as *mut u8,
+                                32768usize,
+                            ),
+                        },
+                        ::consortium_ipc_rpmsg::remote::Mapping {
+                            da: 2751496192usize as u64,
+                            region: ::consortium_core::UncachedRegion::new(
+                                2751496192usize as *mut u8,
+                                32768usize,
+                            ),
+                        },
+                    ],
+                    buffers: ::consortium_ipc_rpmsg::remote::Mapping {
+                        da: 2751594496usize as u64,
+                        region: ::consortium_core::UncachedRegion::new(
+                            2751594496usize as *mut u8,
+                            1048576usize,
+                        ),
+                    },
+                    align: 16,
+                },
+            )
+            .await
+    }
+}
+/// Interrupt vectors for this endpoint's generated bring-up.
+#[cfg(target_arch = "arm")]
+mod __consortium_vectors {
+    #[allow(unused_imports)]
+    use ::consortium_hal_imx9::interrupt;
+    #[::consortium_hal_imx9::interrupt]
+    fn LPIT1() {
+        ::consortium_hal_imx9::timer_driver::on_timer_interrupt();
+    }
+    const _: () = ::core::assert!(
+        ::consortium_hal_imx9::Interrupt::MU1_B as u16 == 22u16,
+        "MU1_B is interrupt 22 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+    );
+    #[::consortium_hal_imx9::interrupt]
+    fn MU1_B() {
+        super::__CONSORTIUM_RPMSG.service_interrupt();
+    }
+}
+/// Brings up synchronous platform resources and installs each
+/// unconnected IPC transport into its generated endpoint state.
+#[cfg(target_arch = "arm")]
+fn init(config: Config) -> (Peripherals, Channels) {
+    static __BACKEND: ::consortium_runtime_mcu::static_cell::StaticCell<
+        ::consortium_pmi_cmse::Cmse,
+    > = ::consortium_runtime_mcu::static_cell::StaticCell::new();
+    // SAFETY: The linked stage is the CM33 reset entry and handed over to this code in non-secure state.
+    let __platform = unsafe { ::consortium_pmi_cmse::Cmse::new() }
+        .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
+    let version = __platform.version();
+    assert_eq!(
+        (u32::from(version.abi) << 24) | version.table, 35240241u32,
+        "CMSE table version mismatch"
+    );
+    let __backend = __BACKEND.init(__platform);
+    assert!(
+        ::consortium_hal_imx9::claim::install(__backend).is_ok(),
+        "claim backend already installed"
+    );
+    if config.logger {}
+    ::consortium_runtime_mcu::log::trace!(
+        "consortium controller init: mpu/nvic bring-up"
+    );
+    // SAFETY: `init` runs once during controller bring-up, in
+    // privileged mode, before any other code touches the MPU or
+    // cache-control peripherals.
+    let mut __core = unsafe { ::cortex_m::Peripherals::steal() };
+    if config.mpu {
+        // SAFETY: `init` holds exclusive privileged MPU access during
+        // bring-up; `base`/`size` are this core's validated shared
+        // region from the Consortium hardware layout.
+        unsafe {
+            ::consortium_runtime_mcu::mpu::disable_cache(
+                &mut __core.MPU,
+                0u8,
+                536993792u32,
+                4096u32,
+            );
+            ::consortium_runtime_mcu::log::trace!(
+                "consortium controller init: MPU carveout {} base={:#010x} size={:#010x}",
+                0u8, 536993792u32, 4096u32
+            );
+        }
+        // SAFETY: `init` holds exclusive privileged MPU access during
+        // bring-up; `base`/`size` are this core's validated shared
+        // region from the Consortium hardware layout.
+        unsafe {
+            ::consortium_runtime_mcu::mpu::disable_cache(
+                &mut __core.MPU,
+                1u8,
+                2751463424u32,
+                65536u32,
+            );
+            ::consortium_runtime_mcu::log::trace!(
+                "consortium controller init: MPU carveout {} base={:#010x} size={:#010x}",
+                1u8, 2751463424u32, 65536u32
+            );
+        }
+        // SAFETY: `init` holds exclusive privileged MPU access during
+        // bring-up; `base`/`size` are this core's validated shared
+        // region from the Consortium hardware layout.
+        unsafe {
+            ::consortium_runtime_mcu::mpu::disable_cache(
+                &mut __core.MPU,
+                2u8,
+                2751594496u32,
+                1048576u32,
+            );
+            ::consortium_runtime_mcu::log::trace!(
+                "consortium controller init: MPU carveout {} base={:#010x} size={:#010x}",
+                2u8, 2751594496u32, 1048576u32
+            );
+        }
+    }
+    if config.nvic {
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_B);
+        // SAFETY: the interrupt comes from the validated Consortium
+        // hardware database for this visible core, and the application
+        // owns the matching vector.
+        unsafe {
+            ::consortium_hal_imx9::nvic::set_priority(
+                ::consortium_hal_imx9::Interrupt::MU1_B,
+                0x80u8,
+            );
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_B);
+        }
+        ::consortium_runtime_mcu::log::trace!(
+            "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
+            "MU1_B", 22u32
+        );
+    }
+    ::consortium_runtime_mcu::log::trace!("before chip init");
+    let __p = ::consortium_hal_imx9::init();
+    ::consortium_runtime_mcu::log::trace!("after chip init");
+    ::consortium_hal_imx9::clock::Clocks::snapshot().install();
+    ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
+    ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
+    __consortium_install_channels(__p.MU1_MUB);
+    let channels = Channels::take();
+    let peripherals = Peripherals {
+        PLATFORM: __platform,
+    };
+    ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
+    (peripherals, channels)
+}

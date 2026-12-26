@@ -173,7 +173,9 @@ pub async fn run(args: BuildArgs) -> Result<(), CliError> {
         };
         println!("  tee:      trusted application{signed}");
     }
-    println!("  app:      {}", plan.application.config.target);
+    if let Some(app) = &plan.application {
+        println!("  app:      {}", app.config.target);
+    }
     if args.offline {
         println!("  cargo:    --offline (local registry cache only)");
     }

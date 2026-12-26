@@ -36,14 +36,15 @@ path = "src/main.rs"
 melt-pot-shared = { path = "../../shared", version = "0.8.0" }
 
 # Named directly by the generated `consortium.gen.rs`.
-consortium-ipc-transport-memory = { default-features = false, features = [
+consortium-ipc-memory = { default-features = false, features = [
   "defmt",
-], path = "../../../../crates/consortium-ipc-transport-memory", version = "0.8.0" }
+], path = "../../../../crates/consortium-ipc-memory", version = "0.8.0" }
 consortium-core = { features = [
   "defmt",
   "postcard",
 ], path = "../../../../crates/consortium-core", version = "0.8.0" }
 consortium-runtime-mcu = { default-features = false, features = [
+  "dbg",
   "defmt",
   "ipc-uart",
   "macros",
@@ -54,9 +55,6 @@ consortium-hal-stm32mp2 = { default-features = false, features = [
   "stm32mp25x",
   "systick-trace",
 ], path = "../../../../crates/consortium-hal-stm32mp2", version = "0.8.0" }
-consortium-dbg = { default-features = false, features = [
-  "logger",
-], path = "../../../../crates/consortium-dbg", version = "0.8.0" }
 
 # Firmware runtime.
 cortex-m = { features = ["critical-section-single-core"], version = "0.7" }

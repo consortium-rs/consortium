@@ -19,7 +19,7 @@ is kept under [Stale](stale/architecture.md).
  │             │          │    Support    │    │ Communication │    │   Expansion   │
  │             │          │ PACs · chip   │    │ memory · uart │    │ tee · hmi     │
  │             │          │ HALs · PMI    │    │ fdcan · dbg   │    │ (npu · cry)   │
- │             │          │ backends      │    │ (rpmsg · ffi) │    │               │
+ │             │          │ backends      │    │ rpmsg · (ffi) │    │               │
  └──────┬──────┘          └───────┬───────┘    └───────┬───────┘    └───────┬───────┘
         ▼                         ▼                    ▼                    ▼
  ┌──────────────────────────────── contract kernel ─────────────────────────────────┐
@@ -105,7 +105,7 @@ kernel, not each other.
 | ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------- |
 | Toolchain     | The manifest, chip databases, validation, lowering, code generation, builds | `consortium-data`, `consortium-cfg`, `consortium-builder`, `csti`                                                  | `SUP` today |
 | Support       | Implementations for specific silicon                                        | `consortium-pac-*`, `consortium-hal-imx9`, `consortium-hal-stm32mp2`, `consortium-pmi-scmi`, `consortium-pmi-cmse` | `SUP`       |
-| Communication | Moving typed messages between cores and chips                               | `consortium-ipc-transport-memory`, `-uart`, `-fdcan`, `consortium-dbg`; later RPMsg and FFI                        | `COM`       |
+| Communication | Moving typed messages between cores and chips                               | `consortium-ipc-memory`, `-uart`, `-fdcan`, `-rpmsg`, `consortium-dbg-memory`, `consortium-dbg-rpmsg`; later FFI   | `COM`       |
 | Expansion     | Services built for an application                                           | `consortium-tee`, `consortium-hmi`, `-hmi-webkit`, `-hmi-pocket`, `cogcore-sys`; later NPU and CRY                 | `EXP`       |
 
 ### Toolchain
@@ -132,11 +132,34 @@ knowing the other.
 
 ### Communication
 
-Communication carries typed messages between cores and between chips: the shared-memory,
-UART and FDCAN transports, the debug ring (a transport whose payload happens to be
-`defmt` frames), and later RPMsg (`COM-B1`) and FFI (`COM-B2`). It consumes the kernel's
+Communication carries typed messages over shared memory, UART, FDCAN and
+RPMsg. Firmware can also send encoded `defmt` frames over a memory ring or
+a dedicated RPMsg endpoint.
+`consortium-ipc-rpmsg` uses `consortium-core` for non-cacheable regions,
+transport traits and the `TxReady` mailbox interface. Linux is the host.
+The `unix` feature enables the Linux Tokio adapter over `rpmsg_char`.
+Generated modules use the endpoint storage and `Instance` contract in
+`consortium-ipc-memory` for both transports. Only memory channels implement
+`MemoryInstance`. RPMsg firmware shares one `remote::Bus` per controller.
+`HostRing` models the kernel's queues for tests. FFI (`COM-B2`) is planned. The layer consumes the kernel's
 transport traits and mechanisms and names no chip: wired transports take any driver
 implementing the kernel's byte or frame seam.
+
+The debug backends have different dependencies because they share different
+parts of the communication stack.
+
+- `consortium-dbg-memory` and `consortium-ipc-memory` each depend on
+  `consortium-core`. CDBG and CIPC share region and descriptor primitives.
+  CDBG owns its ring layout, cursors, restart epoch and panic marker. A
+  memory logger can run before any IPC channel connects.
+- `consortium-dbg-rpmsg` depends on `consortium-ipc-rpmsg`. Its endpoint
+  shares the application's virtqueues and mailbox. The transport enforces
+  priority when taking a descriptor. The debug backend owns frame queuing,
+  drop accounting and the decision to discard a refused send.
+
+The MCU runtime owns the global logger and optional panic handler. The app
+runtime owns ELF decoding and console scheduling. Neither backend depends on
+a runtime. See [debug logging](communication/com-b1-rpmsg.md#com-b18-debug-logging).
 
 ### Expansion
 
@@ -150,7 +173,7 @@ the kernel's `codec`, and the HMI's input events are `IpcSafe`.
 
 **R1: layers depend only downward.** A layer crate's published dependencies are the
 kernel, crates of its own layer, and external crates. Dev-dependencies are exempt: a test
-may check one layer against another (`consortium-ipc-transport-fdcan`'s
+may check one layer against another (`consortium-ipc-fdcan`'s
 `tests/chip_halves.rs` compiles both chip HALs' CAN halves into the transport), and cargo
 strips dev-dependencies from the published manifest.
 
@@ -271,10 +294,10 @@ peripheral map, so it waits for the first non-Cortex-M HAL.
 The toolchain depends on two layer crates, each only through a `facts` module, and on no
 layer crate's runtime side (`CLN-F2`, done 2026-12-19):
 
-| Edge                                                 | Facts                                                                                                                                 | Why the toolchain needs them                                                   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `consortium-cfg` → `consortium-ipc-transport-memory` | `facts`: `CHANNEL_NUM_MAX`, `DESCRIPTOR_LENGTH`, `SLOT_ALIGNMENT`, `SLOT_HEADER`, `slot_stride`, `slot_offset`, `required_region_len` | Sizing and validating each `[[ipc.channel]]` window against the CIPC layout    |
-| `consortium-cfg` → `consortium-pmi-cmse`             | `facts`: the table records (`Op`, `Clock`, `Pad`), `ABI_VERSION` and `version`                                                        | Emitting the version the non-secure `Cmse` expects from the generated `stage!` |
+| Edge                                       | Facts                                                                                                                                 | Why the toolchain needs them                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `consortium-cfg` → `consortium-ipc-memory` | `facts`: `CHANNEL_NUM_MAX`, `DESCRIPTOR_LENGTH`, `SLOT_ALIGNMENT`, `SLOT_HEADER`, `slot_stride`, `slot_offset`, `required_region_len` | Sizing and validating each `[[ipc.channel]]` window against the CIPC layout    |
+| `consortium-cfg` → `consortium-pmi-cmse`   | `facts`: the table records (`Op`, `Clock`, `Pad`), `ABI_VERSION` and `version`                                                        | Emitting the version the non-secure `Cmse` expects from the generated `stage!` |
 
 Both dependencies have default features off, so neither the transport's `std`/UIO side
 nor the `mimx93` claim backend is compiled into the toolchain. Names generated code

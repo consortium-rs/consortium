@@ -34,6 +34,7 @@ pub mod ipc;
 pub mod memory_x;
 pub mod peripheral;
 pub mod region;
+mod rpmsg;
 pub(crate) mod scmi;
 pub mod time;
 
@@ -94,13 +95,15 @@ fn initialize_core(
         .get(&core)
         .map(Vec::as_slice)
         .unwrap_or_default();
-    let endpoints = crate::emit::rust::ipc::initialize_instances(
+    let rpmsg = rpmsg::bindings(analyses, core, ty_crate);
+    let endpoints = ipc::initialize_all(
         &ShmNode::new(participating.clone()),
         core,
         &uio_ident,
         ty_crate,
         &analyses.cores.peripherals.hal_crate,
         available,
+        &rpmsg,
     );
 
     match core {
@@ -109,9 +112,10 @@ fn initialize_core(
         // Cortex-M controllers additionally get an `init` entry point that
         // programs the MPU and NVIC before constructing the endpoints.
         VisibleCore::Mcore(_) => {
-            let doorbells =
+            let mut doorbells =
                 ShmNode::new(participating.clone()).doorbell_singletons(core, available);
-            return controller_init(analyses, debug, core, endpoints, doorbells);
+            doorbells.extend(rpmsg.singleton.clone());
+            return controller_init(analyses, debug, core, endpoints, doorbells, &rpmsg);
         }
         // Other controller families (Cortex-R, RISC-V) have no Cortex-M
         // MPU/NVIC weave yet; emit just the endpoint module.
@@ -146,6 +150,14 @@ fn initialize_core(
     // is declared *before* `uio` so its threads/handles drop (and stop
     // touching the mappings) before the `UioDevice`s unmap them.
     let host = debug.initialize_host(&uio_ident);
+    let (rp_field, rp_name, rp_init) = debug
+        .rpmsg_host()
+        .map(|h| {
+            let field = h.field;
+            let name = h.field_name;
+            (quote!(#field,), quote!(#name,), h.init)
+        })
+        .unwrap_or_default();
     let (dbg_field, dbg_field_name, dbg_init, dbg_error_arm) = match &host {
         Some(host) => {
             let field = &host.field;
@@ -176,6 +188,8 @@ fn initialize_core(
         quote! {}
     };
 
+    let rpmsg_variant = &rpmsg.variant;
+    let rpmsg_from = &rpmsg.from;
     quote! {
         #endpoints
 
@@ -224,6 +238,7 @@ fn initialize_core(
         /// stops touching mappings before the UIO devices unmap.
         pub struct Peripherals {
             #dbg_field
+            #rp_field
             pub #uio_ident: ::std::vec::Vec<
                 ::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>
             >,
@@ -245,9 +260,10 @@ fn initialize_core(
             __consortium_install_channels(&#uio_ident)?;
             let channels = Channels::take();
             #dbg_init
+            #rp_init
             ::consortium_runtime_app::log::trace!("consortium init: resources ready");
             ::core::result::Result::Ok((
-                Peripherals { #dbg_field_name #uio_ident },
+                Peripherals { #dbg_field_name #rp_name #uio_ident },
                 channels,
             ))
         }
@@ -260,17 +276,19 @@ fn initialize_core(
         #[allow(dead_code)]
         enum ConsortiumError {
             Init(ConsortiumInitError),
-            Connect(::consortium_ipc_transport_memory::ConnectError),
+            Connect(::consortium_ipc_memory::ConnectError),
+            #rpmsg_variant
         }
+        #rpmsg_from
 
         impl ::core::convert::From<ConsortiumInitError> for ConsortiumError {
             fn from(e: ConsortiumInitError) -> Self { Self::Init(e) }
         }
 
-        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+        impl ::core::convert::From<::consortium_ipc_memory::ConnectError>
             for ConsortiumError
         {
-            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+            fn from(e: ::consortium_ipc_memory::ConnectError) -> Self {
                 Self::Connect(e)
             }
         }
@@ -309,6 +327,7 @@ fn controller_init(
     core: VisibleCore,
     endpoints: proc_macro2::TokenStream,
     doorbell_arguments: Vec<syn::Ident>,
+    rpmsg: &rpmsg::Bindings,
 ) -> proc_macro2::TokenStream {
     use quote::quote;
 
@@ -408,7 +427,16 @@ fn controller_init(
     // A `[dbg.<core>]` logger means `defmt` is linked: reset the CDBG ring
     // first thing (before any trace) and emit a `defmt::timestamp!` source.
     let dbg_ring = debug.ring(core);
-    let dbg_present = dbg_ring.is_some();
+    let dbg_present = dbg_ring.is_some() || !rpmsg.logger.is_empty();
+    let queue_init = &rpmsg.logger;
+    let spawner = (!queue_init.is_empty()).then(|| quote!(, spawner: ::embassy_executor::Spawner));
+    let spawn = (!queue_init.is_empty()).then(|| {
+        quote! {
+            if config.logger {
+                spawner.spawn(__consortium_drain().expect("debug task already started"));
+            }
+        }
+    });
     // Reset the CDBG ring on every boot so a warm reset does not leave a
     // stale, valid-looking descriptor behind. Must run before the first
     // `defmt` frame below.
@@ -487,10 +515,11 @@ fn controller_init(
     // depending on (or colliding with) the firmware crate's own `use`.
     // Vectors are bare-metal only: the host trybuild harness never links the
     // chip `rt` vector table, matching the `init` gate.
-    let mut vectors = analyses
-        .vectors
-        .doorbells
-        .vectors(&core, &analyses.cores.peripherals.hal_crate);
+    let mut vectors = analyses.vectors.doorbells.vectors_with_rpmsg(
+        &core,
+        &analyses.cores.peripherals.hal_crate,
+        rpmsg.block.as_deref(),
+    );
     if !time_isr.is_empty() {
         vectors.insert(0, time_isr);
     }
@@ -561,6 +590,8 @@ fn controller_init(
         (scmi::provider_alias(agent), scmi::initialize(agent, &hal))
     });
     let ccm_snapshot = imx93.then(|| quote! { #hal::clock::Clocks::snapshot().install(); });
+    let rpmsg_variant = &rpmsg.variant;
+    let rpmsg_from = &rpmsg.from;
     quote! {
         #endpoints
         #stage
@@ -593,9 +624,9 @@ fn controller_init(
         /// Brings up synchronous platform resources and installs each
         /// unconnected IPC transport into its generated endpoint state.
         #[cfg(target_arch = "arm")]
-        fn init(config: Config) -> (Peripherals, Channels) {
+        fn init(config: Config #spawner) -> (Peripherals, Channels) {
             #claim_init
-            if config.logger { #logger_init }
+            if config.logger { #logger_init #queue_init }
             ::consortium_runtime_mcu::log::trace!("consortium controller init: mpu/nvic bring-up");
             #steal
             if config.mpu { #(#mpu_stmts)* }
@@ -612,6 +643,7 @@ fn controller_init(
             #clock_init
             #time_bringup
             __consortium_install_channels(#(__p.#doorbell_arguments),*);
+            #spawn
             let channels = Channels::take();
             #peripheral_init
             let peripherals = #peripheral_value;
@@ -625,14 +657,16 @@ fn controller_init(
         #[cfg_attr(not(target_os = "none"), derive(Debug))]
         #[allow(dead_code)]
         enum ConsortiumError {
-            Connect(::consortium_ipc_transport_memory::ConnectError),
+            Connect(::consortium_ipc_memory::ConnectError),
+            #rpmsg_variant
         }
+        #rpmsg_from
 
         #[cfg(target_arch = "arm")]
-        impl ::core::convert::From<::consortium_ipc_transport_memory::ConnectError>
+        impl ::core::convert::From<::consortium_ipc_memory::ConnectError>
             for ConsortiumError
         {
-            fn from(e: ::consortium_ipc_transport_memory::ConnectError) -> Self {
+            fn from(e: ::consortium_ipc_memory::ConnectError) -> Self {
                 Self::Connect(e)
             }
         }

@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-dbg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-transport-fdcan consortium-ipc-transport-memory consortium-ipc-transport-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
+lint_crates := "consortium-builder consortium-cfg csti consortium-dbg-memory consortium-dbg-rpmsg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-rpmsg consortium-ipc-fdcan consortium-ipc-memory consortium-ipc-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -235,52 +235,52 @@ update-rust *args:
 check-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
     cargo check -p consortium-core --target {{ a64_target }} -F std
-    cargo check -p consortium-ipc-transport-memory --target {{ a64_target }} -F std
+    cargo check -p consortium-ipc-memory --target {{ a64_target }} -F std
     cargo check -p consortium-runtime-app --target {{ a64_target }}
-    cargo check -p consortium-ipc-transport-memory --target {{ a64_target }} -F stm32mp25x
-    cargo check -p consortium-ipc-transport-memory --target {{ a64_target }} -F mimx95
+    cargo check -p consortium-ipc-memory --target {{ a64_target }} -F stm32mp25x
+    cargo check -p consortium-ipc-memory --target {{ a64_target }} -F mimx95
 
 build-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
     cargo build -p consortium-core --release --target {{ a64_target }} -F std
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a64_target }} -F std
+    cargo build -p consortium-ipc-memory --release --target {{ a64_target }} -F std
     cargo build -p consortium-runtime-app --release --target {{ a64_target }}
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a64_target }} -F stm32mp25x
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a64_target }} -F mimx95
+    cargo build -p consortium-ipc-memory --release --target {{ a64_target }} -F stm32mp25x
+    cargo build -p consortium-ipc-memory --release --target {{ a64_target }} -F mimx95
 
 # Run/compile A-core IPC tests for aarch64 Linux.
 test-ipc-a64:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core tests require Linux"; exit 1; }
     cargo test -p consortium-core --target {{ a64_target }} -F std
-    cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F std
-    cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F stm32mp25x
-    cargo test -p consortium-ipc-transport-memory --target {{ a64_target }} -F mimx95
+    cargo test -p consortium-ipc-memory --target {{ a64_target }} -F std
+    cargo test -p consortium-ipc-memory --target {{ a64_target }} -F stm32mp25x
+    cargo test -p consortium-ipc-memory --target {{ a64_target }} -F mimx95
 
 # ── A-core (armv7 / Linux) ──────────────────────────────────────────────────
 
 check-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
     cargo check -p consortium-core --target {{ a32_target }} -F std
-    cargo check -p consortium-ipc-transport-memory --target {{ a32_target }} -F std
+    cargo check -p consortium-ipc-memory --target {{ a32_target }} -F std
     cargo check -p consortium-runtime-app --target {{ a32_target }}
-    cargo check -p consortium-ipc-transport-memory --target {{ a32_target }} -F stm32mp25x
-    cargo check -p consortium-ipc-transport-memory --target {{ a32_target }} -F mimx95
+    cargo check -p consortium-ipc-memory --target {{ a32_target }} -F stm32mp25x
+    cargo check -p consortium-ipc-memory --target {{ a32_target }} -F mimx95
 
 build-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core targets require Linux"; exit 1; }
     cargo build -p consortium-core --release --target {{ a32_target }} -F std
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a32_target }} -F std
+    cargo build -p consortium-ipc-memory --release --target {{ a32_target }} -F std
     cargo build -p consortium-runtime-app --release --target {{ a32_target }}
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a32_target }} -F stm32mp25x
-    cargo build -p consortium-ipc-transport-memory --release --target {{ a32_target }} -F mimx95
+    cargo build -p consortium-ipc-memory --release --target {{ a32_target }} -F stm32mp25x
+    cargo build -p consortium-ipc-memory --release --target {{ a32_target }} -F mimx95
 
 # Run/compile A-core IPC tests for armv7 Linux.
 test-ipc-a32:
     @[ "$(uname)" = "Linux" ] || { echo "Error: A-core tests require Linux"; exit 1; }
     cargo test -p consortium-core --target {{ a32_target }} -F std
-    cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F std
-    cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F stm32mp25x
-    cargo test -p consortium-ipc-transport-memory --target {{ a32_target }} -F mimx95
+    cargo test -p consortium-ipc-memory --target {{ a32_target }} -F std
+    cargo test -p consortium-ipc-memory --target {{ a32_target }} -F stm32mp25x
+    cargo test -p consortium-ipc-memory --target {{ a32_target }} -F mimx95
 
 # ── HMI (Cog/WPE / Linux) ──────────────────────────────────────────────────
 
@@ -335,9 +335,10 @@ build-tee-test:
 
 # Run host TEE tests that do not require OP-TEE runtime libraries.
 test-expansion-tee-host:
+    # Host tests link std and can hide a TA dependency enabling a second panic handler.
+    cargo check -p consortium-tee --no-default-features --features ta --target aarch64-unknown-none
     # `ta` is host-agnostic (no optee-teec/Linux deps) and is required for the
-    # tee_command trybuild fixtures to exercise the TA codegen path. CI has no
-    # optee-* bindings, so the `ca` path stays disabled.
+    # tee_command trybuild fixtures to exercise the TA codegen path.
     cargo test -p consortium-tee --no-default-features --features ta
     cargo test -p consortium-macros-impl --test tee
 
@@ -361,10 +362,10 @@ test-tee-a32:
 # CAN and UART halves that feed them are checked with the HALs.
 check-ipc-m8:
     cargo check -p consortium-core --target {{ m8_target }}
-    cargo check -p consortium-ipc-transport-memory --target {{ m8_target }} --no-default-features
+    cargo check -p consortium-ipc-memory --target {{ m8_target }} --no-default-features
     cargo check -p consortium-core --target {{ m8_target }} --features mimx93
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m8_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-uart --target {{ m8_target }} --no-default-features
+    cargo check -p consortium-ipc-fdcan --target {{ m8_target }} --no-default-features
+    cargo check -p consortium-ipc-uart --target {{ m8_target }} --no-default-features
     cargo check -p consortium-hal-stm32mp2 --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo check -p consortium-hal-imx9 --target {{ m8_target }} --no-default-features --features mimx93
     cargo check -p consortium-runtime-mcu --target {{ m8_target }}
@@ -375,10 +376,10 @@ check-ipc-m8:
 
 build-ipc-m8:
     cargo build -p consortium-core --release --target {{ m8_target }}
-    cargo build -p consortium-ipc-transport-memory --release --target {{ m8_target }} --no-default-features
+    cargo build -p consortium-ipc-memory --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-core --release --target {{ m8_target }} --features mimx93
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m8_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m8_target }} --no-default-features
+    cargo build -p consortium-ipc-fdcan --release --target {{ m8_target }} --no-default-features
+    cargo build -p consortium-ipc-uart --release --target {{ m8_target }} --no-default-features
     cargo build -p consortium-hal-stm32mp2 --release --target {{ m8_target }} --no-default-features --features stm32mp25x
     cargo build -p consortium-hal-imx9 --release --target {{ m8_target }} --no-default-features --features mimx93
     cargo build -p consortium-runtime-mcu --release --target {{ m8_target }}
@@ -391,9 +392,9 @@ test-ipc-m8: check-ipc-m8
 
 check-ipc-m7:
     cargo check -p consortium-core --target {{ m7_target }}
-    cargo check -p consortium-ipc-transport-memory --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-fdcan --target {{ m7_target }} --no-default-features
-    cargo check -p consortium-ipc-transport-uart --target {{ m7_target }} --no-default-features
+    cargo check -p consortium-ipc-memory --target {{ m7_target }} --no-default-features
+    cargo check -p consortium-ipc-fdcan --target {{ m7_target }} --no-default-features
+    cargo check -p consortium-ipc-uart --target {{ m7_target }} --no-default-features
     cargo check -p consortium-hal-imx9 --target {{ m7_target }} --no-default-features --features mimx95
     cargo check -p consortium-runtime-mcu --target {{ m7_target }}
     cargo check -p consortium-runtime-mcu --target {{ m7_target }} --no-default-features --features ipc-uart
@@ -408,9 +409,9 @@ check-ipc-m7:
 
 build-ipc-m7:
     cargo build -p consortium-core --release --target {{ m7_target }}
-    cargo build -p consortium-ipc-transport-memory --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-fdcan --release --target {{ m7_target }} --no-default-features
-    cargo build -p consortium-ipc-transport-uart --release --target {{ m7_target }} --no-default-features
+    cargo build -p consortium-ipc-memory --release --target {{ m7_target }} --no-default-features
+    cargo build -p consortium-ipc-fdcan --release --target {{ m7_target }} --no-default-features
+    cargo build -p consortium-ipc-uart --release --target {{ m7_target }} --no-default-features
     cargo build -p consortium-hal-imx9 --release --target {{ m7_target }} --no-default-features --features mimx95
     cargo build -p consortium-runtime-mcu --release --target {{ m7_target }}
     cargo build -p consortium-core --release --target {{ m7_target }} --features stm32mp25x
@@ -457,15 +458,18 @@ test-support-host:
 
 # Transport backends, debug ring and host decoder.
 test-communication-host:
-    cargo test -p consortium-ipc-transport-memory
-    cargo test -p consortium-ipc-transport-memory --no-default-features --test async_atomic_waker_test
-    cargo test -p consortium-ipc-transport-fdcan
-    cargo test -p consortium-ipc-transport-fdcan --no-default-features
-    cargo test -p consortium-ipc-transport-uart
-    cargo test -p consortium-ipc-transport-uart --no-default-features --test loopback_embedded
-    cargo test -p consortium-ipc-transport-uart --features unix --test pty_e2e
-    cargo test -p consortium-dbg
-    cargo test -p consortium-dbg --features decode
+    cargo test --manifest-path examples/rpmsg-common/Cargo.toml
+    cargo test -p consortium-ipc-rpmsg
+    cargo test -p consortium-ipc-rpmsg --features unix --lib --test remote
+    cargo test -p consortium-ipc-memory
+    cargo test -p consortium-ipc-memory --no-default-features --test async_atomic_waker_test
+    cargo test -p consortium-ipc-fdcan
+    cargo test -p consortium-ipc-fdcan --no-default-features
+    cargo test -p consortium-ipc-uart
+    cargo test -p consortium-ipc-uart --no-default-features --test loopback_embedded
+    cargo test -p consortium-ipc-uart --features unix --test pty_e2e
+    cargo test -p consortium-dbg-memory
+    cargo test -p consortium-dbg-rpmsg
 
 # The full expansion suite needs the Linux Cog/WPE stack.
 test-expansion-host: test-expansion-tee-host test-expansion-hmi-host
@@ -475,6 +479,13 @@ test-composition-host:
     cargo test -p consortium-macros-impl --test runtime
     cargo test -p consortium-runtime-app
     cargo test -p consortium-runtime-mcu
+    cargo check -p consortium-runtime-mcu --no-default-features --features dbg
+    cargo check -p consortium-runtime-mcu --no-default-features --features dbg-rpmsg
+    cargo test -p consortium-runtime-mcu --features dbg,dbg-rpmsg
+    cargo test -p consortium-runtime-app --features dbg-rpmsg
+    cargo check -p consortium-runtime-app --no-default-features --features dbg-rpmsg
+    cargo check -p consortium-runtime-app --no-default-features --features decode
+    cargo check --manifest-path examples/utils/defmt-host/Cargo.toml
     cargo test -p melt-pot-shared
 
 # Run release, publishing and toolchain maintenance tests on the native host.
@@ -649,9 +660,13 @@ linux-clean:
 
 # ── Utilities ────────────────────────────────────────────────────────────────
 
-# Add license headers (requires addlicense)
+# Add headers to first-party source files and test runners (requires addlicense)
 license:
-    addlicense -c "Ethan Wu" -y 2026 -l apache -s -ignore "data/**/*" .
+    python3 scripts/license.py
+
+# Preview the files eligible for license headers without modifying them
+license-list:
+    @python3 scripts/license.py --list
 
 # ── PAC generation (consortium-pac-*) ────────────────────────────────────────
 # Tooling for the peripheral access crates. Vendor headers live in `submodules/`,

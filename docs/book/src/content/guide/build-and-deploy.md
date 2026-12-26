@@ -44,9 +44,12 @@ boundaries:
 7. assemble `dist/`; and
 8. optionally hand the tree to BitBake.
 
-Linux remoteproc expects the firmware vector table as `.isr_vectors`, while
-`cortex-m-rt` emits `.vector_table`. The pipeline performs that rename and retains the
-original/debug artifact alongside the deployable ELF.
+On STM32MP23 and STM32MP25, the generated `memory.x` starts `FLASH` at the
+vector origin (`0x80100000` by default). The first page holds the vectors.
+`_stext` keeps code at `0x80101000`. Keep the vector and code windows adjacent
+when overriding their addresses. The builder checks the linked addresses
+and renames `cortex-m-rt`'s `.vector_table` to `.isr_vectors` in the deployable
+ELF. It retains the original ELF for debugging.
 
 ## Type-checking without a build
 

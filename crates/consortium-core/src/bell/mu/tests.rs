@@ -163,6 +163,8 @@ fn rf_ring_is_skipped_while_the_previous_token_is_unread() {
     // SAFETY: `regs` backs a fake MMIO window for the test.
     let mu = unsafe { Mu::<Primary, N>::at(regs.as_mut_ptr() as usize) };
 
+    assert!(!mu.tx_ready(MuLine::Rf(1)));
+    assert!(mu.tx_ready(MuLine::Rf(0)));
     assert_eq!(mu.ring(MuLine::Rf(1)), Ok(()));
     assert_eq!(word(&regs, offsets::TR1), 0);
 }

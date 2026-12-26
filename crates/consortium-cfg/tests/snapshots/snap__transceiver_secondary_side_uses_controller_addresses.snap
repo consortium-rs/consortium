@@ -23,7 +23,7 @@ fn _generated() {
         // window, whose offset 0x00 holds the descriptor, and the
         // channels/doorbell are this side's.
         unsafe {
-            ::consortium_ipc_transport_memory::SharedMemoryTransport::<
+            ::consortium_ipc_memory::SharedMemoryTransport::<
                 ::consortium_core::ipc::Secondary,
                 _,
                 _,

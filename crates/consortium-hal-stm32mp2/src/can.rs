@@ -1,3 +1,19 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
 //! Classic CAN and CAN FD driver backed by an STM32MP2 FDCAN (Bosch M_CAN) instance.
 //!
 //! Select an instance by handing its peripheral singleton to a constructor,
@@ -1224,7 +1240,7 @@ impl<M: Mode, const N: usize> embedded_can::nb::Can for Can<'_, M, N> {
 }
 
 // The kernel's frame-link seam, implemented on the halves directly so a wired
-// transport (`consortium-ipc-transport-fdcan`) takes them with no adapter.
+// transport (`consortium-ipc-fdcan`) takes them with no adapter.
 
 impl<const N: usize> crate::hal::bus::can::CanErrorType for CanTx<'_, Async, N> {
     type Error = Error;

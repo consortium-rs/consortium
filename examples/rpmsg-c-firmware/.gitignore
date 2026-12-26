@@ -1,0 +1,6 @@
+/app/src/consortium.gen.rs
+/app/memory.x
+/dist/
+/stm32mp25/build/
+/imx9/build/
+/dist-imx*/

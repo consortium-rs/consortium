@@ -188,6 +188,15 @@ pub unsafe trait BellHw: Clone + Sync + 'static {
     fn waker(&self, id: u8) -> &atomic_waker::AtomicWaker;
 }
 
+/// Blocks whose outgoing line can be checked before publishing data.
+///
+/// A sole producer that serializes the check and ring in one critical section
+/// can rely on a free line staying free until it signals the peer. The caller
+/// must use a valid line and own its transmitter exclusively.
+pub trait TxReady: BellHw {
+    fn tx_ready(&self, line: Self::Line) -> bool;
+}
+
 /// Resolve `ch` to `H`'s line: the one bounds check every operation shares.
 #[inline]
 fn line_of<H: BellHw>(ch: Chan) -> Result<H::Line, BellError> {

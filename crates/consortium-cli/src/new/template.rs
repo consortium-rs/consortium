@@ -517,7 +517,7 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
         src.dep(
-            "consortium-ipc-transport-memory",
+            "consortium-ipc-memory",
             "default-features = false, features = [\"std\"]",
         ),
         src.dep(
@@ -606,12 +606,12 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         String::new(),
         "# Named directly by the generated `consortium.gen.rs`.".to_string(),
         src.dep(
-            "consortium-ipc-transport-memory",
+            "consortium-ipc-memory",
             "default-features = false, features = [\"defmt\"]",
         ),
         src.dep(
             "consortium-runtime-mcu",
-            "default-features = false, features = [\"defmt\", \"macros\"]",
+            "default-features = false, features = [\"dbg\", \"macros\", \"panic-handler\"]",
         ),
         src.dep(
             "consortium-core",
@@ -622,15 +622,6 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         src.dep(
             chip.hal_crate,
             &format!("default-features = false, features = [{hal_features}]"),
-        ),
-        format!(
-            "# `logger` is the defmt sink behind `[dbg.{}]`; `panic-handler` reports a panic",
-            chip.mcu_core
-        ),
-        "# through the same ring before halting.".to_string(),
-        src.dep(
-            "consortium-dbg",
-            "default-features = false, features = [\"arch-cortex-m\", \"logger\", \"panic-handler\"]",
         ),
         String::new(),
         "cortex-m         = { features = [\"critical-section-single-core\"], version = \"0.7\" }"
@@ -664,6 +655,10 @@ test = false
 ",
     );
     out.push_str(&deps.join("\n"));
+    if feature == "mimx93" {
+        out.push('\n');
+        out.push_str(&src.dep("consortium-pmi-cmse", r#"features = ["mimx93"]"#));
+    }
     out.push('\n');
     out
 }
@@ -787,7 +782,7 @@ async fn main() -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default())?;{{tee_call}}
 
     // Waits for the firmware to publish its side of the channel.
-    let mut link = ::consortium_ipc_transport_memory::Transceiver::connect(c.LINK).await?;
+    let mut link = ::consortium_ipc_memory::Transceiver::connect(c.LINK).await?;
     tracing::info!(\"link up\");
 
     if let Err(e) = link.send(&Command { period_ms: PERIOD_MS }).await {
@@ -822,7 +817,7 @@ async fn main() -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default())?;{{tee_call}}
 
     // Waits for the firmware to publish its side of the channel.
-    let mut link = ::consortium_ipc_transport_memory::Transceiver::connect(c.LINK).await?;
+    let mut link = ::consortium_ipc_memory::Transceiver::connect(c.LINK).await?;
     tracing::info!(\"link up\");
 
     if let Err(e) = link.send(&Command { period_ms: PERIOD_MS }).await {
@@ -931,7 +926,7 @@ async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
     let (_p, c) = init(Config::default());
 
     // Waits for the application to validate and acknowledge the channel.
-    let mut link = ::consortium_ipc_transport_memory::Transceiver::connect(c.LINK).await?;
+    let mut link = ::consortium_ipc_memory::Transceiver::connect(c.LINK).await?;
     defmt::info!(\"link up\");
 
     let period_ms = match link.recv().await {

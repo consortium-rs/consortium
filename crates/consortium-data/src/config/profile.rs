@@ -86,6 +86,9 @@ pub const CSTI_MCU_PATH_ENV: &str = "CSTI_MCU_PATH";
 /// the same literal.
 pub const NEVER_SLEEP_ENV: &str = "CONSORTIUM_NEVER_SLEEP";
 
+/// Select the RPMsg resource table for this firmware build only.
+pub const RPMSG_ENV: &str = "CONSORTIUM_RPMSG";
+
 /// `[profile] workspace`: the Cargo workspace layout of the endpoint crates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]

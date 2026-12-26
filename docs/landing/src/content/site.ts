@@ -130,7 +130,7 @@ export const site: Site = {
     items: [
       {
         name: 'Shared memory',
-        crate: 'consortium-ipc-transport-memory',
+        crate: 'consortium-ipc-memory',
         signal: 'IPCC · MU · HSEM · GPIO doorbells',
         desc: 'A descriptor plus 64-byte-aligned slots in a shared window. Splits into Tx/Rx halves; `config.ack` adds acknowledged sends on their own doorbell lines.',
         status: 'Generated from `pattern = "memory"`',
@@ -138,15 +138,23 @@ export const site: Site = {
       },
       {
         name: 'UART',
-        crate: 'consortium-ipc-transport-uart',
+        crate: 'consortium-ipc-uart',
         signal: 'byte arrival',
         desc: '`COBS(chan | payload | CRC32)` framing. Tokio serial on Linux, an IRQ-buffered `BufferedUart` on firmware.',
         status: 'Crate API · not yet hardware-tested',
         accent: 'accent2',
       },
       {
+        name: 'RPMsg',
+        crate: 'consortium-ipc-rpmsg',
+        signal: 'IPCC or MU mailbox',
+        desc: 'Linux owns the virtio rings. A controller remote exchanges messages with a Tokio application or a foreign peer.',
+        status: 'Manual setup · host-tested',
+        accent: 'accent',
+      },
+      {
         name: 'FDCAN',
-        crate: 'consortium-ipc-transport-fdcan',
+        crate: 'consortium-ipc-fdcan',
         signal: 'frame arrival',
         desc: 'One header byte segments messages across classic or FD frames. Each direction binds its own CAN identifier.',
         status: 'Crate API · not yet hardware-tested',
@@ -159,7 +167,7 @@ export const site: Site = {
 
   logs: {
     title: 'One log stream, both cores',
-    lede: '`consortium-dbg` carries `defmt` frames off the M-core through a shared-memory ring; the generated app decodes them into `tracing` events beside the host’s own logs.',
+    lede: 'Firmware sends `defmt` frames through a shared-memory ring or RPMsg. Linux decodes them into `tracing` events beside the host’s own logs.',
     code: { title: 'melt-pot-stm32mp25-app · CA35', snippet: 'host.log', lang: 'log' },
   },
 
@@ -176,21 +184,27 @@ export const site: Site = {
       },
       {
         category: 'Transport',
-        name: 'consortium-ipc-transport-memory',
+        name: 'consortium-ipc-memory',
         desc: 'Descriptor/slot shared memory, with optional acknowledged sends.',
         accent: 'accent2',
       },
       {
         category: 'Transport',
-        name: 'consortium-ipc-transport-uart',
+        name: 'consortium-ipc-uart',
         desc: 'COBS/CRC-framed IPC over a serial line, for Linux and firmware.',
         accent: 'accent',
       },
       {
         category: 'Transport',
-        name: 'consortium-ipc-transport-fdcan',
+        name: 'consortium-ipc-fdcan',
         desc: 'Segmented IPC over classic and FD CAN frames.',
         accent: 'accent2',
+      },
+      {
+        category: 'Transport',
+        name: 'consortium-ipc-rpmsg',
+        desc: 'RPMsg between a Linux host and a controller remote.',
+        accent: 'accent',
       },
       {
         category: 'Configuration',
@@ -218,8 +232,14 @@ export const site: Site = {
       },
       {
         category: 'Debug',
-        name: 'consortium-dbg',
-        desc: 'Shared-memory `defmt` logging with an optional panic handler.',
+        name: 'consortium-dbg-memory',
+        desc: 'Shared-memory `defmt` logging with retained panic and boot markers.',
+        accent: 'accent',
+      },
+      {
+        category: 'Debug',
+        name: 'consortium-dbg-rpmsg',
+        desc: 'Bounded log delivery over an existing RPMsg bus.',
         accent: 'accent',
       },
       {

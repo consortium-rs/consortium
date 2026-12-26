@@ -14,7 +14,7 @@ use consortium_hal_stm32mp2::{
 
 use consortium_core::{Chan, RecvTransport, SendTransport, Split};
 use consortium_runtime_mcu::{
-    consortium_ipc_transport_uart::{UartTransport, rx_buf_len, tx_buf_len},
+    consortium_ipc_uart::{UartTransport, rx_buf_len, tx_buf_len},
     static_cell::StaticCell,
 };
 use embassy_time::{Duration, with_timeout};

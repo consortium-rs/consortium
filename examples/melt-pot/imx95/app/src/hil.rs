@@ -69,7 +69,7 @@ const SLOT_RX: usize = 0x1c0;
 const CIPC_MAGIC: u32 = u32::from_be_bytes(*b"CIPC");
 const CDBG_MAGIC: u32 = u32::from_be_bytes(*b"CDBG");
 const FLAG_VALID: u32 = 1 << 0;
-/// `consortium_dbg::descriptor::Flags::Overflow`.
+/// `consortium_dbg_memory::descriptor::Flags::Overflow`.
 const FLAG_RING_OVERFLOW: u32 = 1 << 5;
 
 static REQUESTED: AtomicBool = AtomicBool::new(false);

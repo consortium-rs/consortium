@@ -132,9 +132,21 @@ pub enum SmtCheck {
     Crc32,
 }
 
+/// Board reservation bounds in TX ring, RX ring and pool order.
+/// Lines use the kernel bell numbering (MU register 1 follows four GI lines).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RpmsgBus {
+    pub doorbell: String,
+    pub lines: [u8; 2],
+    pub windows: [crate::config::MemoryRegion; 3],
+}
+
 /// Chip-specific Linux remoteproc loader contract.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct RemoteprocDatabase {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpmsg: Option<RpmsgBus>,
     /// Compatible string identifying the remoteproc node in the Linux DTS.
     pub compatible: String,
     /// Section name the deployed ELF loader uses to find the vector table.
@@ -159,10 +171,10 @@ pub enum VectorPlacement {
     /// `FLASH` starts at the vector window and spans it plus the flash window,
     /// so `cortex-m-rt` links `.vector_table` at the vector origin; `_stext`
     /// then keeps `.text` inside the flash window. The two windows must be
-    /// adjacent. Used by the i.MX 9 cores.
+    /// adjacent. Used by i.MX 9 and STM32MP2 Cortex-M firmware.
     Flash,
     /// `FLASH` is exactly the flash window and the vector window is emitted as
-    /// its own region. Used by STM32MP2.
+    /// its own region. Requires a linker script that places vectors there.
     Separate,
 }
 

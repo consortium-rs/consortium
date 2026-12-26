@@ -31,22 +31,22 @@ rust-version.workspace = true
 codespan-reporting = { default-features = false, features = ["std"], version = "0.13.1" }
 consortium-data    = { path = "../consortium-data", version = "0.8.0" }
 # Host-buildable facts only (architecture rule R5): the CIPC window geometry
-# (`consortium_ipc_transport_memory::facts`) and the secure stage's table format and
+# (`consortium_ipc_memory::facts`) and the secure stage's table format and
 # version hash (`consortium_pmi_cmse::facts`). Default features stay off so neither
 # crate's runtime side (`std`/UIO, the `mimx93` claim backend) is compiled in.
-consortium-ipc-transport-memory = { default-features = false, path = "../consortium-ipc-transport-memory", version = "0.8.0" }
-consortium-pmi-cmse             = { default-features = false, path = "../consortium-pmi-cmse", version = "0.8.0" }
-logos                           = "0.16"
-prettyplease                    = "0.3"
-proc-macro2                     = "1.0.107"
-quote                           = "1.0.47"
-serde_json                      = "1.0"
-serde                           = { features = ["derive"], version = "1.0.230" }
-syn                             = "3.0"
-thiserror                       = "2.0.21"
-toml                            = "1.2.3"
-toml_edit                       = { default-features = false, features = ["parse"], version = "0.25.22" }
-consortium-core                 = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
+consortium-ipc-memory = { default-features = false, path = "../consortium-ipc-memory", version = "0.8.0" }
+consortium-pmi-cmse   = { default-features = false, path = "../consortium-pmi-cmse", version = "0.8.0" }
+logos                 = "0.16"
+prettyplease          = "0.3"
+proc-macro2           = "1.0.107"
+quote                 = "1.0.47"
+serde_json            = "1.0"
+serde                 = { features = ["derive"], version = "1.0.230" }
+syn                   = "3.0"
+thiserror             = "2.0.21"
+toml                  = "1.2.3"
+toml_edit             = { default-features = false, features = ["parse"], version = "0.25.22" }
+consortium-core       = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
 
 [dev-dependencies]
 # `trybuild` compiles the generated per-core init code (written to `tests/ui/`)
@@ -76,7 +76,7 @@ consortium-core = { features = [
   "std",
   "stm32mp25x",
 ], path = "../consortium-core" }
-consortium-ipc-transport-memory = { path = "../consortium-ipc-transport-memory" }
+consortium-ipc-memory = { path = "../consortium-ipc-memory" }
 insta = "1"
 rkyv = { default-features = false, features = ["alloc", "bytecheck"], version = "0.8.18" }
 serde = { features = ["derive"], version = "1.0.230" }

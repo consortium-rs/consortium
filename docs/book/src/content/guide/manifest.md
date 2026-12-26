@@ -84,14 +84,16 @@ rooted beside `Consortium.toml`, which must then hold a root `Cargo.toml` with a
 ### `[endpoints]`
 
 This table maps runtime endpoint names to crate roots. Names must be visible on the
-selected chip, and every party used by an IPC channel must have a matching endpoint.
+selected chip. Every IPC party needs a matching endpoint unless it is a foreign
+[RPMsg](#rpmsg) peer.
 The conventional application name is `linux`; controller names include `cm33` and
 `cm7` according to the chip.
 
 ### `[[ipc.channel]]`
 
-Each entry describes one bidirectional typed channel. The current manifest pattern is
-`memory`; UART and FDCAN are available through their Rust APIs.
+Choose `pattern = "memory"` for shared memory or [RPMsg](#rpmsg) for a Linux-hosted virtio bus.
+The fields below describe the memory pattern. UART and FDCAN are available through
+their Rust APIs.
 
 | Field                   | Meaning                                                       |
 | ----------------------- | ------------------------------------------------------------- |
@@ -109,10 +111,50 @@ Each entry describes one bidirectional typed channel. The current manifest patte
 Message types must exist in the `[profile].shared` crate and satisfy the selected
 codec. The region must be large enough for the descriptor and both directional slots.
 
+#### RPMsg
+
+Linux hosts the bus. The controller runs the remote firmware. Use a dedicated
+mailbox block and a BSP that assigns both vrings and the buffer pool to the
+remoteproc node. The supported combinations are STM32MP25 CM33 with `ipcc1`,
+i.MX 93 CM33 with `mu1` and i.MX 95 CM7 with `mu7`.
+
+```toml
+[[ipc.channel]]
+name = "sensor"
+pattern = "rpmsg"
+primary = "linux"
+secondary = "cm33"
+doorbell = "ipcc1"
+party.linux = { type = "Command" }
+party.cm33 = { type = "SensorReading" }
+mtu = 256
+```
+
+Each party declares the type it **sends**. Set `foreign = true` inside at
+most one party declaration to exchange untagged payloads with external
+software. Keep its type and omit its path from `[endpoints]`. For example,
+use `party.cm33 = { type = "SensorReading", foreign = true }` and set
+`config.service = "vendor-echo"` for an external echo service. The MTU
+limit is 495 bytes between Consortium endpoints or 496 with a foreign peer.
+
+- `config.service` defaults to `"rpmsg-raw"` for generated firmware and
+  is required for foreign firmware. Use 1–31 bytes without NUL.
+- `config.address` selects a unique remote address below 1024 other than 53.
+  Generated firmware assigns omitted addresses in channel name order from
+  `0x100`, skipping explicit addresses. With foreign firmware, omit the
+  address only if the service name is unique on that remote.
+- `[remoteproc.cm33]` (or `[remoteproc.cm7]`) accepts `index = 0` for
+  Linux's `remoteproc0`. Change the index to match the board.
+- Omit `chan`, `ack_chan`, `config.memory`, `config.buffers`, `config.cache`
+  and `config.ack`. Linux manages the rings and buffers. Run `csti check`
+  with `--linux` to check the selected board's reservations.
+
+See [connecting the generated channel](../../communication/index.md#rpmsg).
+
 ### `[dbg]` and `[dbg.<core>]`
 
-The application processor always hosts debug decoding, so only coprocessor rings are
-declared:
+Linux hosts decoding. Each controller selects one backend. Omitting
+`backend` selects the coherent memory ring.
 
 ```toml
 [dbg]
@@ -125,6 +167,11 @@ mtu    = 64
 
 `auto` generates background readers that forward decoded `defmt` frames to `tracing`.
 `interface` exposes the readers for application-managed polling and decoding.
+
+For `backend = "rpmsg"`, replace `memory` with `link` naming an existing
+Consortium RPMsg channel on the same core. An optional `address` reserves
+a distinct endpoint below 1024, excluding 53. Set `mtu` to 1–255 encoded
+bytes. See [debug output and migration](../../communication/index.md#debug-output).
 
 ### `[dts]`
 

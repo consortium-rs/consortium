@@ -57,10 +57,14 @@ pub use consortium_core;
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 pub use consortium_core::ipc;
 #[cfg(all(target_os = "linux", feature = "ipc-shm"))]
-pub use consortium_ipc_transport_memory as ipc_transport;
+pub use consortium_ipc_memory as ipc_transport;
 
 #[cfg(all(target_os = "linux", feature = "dbg"))]
-pub use consortium_dbg as dbg;
+pub use consortium_dbg_memory as dbg;
+#[cfg(feature = "decode")]
+pub mod decoder;
+#[cfg(all(feature = "dbg-rpmsg", target_os = "linux"))]
+pub mod rpmsg_console;
 
 #[cfg(all(target_os = "linux", feature = "tee"))]
 pub use consortium_tee as tee;

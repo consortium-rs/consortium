@@ -27,7 +27,7 @@ use crate::emit::rust::address::{Address, ApAddress};
 use crate::emit::rust::assignment::{
     Device, DeviceKind, DriverAssignment, GpioAssignment, Pad, Select,
 };
-use crate::emit::rust::debug::{DebugLogs, DebugRing, ElfLocation};
+use crate::emit::rust::debug::{DebugLogs, DebugRing, ElfLocation, RpmsgLog};
 use crate::emit::rust::interrupt::InterruptLine;
 use crate::emit::rust::ipc::{Channel, DoorbellMeta, DoorbellRingerSide, ShmNode, Transceiver};
 use crate::emit::rust::peripheral::{
@@ -76,6 +76,7 @@ pub struct Analyses {
 /// Physical layout shared by the Linux emitter and the build pipeline.
 #[derive(Debug, Clone, Default)]
 pub struct LinuxLayout {
+    pub(crate) rpmsg: Vec<ir::RpmsgChannel>,
     pub uio: UioLayout,
     pub memory: MemoryLayout,
     pub(crate) ownership: crate::emit::linux::ownership::Ownership,
@@ -357,6 +358,40 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
             .into_iter()
             .filter_map(|(core, agent)| agent.bell(*core)),
     );
+    // RPMsg consumes only the controller window. Linux keeps its mailbox driver.
+    for link in ir.rpmsg.iter().filter(|link| !link.remote_foreign) {
+        let key = &link.bus.doorbell;
+        let db = target.doorbell(key).expect("validated RPMsg mailbox");
+        let party = db
+            .parties
+            .iter()
+            .find(|p| p.core.core() == link.core && !party_secure(p.core))
+            .expect("validated RPMsg party")
+            .core;
+        let address = Address {
+            ap: ApAddress {
+                uio_id: 0,
+                mmap_id: 0,
+            },
+            cp: controller_doorbell_bases(db, [Party::AcoreNonSecure, party], |secure| {
+                peripheral_alias(database, secure)
+            }),
+        };
+        record_bell(
+            &mut bells,
+            key,
+            &address,
+            key.parse()?,
+            link.bus.lines.map(|line| {
+                (
+                    link.core,
+                    party_irq(db, party),
+                    line,
+                    DoorbellRingerSide::Secondary,
+                )
+            }),
+        );
+    }
     let mut bella = BellA { bells };
     bella.resolve_variants(|core, number| {
         let map = target.chipmap(core).ok().flatten()?;
@@ -374,7 +409,19 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     );
     let core_peripherals = lower_core_peripherals(target, &transceivers, &peripherals);
     let ipc = ShmNode::new(transceivers);
-    let core_setup = core_setup::controllers(&ipc);
+    let mut core_setup = core_setup::controllers(&ipc);
+    for (core, layout) in ir.remoteproc.iter().filter(|(_, l)| l.rpmsg) {
+        let link = ir
+            .rpmsg
+            .iter()
+            .find(|c| c.core == *core)
+            .expect("resolved RPMsg bus");
+        if link.remote_foreign || core.to_string() == "cm0p" {
+            continue;
+        }
+        let setup = core_setup.entry(*core).or_default();
+        core_setup::rpmsg_mpu(setup, *core, layout.shmem.window, link.bus.windows)?;
+    }
     let hse_override = if target.family == crate::target::Family::Stm32mp2 {
         ir.resource_id(&crate::ir::ResourceKey::Clock("hse".into()))
             .and_then(|id| ir.clock(id))
@@ -404,6 +451,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
             .collect(),
         scmi,
         linux: LinuxLayout {
+            rpmsg: ir.rpmsg.clone(),
             ownership: crate::emit::linux::ownership::Ownership::from_ir(ir)?,
             hse_override,
             uio: UioLayout { devices: uio },
@@ -413,7 +461,23 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         },
         cores: CoreSetup {
             ipc,
-            debug: DebugLogs::new(dbg_rings, ir.debug_mode),
+            debug: DebugLogs::new(dbg_rings, ir.debug_mode).with_rpmsg(ir.rpmsg.iter().filter_map(
+                |link| {
+                    let (address, mtu) = link.debug?;
+                    let elf = ElfLocation::verbatim(
+                        endpoint_artifact(frozen.manifest(), link.core).unwrap_or_default(),
+                    );
+                    Some((
+                        link.core,
+                        RpmsgLog {
+                            index: link.index,
+                            address,
+                            mtu,
+                            elf,
+                        },
+                    ))
+                },
+            )),
             peripherals,
             core_peripherals,
             controllers: core_setup,

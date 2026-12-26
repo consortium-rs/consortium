@@ -138,7 +138,9 @@ pub async fn run(args: CheckArgs) -> Result<(), CliError> {
         None if plan.ta.is_some() => println!("  tee:      trusted application"),
         None => {}
     }
-    println!("  app:      {}", plan.application.config.target);
+    if let Some(app) = &plan.application {
+        println!("  app:      {}", app.config.target);
+    }
     for path in &plan.placeholder_elfs {
         println!(
             "  dbg:      {} not built yet; embedding an empty stand-in",

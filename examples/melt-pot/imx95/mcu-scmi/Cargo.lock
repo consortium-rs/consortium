@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "atomic-waker",
  "bitfield 0.21.0",
@@ -129,18 +129,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-dbg"
-version = "0.7.0"
+name = "consortium-dbg-memory"
+version = "0.8.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
- "defmt 1.2.0",
  "thiserror",
 ]
 
 [[package]]
 name = "consortium-hal"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "critical-section",
@@ -156,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-hal-imx9"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -179,8 +178,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-fdcan"
-version = "0.7.0"
+name = "consortium-ipc-fdcan"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -190,8 +189,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-memory"
-version = "0.7.0"
+name = "consortium-ipc-memory"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "crc32fast",
@@ -203,8 +202,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-transport-uart"
-version = "0.7.0"
+name = "consortium-ipc-uart"
+version = "0.8.0"
 dependencies = [
  "cobs 0.5.1",
  "consortium-core",
@@ -216,14 +215,14 @@ dependencies = [
 
 [[package]]
 name = "consortium-macros"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-macros-impl",
 ]
 
 [[package]]
 name = "consortium-macros-impl"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -233,7 +232,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pac-imx9"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
@@ -241,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "consortium-pmi-scmi"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "consortium-hal",
@@ -251,14 +250,16 @@ dependencies = [
 
 [[package]]
 name = "consortium-runtime-mcu"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
- "consortium-ipc-transport-fdcan",
- "consortium-ipc-transport-memory",
- "consortium-ipc-transport-uart",
+ "consortium-dbg-memory",
+ "consortium-ipc-fdcan",
+ "consortium-ipc-memory",
+ "consortium-ipc-uart",
  "consortium-macros",
  "cortex-m",
+ "critical-section",
  "defmt 1.2.0",
  "portable-atomic",
  "static_cell",
@@ -771,12 +772,11 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-imx95-mcu-scmi"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
- "consortium-dbg",
  "consortium-hal-imx9",
- "consortium-ipc-transport-memory",
+ "consortium-ipc-memory",
  "consortium-pmi-scmi",
  "consortium-runtime-mcu",
  "cortex-m",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "melt-pot-shared"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "consortium-core",
  "serde",

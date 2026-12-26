@@ -40,6 +40,7 @@ pub struct IpcChannel {
     /// Channel configuration pattern.
     pub pattern: IpcPattern,
     /// Pattern-specific channel configuration.
+    #[serde(default)]
     pub config: IpcChannelConfig,
     /// Maximum transfer unit for this IPC channel.
     pub mtu: u32,
@@ -64,12 +65,12 @@ impl IpcChannel {
     }
 
     pub const fn cache(&self) -> bool {
-        self.config.cache
+        matches!(self.config.cache, Some(true))
     }
 
     /// Whether this channel wires acknowledgement doorbell lines.
     pub const fn ack(&self) -> bool {
-        self.config.ack
+        matches!(self.config.ack, Some(true))
     }
 }
 
@@ -78,17 +79,25 @@ impl IpcChannel {
 #[serde(rename_all = "lowercase")]
 pub enum IpcPattern {
     Memory,
+    /// Linux-managed virtio bus with one controller remote.
+    Rpmsg,
 }
 
 /// Pattern-specific `[[ipc.channel]].config`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IpcChannelConfig {
+    /// Fixed remote RPMsg destination. Assigned by name when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<u32>,
+    /// Name advertised to Linux by the remote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory: Option<MemoryRegion>,
     /// Whether the controller-side mapping of this window is cacheable.
     #[serde(default)]
-    pub cache: bool,
+    pub cache: Option<bool>,
     /// Whether to wire acknowledgement doorbell lines for this channel.
     ///
     /// This makes `send_acked` — a send that resolves only once the peer has taken the
@@ -100,7 +109,7 @@ pub struct IpcChannelConfig {
     /// are two more doorbell channels per endpoint, which is the price of every line
     /// carrying exactly one waiter.
     #[serde(default)]
-    pub ack: bool,
+    pub ack: Option<bool>,
 }
 
 /// One core's endpoint on an IPC channel.
@@ -108,7 +117,11 @@ pub struct IpcChannelConfig {
 #[serde(deny_unknown_fields)]
 pub struct IpcEndpoint {
     /// Transport channel index used by this core.
-    pub chan: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chan: Option<u32>,
+    /// This peer is supplied externally and exchanges untagged RPMsg frames.
+    #[serde(default)]
+    pub foreign: bool,
     /// Doorbell channel this core rings to acknowledge the peer's messages.
     ///
     /// Required when the channel sets `config.ack`, and rejected otherwise. Must not

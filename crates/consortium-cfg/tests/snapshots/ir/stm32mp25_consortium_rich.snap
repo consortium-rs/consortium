@@ -83,7 +83,7 @@ resources
   Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
 37: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 2157969408, length: 1048576, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
-38: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 2167373824, length: 32768, reserved: true }
+38: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 2167369728, length: 4096, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.shmem Declared
 39: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 2148532224, length: 4096, reserved: true }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared

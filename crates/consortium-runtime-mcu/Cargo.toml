@@ -28,8 +28,11 @@ repository.workspace   = true
 rust-version.workspace = true
 
 [features]
-dbg     = ["dep:consortium-dbg"]
-default = ["ipc-shm", "macros"]
+logger        = ["defmt", "dep:critical-section"]
+dbg           = ["dep:consortium-dbg-memory", "logger"]
+dbg-rpmsg     = ["dep:consortium-dbg-rpmsg", "logger"]
+panic-handler = ["logger"]
+default       = ["ipc-shm", "macros"]
 # Re-export the `#[consortium_runtime_mcu::main]` entry macro.
 macros = ["dep:consortium-macros"]
 # Route generated-code logging (`::consortium_runtime_mcu::log::*`) to `defmt`.
@@ -37,9 +40,9 @@ macros = ["dep:consortium-macros"]
 # `defmt` directly, since `defmt`'s macros expand to literal `defmt::` paths.
 defmt = [
   "consortium-core/log-defmt",
-  "consortium-ipc-transport-fdcan?/defmt",
-  "consortium-ipc-transport-memory?/defmt",
-  "consortium-ipc-transport-uart?/defmt",
+  "consortium-ipc-fdcan?/defmt",
+  "consortium-ipc-memory?/defmt",
+  "consortium-ipc-uart?/defmt",
   "dep:defmt",
 ]
 mimx93 = ["consortium-core/mimx93", "mimx9x"]
@@ -48,22 +51,22 @@ mimx952 = ["consortium-core/mimx952", "mimx9x"]
 mimx9x = []
 # Wired FDCAN transport (segmented over CAN frames), an alternative to shared
 # memory. It names no chip: pass it a chip HAL's split `Can` halves.
-ipc-fdcan = ["dep:consortium-ipc-transport-fdcan"]
-ipc-shm   = ["dep:consortium-ipc-transport-memory"]
+ipc-fdcan = ["dep:consortium-ipc-fdcan"]
+ipc-shm   = ["dep:consortium-ipc-memory"]
 # Wired UART transport (COBS/CRC-framed), an alternative to shared memory.
-ipc-uart   = ["dep:consortium-ipc-transport-uart"]
+ipc-uart   = ["dep:consortium-ipc-uart"]
 stm32mp21x = ["consortium-core/stm32mp21x"]
 stm32mp23x = ["consortium-core/stm32mp23x"]
 stm32mp25x = ["consortium-core/stm32mp25x"]
 
 [dependencies]
 consortium-core = { default-features = false, path = "../consortium-core", version = "0.8.0" }
-consortium-dbg = { default-features = false, features = [
-  "logger",
-], optional = true, path = "../consortium-dbg", version = "0.8.0" }
-consortium-ipc-transport-fdcan = { default-features = false, optional = true, path = "../consortium-ipc-transport-fdcan", version = "0.8.0" }
-consortium-ipc-transport-memory = { default-features = false, optional = true, path = "../consortium-ipc-transport-memory", version = "0.8.0" }
-consortium-ipc-transport-uart = { default-features = false, optional = true, path = "../consortium-ipc-transport-uart", version = "0.8.0" }
+critical-section = { optional = true, version = "1.2" }
+consortium-dbg-memory = { default-features = false, optional = true, path = "../consortium-dbg-memory", version = "0.8.0" }
+consortium-dbg-rpmsg = { optional = true, path = "../consortium-dbg-rpmsg", version = "0.8.0" }
+consortium-ipc-fdcan = { default-features = false, optional = true, path = "../consortium-ipc-fdcan", version = "0.8.0" }
+consortium-ipc-memory = { default-features = false, optional = true, path = "../consortium-ipc-memory", version = "0.8.0" }
+consortium-ipc-uart = { default-features = false, optional = true, path = "../consortium-ipc-uart", version = "0.8.0" }
 consortium-macros = { features = [
   "runtime",
 ], optional = true, path = "../consortium-macros", version = "0.8.0" }
@@ -77,6 +80,9 @@ defmt = { optional = true, version = "1" }
 # the core has no native CAS instruction.
 portable-atomic = { default-features = false, features = ["critical-section"], version = "1" }
 static_cell     = { default-features = false, version = "2" }
+
+[dev-dependencies]
+critical-section = { features = ["std"], version = "1.2" }
 
 [lints]
 workspace = true

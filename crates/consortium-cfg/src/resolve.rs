@@ -19,7 +19,7 @@
 use std::collections::{BTreeSet, HashMap, hash_map::Entry};
 
 use consortium_data::{
-    config::{Config, MemoryRegion, Party, VisibleCore, pin::Drive},
+    config::{Config, IpcPattern, MemoryRegion, Party, VisibleCore, pin::Drive},
     database::{DoorbellWindow, HardwareDoorbellPeripheral},
     signal::Mux,
 };
@@ -44,6 +44,7 @@ pub(crate) mod clocks;
 mod devices;
 pub(crate) mod executor;
 mod pins;
+mod rpmsg;
 pub(crate) mod secure_stage;
 
 pub(crate) type Report<'a> =
@@ -80,6 +81,7 @@ impl Resolver<'_> {
         let mut ir = IrBuilder::new(self.target.clone());
         self.resolve_scmi(&mut ir);
         self.resolve_ipc(&mut ir, report)?;
+        self.resolve_rpmsg(&mut ir);
         self.resolve_debug(&mut ir);
         self.resolve_drivers(&mut ir, report)?;
         self.resolve_gpio(&mut ir, report)?;
@@ -159,6 +161,10 @@ impl Resolver<'_> {
     fn resolve_ipc(&self, ir: &mut IrBuilder, report: &mut Report<'_>) -> Result<(), CfgError> {
         for (declaration, channel) in self.config.ipc.channels.iter().enumerate() {
             let at = path("ipc").key("channel").index(declaration);
+            // RPMsg uses the kernel's vrings. Never lower it to a CIPC window or UIO.
+            if channel.pattern == IpcPattern::Rpmsg {
+                continue;
+            }
             let block = channel.doorbell.to_ascii_uppercase();
             let Some(database_index) = self
                 .target
@@ -217,7 +223,8 @@ impl Resolver<'_> {
                         declared(owner, party_at.clone().key(field)),
                     )
                 };
-                let data = line(endpoint.chan, "chan");
+                let Some(chan) = endpoint.chan else { continue };
+                let data = line(chan, "chan");
                 let ack = endpoint.ack_chan.map(|chan| line(chan, "ack_chan"));
                 endpoints.insert(
                     party,
@@ -306,16 +313,17 @@ impl Resolver<'_> {
         let mut cores: Vec<_> = self.config.dbg.cores.iter().collect();
         cores.sort_by_key(|(core, _)| core.to_string());
         for (core, ring) in cores {
+            let Some(window) = ring.memory else { continue };
             let at = path("dbg").key(core.to_string()).key("memory");
             let key = ResourceKey::Memory(at.to_string());
             ir.claim(
                 key.clone(),
-                ResourceInfo::SharedMemory(ring.memory),
+                ResourceInfo::SharedMemory(window),
                 declared(Owner::Core(VisibleCore::Ap), at.clone()),
             );
             let memory = ir.claim(
                 key,
-                ResourceInfo::SharedMemory(ring.memory),
+                ResourceInfo::SharedMemory(window),
                 declared(Owner::Core(*core), at),
             );
             ir.0.functions.push(Function::DebugRing {
@@ -560,6 +568,7 @@ impl Resolver<'_> {
         // lacks reports as that rather than as a window the core cannot reach.
         self.validate_memory_access(&windows, report)?;
         let remoteproc = self.remoteproc_layouts(report)?;
+        self.validate_rpmsg(&remoteproc, &windows, report)?;
         if matches!(validation, Validation::SourceOrder) {
             self.validate_remoteproc_overlap(&windows, &remoteproc, report)?;
         }
@@ -826,11 +835,33 @@ impl Resolver<'_> {
                 channel.doorbell
             );
 
+            if channel.pattern == IpcPattern::Rpmsg {
+                continue;
+            }
+            if channel.config.service.is_some()
+                || channel.config.address.is_some()
+                || channel.endpoints.values().any(|p| p.foreign)
+            {
+                report(
+                    CfgError::Manifest(
+                        "service, address and foreign require pattern = rpmsg".into(),
+                    ),
+                    channel_path.clone(),
+                    None,
+                )?;
+            }
+            for (party, endpoint) in &channel.endpoints {
+                if endpoint.chan.is_none() {
+                    report(
+                        CfgError::Manifest("memory channels require a chan for each party".into()),
+                        channel_path.clone().key("party").key(party.to_string()),
+                        None,
+                    )?;
+                }
+            }
             if let Some(memory) = channel.memory() {
-                let required = consortium_ipc_transport_memory::facts::required_region_len(
-                    2,
-                    channel.mtu as usize,
-                );
+                let required =
+                    consortium_ipc_memory::facts::required_region_len(2, channel.mtu as usize);
                 if (memory.length as usize) < required {
                     consortium_core::log::trace!(
                         "ipc channel '{}' region length {:#x} is smaller than aligned layout {:#x}",
@@ -960,7 +991,7 @@ impl Resolver<'_> {
                 }
 
                 let ack = endpoint.ack_chan.filter(|_| channel.ack());
-                for (key, chan) in [("chan", Some(endpoint.chan)), ("ack_chan", ack)] {
+                for (key, chan) in [("chan", endpoint.chan), ("ack_chan", ack)] {
                     let Some(chan) = chan else { continue };
                     let chan_path = party_path.clone().key(key);
                     if chan >= doorbell.channels {
@@ -1024,6 +1055,48 @@ impl Resolver<'_> {
         cores.sort_by_key(|core| core.to_string());
         for core in cores {
             let core_path = path("dbg").key(core.to_string());
+            let dbg = &self.config.dbg.cores[core];
+            use consortium_data::config::DbgBackend;
+            let issue =
+                match dbg.backend {
+                    DbgBackend::Memory
+                        if dbg.memory.is_none() || dbg.link.is_some() || dbg.address.is_some() =>
+                    {
+                        Some("memory logging requires memory and forbids link and address")
+                    }
+                    DbgBackend::Memory => None,
+                    DbgBackend::Rpmsg if dbg.memory.is_some() => {
+                        Some("RPMsg logging cannot specify memory")
+                    }
+                    DbgBackend::Rpmsg if !(1..=255).contains(&dbg.mtu) => {
+                        Some("RPMsg debug mtu must be in 1..=255")
+                    }
+                    DbgBackend::Rpmsg
+                        if dbg.address.is_some_and(|a| {
+                            a == 53
+                                || a >= 1024
+                                || self.config.ipc.channels.iter().any(|c| {
+                                    c.secondary.core() == *core && c.config.address == Some(a)
+                                })
+                        }) =>
+                    {
+                        Some("RPMsg debug address must be unique, below 1024 and different from 53")
+                    }
+                    DbgBackend::Rpmsg
+                        if !self.config.ipc.channels.iter().any(|c| {
+                            Some(&c.name) == dbg.link.as_ref()
+                                && c.pattern == IpcPattern::Rpmsg
+                                && c.secondary.core() == *core
+                                && !c.endpoints.values().any(|p| p.foreign)
+                        }) =>
+                    {
+                        Some("RPMsg logging requires a local Consortium RPMsg link on this core")
+                    }
+                    _ => None,
+                };
+            if let Some(reason) = issue {
+                report(CfgError::Manifest(reason.into()), core_path.clone(), None)?;
+            }
             consortium_core::log::trace!("validating dbg logger on core '{}'", core);
             if *core == VisibleCore::Ap {
                 consortium_core::log::trace!("dbg core is the AP host, which cannot be a logger");
@@ -1053,11 +1126,13 @@ impl Resolver<'_> {
         cores.sort_by_key(|(core, _)| core.to_string());
         let mut windows: Vec<_> = cores
             .into_iter()
-            .map(|(core, entry)| SharedWindow {
-                path: path("dbg").key(core.to_string()).key("memory"),
-                memory: entry.memory,
-                cache: false,
-                cores: vec![*core, VisibleCore::Ap],
+            .filter_map(|(core, entry)| {
+                Some(SharedWindow {
+                    path: path("dbg").key(core.to_string()).key("memory"),
+                    memory: entry.memory?,
+                    cache: false,
+                    cores: vec![*core, VisibleCore::Ap],
+                })
             })
             .collect();
 
@@ -1393,6 +1468,12 @@ impl Resolver<'_> {
                 .endpoints
                 .keys()
                 .any(|party| party.core() == visible)
+                && !self
+                    .config
+                    .ipc
+                    .channels
+                    .iter()
+                    .any(|c| c.pattern == IpcPattern::Rpmsg && c.secondary.core() == visible)
             {
                 report(
                     CfgError::RemoteprocNoEndpoint { core: core.clone() },
@@ -1521,6 +1602,12 @@ impl Resolver<'_> {
                 }
             }
             let layout = RemoteprocMemoryLayout {
+                rpmsg: self
+                    .config
+                    .ipc
+                    .channels
+                    .iter()
+                    .any(|ch| ch.pattern == IpcPattern::Rpmsg && ch.secondary.core() == core),
                 secure_stage,
                 core,
                 compatible: default.compatible.clone(),

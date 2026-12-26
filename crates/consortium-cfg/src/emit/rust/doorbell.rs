@@ -47,6 +47,15 @@ impl BellA {
     /// skipped: without a variant there is no name to hang the vector on (see
     /// `InterruptLine`), so that core keeps writing it by hand.
     pub fn vectors(&self, core: &VisibleCore, hal_crate: &str) -> Vec<TokenStream> {
+        self.vectors_with_rpmsg(core, hal_crate, None)
+    }
+
+    pub(super) fn vectors_with_rpmsg(
+        &self,
+        core: &VisibleCore,
+        hal_crate: &str,
+        rpmsg: Option<&str>,
+    ) -> Vec<TokenStream> {
         let hal: TokenStream = hal_crate
             .parse()
             .expect("hal crate path is a valid token stream");
@@ -62,7 +71,11 @@ impl BellA {
                 let side = bell.side.get(core)?;
                 Some((
                     variant.clone(),
-                    bell.meta().service_call(*side),
+                    if rpmsg == Some(bell.name.as_str()) {
+                        quote! {super::__CONSORTIUM_RPMSG.service_interrupt();}
+                    } else {
+                        bell.meta().service_call(*side)
+                    },
                     irq.guard(&hal),
                 ))
             })

@@ -1,3 +1,19 @@
+// Copyright 2026 Ethan Wu
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
 //! The header every Consortium shared-memory structure starts with.
 //!
 //! Two cores agree on a memory window but not on when either of them boots. A
@@ -27,8 +43,8 @@
 //!
 //! | Magic  | Structure                            | Owner                             |
 //! | ------ | ------------------------------------ | --------------------------------- |
-//! | `CIPC` | descriptor, channel table, slots     | `consortium-ipc-transport-memory` |
-//! | `CDBG` | defmt log ring descriptor            | `consortium-dbg`                  |
+//! | `CIPC` | descriptor, channel table, slots     | `consortium-ipc-memory` |
+//! | `CDBG` | defmt log ring descriptor            | `consortium-dbg-memory`                  |
 //!
 //! This module owns only the header. The bytes after it belong to whichever crate
 //! claims the magic.

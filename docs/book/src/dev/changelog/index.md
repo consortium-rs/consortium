@@ -21,6 +21,9 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **IPC, runtime** — [COM-B1.7 and COM-B1.8 software](communication.md#dec-26-2026) adds graded board suites, C peer examples and selectable debug logging. Board verification remains open.
+- **IPC, cfg, CLI** — [COM-B1.6](communication.md#dec-26-2026) generates typed RPMsg channels, firmware setup and Linux BSP settings.
+
 - **CLI, cfg** — `csti check --emit resources` shows ownership, shared resources and the memory map for manifests such as the [three rich melt-pot examples](../verification/index.md#inspect-resource-ownership)
   ([#115](https://github.com/consortium-rs/consortium/pull/115)).
 
@@ -347,3 +350,8 @@ Skeletons for each subsystem, most later rewritten.
   ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
 - **2026-12-25** **Documentation.** `CLN-E` [reorganized the guide, developer notes and contributor assistance](maintenance.md#dec-25-2026) and refreshed crate documentation.
 - **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks further evaluations.
+- **2026-12-25** **IPC.** `COM-B1.1` [RPMsg wire format and split rings](communication.md#dec-25-2026) passed host and OpenAMP tests in both roles.
+- **2026-12-25** **IPC.** `COM-B1.2` [RPMsg controller remote](communication.md#dec-25-2026) adds mailbox delivery and per-firmware resource tables.
+- **2026-12-25** **IPC.** `COM-B1.3` [RPMsg connections](communication.md#dec-25-2026) check schemas, handle restarts and support foreign peers.
+- **2026-12-25** **IPC.** `COM-B1.4` [Linux RPMsg adapter](communication.md#dec-25-2026) discovers and opens remoteproc endpoints through Tokio.
+- **2026-12-25** **IPC.** [Transport crate names](communication.md#dec-25-2026) now follow `consortium-ipc-*` for memory, UART, FDCAN and RPMsg.
