@@ -444,8 +444,7 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         .iter()
         .map(|(core, raw)| (*core, crate::compile::firmware::original_elf_path(raw)))
         .collect();
-    let dbg_elfs =
-        elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.rings().keys().copied())?;
+    let dbg_elfs = elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.cores())?;
 
     // Stage 3: HMI dist directory (built later; recorded here).
     let hmi_dist = config.hmi.as_ref().map(|h| h.dist_dir.clone());

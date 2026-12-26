@@ -167,7 +167,7 @@ export const site: Site = {
 
   logs: {
     title: 'One log stream, both cores',
-    lede: '`consortium-dbg` carries `defmt` frames off the M-core through a shared-memory ring; the generated app decodes them into `tracing` events beside the host’s own logs.',
+    lede: 'Firmware sends `defmt` frames through a shared-memory ring or RPMsg. Linux decodes them into `tracing` events beside the host’s own logs.',
     code: { title: 'melt-pot-stm32mp25-app · CA35', snippet: 'host.log', lang: 'log' },
   },
 
@@ -232,8 +232,14 @@ export const site: Site = {
       },
       {
         category: 'Debug',
-        name: 'consortium-dbg',
-        desc: 'Shared-memory `defmt` logging with an optional panic handler.',
+        name: 'consortium-dbg-memory',
+        desc: 'Shared-memory `defmt` logging with retained panic and boot markers.',
+        accent: 'accent',
+      },
+      {
+        category: 'Debug',
+        name: 'consortium-dbg-rpmsg',
+        desc: 'Bounded log delivery over an existing RPMsg bus.',
         accent: 'accent',
       },
       {

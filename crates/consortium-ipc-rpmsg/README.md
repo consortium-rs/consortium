@@ -42,6 +42,15 @@ and connect again. See the [user guide](https://book.csti.dev/communication/inde
 for discovery and driver binding. Run `cargo test -p consortium-ipc-rpmsg
 --features unix` on Linux to include socket and discovery tests.
 
+## Low-priority traffic
+
+On a negotiated Consortium channel, firmware can use
+`ChannelTx::try_send_low_priority` for best-effort traffic. All such
+endpoints share one outstanding descriptor per outbound ring. Linux must
+return it before another low-priority send can succeed. A waiting regular
+sender or only one available buffer also causes `WouldBlock`. The caller
+decides whether to discard or retry the frame.
+
 ## Testing the rings
 
 Use `Layout::new` to size a ring. The driver initializes `HostRing<N>` before

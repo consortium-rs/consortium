@@ -6,7 +6,7 @@ a32_target := "armv7-unknown-linux-gnueabihf"
 rv32imc_target := "riscv32imc-unknown-none-elf"
 rv32imac_target := "riscv32imac-unknown-none-elf"
 rv32imafcp_target := "riscv32imafc-unknown-none-elf"
-lint_crates := "consortium-builder consortium-cfg csti consortium-dbg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-rpmsg consortium-ipc-fdcan consortium-ipc-memory consortium-ipc-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
+lint_crates := "consortium-builder consortium-cfg csti consortium-dbg-memory consortium-dbg-rpmsg consortium-hal-imx9 consortium-hal-stm32mp2 consortium-core consortium-ipc-rpmsg consortium-ipc-fdcan consortium-ipc-memory consortium-ipc-uart consortium-hal consortium-pmi-scmi consortium-runtime-mcu melt-pot-shared consortium-macros consortium-macros-impl"
 rust_tools := "taplo-cli typos-cli cargo-deny cargo-expand cargo-insta cargo-shear"
 ls_lint_version := "2.3.1"
 
@@ -466,8 +466,8 @@ test-communication-host:
     cargo test -p consortium-ipc-uart
     cargo test -p consortium-ipc-uart --no-default-features --test loopback_embedded
     cargo test -p consortium-ipc-uart --features unix --test pty_e2e
-    cargo test -p consortium-dbg
-    cargo test -p consortium-dbg --features decode
+    cargo test -p consortium-dbg-memory
+    cargo test -p consortium-dbg-rpmsg
 
 # The full expansion suite needs the Linux Cog/WPE stack.
 test-expansion-host: test-expansion-tee-host test-expansion-hmi-host
@@ -477,6 +477,13 @@ test-composition-host:
     cargo test -p consortium-macros-impl --test runtime
     cargo test -p consortium-runtime-app
     cargo test -p consortium-runtime-mcu
+    cargo check -p consortium-runtime-mcu --no-default-features --features dbg
+    cargo check -p consortium-runtime-mcu --no-default-features --features dbg-rpmsg
+    cargo test -p consortium-runtime-mcu --features dbg,dbg-rpmsg
+    cargo test -p consortium-runtime-app --features dbg-rpmsg
+    cargo check -p consortium-runtime-app --no-default-features --features dbg-rpmsg
+    cargo check -p consortium-runtime-app --no-default-features --features decode
+    cargo check --manifest-path examples/utils/defmt-host/Cargo.toml
     cargo test -p melt-pot-shared
 
 # Run release, publishing and toolchain maintenance tests on the native host.

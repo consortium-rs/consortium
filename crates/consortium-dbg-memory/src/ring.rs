@@ -24,7 +24,7 @@
 //! - [`RingWriter`] is a [`TrySendTransport`]: [`try_send`](TrySendTransport::try_send)
 //!   appends one frame, or reports [`TryError::WouldBlock`] when the reader has not
 //!   yet freed enough room. It never waits, so the `defmt` logger and the panic
-//!   handler can call it; [`ConsortiumLogger`](crate::logger::ConsortiumLogger)
+//!   handler can call it; the runtime logger
 //!   writes every frame through it.
 //! - [`RingReader`] is a [`TryRecvTransport`]: [`try_recv`](TryRecvTransport::try_recv)
 //!   copies the next frame into a caller buffer, allocation-free, so a `no_std`
@@ -278,22 +278,6 @@ impl<R: Region> RingWriter<R> {
         Ok(Self { region, capacity })
     }
 
-    /// Continue writing into a ring of `capacity` bytes the caller has just
-    /// validated or initialized, skipping [`attach`](Self::attach)'s checks.
-    ///
-    /// For the logger's per-frame path, where `acquire()` has already done that
-    /// work for this very frame.
-    ///
-    /// # Safety
-    ///
-    /// As for [`init`](Self::init), and the descriptor at the start of `region`
-    /// must be a valid `CDBG` descriptor of exactly `capacity` bytes, with
-    /// `capacity <= region.len()`.
-    #[cfg(feature = "logger")]
-    pub(crate) unsafe fn attach_unchecked(region: R, capacity: u16) -> Self {
-        Self { region, capacity }
-    }
-
     /// The region back.
     pub fn into_region(self) -> R {
         self.region
@@ -303,6 +287,22 @@ impl<R: Region> RingWriter<R> {
     pub fn snapshot(&self) -> Descriptor {
         // SAFETY: the descriptor was validated or written at construction.
         unsafe { Descriptor::from_raw_ptr(base(&self.region)) }
+    }
+
+    /// Indicate that the logger is staging a frame.
+    pub fn set_writing(&mut self, writing: bool) {
+        let mut desc = self.snapshot();
+        desc.flags.set(Flags::Writing, writing);
+        // SAFETY: the flags word is writer-owned and inside the descriptor.
+        unsafe { wv_u16(base(&self.region), FLAGS_OFFSET, desc.flags.bits()) };
+    }
+
+    /// Latch overflow even if the encoder rejected a frame before submission.
+    pub fn mark_overflow(&mut self) {
+        let mut desc = self.snapshot();
+        desc.flags.insert(Flags::Overflow);
+        // SAFETY: the flags word is writer-owned and inside the descriptor.
+        unsafe { wv_u16(base(&self.region), FLAGS_OFFSET, desc.flags.bits()) };
     }
 
     /// Latch [`Flags::Panic`], keeping every other flag, so the reader can tell a

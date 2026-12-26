@@ -230,6 +230,53 @@ GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor and the SysTick
 base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and follow
 [SUP-D Runtime Runs](runtime-runs.md).
 
+## RPMsg board runs
+
+COM-B1.7 starts on STM32MP257F-DK, followed by i.MX 93 and i.MX 95.
+Agree on the test image before switching a board. Use the BSP's Linux
+mailbox driver, remoteproc, virtio RPMsg, name service and rpmsg_char.
+Enable rpmsg_tty for R6. Check the [device selection rules](../../communication/index.md#rpmsg).
+The normal UIO image cannot share that mailbox. On i.MX 95 also select
+the System Manager configuration that permits Linux to boot the M7.
+
+Generate a separate project for each mode. For example, on a Linux build
+host with the FRDM-i.MX93 kernel tree at `/root/linux`, run
+
+```sh
+python3 scripts/hil/rpmsg/prepare.py imx93 pair --index 0
+csti build --release --linux /root/linux \
+  --manifest examples/rpmsg-hil/imx93/pair/Consortium.toml --dist dist-pair
+```
+
+Use `stm32mp25`, `imx93` or `imx95` and the board's actual remoteproc
+index. Override the board DTS stem with `--devkit` if necessary. Generation
+overwrites the selected project under the ignored `examples/rpmsg-hil`.
+Copy the matching dist tree and the whole `scripts/hil` directory to the
+board. Boot the matching device tree. Run as root, for example
+
+```sh
+RPMSG_HIL=pair sh scripts/hil/run.sh imx93 dist-pair
+```
+
+The runner stops the existing application and controller, installs the
+firmware and prints the log path under `/tmp`. Use the **same mode** for
+generation and execution. A timeout, mismatch or failed restart fails the run.
+
+| Mode      | Evidence                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pair`    | R1 connects both endpoints, checks 1, 255 and 495 bytes and averages 100 round trips. R3 pauses the probe receiver for two seconds and checks all 64 replies while echo traffic runs. R2 checks every sequence and payload in both directions for 600 seconds. R4 reruns the application ten times, then restarts remoteproc ten times and probes each boot. |
+| `memory`  | Boot the UIO image. Collect the same 495-byte round-trip and throughput figures on the same board with the same build options.                                                                                                                                                                                                                               |
+| `openamp` | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
+| `tty`     | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
+| `debug`   | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
+
+Shorten smoke tests with `DURATION` and `RESTARTS`. Keep both defaults for
+acceptance. For COM-B1.8 repeat on IPCC and MU after the paired runs.
+Record firmware and BSP revisions, device tree, checksums, duration, sequence
+counts, throughput, latency, debug buffer returns, reported losses and
+observed panic behavior in the [engineering logs](log/index.md). Compare
+against the memory run before publishing performance guidance.
+
 ## Board Setup Notes
 
 - **i.MX 95** needs the System Manager's `rpmsg` configuration in the boot image

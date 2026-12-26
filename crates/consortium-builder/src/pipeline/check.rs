@@ -154,8 +154,7 @@ pub async fn plan_check(frozen: &Frozen, config: &CheckConfig) -> Result<CheckPl
         dbg_sources.insert(plan.core, source);
     }
     let analyses = frozen.analyses()?;
-    let dbg_elfs =
-        elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.rings().keys().copied())?;
+    let dbg_elfs = elf_map::resolve_dbg_elf_paths(&dbg_sources, analyses.cores.debug.cores())?;
     let placeholder_elfs = dbg_elfs.values().filter(|p| !p.exists()).cloned().collect();
 
     let (ta, ta_skipped) = match (&frozen.manifest().tee, &config.tee_toolchain) {

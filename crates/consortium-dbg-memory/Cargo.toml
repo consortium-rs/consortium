@@ -17,7 +17,7 @@
 [package]
 edition.workspace      = true
 license.workspace      = true
-name                   = "consortium-dbg"
+name                   = "consortium-dbg-memory"
 version.workspace      = true
 authors.workspace      = true
 categories.workspace   = true
@@ -25,25 +25,15 @@ keywords.workspace     = true
 readme                 = "README.md"
 repository.workspace   = true
 rust-version.workspace = true
-description            = "defmt-over-shared-memory logging and panic handling for Consortium"
+description            = "CDBG v1 shared-memory debug transport for Consortium"
 
 [features]
-arch-cortex-m = ["consortium-core/log-defmt", "dep:cortex-m"]
-arch-riscv    = ["dep:riscv"]
-decode        = ["dep:defmt-decoder", "dep:defmt-parser", "host"]
-default       = ["host", "logger"]
-host          = ["consortium-core/log-tracing"]
-logger        = []
-panic-handler = ["logger"]
+default = ["host"]
+host    = ["consortium-core/log-tracing"]
 
 [dependencies]
 bitflags        = "2.13.2"
 consortium-core = { path = "../consortium-core", version = "0.8.0" }
-cortex-m        = { optional = true, version = "0.7" }
-defmt           = "1.2.0"
-defmt-decoder   = { optional = true, version = "1.2" }
-defmt-parser    = { optional = true, version = "1" }
-riscv           = { optional = true, version = "0.16.1" }
 thiserror       = { default-features = false, version = "2.0" }
 
 [dev-dependencies]

@@ -359,6 +359,14 @@ mod tests {
             .find(|(p, _)| p == Path::new("app/Cargo.toml"))
             .unwrap()
             .1;
+        let firmware = &files
+            .iter()
+            .find(|(p, _)| p == Path::new("mcu/Cargo.toml"))
+            .unwrap()
+            .1;
+        assert!(firmware.contains("consortium-pmi-cmse"));
+        assert!(firmware.contains(r#"["dbg", "macros", "panic-handler"]"#));
+        assert!(!firmware.contains("consortium-dbg"));
         let expected = root.join("crates/consortium-hmi-webkit");
         assert!(app.contains(&expected.display().to_string()), "{app}");
         assert!(source(Some(&checkout.join("crates"))).is_err());

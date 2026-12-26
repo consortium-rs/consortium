@@ -120,7 +120,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         // SAFETY: the ring is this core's validated `[dbg]` window,
         // written only by this logger and read by the host.
         unsafe {
-            ::consortium_dbg::logger::ConsortiumLogger::init(
+            ::consortium_runtime_mcu::logger::ConsortiumLogger::init(
                 (2284863488usize) as *mut u8,
                 8192u16,
             )

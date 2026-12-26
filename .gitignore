@@ -45,3 +45,4 @@ __pycache__/
 
 # Local scratch notes and debugging sources; kept out of history.
 /misc/
+/examples/rpmsg-hil/

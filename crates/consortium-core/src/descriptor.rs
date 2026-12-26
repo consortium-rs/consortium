@@ -44,7 +44,7 @@
 //! | Magic  | Structure                            | Owner                             |
 //! | ------ | ------------------------------------ | --------------------------------- |
 //! | `CIPC` | descriptor, channel table, slots     | `consortium-ipc-memory` |
-//! | `CDBG` | defmt log ring descriptor            | `consortium-dbg`                  |
+//! | `CDBG` | defmt log ring descriptor            | `consortium-dbg-memory`                  |
 //!
 //! This module owns only the header. The bytes after it belong to whichever crate
 //! claims the magic.

@@ -47,7 +47,8 @@ and then generated**:
 
 - **Runtime** — `consortium-runtime-app` (Linux, UIO/remoteproc), `consortium-runtime-mcu`
   (`no_std`), the `consortium-macros` entry points and generated `init()`,
-  `consortium-dbg` defmt-over-shared-memory, and the `csti` CLI plus `consortium-builder`
+  `defmt` logging over `consortium-dbg-memory` or `consortium-dbg-rpmsg`, and the
+  `csti` CLI plus `consortium-builder`
   pipeline that compiles, generates, and stages a whole system from `Consortium.toml`.
 - **Core** — `consortium-core` shared-memory regions with explicit cache semantics, the
   descriptor header, doorbells (STM32 IPCC and HSEM, i.MX MU, and GPIO), the transport

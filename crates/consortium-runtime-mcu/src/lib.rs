@@ -38,7 +38,13 @@ pub mod log {
 }
 
 #[cfg(feature = "dbg")]
-pub use consortium_dbg as dbg;
+pub use consortium_dbg_memory as dbg;
+#[cfg(feature = "logger")]
+pub mod logger;
+#[cfg(all(target_os = "none", feature = "panic-handler"))]
+mod panic;
+#[cfg(feature = "dbg-rpmsg")]
+pub use consortium_dbg_rpmsg as dbg_rpmsg;
 
 #[cfg(feature = "ipc-fdcan")]
 pub use consortium_ipc_fdcan;

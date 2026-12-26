@@ -1,0 +1,55 @@
+---
+source: crates/consortium-cfg/tests/rpmsg.rs
+expression: code
+---
+#[cfg(target_arch = "arm")]
+::consortium_ipc_memory::impl_endpoint!(
+    SENSOR, ::shared::Reading, ::shared::Command,
+    ::consortium_core::codec::PostcardCodec, 495usize
+);
+#[cfg(target_arch = "arm")]
+impl ::consortium_ipc_memory::Instance for channels::SENSOR {
+    type Transport = ::consortium_ipc_rpmsg::remote::Channel<
+        'static,
+        __RpmsgHw,
+        16,
+        1usize,
+    >;
+    type ConnectError = ::consortium_ipc_rpmsg::remote::Error;
+    const MTU: usize = 495usize;
+    const FINGERPRINT: u64 = ::consortium_core::ipc::fingerprint::<
+        Self,
+        ::consortium_core::Secondary,
+    >(495usize);
+    async fn establish(
+        installed: Option<Self::Transport>,
+    ) -> Result<
+        (Self::Transport, ::consortium_core::Chan, ::consortium_core::Chan),
+        Self::ConnectError,
+    > {
+        let mut transport = match installed {
+            Some(existing) => existing,
+            None => __rpmsg_device().await?.channel(256u32, "rpmsg-raw")?,
+        };
+        ::consortium_core::Connect::connect(
+                &mut transport,
+                ::consortium_ipc_rpmsg::Params::Consortium(Self::FINGERPRINT),
+            )
+            .await?;
+        // SAFETY: each RPMsg transport represents exactly one logical
+        // channel. The RPMsg address is carried separately on the wire.
+        let chan = unsafe { ::consortium_core::Chan::new_unchecked(0) };
+        Ok((transport, chan, chan))
+    }
+    fn reunite(
+        tx: <Self::Transport as ::consortium_core::Split>::Tx,
+        rx: <Self::Transport as ::consortium_core::Split>::Rx,
+    ) -> Result<Self::Transport, Self::ConnectError> {
+        <::consortium_ipc_rpmsg::remote::Channel<
+            'static,
+            __RpmsgHw,
+            16,
+            1usize,
+        >>::reunite(tx, rx)
+    }
+}

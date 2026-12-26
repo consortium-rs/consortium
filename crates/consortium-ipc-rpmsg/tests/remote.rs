@@ -624,3 +624,52 @@ fn generated_bus_waits_for_linux_and_arms_once() {
     };
     assert!(std::ptr::eq(first, second));
 }
+
+#[tokio::test]
+async fn debug_leaves_application_credit_and_yields_to_waiting_sends() {
+    let mut link = Link::new();
+    link.host.tx.set_interrupts(false);
+    link.host.empty(0);
+    link.host.empty(1);
+    link.host.incoming(0, 100, &hello_packet(13, 1));
+    let mut debug = link.device.channel(100, RAW_SERVICE).unwrap();
+    debug.connect(Params::Consortium(13)).await.unwrap();
+    link.host.sent();
+    link.host.sent();
+    let (mut tx, _) = debug.split();
+    let (mut app, _) = link.device.endpoint(101, 1024).unwrap();
+    link.host.empty(0);
+    assert_eq!(tx.try_send_low_priority(b"last"), Err(TryError::WouldBlock));
+    link.host.empty(1);
+    tx.try_send_low_priority(b"one").unwrap();
+    assert_eq!(
+        tx.try_send_low_priority(b"second"),
+        Err(TryError::WouldBlock)
+    );
+    // Collect the log without re-offering its buffer. Only application
+    // descriptor 1 circulates while the console is stalled.
+    link.host.sent();
+    for seq in 0..1024u32 {
+        assert_eq!(tx.try_send_low_priority(b"busy"), Err(TryError::WouldBlock));
+        app.try_send(&seq.to_le_bytes()).unwrap();
+        assert_eq!(link.host.sent().1, seq.to_le_bytes());
+        link.host.empty(1);
+    }
+    app.try_send(b"application").unwrap();
+    let mut waiting = Box::pin(app.send(b"priority"));
+    assert!(
+        waiting
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+            .is_pending()
+    );
+    link.host.sent();
+    link.host.empty(1);
+    link.host.empty(0);
+    assert_eq!(
+        tx.try_send_low_priority(b"blocked"),
+        Err(TryError::WouldBlock)
+    );
+    drop(waiting);
+    tx.try_send_low_priority(b"returned").unwrap();
+}

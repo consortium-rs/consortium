@@ -196,6 +196,9 @@ impl Resolver<'_> {
                     })
                     .count()
                     > 768
+                        - usize::from(self.config.dbg.cores.get(&core).is_some_and(|d| {
+                            d.link.is_some() && d.address.is_none_or(|a| a >= 256)
+                        }))
             {
                 error("automatic address range is exhausted", at.clone())?;
             }
@@ -239,6 +242,11 @@ impl Resolver<'_> {
             .iter()
             .filter_map(|(_, ch)| Some((ch.secondary.core().to_string(), ch.config.address?)))
             .collect();
+        for (core, dbg) in &self.config.dbg.cores {
+            if let Some(addr) = dbg.address {
+                used.insert((core.to_string(), addr));
+            }
+        }
         let mut claimed = BTreeSet::new();
         for (i, ch) in channels {
             let core = ch.secondary.core();
@@ -326,7 +334,20 @@ impl Resolver<'_> {
                     .unwrap_or(0),
                 compatible: db.compatible.clone(),
                 bus: bus.clone(),
+                debug: None,
             });
+        }
+        // Allocate automatic debug addresses after application addresses so
+        // turning on diagnostics does not renumber existing services.
+        for link in &mut ir.0.rpmsg {
+            if let Some(dbg) = self.config.dbg.cores.get(&link.core)
+                && dbg.link.as_ref() == Some(&link.name)
+                && let Some(address) = dbg
+                    .address
+                    .or_else(|| (256..1024).find(|a| used.insert((link.core.to_string(), *a))))
+            {
+                link.debug = Some((address, dbg.mtu as u8));
+            }
         }
     }
 }

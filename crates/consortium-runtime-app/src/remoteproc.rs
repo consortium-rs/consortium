@@ -48,7 +48,7 @@
 //!   to its own firmware search path (typically `/lib/firmware`).
 //! - **State is read, not watched.** [`RemoteProc::state`] is a point-in-time read;
 //!   there is no notification when a coprocessor crashes. Pair it with the debug ring's
-//!   panic flag (`consortium_dbg`'s `Flags::Panic`) to distinguish a crash from a quiet
+//!   panic flag (`consortium_dbg_memory`'s `Flags::Panic`) to distinguish a crash from a quiet
 //!   coprocessor.
 //! - **The `From` conversions panic on unrecognized input.** They are written against
 //!   the kernel's fixed vocabulary; a state string this module does not know is treated

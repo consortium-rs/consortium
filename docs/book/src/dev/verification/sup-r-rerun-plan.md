@@ -290,7 +290,7 @@ run left, and takes it for this run's.
 - Breadcrumbs written outside the logger (the secure stage's) adopt the same epoch in
   SUP-C.
 
-**Tests:** `crates/consortium-dbg/tests/descriptor.rs` (init increments, skips 0) and
+**Tests:** `crates/consortium-dbg-memory/tests/descriptor.rs` (init increments, skips 0) and
 `tests/ring.rs` (a reader that sees the epoch change resynchronizes and reports it).
 _1 day._
 

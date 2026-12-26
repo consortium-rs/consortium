@@ -24,7 +24,7 @@ use consortium_core::{
     TryError, TryRecvTransport, TrySendTransport, UncachedRegion,
     wait::{BlockingError, Readiness, spin_until},
 };
-use consortium_dbg::{
+use consortium_dbg_memory::{
     descriptor::{DESCRIPTOR_SIZE, Flags, MAX_FRAME_LEN},
     packet::PACKET_HEADER_SIZE,
     ring::{RingError, RingReader, RingWriter},
@@ -255,16 +255,15 @@ fn spin_until_waits_for_a_frame_from_another_thread() {
     assert_eq!(err, BlockingError::TimedOut);
 }
 
-#[cfg(feature = "logger")]
 #[test]
 fn the_logger_and_a_ring_reader_agree() {
-    use consortium_dbg::logger::ConsortiumLogger;
+    use consortium_dbg_memory::firmware::MemoryWriter;
     let mut backing = vec![0xABu8; 256].into_boxed_slice();
     let base = backing.as_mut_ptr();
     // SAFETY: `backing` covers 256 bytes and outlives every access below.
     unsafe {
-        ConsortiumLogger::force_init_shared_memory(base, 256);
-        ConsortiumLogger::write_shared_memory(base, b"from the logger");
+        MemoryWriter::force_init_shared_memory(base, 256);
+        MemoryWriter::write_shared_memory(base, b"from the logger");
     }
     // SAFETY: as above; this is the only reader.
     let mut reader = unsafe { RingReader::new(UncachedRegion::new(base, 256)) }.unwrap();
@@ -344,4 +343,36 @@ fn restart_discards_unread_frames_and_reports_the_new_epoch_once() {
         r.reader.drain(|frame| assert_eq!(frame, b"fresh")).unwrap(),
         1
     );
+}
+
+#[test]
+fn v1_golden_images() {
+    let mut bytes = [0u8; 64];
+    let ptr = bytes.as_mut_ptr();
+    let mut full = [0u8; 64];
+    // SAFETY: one writer, sequential access, storage valid through both epochs.
+    unsafe {
+        let mut ring = RingWriter::init(UncachedRegion::new(ptr, 64)).unwrap();
+        for n in 0..10 {
+            let _ = ring.try_send(&[n; 10]);
+        }
+        full.copy_from_slice(&bytes);
+        let _ = RingWriter::init(UncachedRegion::new(ptr, 64)).unwrap();
+    }
+    // Captured from the pre-split CDBG writer at 9bd1c2cf.
+    const FULL: &str = "4742444301003a001000400020000100dec0010a00000000000000000000dec0010a01010101010101010101dec0010a02020202020202020202000000000000";
+    assert_eq!(hex::encode(full), FULL);
+    assert_eq!(
+        hex::encode(bytes),
+        "47424443010010001000400000000200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    );
+    let mut image = hex::decode(FULL).unwrap();
+    // SAFETY: image owns the complete captured v1 ring until the reader drops.
+    let mut reader =
+        unsafe { RingReader::new(UncachedRegion::new(image.as_mut_ptr(), 64)) }.unwrap();
+    for n in 0..3 {
+        let mut frame = [0; 10];
+        assert_eq!(reader.try_recv(&mut frame), Ok(10));
+        assert_eq!(frame, [n; 10]);
+    }
 }

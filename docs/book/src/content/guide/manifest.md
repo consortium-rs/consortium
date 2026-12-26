@@ -153,8 +153,8 @@ See [connecting the generated channel](../../communication/index.md#rpmsg).
 
 ### `[dbg]` and `[dbg.<core>]`
 
-The application processor always hosts debug decoding, so only coprocessor rings are
-declared:
+Linux hosts decoding. Each controller selects one backend. Omitting
+`backend` selects the coherent memory ring.
 
 ```toml
 [dbg]
@@ -167,6 +167,11 @@ mtu    = 64
 
 `auto` generates background readers that forward decoded `defmt` frames to `tracing`.
 `interface` exposes the readers for application-managed polling and decoding.
+
+For `backend = "rpmsg"`, replace `memory` with `link` naming an existing
+Consortium RPMsg channel on the same core. An optional `address` reserves
+a distinct endpoint below 1024, excluding 53. Set `mtu` to 1–255 encoded
+bytes. See [debug output and migration](../../communication/index.md#debug-output).
 
 ### `[dts]`
 

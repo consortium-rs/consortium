@@ -606,13 +606,14 @@ fn _generated() {
             // SAFETY: the ring is this core's validated `[dbg]` window,
             // written only by this logger and read by the host.
             unsafe {
-                ::consortium_dbg::logger::ConsortiumLogger::init(
+                ::consortium_runtime_mcu::logger::ConsortiumLogger::init(
                     (541605888usize) as *mut u8,
                     8192u16,
                 )
             }
             ::consortium_runtime_mcu::log::info!(
-                "firmware epoch {}", ::consortium_dbg::logger::ConsortiumLogger::epoch()
+                "firmware epoch {}",
+                ::consortium_runtime_mcu::logger::ConsortiumLogger::epoch()
             );
         }
         ::consortium_runtime_mcu::log::trace!(

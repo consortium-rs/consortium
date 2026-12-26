@@ -16,9 +16,9 @@
 
 use std::sync::mpsc;
 
-use consortium_dbg::{
+use consortium_dbg_memory::{
     descriptor::{DESCRIPTOR_SIZE, Descriptor, Flags},
-    logger::ConsortiumLogger,
+    firmware::MemoryWriter,
 };
 
 const REGION_LEN: usize = 256;
@@ -34,7 +34,7 @@ fn logger_descriptor_round_trips_frames_over_heap_region_between_host_threads() 
         let base = base_addr as *mut u8;
 
         // SAFETY: `base` points to the leaked heap-backed test region.
-        unsafe { ConsortiumLogger::acquire_shared_memory(base, REGION_LEN as u16) };
+        unsafe { MemoryWriter::acquire_shared_memory(base, REGION_LEN as u16) };
 
         // SAFETY: the producer initialized the descriptor at `base` above.
         let descriptor = unsafe { Descriptor::from_raw_ptr(base) };
@@ -45,13 +45,13 @@ fn logger_descriptor_round_trips_frames_over_heap_region_between_host_threads() 
         assert!(descriptor.flags.contains(Flags::Writing));
 
         // SAFETY: `base` points to the initialized debug ring.
-        unsafe { ConsortiumLogger::write_shared_memory(base, b"alpha") };
+        unsafe { MemoryWriter::write_shared_memory(base, b"alpha") };
         // SAFETY: `base` points to the initialized debug ring.
-        unsafe { ConsortiumLogger::write_shared_memory(base, b"beta") };
+        unsafe { MemoryWriter::write_shared_memory(base, b"beta") };
         // SAFETY: `base` points to the initialized debug ring.
-        unsafe { ConsortiumLogger::write_shared_memory(base, b"gamma") };
+        unsafe { MemoryWriter::write_shared_memory(base, b"gamma") };
         // SAFETY: `base` points to the initialized debug ring.
-        unsafe { ConsortiumLogger::release_shared_memory(base) };
+        unsafe { MemoryWriter::release_shared_memory(base) };
 
         written_tx.send(()).expect("signal written frames");
     });
@@ -68,10 +68,7 @@ fn logger_descriptor_round_trips_frames_over_heap_region_between_host_threads() 
         // SAFETY: producer initialized the descriptor and signaled completion.
         let mut reader = unsafe { Descriptor::from_raw_ptr(base) };
         // SAFETY: `base` points to the initialized debug ring.
-        let frames = unsafe { reader.read_bulk_frames(base) };
-        // SAFETY: `base` points to the initialized debug ring.
-        unsafe { ConsortiumLogger::flush_shared_memory(base) };
-        frames
+        unsafe { reader.read_bulk_frames(base) }
     });
 
     producer.join().expect("producer completes");
@@ -91,7 +88,7 @@ fn warm_init_increments_epoch_and_skips_zero() {
     for (previous, expected) in [(0, 1), (1, 2), (u16::MAX, 1)] {
         backing[7] = previous;
         // SAFETY: the aligned array covers the ring; there is no concurrent access.
-        unsafe { ConsortiumLogger::force_init_shared_memory(base, REGION_LEN as u16) };
+        unsafe { MemoryWriter::force_init_shared_memory(base, REGION_LEN as u16) };
         assert_eq!(backing[7], expected);
     }
 }

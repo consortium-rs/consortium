@@ -17,7 +17,7 @@
 
 //! The header words are those `consortium-pmi-cmse`'s reset stage writes.
 
-use consortium_dbg::{
+use consortium_dbg_memory::{
     breadcrumb::{Breadcrumb, SecureFault},
     descriptor::Descriptor,
     host::{HostError, HostRing},

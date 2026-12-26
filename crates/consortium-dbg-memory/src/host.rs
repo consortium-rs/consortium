@@ -62,14 +62,6 @@ pub enum HostError {
         /// The descriptor's stated capacity.
         capacity: u16,
     },
-    /// ELF bytes could not be parsed or contained no defmt table.
-    #[cfg(feature = "decode")]
-    #[error("ELF parsing failed or missing defmt table")]
-    ElfParse,
-    /// defmt stream decoding failed with a non-recoverable error.
-    #[cfg(feature = "decode")]
-    #[error("defmt decode error: {0:?}")]
-    Decode(defmt_decoder::DecodeError),
     /// The ring became inconsistent after it was opened (a cursor or capacity the
     /// writer left out of range).
     #[error("{0}")]
@@ -188,83 +180,5 @@ unsafe fn explain(error: RingError, base: *const u8, len: usize) -> HostError {
     match unsafe { Breadcrumb::read(base, len) } {
         Some(breadcrumb) => HostError::SecureStage(breadcrumb),
         None => error.into(),
-    }
-}
-
-/// Parsed defmt table extracted from a firmware ELF file.
-///
-/// Constructed once per firmware image; cheap to share across [`DefmtSession`]s.
-#[cfg(feature = "decode")]
-pub struct DefmtContext {
-    table: defmt_decoder::Table,
-}
-
-#[cfg(feature = "decode")]
-impl DefmtContext {
-    /// Parses the defmt symbol table from firmware ELF bytes.
-    ///
-    /// Returns `Err(HostError::ElfParse)` when the bytes are not a valid ELF file or
-    /// when the ELF contains no `.defmt` section.
-    pub fn from_elf_bytes(bytes: &[u8]) -> Result<Self, HostError> {
-        consortium_core::log::trace!("parsing defmt table from ELF bytes ({} bytes)", bytes.len());
-        let table = defmt_decoder::Table::parse(bytes)
-            .map_err(|e| {
-                consortium_core::log::error!("defmt table parse failed: {:?}", e);
-                HostError::ElfParse
-            })?
-            .ok_or_else(|| {
-                consortium_core::log::error!("defmt table missing from ELF");
-                HostError::ElfParse
-            })?;
-        consortium_core::log::info!(
-            "defmt table parsed: encoding = {:?}, has_timestamp = {}",
-            table.encoding(),
-            table.has_timestamp()
-        );
-        Ok(Self { table })
-    }
-}
-
-/// Stateful defmt stream decoder tied to a [`DefmtContext`].
-///
-/// Feed raw packet payloads from a [`HostRing`] into [`push_packet`]; the session
-/// accumulates bytes across calls and invokes the callback for each complete frame.
-///
-/// The lifetime `'ctx` is that of the backing [`DefmtContext`]; the session must not
-/// outlive it.
-///
-/// [`push_packet`]: DefmtSession::push_packet
-#[cfg(feature = "decode")]
-pub struct DefmtSession<'ctx> {
-    decoder: Box<dyn defmt_decoder::StreamDecoder + 'ctx>,
-}
-
-#[cfg(feature = "decode")]
-impl<'ctx> DefmtSession<'ctx> {
-    /// Creates a new decoding session backed by `ctx`.
-    pub fn new(ctx: &'ctx DefmtContext) -> Self {
-        Self {
-            decoder: ctx.table.new_stream_decoder(),
-        }
-    }
-
-    /// Feeds `bytes` into the stream decoder and invokes `on_frame` for each complete frame.
-    ///
-    /// A packet payload may contain a partial defmt frame; `UnexpectedEof` from the
-    /// decoder is treated as "need more bytes" and returns `Ok(())`.  Any other decode
-    /// error is returned as `Err(HostError::Decode(...))`.
-    pub fn push_packet(
-        &mut self,
-        bytes: &[u8],
-        mut on_frame: impl FnMut(&defmt_decoder::Frame<'_>),
-    ) -> Result<(), HostError> {
-        self.decoder.received(bytes);
-        loop {
-            match self.decoder.decode() {
-                Ok(frame) => on_frame(&frame),
-                Err(defmt_decoder::DecodeError::UnexpectedEof) => return Ok(()),
-                Err(e) => return Err(HostError::Decode(e)),
-            }
-        }
     }
 }

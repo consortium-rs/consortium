@@ -82,9 +82,9 @@ fn loads_example_manifest() {
 
     // `[dbg] mode` flattens alongside the `[dbg.<core>]` tables.
     assert_eq!(config.dbg.mode, consortium_data::config::DbgMode::Auto);
-    let cm33_dbg = config.dbg.cores[&"cm33".parse::<VisibleCore>().unwrap()];
+    let cm33_dbg = &config.dbg.cores[&"cm33".parse::<VisibleCore>().unwrap()];
     assert_eq!(cm33_dbg.mtu, 64);
-    assert_eq!(cm33_dbg.memory.length, 0x2000);
+    assert_eq!(cm33_dbg.memory.unwrap().length, 0x2000);
 
     let i2c1 = &config.peripheral["i2c1"];
     assert_eq!(i2c1.owner, VisibleCore::Ap);

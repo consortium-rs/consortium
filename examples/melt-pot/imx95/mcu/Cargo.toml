@@ -44,6 +44,7 @@ consortium-core = { features = [
   "postcard",
 ], path = "../../../../crates/consortium-core", version = "0.8.0" }
 consortium-runtime-mcu = { default-features = false, features = [
+  "dbg",
   "defmt",
   "macros",
 ], path = "../../../../crates/consortium-runtime-mcu", version = "0.8.0" }
@@ -61,9 +62,6 @@ consortium-pmi-scmi = { features = [
 ], path = "../../../../crates/consortium-pmi-scmi", version = "0.8.0" }
 
 # Firmware runtime.
-consortium-dbg = { default-features = false, features = [
-  "logger",
-], path = "../../../../crates/consortium-dbg", version = "0.8.0" }
 cortex-m = { features = ["critical-section-single-core"], version = "0.7" }
 cortex-m-rt = "0.7"
 defmt = "1.2.0"

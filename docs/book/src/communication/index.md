@@ -86,10 +86,60 @@ Cancelling a wait cannot recall an already published frame.
 
 ## Debug output
 
-Firmware `defmt` output uses a separate coherent ring. A full ring drops
-frames and records overflow so logging cannot block the controller. Decoding
-requires the matching firmware ELF. The host observes records when it drains
-the ring, which can be later than the events themselves.
+Choose one backend per controller. Linux embeds the matching firmware ELF
+for each core. A process can read memory logs from one core while another
+core's RPMsg endpoint is absent.
+
+**Memory** is the default. Keep the existing `memory` and `mtu` fields for
+early boot, reset breadcrumbs and panic markers. The coherent CDBG v1 ring
+retains records until read or reinitialized. A full ring latches overflow.
+The next firmware initialization advances the epoch and clears old packets.
+
+**RPMsg** uses a dedicated endpoint on an existing Linux-hosted link. For
+a Consortium channel named `sensor` on CM7, with address 257 available, use
+
+```toml
+[dbg.cm7]
+backend = "rpmsg"
+link = "sensor"
+address = 257
+mtu = 255
+```
+
+Omit `address` for automatic allocation. Both peers must use Consortium.
+The endpoint shares the mailbox and virtqueues. It needs no debug window
+or UIO mapping. Enable `dbg-rpmsg` on both runtimes and call firmware
+`init(Config::default(), spawner)` with the Embassy spawner from `main`.
+Memory-only firmware keeps its one-argument call.
+
+The queue holds eight encoded frames, each limited by `mtu` (1–255 bytes).
+A missing console, congestion or overflow can lose logs. Firmware makes
+at most one immediate panic send. It never waits for delivery. Logs before
+logger installation are discarded. A later record can report loss, but a
+final drop or panic may go unobserved. Board measurements are pending.
+
+In `auto` mode keep the returned peripherals alive. Each RPMsg reader
+repeats discovery after device removal and forwards frames to `tracing`.
+In `interface` mode call `peripherals.rpmsg_console[0].run(callback).await`
+on a local executor. The callback receives frames, connection changes,
+loss, malformed records and panic events. Drive each core concurrently.
+Memory readers remain in `peripherals.dbg_console`.
+
+### Migrating from consortium-dbg
+
+Regenerate endpoint sources with `csti` after updating Cargo dependencies.
+The former package has no forwarding crate.
+
+| Former import or feature                                       | Current location                                                                                                                         |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `consortium_dbg::logger::ConsortiumLogger`                     | `consortium_runtime_mcu::logger::ConsortiumLogger` with `dbg` or `dbg-rpmsg`                                                             |
+| `panic-handler`, `arch-cortex-m`                               | Enable `panic-handler` on the MCU runtime only if firmware has no handler. A custom handler can call `logger::panic_hook()`.             |
+| `ring`, `descriptor`, `packet`, `host::HostRing`, `breadcrumb` | `consortium_dbg_memory` or the runtime's `dbg` re-export. Disable default features on firmware.                                          |
+| Direct shared-memory logger helpers                            | `consortium_dbg_memory::firmware::MemoryWriter`                                                                                          |
+| `host::DefmtContext`, `host::DefmtSession`, decoder errors     | `consortium_runtime_app::decoder::{DefmtContext, DefmtSession, DecodeError}` with `default-features = false` and `features = ["decode"]` |
+
+The standalone decoder needs only frame bytes and the ELF. See
+`examples/utils/defmt-host` for a memory reader that uses it.
 
 See [IPC](../content/introduction/ipc.md), [channel configuration](../content/guide/manifest.md#ipcchannel)
 and [runtime connections](../content/guide/runtime.md#per-channel-connection).

@@ -414,36 +414,4 @@ impl Descriptor {
             next_ptr
         }
     }
-
-    /// Block until host has read all pending data. (defmt's Logger trait)
-    ///
-    /// Spins on each pending frame until the reader marks it consumed
-    /// (invalidates its header), advancing `read_ptr` until the ring drains.
-    ///
-    /// # Safety
-    /// `base` must point to this descriptor's ring buffer, valid for at least
-    /// `self.capacity` bytes.
-    #[cfg(feature = "logger")]
-    pub(crate) unsafe fn flush(&mut self, base: *mut u8) {
-        // SAFETY: caller guarantees the ring buffer covers `self.read_ptr`.
-        let cursor = unsafe { base.add(self.read_ptr as usize) };
-        // SAFETY: `cursor` points into the shared ring buffer.
-        let Some(mut frame_header) = (unsafe { Packet::try_from_raw_ptr(cursor) }) else {
-            return;
-        };
-        while self.read_ptr != self.write_ptr && self.read_ptr != DESCRIPTOR_SIZE as u16 {
-            while frame_header.is_valid() {
-                core::hint::spin_loop();
-            }
-            // SAFETY: `base` points to the descriptor-owned ring buffer.
-            self.read_ptr = unsafe { self.next_read_ptr(base) };
-            // SAFETY: caller guarantees the ring buffer covers `self.read_ptr`.
-            let cursor = unsafe { base.add(self.read_ptr as usize) };
-            // SAFETY: `cursor` points into the shared ring buffer.
-            match unsafe { Packet::try_from_raw_ptr(cursor) } {
-                Some(header) => frame_header = header,
-                None => return,
-            }
-        }
-    }
 }

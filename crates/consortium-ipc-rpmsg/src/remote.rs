@@ -106,6 +106,7 @@ struct Pending {
 
 struct State<const N: usize> {
     tx: RemoteRing<N>,
+    low_priority_outstanding: Option<u16>,
     rx: RemoteRing<N>,
     pool: Mapping,
     // In arrival order. Only descriptor metadata is copied at dispatch.
@@ -121,6 +122,7 @@ unsafe impl<const N: usize> Send for State<N> {}
 struct Endpoint {
     addr: u32,
     taken: Mutex<core::cell::Cell<bool>>,
+    waiting: Mutex<core::cell::Cell<bool>>,
     send: AtomicWaker,
     recv: AtomicWaker,
 }
@@ -175,6 +177,7 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
         };
         let state = State {
             tx: ring(0)?,
+            low_priority_outstanding: None,
             rx: ring(1)?,
             pool: memory.buffers,
             pending: [None; N],
@@ -187,6 +190,7 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
             endpoints: addresses.map(|addr| Endpoint {
                 addr,
                 taken: Mutex::new(core::cell::Cell::new(false)),
+                waiting: Mutex::new(core::cell::Cell::new(false)),
                 send: AtomicWaker::new(),
                 recv: AtomicWaker::new(),
             }),
@@ -273,7 +277,13 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
         }
     }
 
-    fn send(&self, src: u32, dst: u32, data: &[u8]) -> Result<Readiness<()>, Error> {
+    fn send(
+        &self,
+        src: u32,
+        dst: u32,
+        data: &[u8],
+        low_priority: bool,
+    ) -> Result<Readiness<()>, Error> {
         if data.len() > MTU {
             return Err(Error::FrameTooLarge);
         }
@@ -295,6 +305,13 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
                 return Ok(Readiness::Yield);
             }
             fence(Ordering::SeqCst);
+            let s = &mut *s;
+            if low_priority
+                && (self.endpoints.iter().any(|ep| ep.waiting.borrow(cs).get())
+                    || !s.tx.low_priority_credit(&mut s.low_priority_outstanding)?)
+            {
+                return Ok(Readiness::Park);
+            }
             let len = HEADER_SIZE + data.len();
             let Some(b) = s.tx.take_checked(|b| {
                 if !b.writable {
@@ -308,6 +325,12 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
             else {
                 return Ok(s.idle());
             };
+            // An application can consume the returned low-priority slot first.
+            if low_priority {
+                s.low_priority_outstanding = Some(b.index)
+            } else if s.low_priority_outstanding == Some(b.index) {
+                s.low_priority_outstanding = None
+            }
             let ptr = s.pool.pointer(b.addr, len)?.as_ptr();
             for (i, &byte) in header.iter().chain(data).enumerate() {
                 // SAFETY: the device owns this writable descriptor, checked for len bytes.
@@ -318,7 +341,7 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
                 len: len as u32,
             })?;
             // Publication commits the frame. Never return WouldBlock after it.
-            self.retry(&mut s);
+            self.retry(s);
             Ok(Readiness::Ready(()))
         })
     }
@@ -518,7 +541,10 @@ impl<H, const N: usize, const E: usize> TransportError for Receiver<'_, H, N, E>
 
 impl<H: TxReady, const N: usize, const E: usize> TrySendTransport for Sender<'_, H, N, E> {
     fn try_send(&mut self, data: &[u8]) -> Result<(), TryError<Error>> {
-        immediate(self.device.send(self.ep.addr, self.destination, data))
+        immediate(
+            self.device
+                .send(self.ep.addr, self.destination, data, false),
+        )
     }
     fn max_send_size(&self) -> usize {
         MTU
@@ -538,8 +564,17 @@ impl<H: TxReady, const N: usize, const E: usize> TryRecvTransport for Receiver<'
 
 impl<H: TxReady, const N: usize, const E: usize> SendTransport for Sender<'_, H, N, E> {
     async fn send(&mut self, data: &[u8]) -> Result<(), Error> {
+        struct Waiting<'a>(&'a Endpoint);
+        impl Drop for Waiting<'_> {
+            fn drop(&mut self) {
+                critical_section::with(|cs| self.0.waiting.borrow(cs).set(false));
+            }
+        }
+        critical_section::with(|cs| self.ep.waiting.borrow(cs).set(true));
+        let _waiting = Waiting(self.ep);
         wait(&self.ep.send, || {
-            self.device.send(self.ep.addr, self.destination, data)
+            self.device
+                .send(self.ep.addr, self.destination, data, false)
         })
         .await
     }

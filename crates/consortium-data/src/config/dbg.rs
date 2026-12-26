@@ -63,12 +63,27 @@ pub enum DbgMode {
     Interface,
 }
 
-/// `[dbg.<core>]` section: a single coprocessor's debug log ring.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// A single backend is selected for each logging core.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DbgBackend {
+    #[default]
+    Memory,
+    Rpmsg,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DbgCore {
     /// Shared-memory region backing the debug log ring.
-    pub memory: MemoryRegion,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<MemoryRegion>,
+    #[serde(default)]
+    pub backend: DbgBackend,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<u32>,
     /// Maximum transfer unit for debug frames.
     pub mtu: u32,
 }

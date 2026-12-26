@@ -5,7 +5,8 @@
 
 use std::{env, error::Error, fs, io, path::PathBuf};
 
-use consortium_dbg::host::{DefmtContext, DefmtSession, HostRing};
+use consortium_dbg_memory::host::HostRing;
+use consortium_runtime_app::decoder::{DefmtContext,DefmtSession};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os();

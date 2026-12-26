@@ -44,7 +44,7 @@ pub use acore_name::AcoreName;
 pub use clock::{ClockNode, ClockOptions, OscillatorMode, PeripheralClock};
 pub use codec::Codec;
 pub use core::{Core, VisibleCore};
-pub use dbg::{Dbg, DbgCore, DbgMode};
+pub use dbg::{Dbg, DbgBackend, DbgCore, DbgMode};
 pub use device::{BitOrder, BusDevice, ChipSelect};
 pub use dts::Dts;
 pub use endpoints::Endpoints;

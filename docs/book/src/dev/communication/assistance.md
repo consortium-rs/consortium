@@ -1,6 +1,6 @@
 # Communication assistance
 
-Start with the affected `consortium-ipc-*` crate or `consortium-dbg`.
+Start with the affected `consortium-ipc-*` crate or `consortium-dbg-memory`.
 Read [kernel assistance](https://github.com/consortium-rs/consortium/blob/main/AGENTS.md#contract-kernel) for transport bounds, codec
 lifetimes and waits. Keep drivers in [Support](../support/assistance.md).
 The [communication notes](index.md) also include planned protocols.
@@ -47,7 +47,7 @@ backpressure instead of promising an atomic nonblocking transfer.
 
 ## Debug ring
 
-**Keep CDBG on coherent mappings.** In `consortium-dbg/src/ring.rs`, reject
+**Keep CDBG on coherent mappings.** In `consortium-dbg-memory/src/ring.rs`, reject
 non-coherent regions with `RingError::NonCoherentRegion`. Both ends write
 fields on the same cache line. A cache clean can overwrite the peer's updates.
 Supporting independent cache maintenance would require a layout change.
@@ -64,12 +64,21 @@ cover descriptor initialization, ring read/write behavior, decoding fixtures, an
 overflow/error flags; `tests/ring.rs` covers the transport view.
 
 Before the logger starts, the i.MX 93 secure stage reports through the ring's header.
-`consortium_dbg::breadcrumb` decodes that marker and any saved fault, and `HostRing`
+`consortium_dbg_memory::breadcrumb` decodes that marker and any saved fault, and `HostRing`
 returns it as `HostError::SecureStage`. Its layout is written by `consortium-pmi-cmse`'s
 `reset.rs`; keep the two in step, and write nothing else there before the logger.
 
 The optional panic handler emits an error packet, latches panic status in the debug
 descriptor, then waits with the target architecture's WFI instruction.
+
+## RPMsg debug logging
+
+The MCU runtime owns the encoder, panic hook and global logger. Keep
+`consortium-dbg-rpmsg` producers allocation-free and bounded. The drain
+attempts one queued frame per poll. Check reservation and waiter priority
+in `consortium-ipc-rpmsg/tests/remote.rs` when changing TX. Reset the
+decoder on reconnect and use the ELF for the selected core. See the
+[protocol and verification requirements](com-b1-rpmsg.md#com-b18-debug-logging).
 
 ## Validation
 

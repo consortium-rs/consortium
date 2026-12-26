@@ -216,3 +216,25 @@ impl<H: TxReady, const N: usize, const E: usize> RecvTransport for ChannelRx<'_,
         self.params.map_or(0, Params::mtu)
     }
 }
+
+impl<H: TxReady, const N: usize, const E: usize> ChannelTx<'_, H, N, E> {
+    /// Try one best-effort data send on a negotiated Consortium channel.
+    /// All low-priority senders on the ring share one outstanding descriptor.
+    /// Return `WouldBlock` if a regular sender is waiting, Linux still owns
+    /// that descriptor, or sending would consume the last available buffer.
+    pub fn try_send_low_priority(
+        &mut self,
+        data: &[u8],
+    ) -> Result<(), consortium_core::TryError<Error>> {
+        let mut buf = [0; MTU];
+        let Some(params @ Params::Consortium(_)) = self.params else {
+            return Err(Error::NotConnected.into());
+        };
+        let frame = params.data(data, &mut buf).ok_or(Error::FrameTooLarge)?;
+        super::immediate(
+            self.raw
+                .device
+                .send(self.raw.ep.addr, self.raw.destination, frame, true),
+        )
+    }
+}

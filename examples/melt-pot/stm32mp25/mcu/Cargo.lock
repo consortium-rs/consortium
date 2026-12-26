@@ -129,12 +129,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-dbg"
+name = "consortium-dbg-memory"
 version = "0.8.0"
 dependencies = [
  "bitflags 2.13.2",
  "consortium-core",
- "defmt 1.2.0",
  "thiserror",
 ]
 
@@ -246,11 +245,13 @@ name = "consortium-runtime-mcu"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
+ "consortium-dbg-memory",
  "consortium-ipc-fdcan",
  "consortium-ipc-memory",
  "consortium-ipc-uart",
  "consortium-macros",
  "cortex-m",
+ "critical-section",
  "defmt 1.2.0",
  "portable-atomic",
  "static_cell",
@@ -774,7 +775,6 @@ name = "melt-pot-stm32mp25-mcu"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
- "consortium-dbg",
  "consortium-hal-stm32mp2",
  "consortium-ipc-memory",
  "consortium-runtime-mcu",

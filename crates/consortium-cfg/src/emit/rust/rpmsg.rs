@@ -26,6 +26,7 @@ pub(super) struct Bindings {
     pub markers: Vec<Ident>,
     pub items: TokenStream,
     pub install: TokenStream,
+    pub logger: TokenStream,
     pub singleton: Option<Ident>,
     pub block: Option<String>,
     pub variant: TokenStream,
@@ -57,7 +58,7 @@ pub(super) fn bindings(analyses: &Analyses, core: VisibleCore, shared: &syn::Pat
             quote!(),
         )
     } else {
-        let count = links.len();
+        let count = links.len() + usize::from(links.iter().any(|link| link.debug.is_some()));
         firmware(
             &mut out,
             first,
@@ -175,8 +176,34 @@ fn firmware(
     let family = format_ident!("{}", meta.r#type.to_string().to_lowercase());
     let claim = (meta.r#type == HardwareDoorbellPeripheralType::Mu)
         .then(|| quote!(.expect("MU clock claim refused")));
-    let count = links.len();
-    let addresses = links.iter().map(|c| c.address.expect("local address"));
+    let count = links.len() + usize::from(links.iter().any(|link| link.debug.is_some()));
+    let debug = links.iter().find_map(|link| link.debug);
+    let addresses = links
+        .iter()
+        .map(|c| c.address.expect("local address"))
+        .chain(debug.map(|(address, _)| address));
+    if let Some((address, mtu)) = debug {
+        out.items.extend(quote! {
+            #[cfg(target_arch="arm")]
+            type __DebugQueue = ::consortium_runtime_mcu::dbg_rpmsg::Queue<
+                ::consortium_ipc_rpmsg::remote::ChannelTx<'static,__RpmsgHw,16,#count>>;
+            #[cfg(target_arch="arm")]
+            static __DEBUG_QUEUE: __DebugQueue = __DebugQueue::new(#mtu);
+            #[cfg(target_arch="arm")]
+            #[::embassy_executor::task]
+            async fn __consortium_drain() {
+                if let Ok(device) = __rpmsg_device().await
+                    && let Ok(channel) = device.channel(#address, "rpmsg-raw") {
+                    let _ = __DEBUG_QUEUE.run(channel).await;
+                }
+            }
+        });
+        out.logger = quote! {
+            static WRITER: ::consortium_runtime_mcu::static_cell::StaticCell<&'static __DebugQueue> =
+                ::consortium_runtime_mcu::static_cell::StaticCell::new();
+            ::consortium_runtime_mcu::logger::ConsortiumLogger::install(WRITER.init(&__DEBUG_QUEUE));
+        };
+    }
     let lines = bus.lines;
     let [tx, rx, pool] = bus.windows.map(|window| {
         let base = window.base as usize;

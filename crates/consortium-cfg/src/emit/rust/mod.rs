@@ -150,6 +150,14 @@ fn initialize_core(
     // is declared *before* `uio` so its threads/handles drop (and stop
     // touching the mappings) before the `UioDevice`s unmap them.
     let host = debug.initialize_host(&uio_ident);
+    let (rp_field, rp_name, rp_init) = debug
+        .rpmsg_host()
+        .map(|h| {
+            let field = h.field;
+            let name = h.field_name;
+            (quote!(#field,), quote!(#name,), h.init)
+        })
+        .unwrap_or_default();
     let (dbg_field, dbg_field_name, dbg_init, dbg_error_arm) = match &host {
         Some(host) => {
             let field = &host.field;
@@ -230,6 +238,7 @@ fn initialize_core(
         /// stops touching mappings before the UIO devices unmap.
         pub struct Peripherals {
             #dbg_field
+            #rp_field
             pub #uio_ident: ::std::vec::Vec<
                 ::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>
             >,
@@ -251,9 +260,10 @@ fn initialize_core(
             __consortium_install_channels(&#uio_ident)?;
             let channels = Channels::take();
             #dbg_init
+            #rp_init
             ::consortium_runtime_app::log::trace!("consortium init: resources ready");
             ::core::result::Result::Ok((
-                Peripherals { #dbg_field_name #uio_ident },
+                Peripherals { #dbg_field_name #rp_name #uio_ident },
                 channels,
             ))
         }
@@ -417,7 +427,16 @@ fn controller_init(
     // A `[dbg.<core>]` logger means `defmt` is linked: reset the CDBG ring
     // first thing (before any trace) and emit a `defmt::timestamp!` source.
     let dbg_ring = debug.ring(core);
-    let dbg_present = dbg_ring.is_some();
+    let dbg_present = dbg_ring.is_some() || !rpmsg.logger.is_empty();
+    let queue_init = &rpmsg.logger;
+    let spawner = (!queue_init.is_empty()).then(|| quote!(, spawner: ::embassy_executor::Spawner));
+    let spawn = (!queue_init.is_empty()).then(|| {
+        quote! {
+            if config.logger {
+                spawner.spawn(__consortium_drain().expect("debug task already started"));
+            }
+        }
+    });
     // Reset the CDBG ring on every boot so a warm reset does not leave a
     // stale, valid-looking descriptor behind. Must run before the first
     // `defmt` frame below.
@@ -605,9 +624,9 @@ fn controller_init(
         /// Brings up synchronous platform resources and installs each
         /// unconnected IPC transport into its generated endpoint state.
         #[cfg(target_arch = "arm")]
-        fn init(config: Config) -> (Peripherals, Channels) {
+        fn init(config: Config #spawner) -> (Peripherals, Channels) {
             #claim_init
-            if config.logger { #logger_init }
+            if config.logger { #logger_init #queue_init }
             ::consortium_runtime_mcu::log::trace!("consortium controller init: mpu/nvic bring-up");
             #steal
             if config.mpu { #(#mpu_stmts)* }
@@ -624,6 +643,7 @@ fn controller_init(
             #clock_init
             #time_bringup
             __consortium_install_channels(#(__p.#doorbell_arguments),*);
+            #spawn
             let channels = Channels::take();
             #peripheral_init
             let peripherals = #peripheral_value;

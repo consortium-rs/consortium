@@ -114,6 +114,11 @@ for r in /sys/class/remoteproc/remoteproc*; do
   for c in $CORES; do [ "$name" = "$c" ] && RPROC="$r" && CORE="$c"; done
 done
 [ -n "$RPROC" ] || die "no remoteproc named any of '$CORES' (is the tailored DTB booted?)"
+# RPMsg runs must never clear a Linux-owned vring or buffer pool.
+if [ -n "${RPMSG_HIL:-}" ]; then
+  export RPROC BOARD DIST FW APP FW_NAME LOG
+  exec sh "$(dirname "$0")/rpmsg/run.sh" "$RPMSG_HIL"
+fi
 # Invalidate a descriptor only while remoteproc is offline. Prefer the
 # reserved window's UIO mapping on NXP images without /dev/mem access.
 clear_region() {

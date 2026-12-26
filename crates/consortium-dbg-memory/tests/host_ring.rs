@@ -15,10 +15,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use consortium_dbg::{
+use consortium_dbg_memory::{
     descriptor::{DESCRIPTOR_SIZE, Descriptor, READ_PTR_OFFSET, WRITE_PTR_OFFSET},
+    firmware::MemoryWriter,
     host::{HostError, HostRing},
-    logger::ConsortiumLogger,
 };
 
 const REGION_LEN: usize = 256;
@@ -140,15 +140,15 @@ fn host_ring_drains_packets_written_by_logger() {
 
     // SAFETY: base is valid for REGION_LEN bytes; descriptor was initialized by init_region.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"alpha");
+        MemoryWriter::write_shared_memory(base, b"alpha");
     }
     // SAFETY: same region; independent write.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"beta");
+        MemoryWriter::write_shared_memory(base, b"beta");
     }
     // SAFETY: same region; independent write.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"gamma");
+        MemoryWriter::write_shared_memory(base, b"gamma");
     }
 
     // SAFETY: region is exclusively owned; base valid for REGION_LEN bytes.
@@ -168,11 +168,11 @@ fn host_ring_read_ptr_advances_after_each_packet() {
 
     // SAFETY: base is valid for REGION_LEN bytes; descriptor was initialized by init_region.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"first");
+        MemoryWriter::write_shared_memory(base, b"first");
     }
     // SAFETY: same region; independent write.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"second");
+        MemoryWriter::write_shared_memory(base, b"second");
     }
 
     // SAFETY: region is exclusively owned; base valid for REGION_LEN bytes.
@@ -201,7 +201,7 @@ fn host_ring_is_empty_after_full_drain() {
 
     // SAFETY: base is valid for REGION_LEN bytes; descriptor was initialized by init_region.
     unsafe {
-        ConsortiumLogger::write_shared_memory(base, b"only");
+        MemoryWriter::write_shared_memory(base, b"only");
     }
 
     // SAFETY: region is exclusively owned; base valid for REGION_LEN bytes.
@@ -243,7 +243,7 @@ fn host_ring_follows_writer_early_wrap_gap() {
 
     let d = [0xDDu8; 60];
     // SAFETY: base is valid for REGION_LEN bytes; descriptor initialized by init_region.
-    unsafe { ConsortiumLogger::write_shared_memory(base, &d) };
+    unsafe { MemoryWriter::write_shared_memory(base, &d) };
 
     // Simulate the reader having advanced into the tail gap left by the early
     // wrap. Offset 208 is within [DATA_START, capacity) and holds zeros (no valid
@@ -262,95 +262,4 @@ fn host_ring_follows_writer_early_wrap_gap() {
 
     // Ring is genuinely empty afterwards.
     assert!(matches!(ring.read_packet(), Ok(None)));
-}
-
-// ── env-gated decode fixture (ignored by default) ─────────────────────────────
-
-/// Run with:
-///
-/// ```text
-/// CONSORTIUM_DEFMT_ELF=/path/to/firmware.elf \
-/// CONSORTIUM_DEFMT_PACKETS_HEX=aabbcc;ddeeff \
-/// [CONSORTIUM_DEFMT_EXPECT=substring] \
-/// cargo test -p consortium-dbg --features decode \
-///   -- --ignored defmt_decode_from_env_fixture
-/// ```
-///
-/// `CONSORTIUM_DEFMT_PACKETS_HEX` is a semicolon-separated list of hex-encoded
-/// packet payloads exactly as produced by the MCU's defmt logger.
-#[cfg(feature = "decode")]
-#[test]
-#[ignore = "requires CONSORTIUM_DEFMT_ELF and CONSORTIUM_DEFMT_PACKETS_HEX env vars"]
-fn defmt_decode_from_env_fixture() {
-    use consortium_dbg::host::{DefmtContext, DefmtSession};
-
-    let elf_path = std::env::var("CONSORTIUM_DEFMT_ELF")
-        .expect("set CONSORTIUM_DEFMT_ELF to the path of the firmware ELF");
-    let packets_hex = std::env::var("CONSORTIUM_DEFMT_PACKETS_HEX")
-        .expect("set CONSORTIUM_DEFMT_PACKETS_HEX to semicolon-separated hex packet payloads");
-    let expect_substr = std::env::var("CONSORTIUM_DEFMT_EXPECT").ok();
-
-    let elf_bytes = std::fs::read(&elf_path)
-        .unwrap_or_else(|e| panic!("failed to read ELF at {elf_path}: {e}"));
-
-    let ctx =
-        DefmtContext::from_elf_bytes(&elf_bytes).expect("failed to parse defmt table from ELF");
-    let mut session = DefmtSession::new(&ctx);
-
-    // Decode hex → raw bytes for each semicolon-separated entry.
-    let packet_payloads: Vec<Vec<u8>> = packets_hex
-        .split(';')
-        .filter(|s| !s.trim().is_empty())
-        .map(|h| {
-            let h = h.trim();
-            hex::decode(h).unwrap_or_else(|e| panic!("invalid hex {h:?}: {e}"))
-        })
-        .collect();
-
-    // Write payloads into a heap-backed CDBG ring and drain them back out.
-    let region_len = usize::max(
-        DESCRIPTOR_SIZE + packet_payloads.iter().map(|p| p.len() + 4).sum::<usize>(),
-        512,
-    );
-    let mut region = vec![0u8; region_len].into_boxed_slice();
-    let base = region.as_mut_ptr();
-
-    // SAFETY: region is heap-allocated; exclusively owned; valid for region_len bytes.
-    unsafe {
-        Descriptor::new(region_len as u16).write_to_raw_ptr(base);
-    }
-    for payload in &packet_payloads {
-        // SAFETY: descriptor was initialized above; base valid for region_len bytes.
-        unsafe {
-            ConsortiumLogger::write_shared_memory(base, payload);
-        }
-    }
-
-    // SAFETY: region is exclusively owned; base valid for region_len bytes.
-    let mut ring = unsafe { HostRing::from_raw_parts(base, region_len).unwrap() };
-    let drained = ring.drain_packets().unwrap();
-
-    let mut decoded_frames: Vec<String> = Vec::new();
-    for packet in &drained {
-        session
-            .push_packet(packet, |frame| {
-                decoded_frames.push(frame.display(true).to_string());
-            })
-            .expect("defmt decoding failed");
-    }
-
-    assert!(
-        !decoded_frames.is_empty(),
-        "no defmt frames decoded from {len} packet(s)",
-        len = drained.len()
-    );
-
-    if let Some(substr) = &expect_substr {
-        let found = decoded_frames.iter().any(|s| s.contains(substr.as_str()));
-        assert!(
-            found,
-            "expected substring {substr:?} not found in decoded frames:\n{frames}",
-            frames = decoded_frames.join("\n")
-        );
-    }
 }

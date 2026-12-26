@@ -8,6 +8,11 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Dec 26, 2026
 
+- **COM-B1.7 and COM-B1.8 software.** Added the [board suites](../verification/index.md#rpmsg-board-runs)
+  and [logging backends](../../communication/index.md#debug-output). Host tests cover
+  CDBG v1 images, loss counters, queue saturation, transmit reservation and
+  generated initialization. Both decoders read the same test record against
+  the i.MX 93 release ELF. Hardware acceptance is pending.
 - **COM-B1.6.** [Generated RPMsg channels](../../content/guide/manifest.md#rpmsg)
   use the typed transceiver API on Linux and firmware. The builder can omit
   either foreign endpoint while retaining Linux BSP output. Snapshots cover

@@ -131,9 +131,12 @@ Two things follow, and both shape the design:
    | `consortium-runtime-mcu` | Existing | Global logger, `defmt` encoding, backend installation and optional panic handler         |
    | `consortium-runtime-app` | Existing | ELF loading, decoding sessions, restart handling and console forwarding                  |
 
-   Only the RPMsg debug backend depends on `consortium-ipc-rpmsg`. Neither
-   backend depends on a runtime. Firmware builds exclude Linux and ELF
-   dependencies. The split adds two net members to the [workspace count](../roadmap/simplify.md#workspace-size).
+   `consortium-dbg-memory` implements CDBG directly over the kernel's
+   region and descriptor primitives. It has no dependency on the CIPC
+   protocol in `consortium-ipc-memory`. The RPMsg backend uses
+   `consortium-ipc-rpmsg` for discovery, negotiation and shared buffer
+   ownership. Neither backend depends on a runtime. Firmware builds
+   exclude Linux and ELF dependencies. The split adds two net members to the [workspace count](../roadmap/simplify.md#workspace-size).
 
 2. **Use the Linux virtio driver.** Firmware uses `RemoteRing`. The Rust
    `HostRing` models the driver in host tests, including the OpenAMP interop
@@ -408,6 +411,8 @@ and mailbox generation. See the [build results](../changelog/communication.md#de
 
 ### COM-B1.7 Board runs
 
+See the [HIL runbook](../verification/index.md#rpmsg-board-runs) for the implemented suites. Hardware results remain pending.
+
 Graded stages, run with `scripts/hil/run.sh`, on STM32MP257F-DK first, then the two i.MX
 boards:
 
@@ -430,6 +435,13 @@ The boards' fixed images give the mailbox to UIO, so this run needs a different 
 and the RPMsg modules must be in the kernel. Agree on that before the first run.
 
 ### COM-B1.8 Debug logging
+
+The software implements the design below. See the [migration guide](../../communication/index.md#debug-output).
+Version 1 uses eight queue slots and the ten-byte header below. Sequence
+and drop counters wrap modulo 2³². Per session the first record reports
+the cumulative drops. Later records report the larger of the sequence gap
+and the increase in drops. Firmware attempts one send per poll. Hardware
+acceptance remains open.
 
 A Linux application should be able to read firmware `defmt` logs through
 the RPMsg link it already uses for IPC. A board that needs logs before
@@ -534,7 +546,10 @@ enforce a debug transmit budget at buffer acquisition. Reserve capacity
 for application and control traffic and give waiting application sends
 priority. Reclaim debug credits only when the peer returns the buffers.
 
-Start with at most one outstanding debug buffer per shared outbound ring.
+The drain calls `ChannelTx::try_send_low_priority` once per record. All
+low-priority senders share one outstanding descriptor per outbound ring.
+The transport reserves the last buffer for ordinary sends and control
+traffic. The drain counts a refusal as a dropped record.
 If the transport cannot enforce the reservation, reject that shared
 configuration until it can. Keep ordinary IPC delivery semantics unchanged.
 Consume and release inbound debug control buffers promptly, even when the

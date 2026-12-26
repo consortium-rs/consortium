@@ -313,16 +313,17 @@ impl Resolver<'_> {
         let mut cores: Vec<_> = self.config.dbg.cores.iter().collect();
         cores.sort_by_key(|(core, _)| core.to_string());
         for (core, ring) in cores {
+            let Some(window) = ring.memory else { continue };
             let at = path("dbg").key(core.to_string()).key("memory");
             let key = ResourceKey::Memory(at.to_string());
             ir.claim(
                 key.clone(),
-                ResourceInfo::SharedMemory(ring.memory),
+                ResourceInfo::SharedMemory(window),
                 declared(Owner::Core(VisibleCore::Ap), at.clone()),
             );
             let memory = ir.claim(
                 key,
-                ResourceInfo::SharedMemory(ring.memory),
+                ResourceInfo::SharedMemory(window),
                 declared(Owner::Core(*core), at),
             );
             ir.0.functions.push(Function::DebugRing {
@@ -1054,6 +1055,48 @@ impl Resolver<'_> {
         cores.sort_by_key(|core| core.to_string());
         for core in cores {
             let core_path = path("dbg").key(core.to_string());
+            let dbg = &self.config.dbg.cores[core];
+            use consortium_data::config::DbgBackend;
+            let issue =
+                match dbg.backend {
+                    DbgBackend::Memory
+                        if dbg.memory.is_none() || dbg.link.is_some() || dbg.address.is_some() =>
+                    {
+                        Some("memory logging requires memory and forbids link and address")
+                    }
+                    DbgBackend::Memory => None,
+                    DbgBackend::Rpmsg if dbg.memory.is_some() => {
+                        Some("RPMsg logging cannot specify memory")
+                    }
+                    DbgBackend::Rpmsg if !(1..=255).contains(&dbg.mtu) => {
+                        Some("RPMsg debug mtu must be in 1..=255")
+                    }
+                    DbgBackend::Rpmsg
+                        if dbg.address.is_some_and(|a| {
+                            a == 53
+                                || a >= 1024
+                                || self.config.ipc.channels.iter().any(|c| {
+                                    c.secondary.core() == *core && c.config.address == Some(a)
+                                })
+                        }) =>
+                    {
+                        Some("RPMsg debug address must be unique, below 1024 and different from 53")
+                    }
+                    DbgBackend::Rpmsg
+                        if !self.config.ipc.channels.iter().any(|c| {
+                            Some(&c.name) == dbg.link.as_ref()
+                                && c.pattern == IpcPattern::Rpmsg
+                                && c.secondary.core() == *core
+                                && !c.endpoints.values().any(|p| p.foreign)
+                        }) =>
+                    {
+                        Some("RPMsg logging requires a local Consortium RPMsg link on this core")
+                    }
+                    _ => None,
+                };
+            if let Some(reason) = issue {
+                report(CfgError::Manifest(reason.into()), core_path.clone(), None)?;
+            }
             consortium_core::log::trace!("validating dbg logger on core '{}'", core);
             if *core == VisibleCore::Ap {
                 consortium_core::log::trace!("dbg core is the AP host, which cannot be a logger");
@@ -1083,11 +1126,13 @@ impl Resolver<'_> {
         cores.sort_by_key(|(core, _)| core.to_string());
         let mut windows: Vec<_> = cores
             .into_iter()
-            .map(|(core, entry)| SharedWindow {
-                path: path("dbg").key(core.to_string()).key("memory"),
-                memory: entry.memory,
-                cache: false,
-                cores: vec![*core, VisibleCore::Ap],
+            .filter_map(|(core, entry)| {
+                Some(SharedWindow {
+                    path: path("dbg").key(core.to_string()).key("memory"),
+                    memory: entry.memory?,
+                    cache: false,
+                    cores: vec![*core, VisibleCore::Ap],
+                })
             })
             .collect();
 

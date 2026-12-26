@@ -36,9 +36,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use consortium_dbg::defmt_decoder::Frame;
-use consortium_dbg::defmt_parser::Level;
-use consortium_dbg::host::{DefmtContext, DefmtSession, HostError, HostRing};
+use crate::decoder::emit;
+
+use crate::decoder::{DefmtContext, DefmtSession};
+use consortium_dbg_memory::host::{HostError, HostRing};
 
 use crate::uio::{UioDevice, UioDeviceError};
 
@@ -76,9 +77,11 @@ pub enum DbgConsoleError {
     /// Mapping the ring's UIO window failed.
     #[error(transparent)]
     Uio(#[from] UioDeviceError),
-    /// The embedded firmware ELF carried no parseable defmt table.
+    /// The ring could not be read.
     #[error(transparent)]
     Host(#[from] HostError),
+    #[error(transparent)]
+    Decode(#[from] crate::decoder::DecodeError),
 }
 
 /// A running set of auto-mode console threads.
@@ -190,7 +193,9 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
                     let _ = session.push_packet(&packet, |frame| emit(spec.label, frame));
                 }
             }
-            Err(HostError::Ring(error @ consortium_dbg::ring::RingError::Restarted { .. })) => {
+            Err(HostError::Ring(
+                error @ consortium_dbg_memory::ring::RingError::Restarted { .. },
+            )) => {
                 consortium_core::log::info!(target: TARGET, core = spec.label, "{error}");
                 session = DefmtSession::new(&ctx);
                 reported = None;
@@ -202,19 +207,6 @@ fn run_ring(base: usize, spec: DbgRingSpec, stop: &AtomicBool) {
             Err(_) => {}
         }
         std::thread::sleep(POLL_INTERVAL);
-    }
-}
-
-/// Forward one decoded frame to `tracing`, mapping the defmt level to a
-/// `tracing` level (an unlevelled frame is treated as `INFO`).
-fn emit(label: &str, frame: &Frame<'_>) {
-    let msg = frame.display_message().to_string();
-    match frame.level() {
-        Some(Level::Trace) => tracing::trace!(target: TARGET, core = label, "{msg}"),
-        Some(Level::Debug) => tracing::debug!(target: TARGET, core = label, "{msg}"),
-        Some(Level::Info) | None => tracing::info!(target: TARGET, core = label, "{msg}"),
-        Some(Level::Warn) => tracing::warn!(target: TARGET, core = label, "{msg}"),
-        Some(Level::Error) => tracing::error!(target: TARGET, core = label, "{msg}"),
     }
 }
 

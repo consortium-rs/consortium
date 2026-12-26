@@ -299,6 +299,26 @@ impl<const N: usize> RemoteRing<N> {
         Ring::new(base, bytes, align, window).map(Self)
     }
 
+    /// Only re-offering the same descriptor returns a low-priority credit.
+    /// Inspect an acquired snapshot without consuming or reordering any slots.
+    pub(crate) fn low_priority_credit(&self, outstanding: &mut Option<u16>) -> Result<bool, Error> {
+        let q = &self.0;
+        let count = usize::from(q.load16(q.layout.avail + 2).wrapping_sub(q.read));
+        if count > N {
+            return Err(Error::Overrun);
+        }
+        fence(Ordering::Acquire);
+        if let Some(index) = *outstanding {
+            if !(0..count).any(|n| {
+                q.load16(q.layout.avail + 4 + 2 * slot::<N>(q.read.wrapping_add(n as u16))) == index
+            }) {
+                return Ok(false);
+            }
+            *outstanding = None;
+        }
+        Ok(count > 1)
+    }
+
     /// Take one validated descriptor. Check its direction before accessing data.
     pub fn take(&mut self) -> Result<Option<Buffer>, Error> {
         self.take_checked(|_| Ok(()))

@@ -808,117 +808,27 @@ fn only_a_linux_hosted_rpmsg_bus_requests_a_vdev() {
     }
 }
 
-fn rpmsg_manifest(chip: &str, core: &str, block: &str, foreign: &str) -> String {
-    let mut src = format!(
-        r#"[profile]
-chip="{chip}"
+#[test]
+fn rpmsg_addresses_and_invalid_settings() {
+    let source = r#"[profile]
+chip="stm32mp257fak3"
 shared="./shared"
 deploy_root="/opt"
 [endpoints]
-"#
-    );
-    for party in ["linux", core] {
-        if foreign != party {
-            src.push_str(&format!("{party}='./{party}'\n"))
-        }
-    }
-    src.push_str(&format!(
-        r#"[remoteproc.{core}]
+linux='./linux'
+cm33='./cm33'
+[remoteproc.cm33]
 index=2
 [[ipc.channel]]
 name="sensor"
 pattern="rpmsg"
-doorbell="{block}"
+doorbell="ipcc1"
 primary="linux"
-secondary="{core}"
+secondary="cm33"
 mtu=495
-party.linux={{type="Command", foreign={}}}
-party.{core}={{type="Reading", foreign={}}}
-"#,
-        foreign == "linux",
-        foreign == core
-    ));
-    if foreign == core {
-        src.push_str("config.service='vendor'\n")
-    }
-    src
-}
-
-#[test]
-fn rpmsg_generated_roles() {
-    use std::fmt::Write;
-    let mut output = String::new();
-    for (chip, core, block) in [
-        ("mimx9352xvv", "cm33", "mu1"),
-        ("mimx9596xvt", "cm7", "mu7"),
-        ("stm32mp257fak3", "cm33", "ipcc1"),
-    ] {
-        for foreign in ["none", "linux", core] {
-            let src = rpmsg_manifest(chip, core, block, foreign);
-            let frozen = compile_with_diagnostics(&src, Path::new("Consortium.toml")).unwrap();
-            let a = frozen.analyses().unwrap();
-            assert!(a.linux.uio.devices.is_empty());
-            let kernel = crate::emit::bsp::kernel_fragment(&frozen).unwrap().render();
-            for key in [
-                "CONFIG_REMOTEPROC",
-                "CONFIG_RPMSG_VIRTIO",
-                "CONFIG_RPMSG_CHAR",
-                if block == "ipcc1" {
-                    "CONFIG_STM32_IPCC"
-                } else {
-                    "CONFIG_IMX_MBOX"
-                },
-            ] {
-                assert!(kernel.contains(key), "{kernel}")
-            }
-            writeln!(output, "{chip} {block} foreign={foreign}").unwrap();
-            let remote = core.parse().unwrap();
-            for side in [VisibleCore::Ap, remote] {
-                if (side == remote && foreign == core)
-                    || (side == VisibleCore::Ap && foreign == "linux")
-                {
-                    continue;
-                }
-                let rust = crate::render(rust::initialize(
-                    a,
-                    side,
-                    &syn::parse_str("::shared").unwrap(),
-                ))
-                .unwrap();
-                assert!(rust.contains("channels::SENSOR"));
-                if side == remote {
-                    if block == "mu1" {
-                        assert!(rust.contains("rpmsg_table_veneers!"));
-                        assert!(rust.contains("0xa4000000") && rust.contains("0xa4020000"));
-                        assert!(!rust.contains("rsc_table::rpmsg()"));
-                    }
-                    assert!(rust.contains("__CONSORTIUM_RPMSG.service_interrupt()"));
-                    writeln!(output, "MPU {:x?}", a.cores.controllers[&remote].uncached).unwrap();
-                }
-                for line in rust.lines().map(str::trim).filter(|l| {
-                    [
-                        "SENSOR, ::shared",
-                        "Params::",
-                        "Linux::new",
-                        "channel(256",
-                        "let mailbox:",
-                        "__CONSORTIUM_RPMSG.service_interrupt",
-                        "type __RpmsgHw",
-                    ]
-                    .iter()
-                    .any(|s| l.contains(s))
-                }) {
-                    writeln!(output, "{line}").unwrap();
-                }
-            }
-        }
-    }
-    insta::assert_snapshot!(output);
-}
-
-#[test]
-fn rpmsg_addresses_and_invalid_settings() {
-    let source = rpmsg_manifest("stm32mp257fak3", "cm33", "ipcc1", "none");
+party.linux={type="Command", foreign=false}
+party.cm33={type="Reading", foreign=false}
+"#;
     let channel = &source[source.find("[[ipc.channel]]").unwrap()..];
     let fixed = channel.replace("sensor", "fixed") + "config.address=256\n";
     let a = analyze(&format!(

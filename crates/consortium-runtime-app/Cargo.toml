@@ -35,14 +35,16 @@ rust-version.workspace = true
 doctest = false
 
 [features]
-dbg     = ["dep:consortium-dbg"]
-default = ["dbg", "ipc-shm", "macros"]
-mimx93  = ["consortium-core/mimx93", "mimx9x"]
-mimx95  = ["consortium-core/mimx95", "mimx9x"]
-mimx952 = ["consortium-core/mimx952", "mimx9x"]
-mimx9x  = []
-ipc     = []
-ipc-shm = ["dep:consortium-ipc-memory", "ipc"]
+decode    = ["dep:defmt-decoder", "dep:defmt-parser"]
+dbg       = ["decode", "dep:consortium-dbg-memory"]
+dbg-rpmsg = ["decode", "dep:consortium-dbg-rpmsg", "dep:consortium-ipc-rpmsg", "tokio/macros"]
+default   = ["dbg", "ipc-shm", "macros"]
+mimx93    = ["consortium-core/mimx93", "mimx9x"]
+mimx95    = ["consortium-core/mimx95", "mimx9x"]
+mimx952   = ["consortium-core/mimx952", "mimx9x"]
+mimx9x    = []
+ipc       = []
+ipc-shm   = ["dep:consortium-ipc-memory", "ipc"]
 # Re-export the `#[consortium_runtime_app::main]` entry macro.
 macros     = ["dep:consortium-macros"]
 stm32mp21x = ["consortium-core/stm32mp21x"]
@@ -60,9 +62,9 @@ tokio           = { features = ["io-util", "net", "rt", "sync", "time"], version
 consortium-core = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-consortium-dbg = { default-features = false, features = [
-  "decode",
-], optional = true, path = "../consortium-dbg", version = "0.8.0" }
+consortium-dbg-memory = { default-features = false, features = [
+  "host",
+], optional = true, path = "../consortium-dbg-memory", version = "0.8.0" }
 consortium-ipc-memory = { features = [
   "std",
 ], optional = true, path = "../consortium-ipc-memory", version = "0.8.0" }
@@ -71,13 +73,23 @@ consortium-macros = { features = [
   "runtime",
 ], optional = true, path = "../consortium-macros", version = "0.8.0" }
 consortium-tee = { optional = true, path = "../consortium-tee", version = "0.8.0" }
-thiserror = { version = "2.0" }
 tracing = { version = "0.1" }
 tracing-subscriber = { features = ["env-filter"], version = "0.3" }
 uio = { version = "0.6.0" }
 
 
 [dependencies]
+thiserror = "2"
+defmt-decoder = { optional = true, version = "1.2" }
+defmt-parser = { optional = true, version = "1" }
+consortium-dbg-rpmsg = { optional = true, path = "../consortium-dbg-rpmsg", version = "0.8.0" }
+consortium-ipc-rpmsg = { features = [
+  "unix",
+], optional = true, path = "../consortium-ipc-rpmsg", version = "0.8.0" }
+
+[dev-dependencies]
+object = { default-features = false, features = ["elf", "write_std"], version = "0.41" }
+hex    = "0.4"
 
 [lints]
 workspace = true

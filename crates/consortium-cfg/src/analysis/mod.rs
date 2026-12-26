@@ -27,7 +27,7 @@ use crate::emit::rust::address::{Address, ApAddress};
 use crate::emit::rust::assignment::{
     Device, DeviceKind, DriverAssignment, GpioAssignment, Pad, Select,
 };
-use crate::emit::rust::debug::{DebugLogs, DebugRing, ElfLocation};
+use crate::emit::rust::debug::{DebugLogs, DebugRing, ElfLocation, RpmsgLog};
 use crate::emit::rust::interrupt::InterruptLine;
 use crate::emit::rust::ipc::{Channel, DoorbellMeta, DoorbellRingerSide, ShmNode, Transceiver};
 use crate::emit::rust::peripheral::{
@@ -461,7 +461,23 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
         },
         cores: CoreSetup {
             ipc,
-            debug: DebugLogs::new(dbg_rings, ir.debug_mode),
+            debug: DebugLogs::new(dbg_rings, ir.debug_mode).with_rpmsg(ir.rpmsg.iter().filter_map(
+                |link| {
+                    let (address, mtu) = link.debug?;
+                    let elf = ElfLocation::verbatim(
+                        endpoint_artifact(frozen.manifest(), link.core).unwrap_or_default(),
+                    );
+                    Some((
+                        link.core,
+                        RpmsgLog {
+                            index: link.index,
+                            address,
+                            mtu,
+                            elf,
+                        },
+                    ))
+                },
+            )),
             peripherals,
             core_peripherals,
             controllers: core_setup,

@@ -22,9 +22,10 @@ license = "Apache-2.0"
 publish = false
 
 [dependencies]
-consortium-dbg = { features = [
+consortium-dbg-memory = { path = "../../../crates/consortium-dbg-memory", version = "0.8.0" }
+consortium-runtime-app = { default-features = false, features = [
   "decode",
-], path = "../../../crates/consortium-dbg", version = "0.8.0" }
+], path = "../../../crates/consortium-runtime-app", version = "0.8.0" }
 uio = "0.6.0"
 
 [workspace]

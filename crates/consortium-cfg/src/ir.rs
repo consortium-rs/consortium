@@ -495,6 +495,8 @@ pub(crate) struct RpmsgChannel {
     pub index: u32,
     pub compatible: String,
     pub bus: consortium_data::database::schema::RpmsgBus,
+    /// Optional dedicated debug service on this link (address, frame limit).
+    pub debug: Option<(u32, u8)>,
 }
 
 #[derive(Debug, Clone)]
