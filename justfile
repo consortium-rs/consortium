@@ -335,9 +335,10 @@ build-tee-test:
 
 # Run host TEE tests that do not require OP-TEE runtime libraries.
 test-expansion-tee-host:
+    # Host tests link std and can hide a TA dependency enabling a second panic handler.
+    cargo check -p consortium-tee --no-default-features --features ta --target aarch64-unknown-none
     # `ta` is host-agnostic (no optee-teec/Linux deps) and is required for the
-    # tee_command trybuild fixtures to exercise the TA codegen path. CI has no
-    # optee-* bindings, so the `ca` path stays disabled.
+    # tee_command trybuild fixtures to exercise the TA codegen path.
     cargo test -p consortium-tee --no-default-features --features ta
     cargo test -p consortium-macros-impl --test tee
 

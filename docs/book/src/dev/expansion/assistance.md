@@ -33,7 +33,17 @@ its buffer is pre-sized to `MAX_SIZE`. A serialized input over `MAX_SIZE` is rej
 before it is copied. `RkyvCodec` cannot reach a slot at all: the `TeeParam` derive needs
 an owned `Decoded<'buf> = Self`.
 
-Run `just test expansion tee`. Check the trybuild cases in `consortium-tee` and
+Keep client-only dependencies behind `ca`. The TA and Linux client use the
+same Linux target triple, so a target-specific dependency alone can still
+pull `std` into a TA and conflict with the panic handler in `optee_utee`.
+
+`just test expansion tee` checks the shared TA library on
+`aarch64-unknown-none` to catch accidental `std` dependencies before running
+the host tests. To exercise the Linux-targeted TA binary too, set
+`TA_DEV_KIT_DIR` and run `csti check --manifest examples/melt-pot/imx93/Consortium.toml`.
+Confirm that the trusted application step ran.
+
+Check the trybuild cases in `consortium-tee` and
 expansion snapshots in `consortium-macros-impl`. Keep
 `consortium-tee/tests/support/optee_utee_mock.rs` aligned with the typed API
 used by `tests/tee_command_ta.rs`. The host recipe exercises TA expansion.
