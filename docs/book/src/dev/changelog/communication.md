@@ -8,10 +8,28 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Dec 26, 2026
 
+- **COM-A3 test suites.** The [wired runbook](../verification/wired-runs.md)
+  covers W1–W9 on i.MX 93 and STM32MP25. All three peer modes passed
+  against the Rust transports over host pipes. CAN FD now accepts the
+  three zero padding bytes on a 20-byte control frame containing a
+  16-byte hello and its header. Both CAN feature sets passed regression
+  tests. Physical verification remains open.
+
+- **COM-B3 Wired endpoints.** [Manifest wiring](../../content/guide/manifest.md#wired-endpoints)
+  installs UART, classic CAN and CAN FD endpoints. Replace `consortium-ipc-fdcan`
+  with `consortium-ipc-can`, the `ipc-fdcan` runtime feature with `ipc-can`, and
+  `FdcanTransport` and its halves with `CanTransport`, `CanTransportTx` and
+  `CanTransportRx`. The i.MX 93 and STM32MP25 wired manifests passed
+  `csti check`. Host tests cover validation, ownership and reconnect.
+  The available Linux tree lacks the STM32 M33 remoteproc node. Verify
+  STM32 boot with OpenSTLinux and run board traffic under COM-A3.
+
 - **COM-C2.6 Formal CI and model links.** [The drift check](../communication/formal.md#com-c26-model-links-and-evidence)
   verifies 35 bidirectional references. The workflow reports revisions for
   the evidence table. Local negative controls cover renamed functions,
-  changed mappings and missing actions. The draft PR exercise remains pending.
+  changed mappings and missing actions. [PR #132](https://github.com/consortium-rs/consortium/pull/132)
+  and the [merged revision](https://github.com/consortium-rs/consortium/actions/runs/51918633167)
+  passed the formal workflow including the negative controls.
 
 - **COM-C2.7 Production handshake.** [Stateright](../communication/formal.md#com-c27-production-handshake)
   explored 26,708 states with up to two restarts. Stateright and TLC both

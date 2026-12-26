@@ -376,6 +376,13 @@ pub enum Function {
     Driver(Driver),
     Gpio(Gpio),
     IpcChannel(IpcChannel),
+    Wired {
+        core: VisibleCore,
+        link: Box<consortium_data::config::ipc::WiredChannel>,
+        port: ResourceId,
+        /// Receive channel and its dedicated SRAM window.
+        dma: Option<(ResourceId, ResourceId)>,
+    },
     DebugRing {
         core: VisibleCore,
         memory: ResourceId,
@@ -412,6 +419,7 @@ impl Function {
         match self {
             Self::Driver(driver) => (0, driver.name.clone(), 0),
             Self::IpcChannel(channel) => (1, channel.name.clone(), channel.declaration),
+            Self::Wired { link, .. } => (8, link.name.clone(), 0),
             Self::DebugRing { core, .. } => (2, core.to_string(), 0),
             Self::Remoteproc { core, .. } => (3, core.to_string(), 0),
             Self::TimeDriver { core, .. } => (4, core.to_string(), 0),
@@ -449,6 +457,13 @@ impl Function {
                     endpoint.window = map(endpoint.window);
                     endpoint.data = map(endpoint.data);
                     endpoint.ack = endpoint.ack.map(&map);
+                }
+            }
+            Self::Wired { port, dma, .. } => {
+                *port = map(*port);
+                if let Some((channel, memory)) = dma {
+                    *channel = map(*channel);
+                    *memory = map(*memory);
                 }
             }
             Self::DebugRing { memory, .. } => *memory = map(*memory),

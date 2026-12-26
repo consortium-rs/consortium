@@ -46,8 +46,8 @@ mod panic;
 #[cfg(feature = "dbg-rpmsg")]
 pub use consortium_dbg_rpmsg as dbg_rpmsg;
 
-#[cfg(feature = "ipc-fdcan")]
-pub use consortium_ipc_fdcan;
+#[cfg(feature = "ipc-can")]
+pub use consortium_ipc_can;
 
 pub use consortium_core;
 
@@ -115,3 +115,11 @@ macro_rules! static_buf {
 }
 
 pub use static_cell;
+
+/// Include the endpoint module selected by `consortium_builder::build_script::configure()`.
+#[macro_export]
+macro_rules! include_generated {
+    () => {
+        include!(concat!(env!("CSTI_OUT_DIR"), "/consortium.gen.rs"));
+    };
+}

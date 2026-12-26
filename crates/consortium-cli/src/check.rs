@@ -157,7 +157,7 @@ pub async fn run(args: CheckArgs) -> Result<(), CliError> {
     }
 
     let reporter = StickyReporter::new();
-    match check::run_with_reporter(config, &reporter).await {
+    match check::execute(&frozen, plan, &config, Some(&reporter)).await {
         Ok(_) => reporter.finish_success("Check complete"),
         Err(error) => {
             reporter.finish_failure("Check failed");

@@ -190,29 +190,29 @@ fn board(config: &str) -> Machines {
     parse(&fs::read_to_string(repo().join("submodules/imx-sm/configs").join(config)).unwrap())
 }
 
-// Consortium.rich.toml needs grants beyond the fixed FRDM image.
-const MELT_POT: &[&str] = &[
-    "Consortium.bringup.toml",
-    "Consortium.dma.toml",
-    "Consortium.hmi.toml",
-    "Consortium.scmi.toml",
-    "Consortium.tee.toml",
-    "Consortium.toml",
+// rich/Consortium.toml needs grants beyond the fixed FRDM image.
+const BOARD_PROJECTS: &[&str] = &[
+    "hil/bringup",
+    "hil/dma",
+    "hil/hmi",
+    "hil/scmi",
+    "hil/tee",
+    "melt-pot",
 ];
 
 /// The fixed FRDM-i.MX95 image boots `mx95frdmrpmsg.cfg`. Every line a
 /// board test needs is already in it, so no board run waits on a System
 /// Manager rebuild.
 #[test]
-fn frdm_rpmsg_grants_melt_pot_board_tests() {
+fn frdm_rpmsg_grants_board_tests() {
     let frdm = board("other/mx95frdmrpmsg.cfg");
     assert!(
         frdm.contains_key("M7") && frdm.contains_key("AP"),
         "{frdm:?}"
     );
-    let dir = repo().join("examples/melt-pot/imx95");
-    for manifest in MELT_POT {
-        let path = dir.join(manifest);
+    let dir = repo().join("examples/imx95");
+    for manifest in BOARD_PROJECTS {
+        let path = dir.join(manifest).join("Consortium.toml");
         let files = files(&fs::read_to_string(&path).unwrap(), &path);
         let gaps = missing(&parse(snippet(&files)), &frdm);
         assert!(gaps.is_empty(), "{manifest}: {gaps:#?}");
@@ -221,7 +221,7 @@ fn frdm_rpmsg_grants_melt_pot_board_tests() {
 
 #[test]
 fn melt_pot_dma_matches_snapshot() {
-    let path = repo().join("examples/melt-pot/imx95/Consortium.dma.toml");
+    let path = repo().join("examples/imx95/hil/dma/Consortium.toml");
     let files = files(&fs::read_to_string(&path).unwrap(), &path);
     insta::with_settings!({snapshot_path => "snapshots/sm", prepend_module_to_snapshot => false}, {
         insta::assert_snapshot!("melt_pot_dma", rendered(&files));
@@ -230,7 +230,7 @@ fn melt_pot_dma_matches_snapshot() {
 
 #[test]
 fn melt_pot_rich_matches_snapshot() {
-    let path = repo().join("examples/melt-pot/imx95/Consortium.rich.toml");
+    let path = repo().join("examples/imx95/rich/Consortium.toml");
     let files = files(&fs::read_to_string(&path).unwrap(), &path);
     insta::with_settings!({snapshot_path => "snapshots/sm", prepend_module_to_snapshot => false}, {
         insta::assert_snapshot!("melt_pot_rich", rendered(&files));
@@ -264,7 +264,7 @@ fn fixtures_match_snapshots() {
 /// FRDM, so the subset check names the line the board lacks.
 #[test]
 fn lpi2c1_is_not_granted_on_the_frdm() {
-    let path = repo().join("examples/melt-pot/imx95/Consortium.bringup.toml");
+    let path = repo().join("examples/imx95/hil/bringup/Consortium.toml");
     let source = format!(
         "{}\n[peripheral.lpi2c1]\nowner = \"cm7\"\n",
         fs::read_to_string(&path).unwrap()

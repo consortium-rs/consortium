@@ -47,6 +47,8 @@ pub struct CstiWorkspace {
     /// Absolute root of the controller-core firmware crate, when there is
     /// exactly one.
     pub mcu_dir: Option<PathBuf>,
+    /// Endpoint output prepared before invoking Cargo.
+    pub out_dir: Option<PathBuf>,
 }
 
 impl CstiWorkspace {
@@ -55,6 +57,9 @@ impl CstiWorkspace {
         let mut pairs = vec![(CSTI_MANIFEST_PATH_ENV, self.manifest_dir.as_path())];
         if let Some(mcu) = &self.mcu_dir {
             pairs.push((CSTI_MCU_PATH_ENV, mcu.as_path()));
+        }
+        if let Some(dir) = &self.out_dir {
+            pairs.push((consortium_cfg::config::CSTI_OUT_DIR_ENV, dir.as_path()));
         }
         pairs
     }

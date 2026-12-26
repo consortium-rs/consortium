@@ -14,4 +14,4 @@ peerDependencyRules:
     vitest: '*'
 packages:
   - docs/landing
-  - examples/melt-pot/stm32mp25/*
+  - examples/stm32mp25/melt-pot/*

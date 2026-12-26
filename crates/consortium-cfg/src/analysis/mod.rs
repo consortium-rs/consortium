@@ -410,6 +410,39 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
     let core_peripherals = lower_core_peripherals(target, &transceivers, &peripherals);
     let ipc = ShmNode::new(transceivers);
     let mut core_setup = core_setup::controllers(&ipc);
+    let mut wired: Vec<_> = ir
+        .functions()
+        .iter()
+        .filter_map(|f| match f {
+            Function::Wired { link, .. } => Some((**link).clone()),
+            _ => None,
+        })
+        .collect();
+    for link in &mut wired {
+        let resolve = |key: &str| {
+            peripherals
+                .instances
+                .iter()
+                .find(|p| p.key == key && p.interrupts.iter().any(|irq| irq.line.variant.is_some()))
+                .ok_or_else(|| {
+                    CfgError::Manifest(format!("wired peripheral {key} needs an interrupt binding"))
+                })
+        };
+        let port = resolve(&link.peripheral)?;
+        link.peripheral = port.singleton.clone();
+        if let consortium_data::config::ipc::WiredConfig::Uart { dma: Some(dma), .. } =
+            &mut link.config
+        {
+            dma.channel = resolve(&dma.channel)?.singleton.clone();
+            let window = &mut dma.memory;
+            window.base += memory_alias(database, window.base, false);
+            let setup = core_setup.entry(port.owner).or_default();
+            if setup.uncached.len() >= 8 {
+                return Err(CfgError::Manifest("UART DMA exceeds the MPU layout".into()));
+            }
+            setup.uncached.push((window.base, window.length));
+        }
+    }
     for (core, layout) in ir.remoteproc.iter().filter(|(_, l)| l.rpmsg) {
         let link = ir
             .rpmsg
@@ -460,6 +493,7 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
             },
         },
         cores: CoreSetup {
+            wired,
             ipc,
             debug: DebugLogs::new(dbg_rings, ir.debug_mode).with_rpmsg(ir.rpmsg.iter().filter_map(
                 |link| {

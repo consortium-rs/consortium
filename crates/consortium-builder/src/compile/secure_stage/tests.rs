@@ -22,8 +22,7 @@ use std::process::Command;
 use super::*;
 use crate::compile::firmware::objcopy_firmware;
 
-const MANIFEST: &str =
-    include_str!("../../../../../examples/melt-pot/imx93/Consortium.bringup.toml");
+const MANIFEST: &str = include_str!("../../../../../examples/imx93/hil/bringup/Consortium.toml");
 
 const BOOT: u32 = 0x0ffe_0000;
 const RESET: u32 = BOOT + 0x40;

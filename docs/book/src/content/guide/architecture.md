@@ -41,7 +41,7 @@ depend on one another; they meet only in generated code and the runtime crates.
 | Expansion         | `consortium-tee`, `consortium-hmi`, `consortium-hmi-webkit`, `consortium-hmi-pocket`                               | Application services: trusted execution and user interfaces                                                                              |
 | Composition roots | generated `consortium.gen.rs`, `consortium-runtime-app`, `consortium-runtime-mcu`                                  | Wiring the layers together on Linux and on firmware                                                                                      |
 
-A transport never names a chip: a UART or FDCAN link takes the chip HAL's driver
+A transport never names a chip: a UART or CAN link takes the chip HAL's driver
 directly, because the interfaces it needs (`embedded-io-async`, the kernel's CAN frame
 seam) are implemented by the chip HAL itself. The kernel crates and IPC transports are
 `no_std` by default. Linux-only concerns such as UIO, remoteproc, and host-side debug
@@ -72,7 +72,7 @@ the handshake before splitting the transport into its Tx and Rx halves.
 
 The UART transport uses the same byte-transport traits but needs no separate doorbell:
 byte arrival is the notification. Its wire format is a COBS-delimited frame containing
-a logical channel, payload, and little-endian CRC32. The FDCAN transport is likewise
+a logical channel, payload, and little-endian CRC32. The CAN transport is likewise
 doorbell-free: the controller already delimits and checksums frames, so it only segments
 messages into CAN frames and reassembles them, filtering each direction by CAN identifier.
 

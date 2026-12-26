@@ -17,7 +17,7 @@
 use rpmsg_common::Packet;
 use std::time::Duration;
 
-include!("consortium.gen.rs");
+consortium_runtime_app::include_generated!();
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() {

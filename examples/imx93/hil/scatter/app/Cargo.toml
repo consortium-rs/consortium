@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "hil-imx93-scatter-app"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../../shared/application.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace        = true
+consortium-core                  = { features = ["mimx93", "postcard", "std"], workspace = true }
+consortium-ipc-memory            = { features = ["std"], workspace = true }
+consortium-runtime-app.workspace = true
+tokio.workspace                  = true

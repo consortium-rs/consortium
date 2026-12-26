@@ -1,7 +1,7 @@
 # Communication Layer
 
 The communication layer carries typed messages between cores and chips: the transports
-`consortium-ipc-memory`, `-uart`, `-fdcan` and `-rpmsg`, and the `defmt` backends
+`consortium-ipc-memory`, `-uart`, `-can` and `-rpmsg`, and the `defmt` backends
 (`consortium-dbg-memory`, `consortium-dbg-rpmsg`). The traits they implement (the transport traits, `Doorbell`, the
 `ipc` module, and the CAN frame seam in `consortium_hal::bus::can`) are in the contract
 kernel; see [Architecture](../architecture.md). The transports name no chip: a wired
@@ -20,6 +20,7 @@ test cases. The [changelog](../changelog/communication.md) records protocol revi
 
 The [Communication roadmap](../roadmap/communication.md) tracks
 [RPMsg transport and debug logging](com-b1-rpmsg.md) (COM-B1)
-and prospective work on
-[COM-C1 zero-copy transfers](com-c1-zero-copy.md) and
-[COM-C2 formal models](com-c2-formal-models.md).
+and [COM-C1 zero-copy transfers](com-c1-zero-copy.md).
+
+The [COM-C2 plan](com-c2-formal-models.md) is implemented. See the
+[formal checks](formal.md) for commands, model bounds and CI evidence.

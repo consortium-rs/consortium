@@ -15,20 +15,20 @@ at the board's I/O voltage and disconnect any other driver on those signals.
 | FRDM-i.MX93    | LPUART2 | UART2_TXD to UART2_RXD | SAI1_TXD0 to SAI1_TXC |
 | STM32MP257F-DK | USART6  | PF13 to PF14           | PG5 to PF15           |
 
-From the board's directory under `examples/melt-pot`, build the UART manifest
+From the board's directory under `examples`, build the UART manifest
 against the board's Linux BSP checkout.
 
 ```sh
-CONSORTIUM_UART_CHECK=1 csti build --manifest Consortium.uart.toml --linux /path/to/bsp-linux --dist dist-uart
+csti build --manifest hil/uart/Consortium.toml --linux /path/to/bsp-linux --dist dist-uart
 ```
 
 Boot with the generated device tree and ownership configuration. Copy
 `dist-uart` and `scripts/hil/run.sh` to the board and run as root.
 
 ```sh
-sh run.sh imx93 dist-uart
+sh run.sh imx93 uart dist-uart
 # On STM32MP257F-DK
-sh run.sh stm32mp25 dist-uart
+sh run.sh stm32mp25 uart dist-uart
 ```
 
 The runner allows 150 seconds for the million-byte transfer and grades the

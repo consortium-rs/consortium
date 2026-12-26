@@ -19,7 +19,7 @@ own connection, so apply a deadline where needed. Keep static buffers alive
 for the full connection.
 
 The default `no_std` build enables `macros` and `ipc-shm`. Add `ipc-uart`,
-`ipc-fdcan` or `dbg` as needed. Match the chip feature to the firmware target.
+`ipc-can` or `dbg` as needed. Match the chip feature to the firmware target.
 
 [API reference](https://docs.rs/consortium-runtime-mcu) · [Guide](https://book.csti.dev/content/guide/runtime.html)
 

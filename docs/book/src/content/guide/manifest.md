@@ -92,8 +92,8 @@ The conventional application name is `linux`; controller names include `cm33` an
 ### `[[ipc.channel]]`
 
 Choose `pattern = "memory"` for shared memory or [RPMsg](#rpmsg) for a Linux-hosted virtio bus.
-The fields below describe the memory pattern. UART and FDCAN are available through
-their Rust APIs.
+The fields below describe the memory pattern. For a dedicated UART or CAN controller,
+see [wired endpoints](#wired-endpoints).
 
 | Field                   | Meaning                                                       |
 | ----------------------- | ------------------------------------------------------------- |
@@ -150,6 +150,59 @@ limit is 495 bytes between Consortium endpoints or 496 with a foreign peer.
   with `--linux` to check the selected board's reservations.
 
 See [connecting the generated channel](../../communication/index.md#rpmsg).
+
+### Wired endpoints
+
+Use one `[[ipc.wired]]` per dedicated MCU peripheral. Declare its clock, owner
+and pins under the usual clock and peripheral tables. The peer can live on
+another board. Enable `ipc-uart` or `ipc-can` on `consortium-runtime-mcu` and
+keep the `consortium-ipc-memory` endpoint dependency. Generated `init()` binds
+interrupts, allocates static buffers and consumes the driver and any RX DMA
+channel. The returned `Peripherals` omits those resources.
+
+```toml
+[[ipc.wired]]
+name = "serial"
+peripheral = "lpuart2"
+role = "secondary"
+tx = "SensorReading"
+rx = "Command"
+mtu = 128
+config = { pattern = "uart", chan = 7, baud = 115_200 }
+
+[[ipc.wired]]
+name = "bus"
+peripheral = "can1"
+role = "primary"
+tx = "Command"
+rx = "SensorReading"
+mtu = 128
+config = { pattern = "can", tx_id = 0x220, rx_id = 0x221, bitrate = 500_000 }
+```
+
+Use opposite roles and swap the local `tx` and `rx` message types at the peer.
+Match the codec (default `postcard`) and payload MTU (16–65,535 bytes).
+The role orders the types in the hello fingerprint. Connect each endpoint
+independently with [the channel token](../../communication/index.md#wired-links).
+
+- UART uses 8N1 and a shared byte-sized `chan`. Set `rts_cts = true` only
+  with both pins routed. Omit `dma` for interrupt-driven reception. For
+  continuous RX, add `dma = { channel = "dma3_ch19", memory = { base = 0x00488000, length = 1024 } }`
+  inside the UART config on i.MX 93. Assign the DMA channel to the same
+  core. Select DMA-accessible SRAM and reserve an aligned power-of-two
+  window of 64–16,384 bytes. Keep the uncached MPU mapping in effect.
+  STM32 reserves the first 32 bytes for a link node. Check the board's
+  DMA request route and memory permissions before use.
+- CAN uses different TX and RX identifiers. Reverse them at the peer.
+  The default is classic CAN with standard 11-bit identifiers. Set
+  `extended = true` for 29-bit identifiers. Supplying `data_bitrate`
+  selects CAN FD. Match both rates at the peer. The controller filters
+  the RX identifier into its FIFO and the transport checks it again.
+
+Complete compile examples are in
+[i.MX 93](https://github.com/consortium-rs/consortium/blob/main/examples/imx93/ipc-wired/Consortium.toml)
+and [STM32MP25](https://github.com/consortium-rs/consortium/blob/main/examples/stm32mp25/ipc-wired/Consortium.toml).
+Check pin availability, transceivers and termination on your board.
 
 ### `[dbg]` and `[dbg.<core>]`
 

@@ -7,10 +7,9 @@
 [SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
 [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks additional parts.
 
-Each board has a `Consortium.platform.toml` beside its bring-up manifest: the bring-up
+Each board has a `hil/platform/Consortium.toml` beside its bring-up manifest: the bring-up
 body (IPC, the debug ring, the time driver) plus resources the controller core owns.
-The generated module hands those out, `mcu/build.rs` sees them and sets
-`cfg(platform_check)`, and the firmware runs `mcu/src/platform_check.rs` once after
+The suite firmware runs `shared/platform_check.rs` once after
 `init()`, before the IPC stages. It prints graded `HIL P<n> PASS`/`FAIL` lines into the
 debug ring, so `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages. The
 application adds one measurement, `HIL R1`: the firmware's 1 s send period on Linux's
@@ -28,19 +27,15 @@ and tree. On the build host, in the Linux container (`just linux-full`), from th
 board's example directory:
 
 ```bash
-csti build --linux /root/linux --manifest Consortium.platform.toml --dist dist-platform
+csti build --linux /root/linux --manifest hil/platform/Consortium.toml --dist dist-platform
 ```
 
 Then:
 
-1. **Restore the committed generated files.** The build rewrites
-   `mcu/src/consortium.gen.rs`, `app/src/consortium.gen.rs` and `mcu/memory.x`;
-   `git checkout` them before committing anything.
-2. **Copy `dist-platform/` to the board, `sync`, and compare `md5sum` of
+1. **Copy `dist-platform/` to the board, `sync`, and compare `md5sum` of
    `firmware/<core>.elf`** with the build's. An unsynced copy reverts on power-off.
-3. **Run it** as root: `sh run.sh <board> dist-platform`. `run.sh` sees `HIL P1` in the
-   firmware ELF and runs for 25 s (R1 needs ten send periods after the handshake).
-4. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry each
+2. **Run it** as root: `sh run.sh <board> platform dist-platform`. The platform suite runs for 25 s (R1 needs ten send periods after the handshake).
+3. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry each
    item closes with. Copy the stage table and every `HIL P` line into it.
 
 Run from a power-on reset: earlier runs leave state behind
@@ -118,7 +113,7 @@ to input. Without it, expect `true/true/true`. The middle sample reports whether
 the input followed the low drive. Only the released sample tests the pull-up.
 A high middle sample with a jumper fitted calls for a wiring check even if P6 passes.
 
-Run P7 as `RESTART=1 sh run.sh imx93 dist-platform`. With remoteproc offline,
+Run P7 as `RESTART=1 sh run.sh imx93 platform dist-platform`. With remoteproc offline,
 the script clears the 256-byte CIPC descriptor and 16-byte CDBG header before
 both starts. P7 requires fresh P1–P6 passes in
 `/tmp/hil-imx93-<timestamp>-restart.log`. It prints the kernel messages from
@@ -170,10 +165,10 @@ Resources: LPUART3 on GPIO_IO14/15 with `clock = { expect = 24_000_000 }`, and C
 Then the refusal build, as a second run:
 
 ```bash
-csti build --linux /root/linux --manifest Consortium.refusal.toml --dist dist-refusal
+csti build --linux /root/linux --manifest hil/refusal/Consortium.toml --dist dist-refusal
 ```
 
-`sh run.sh imx95 dist-refusal` grades P1–P4 again plus **P5**: LPI2C1, which the FRDM's
+`sh run.sh imx95 refusal dist-refusal` grades P1–P4 again plus **P5**: LPI2C1, which the FRDM's
 System Manager keeps for itself, is refused at its clock claim as
 `NotGranted(Denied(_))` rather than faulting.
 

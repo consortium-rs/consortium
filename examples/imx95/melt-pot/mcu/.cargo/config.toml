@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[build]
+target = "thumbv7em-none-eabihf"
+
+[env]
+DEFMT_LOG = "info,melt_pot_imx95_mcu=trace,consortium_ipc_memory=trace,consortium_runtime_mcu=trace"

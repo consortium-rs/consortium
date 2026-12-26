@@ -26,7 +26,7 @@
 //!
 //! - **Not self-describing.** Both ends must agree on the type. In this workspace
 //!   that is arranged by sharing one message crate (see
-//!   `examples/melt-pot/shared`); a field added on one side only will misparse
+//!   `examples/shared`); a field added on one side only will misparse
 //!   rather than error cleanly.
 //! - **Encode fails, never truncates.** `postcard::to_slice` errors when the
 //!   destination is too small, so a channel whose scratch buffer is under-sized

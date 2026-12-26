@@ -3,6 +3,35 @@
 What each finished `CLN` item changed and how it was checked. The
 [roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
 
+## Dec 26, 2026
+
+- **CLN-D1.** [Family projects](../verification/index.md#project-map) separate
+  examples from board tests. Each suite selects its own endpoints and the runner
+  grades an explicit stage list. The 32 migrated IR snapshots are unchanged.
+  Checked all 52 projects and staged i.MX 93 bring-up against Linux. No board
+  runs were performed for this migration.
+
+- **CLN-D2.** [Endpoint generation](../../content/guide/build-and-deploy.md#endpoint-generation-and-editor-setup)
+  now publishes modules and linker maps in per-configuration directories
+  under `target/consortium/generated/`. The fingerprint covers the manifest,
+  Cargo inputs, builder and protocol versions, and the rendered results of
+  schema and chip resolution. Publication uses a project lock and atomic
+  file replacement. The CLI sends path metadata directly to the caller.
+  Standalone Cargo checks stage the module in Cargo's `OUT_DIR` so
+  rust-analyzer can index endpoints outside the project workspace.
+  The templates, examples and RPMsg harness use the runtime macros.
+  Linker snapshots now live with the configuration tests.
+
+  Checked all 34 example manifests with `csti generate`, all nine Rust app
+  and firmware crates with standalone Cargo checks, and representative
+  projects with `csti check`. Built and staged the wired i.MX 93 example
+  and a new i.MX 93 project. Verified concurrent generation, unchanged
+  rebuilds, missing outputs, manifest switches, missing CLI diagnostics
+  and prepared builds without CLI recursion. Confirmed rust-analyzer
+  completion and go-to-definition for `init` on Linux and Cortex-M33.
+  The toolchain, composition and maintenance suites passed. Board runs
+  remain under [COM-A3](../roadmap/communication.md#com-a-horizon-1).
+
 ## Dec 25, 2026
 
 - **CLN-E.** The [User Guide](../../content/guide/index.md) now leads into

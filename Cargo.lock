@@ -567,9 +567,12 @@ dependencies = [
  "consortium-cfg",
  "consortium-core",
  "consortium-tee",
+ "fs2",
  "object 0.41.1",
  "serde",
+ "serde_json",
  "syn 3.0.10",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "toml",
@@ -769,7 +772,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "consortium-ipc-fdcan"
+name = "consortium-ipc-can"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
@@ -930,7 +933,7 @@ dependencies = [
  "consortium-core",
  "consortium-dbg-memory",
  "consortium-dbg-rpmsg",
- "consortium-ipc-fdcan",
+ "consortium-ipc-can",
  "consortium-ipc-memory",
  "consortium-ipc-uart",
  "consortium-macros",
@@ -2286,7 +2289,11 @@ name = "melt-pot-shared"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
+ "consortium-hal",
+ "consortium-ipc-can",
+ "consortium-ipc-uart",
  "serde",
+ "tokio",
 ]
 
 [[package]]

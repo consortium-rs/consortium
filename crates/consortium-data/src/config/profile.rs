@@ -70,6 +70,13 @@ pub struct Profile {
     pub workspace: Workspace,
 }
 
+/// Directory containing the generated Rust module for an endpoint.
+pub const CSTI_OUT_DIR_ENV: &str = "CSTI_OUT_DIR";
+/// Standalone Cargo adapter override for the system manifest file.
+pub const CSTI_MANIFEST_ENV: &str = "CSTI_MANIFEST";
+/// Standalone Cargo adapter override for the CLI executable.
+pub const CSTI_ENV: &str = "CSTI";
+
 /// Environment variable the builder sets on every endpoint `cargo` invocation to
 /// the absolute directory containing `Consortium.toml`.
 pub const CSTI_MANIFEST_PATH_ENV: &str = "CSTI_MANIFEST_PATH";

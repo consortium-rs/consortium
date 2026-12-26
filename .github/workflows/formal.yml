@@ -7,7 +7,7 @@ on:
       - 'formal/**'
       - 'crates/consortium-ipc-memory/**'
       - 'crates/consortium-ipc-uart/**'
-      - 'crates/consortium-ipc-fdcan/**'
+      - 'crates/consortium-ipc-can/**'
       - 'crates/consortium-hal/src/bus/can**'
       - 'crates/consortium-core/**'
       - 'Cargo.toml'

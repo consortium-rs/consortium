@@ -56,6 +56,17 @@ enum Command {
     /// `cargo check`, without building or packaging anything.
     Check(CheckArgs),
 
+    /// Generate Rust modules and firmware linker maps without running Cargo.
+    Generate {
+        #[arg(long, default_value = "Consortium.toml")]
+        manifest: std::path::PathBuf,
+        /// Select metadata for one endpoint crate.
+        #[arg(long)]
+        endpoint_path: Option<std::path::PathBuf>,
+        #[arg(long, default_value = "text", value_parser = ["text","json"])]
+        format: String,
+    },
+
     /// Compare board designs with the manifest.
     #[command(subcommand)]
     Eda(eda::Command),
@@ -103,6 +114,28 @@ async fn main() -> ExitCode {
     let result = match cli.command {
         Command::Build(args) => build::run(args).await,
         Command::Eda(command) => return eda::run(command),
+        Command::Generate {
+            manifest,
+            endpoint_path,
+            format,
+        } => consortium_builder::run_generate(&manifest, endpoint_path.as_deref())
+            .await
+            .map_err(CliError::from)
+            .and_then(|entries| {
+                if format == "json" {
+                    let json = if endpoint_path.is_some() {
+                        serde_json::to_string(&entries[0])
+                    } else {
+                        serde_json::to_string(&entries)
+                    };
+                    println!("{}", json.map_err(|e| e.to_string())?);
+                } else {
+                    for entry in entries {
+                        println!("{}", entry.out_dir.display());
+                    }
+                }
+                Ok(())
+            }),
         Command::Check(args) => check::run(args).await,
         Command::Fetch(args) => fetch::run(args).await,
         Command::New(args) => new::run(args).map_err(CliError::from),

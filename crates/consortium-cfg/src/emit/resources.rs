@@ -428,6 +428,16 @@ impl Details {
                         ),
                     );
                 }
+                Function::Wired {
+                    link, port, dma, ..
+                } => {
+                    note(*port, format!("wired IPC {:?}", link.name));
+                    if let Some((channel, memory)) = dma {
+                        for id in [channel, memory] {
+                            note(*id, format!("UART RX DMA {:?}", link.name));
+                        }
+                    }
+                }
                 Function::DebugRing { core, memory, .. } => {
                     note(*memory, format!("defmt ring of {core}"))
                 }

@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# SUP-C1.8 board run: the bring-up manifest plus resources the M33 owns, chosen
+# from what the DK's reference configuration gives CID2 (CubeMX
+# `CortexM33NS` in `references/stm32mp257f-dk/stm32mp257f-dk.ioc`). The
+# firmware runs
+# `../../shared/platform_check.rs`, which prints graded `HIL P1`..`HIL P5` lines
+# before the IPC stages. Build with
+# `csti build --manifest Consortium.toml --dist dist-platform`; the
+# runbook is `docs/book/src/dev/verification/platform-runs.md`.
+
+# melt-pot on STM32MP257: CA35 Linux application + CM33 real-time firmware.
+# The CM0+ low-power core is intentionally not used by this example.
+
+[profile]
+# The Rust compile targets are looked up from the embedded chip database for
+# this chip (CM33 firmware target and CA35 application target); they are not
+# listed here.
+chip = "stm32mp257fak3"
+# Development board whose device tree the Linux device tree is built on. Its full
+# file stem is matched against the vendor DTS database; omit it to build on the
+# generic `stm32mp257.dtsi` instead.
+devkit      = "stm32mp257f-dk"
+shared      = "../../../shared"
+deploy_root = "/opt/consortium"
+# sysroot     = "/workspace/stm32mp-yocto-bsp/build-openstlinuxweston-stm32mp2/tmp-glibc/sysroots"
+sysroot       = "/"
+kernel_recipe = "linux-stm32mp"
+# Each endpoint crate is its own Cargo project with its own `target/` (they are
+# excluded from the repository workspace), so the AP embeds the firmware's debug
+# ELF relative to `CSTI_MCU_PATH`. `unified` would instead expect every endpoint
+# in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
+workspace = "nested"
+
+# Optional per-field overrides inherit the recommended STM32MP25 CM33 DDR defaults.
+# [remoteproc.cm33]
+# vector = { origin = 0x80100000, length = 0x00001000 }
+# flash = { origin = 0x80101000, length = 0x007ff000, reserve = true }
+# shmem = { origin = 0x812f7000, length = 0x00001000, reserve = true }
+# ram   = { origin = 0x80a00000, length = 0x00100000, reserve = true }
+
+# The mandatory `SHMEM` window is the last page before Linux's virtio rings.
+
+[endpoints]
+# Runtime endpoint name -> crate root. `cm33` is the single remote coprocessor.
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+# How the AP consumes the defmt rings: "auto" forwards decoded frames to
+# `tracing`; "interface" hands back reader handles.
+mode = "auto"
+
+# defmt ring for the CM33, in SRAM2 (see the stm32mp25 chip database), just
+# above the IPC region below.
+[dbg.cm33]
+memory = { base = 0x00062000, length = 0x2000 }
+mtu    = 64
+
+# One shared descriptor + slots for the sensor channel, signalled over IPCC1.
+# The region lives in SRAM2 (base 0x00060000 in the stm32mp25 chip database);
+# the CM33 reaches it through the raw physical base and the CA35 maps the same
+# memory through its UIO device.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 0, type = "Command" }
+party.cm33    = { chan = 1, type = "SensorReading" }
+config.memory = { base = 0x00064000, length = 0x4000 }
+mtu           = 128
+
+# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+[clock.hse]
+rate = 40_000_000
+
+# HIL P4: USART6 on the expansion header's PF13 (TX, pin 8) and PF14 (RX, pin 10),
+# which the DK reference configuration gives the M33 and Linux leaves disabled. A
+# jumper across pins 8 and 10 turns the transmit check into a loopback.
+[peripheral.usart6]
+owner  = "cm33"
+pin.tx = "PF13"
+pin.rx = "PF14"
+
+# Carried from SUP-A4: the I2C check, now with its pads muxed and its RCC gate
+# opened by the claim seam instead of a hand-written write. Nothing answers the
+# probe address, so each probe is expected to end in an error.
+[peripheral.i2c1]
+owner     = "cm33"
+frequency = 100_000
+pin.scl   = { bias = "pull-up", drive = "open-drain", pad = "PG13" }
+pin.sda   = { bias = "pull-up", drive = "open-drain", pad = "PI1" }
+
+# HIL P5: the orange LED (LED3) and the USER2 button, which has a pull-up on
+# the board and reads high while it is not pressed.
+[gpio]
+PH6  = { active = "low", initial = "inactive", mode = "output", name = "orange_led", owner = "cm33" }
+PC11 = { bias = "pull-up", mode = "input", name = "user2", owner = "cm33" }

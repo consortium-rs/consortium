@@ -105,7 +105,10 @@ pub fn initialize_instances(
         ty_crate,
         hal_crate,
         available,
-        &super::rpmsg::Bindings::default(),
+        (
+            &super::rpmsg::Bindings::default(),
+            &super::wired::Bindings::default(),
+        ),
     )
 }
 
@@ -116,7 +119,7 @@ pub(super) fn initialize_all(
     ty_crate: &Path,
     hal_crate: &str,
     available: &[String],
-    rpmsg: &super::rpmsg::Bindings,
+    (rpmsg, wired): (&super::rpmsg::Bindings, &super::wired::Bindings),
 ) -> TokenStream {
     let (mut doorbell_params, sources) = node.doorbell_sources(core, available);
     doorbell_params.extend(rpmsg.singleton.clone());
@@ -193,6 +196,8 @@ pub(super) fn initialize_all(
         .collect::<Vec<_>>();
 
     markers.extend(rpmsg.markers.iter().cloned());
+    markers.extend(wired.markers.iter().cloned());
+    let wired_types = &wired.items;
     let rpmsg_types = &rpmsg.items;
     let rpmsg_install = &rpmsg.install;
     let installer = if core == VisibleCore::Ap {
@@ -231,6 +236,7 @@ pub(super) fn initialize_all(
         ::consortium_ipc_memory::channels!(#(#markers),*);
         #(#instance_impls)*
         #rpmsg_types
+        #wired_types
         #installer
     }
 }

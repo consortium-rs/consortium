@@ -56,7 +56,7 @@ and then generated**:
   facade, and the `ipc` typed channels and transceivers.
 - **IPC transports** — shared memory (`consortium-ipc-memory`), COBS/CRC-framed
   serial links (`consortium-ipc-uart`), segmented CAN and CAN FD
-  (`consortium-ipc-fdcan`), and Linux-hosted RPMsg (`consortium-ipc-rpmsg`).
+  (`consortium-ipc-can`), and Linux-hosted RPMsg (`consortium-ipc-rpmsg`).
 - **TEE** — `consortium-tee` OP-TEE contracts: `TeeParam` conversion between Rust values
   and TEE value/memref slots, codec-backed serialized parameters, and derive macros
   shared by the client-application and trusted-application sides.
@@ -93,7 +93,7 @@ just test communication host
 Running `just` with no arguments lists the recipes. The end-to-end flow is
 `csti build --linux <KERNEL_TREE>`, which runs the `Consortium.toml` pipeline and
 assembles a `dist/` staging tree; see
-`examples/melt-pot/` for worked i.MX93, i.MX95, and STM32MP25 systems, and
+`examples/` for worked i.MX93, i.MX95, and STM32MP25 systems, and
 [the book](https://book.csti.dev) for the manifest reference.
 
 On macOS, route Rust builds and tests through the Linux container recipes (for example

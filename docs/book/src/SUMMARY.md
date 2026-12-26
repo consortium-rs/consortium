@@ -67,6 +67,7 @@
     - [UART Hardware Check](dev/verification/uart-runs.md)
     - [SPI and I²C Hardware Checks](dev/verification/serial-bus-runs.md)
     - [DMA Hardware Check](dev/verification/dma-runs.md)
+    - [Wired IPC Hardware Runs](dev/verification/wired-runs.md)
     - [CAN Hardware Check](dev/verification/can-runs.md)
     - [Timer Hardware Check](dev/verification/timer-runs.md)
     - [Re-runs Without a Cold Reset](dev/verification/rerun-state.md)

@@ -1194,6 +1194,11 @@ pub struct RingBufferedUartRx<'d, 'dma> {
     rx: UartRx<'d, Async>,
 }
 
+// SAFETY: The ring's raw source is the fixed UART data register. The
+// receiver owns the RX half and exclusively borrows the DMA channel and
+// storage for its lifetime. Moving it transfers those rights together.
+unsafe impl Send for RingBufferedUartRx<'_, '_> {}
+
 struct DmaRequestGuard {
     regs: USART,
     tx: bool,

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name    = "stm32mp25-ipc-uart-mcu"
+version = "0.8.0"
+edition = "2024"
+publish = false
+build   = "../../../shared/firmware.rs"
+
+[build-dependencies]
+consortium-builder.workspace = true
+
+[dependencies]
+melt-pot-shared.workspace         = true
+consortium-core                   = { features = ["defmt", "postcard"], workspace = true }
+consortium-ipc-memory             = { features = ["defmt"], workspace = true }
+consortium-runtime-mcu            = { features = ["dbg", "defmt", "ipc-uart", "macros"], workspace = true }
+consortium-hal-stm32mp2.workspace = true
+cortex-m.workspace                = true
+cortex-m-rt.workspace             = true
+defmt.workspace                   = true
+embassy-executor.workspace        = true
+embassy-time.workspace            = true

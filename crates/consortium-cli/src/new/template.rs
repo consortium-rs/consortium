@@ -288,6 +288,10 @@ pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
         ),
         file("shared/src/lib.rs", vars.fill(SHARED_LIB)),
         file("app/Cargo.toml", app_cargo(project, &chip, &vars)),
+        file(
+            "app/build.rs",
+            "fn main() {\n    consortium_builder::build_script::configure();\n}\n".to_string(),
+        ),
         file("app/src/main.rs", app_main(project, &vars)),
         file("mcu/Cargo.toml", mcu_cargo(project, &chip, &vars)),
         file("mcu/build.rs", MCU_BUILD.to_string()),
@@ -509,6 +513,15 @@ fn gitignore(project: &Project) -> String {
     out
 }
 
+fn add_build_script(out: &mut String, src: &Source) {
+    out.push_str("\n[build-dependencies]\n");
+    out.push_str(&src.dep(
+        "consortium-builder",
+        r#"default-features = false, features = ["build-script"]"#,
+    ));
+    out.push('\n');
+}
+
 fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
     let src = &project.source;
     let feature = chip.feature;
@@ -552,9 +565,7 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
     deps.push("tracing = \"0.1\"".to_string());
 
     let mut out = vars.fill(
-        "# Built by `csti build`, which first writes the `src/consortium.gen.rs` this crate
-# `include!`s (UIO bring-up, IPC channels, defmt console) from `../Consortium.toml`.
-[package]
+        "[package]
 description       = \"{{name}} Linux application ({{ap_core}})\"
 edition.workspace = true
 name              = \"{{name}}-app\"
@@ -567,6 +578,7 @@ version.workspace = true
     );
     out.push_str(&deps.join("\n"));
     out.push('\n');
+    add_build_script(&mut out, src);
     out
 }
 
@@ -636,10 +648,7 @@ fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
     ];
 
     let mut out = vars.fill(
-        "# Built by `csti build`, which first writes the `src/consortium.gen.rs` this crate
-# `include!`s (IPC channels, MPU/NVIC and time-driver bring-up) and `memory.x`
-# from `../Consortium.toml`, then post-processes the ELF for Linux remoteproc.
-[package]
+        "[package]
 description       = \"{{name}} {{mcu_name}} firmware ({{part}})\"
 edition.workspace = true
 name              = \"{{name}}-mcu\"
@@ -660,6 +669,7 @@ test = false
         out.push_str(&src.dep("consortium-pmi-cmse", r#"features = ["mimx93"]"#));
     }
     out.push('\n');
+    add_build_script(&mut out, src);
     out
 }
 
@@ -761,7 +771,7 @@ const APP_HEADER: &str = "//! {{name}} Linux application on the {{part}}'s {{ap_
 
 use {{snake}}_shared::{Command, Telemetry};
 
-include!(\"consortium.gen.rs\");
+consortium_runtime_app::include_generated!();
 
 /// Reporting period requested from the firmware.
 const PERIOD_MS: u32 = 1_000;
@@ -878,12 +888,7 @@ fn tee_tag(value: u32) -> consortium_tee::TeeResult<u32> {
 ";
 
 const MCU_BUILD: &str = "fn main() {
-    // `csti build` writes `memory.x` here from the lowered remoteproc layout.
-    // Cargo links workspace members from the workspace root, so point the linker
-    // at this directory explicitly for `link.x`'s `INCLUDE memory.x`.
-    let dir = std::env::var(\"CARGO_MANIFEST_DIR\").unwrap();
-    println!(\"cargo:rustc-link-search={dir}\");
-    println!(\"cargo:rerun-if-changed=memory.x\");
+    consortium_builder::build_script::configure();
 
     // `--nmagic` keeps the image compact (no page-alignment padding), `link.x` is
     // cortex-m-rt's linker script, and `defmt.x` lays out defmt's string table.
@@ -916,7 +921,7 @@ use embassy_executor::Spawner;
 use embassy_time::{Instant, Timer};
 use {{snake}}_shared::{Command, Telemetry};
 
-include!(\"consortium.gen.rs\");
+consortium_runtime_mcu::include_generated!();
 
 /// Reporting period used until the application asks for another.
 const DEFAULT_PERIOD_MS: u32 = 1_000;

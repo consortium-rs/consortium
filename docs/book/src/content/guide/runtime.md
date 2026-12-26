@@ -28,7 +28,7 @@ Fixed-width integers are intentional. References, pointers, function pointers,
 ```rust,ignore
 use consortium_ipc_memory::Transceiver;
 
-include!("consortium.gen.rs");
+consortium_runtime_app::include_generated!();
 
 #[consortium_runtime_app::main]
 async fn main() -> Result<(), ConsortiumError> {
@@ -56,7 +56,7 @@ not dangle an endpoint.
 use consortium_ipc_memory::Transceiver;
 use embassy_executor::Spawner;
 
-include!("consortium.gen.rs");
+consortium_runtime_mcu::include_generated!();
 
 #[consortium_runtime_mcu::main]
 async fn main(_spawner: Spawner) -> Result<(), ConsortiumError> {
@@ -129,9 +129,9 @@ Firmware enables the chip HAL's `rt` feature so the `#[interrupt]` macro and PAC
 table are available to that generated code, and writes no doorbell vectors in `main.rs`.
 A manifest-owned I2C instance is bound in the generated `Irqs` struct, which its async
 constructor takes (`I2c::new(p.LPI2C1, Irqs, …)`); the constructor enables the line and
-generated `init` only sets its priority. Other peripherals the application drives
-directly — a buffered UART, FDCAN — still need a handler written by the application
-that forwards to the HAL's per-instance interrupt hook. A core the chip PAC's interrupt table does not describe
+generated `init` only sets its priority. For [wired endpoints](manifest.md#wired-endpoints), generated `init()`
+also constructs the driver and installs the transport before returning the
+channel token. A core the chip PAC's interrupt table does not describe
 (STM32MP2's CM0+) keeps writing its doorbell vectors by hand.
 
 ## Receiving and codecs

@@ -1,5 +1,0 @@
-# Per-crate build outputs and `csti build` staging trees. The generated
-# `src/consortium.gen.rs` modules are committed.
-**/target/
-**/dist/
-**/dist-*/

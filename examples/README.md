@@ -18,70 +18,44 @@ Both directions also have [FRDM-i.MX93 and FRDM-i.MX95 builds](rpmsg-c-firmware/
 engine, built against the npm `@pocketjs/framework`. The `consortium-hmi-pocket`
 headless test and `kiosk` example load its `dist/` output.
 
-## melt-pot
+## Family projects
 
-A full-stack demo: a real-time coprocessor streams simulated temperature
-readings over shared-memory IPC to a Linux application, which runs an OP-TEE
-threshold check and serves the verdict to a Cog/WebKit HMI. It ships for three
-platforms, each using a single coprocessor:
+| Directory               | Platform behavior                         | Chips in this family                                               |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| [stm32mp25](stm32mp25/) | STM32MP2                                  | STM32MP21, STM32MP23, STM32MP25                                    |
+| [imx93](imx93/)         | i.MX 9 without a dedicated system manager | MIMX93, MIMX93W, potentially MIMX91 for Expansion and SUP-F/G only |
+| [imx95](imx95/)         | i.MX 9 with a dedicated system manager    | MIMX95, MIMX952, MIMX937, MIMX94                                   |
 
-| Platform             | AP (Linux) | Coprocessor firmware | IPC doorbell | IPC region          |
-| -------------------- | ---------- | -------------------- | ------------ | ------------------- |
-| `melt-pot/stm32mp25` | CA35       | CM33                 | IPCC1        | SRAM2 (0x0006_4000) |
-| `melt-pot/imx95`     | CA55       | CM7                  | MU7          | OCRAM (0x0048_0000) |
-| `melt-pot/imx93`     | CA55       | CM33                 | MU1          | OCRAM (0x0048_0000) |
+Each manifest selects a concrete board. The groupings describe how to add
+projects and do not imply support for every chip listed.
 
-The STM32MP257 CM0+ and the i.MX95 M33 system-manager cores are intentionally
-not used.
+- `blink` toggles an output every 500 ms. Check pad ownership first. On the
+  DK use PH6. On FRDM use an external LED with a series resistor on GPIO_IO05
+  (i.MX 93) or GPIO_IO14 (i.MX 95).
+- `ipc-memory` and `ipc-rpmsg` send sensor readings to Linux.
+- `ipc-uart` and `ipc-can` on imx93 and stm32mp25 add a wired channel.
+  The combined `ipc-wired` fixture exercises both configurations. These
+  projects need matching external peers for traffic.
+- `scmi` on imx95 reads the BUSAON rate from the System Manager.
+- `melt-pot` combines IPC, debug, a trusted application and a web frontend.
+  `rich` illustrates peripheral and memory allocation.
+- `hil/<suite>` contains individual hardware tests. See the
+  [wired peer instructions](../docs/book/src/dev/verification/wired-runs.md) and
+  [project map and board runbooks](../docs/book/src/dev/verification/index.md#project-map).
 
-`melt-pot/imx93` is the i.MX93 counterpart of `melt-pot/imx95`. Two silicon
-differences show up only through the chip database, not the manifest:
-
-- Its CM33 has no L1 data cache, so `config.cache` is rejected on its channels.
-- Its firmware runs from TCM rather than a DDR carveout — see `[remoteproc.cm33]`
-  in the mimx93 chip database.
-
-On both i.MX parts Linux drives the MU's A window and the M-core its B window, so
-the generated CM33 bring-up builds the MU1 doorbell from `MU1_MUB` and installs
-the `MU1_B` vector. The board DTS wires MU1 to the CM33 remoteproc node as its
-RPMsg mailbox; the generated DTS deletes those `mboxes` so the kernel never
-drives it alongside the IPC channel.
-
-### Layout
-
-```
-melt-pot/
-  shared/                 # IPC message types (SensorReading, Command)
-  <platform>/
-    Consortium.toml       # the manifest the build pipeline consumes
-    app/                  # CA Linux application (HMI + TEE client)
-    mcu/                  # coprocessor firmware
-    ta/                   # OP-TEE trusted application
-    website/              # Cog/WPE HMI frontend
-```
-
-### Building
-
-The per-endpoint crates (`app`, `mcu`, `ta`) are built by the `csti` pipeline,
-not plain `cargo build`. The pipeline reads `Consortium.toml`, resolves the chip
-database, and writes a generated `src/consortium.gen.rs` into each crate (IPC
-endpoints, interrupt vectors, MPU/NVIC and time-driver bring-up on the firmware
-side; UIO bring-up, IPC transceivers, and the defmt console on the app side) that
-the crate `include!`s, and injects the build-time environment that code reads.
-The generated modules are committed, with build-host paths expressed relative to
-`CSTI_MCU_PATH` so they do not differ between machines. The per-endpoint crates
-are excluded from the root workspace and build into their own per-crate
-`target/`; only `shared/` is a workspace member.
+Each project owns its manifest and endpoint crates. Family-specific helpers live
+in `<family>/shared/`. [shared/](shared/) contains common messages, endpoint
+build scripts, application code and HIL logic. Open an endpoint directory in
+your editor with `csti` on PATH. Cargo runs generation through the build script
+and uses the project's `target/consortium/generated/` directory.
 
 ```sh
-csti build --linux <KERNEL_TREE> --manifest examples/melt-pot/stm32mp25/Consortium.toml
-csti build --linux <KERNEL_TREE> --manifest examples/melt-pot/imx95/Consortium.toml
-csti build --linux <KERNEL_TREE> --manifest examples/melt-pot/imx93/Consortium.toml
+csti check --manifest examples/imx93/ipc-memory/Consortium.toml
+csti build --linux /root/linux --manifest examples/imx93/hil/bringup/Consortium.toml --dist dist-bringup
+# On the board, beside the staged tree
+sh scripts/hil/run.sh imx93 bringup dist-bringup
 ```
 
-`csti check` type-checks the same endpoints without linking or staging. On macOS,
-run either inside the Linux container (`just linux-full '...'`, kernel tree at
-`/root/linux`).
-
-Building the HMI requires the Cog/WPE/WebKit development packages to be present
-and version-matched with the vendored `cogcore-sys` bindings.
+Use `just generate-examples` for the full manifest matrix. On macOS run
+Rust commands through `just linux-full '...'`. Full builds need the matching
+BSP, plus the OP-TEE and HMI dependencies for projects using those services.

@@ -6,7 +6,10 @@ Both peers use the same channel and payload MTU. A frame contains the channel,
 payload and little-endian CRC32, COBS-encoded with a zero delimiter.
 Damaged frames are discarded. Reception resumes at a delimiter.
 
-## Connect a link
+Declare `[[ipc.wired]]` with `config.pattern = "uart"` and enable the MCU
+runtime's `ipc-uart` feature for generated setup with optional RTS/CTS and RX DMA.
+
+## Connect a link manually
 
 ```rust,ignore
 use consortium_core::{Connect, Split};

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[workspace]
+resolver = "2"
+members = [
+  "blink/app",
+  "blink/mcu",
+  "hil/*/app",
+  "hil/*/mcu",
+  "ipc-*/app",
+  "ipc-*/mcu",
+  "rich/app",
+  "rich/mcu",
+]
+exclude = ["melt-pot"]
+
+[profile.dev]
+panic     = "abort"
+opt-level = 2
+
+[profile.release]
+panic = "abort"
+lto   = true
+
+[workspace.dependencies]
+consortium-builder = { default-features = false, features = [
+  "build-script",
+], path = "../../crates/consortium-builder", version = "0.8.0" }
+consortium-core = { path = "../../crates/consortium-core", version = "0.8.0" }
+consortium-hal-stm32mp2 = { default-features = false, features = [
+  "defmt",
+  "rt",
+  "stm32mp25x",
+], path = "../../crates/consortium-hal-stm32mp2", version = "0.8.0" }
+consortium-ipc-memory = { default-features = false, path = "../../crates/consortium-ipc-memory", version = "0.8.0" }
+consortium-ipc-rpmsg = { path = "../../crates/consortium-ipc-rpmsg", version = "0.8.0" }
+consortium-runtime-app = { features = [
+  "stm32mp25x",
+], path = "../../crates/consortium-runtime-app", version = "0.8.0" }
+consortium-runtime-mcu = { default-features = false, path = "../../crates/consortium-runtime-mcu", version = "0.8.0" }
+cortex-m = { features = ["critical-section-single-core"], version = "0.7" }
+cortex-m-rt = "0.7"
+defmt = "1.2.0"
+embassy-embedded-hal = { default-features = false, version = "0.6.0" }
+embassy-executor = { default-features = false, features = [
+  "executor-interrupt",
+  "executor-thread",
+  "platform-cortex-m",
+], version = "0.10.0" }
+embassy-futures = "0.1"
+embassy-time = { default-features = false, features = ["tick-hz-1_000_000"], version = "0.5.2" }
+embedded-hal-async = "1.0.0"
+embedded-io = "0.7"
+melt-pot-shared = { path = "../shared", version = "0.8.0" }
+tokio = { features = ["macros", "rt-multi-thread", "sync"], version = "1" }

@@ -15,7 +15,7 @@ export default defineConfig({
   lint: {
     // Bun-managed PocketJS projects outside the pnpm workspace: their deps are not
     // installed here, so type-aware lint cannot resolve their imports.
-    ignorePatterns: ['submodules/**', 'examples/pocket-hmi/**', 'examples/melt-pot/*/hmi/**'],
+    ignorePatterns: ['submodules/**', 'examples/pocket-hmi/**', 'examples/*/hil/hmi/hmi/**'],
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
     options: { typeAware: true, typeCheck: true },

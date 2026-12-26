@@ -11,9 +11,19 @@ delivery guarantees.
 | CAN or CAN FD | Bus timing, schema, MTU and opposite identifier pairs | The receiver reassembles segments. A sequence gap discards an incomplete message.                         |
 | RPMsg         | Linux remoteproc, service, firmware address and mode  | Linux supplies the buffers. A stalled endpoint can hold all 16 receive buffers on a link.                 |
 
-The manifest generates shared-memory endpoints. UART and FDCAN are also
-available directly as Rust transport APIs. Wired peers exchange a hello
-before data traffic. The caller controls the connection timeout.
+## Wired links
+
+Declare a [wired endpoint](../content/guide/manifest.md#wired-endpoints)
+and take the matching channel from generated MCU `init()`.
+
+```rust,ignore
+let mut serial = consortium_ipc_memory::Transceiver::connect(channels.SERIAL).await?;
+let mut bus = consortium_ipc_memory::Transceiver::connect(channels.BUS).await?;
+```
+
+Each call waits for its peer's hello. Set a deadline or start connections
+in separate tasks if either peer can be absent. For manual wiring use
+`consortium_ipc_uart::UartTransport` or `consortium_ipc_can::CanTransport`.
 
 ## RPMsg
 

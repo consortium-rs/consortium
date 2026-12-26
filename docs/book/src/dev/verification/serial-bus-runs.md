@@ -1,6 +1,6 @@
 # SPI and I²C hardware checks
 
-The STM32MP257F-DK firmware runs both checks from `Consortium.serial_buses.toml`.
+The STM32MP257F-DK firmware runs both checks from `hil/serial-buses/Consortium.toml`.
 Use a fixture with access to the assigned pads and disconnect any other drivers
 before attaching the jumpers.
 
@@ -10,14 +10,14 @@ before attaching the jumpers.
 | I²C clock     | PA3 (I2C1 SCL) to PG1 (I2C3 SCL). Pull up to the shared I/O supply. |
 | I²C data      | PA2 (I2C1 SDA) to PG2 (I2C3 SDA). Pull up to the shared I/O supply. |
 
-Build from `examples/melt-pot/stm32mp25` against the board BSP, boot with the
+Build from `examples/stm32mp25` against the board BSP, boot with the
 generated device tree and ownership configuration, then copy the dist directory
 and `scripts/hil/run.sh` to the board.
 
 ```sh
-CONSORTIUM_SERIAL_BUS_CHECK=1 csti build --manifest Consortium.serial_buses.toml \
+csti build --manifest hil/serial-buses/Consortium.toml \
   --linux /path/to/bsp-linux --dist dist-serial-buses
-sh run.sh stm32mp25 dist-serial-buses
+sh run.sh stm32mp25 serial-buses dist-serial-buses
 ```
 
 - **HWCHK-E1.2** sends and compares 8-, 16-, and 32-bit SPI1 frames over HPDMA.

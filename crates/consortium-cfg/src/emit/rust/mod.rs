@@ -37,6 +37,7 @@ pub mod region;
 mod rpmsg;
 pub(crate) mod scmi;
 pub mod time;
+mod wired;
 
 use debug::{DebugLogs, ElfLocation};
 use ipc::ShmNode;
@@ -96,6 +97,7 @@ fn initialize_core(
         .map(Vec::as_slice)
         .unwrap_or_default();
     let rpmsg = rpmsg::bindings(analyses, core, ty_crate);
+    let wired = wired::bindings(analyses, core, ty_crate);
     let endpoints = ipc::initialize_all(
         &ShmNode::new(participating.clone()),
         core,
@@ -103,7 +105,7 @@ fn initialize_core(
         ty_crate,
         &analyses.cores.peripherals.hal_crate,
         available,
-        &rpmsg,
+        (&rpmsg, &wired),
     );
 
     match core {
@@ -115,7 +117,7 @@ fn initialize_core(
             let mut doorbells =
                 ShmNode::new(participating.clone()).doorbell_singletons(core, available);
             doorbells.extend(rpmsg.singleton.clone());
-            return controller_init(analyses, debug, core, endpoints, doorbells, &rpmsg);
+            return controller_init(analyses, debug, core, endpoints, doorbells, &rpmsg, &wired);
         }
         // Other controller families (Cortex-R, RISC-V) have no Cortex-M
         // MPU/NVIC weave yet; emit just the endpoint module.
@@ -328,9 +330,13 @@ fn controller_init(
     endpoints: proc_macro2::TokenStream,
     doorbell_arguments: Vec<syn::Ident>,
     rpmsg: &rpmsg::Bindings,
+    wired: &wired::Bindings,
 ) -> proc_macro2::TokenStream {
     use quote::quote;
 
+    let wired_install = &wired.install;
+    let wired_variant = &wired.variant;
+    let wired_from = &wired.from;
     let setup = analyses.cores.controllers.get(&core);
     let uncached = setup.map_or(&[][..], |setup| setup.uncached.as_slice());
     let mpu_stmts: Vec<_> = uncached
@@ -412,13 +418,17 @@ fn controller_init(
         assignment::Platform::Mmio
     };
     // Peripheral singleton allowlist and interrupt bindings.
-    let assignment = analyses.cores.peripherals.assignment(core, platform);
+    let assignment = analyses
+        .cores
+        .peripherals
+        .assignment(core, platform, &wired.consumed);
     let peripheral_def = assignment.definition;
     let (early_pins, peripheral_init) = if imx93 {
         (assignment.init, TokenStream::new())
     } else {
         (TokenStream::new(), assignment.init)
     };
+    let wired_resources = assignment.consumed;
     let peripheral_value = assignment.value;
     let has_peripherals = assignment.takes_singletons;
     let peripheral_bindings = analyses.cores.peripherals.bindings(core);
@@ -646,6 +656,8 @@ fn controller_init(
             #spawn
             let channels = Channels::take();
             #peripheral_init
+            #wired_resources
+            #wired_install
             let peripherals = #peripheral_value;
             ::consortium_runtime_mcu::log::trace!("consortium controller init: resources ready");
             (peripherals, channels)
@@ -659,8 +671,10 @@ fn controller_init(
         enum ConsortiumError {
             Connect(::consortium_ipc_memory::ConnectError),
             #rpmsg_variant
+            #wired_variant
         }
         #rpmsg_from
+        #wired_from
 
         #[cfg(target_arch = "arm")]
         impl ::core::convert::From<::consortium_ipc_memory::ConnectError>

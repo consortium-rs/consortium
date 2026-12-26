@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# SUP-D runtime run: the bring-up manifest on the M33's SysTick (SUP-D5), plus an
+# interrupt executor (SUP-D2) and a pair of GPIO pads wired to each other for the
+# edge interrupts (SUP-D1). The firmware runs `mcu/src/runtime_check.rs`, which prints graded `HIL D1`, `HIL D2` and `HIL D4`
+# lines before the IPC stages. Fit a jumper across pins 8 and 10 of the 40-pin
+# expansion header (PF13 to PF14, the SUP-C1.8 loopback jumper). Build with
+# `csti build --manifest Consortium.toml --dist dist-runtime`; the runbook
+# is `docs/book/src/dev/verification/runtime-runs.md`.
+
+[profile]
+# SUP-D5: the M33 counts Embassy time on its SysTick, and TIM2 stays free.
+time_driver = "systick"
+# The Rust compile targets are looked up from the embedded chip database for
+# this chip (CM33 firmware target and CA35 application target); they are not
+# listed here.
+chip = "stm32mp257fak3"
+# Development board whose device tree the Linux device tree is built on. Its full
+# file stem is matched against the vendor DTS database; omit it to build on the
+# generic `stm32mp257.dtsi` instead.
+devkit      = "stm32mp257f-dk"
+shared      = "../../../shared"
+deploy_root = "/opt/consortium"
+# sysroot     = "/workspace/stm32mp-yocto-bsp/build-openstlinuxweston-stm32mp2/tmp-glibc/sysroots"
+sysroot       = "/"
+kernel_recipe = "linux-stm32mp"
+# Each endpoint crate is its own Cargo project with its own `target/` (they are
+# excluded from the repository workspace), so the AP embeds the firmware's debug
+# ELF relative to `CSTI_MCU_PATH`. `unified` would instead expect every endpoint
+# in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
+workspace = "nested"
+
+# Optional per-field overrides inherit the recommended STM32MP25 CM33 DDR defaults.
+# [remoteproc.cm33]
+# vector = { origin = 0x80100000, length = 0x00001000 }
+# flash = { origin = 0x80101000, length = 0x007ff000, reserve = true }
+# shmem = { origin = 0x812f7000, length = 0x00001000, reserve = true }
+# ram   = { origin = 0x80a00000, length = 0x00100000, reserve = true }
+
+# The mandatory `SHMEM` window is the last page before Linux's virtio rings.
+
+[endpoints]
+# Runtime endpoint name -> crate root. `cm33` is the single remote coprocessor.
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+# How the AP consumes the defmt rings: "auto" forwards decoded frames to
+# `tracing`; "interface" hands back reader handles.
+mode = "auto"
+
+# defmt ring for the CM33, in SRAM2 (see the stm32mp25 chip database), just
+# above the IPC region below.
+[dbg.cm33]
+memory = { base = 0x00062000, length = 0x2000 }
+mtu    = 64
+
+# One shared descriptor + slots for the sensor channel, signalled over IPCC1.
+# The region lives in SRAM2 (base 0x00060000 in the stm32mp25 chip database);
+# the CM33 reaches it through the raw physical base and the CA35 maps the same
+# memory through its UIO device.
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 0, type = "Command" }
+party.cm33    = { chan = 1, type = "SensorReading" }
+config.memory = { base = 0x00064000, length = 0x4000 }
+mtu           = 128
+
+# The DK boot firmware uses this crystal for the PLL feeding TIM2.
+[clock.hse]
+rate = 40_000_000
+
+# HIL D2: an Embassy interrupt executor on SPI8's line, which nothing else on
+# the M33 raises. Its tasks preempt the thread-mode executor.
+[executor.fast]
+core      = "cm33"
+interrupt = "SPI8"
+priority  = 0x40
+
+# HIL D1: PF13 drives PF14 through the jumper. PF14 takes both edges on its EXTI1
+# line; PF13 is a plain output.
+[gpio]
+PF13 = { initial = "inactive", mode = "output", name = "edge_drive", owner = "cm33" }
+PF14 = { bias = "pull-down", interrupt = "both", name = "edge_sense", owner = "cm33" }

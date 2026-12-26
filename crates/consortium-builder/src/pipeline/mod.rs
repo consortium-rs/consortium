@@ -46,6 +46,7 @@ pub mod dtc;
 pub mod elf_map;
 pub mod fetch;
 pub mod firmware;
+pub mod generate;
 pub mod tee;
 
 use std::collections::HashMap;
@@ -71,11 +72,6 @@ use bitbake::{BitbakeAction, BitbakeError, RecipeSpec};
 use dist::{DistAssemblyError, DistLayout};
 use firmware::FirmwareBuildPlan;
 use tee::TeeToolchain;
-
-/// The file name the generated per-core init module is written as inside a crate
-/// (`src/<GENERATED_MODULE>`). The crate is expected to `include!`/`mod` it.
-const GENERATED_MODULE: &str = "consortium.gen.rs";
-const GENERATED_MEMORY_X: &str = "memory.x";
 
 /// Aggregate error for the build pipeline.
 #[derive(Error, Debug)]
@@ -374,6 +370,7 @@ pub fn resolve_workspace(
         layout,
         manifest_dir,
         mcu_dir,
+        out_dir: None,
     })
 }
 
@@ -537,7 +534,7 @@ async fn run_inner(
 /// Executes an already prepared build plan without loading the BSP a second time.
 pub async fn execute(
     frozen: &Frozen,
-    plan: PipelinePlan,
+    mut plan: PipelinePlan,
     config: PipelineConfig,
     reporter: Option<&dyn BuildReporter>,
 ) -> Result<PathBuf, PipelineError> {
@@ -549,6 +546,13 @@ pub async fn execute(
         config.bitbake.len()
     );
 
+    generate::prepare(
+        frozen,
+        &config.manifest_path,
+        &mut plan.firmware,
+        plan.application.as_mut(),
+        &[],
+    )?;
     let total_steps = plan.firmware.len()
         + usize::from(config.hmi.is_some())
         + usize::from(plan.ta.is_some())
@@ -568,8 +572,6 @@ pub async fn execute(
         let detail = format!("{} ({})", fw.core, fw.config.target);
         let (deploy, original) = steps
             .run("Build firmware", Some(&detail), async {
-                write_generated_module(&fw.config.path, &fw.generated).await?;
-                write_generated_memory_x(&fw.config).await?;
                 let artifacts =
                     FirmwareCompiler::build_with_reporter(fw.config.clone(), reporter).await?;
                 Ok((artifacts.deploy, artifacts.original))
@@ -617,7 +619,6 @@ pub async fn execute(
         let app_detail = app.config.target.clone();
         let application = steps
             .run("Build application", Some(&app_detail), async {
-                write_generated_module(&app.config.path, &app.generated).await?;
                 let app =
                     ApplicationCompiler::build_with_reporter(app.config.clone(), reporter).await?;
                 Ok(app)
@@ -907,62 +908,6 @@ async fn systemd_config(
         description: None,
         restart: SystemdRestartPolicy::OnFailure,
     })
-}
-
-/// Writes a generated init module into a crate at `src/consortium.gen.rs`.
-///
-/// The crate is expected to bring it in with `include!("consortium.gen.rs")` (or
-/// a `mod`), which is how the melt-pot examples wire generated code in.
-async fn write_generated_module(
-    project_dir: &Path,
-    source: &str,
-) -> Result<PathBuf, PipelineError> {
-    let src_dir = project_dir.join("src");
-    tokio::fs::create_dir_all(&src_dir)
-        .await
-        .map_err(|source| {
-            consortium_core::log::trace!("failed to create src dir {}", src_dir.display());
-            PipelineError::GeneratedWrite {
-                path: src_dir.display().to_string(),
-                source,
-            }
-        })?;
-    let path = src_dir.join(GENERATED_MODULE);
-    consortium_core::log::trace!(
-        "writing {} bytes of generated code to {}",
-        source.len(),
-        path.display()
-    );
-    tokio::fs::write(&path, source).await.map_err(|source| {
-        consortium_core::log::trace!("failed to write generated module {}", path.display());
-        PipelineError::GeneratedWrite {
-            path: path.display().to_string(),
-            source,
-        }
-    })?;
-    Ok(path)
-}
-
-/// Writes the structured remoteproc linker memory map into the firmware crate.
-async fn write_generated_memory_x(
-    config: &crate::compile::firmware::FirmwareConfiguration,
-) -> Result<PathBuf, PipelineError> {
-    let layout = config.remoteproc.as_ref().ok_or_else(|| {
-        PipelineError::Codegen(format!(
-            "firmware endpoint {} has no remoteproc memory contract",
-            config.path.display()
-        ))
-    })?;
-    let source = consortium_cfg::emit::rust::memory_x::render(layout)
-        .map_err(|error| PipelineError::Codegen(error.to_string()))?;
-    let path = config.path.join(GENERATED_MEMORY_X);
-    tokio::fs::write(&path, source)
-        .await
-        .map_err(|source| PipelineError::GeneratedWrite {
-            path: path.display().to_string(),
-            source,
-        })?;
-    Ok(path)
 }
 
 #[cfg(test)]

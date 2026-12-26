@@ -88,7 +88,7 @@ fn snapshot(name: &str, body: &str) {
 #[test]
 fn rich_views() {
     for chip in ["imx93", "imx95", "stm32mp25"] {
-        let path = format!("../../examples/melt-pot/{chip}/Consortium.rich.toml");
+        let path = format!("../../examples/{chip}/rich/Consortium.toml");
         let src = fs::read_to_string(&path).unwrap();
         let i = inspect(&src, Path::new(&path));
         assert_eq!(i.stage, Stage::Frozen, "{:?}", i.diagnostics);

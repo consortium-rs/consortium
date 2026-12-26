@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+# HWCHK-E1.5 internal CAN loopback.
+
+[profile]
+chip          = "stm32mp257fak3"
+devkit        = "stm32mp257f-dk"
+shared        = "../../../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-stm32mp"
+workspace     = "nested"
+time_driver   = "systick"
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+[dbg.cm33]
+memory = { base = 0x00062000, length = 0x2000 }
+mtu    = 64
+
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "ipcc1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 0, type = "Command" }
+party.cm33    = { chan = 1, type = "SensorReading" }
+config.memory = { base = 0x00064000, length = 0x4000 }
+mtu           = 128
+
+# Match the DK's boot firmware clock sources.
+[clock.hse]
+rate = 40_000_000
+
+[clock.ck_flexgen_26]
+source = "hsi"
+prediv = 1
+findiv = 1
+
+[peripheral.fdcan1]
+owner = "cm33"

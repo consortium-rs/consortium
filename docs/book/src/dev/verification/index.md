@@ -11,6 +11,29 @@ For Consortium, the ground truth is the code running on real hardware. Host test
 MMIO and mock doorbells cover the protocol logic; the HIL run is what proves a chip's
 doorbell, shared memory, remoteproc load and debug ring work together on a board.
 
+## Project map
+
+From `examples/<family>/`, use the following paths for imx93, imx95 and stm32mp25.
+Each directory has a `Consortium.toml`, an application and firmware.
+
+| Former melt-pot manifest       | Project                                                               | Availability                                       |
+| ------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------- |
+| `Consortium.toml`              | `melt-pot/`                                                           | All three                                          |
+| `Consortium.rich.toml`         | `rich/`                                                               | All three, resource inspection                     |
+| `Consortium.<suite>.toml`      | `hil/bringup/`, `hil/platform/`, `hil/dma/`                           | All three                                          |
+| `Consortium.<suite>.toml`      | `hil/runtime/`, `hil/uart/`, `hil/can/`, `hil/scatter/`, `hil/timer/` | imx93 and stm32mp25                                |
+| `Consortium.serial_buses.toml` | `hil/serial-buses/`                                                   | stm32mp25                                          |
+| `Consortium.<suite>.toml`      | `hil/scmi/`, `hil/refusal/`, `hil/tee/`, `hil/hmi/`                   | imx95                                              |
+| `Consortium.wired.toml`        | `ipc-wired/`                                                          | imx93 and stm32mp25, compile-only combined fixture |
+
+Run `sh scripts/hil/run.sh imx93 platform --stages` on the host to list
+the grading contract. Replace `--stages` with the staged directory on the
+board. The suite name selects the expected application and stages. For
+`ipc-memory` and `ipc-rpmsg`, copy the entire `scripts/hil/` directory.
+These projects use the memory and pair checks in the RPMsg runner below.
+Use the [wired IPC runbook](wired-runs.md) for `ipc-uart`, `ipc-can` and
+`ipc-can-fd` on imx93 and stm32mp25. These suites require a physical peer.
+
 ## Boards
 
 | Board                                                                                             | Controller core | First full HIL pass | Bring-up log                                                                           |
@@ -26,15 +49,15 @@ Later investigations on the same boards are in the
 
 ## Procedure
 
-1. **Build the bring-up tree.** Each melt-pot board has a `Consortium.bringup.toml`
-   (`examples/melt-pot/<board>/`) with only IPC, the debug ring and the time driver, so a
+1. **Build the bring-up tree.** Each family has a `hil/bringup/Consortium.toml`
+   (`examples/<board>/`) with only IPC, the debug ring and the time driver, so a
    run exercises exactly those. Build it in the Linux container with
-   `csti build --linux <kernel> --manifest Consortium.bringup.toml --dist dist-bringup`
+   `csti build --linux <kernel> --manifest hil/bringup/Consortium.toml --dist dist-bringup`
    (add `--skip-remoteproc-check` against a mainline checkout).
 2. **Copy it to the board and check it landed.** Run `sync` before power-cycling, and
    compare the board's `md5sum` of `firmware/<core>.elf` with the build's: an unsynced
    copy reverts on reboot and silently reruns the old firmware.
-3. **Run it** on the board as root: `sh scripts/hil/run.sh <imx93|imx95|stm32mp25> <dist>`.
+3. **Run it** on the board as root: `sh scripts/hil/run.sh <imx93|imx95|stm32mp25> bringup <dist>`.
    It stops the previous run, loads the firmware through remoteproc, runs the application
    for `DURATION` seconds (default 15), and writes `/tmp/hil-<board>-<timestamp>.log`.
 4. **Read the stage table.** The application and the firmware print `HIL A<n>` and
@@ -49,13 +72,13 @@ which RIF and TRDC let through, so it says nothing about what the core itself ca
 
 ## Inspect resource ownership
 
-The STM32MP25, i.MX 93 and i.MX 95 melt-pot directories each include a
-`Consortium.rich.toml`. From a board directory, inspect the ownership report
+The STM32MP25, i.MX 93 and i.MX 95 family directories each include a
+`rich/Consortium.toml`. From a board directory, inspect the ownership report
 and then type-check the firmware and Linux application:
 
 ```bash
-csti check --manifest Consortium.rich.toml --emit resources
-csti check --manifest Consortium.rich.toml
+csti check --manifest rich/Consortium.toml --emit resources
+csti check --manifest rich/Consortium.toml
 ```
 
 For the [offline views](../../content/guide/build-and-deploy.md#explore-the-clock-tree-pinout-and-ownership-grid),
@@ -65,21 +88,21 @@ also has a fixture. From the repository root, the following should report seven
 of seven assigned pads with a stated function and no errors.
 
 ```bash
-csti eda check --manifest examples/melt-pot/stm32mp25/Consortium.rich.toml \
+csti eda check --manifest examples/stm32mp25/rich/Consortium.toml \
   --netlist crates/consortium-cfg/tests/eda/rich.net
 ```
 
-These examples omit the peripherals that enable the melt-pot HIL checks.
+The rich examples declare resources for inspection and run no HIL checks.
 Use them for host verification only. The i.MX 95 example also needs grants
 that the FRDM board's stock System Manager configuration does not provide.
 
 ## DMA Check (SUP-A1)
 
-Each board also has a `Consortium.dma.toml`: the bring-up manifest plus one device in
+Each board also has a `hil/dma/Consortium.toml`: the bring-up manifest plus one device in
 `[peripheral.*]` (TPM1 on i.MX 93, LPUART3 on i.MX 95, TIM3 on STM32MP25). Build it with
-`--manifest Consortium.dma.toml --dist dist-dma`, and run it with `run.sh <board> dist-dma`.
-The generated module hands out that device, `mcu/build.rs` sets `cfg(dma_check)`, and
-the firmware runs `mcu/src/dma_check.rs` once after `init()`, before the IPC stages.
+`--manifest hil/dma/Consortium.toml --dist dist-dma`, and run it with `run.sh <board> dma dist-dma`.
+The suite firmware runs `mcu/src/dma_check.rs` once after `init()`, before the IPC stages.
+The runner requires a passing transfer and negative control for `HWCHK-DMA`.
 On i.MX 93 and STM32MP25 the timer checks print:
 
 - **typed:** eight PWM duty values streamed into the timer's compare register through
@@ -137,15 +160,13 @@ logs `HWCHK-IRQ` lines:
   the check logs every asserted input. The send rings MU7 side A (source 244), so expect
   `asserted input=10`; a send may also see nothing if Linux masked MU7_A first.
 
-Running the pipeline rewrites the committed `mcu/src/consortium.gen.rs` (and the i.MX 95
-app's `Cargo.lock`) with the DMA variant. Restore them with `git checkout` before
-committing. After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
+After uploading `dist-dma`, run `ssh <board> 'sync && md5sum
 <deploy_root>/firmware/*.elf'` and compare with the build: a board powered off without
 `sync` keeps the old firmware.
 
 ## I2C Check (SUP-A4)
 
-On MP25 and i.MX 93 the same `dist-dma` build also runs `mcu/src/i2c_check.rs`. It
+On MP25 and i.MX 93 the same `dist-dma` build also runs `shared/i2c_check.rs`. It
 builds an async I2C driver from the `Irqs` struct the generated module binds and logs
 `HWCHK-I2C` lines. The instance is one Linux's device tree leaves alone, declared in the
 DMA manifest: I2C1 on STM32MP25 and LPI2C2 on i.MX 93. Its pads are not muxed and no
@@ -174,10 +195,9 @@ STM32MP25), which tells a stalled bus apart from a missing interrupt.
 
 ## SCMI Check (SUP-B2, SUP-B2.4)
 
-i.MX 95 only. Build `--manifest Consortium.scmi.toml --dist dist-scmi` in
-`examples/melt-pot/imx95` and run it with `run.sh imx95 dist-scmi`. The manifest is the
-bring-up one with the CM7 firmware swapped for `mcu-scmi`, so the usual `HIL M<n>`
-stages are graded too. `run.sh` adds `HIL S1` when the firmware carries it. Before the
+i.MX 95 only. Build `--manifest hil/scmi/Consortium.toml --dist dist-scmi` in
+`examples/imx95` and run it with `run.sh imx95 scmi dist-scmi`. The manifest is the
+bring-up profile with SCMI. The runner grades S1 and S2 alongside the usual IPC stages. Before the
 IPC bring-up, the firmware calls BASE `PROTOCOL_VERSION`, `DISCOVER_VENDOR` and
 `DISCOVER_AGENT` over MU5 window A, GI0, with the SMT buffer at `0x44611000`
 (CRC32-checked). It does this once polled and once completed by the doorbell, then
@@ -217,14 +237,14 @@ not the probes. Passed on 2026-12-07, all 13 graded results as configured
 
 ## Platform Runs (SUP-C)
 
-Each board's `Consortium.platform.toml` closes SUP-C for its family: graded `HIL P<n>`
+Each board's `hil/platform/Consortium.toml` closes SUP-C for its family: graded `HIL P<n>`
 stages for ownership, clocks, pins and GPIO, plus the application's `HIL R1` time-base
 measurement. All three passed on 2026-12-21. Build it to `dist-platform` and follow
 [Stage-C Platform Runs](platform-runs.md).
 
 ## Runtime Runs (SUP-D)
 
-Each of the DK's and the FRDM-i.MX93's `Consortium.runtime.toml` puts the controller
+Each of the DK's and the FRDM-i.MX93's `hil/runtime/Consortium.toml` puts the controller
 core's time driver on SysTick and adds an interrupt executor and a jumpered pair of
 GPIO pads: graded `HIL D<n>` stages for GPIO edges, the executor and the SysTick time
 base, plus `HIL R1`. Both passed by 2026-12-22. Build it to `dist-runtime` and follow

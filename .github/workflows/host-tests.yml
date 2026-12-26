@@ -77,6 +77,9 @@ jobs:
       - name: Toolchain tests
         run: just test toolchain host
 
+      - name: Generate family examples and hardware suites
+        run: just generate-examples
+
       - name: Support tests
         run: just test support host
 

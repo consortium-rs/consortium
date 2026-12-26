@@ -182,6 +182,17 @@ pub(crate) fn plan(
                     .ok_or_else(|| err_for(resource, "no matching MU in the CM33 map"))?;
                 add_clock(database, resource, entry, (base, len), &mut clocks)?;
             }
+            Function::Wired {
+                core: owner,
+                dma: Some((_, memory)),
+                ..
+            } if *owner == core => {
+                let resource = &ir[*memory];
+                let window = secure_stage::address(database, map, resource)
+                    .flatten()
+                    .expect("validated UART DMA window");
+                add_memory(database, window, resource, &mut ocram, &["OCRAM"])?;
+            }
             Function::DebugRing {
                 core: debug_core,
                 memory,
@@ -781,7 +792,7 @@ mod tests {
     use super::*;
     use crate::{compile, diag::DiagCtxt, emit::rust};
 
-    const MELT_POT: &str = include_str!("../../../../../examples/melt-pot/imx93/Consortium.toml");
+    const MELT_POT: &str = include_str!("../../../../../examples/imx93/melt-pot/Consortium.toml");
 
     fn frozen(source: &str) -> crate::Frozen {
         let path = Path::new("Consortium.toml");

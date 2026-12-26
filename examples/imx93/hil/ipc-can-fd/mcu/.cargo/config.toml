@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[build]
+target-dir = "target"
+target     = "thumbv8m.main-none-eabihf"
+
+[env]
+DEFMT_LOG = "info,hil_imx93_ipc_can_fd_mcu=trace,consortium_ipc_memory=trace,consortium_runtime_mcu=trace"
+
+# Keep the wired probes and the parallel IPC monitor inside CM33 code TCM.
+[profile.dev]
+opt-level = "s"
+lto       = true

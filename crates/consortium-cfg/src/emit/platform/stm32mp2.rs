@@ -406,6 +406,11 @@ impl Plan {
                         .map(|end| (Cid::of(end.party.core()), is_secure(end.party)))
                         .collect::<Access>(),
                 ),
+                Function::Wired {
+                    core,
+                    dma: Some((_, memory)),
+                    ..
+                } => (*memory, [(Cid::of(*core), false)].into()),
                 Function::DebugRing { core, memory, .. } => (
                     *memory,
                     [VisibleCore::Ap, *core]

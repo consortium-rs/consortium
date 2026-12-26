@@ -1,0 +1,51 @@
+mimx9352xvv Imx93
+
+resources
+0: Peripheral("CAN1") Peripheral { singleton: "CAN1" }
+  Core(Mcore(Cm33)) Rw peripheral.can1.owner Declared
+1: Pad("SAI1_TXC") Pad { mux: Iomuxc { mux_register: 1413218720, mux_mode: 4, input: Some((1413219168, 1)), config_register: 1413219152 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.can1.pin.rx Declared
+2: Pad("SAI1_TXD0") Pad { mux: Iomuxc { mux_register: 1413218724, mux_mode: 4, input: None, config_register: 1413219156 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+  Core(Mcore(Cm33)) Rw peripheral.can1.pin.tx Declared
+3: DoorbellChannel { block: "MU1", chan: 6 } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux.chan Declared
+4: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
+5: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
+6: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+7: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
+  Core(Ap) Rw dbg.cm33.memory Declared
+  Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
+8: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 4718592, length: 16384 })
+  Core(Ap) Rw ipc.channel[0].config.memory Declared
+  Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
+9: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 268316672, length: 118784, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared
+10: Memory("remoteproc.cm33.ram") RemoteprocMemory { origin: 536883200, length: 49152, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.ram Declared
+11: Memory("remoteproc.cm33.regions.RAM2") RemoteprocMemory { origin: 536952832, length: 36864, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.regions.RAM2 Declared
+12: Memory("remoteproc.cm33.regions.S_CODE") RemoteprocMemory { origin: 268304384, length: 8192, reserved: false }
+  Platform(SecureStage) Rw remoteproc.cm33.secure_stage Generated { by: SecureStage }
+13: Memory("remoteproc.cm33.regions.S_RAM") RemoteprocMemory { origin: 536870912, length: 4096, reserved: false }
+  Platform(SecureStage) Rw remoteproc.cm33.secure_stage Generated { by: SecureStage }
+14: Memory("remoteproc.cm33.shmem") RemoteprocMemory { origin: 536993792, length: 4096, reserved: false }
+  Bsp Rw remoteproc.cm33.shmem Declared
+15: Memory("remoteproc.cm33.vector") RemoteprocMemory { origin: 268312576, length: 4096, reserved: false }
+  Core(Mcore(Cm33)) Rw remoteproc.cm33.vector Declared
+16: Clock("can1_gate") Clock(ClockInfo { parent: Some(ResourceId(17)), gate: Some(Lpcg { index: 50, offset: 35968, shared: false }), setting: Gate, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+  Core(Mcore(Cm33)) Rw peripheral.can1 Implied { by: Peripheral("CAN1") }
+17: Clock("can1_root") Clock(ClockInfo { parent: Some(ResourceId(18)), gate: None, setting: Root { div: 1 }, rate: Derived(24000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("can1")])), check: true, expectations: [], requests: [] })
+18: Clock("osc_24m") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(None), rate: Fixed(24000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+19: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+
+functions
+Driver(Driver { name: "can1", instance: ResourceId(0), pins: [("rx", ResourceId(1)), ("tx", ResourceId(2))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(16)) })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(8), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(5), data: ResourceId(3), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(6), data: ResourceId(4), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+DebugRing { core: Mcore(Cm33), memory: ResourceId(7), mtu: 64 }
+Remoteproc { core: Mcore(Cm33), regions: [ResourceId(15), ResourceId(9), ResourceId(10), ResourceId(11)] }
+TimeDriver { core: Mcore(Cm33), timer: None, clock: None }
+SecureStage { core: Mcore(Cm33), regions: [ResourceId(12), ResourceId(13)] }
+Wired { core: Mcore(Cm33), link: WiredChannel { name: "wire", peripheral: "can1", role: Secondary, tx: "SensorReading", rx: "Command", mtu: 128, codec: Postcard, config: Can { tx_id: 544, rx_id: 545, extended: false, bitrate: 500000, data_bitrate: Some(2000000) } }, port: ResourceId(0), dma: None }

@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#![no_std]
+#![no_main]
+
+#[path = "../../../../shared/fault.rs"]
+mod fault;
+consortium_runtime_mcu::include_generated!();
+#[path = "../../../../../shared/hil/can.rs"]
+mod can_check;
+#[path = "../../../../shared/mcu_hil.rs"]
+mod hil;
+include!("../../../../../shared/hil/sensor.rs");
+
+#[consortium_runtime_mcu::main]
+async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError> {
+    let (p, c) = init(Config::default());
+    hil::launched();
+    can_check::run(p.FDCAN1).await;
+    exercise(spawner, c, |_| {}).await
+}

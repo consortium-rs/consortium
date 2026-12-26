@@ -19,12 +19,11 @@ do not already cover:
 code without changing what runs on a board; the bring-up and platform runs on current
 firmware are their check.
 
-Each of the two boards has a `Consortium.runtime.toml` beside its bring-up manifest: the
+Each of the two boards has a `hil/runtime/Consortium.toml` beside its bring-up manifest: the
 bring-up body (IPC and the debug ring) with `time_driver = "systick"`, an
 `[executor.fast]` on an interrupt line nothing else raises, and two `[gpio]` pads, an
 output (`edge_drive`) and an input taking both edges (`edge_sense`), joined by a jumper.
-The generated module hands out `EDGE_SENSE`, `mcu/build.rs` sees it and sets
-`cfg(runtime_check)`, and the firmware runs `mcu/src/runtime_check.rs` once after
+The suite firmware runs `mcu/src/runtime_check.rs` once after
 `init()`, before the IPC stages. It prints graded `HIL D<n> PASS`/`FAIL` lines into the
 debug ring. `run.sh` grades them with the usual `HIL A<n>`/`HIL M<n>` stages and the
 application's `HIL R1`, which here measures the SysTick rate.
@@ -52,20 +51,17 @@ manifest and tree. On the build host, in the Linux container (`just linux-full`)
 the board's example directory:
 
 ```bash
-csti build --linux /root/linux --manifest Consortium.runtime.toml --dist dist-runtime
+csti build --linux /root/linux --manifest hil/runtime/Consortium.toml --dist dist-runtime
 ```
 
 Then:
 
-1. **Restore the committed generated files.** The build rewrites
-   `mcu/src/consortium.gen.rs`, `app/src/consortium.gen.rs` and `mcu/memory.x`;
-   `git checkout` them before committing anything.
-2. **Fit the jumper** (below), with the board powered off.
-3. **Copy `dist-runtime/` to the board, `sync`, and compare `md5sum` of
+1. **Fit the jumper** (below), with the board powered off.
+2. **Copy `dist-runtime/` to the board, `sync`, and compare `md5sum` of
    `firmware/<core>.elf`** with the build's.
-4. **Run it** as root, from a power-on reset: `sh run.sh <board> dist-runtime`.
-   `run.sh` sees `HIL D1` in the firmware ELF and runs for 25 s, as R1 needs.
-5. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry. Copy
+3. **Run it** as root, from a power-on reset: `sh run.sh <board> runtime dist-runtime`.
+   The runtime suite runs for 25 s, as R1 needs.
+4. **Keep the log** (`/tmp/hil-<board>-<timestamp>.log`) for the dated log entry. Copy
    the stage table and every `HIL D` line into it, including the measurements the
    verdict lines do not show (`max_latency_us`, the alarm table, the core clock).
 
@@ -75,7 +71,7 @@ Then:
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1    | The input follows the output both ways (else `FAIL` naming the jumper). 100 toggles each complete an armed `wait_for_any_edge` within 1 ms, alternating rising and falling. An armed wait with no edge times out (20 ms). After a wait is dropped by its timeout, an edge with nothing armed does not complete the next wait, and the edge after it does. `wait_for_low` on a low input completes at once |
 | D2    | The fast executor sleeps 2 ms per period while thread mode spins for 100 ms. It completes at least half of 50 periods and at most one extra (25–51 inclusive).                                                                                                                                                                                                                                            |
-| D3    | Left out on the DK: its OP-TEE denies the M33 BSEC, and `uid::uid()`'s read made OP-TEE reset the board (IAC ID 177). `run.sh` grades D3 only for a firmware that logs it                                                                                                                                                                                                                                 |
+| D3    | Left out on the DK: its OP-TEE denies the M33 BSEC, and `uid::uid()`'s read made OP-TEE reset the board (IAC ID 177). Neither current runtime suite emits D3.                                                                                                                                                                                                                                             |
 | D4    | 200 ms of Embassy time, spun on so the core stays awake, equals the DWT cycle count within 0.5%. Six `Timer::after_micros` alarms, from 60 µs to past a full SysTick lap, wake no earlier than asked and at most 1 ms late                                                                                                                                                                                |
 | R1    | The firmware's 1 s send period, timed with SysTick, is 1 s ± 2% on Linux's clock                                                                                                                                                                                                                                                                                                                          |
 

@@ -34,7 +34,7 @@ fn emit(manifest: &str, view: &str, format: &str) -> std::process::Output {
 #[test]
 fn offline_pages_and_json() {
     for chip in ["imx93", "imx95", "stm32mp25"] {
-        let manifest = format!("../../examples/melt-pot/{chip}/Consortium.rich.toml");
+        let manifest = format!("../../examples/{chip}/rich/Consortium.toml");
         for view in ["clocks", "resources", "pinout"] {
             let output = emit(&manifest, view, "json");
             assert!(

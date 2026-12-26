@@ -92,10 +92,10 @@ COBS(logical channel | payload | CRC32 little-endian) + 0x00
 ```
 
 The host implementation uses Tokio serial I/O and provides pseudo-terminal test pairs.
-The firmware adapter works with `embedded-io-async`; chip features add interrupt-buffered
-UART drivers for i.MX9 and STM32MP2.
+The firmware adapter works with `embedded-io-async`. Both UART and CAN
+support [generated wiring](../guide/manifest.md#wired-endpoints).
 
-## FDCAN IPC
+## CAN IPC
 
 CAN is transport-coupled in the same way: a frame arriving is the wakeup, so again there
 is no `Doorbell` and no `Side`. What differs from UART is that the controller already
@@ -110,15 +110,14 @@ byte 0: [ kind:2 | low:6 ]
   10 Continue : low = sequence number, 1,2,3,… mod 64; then the body
 ```
 
-The logical channel does not go on the wire. Each half binds a CAN identifier instead —
-the transmit half stamps it into every frame, the receive half drops anything else — and
-the two directions use different identifiers, since both halves see all bus traffic.
+Each direction uses a distinct CAN identifier. Generated setup programs
+an exact receive filter and the receiver checks the identifier in software.
+A sequence gap discards the partial message. Reassembly resumes on the next
+Single or First frame.
 
-A lost frame costs one message rather than the endpoint: the receiver reports the sequence
-gap, discards the partial message, and resynchronizes on the next one.
-
-Today the transport rides classic 8-byte frames. The seam is written for CAN FD's 64-byte
-frames, so enabling them is a chip-HAL change rather than a protocol one.
+Classic CAN carries up to eight bytes per frame and CAN FD carries up to 64.
+The explicit message length excludes CAN FD padding. Use `config.data_bitrate`
+to select CAN FD on a [wired endpoint](../guide/manifest.md#wired-endpoints).
 
 ## Safe message boundaries
 

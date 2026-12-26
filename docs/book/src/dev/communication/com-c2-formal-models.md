@@ -8,19 +8,22 @@ the others: a doorbell edge lost between a check and a wait, and a handshake com
 earlier run's answer ([re-run state](../verification/rerun-state.md)). This plan checks every
 interleaving of small models, and every input of the framing code up to a bound.
 
-When COM-C2 is done:
+**Delivered 2026-12-26.** [PR #132](https://github.com/consortium-rs/consortium/pull/132)
+implemented COM-C2.1–7. See [formal verification](formal.md) for current
+coverage and assumptions.
 
-- the memory protocol has a model covering handshake, slots, acknowledgement and restart, and
-  a list of properties that hold in it;
-- the wait and interrupt code runs under a checker that explores thread interleavings;
-- the UART and FDCAN framing code is proven not to panic, and to round-trip, within stated
-  bounds;
-- all of it runs in CI, and each check is shown to fail on a bug we put in on purpose.
+## Delivered scope
+
+- TLC checks the memory handshake, slots, acknowledgement and restart.
+- Loom explores wait and interrupt interleavings.
+- Kani checks UART and CAN framing and slot bounds within the documented limits.
+- Stateright exercises production Rust handshake decisions.
+- CI checks model links and verifies that the tools detect seeded defects.
 
 **It is not a safety certificate.** A model check says the design has a property under the
 model's assumptions. The plan writes those assumptions down next to each result.
 
-## Where things stand
+## Baseline before implementation
 
 Checked in the workspace at `518f423e`. None of TLA+, Kani, `loom`, `shuttle` or `proptest` is
 used in our code or CI.
@@ -210,7 +213,7 @@ check, and a sequence number that is not compared.
 ## COM-C2.6 CI and keeping models true
 
 [Model links and evidence](formal.md#com-c26-model-links-and-evidence) records the local
-checks and revision reporting. The remote draft PR exercise remains pending.
+checks and revision reporting. The draft PR ran the negative controls in CI and the merged revision passed again.
 
 - A `just formal` recipe runs everything. Each tool has its own recipe, and its version is
   pinned with a checksum: the TLA+ tools jar, Kani, and `herd7`.
@@ -223,8 +226,9 @@ checks and revision reporting. The remote draft PR exercise remains pending.
 - `formal/README.md` holds the table that a safety case would cite: property, tool, bounds,
   assumptions, the code it covers, and the date and commit of the last change.
 
-_Evidence:_ a PR that breaks each seeded property is stopped by the workflow, tried once on a
-draft PR.
+_Evidence:_ [The draft PR run](https://github.com/consortium-rs/consortium/actions/runs/51915057113)
+checked seeded faults inside the jobs. A missing expected failure fails the job.
+The workflow itself passed.
 
 ## COM-C2.7 Check production Rust transitions with Stateright
 

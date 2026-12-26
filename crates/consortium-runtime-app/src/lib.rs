@@ -113,3 +113,11 @@ pub mod __rt {
         ::std::process::exit(1);
     }
 }
+
+/// Include the endpoint module selected by `consortium_builder::build_script::configure()`.
+#[macro_export]
+macro_rules! include_generated {
+    () => {
+        include!(concat!(env!("CSTI_OUT_DIR"), "/consortium.gen.rs"));
+    };
+}

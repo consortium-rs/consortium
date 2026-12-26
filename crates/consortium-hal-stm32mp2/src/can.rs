@@ -1240,7 +1240,7 @@ impl<M: Mode, const N: usize> embedded_can::nb::Can for Can<'_, M, N> {
 }
 
 // The kernel's frame-link seam, implemented on the halves directly so a wired
-// transport (`consortium-ipc-fdcan`) takes them with no adapter.
+// transport (`consortium-ipc-can`) takes them with no adapter.
 
 impl<const N: usize> crate::hal::bus::can::CanErrorType for CanTx<'_, Async, N> {
     type Error = Error;

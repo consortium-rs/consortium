@@ -31,6 +31,11 @@ Check the observable result at each acknowledgement boundary in
 
 ## Wired transports
 
+For `[[ipc.wired]]` changes, run `consortium-cfg`'s `wired` and `ir` tests and
+check both `ipc-wired/Consortium.toml` manifests through `csti check`.
+Keep DMA memory in the platform access plans and out of Linux UIO.
+See [the manifest guide](../../content/guide/manifest.md#wired-endpoints).
+
 For both transports test staggered startup, a lost initial hello and control frames
 arriving during data reception. A frame can exceed the FIFO, so preserve async
 backpressure instead of promising an atomic nonblocking transfer.
@@ -39,7 +44,7 @@ backpressure instead of promising an atomic nonblocking transfer.
   consistent with `rx_buf_len` and `tx_buf_len`. Check resynchronization after
   corruption. Keep Tokio and embedded blankets in `io.rs` mutually exclusive.
   `tests/loopback_embedded.rs` checks the HAL halves.
-- **FDCAN**. Use `consortium_hal::bus::can` for both feature sets. Reject equal
+- **CAN**. Use `consortium_hal::bus::can` for both feature sets. Reject equal
   TX and RX identifiers and retain software filtering with hardware filters.
   Test classic and FD frames, DLC padding, six-bit sequence wrap, missing
   continuations and recovery on the next Single or First. The explicit length
@@ -104,6 +109,6 @@ decoder on reconnect and use the ELF for the selected core. See the
   `cargo test -p consortium-ipc-uart --no-default-features`, and
   `cargo test -p consortium-ipc-uart --features unix` for pseudo-terminal
   integration (Linux only; the `pty_e2e` test is compiled out elsewhere).
-- FDCAN protocol changes should run `cargo test -p consortium-ipc-fdcan` and
+- CAN protocol changes should run `cargo test -p consortium-ipc-can` and
   the same with `--no-default-features`. Both must pass: the second is what proves the
   one-impl-family claim, since it runs the identical `loopback` test as `no_std`.

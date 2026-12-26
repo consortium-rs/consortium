@@ -153,7 +153,7 @@ MP25 DK.
 
 **Status.** E1.5a–d are implemented. Both HALs retain their classic constructors
 and offer `new_fd` and `new_blocking_fd` for CAN FD. Configure exact standard or
-extended identifiers with `Filters`, and use `FdcanTransport::new_filtered` to
+extended identifiers with `Filters`, and use `CanTransport::new_filtered` to
 pass the transport's receive identifier to the controller constructor. An
 opt-in transmit FIFO accepts multiple frames in submission order. On STM32MP2,
 `region_bytes` sizes the message RAM reservation. The
