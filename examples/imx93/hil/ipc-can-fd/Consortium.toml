@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+# COM-A3 ipc-can-fd with the external Linux peer.
+
+[profile]
+chip          = "mimx9352xvv"
+devkit        = "imx93-11x11-frdm"
+shared        = "../../../shared"
+deploy_root   = "/opt/consortium"
+sysroot       = "/"
+kernel_recipe = "linux-imx"
+workspace     = "nested"
+time_driver   = "systick"
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[dbg]
+mode = "auto"
+
+[dbg.cm33]
+memory = { base = 0x00484000, length = 0x2000 }
+mtu    = 64
+
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 6, type = "Command" }
+party.cm33    = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x00480000, length = 0x4000 }
+mtu           = 128
+
+[clock.can1]
+source = "OSC24M"
+div    = 1
+
+[peripheral.can1]
+owner  = "cm33"
+pin.tx = "SAI1_TXD0"
+pin.rx = "SAI1_TXC"
+
+[[ipc.wired]]
+name       = "wire"
+peripheral = "can1"
+role       = "secondary"
+tx         = "SensorReading"
+rx         = "Command"
+mtu        = 128
+
+[ipc.wired.config]
+pattern      = "can"
+tx_id        = 0x220
+rx_id        = 0x221
+bitrate      = 500_000
+data_bitrate = 2_000_000

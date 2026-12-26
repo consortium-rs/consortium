@@ -12,7 +12,8 @@ target builds and observations on a physical board separate in reports.
   bring-up manifest for IPC and logging. Use the appropriate
   [platform](platform-runs.md), [runtime](runtime-runs.md), [DMA](dma-runs.md),
   [timer](timer-runs.md), [UART](uart-runs.md), [serial bus](serial-bus-runs.md)
-  or [CAN](can-runs.md) procedure for peripheral work.
+  or [CAN](can-runs.md) procedure for peripheral work. For external peers,
+  use the [wired IPC runbook](wired-runs.md) and retain both logs.
 - Check [vendor errata](vendor-errata.md) and [restart state](rerun-state.md).
   Record whether the run used a cold boot or a remoteproc restart.
 - Confirm the board has the intended firmware by comparing the staged and

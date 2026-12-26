@@ -36,3 +36,10 @@ consortium-core = { path = "../../crates/consortium-core", version = "0.8.0" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+consortium-core     = { features = ["postcard", "std"], path = "../../crates/consortium-core" }
+consortium-hal      = { features = ["can"], path = "../../crates/consortium-hal" }
+consortium-ipc-can  = { path = "../../crates/consortium-ipc-can" }
+consortium-ipc-uart = { path = "../../crates/consortium-ipc-uart" }
+tokio               = { features = ["io-util", "macros", "process", "rt", "time"], version = "1" }

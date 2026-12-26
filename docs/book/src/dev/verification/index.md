@@ -31,7 +31,8 @@ the grading contract. Replace `--stages` with the staged directory on the
 board. The suite name selects the expected application and stages. For
 `ipc-memory` and `ipc-rpmsg`, copy the entire `scripts/hil/` directory.
 These projects use the memory and pair checks in the RPMsg runner below.
-UART and CAN driver checks remain separate from wired peer testing (COM-A3).
+Use the [wired IPC runbook](wired-runs.md) for `ipc-uart`, `ipc-can` and
+`ipc-can-fd` on imx93 and stm32mp25. These suites require a physical peer.
 
 ## Boards
 

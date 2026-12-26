@@ -2289,7 +2289,11 @@ name = "melt-pot-shared"
 version = "0.8.0"
 dependencies = [
  "consortium-core",
+ "consortium-hal",
+ "consortium-ipc-can",
+ "consortium-ipc-uart",
  "serde",
+ "tokio",
 ]
 
 [[package]]

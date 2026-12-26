@@ -15,7 +15,7 @@ BOARD="${1:-}"
 SUITE="${2:-}"
 DIST="${3:-.}"
 APP="hil-$BOARD-$SUITE-app"
-DMA="" HMI=0 TEE=0 SCMI=0 RIGHTS=0 PLATFORM=0 RUNTIME=0 REFUSAL=0
+WIRED=0 DMA="" HMI=0 TEE=0 SCMI=0 RIGHTS=0 PLATFORM=0 RUNTIME=0 REFUSAL=0
 UART_CHECK=0 SPI_CHECK=0 I2C_PARITY_CHECK=0 SCATTER_CHECK=0 CAN_CHECK=0 TIMER_CHECK=0
 
 # The interop matrix prepared by rpmsg/prepare.py has its own runner.
@@ -33,6 +33,8 @@ else
     imx95:dma) DMA=loopback ;;
     imx93:dma|stm32mp25:dma) DMA=typed ;;
     *:platform) PLATFORM=1 ;;
+    imx93:ipc-uart|stm32mp25:ipc-uart|imx93:ipc-can|stm32mp25:ipc-can|imx93:ipc-can-fd|stm32mp25:ipc-can-fd)
+      WIRED=1 ;;
     *:ipc-memory) RPMSG_HIL=memory ;;
     *:ipc-rpmsg) RPMSG_HIL=pair ;;
     imx95:scmi) SCMI=1 RIGHTS=1 ;;
@@ -51,6 +53,7 @@ fi
 # The HMI stages need the link up plus 600 UI frames (10 s at 60 Hz).
 # R1 needs ten send periods after the handshake.
 if [ "$UART_CHECK" = 1 ]; then DURATION="${DURATION:-150}"
+elif [ "$WIRED" = 1 ]; then DURATION="${DURATION:-40}"
 elif [ "$HMI" = 1 ]; then DURATION="${DURATION:-30}"
 elif [ "$PLATFORM" = 1 ] || [ "$RUNTIME" = 1 ]; then DURATION="${DURATION:-25}"
 else DURATION="${DURATION:-15}"; fi
@@ -68,6 +71,7 @@ esac
 FW_NAME="consortium-$FW.elf"
 
 LOG="/tmp/hil-$BOARD-$(date +%Y%m%d-%H%M%S).log"
+[ "$WIRED" = 0 ] || LOG="${LOG%.log}-$SUITE.log"
 die() { echo "FAIL: $*" >&2; exit 1; }
 
 # <id> <required?> <description>, in protocol order. A6 samples a doorbell
@@ -92,6 +96,18 @@ A10 yes message in the slot
 A11 yes A-core message interrupt fired
 A12 yes A-core message read
 M8 yes M-core saw the message consumed"
+if [ "$WIRED" = 1 ]; then
+  STAGES="$STAGES
+W1 yes correct schema accepted and wrong schema rejected
+W2 yes 16 typed command and reading pairs
+W3 yes boundary echoes and MTU+1 refusal
+W4 yes peer verified 256 full-size messages under load
+W5 yes staggered startup
+W6 yes peer hello recovered a lost hello
+W7 yes malformed frame discarded and next message delivered
+W8 yes foreign identifier or UART channel discarded
+W9 yes reconnect ignored stale ACK and exchanged fresh data"
+fi
 if [ -n "$DMA" ]; then
   STAGES="$STAGES
 HWCHK-DMA yes $DMA transfer and negative control"
@@ -301,7 +317,15 @@ if [ "$TEE" = 1 ]; then
 fi
 
 echo "== Run $APP for ${DURATION}s (log: $LOG)"
-RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" 2>&1 | tee "$LOG"
+: > "$LOG" || die "cannot open $LOG"
+if [ "$WIRED" = 1 ]; then
+  {
+    echo "board=$BOARD suite=$SUITE revision=${REVISION:-unknown}"
+    uname -a
+    sha256sum "$DIST/app/$APP" "$DIST/firmware/$FW.elf"
+  } > "$LOG" || die "cannot record wired artifacts"
+fi
+RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$APP" 2>&1 | tee -a "$LOG"
 
 echo
 echo "== Stages"

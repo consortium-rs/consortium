@@ -1145,6 +1145,66 @@ dependencies = [
 ]
 
 [[package]]
+name = "hil-imx93-ipc-can-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "hil-imx93-ipc-can-fd-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "hil-imx93-ipc-can-fd-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-ipc-memory",
+ "consortium-pmi-cmse",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
+name = "hil-imx93-ipc-can-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-ipc-memory",
+ "consortium-pmi-cmse",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
 name = "hil-imx93-ipc-memory-app"
 version = "0.8.0"
 dependencies = [
@@ -1202,6 +1262,36 @@ dependencies = [
  "defmt 1.2.0",
  "embassy-executor",
  "embassy-futures",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
+name = "hil-imx93-ipc-uart-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "hil-imx93-ipc-uart-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-ipc-memory",
+ "consortium-pmi-cmse",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
  "embassy-time",
  "melt-pot-shared",
 ]

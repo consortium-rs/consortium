@@ -23,8 +23,8 @@ incompatible build targets, or heavy dependencies that most users can skip.
 
 ## CLN-D Generated code and examples
 
-The family projects and explicit HIL runner landed under `CLN-D1`. Add the [COM-A3 wired suites](communication.md#com-a-horizon-1)
-to that harness. Track generated Rust size under `CLN-A` and move repeated
+The [COM-A3 wired suites](../verification/wired-runs.md) use the family
+projects and explicit HIL runner from `CLN-D1`. Track generated Rust size under `CLN-A` and move repeated
 logic into runtime helpers where possible.
 
 ### CLN-D2 Generate endpoint files under target

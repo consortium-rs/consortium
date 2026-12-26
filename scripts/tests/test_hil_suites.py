@@ -14,6 +14,7 @@ def stages(board, suite, restart=False):
     return subprocess.run(
         ["sh", RUNNER, board, suite, "--stages"],
         env={**os.environ, "RPMSG_HIL": "", "RESTART": str(int(restart))},
+        check=False,
         text=True,
         capture_output=True,
     )
@@ -47,6 +48,8 @@ class HilSuites(unittest.TestCase):
                     timer={"E16"},
                     runtime={"D1", "D2", "D4", "R1"},
                 )
+                for suite in ("ipc-uart", "ipc-can", "ipc-can-fd"):
+                    suites[suite] = ids("W", 9)
                 if board == "stm32mp25":
                     suites["serial-buses"] = {"E12", "E13"}
 
@@ -67,7 +70,9 @@ class HilSuites(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), f"rpmsg/{ipc[suite]}")
                         continue
                     rows = [line.split() for line in result.stdout.splitlines()]
-                    self.assertCountEqual([r[0] for r in rows], baseline | suites[suite])
+                    self.assertCountEqual(
+                        [r[0] for r in rows], baseline | suites[suite]
+                    )
                     self.assertEqual([r[0] for r in rows if r[1] != "yes"], ["A6"])
 
     def test_restart_and_invalid_pairs(self):
@@ -76,6 +81,7 @@ class HilSuites(unittest.TestCase):
         for board, suite in [
             ("imx93", "tee"),
             ("imx95", "runtime"),
+            ("imx95", "ipc-can-fd"),
             ("imx93", "dist-bringup"),
             ("unknown", "bringup"),
             ("stm32mp25", ""),

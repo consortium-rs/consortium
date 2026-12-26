@@ -247,6 +247,19 @@ impl<const N: usize> ControlReassembler<N> {
             self.next = None;
             return None;
         }
+        // A complete hello in one FD frame has a fixed logical size, but
+        // its header + 16 bytes round up to DLC 11 (20 bytes). Only strip
+        // canonical zero padding, never truncate an oversized message.
+        let body = if index == 0
+            && header & CONTROL_LAST != 0
+            && N < FD_PAYLOAD
+            && data.len() == padded_len(HEADER_LEN + N)
+            && body[N..].iter().all(|&b| b == 0)
+        {
+            &body[..N]
+        } else {
+            body
+        };
         if self.len + body.len() > N {
             self.next = None;
             return None;
@@ -559,6 +572,21 @@ mod tests {
         let len = reassemble(&frames, &mut acc).expect("reassembly failed");
         assert_eq!(len, payload.len());
         assert_eq!(&acc[..len], payload);
+    }
+
+    #[test]
+    fn fd_control_accepts_only_canonical_padding() {
+        let mut control = ControlReassembler::<16>::default();
+        let mut frame = [0; 24];
+        frame[0] = control_header(0, true);
+        frame[1..17].fill(42);
+        assert_eq!(control.push(&frame[..20]), Some(&frame[1..17]));
+        assert_eq!(control.push(&frame), None);
+        frame[19] = 1;
+        assert_eq!(control.push(&frame[..20]), None);
+        frame[0] = control_header(0, false);
+        frame[19] = 0;
+        assert_eq!(control.push(&frame[..20]), None);
     }
 
     #[test]

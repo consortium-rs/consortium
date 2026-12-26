@@ -73,17 +73,17 @@ The horizons are ordered; items within one are not, unless a dependency says so.
 other tracks take only work that is small, adds no crate, and would survive the
 clean-out:
 
-| Item                                             | Why now                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| ✓ `SUP-C` family implementations                 | [Done (2026-12-25)](support.md#sup-c-one-family-at-a-time)                    |
-| `SUP-D`                                          | Critical path                                                                 |
-| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                              |
-| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches                         |
-| `COM-A3` Wired transports on hardware            | [Suites and physical peer runs](communication.md#com-a-horizon-1) remain open |
-| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run            |
-| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                                    |
-| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data             |
-| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                     |
+| Item                                             | Why now                                                                    |
+| ------------------------------------------------ | -------------------------------------------------------------------------- |
+| ✓ `SUP-C` family implementations                 | [Done (2026-12-25)](support.md#sup-c-one-family-at-a-time)                 |
+| `SUP-D`                                          | Critical path                                                              |
+| ✓ `COM-A1` Validated rkyv decode without `alloc` | Both codec paths validate archives before access                           |
+| ✓ `COM-A2` Schema fingerprint at `Connect`       | CIPC v2 and wired handshakes detect schema mismatches                      |
+| `COM-A3` Wired transports on hardware            | [W1–W9 suites](../verification/wired-runs.md) ready. Physical runs pending |
+| `EXP-A1` OP-TEE under QEMU in CI                 | Independent of the HAL; catches TEE shim errors before a board run         |
+| ✓ `SUP-F0` Clock tree. Done (2026-12-23).        | The read-only chart uses the resolved tree                                 |
+| ✓ `SUP-F1` and `SUP-G3`. Done (2026-12-23).      | Pin inspection and KiCad netlist checks use the same package data          |
+| `CLN-A` Measurements for the clean-out           | No code changes; gives the clean-out numbers to work from                  |
 
 **Horizon 2: the clean-out.** [CLN-D2 automatic generation](simplify.md#cln-d2-generate-endpoint-files-under-target)
 is complete. The [CLN-D1 example and hardware test split](simplify.md#cln-d1-separate-examples-and-hardware-tests)

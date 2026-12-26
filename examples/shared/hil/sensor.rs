@@ -10,6 +10,9 @@ async fn exercise(
 ) -> Result<(), ConsortiumError> {
     spawner.spawn(consortium_core::log::unwrap!(hil::monitor()));
 
+    #[cfg(feature = "wired")]
+    spawner.spawn(consortium_core::log::unwrap!(wired(c.WIRE)));
+
     hil::connecting();
     let mut sensor = ::consortium_ipc_memory::Transceiver::connect(c.SENSOR)
         .await

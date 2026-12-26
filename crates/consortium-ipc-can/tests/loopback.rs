@@ -529,6 +529,10 @@ fn fd_frames_round_trip_across_awkward_segment_lengths() {
 
     block_on(async {
         let mut buf = [0u8; MTU];
+        // The 16-byte hello plus its header occupies a 20-byte FD frame.
+        let (left, right) = futures::join!(a.connect(42), b.connect(42));
+        left.expect("FD hello on A");
+        right.expect("FD hello on B");
         // Sweep every length across the single/segmented boundary and past it,
         // so both an awkward `Single` and an awkward final `Continue` occur.
         for len in 0..=MTU {

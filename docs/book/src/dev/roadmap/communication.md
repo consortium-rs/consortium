@@ -9,14 +9,15 @@
       exchange hello frames. Applications still own schema migration.
 - [ ] **`COM-A3` Wired transports on hardware.** Use the generated `COM-B3`
       endpoints and [CLN-D1 hardware harness](simplify.md#cln-d1-separate-examples-and-hardware-tests).
-  - [ ] Add `ipc-uart`, `ipc-can` and, where supported, `ipc-can-fd` projects
+  - [x] Add `ipc-uart`, `ipc-can` and, where supported, `ipc-can-fd` projects
         with shared peer logic, wiring instructions, timeouts and explicit
         pass/fail criteria. Keep HAL loopback stages E11 and E15 separate.
-  - [ ] Grade W1–W9 for handshake and schema mismatch, typed round trips,
+  - [x] Grade W1–W9 for handshake and schema mismatch, typed round trips,
         MTU boundaries, saturation, staggered startup, lost hello recovery,
         corruption handling, CAN filtering and reconnect. Record latency
         and throughput alongside the results.
-  - [ ] Run UART and classic CAN end to end on STM32MP25 and i.MX 93
+  - [ ] Follow the [wired runbook](../verification/wired-runs.md).
+        Run UART and classic CAN end to end on STM32MP25 and i.MX 93
         with a physical peer. Run CAN FD with a capable peer. Archive
         board, peer, manifest, firmware revision and logs for each run.
         Keep hardware verification open until the graded runs pass.

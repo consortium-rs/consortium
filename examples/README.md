@@ -40,6 +40,7 @@ projects and do not imply support for every chip listed.
 - `melt-pot` combines IPC, debug, a trusted application and a web frontend.
   `rich` illustrates peripheral and memory allocation.
 - `hil/<suite>` contains individual hardware tests. See the
+  [wired peer instructions](../docs/book/src/dev/verification/wired-runs.md) and
   [project map and board runbooks](../docs/book/src/dev/verification/index.md#project-map).
 
 Each project owns its manifest and endpoint crates. Family-specific helpers live

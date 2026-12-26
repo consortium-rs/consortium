@@ -8,6 +8,13 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Dec 26, 2026
 
+- **COM-A3 test suites.** The [wired runbook](../verification/wired-runs.md)
+  covers W1–W9 on i.MX 93 and STM32MP25. All three peer modes passed
+  against the Rust transports over host pipes. CAN FD now accepts the
+  three zero padding bytes on a 20-byte control frame containing a
+  16-byte hello and its header. Both CAN feature sets passed regression
+  tests. Physical verification remains open.
+
 - **COM-B3 Wired endpoints.** [Manifest wiring](../../content/guide/manifest.md#wired-endpoints)
   installs UART, classic CAN and CAN FD endpoints. Replace `consortium-ipc-fdcan`
   with `consortium-ipc-can`, the `ipc-fdcan` runtime feature with `ipc-can`, and
