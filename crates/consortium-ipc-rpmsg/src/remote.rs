@@ -420,6 +420,14 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
         if len > out.len() {
             return Err(Error::BufferTooSmall);
         }
+        // Linux may have scanned the used ring without freeing the previous
+        // IPCC kick yet. Keep the frame queued until we can return its credit
+        // and signal in this critical section. A successful receive may be
+        // the last operation on the bus, with no waiter left to retry.
+        if !self.hw.tx_ready(H::line(self.lines[1])) {
+            return Ok(Readiness::Yield);
+        }
+        fence(Ordering::SeqCst);
         let ptr = s.pool.pointer(p.addr, HEADER_SIZE + len)?.as_ptr();
         for (i, byte) in out[..len].iter_mut().enumerate() {
             // SAFETY: header validation bounded the payload by the retained descriptor.

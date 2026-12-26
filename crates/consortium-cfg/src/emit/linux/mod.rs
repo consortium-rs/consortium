@@ -362,6 +362,8 @@ pub struct RprocFix {
     pub delete_mbox_names: bool,
     /// Whether the BSP supplies an old firmware carveout list.
     pub delete_memory_region: bool,
+    /// Drop optional positional names when replacing the BSP's region list.
+    pub delete_memory_region_names: bool,
     /// Resolved existing or generated firmware reservations.
     pub memory_regions: Vec<Reference>,
 }
@@ -460,6 +462,7 @@ pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Ana
                     delete_mboxes: label_has_property(files, label, "mboxes"),
                     delete_mbox_names: label_has_property(files, label, "mbox-names"),
                     delete_memory_region: false,
+                    delete_memory_region_names: false,
                     memory_regions: Vec::new(),
                 });
             }
@@ -657,6 +660,8 @@ fn analyze_remoteproc(
             // nothing back.
             delete_memory_region: !refs.is_empty()
                 && target_has_property(files, &target, "memory-region"),
+            delete_memory_region_names: !refs.is_empty()
+                && target_has_property(files, &target, "memory-region-names"),
             target,
             memory_regions: refs,
         });
@@ -674,6 +679,7 @@ fn analyze_remoteproc(
                 delete_mboxes: false,
                 delete_mbox_names: false,
                 delete_memory_region: false,
+                delete_memory_region_names: false,
                 memory_regions: Vec::new(),
             });
         }
@@ -928,6 +934,9 @@ fn rproc_override(fix: &RprocFix) -> NodeOverlay {
     }
     if fix.delete_memory_region {
         overlay = overlay.deletion(Deletion::Property("memory-region".to_string()));
+    }
+    if fix.delete_memory_region_names {
+        overlay = overlay.deletion(Deletion::Property("memory-region-names".to_string()));
     }
     if !fix.memory_regions.is_empty() {
         overlay = overlay.property(Property::cells(
@@ -1419,6 +1428,7 @@ mod tests {
                     mboxes = <&mu7 0 1>;
                     mbox-names = "tx";
                     memory-region = <&vdev0vring0>, <&rsc_table>, <&m7_reserved>;
+                    memory-region-names = "vdev0vring0", "rsc-table", "m7";
                 };
             };"#,
         )
@@ -1458,6 +1468,8 @@ mod tests {
         let fix = &analysis.rprocs[0];
         assert!(!fix.delete_mboxes && !fix.delete_mbox_names && !fix.delete_memory_region);
 
+        assert!(!rproc_override(fix).to_dts().contains("memory-region"));
+
         // An additional firmware reservation must preserve the BSP's vrings.
         rpmsg
             .memory
@@ -1471,6 +1483,11 @@ mod tests {
         let mut analysis = Analysis::default();
         analyze_remoteproc(&[source], &rpmsg, &mut analysis, true).unwrap();
         let fix = &analysis.rprocs[0];
+        let dts = rproc_override(fix).to_dts();
+        assert!(
+            dts.contains("/delete-property/ memory-region-names;"),
+            "{dts}"
+        );
         assert!(
             fix.memory_regions
                 .contains(&Reference::label("vdev0vring0"))

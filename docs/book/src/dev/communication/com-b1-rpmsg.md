@@ -225,9 +225,12 @@ One per core, in a `static`, with its state behind a critical section.
 - **Send.** Check the line, take an empty buffer, write header and payload, return it, and
   ring if the driver wants it. If any step cannot proceed, nothing is published.
 - **Notify.** Returning a receive buffer also rings, when the driver asks, since a Linux
-  writer may be waiting for it. Here the line can be busy after the buffer is already
-  returned. The device remembers the owed ring and retries it on the next interrupt, send
-  or receive, and the waiting `recv` retries it with a yield.
+  writer may be waiting for it. If the credit line is busy, `try_recv` leaves the
+  descriptor queued and the caller's buffer untouched. The async receiver yields and
+  retries until it can return the credit and notify Linux in the same critical section.
+  No further traffic is needed after a successful receive. When the drain discards an
+  unknown destination, the device tracks any owed notification and retries it on the
+  next interrupt, send or receive.
 
 #### Interrupts
 
@@ -239,7 +242,7 @@ the interrupt again.
 
 Each half implements `TrySendTransport` or `TryRecvTransport`. Its async form is a
 waker-then-recheck loop over the endpoint's wakers. When the line is busy, no interrupt is
-coming, so a sender yields and retries, which is `Readiness::Yield`.
+coming, so the blocked half yields and retries with `Readiness::Yield`.
 
 _Evidence:_ the COM-B1.1 driver model, extended with a mailbox that can free its line
 before or after scanning. One test places a send exactly in the IPCC gap, and it must

@@ -258,11 +258,14 @@ fn stalled_endpoint_retains_buffers_and_short_read_retries() {
     assert_eq!(fast.source(), Some(1024));
     assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 1, len: 0 })));
     assert_eq!(fast.try_recv(&mut out), Err(TryError::WouldBlock));
+    assert_eq!(slow.try_recv(&mut out), Err(TryError::WouldBlock));
+    assert_eq!(&out, b"fast");
+    assert_eq!(link.host.rx.collect(), Ok(None));
+    link.regs.busy.store(0, SeqCst);
     assert_eq!(slow.try_recv(&mut out), Ok(4));
     assert_eq!(&out, b"slow");
     assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 0, len: 0 })));
-    // The second completion owes an interrupt. Retry it on the next IRQ.
-    assert_eq!(link.regs.kicks.load(SeqCst), 1);
+    assert_eq!(link.regs.kicks.load(SeqCst), 2);
     link.regs.busy.store(0, SeqCst);
     link.regs.incoming.store(3, SeqCst);
     link.device.service_interrupt();
@@ -360,6 +363,7 @@ fn malformed_rx_is_returned_and_invalid_tx_is_never_published() {
         Err(TryError::Fail(Error::InvalidFrame))
     );
     assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 0, len: 0 })));
+    link.regs.busy.store(0, SeqCst);
     assert_eq!(rx.try_recv(&mut out), Ok(2));
     assert_eq!(&out[..2], b"ok");
     assert!(matches!(
@@ -370,9 +374,63 @@ fn malformed_rx_is_returned_and_invalid_tx_is_never_published() {
 }
 
 #[test]
+fn ipcc_receive_retries_without_other_waiters_or_interrupts() {
+    let mut link = Link::new();
+    let (_, mut rx) = link.device.endpoint(100, 0).unwrap();
+    link.host.incoming(0, 100, b"first");
+    link.host.incoming(1, 100, b"next");
+    let mut buf = [0; 8];
+    assert_eq!(rx.try_recv(&mut buf), Ok(5));
+    // Linux has scanned the first credit but has not freed the IPCC line.
+    assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 0, len: 0 })));
+    let w = Arc::new(Counter(AtomicU32::new(0), link.regs.clone()));
+    let waker = Waker::from(w.clone());
+    let mut cx = Context::from_waker(&waker);
+    {
+        let mut recv = pin!(rx.recv(&mut buf));
+        assert!(recv.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(w.0.load(SeqCst), 1);
+        assert_eq!(link.host.rx.collect(), Ok(None));
+        link.regs.busy.store(0, SeqCst);
+        assert_eq!(recv.as_mut().poll(&mut cx), Poll::Ready(Ok(4)));
+    }
+    assert_eq!(&buf[..4], b"next");
+    assert_eq!(link.regs.kicks.load(SeqCst), 2);
+    assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 1, len: 0 })));
+}
+
+#[test]
+fn cancellation_drops_registration_and_preserves_frame_on_busy_line() {
+    let mut link = Link::new();
+    let (_, mut rx) = link.device.endpoint(100, 0).unwrap();
+    link.host.incoming(0, 100, b"x");
+    link.regs.busy.store(2, SeqCst);
+    let w = Arc::new(Counter(AtomicU32::new(0), link.regs.clone()));
+    let waker = Waker::from(w.clone());
+    let mut buf = [0; 8];
+    {
+        let mut cancelled = pin!(rx.recv(&mut buf));
+        assert!(
+            cancelled
+                .as_mut()
+                .poll(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+    }
+    assert_eq!(w.0.load(SeqCst), 1);
+    assert_eq!(rx.source(), None);
+    link.regs.busy.store(0, SeqCst);
+    link.regs.incoming.store(1, SeqCst);
+    link.device.service_interrupt();
+    assert_eq!(w.0.load(SeqCst), 1);
+    assert_eq!(rx.try_recv(&mut buf), Ok(1));
+    assert_eq!(buf[0], b'x');
+    assert_eq!(link.regs.kicks.load(SeqCst), 1);
+}
+
+#[test]
 fn cancellation_drops_registration_and_next_waiter_retries_deferred_kick() {
     let mut link = Link::new();
-    link.host.incoming(0, 101, b"x");
     let (_, mut first) = link.device.endpoint(100, 0).unwrap();
     let (_, mut second) = link.device.endpoint(101, 0).unwrap();
     let w = Arc::new(Counter(AtomicU32::new(0), link.regs.clone()));
@@ -389,7 +447,9 @@ fn cancellation_drops_registration_and_next_waiter_retries_deferred_kick() {
     let mut waiting = pin!(first.recv(&mut buf));
     assert!(waiting.as_mut().poll(&mut cx).is_pending());
     link.regs.busy.store(2, SeqCst);
-    assert_eq!(second.try_recv(&mut [0; 8]), Ok(1));
+    // Drain an unknown destination while a different endpoint is parked.
+    link.host.incoming(0, 999, b"x");
+    assert_eq!(second.try_recv(&mut [0; 8]), Err(TryError::WouldBlock));
     assert_eq!(w.0.load(SeqCst), 1);
     assert!(waiting.as_mut().poll(&mut cx).is_pending());
     assert_eq!(w.0.load(SeqCst), 2);
@@ -428,14 +488,15 @@ fn suppression_and_fifo_hold_with_shared_mailbox() {
 }
 
 #[test]
-fn shared_line_retries_rx_credit_before_publishing_tx() {
+fn shared_line_serializes_rx_credit_and_tx_publication() {
     let mut link = Link::attach([1, 1], DA).unwrap();
     link.host.incoming(0, 100, b"cmd");
     link.host.empty(0);
     let (mut tx, mut rx) = link.device.endpoint(100, 1024).unwrap();
     link.regs.busy.store(2, SeqCst);
-    assert_eq!(rx.try_recv(&mut [0; 3]), Ok(3));
+    assert_eq!(rx.try_recv(&mut [0; 3]), Err(TryError::WouldBlock));
     link.regs.busy.store(0, SeqCst);
+    assert_eq!(rx.try_recv(&mut [0; 3]), Ok(3));
     assert_eq!(tx.try_send(b"result"), Err(TryError::WouldBlock));
     assert_eq!(link.regs.kicks.load(SeqCst), 1);
     assert_eq!(link.host.rx.collect(), Ok(Some(Used { index: 0, len: 0 })));
@@ -510,6 +571,7 @@ async fn remote_first_reconnects_without_reannouncing_or_losing_hello() {
     let (tx, mut rx) = channel.split();
     assert_eq!(tx.max_send_size(), 495);
     let mut out = [0; MTU];
+    link.regs.busy.store(0, SeqCst);
     link.host.incoming(1, 100, &hello_packet(13, 2));
     assert_eq!(rx.recv(&mut out).await, Err(Error::PeerRestarted));
     let mut channel = Channel::reunite(tx, rx).unwrap();
@@ -525,6 +587,7 @@ async fn remote_first_reconnects_without_reannouncing_or_losing_hello() {
     let data = hello_packet(13, 3);
     tx.send(&data).await.unwrap();
     let (_, frame) = link.host.sent();
+    link.regs.busy.store(0, SeqCst);
     link.host.incoming(0, 100, &frame);
     assert_eq!(rx.recv(&mut [0; 2]).await, Err(Error::BufferTooSmall));
     let n = rx.recv(&mut out).await.unwrap();
