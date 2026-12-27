@@ -69,6 +69,36 @@
       "description": "AONMIX LPUART TX interrupt"
     },
     {
+      "name": "ELE_MU0_MUA",
+      "value": 21,
+      "description": "AONMIX Sentinel MU0 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "ELE_MU1_MUA",
+      "value": 22,
+      "description": "AONMIX Sentinel MU1 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "ELE_MU2_MUA",
+      "value": 23,
+      "description": "AONMIX Sentinel MU2 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "ELE_MU3_MUA",
+      "value": 24,
+      "description": "AONMIX Sentinel MU3 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "ELE_MU4_MUA",
+      "value": 25,
+      "description": "AONMIX Sentinel MU4 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "ELE_MU5_MUA",
+      "value": 26,
+      "description": "AONMIX Sentinel MU5 SideA RX full interrupt, masked by BLK_CTRL_S_AONMIX"
+    },
+    {
       "name": "TPM1",
       "value": 29,
       "description": "AONMIX LPTPM global interrupt"
@@ -3893,32 +3923,68 @@
     {
       "name": "ELE_MU0_MUA",
       "base_address": "0x47520000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU0_MUA"
+        }
+      ]
     },
     {
       "name": "ELE_MU1_MUA",
       "base_address": "0x47530000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU1_MUA"
+        }
+      ]
     },
     {
       "name": "ELE_MU2_MUA",
       "base_address": "0x47540000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU2_MUA"
+        }
+      ]
     },
     {
       "name": "ELE_MU3_MUA",
       "base_address": "0x47550000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU3_MUA"
+        }
+      ]
     },
     {
       "name": "ELE_MU4_MUA",
       "base_address": "0x47560000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU4_MUA"
+        }
+      ]
     },
     {
       "name": "ELE_MU5_MUA",
       "base_address": "0x47570000",
-      "block": "s3mu/S3MU"
+      "block": "s3mu/S3MU",
+      "irqs": [
+        {
+          "signal": null,
+          "name": "ELE_MU5_MUA"
+        }
+      ]
     },
     {
       "name": "EMDIO0_PCI_HDR_TYPE0",

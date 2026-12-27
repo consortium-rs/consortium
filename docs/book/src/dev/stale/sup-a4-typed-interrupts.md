@@ -3,7 +3,7 @@
 > **Archived.** Completed implementation plan. See [current guidance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/support/assistance.md#driver-review).
 
 _Written 2026-12-03, before implementation. Item SUP-A4 of the
-[roadmap](../roadmap/support.md#sup-a-typed-hal)._
+[roadmap](../roadmap/archive/2026/support.md#sup-a-typed-hal)._
 
 The two items land as one pass because both change every driver constructor in both chip
 HALs. When this pass is done:

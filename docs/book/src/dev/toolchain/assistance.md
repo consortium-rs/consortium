@@ -3,6 +3,33 @@
 The [configuration pipeline](pipeline.md) describes the current implementation.
 See [Project Manifest](../../content/guide/manifest.md) for user syntax.
 
+## Example manifest snapshots
+
+Whenever you add an example `Consortium.toml`, including a HIL suite, generate,
+review and commit its IR snapshot in the same change. The test discovers
+`examples/<family>/<project>/Consortium.toml` and
+`examples/<family>/hil/<suite>/Consortium.toml` through
+`crates/consortium-cfg/tests/example_projects/mod.rs`. Extend discovery for a
+new family or layout.
+
+Run from the repository root. On macOS wrap each command in `just linux-full '…'`.
+
+```sh
+UPDATE_SNAPSHOTS=1 cargo test -p consortium-cfg --test ir manifest_ir_matches_snapshots
+UPDATE_SNAPSHOTS=0 cargo test -p consortium-cfg --test ir
+```
+
+The first command rewrites all IR snapshots. Check `git status --short` for new
+files under `crates/consortium-cfg/tests/snapshots/ir/` and inspect their
+resource grants, memory regions and functions against the manifest. Review
+tracked changes too. Commit only intended output. CI fails on a missing file.
+
+Chip database changes can also affect the rich examples' resource, clock and
+pin views. Run `cargo test -p consortium-cfg --test views`. For intentional
+changes, regenerate with `UPDATE_VIEWS=1 cargo test -p consortium-cfg --test views rich_views`,
+then run `vp fmt crates/consortium-cfg/tests/snapshots/views/*.json` on the host.
+Review the diff and rerun the tests with `UPDATE_VIEWS` unset.
+
 ## Schema, validation and diagnostics
 
 Start with `crates/consortium-data/src/config/`, re-exported as

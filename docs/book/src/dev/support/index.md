@@ -19,7 +19,7 @@ See [Support assistance](https://github.com/consortium-rs/consortium/blob/main/d
 ## Active plans
 
 The [Support roadmap](../roadmap/support.md) tracks implementation.
-[BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks hardware evaluations.
+[SUP-C](../roadmap/support.md#sup-c-in-family-additions) tracks hardware evaluations.
 
 - [SUP-D4](cfg/sup-d4-complete-generated-trees.md) covers complete generated trees.
 - [SUP-E1](hal/sup-e1-driver-parity.md) covers driver parity and hardware verification.

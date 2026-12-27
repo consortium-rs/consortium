@@ -1831,6 +1831,12 @@ pub mod typelevel {
         LPTMR1,
         LPUART1,
         LPUART2,
+        ELE_MU0_MUA,
+        ELE_MU1_MUA,
+        ELE_MU2_MUA,
+        ELE_MU3_MUA,
+        ELE_MU4_MUA,
+        ELE_MU5_MUA,
         TPM1,
         TPM2,
         WDOG1,
@@ -2365,6 +2371,9 @@ mod watchdog_bindings {
     crate::watchdog::impl_watchdog!(WDOG5, 0x420d_0000, { irq: Line::Nvic(79) => WDOG5 });
     crate::watchdog::impl_watchdog!(WDOG6, 0x4b2a_0000, { irq: Line::Nvic(42) => WDOG6 });
 }
+
+/// ELE mailbox for the controller core (non-secure view on M33).
+pub(crate) const ELE_BASE: usize = 0x4757_0000;
 
 /// System Manager clock id by singleton name, and whether the root
 /// is shared, from the chip dump's `clock` records.

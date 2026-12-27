@@ -1,7 +1,7 @@
 # Maintenance Changelog (`CLN`)
 
 What each finished `CLN` item changed and how it was checked. The
-[roadmap](../roadmap/simplify.md#simplify-cln) orders the work.
+[roadmap](../roadmap/maintenance.md) orders the work.
 
 ## CLN-G1 Cog bindings
 
@@ -65,7 +65,7 @@ Verify with OpenSTLinux before running on hardware. Physical runs remain pending
   and prepared builds without CLI recursion. Confirmed rust-analyzer
   completion and go-to-definition for `init` on Linux and Cortex-M33.
   The toolchain, composition and maintenance suites passed. Board runs
-  remain under [COM-A3](../roadmap/communication.md#com-a-horizon-1).
+  remain under [COM-A3](../roadmap/board-runs.md#communication-checks).
 
 ## Dec 25, 2026
 

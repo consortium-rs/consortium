@@ -28,8 +28,8 @@
 //! - `HIL D2` interrupt executor (SUP-D2): a task on `executors::fast()` keeps
 //!   running at its 2 ms period (at least half of 50 periods) while the thread-mode
 //!   executor spins for 100 ms.
-//! - There is no `HIL D3`: the i.MX 9 unique ID comes from the EdgeLock enclave
-//!   (`SUP-D2.1`), which no driver reaches yet.
+//! - D3 requires a verified non-secure RT mailbox grant and ELE buffer.
+//!   This runtime suite leaves both untouched.
 //! - `HIL D4` SysTick time base (SUP-D5): 200 ms of Embassy time against the
 //!   core's cycle counter (both count the core clock, so this checks the
 //!   driver's lap arithmetic), and alarms from 60 µs to 150 ms, past a full

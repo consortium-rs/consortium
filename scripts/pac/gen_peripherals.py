@@ -936,6 +936,15 @@ def render(chip: dict, target: Target, signals: dict | None) -> str:
         out.extend(rcc_lines(peripherals, target))
         out.extend(rif_lines(peripherals))
 
+    if family.startswith("imx"):
+        mailbox = "MU_RT__S3MUA" if family == "imx93" else "ELE_MU5_MUA"
+        (base,) = (
+            hex_literal(p["base_address"]) for p in peripherals if p["name"] == mailbox
+        )
+        out.append("/// ELE mailbox for the controller core (non-secure view on M33).")
+        out.append(f"pub(crate) const ELE_BASE: usize = {base};")
+        out.append("")
+
     # i.MX 93 LPCG offsets, read by `clock::lpcg` for every driver and doorbell
     # that opens its own gate. Synthesized eDMA channels resolve through their
     # controller's entry there, so only dump peripherals are listed.

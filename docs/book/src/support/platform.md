@@ -36,3 +36,18 @@ from the M33 triggered a board reset.
 [Clock expectations](../content/guide/manifest.md#clock-expectations-and-board-inputs)
 describe validation. [Deployment](../content/guide/build-and-deploy.md#staging-tree)
 describes the platform files used by the board integrator.
+
+## i.MX 9 chip identity
+
+Use `consortium_hal_imx9::uid::Reader` with the RT mailbox on i.MX 93 or
+ELE MU5 on i.MX 95/952. Its unsafe constructor requires exclusive mailbox
+access and a 64-byte-aligned, uncached 256-byte reservation accessible to
+ELE. Supply both the CPU pointer and the system address. Keep the buffer
+reserved even if a request times out.
+
+`read` polls with a finite budget. `read_interrupt` requires a typed binding
+to `uid::InterruptHandler` and waits synchronously for the RX interrupt.
+Each call submits a fresh request. After success `uid::uid()` reads the
+cached ID. `Uid::serial()` returns 32 uppercase hex digits in ELE word order.
+See the [hardware runbook](../dev/verification/index.md#ele-uid-sup-d21)
+for current board limits.

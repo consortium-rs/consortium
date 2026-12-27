@@ -342,7 +342,7 @@ changed. The work landed in data, platform plumbing and new chips:
   repeats the custom one three times per call; a reborrow escaping its scope is a
   borrow-check error, documented on `Assigned::reborrow` instead.
 - **SUP-A.** _Complete_ (PR #97). With SUP-A6 landed, every step of the
-  [roadmap](../roadmap/support.md#sup-a-typed-hal)'s `SUP-A` is done: SUP-A1 to SUP-A6. Typed
+  [roadmap](../roadmap/archive/2026/support.md#sup-a-typed-hal)'s `SUP-A` is done: SUP-A1 to SUP-A6. Typed
   pins stay open for their schema (SUP-B1.4) and lowering (SUP-C0.3). Carried to the
   `SUP-C` board runs: a physical run of the pins and GPIO modes, and the generated
   i.MX 95 IRQSTEER dispatch check. `SUP-B` is next.
@@ -394,7 +394,7 @@ changed. The work landed in data, platform plumbing and new chips:
   chip feature; `host-tests.yml` runs it and `just test pmi host`. The i.MX 9 LPCG
   table test skips `impl_gpio_pin!`, which names a pad, not a block.
 - **SUP-B.** _Complete_ (PR #100): SUP-B1's pipeline (SUP-B1.0–B1.5), SUP-B2 and the CI
-  item (SUP-B3) of the [roadmap](../roadmap/support.md#sup-b-shared-seams). `SUP-C` is next.
+  item (SUP-B3) of the [roadmap](../roadmap/archive/2026/support.md#sup-b-shared-seams). `SUP-C` is next.
 - **SUP-C1.1.** The RCC clock reader: `hal-stm32mp2::rcc::Clocks` computes the PLL,
   flexgen crossbar and oscillator rates from the live registers, with formulas cited
   from RM0457 and RM0506, and `gen_peripherals.py` emits each instance's RCC `Gate`
@@ -547,7 +547,7 @@ changed. The work landed in data, platform plumbing and new chips:
   suspend is unsupported and documented until `SUP-D3`. New board runs: `SUP-C1.9`
   (STM32MP235 on the STM32MP257F-DK with an MP235 image), `SUP-C1.10` (STM32MP215,
   blocked: no on-board debugger), `SUP-C3.7` (i.MX 952, blocked: no FRDM board). See the
-  [roadmap's decisions](../roadmap/index.md#decisions).
+  [roadmap's decisions](../roadmap/archive/2026/index.md#decisions).
 - **SUP-C1.5a.** GPIO bank clocks go through the claim seam: an assigned pin holds a
   claim on its bank's clock when the chip supplies a key (`claim::BankClock`), so a
   bank shared by several pins and functions is counted. i.MX 93's bank keys are
@@ -1269,7 +1269,7 @@ changed. The work landed in data, platform plumbing and new chips:
 - **SUP-C3.8.** The System Manager snippet grants `IRQSTEER_M7 OWNER` once when
   M7 peripherals use steered interrupts. The i.MX 952 LPSPI9 snapshot and tests
   cover shared grants, AP ownership and the existing FRDM configuration.
-  This completes SUP-C. [BRD-A2](../roadmap/boards.md#brd-a-hardware-evaluation) remains open.
+  This completes SUP-C. [BRD-A2](../roadmap/archive/2026/boards.md#brd-a-hardware-evaluation) remains open.
 
 - **SUP-E1.2.** Added typed SPI words, DMA, single-direction and half-duplex
   operation, hardware chip select and a DMA target. STM32MP2 also gains hardware
@@ -1285,3 +1285,12 @@ changed. The work landed in data, platform plumbing and new chips:
   queued words before returning the shared pin to receive mode.
 - **SUP-E1.5.** Use dual-ID FDCAN filters with identical identifiers for exact
   standard and extended matches. [STM32 FDCAN AN5348](https://www.st.com/resource/en/application_note/an5348-introduction-to-fdcan-peripherals-for-stm32-mcus-stmicroelectronics.pdf)
+
+### ELE UID (SUP-D2.1)
+
+The i.MX 9 HAL reads the four UID words through GET_INFO. The PAC pipeline
+derives the six missing i.MX 95 ELE windows from System Manager data and checks
+the M7 interrupt assignments on both 95 and 952. Host tests exercise framing,
+invalid records, timeouts and interrupt delivery. The three firmware targets
+compile. The [FRDM-i.MX95 suite](../verification/index.md#ele-uid-sup-d21)
+builds with the NXP RPMsg tree. Hardware verification is pending.

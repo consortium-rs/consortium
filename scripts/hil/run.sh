@@ -33,6 +33,7 @@ else
   case "$BOARD:$SUITE" in
     *:bringup) ;;
     imx95:dma) DMA=loopback ;;
+    imx95:uid) ;;
     imx93:dma|stm32mp25:dma) DMA=typed ;;
     *:platform) PLATFORM=1 ;;
     imx93:ipc-uart|stm32mp25:ipc-uart|imx93:ipc-can|stm32mp25:ipc-can|imx93:ipc-can-fd|stm32mp25:ipc-can-fd)
@@ -156,6 +157,11 @@ P4 yes async LPUART3 from generated Irqs, SetConfig round trip" ;;
 P5 yes LPI2C1 (not granted) refused as NotGranted(Denied)"
   fi
 fi
+if [ "$SUITE" = uid ]; then
+  STAGES="$STAGES
+D3 yes ELE MU5 GET_INFO by polling, cache agrees
+D3I yes second GET_INFO via IRQ 26, one RX entry and identical UID"
+fi
 if [ "$UART_CHECK" = 1 ]; then
   STAGES="$STAGES
 E11 yes HWCHK-E1.1 UART framing, flow control and DMA receive"
@@ -221,6 +227,20 @@ if [ "${RPMSG_HIL:-}" != openamp ]; then
   [ -r "$DIST/firmware/$FW.elf" ] || die "$DIST/firmware/$FW.elf not found"
 fi
 
+if [ "$SUITE" = uid ]; then
+  # The firmware uses a physical address, so reject a mismatched live tree
+  # before stopping anything or submitting a write request to ELE.
+  dt=/sys/firmware/devicetree/base
+  page="$dt/reserved-memory/cm7-firmware-ele_info@88306000"
+  [ -f "$page/no-map" ] && [ -r "$page/reg" ] || die "boot the UID suite DTB first"
+  reg="$(od -An -tx1 "$page/reg" | tr -d '[:space:]')"
+  [ "$reg" = 00000000883060000000000000001000 ] || die "unexpected ELE_INFO page"
+  mu="$(find "$dt" -name 'mailbox@47570000' -type d)"
+  [ -n "$mu" ] && [ "$(tr -d '\000' < "$mu/status")" = disabled ] ||
+    die "ELE MU5 must be disabled on Linux"
+  [ ! -e /run/consortium-uid-started ] || die "cold boot before repeating the ELE test"
+fi
+
 echo "== Stop the previous run"
 command -v systemctl >/dev/null && systemctl stop consortium-app 2>/dev/null
 killall "$APP" 2>/dev/null && sleep 1
@@ -274,7 +294,10 @@ with mmap.mmap(fd, mmap.PAGESIZE) as m:
 
 prepare_load() {
   [ "$(cat "$RPROC/state")" = offline ] || die "refusing to clear live firmware memory"
-  if [ "$BOARD" = imx93 ] && [ "$PLATFORM" = 1 ]; then
+  if [ "$SUITE" = uid ]; then
+    clear_region "$IPC_BASE" 256 || die "cannot clear the IPC descriptor"
+    clear_region 0x88304000 16 || die "cannot clear the debug header"
+  elif [ "$BOARD" = imx93 ] && [ "$PLATFORM" = 1 ]; then
     # hil/platform: CIPC v2 including sessions, then the CDBG
     # header in the next OCRAM window. Never grade a previous run's ring.
     clear_region "$IPC_BASE" 256 || die "cannot clear the IPC descriptor"
@@ -284,6 +307,10 @@ prepare_load() {
   fi
 }
 
+if [ "$SUITE" = uid ]; then
+  [ "$(cat "$RPROC/state")" = offline ] || die "start UID from a cold boot with M7 offline"
+  mkdir /run/consortium-uid-started || die "cannot mark this UID run"
+fi
 [ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
 prepare_load
 

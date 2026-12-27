@@ -325,7 +325,7 @@ The platform suite covers
 [SUP-C1.8](../stale/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
 [SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
 [SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
-[BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks additional parts.
+[2027/SUP-C](../roadmap/support.md#sup-c-in-family-additions) tracks additional parts.
 
 Each board has a `hil/platform/Consortium.toml` beside its bring-up manifest: the bring-up
 body (IPC, the debug ring, the time driver) plus resources the controller core owns.
@@ -508,7 +508,7 @@ of it that can run here.
 ### Platform after a run
 
 Record the board, image, manifest and stage results in a dated engineering log.
-When all required stages pass, update the [Boards roadmap](../roadmap/boards.md),
+When all required stages pass, update the [Support roadmap](../roadmap/support.md#board-qualification),
 the [board changelog](../changelog/boards.md) and the [project timeline](../changelog/index.md).
 
 ## Runtime runs (SUP-D)
@@ -626,7 +626,7 @@ down, both edges on `GPIO2_1`): the SUP-C2.9 GPIO pads, which Linux's FRDM devic
 leaves alone. **Jumper GPIO_IO05 to GPIO_IO06 (29–31)** on the expansion header. Pin 1 is top-left with EXPI on the header's right; the manual
 doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)). The secure
 stage claims both pads, and its pad claim sets `ICNS.NSE1` (stage ABI 2). There is no
-D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
+D3 on this board until the RT mailbox grant is verified. See [ELE UID](#ele-uid-sup-d21).
 
 ### Runtime gaps
 
@@ -652,6 +652,58 @@ D3 on i.MX 9: the unique ID comes from the EdgeLock Enclave (`SUP-D2.1`).
 add one line to the [project changelog](../changelog/index.md), and write the dated log
 entry under [Engineering Logs](log/index.md) with the stage table and the `HIL D` lines.
 A failing stage goes into the log with its trace, and the item stays open.
+
+## ELE UID (SUP-D2.1)
+
+The separate FRDM-i.MX95 suite needs no jumpers. It is pending a physical run.
+Use the `mx95frdmrpmsg` System Manager configuration, with MU_ELE5 exclusive
+to M7 and the DDR page at `0x88306000` writable by both M7 and ELE.
+The SCMI mailbox MU5_A and the ELE mailbox MU_ELE5 are different resources.
+Use the [NXP RPMsg board source](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm-rpmsg.dts)
+and matching BSP. Build from the repository root in the Linux environment.
+
+```sh
+csti build --release --linux /root/linux --manifest examples/imx95/hil/uid/Consortium.toml --dist dist-uid
+sh scripts/hil/run.sh imx95 uid --stages
+```
+
+Boot the staged `imx95-15x15-frdm-rpmsg-consortium.dtb` from a power cycle
+with M7 offline. Check the reference UID with the SM monitor's `ele info`
+or U-Boot's `ele_info` if available. Copy the staging tree and runner to
+the board. Run as root.
+
+```sh
+sh scripts/hil/run.sh imx95 uid dist-uid
+```
+
+The runner checks the live no-map reservation and disabled Linux mailbox
+before loading the firmware. It cannot check the running SM grants.
+The firmware requires D-cache off and IRQ 26 masked at entry.
+
+1. `D3` polls GET_INFO, checks the returned record and cached ID, and prints
+   the four UID words, eight hex digits per word. Compare all 32 digits
+   against the reference and redact them from published logs.
+2. Only after D3 succeeds, `D3I` clears the buffer and submits a second
+   request with RX0 enabled. Require one IRQ 26 entry with RX0 full, the
+   same UID and a masked vector afterwards. There is no polling fallback.
+   A timeout with bit 0 of `rx_status` set means a reply arrived without
+   timely interrupt delivery. Check the AON interrupt mask and NVIC routing.
+3. Retain the normal IPC grades and firmware checksum. Power-cycle before
+   repeating the suite. After a timeout ELE may still write to the page.
+
+### Other i.MX 9 targets
+
+i.MX 952 has the same M7 IRQ number and mailbox address. Verify its own
+board configuration and image before running. The FRDM-i.MX95 ELF is specific
+to that board.
+
+On i.MX 93 the M33 RT mailbox is `MU_RT__S3MUA` at `0x47540000` in the
+non-secure view. Bind `EDGELOCK_RT_MUA_RX` (32) for replies. TX empty is
+33 and the reset events are 161–163. The [TF-A table](https://github.com/nxp-imx/imx-atf/blob/lf_v2.12/plat/imx/imx93/trdc_config.h)
+calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. Confirm the hardware block
+geometry, DID2 permissions, non-secure IRQ routing and a dedicated
+ELE-writable memory region before enabling this path. The 512 KiB aperture
+also covers other resources. Do not grant the entire aperture to the M33.
 
 ## UART loopback
 

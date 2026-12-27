@@ -25,7 +25,7 @@ Human-Machine Interface. Consortium provides a common command bridge with Cog/WP
 WebKit and Pocket rendering adapters.
 
 **NPU**
-Neural processing unit. The planned [NPU inference service](../../dev/roadmap/expansion.md#exp-c-npu-inference)
+Neural processing unit. The planned [NPU inference service](../../dev/roadmap/expansion.md#exp-d-npu-inference)
 uses the SoC's accelerator to run models managed by the Linux application.
 
 **Pocket**  

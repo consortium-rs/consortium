@@ -99,6 +99,21 @@ python scripts/parse_nxp.py --all                  # Parse all families
 
 - `imx93_cm33` → MIMX9352_cm33 chip + MIMX9352_cm33_COMMON.h
 - `imx95_cm7` → MIMX9596_cm7 chip + MIMX9596_cm7_COMMON.h
+- `imx952_cm7` → MIMX9529_cm7 chip + MIMX9529_cm7_COMMON.h
+
+The i.MX 95 M7 header omits the ELE mailboxes. In `imx-sm/devices/MIMX95`,
+`MIMX95_FSB.h` and `MIMX95_MU.h` give the FSB and MU_ELE0 addresses.
+`parse_sm_nxp.py` uses these two anchors with `configtool/aonmix.cfg` to
+derive the six windows. The i.MX 95 dump follows SM's `MU_Type` binding.
+i.MX 952 keeps its MCUX `S3MU_Type` definitions and checks their addresses
+against that device's own SM headers and slots.
+
+`just pac-test` checks each profile listed in the memory YAML for M7
+ownership of `MU_ELE5` and DDR coverage by both M7 and ELE. A chip singleton
+does not grant access on the deployed board. ELE mailboxes are separate
+from the MU5 doorbell used by SCMI. The two CM7 headers label IRQs 21–26
+as reserved but describe Sentinel MU0–5 Side A. The parser recognizes only
+those descriptions and checks the vector numbers against IMX95RM.
 
 **Parsing phases:**
 
@@ -327,7 +342,7 @@ Chip metadata with IRQs and peripheral mappings:
 | Chip      | Family    | Core | IRQs | Peripherals |
 | --------- | --------- | ---- | ---- | ----------- |
 | MIMX9352  | imx93     | cm33 | 202  | 154         |
-| MIMX9596  | imx95     | cm7  | 239  | 393         |
+| MIMX9596  | imx95     | cm7  | 246  | 379         |
 | stm32mp21 | stm32mp21 | cm33 | 217  | 217         |
 | stm32mp23 | stm32mp23 | cm33 | 245  | 233         |
 | stm32mp25 | stm32mp25 | cm33 | 265  | 251         |

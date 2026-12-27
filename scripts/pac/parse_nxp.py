@@ -32,6 +32,7 @@ from common import (
     write_json,
     write_yaml,
 )
+from parse_sm_nxp import ele_mailboxes
 from trdc import trdc_ir
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
@@ -783,6 +784,17 @@ class NXPCommonParser:
             value = int(entry_match.group(2))
             description = entry_match.group(3) or ""
 
+            # The 95/952 CM7 headers name these slots Reserved, but their
+            # descriptions identify the ELE Side A lines (IMX95RM, IRQ 21-26).
+            ele = re.match(r"AONMIX Sentinel MU([0-5]) SideA ", description)
+            if ele and self.common_header_path.name in (
+                "MIMX9596_cm7_COMMON.h",
+                "MIMX9529_cm7_COMMON.h",
+            ):
+                if value != 21 + int(ele[1]):
+                    raise ValueError(f"unexpected ELE MU{ele[1]} interrupt {value}")
+                name_with_suffix = f"ELE_MU{ele[1]}_MUA_IRQn"
+
             # Skip auxiliary constants and reserved entries
             if "NotAvail" in name_with_suffix or "RESERVED" in name_with_suffix.upper():
                 continue
@@ -956,6 +968,12 @@ def main():
         if chip_header_path.exists() and common_header_path.exists():
             common_parser = NXPCommonParser(common_header_path)
             common_parser.parse()
+
+            if family == "imx95_cm7":
+                # SM's MIMX95_MU.h casts MU_ELE0 to MU_Type. Keep i.MX 952's
+                # independent MCUX S3MU definitions for the SM mapping check.
+                for name, address in ele_mailboxes("MIMX95").items():
+                    common_parser.instances.setdefault(name, ("MU", address))
 
             chip_parser = NXPChipParser(chip_header_path, common_parser)
             chip_parser.emit_json(subfamily)

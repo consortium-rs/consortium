@@ -5,7 +5,7 @@ One timeline of what Consortium completed and when, from the first commit on
 
 - **Dates** are the day a change reached `main`. Hardware results use the date of the
   run, from the [engineering logs](../verification/log/index.md).
-- **IDs** are [roadmap](../roadmap/index.md) IDs. Work from before the roadmap existed
+- **IDs** follow the [roadmap year](../roadmap/index.md#reading-older-ids). See the [2026 archive](../roadmap/archive/2026/index.md) for original IDs. Work from before the roadmap existed
   (before 2026-10-04) has none, except where a roadmap item later took it over.
 - **Detail** lives in each layer's changelog: [Support](support.md) for `SUP`,
   [Communication](communication.md) for `COM`, [Expansion](expansion.md) for `EXP`,
@@ -21,6 +21,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. Board verification remains open.
 - **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io.
 - **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation.
 - **IPC.** [C/Rust counter tests](communication.md#rpmsg-counter-interoperability) now exercise the RPMsg remote endpoint and virtqueues in both directions as part of the transport host suite.
@@ -365,7 +366,7 @@ Skeletons for each subsystem, most later rewritten.
   typed async DMA, and seven- and ten-bit target addressing
   ([detail](support.md#dec-25-2026), [#129](https://github.com/consortium-rs/consortium/pull/129)).
 - **2026-12-25** **Documentation.** `CLN-E` [reorganized the guide, developer notes and contributor assistance](maintenance.md#dec-25-2026) and refreshed crate documentation.
-- **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/boards.md#brd-a-hardware-evaluation) tracks further evaluations.
+- **2026-12-25** **Support.** `SUP-C3.8` [M7 IRQSTEER grants](support.md#dec-25-2026) complete SUP-C. [BRD-A](../roadmap/archive/2026/boards.md#brd-a-hardware-evaluation) tracks further evaluations.
 - **2026-12-26** **IPC.** `COM-B1.1` [RPMsg wire format and split rings](communication.md#dec-25-2026) passed host and OpenAMP tests in both roles
   ([#131](https://github.com/consortium-rs/consortium/pull/131)).
 - **2026-12-26** **IPC.** `COM-B1.2` [RPMsg controller remote](communication.md#dec-25-2026) adds mailbox delivery and per-firmware resource tables

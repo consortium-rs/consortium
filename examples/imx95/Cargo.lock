@@ -1765,6 +1765,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "hil-imx95-uid-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "hil-imx95-uid-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-ipc-memory",
+ "consortium-pmi-scmi",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
 name = "iana-time-zone"
 version = "0.1.65"
 source = "registry+https://github.com/rust-lang/crates.io-index"

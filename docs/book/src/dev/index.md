@@ -20,7 +20,7 @@ departs from them.
 - [HAL and PAC internals](support/hal/index.md) and [platform management](support/pmi/index.md)
   describe the generated maps, driver lifetimes and hardware backends.
 - [Board verification](verification/index.md) contains the procedures, engineering logs and errata.
-- The [project roadmap](roadmap/index.md) tracks priorities and status across all five tracks.
+- The [project roadmap](roadmap/index.md) tracks priorities and status across six tracks, following the [board runs](roadmap/board-runs.md).
 - The [changelog](changelog/index.md) records released work. [Stale](stale/index.md) holds superseded designs and completed plans.
 
 [SUP-D4](support/cfg/sup-d4-complete-generated-trees.md) is a separate proposal
