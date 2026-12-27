@@ -5,6 +5,8 @@ target builds and observations on a physical board separate in reports.
 
 ## Before a run
 
+- When adding a HIL manifest, [generate and commit its IR snapshot](../toolchain/assistance.md#example-manifest-snapshots)
+  with the suite. The runner's stage list and firmware build do not check it.
 - Select the [family and suite](index.md#project-map) explicitly. Check the
   expected stages with `sh scripts/hil/run.sh <board> <suite> --stages`.
   Keep suite selection independent of generated Rust and firmware symbols.

@@ -61,6 +61,10 @@ sizes and the linked `.resource_table` section when changing the layout.
 
 ## Build and verify
 
+For every new example manifest, including HIL projects, follow the
+[IR snapshot procedure](../toolchain/assistance.md#example-manifest-snapshots)
+and commit the reviewed snapshot with the manifest.
+
 Memory layout has one source: generated code. Controller firmware gets its IPC region
 base and its `[dbg.<core>]` ring baked into generated `init()` (which calls
 `ConsortiumLogger::init(base, len)`), and the Linux application reaches the same memory
