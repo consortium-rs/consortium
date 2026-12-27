@@ -3349,6 +3349,78 @@
         ],
         "claimed": false,
         "kind": "peripheral",
+        "name": "ELE_MU0_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ELE_MU1_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ELE_MU2_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ELE_MU3_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ELE_MU4_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
+        "name": "ELE_MU5_MUA"
+      },
+      {
+        "cells": [
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "available" },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": false,
+        "kind": "peripheral",
         "name": "EMDIO0_PCI_HDR_TYPE0"
       },
       {

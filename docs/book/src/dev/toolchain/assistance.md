@@ -24,6 +24,12 @@ files under `crates/consortium-cfg/tests/snapshots/ir/` and inspect their
 resource grants, memory regions and functions against the manifest. Review
 tracked changes too. Commit only intended output. CI fails on a missing file.
 
+Chip database changes can also affect the rich examples' resource, clock and
+pin views. Run `cargo test -p consortium-cfg --test views`. For intentional
+changes, regenerate with `UPDATE_VIEWS=1 cargo test -p consortium-cfg --test views rich_views`,
+then run `vp fmt crates/consortium-cfg/tests/snapshots/views/*.json` on the host.
+Review the diff and rerun the tests with `UPDATE_VIEWS` unset.
+
 ## Schema, validation and diagnostics
 
 Start with `crates/consortium-data/src/config/`, re-exported as
