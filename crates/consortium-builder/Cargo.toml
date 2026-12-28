@@ -52,8 +52,8 @@ consortium-cfg = { optional = true, path = "../consortium-cfg", version = "0.8.0
 object = { optional = true, version = "0.41" }
 serde = { features = ["derive"], optional = true, version = "1.0.230" }
 syn = { optional = true, version = "3.0" }
-thiserror = { optional = true, version = "2.0.21" }
-tokio = { features = ["full"], optional = true, version = "1.55.0" }
+thiserror = { optional = true, version = "2.0.25" }
+tokio = { features = ["full"], optional = true, version = "1.55.1" }
 toml = { optional = true, version = "1.2.3" }
 uuid = { optional = true, version = "1.26.1" }
 consortium-core = { features = [
