@@ -2848,18 +2848,18 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "pocket-drivers"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2eb76983590e8c91accb4b75726d814b60b9a87066fba5d0ee452c568f78e5c2"
+checksum = "e3f9281477b8a9b6810ba20a4efbd6fe6f881807030ff64971ce516a3da7477c"
 dependencies = [
  "pocket-spec",
 ]
 
 [[package]]
 name = "pocket-guest-rquickjs"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c39a6799cf63ca7ba503f62320133fdfd2cbf16ac209dcd3d3b3395f64ad79a2"
+checksum = "9ea82d5201009e9c2a29dc620186e69502467afa5e3b690ce9a670b4cb06f6f9"
 dependencies = [
  "log",
  "pocket-drivers",
@@ -2869,18 +2869,18 @@ dependencies = [
 
 [[package]]
 name = "pocket-media"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb3116222bba5d9d85b120b74eb8513b152d5712db16162228bf57bd0d4401a6"
+checksum = "e592f393d35239228ce174ed652cf26fe62ac97c80323253fa6883cbc162699a"
 dependencies = [
  "pocket-spec",
 ]
 
 [[package]]
 name = "pocket-package"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86bce5e8191ae0b15f0a67da1b7695ff1472fe701e26dd398540bf9a47fb3e80"
+checksum = "fd2d67e0218a7b3a5274264aa7a45247c1a616cadf5e05d9b3298960839aa4a2"
 dependencies = [
  "pocket-drivers",
  "pocket-spec",
@@ -2888,9 +2888,9 @@ dependencies = [
 
 [[package]]
 name = "pocket-raster"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32c02adb5c59920f0df3d9045eea23516ebfdff93ac43ef83cd0598ea6f62db0"
+checksum = "3cef558c2e75ee19ef94b5c8ff6e4fe132c347a7d9cd14a810eddd54ddabea2d"
 dependencies = [
  "pocket-drivers",
  "pocket-render",
@@ -2899,9 +2899,9 @@ dependencies = [
 
 [[package]]
 name = "pocket-render"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0de4868e9c8707bf30736c3e13a7010ba02e6bd905b2708499e21c54083d22b0"
+checksum = "803cd4a763cd5776aa831c47833f9ccc9ad1ff076d301eda6b7372e2ab5aa39f"
 dependencies = [
  "pocket-drivers",
  "pocket-spec",
@@ -2909,9 +2909,9 @@ dependencies = [
 
 [[package]]
 name = "pocket-runtime"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43c775d17d70bcb3f1c3bc22aa12bbe39b70b078ff9b8a319033e8c54b1df0b7"
+checksum = "dda0da5a2d4586e2d98db7aa67108c08d9d46759c23c2a452a6be0e62f31c9a8"
 dependencies = [
  "pocket-drivers",
  "pocket-package",
@@ -2922,15 +2922,15 @@ dependencies = [
 
 [[package]]
 name = "pocket-spec"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "edf98675a1972cec12888055f018a04f9a1d1524bc2597697c67ed4a6adfdc0c"
+checksum = "130759f088e0826af268f183d968ac796f3fdb1243840d0f7267cf590de5e01d"
 
 [[package]]
 name = "pocketjs-core"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "58d6320877f4d8cfda5881386d8edae7f148149eacc04dbbacca6be0fc6c369d"
+checksum = "df23a77768349193b77a5b090978a37b608a2dc3dfd74ffa130342e73207e049"
 dependencies = [
  "pocket-drivers",
  "pocket-media",

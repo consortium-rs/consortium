@@ -266,6 +266,11 @@ impl PocketApp {
             axis_deltas: &[],
             motion: None,
             text: &[],
+            // The pointer reaches the guest as a contact (see `pad`). Without
+            // exact positions the guest reads coordinates from the packed words.
+            pointer: None,
+            scroll: [0.0; 2],
+            touch_positions: &[],
         };
         self.guest
             .frame(&frame)

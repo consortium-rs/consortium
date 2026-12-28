@@ -40,10 +40,10 @@ shell = ["dep:softbuffer", "dep:winit"]
 # the bun-built `<app>.js`/`.pak` share one binding generation; bump both together.
 [dependencies]
 consortium-hmi        = { path = "../consortium-hmi", version = "0.8.0" }
-pocket-guest-rquickjs = "0.17.0"
-pocket-raster         = "0.17.0"
-pocket-runtime        = "0.17.0"
-pocketjs-core         = "0.17.0"
+pocket-guest-rquickjs = "0.18.0"
+pocket-raster         = "0.18.0"
+pocket-runtime        = "0.18.0"
+pocketjs-core         = "0.18.0"
 rquickjs              = "0.14"
 softbuffer            = { optional = true, version = "0.4" }
 thiserror             = "2.0.25"
