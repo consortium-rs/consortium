@@ -9,6 +9,12 @@ on:
   workflow_dispatch:
   merge_group:
 
+# A new push to a PR replaces its running checks. `main` and the merge queue
+# always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Snapshot mismatches must fail here. Locally both harnesses accept new output
 # (`.cargo/config.toml` sets `INSTA_UPDATE=always`; `consortium-cfg`'s `conf.rs`
 # accepts whenever `CI` is unset), and the diff is reviewed in git instead.
@@ -16,9 +22,33 @@ env:
   INSTA_UPDATE: 'no'
 
 jobs:
-  host-tests:
-    name: host crate tests
+  tests:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The toolchain tests take as long as every other area together, so they
+        # run in two jobs. Their device tree tests skip silently without `dtc`.
+        include:
+          - name: kernel
+            run: just test kernel host
+          - name: toolchain cfg
+            run: just test toolchain cfg
+            dtc: true
+          - name: toolchain build
+            run: just test toolchain build && just generate-examples
+            dtc: true
+          - name: support
+            run: just test support host
+          - name: communication
+            run: just test communication host
+          - name: composition
+            run: just test composition host
+          - name: maintenance
+            run: just test maintenance host
+            uv: true
 
     steps:
       - name: Checkout
@@ -30,7 +60,40 @@ jobs:
         uses: extractions/setup-just@v4
 
       - name: Setup uv
+        if: matrix.uv
         uses: astral-sh/setup-uv@v8.2.0
+
+      - name: Install the device tree compiler
+        if: matrix.dtc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler
+
+      # Dependencies only. PRs read the caches that `main` saves.
+      - name: Cache Rust dependencies
+        if: matrix.name != 'maintenance'
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Run tests
+        run: ${{ matrix.run }}
+
+  # The complete expansion suite needs Cog/WPE in the full Linux image.
+  tee:
+    name: expansion (TEE)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.3
+        with:
+          submodules: recursive
+
+      - name: Setup just
+        uses: extractions/setup-just@v4
 
       - name: Install OP-TEE build dependencies
         run: |
@@ -71,29 +134,32 @@ jobs:
             echo "OPTEE_CLIENT_EXPORT=$HOME/teaclave-trustzone-sdk/optee/optee_client/export_arm64"
           } >> "$GITHUB_ENV"
 
-      - name: Kernel tests
-        run: just test kernel host
+      # Dependencies only. PRs read the caches that `main` saves.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: tee
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Toolchain tests
-        run: just test toolchain host
-
-      - name: Generate family examples and hardware suites
-        run: just generate-examples
-
-      - name: Support tests
-        run: just test support host
-
-      - name: Communication tests
-        run: just test communication host
-
-      - name: Composition root tests
-        run: just test composition host
-
-      - name: Maintenance tests
-        run: just test maintenance host
-
-      # The complete expansion suite needs Cog/WPE in the full Linux image.
-      - name: Expansion tests (TEE)
+      - name: Run tests
         run: |
           source "$HOME/teaclave-trustzone-sdk/environment"
           just test expansion tee
+
+  # Branch protection requires this name. `always()` matters: GitHub counts a
+  # skipped required check as passed.
+  host-tests:
+    name: host crate tests
+    if: always()
+    needs: [tests, tee]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check every test job
+        env:
+          TESTS: ${{ needs.tests.result }}
+          TEE: ${{ needs.tee.result }}
+        run: |
+          echo "tests: $TESTS, tee: $TEE"
+          [ "$TESTS" = success ] && [ "$TEE" = success ]

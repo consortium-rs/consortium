@@ -84,6 +84,8 @@ test area="" scope="":
         ":") cargo test ;; \
         kernel:|kernel:host) just test-kernel-host ;; \
         toolchain:|toolchain:host) just test-toolchain-host ;; \
+        toolchain:cfg) just test-toolchain-cfg-host ;; \
+        toolchain:build) just test-toolchain-build-host ;; \
         support:|support:host) just test-support-host ;; \
         communication:|communication:host) just test-communication-host ;; \
         expansion:|expansion:host) just test-expansion-host ;; \
@@ -92,7 +94,7 @@ test area="" scope="":
         composition:|composition:host) just test-composition-host ;; \
         maintenance:|maintenance:host) just test-maintenance-host ;; \
         ipc:a64|ipc:a32|ipc:m8|ipc:m7|tee:a64|tee:a32|hmi:a64|hmi:a32) just {{ quote("test-" + area + "-" + scope) }} ;; \
-        *) echo "Use just test <area> host (kernel, toolchain, support, communication, expansion, composition, maintenance), expansion tee|hmi, ipc a64|a32|m8|m7, or tee|hmi a64|a32." >&2; exit 1 ;; \
+        *) echo "Use just test <area> host (kernel, toolchain, support, communication, expansion, composition, maintenance), toolchain cfg|build, expansion tee|hmi, ipc a64|a32|m8|m7, or tee|hmi a64|a32." >&2; exit 1 ;; \
     esac
 
 # Run tests for a specific crate (e.g. `just test-crate ipc`)
@@ -435,9 +437,15 @@ test-kernel-host:
     cargo test -p consortium-macros-impl --test ipc
 
 # Manifest, generation, build pipeline and CLI integration.
-test-toolchain-host:
+test-toolchain-host: test-toolchain-cfg-host test-toolchain-build-host
+
+# Manifest, chip data and code generation, which compiles the generated modules.
+test-toolchain-cfg-host:
     cargo test -p consortium-data
     cargo test -p consortium-cfg
+
+# Build pipeline and CLI.
+test-toolchain-build-host:
     cargo test -p consortium-builder
     cargo test -p csti
 

@@ -41,6 +41,9 @@ Verify with OpenSTLinux before running on hardware. Physical runs remain pending
 - **Formal checks.** TLA+ tools are pinned to 1.7.4. Upstream rebuilds the
   1.8.0 jar on every push, which broke the checksum. All 20 model checks give
   the expected results.
+- **CI.** Host tests run in parallel jobs by layer, with the toolchain in two.
+  A new push cancels the PR's older checks. `host crate tests` stays the
+  required check and passes only if every job does.
 - **Dependencies.** Semver-compatible Rust updates, `libloading` 0.9 in the
   OpenAMP test, and the scripts lockfile. PocketJS moves to 0.18, so bundles
   built with 0.17 must be rebuilt. It has not run on a display.
