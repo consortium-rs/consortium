@@ -46,8 +46,10 @@ impl<'d, T> Qei<'d, T> {
         });
         regs.MOD().write(|w| w.set_MOD(max_count));
         regs.CNT().write(|w| w.set_COUNT(0));
-        // In quadrature mode the input phases drive the counter directly.
         regs.QDCTRL().write(|w| w.set_QUADEN(true));
+        // The phases drive the counter, but `CMOD = 0` disables it altogether.
+        // Quadrature mode takes precedence over the clock mode selected here.
+        regs.SC().write(|w| w.set_CMOD(1));
         Self {
             timer,
             max_count,
@@ -76,7 +78,9 @@ impl<'d, T> Qei<'d, T> {
     }
 
     /// Disable quadrature mode and return the timer.
-    pub fn free(self) -> Timer<'d, T> {
+    pub fn free(mut self) -> Timer<'d, T> {
+        // Stop first, or the counter would run from its clock without the phases.
+        self.timer.stop();
         self.timer.regs().QDCTRL().write_value(Default::default());
         self.timer
     }
@@ -95,6 +99,7 @@ mod tests {
         let timer = Timer::<TPM1>::over(regs, 24_000_000);
         let mut qei = Qei::new(timer, 255, InputFilter::new(3));
         assert!(regs.QDCTRL().read().QUADEN());
+        assert_eq!(regs.SC().read().CMOD(), 1);
         assert_eq!(regs.FILTER().read().CH0FVAL(), 3);
         assert_eq!(regs.FILTER().read().CH1FVAL(), 3);
         assert_eq!(regs.MOD().read().MOD(), 255);
@@ -106,5 +111,6 @@ mod tests {
         assert!(qei.direction_down());
         drop(qei.free());
         assert!(!regs.QDCTRL().read().QUADEN());
+        assert_eq!(regs.SC().read().CMOD(), 0);
     }
 }
