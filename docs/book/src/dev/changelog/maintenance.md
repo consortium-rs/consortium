@@ -36,6 +36,17 @@ exchanges. All six COM-A3 suites linked and staged. The DK builds skipped
 the remoteproc check because the local kernel tree lacks M33 support.
 Verify with OpenSTLinux before running on hardware. Physical runs remain pending.
 
+## Dec 30, 2026
+
+- **Formal checks.** TLA+ tools are pinned to 1.7.4. Upstream rebuilds the
+  1.8.0 jar on every push, which broke the checksum. All 20 model checks give
+  the expected results.
+- **Dependencies.** Semver-compatible Rust updates, `libloading` 0.9 in the
+  OpenAMP test, and the scripts lockfile. PocketJS moves to 0.18, so bundles
+  built with 0.17 must be rebuilt. It has not run on a display.
+- **Roadmap.** [2027](../roadmap/index.md) runs in 42-day cycles, one minor
+  release each. Finished 2026 plans are archived.
+
 ## Dec 26, 2026
 
 - **CLN-D.** Both implementation steps are complete. The

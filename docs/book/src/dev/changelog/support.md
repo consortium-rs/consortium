@@ -1291,6 +1291,10 @@ changed. The work landed in data, platform plumbing and new chips:
 - **SUP-E1.1 to E1.6.** Each driver check [passed](../verification/log/dec-30-hardware-evaluation.md) on at least one board. UART, CAN loopback and timers passed on STM32MP25 and i.MX 93, SPI and I²C on STM32MP25, DMA scatter on i.MX 93.
   The runs found three driver bugs: STM32MP2 CAN timing, i.MX 93 eDMA4 channel spacing and the i.MX 9 quadrature counter. Follow-ups are in [SUP-F](../roadmap/support.md#sup-f-remaining-driver-checks).
 - **SUP-D2.1.** The ELE UID passed on the FRDM-i.MX95 by polling and by interrupt. i.MX 93 continues in [EXP-C3](../roadmap/expansion.md#imx-93) and i.MX 952 in SUP-C3.1.
+- **Secure stage.** The i.MX 93 secure stage restores the resource table that the
+  boot ROM overwrites. It also records secure faults for Linux to read, and a
+  [forced fault](../verification/log/dec-30-hardware-evaluation.md#step-219-secure-fault-record)
+  confirmed the record on the FRDM-i.MX93.
 
 ### ELE UID (SUP-D2.1)
 
