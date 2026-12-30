@@ -21,8 +21,7 @@ See [Support assistance](https://github.com/consortium-rs/consortium/blob/main/d
 The [Support roadmap](../roadmap/support.md) tracks implementation.
 [SUP-C](../roadmap/support.md#sup-c-in-family-additions) tracks hardware evaluations.
 
-- [SUP-D4](cfg/sup-d4-complete-generated-trees.md) covers complete generated trees.
-- [SUP-E1](hal/sup-e1-driver-parity.md) covers driver parity and hardware verification.
-  [SUP-E2](hal/sup-e2-peripherals.md) covers missing peripherals.
-- [SUP-F](cfg/sup-f-configurator.md) covers the configurator and
-  [SUP-G](cfg/sup-g-kicad.md) covers KiCad integration.
+- [SUP-A](hal/sup-a-new-drivers.md) covers new drivers.
+- The [data roadmap](chip-database/data-roadmap.md) lists gaps in the chip data.
+
+Configuration and KiCad plans are in the [Toolchain chapter](../toolchain/index.md#active-plans).

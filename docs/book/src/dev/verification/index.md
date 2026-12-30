@@ -4,7 +4,7 @@ Start with the [board procedure](#procedure) and [header wiring](#header-wiring)
 Choose one suite at a time. Power off before moving jumpers or changing peers.
 Record the firmware revision, boot image, wiring, checksums and stage results
 in the [engineering log](log/index.md). See [vendor errata](vendor-errata.md),
-[restart limits](rerun-state.md), the [SUP-R plan](sup-r-rerun-plan.md) and
+[restart limits](rerun-state.md), the [INT-A plan](int-a-warm-resets.md) and
 [board history](../changelog/boards.md) before comparing results.
 
 ## Project map
@@ -503,7 +503,7 @@ of it that can run here.
 ### Platform after a run
 
 Record the board, image, manifest and stage results in a dated engineering log.
-When all required stages pass, update the [Support roadmap](../roadmap/support.md#board-qualification),
+When all required stages pass, update the [Support roadmap](../roadmap/support.md#sup-g-board-qualification),
 the [board changelog](../changelog/boards.md) and the [project timeline](../changelog/index.md).
 
 ## Runtime runs (SUP-D)

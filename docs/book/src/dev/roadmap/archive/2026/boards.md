@@ -2,14 +2,14 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 **Gate still open.** The [platform runs](../../../verification/log/dec-21-platform-runs.md)
 verified individual features on three boards. Official support requires
 all of the following on STM32MP25, i.MX 93 and i.MX 95.
 
 - [ ] Boot the complete generated trees and finish [SUP-D](support.md#sup-d-cross-cutting-runtime-and-complete-generated-trees).
-- [ ] Measure the [SUP-R survival matrix](../../../verification/sup-r-rerun-plan.md).
+- [ ] Measure the [SUP-R survival matrix](../../../stale/sup-r-rerun-plan.md).
 - [ ] Pass graded shared-memory, UART and FDCAN transport runs.
 - [ ] Run [EXP-A2 and EXP-B2](expansion.md) with OP-TEE and a physical display.
 

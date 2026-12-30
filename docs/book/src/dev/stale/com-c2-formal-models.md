@@ -1,5 +1,7 @@
 # COM-C2 Formal Models of the IPC Protocols: Implementation Plan
 
+> **Archived.** Every item is done (2026-12-26). See [formal checks](../communication/formal.md) for current coverage.
+
 _Written 2026-12-19, before implementation, against `518f423e`. Item COM-C2 of the
 [roadmap](../roadmap/archive/2026/communication.md#com-c-prospective)._
 
@@ -9,7 +11,7 @@ earlier run's answer ([re-run state](../verification/rerun-state.md)). This plan
 interleaving of small models, and every input of the framing code up to a bound.
 
 **Delivered 2026-12-26.** [PR #132](https://github.com/consortium-rs/consortium/pull/132)
-implemented COM-C2.1–7. See [formal verification](formal.md) for current
+implemented COM-C2.1–7. See [formal verification](../communication/formal.md) for current
 coverage and assumptions.
 
 ## Delivered scope
@@ -36,7 +38,7 @@ used in our code or CI.
 | UART framing     | `frame.rs`: COBS, CRC, deframer                                    | Examples: garbage, overflow, truncation                  |
 | FDCAN framing    | `frame.rs`: segmenter, reassembler, control frames                 | Examples: gaps, orphans, padding                         |
 
-Reading the code for this plan and for [COM-C1](com-c1-zero-copy.md) already raised three
+Reading the code for this plan and for [COM-C1](../communication/com-e5-zero-copy.md) already raised three
 questions that the models should settle:
 
 1. **Slot ordering.** No fence separates the payload copy from the `FLAG_VALID` store, or the
@@ -73,7 +75,7 @@ The first is from the roadmap. The rest are proposed here.
 
 ## COM-C2.1 The slot and handshake model
 
-Implemented for CIPC v2. See [running formal checks](formal.md) for setup,
+Implemented for CIPC v2. See [running formal checks](../communication/formal.md) for setup,
 checked bounds, regression cases and assumptions about restarts.
 
 _Files:_ `formal/tla/Memory.tla` with one `.cfg` per configuration; `formal/README.md`.
@@ -116,7 +118,7 @@ a real bug found is fixed with a host test that reproduces it.
 
 ## COM-C2.2 Waiting and acknowledgement
 
-See [the wait and acknowledgement checks](formal.md#com-c22-waiting-and-acknowledgement)
+See [the wait and acknowledgement checks](../communication/formal.md#com-c22-waiting-and-acknowledgement)
 for the model bounds, reproducible failures and two fixes.
 
 _Files:_ `formal/tla/Wait.tla`, and the acknowledgement steps in `Memory.tla`.
@@ -141,7 +143,7 @@ before masking, acknowledging on arm, and acknowledging on cancel.
 
 ## COM-C2.3 Memory ordering on Arm
 
-See [the AArch64 cases and their limits](formal.md#com-c23-aarch64-memory-ordering)
+See [the AArch64 cases and their limits](../communication/formal.md#com-c23-aarch64-memory-ordering)
 for the checked instructions, setup and results.
 
 _Files:_ `formal/litmus/*.litmus`.
@@ -160,7 +162,7 @@ _Evidence:_ the expected result for each file is checked in, and CI compares.
 
 ## COM-C2.4 `loom` on the wait path
 
-Implemented. See [running loom](formal.md#com-c24-wait-paths-with-loom) for the bound and counterexamples.
+Implemented. See [running loom](../communication/formal.md#com-c24-wait-paths-with-loom) for the bound and counterexamples.
 
 _Files:_ a `sync` module in `consortium-core` that names the atomics, fence, waker and lock;
 `tests/loom_wait.rs`.
@@ -185,7 +187,7 @@ that exists in this code fails.
 
 ## COM-C2.5 Kani on the framing code
 
-See [running Kani](formal.md#com-c25-framing-and-slot-bounds) for setup, actual bounds and assumptions.
+See [running Kani](../communication/formal.md#com-c25-framing-and-slot-bounds) for setup, actual bounds and assumptions.
 
 _Files:_ `#[cfg(kani)] mod proofs` beside each `frame.rs` and the memory transport's `slot.rs`.
 
@@ -212,7 +214,7 @@ check, and a sequence number that is not compared.
 
 ## COM-C2.6 CI and keeping models true
 
-[Model links and evidence](formal.md#com-c26-model-links-and-evidence) records the local
+[Model links and evidence](../communication/formal.md#com-c26-model-links-and-evidence) records the local
 checks and revision reporting. The draft PR ran the negative controls in CI and the merged revision passed again.
 
 - A `just formal` recipe runs everything. Each tool has its own recipe, and its version is
@@ -232,7 +234,7 @@ The workflow itself passed.
 
 ## COM-C2.7 Check production Rust transitions with Stateright
 
-See the [bounded search and cost comparison](formal.md#com-c27-production-handshake).
+See the [bounded search and cost comparison](../communication/formal.md#com-c27-production-handshake).
 The production decisions live in `handshake.rs`. The standalone checker lives in
 `formal/stateright`.
 
@@ -244,7 +246,7 @@ Keep Stateright out of firmware dependencies.
 
 1. Allow a scheduling choice at each shared access. Exercise both boot orders, a retained
    or zeroed window, repeated nonces and up to two restarts under the
-   [COM-C2.1 assumptions](formal.md).
+   [COM-C2.1 assumptions](../communication/formal.md).
 2. Check session agreement and nonce echoes against independent predicates corresponding
    to `Agreement` and `Echo` in `Memory.tla`. Keep safety checks in both tools. TLC also
    checks eventual connection and delivery under explicit fairness assumptions.

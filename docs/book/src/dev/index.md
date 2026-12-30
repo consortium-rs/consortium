@@ -16,12 +16,12 @@ departs from them.
 
 ## Implementation and evidence
 
-- [Configuration pipeline](toolchain/pipeline.md) describes the compiler phases and emitted artifacts.
+- [Toolchain](toolchain/index.md) describes the compiler phases, emitted artifacts and plans.
 - [HAL and PAC internals](support/hal/index.md) and [platform management](support/pmi/index.md)
   describe the generated maps, driver lifetimes and hardware backends.
 - [Board verification](verification/index.md) contains the procedures, engineering logs and errata.
-- The [project roadmap](roadmap/index.md) tracks priorities and status across six tracks, following the [board runs](roadmap/board-runs.md).
+- The [project roadmap](roadmap/index.md) schedules six tracks in 42-day release cycles.
 - The [changelog](changelog/index.md) records released work. [Stale](stale/index.md) holds superseded designs and completed plans.
 
-[SUP-D4](support/cfg/sup-d4-complete-generated-trees.md) is a separate proposal
-for complete generated trees. Current builds generate fragments and a wrapper.
+[TCH-A](toolchain/tch-a-yocto-integration.md) plans complete generated trees.
+Current builds generate fragments and a wrapper.

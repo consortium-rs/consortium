@@ -166,7 +166,7 @@ parts of the communication stack.
 
 The MCU runtime owns the global logger and optional panic handler. The app
 runtime owns ELF decoding and console scheduling. Neither backend depends on
-a runtime. See [debug logging](communication/com-b1-rpmsg.md#com-b18-debug-logging).
+a runtime. See [debug logging](stale/com-b1-rpmsg.md#com-b18-debug-logging).
 
 ### Expansion
 

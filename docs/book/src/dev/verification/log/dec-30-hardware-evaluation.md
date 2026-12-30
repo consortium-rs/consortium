@@ -188,7 +188,7 @@ confirmed that the M33 connected this time.
 `copy_nonoverlapping`, which becomes `memcpy`. UIO maps the window as Device-nGnRnE memory, where
 an unaligned access raises SIGBUS. The payload starts at offset 12 of the slot, and `memcpy` uses
 unaligned accesses for most lengths. This suite sends 1, 255 and 495 bytes, while earlier board
-runs sent only a few. The [COM-C1 plan](../../communication/com-c1-zero-copy.md) already listed
+runs sent only a few. The [COM-C1 plan](../../communication/com-e5-zero-copy.md) already listed
 this as untested, and `mmap_zeroed` and the debug ring already avoid bulk copies.
 
 **Fix.** Both copies now make only naturally aligned volatile accesses on the shared side: words,

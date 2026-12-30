@@ -147,7 +147,7 @@ passed on 30 December 2026.
   checks found the table at `0x812f7000` with a 140-byte writable table for
   RPMsg and a 68-byte trace table otherwise. The MP23 profile uses the same
   page. Firmware still wires the remote manually. The DK echo test, discovery
-  and generated endpoints remain in the [plan](../communication/com-b1-rpmsg.md).
+  and generated endpoints remain in the [plan](../stale/com-b1-rpmsg.md).
 
 - **COM-B1.1.** `consortium-ipc-rpmsg` encodes RPMsg headers and name-service
   messages and implements both sides of a virtio split ring. Host tests cover

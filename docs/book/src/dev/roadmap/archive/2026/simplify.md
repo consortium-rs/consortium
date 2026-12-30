@@ -2,7 +2,7 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 The workspace had 45 members before `CLN-B` and 26 after. Prefer extending an
 existing crate when a module or feature meets the need. A separate crate
@@ -81,7 +81,7 @@ does not establish hardware support.
 
 The Cog bindings are external. The CLI move remains open. The final toolchain has
 three library packages. `consortium-data` owns schema and chip data,
-`consortium-cfg` builds the [SUP-F2 browser adapter](../../../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary),
+`consortium-cfg` builds the [SUP-F2 browser adapter](../../../stale/sup-f-configurator.md#sup-f23-the-wasm-binary),
 and `consortium-builder` builds the native CLI.
 
 ### CLN-G1 Extract cogcore-sys
@@ -130,15 +130,15 @@ count even though neither publishes. The projection counts separate clients for
 TF-M and NXP ELE so each can use its own SDK bindings. Revisit the count before
 adding the last backend.
 
-| Milestone                                                                      | Change                                          | Workspace members |
-| ------------------------------------------------------------------------------ | ----------------------------------------------- | ----------------: |
-| Current after [CLN-G1](#cln-g1-extract-cogcore-sys)                            | 26 publishable packages and two shared examples |                28 |
-| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                            | Build `csti` inside `consortium-builder`        |                27 |
-| [SUP-F2.3](../../../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`   |                27 |
-| [EXP-C](expansion.md#exp-c-npu-inference)                                      | Add `consortium-npu`                            |                28 |
-| [EXP-D1](expansion.md#exp-d1-service-boundary)                                 | Add `consortium-cry`                            |                29 |
-| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                         | Add `consortium-cry-tfm`                        |                30 |
-| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                                | Add `consortium-cry-ele` for i.MX               |                31 |
+| Milestone                                                                | Change                                          | Workspace members |
+| ------------------------------------------------------------------------ | ----------------------------------------------- | ----------------: |
+| Current after [CLN-G1](#cln-g1-extract-cogcore-sys)                      | 26 publishable packages and two shared examples |                28 |
+| [CLN-G2](#cln-g2-move-csti-into-consortium-builder)                      | Build `csti` inside `consortium-builder`        |                27 |
+| [SUP-F2.3](../../../stale/sup-f-configurator.md#sup-f23-the-wasm-binary) | Build the WASM binary inside `consortium-cfg`   |                27 |
+| [EXP-C](expansion.md#exp-c-npu-inference)                                | Add `consortium-npu`                            |                28 |
+| [EXP-D1](expansion.md#exp-d1-service-boundary)                           | Add `consortium-cry`                            |                29 |
+| [EXP-D2](expansion.md#exp-d2-stm32mp2)                                   | Add `consortium-cry-tfm`                        |                30 |
+| [EXP-D3 and EXP-D4](expansion.md#exp-d3-imx-93)                          | Add `consortium-cry-ele` for i.MX               |                31 |
 
 Count `workspace_members` from `cargo metadata --no-deps --format-version 1`.
 Additional binary targets and registry dependencies do not add members.

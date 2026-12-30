@@ -1132,7 +1132,7 @@ changed. The work landed in data, platform plumbing and new chips:
   - Coordinates are `f64` micrometres, because FCBGA716-19x19 is a staggered array.
   - The physical fields a footprint needs (body, ball, land and drawing) are in the
     schema as optional, and no file fills them yet. The
-    [SUP-F plan](../support/cfg/sup-f-configurator.md#package-data-as-it-landed-2026-12-21)
+    [SUP-F plan](../stale/sup-f-configurator.md#package-data-as-it-landed-2026-12-21)
     lists what remains.
 
 ### Dec 22, 2026

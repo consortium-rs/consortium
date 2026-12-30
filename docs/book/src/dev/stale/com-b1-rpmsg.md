@@ -1,5 +1,7 @@
 # COM-B1 RPMsg transport and debug logging
 
+> **Archived.** Every item is done (2026-12-30). See the [transport reference](../../communication/index.md) for current behavior.
+
 [COM-B1](../roadmap/archive/2026/communication.md#com-b-after-the-clean-out) covers typed
 IPC and optional firmware logging over the same RPMsg link. Steps 1–4 and 6–7
 establish the transport and verify interoperability on hardware.
@@ -9,7 +11,7 @@ memory remains the default for debugging.
 Application and debug endpoints share discovery, address allocation and
 restart handshake. Application messages retain backpressure. Debug frames
 may be dropped to protect application traffic. Generated channels and both debug backends are available.
-[Hardware interoperability and debug stress tests](../roadmap/board-runs.md#communication-checks)
+[Hardware interoperability and debug stress tests](../roadmap/archive/2026/board-runs.md#communication-checks)
 passed on all three boards.
 
 ## Transport overview

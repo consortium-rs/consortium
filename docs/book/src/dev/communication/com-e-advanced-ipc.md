@@ -119,7 +119,7 @@ Send several frames, then notify once.
 
 - **E4.1 RPMsg.** Publish every ready buffer, then ring once. No wire change, because the rings already allow it. Do this first.
 - **E4.2 Memory, CIPC version 3.** Replace the single slot per direction with a small ring whose depth the manifest sets. Depth 1 keeps
-  today's memory use. Move the payload to offset 64 in the same change, as [COM-C1.1](com-c1-zero-copy.md#com-c11-make-the-slot-ready) requires.
+  today's memory use. Move the payload to offset 64 in the same change, as [E5.1](com-e5-zero-copy.md#com-e51-make-the-slot-ready) requires.
 - **E4.3 API.** A batch is a number of independent frames. Each one stays whole, and a full ring returns how many were accepted. The
   caller ends a batch explicitly. No hidden timer delays a frame, so a single send still rings at once.
 - **Restart and acknowledgements.** Both ends must agree which frames survive a peer restart. An acknowledged send must resolve for
@@ -130,7 +130,7 @@ frame and round-trip time at depths 1, 4 and 16.
 
 ## E5 Zero-copy
 
-Follow the [COM-C1 plan](com-c1-zero-copy.md), with its own measurement gate. Three points follow from this plan:
+Follow the [COM-E5 plan](com-e5-zero-copy.md), with its own measurement gate. Three points follow from this plan:
 
 - Its version 3 layout is the one from E4.2. Its open question about more than one slot per direction is answered there: a held
   frame then occupies one slot instead of stopping the peer.
@@ -155,6 +155,8 @@ and check that every dropped frame was counted. The [Zenoh bridge](../roadmap/co
 
 ## Order
 
+The [roadmap](../roadmap/communication.md#com-e-advanced-ipc) gives the cycle of each item.
+
 | Item   | Needs                  | Layout change                           | Size   |
 | ------ | ---------------------- | --------------------------------------- | ------ |
 | E1     | Working board runs     | No                                      | Small  |
@@ -165,7 +167,7 @@ and check that every dropped frame was counted. The [Zenoh bridge](../roadmap/co
 | E3.2   | E1, a mapping decision | No                                      | Large  |
 | E4.1   | E1                     | No                                      | Medium |
 | E4.2–3 | E4.1, extended models  | **CIPC version 3**                      | Large  |
-| E5     | E4.2, COM-C1.2 says go | Shares version 3                        | Large  |
+| E5     | E4.2, E5.2 says go     | Shares version 3                        | Large  |
 | E6     | E4.2                   | To be decided before version 3 is final | Large  |
 
 Settle E6's needs before fixing version 3, even if E6 is built last. Otherwise it may need a version 4.

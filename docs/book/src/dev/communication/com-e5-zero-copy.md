@@ -1,14 +1,13 @@
-# COM-C1 Zero-copy `-memory`: Implementation Plan
+# COM-E5 Zero-copy
 
-_Written 2026-12-19, before implementation, against `518f423e`. Item COM-C1 continues as COM-E5 in the
-[roadmap](../roadmap/communication.md#com-e-advanced-ipc), under the [advanced IPC plan](com-e-advanced-ipc.md). Depends on `COM-A1`, which is done:
-every rkyv decode is validated._
+_Tracked in the [roadmap](../roadmap/communication.md#com-e-advanced-ipc) under the [advanced IPC plan](com-e-advanced-ipc.md).
+Continues `2026/COM-C1`. Written 2026-12-19 against `518f423e`. The fences and aligned copies in E5.1 have since landed. The layout change waits for E4.2._
 
 A message over `-memory` is copied twice on top of its encoding: from the sender's scratch
 buffer into the slot, and from the slot into the receiver's scratch buffer. This plan lets a
 sender write into the slot directly, and a receiver read it there.
 
-When COM-C1 is done:
+When COM-E5 is done:
 
 - a sender can borrow the free slot, fill it, and commit it. Dropping the borrow instead
   sends nothing;
@@ -63,7 +62,7 @@ send reports `WouldBlock`.
    address that is only 4-byte aligned. Board runs so far sent messages of a few bytes and
    passed. Longer ones have not been tried.
 
-Points 1, 2 and 4 affect today's code. COM-C1.1 fixes them whether or not the rest goes
+Points 1, 2 and 4 affect today's code. COM-E5.1 fixes them whether or not the rest goes
 ahead.
 
 ## Decisions
@@ -72,7 +71,7 @@ Proposed here.
 
 1. **Measure before building the API.** Shared windows are usually uncached on a controller
    core. Writing a message there byte by byte, or reading each field from there, can cost more
-   than one block copy to cached memory. COM-C1.2 is a gate.
+   than one block copy to cached memory. COM-E5.2 is a gate.
 2. **In-place access is an extra, not a replacement.** It adds methods beside `send` and
    `recv`. A long-held slot blocks the peer, so it should be a deliberate choice.
 3. **A slot release is the guard's `Drop`.** `mem::forget` on a guard then leaks the slot and
@@ -83,9 +82,9 @@ Proposed here.
    Offset 16 would be enough for alignment. At 64, the header that the receiver writes and
    the payload that the sender writes are never on one cache line.
 6. **The CRC stays.** It covers both paths. Making it optional is a separate question, and
-   only worth asking if COM-C1.2 shows that it dominates.
+   only worth asking if COM-E5.2 shows that it dominates.
 
-## COM-C1.1 Make the slot ready
+## COM-E5.1 Make the slot ready
 
 _Files:_ `slot.rs`, `descriptor.rs`, `endpoint.rs` in the transport; `uio.rs` in
 `consortium-runtime-app`.
@@ -111,7 +110,7 @@ against a checker that rejects an unaligned shared access. A restart test holds 
 while the peer restarts and checks they do not change. On a board, messages of every length up
 to the MTU echo unchanged from a Linux application.
 
-## COM-C1.2 Measure, then decide
+## COM-E5.2 Measure, then decide
 
 A benchmark firmware with the cycle counter, on the STM32MP25 CM33 and the i.MX 95 CM7,
 the latter with an uncached and a cached window. For 16, 64, 256, 1,024 and 4,096 bytes, and
@@ -122,14 +121,14 @@ for rkyv, postcard and raw bytes, record cycles for:
 - the same work with the value built and read in the slot, through a prototype that need not
   be safe or pretty.
 
-Go on to COM-C1.3 if, at 256 bytes or more, the in-place form is clearly faster on at least one
+Go on to COM-E5.3 if, at 256 bytes or more, the in-place form is clearly faster on at least one
 core for rkyv or raw bytes, or if the scratch RAM it frees matters to a real user. Otherwise
-record the numbers, keep COM-C1.1, and close the item.
+record the numbers, keep COM-E5.1, and close the item.
 
 _Evidence:_ the table of results, in the engineering log, with compiler version and
 optimization level. If the item is closed here, the roadmap says so.
 
-## COM-C1.3 Loans and borrows in the transport
+## COM-E5.3 Loans and borrows in the transport
 
 _Files:_ `transport/loan.rs` in `consortium-core`; `transport.rs` in the memory transport.
 
@@ -167,10 +166,10 @@ pub trait BorrowTransport: TransportError {
 - **Cached windows.** The transport cleans and invalidates the whole window on each scan, not
   only a slot. That is correct during a loan, because an unfinished payload written back early
   is not marked valid. It is slow for large windows, so add ranged `flush` and
-  `invalidate` to `Region` if COM-C1.2 shows a cost.
+  `invalidate` to `Region` if COM-E5.2 shows a cost.
 
 **Why a shared reference is sound.** Between `FLAG_VALID` and `FLAG_CONSUMED` no one writes
-the payload, on either core, including through a restart (COM-C1.1). That rests on the peer
+the payload, on either core, including through a restart (COM-E5.1). That rests on the peer
 following the protocol, which `SharedMemoryTransport::new` already requires of its caller in
 its safety contract. A peer that breaks it can corrupt memory, as it can today.
 
@@ -180,7 +179,7 @@ guard drops. Trybuild tests for each misuse the borrow checker should reject. Th
 protocol tests also run under Miri with the two ends on separate threads, as far as volatile
 access allows.
 
-## COM-C1.4 The typed API
+## COM-E5.4 The typed API
 
 ```rust
 // Send: encode straight into the slot.
@@ -231,24 +230,24 @@ Lifting the limit needs Normal non-cacheable memory in user space. UIO offers th
 windows a kernel driver allocates, so it means a kernel change or another mapping interface.
 It is out of scope here.
 
-## COM-C1.5 Board runs
+## COM-E5.5 Board runs
 
 On the same two boards: an echo with the controller core in place in both directions at each
 size, ten minutes of load with sequence numbers, and an application restart every few seconds
-while the firmware holds a frame. The benchmark of COM-C1.2 is repeated with the real API.
+while the firmware holds a frame. The benchmark of COM-E5.2 is repeated with the real API.
 
 ## Order and size
 
 | Item       | Needs        | Size   |
 | ---------- | ------------ | ------ |
-| `COM-C1.1` | —            | Medium |
-| `COM-C1.2` | C1.1         | Medium |
-| `COM-C1.3` | C1.2 says go | Medium |
-| `COM-C1.4` | C1.3         | Medium |
-| `COM-C1.5` | C1.4         | Small  |
+| `COM-E5.1` | —            | Medium |
+| `COM-E5.2` | E5.1         | Medium |
+| `COM-E5.3` | E5.2 says go | Medium |
+| `COM-E5.4` | E5.3         | Medium |
+| `COM-E5.5` | E5.4         | Small  |
 
-`COM-C1.1` can be done on its own at any time, and should not wait for the rest. If the model
-in [COM-C2](com-c2-formal-models.md) exists by then, change the two together.
+`COM-E5.1` can be done on its own at any time, and should not wait for the rest. If the model
+in [COM-C2](../stale/com-c2-formal-models.md) exists by then, change the two together.
 
 ## Risks
 
@@ -265,4 +264,4 @@ in [COM-C2](com-c2-formal-models.md) exists by then, change the two together.
 - Should a channel have more than one slot per direction? Holding a frame would then not
   stop the peer. The [advanced IPC plan](com-e-advanced-ipc.md#e4-batching) proposes this as COM-E4.2.
 - Are there users with messages of 1 KiB or more between these cores today? They decide how
-  much COM-C1.3 onwards is worth.
+  much COM-E5.3 onwards is worth.
