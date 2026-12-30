@@ -13,17 +13,36 @@ graded workloads to compare new endpoints against known peers.
 
 - [ ] Run the memory transport on STM32H7x5, STM32H7x7 and i.MX RT11xx AMP pairs. Accept caller-provided memory regions, cache handling and doorbells. Test concurrent traffic, visibility and peer restart. Keep this entirely in Communication with no Consortium chip HAL port.
 
+## COM-I One MU1 orientation on i.MX 93
+
+The factory tree gives Linux side B of MU1 (`0x44230000`) and leaves side A to the M33. RPMsg follows it. Memory channels used the
+reverse until 30 December 2026. The database now gives them the same sides, and the
+[board runs](../verification/log/dec-30-hardware-evaluation.md#steps-213-and-214-memory-channels-with-the-m33-on-side-a) pass. i.MX 95 already matches its factory tree.
+
+- [x] Done (2026-12-30). After RPMsg passes on the factory tree, move the M33 to side A for memory channels too. Change the MU1 and MU2 parties, clock and UIO node in the chip database, then drop the RPMsg `window` override and the checks that name `MU1_B`.
+- [x] Generate a `simple-pm-bus` parent for the MU1 and MU2 UIO nodes. `generic-uio` does not enable the side B clock. Done (2026-12-30)
+- [ ] Repeat the i.MX 93 UART, timer and wired UART runs. The memory and platform runs pass. The rebuilt suites are staged.
+
 ## COM-C Wired MCU adapters
 
 - [ ] Bind UART and CAN capabilities from `embassy-stm32`, `embassy-nrf`, `embassy-nxp` and `esp-hal` as available. Start with one UART peer, then reuse W1–W9 for supported links. Keep chip configuration in the application.
 
 ## COM-D Zenoh bridge
 
-- [ ] Map selected Linux channels to Zenoh keys and back. Configure direction, schema, queue limits and drop policy. Test loop prevention, saturation and network loss while local traffic continues. Ship independently of the C API.
+- [ ] Map selected Linux channels to Zenoh keys and back. Configure direction, schema, queue limits and drop policy. Test loop prevention, saturation and network loss while local traffic continues. Share queue policies with COM-E6. Ship independently of the C API.
 
-## COM-E Zero-copy memory
+## COM-E Advanced IPC
 
-- [ ] Follow the [loan design](../communication/com-c1-zero-copy.md). Validate before borrowing, commit sends explicitly and prevent slot reuse until release. Exercise cancellation and peer reset. Compare latency, throughput and memory with the copied path before adoption.
+One [plan](../communication/com-e-advanced-ipc.md) covers these items, their order and the evidence each needs. Decide memory placement
+first: on STM32MP25 it cut the round trip by 14 times. E1–E3 and E4.1 need no layout change.
+No quarter is assigned yet.
+
+- [ ] **E1 Baseline** Measure copies, CRC, notifications, throughput and worst latency on all three boards, from DDR and on-chip RAM.
+- [ ] **E2 Hardware CRC** Enable the AArch64 CRC instruction on Linux (E2.1), then the CRC peripheral on controller cores (E2.2, after [SUP-A1](support.md#sup-a-new-drivers)). Try slicing-by-4 with its 4 KiB of tables in fast memory (E2.3). Keep CRC-32 and a software fallback.
+- [ ] **E3 Burst copies** Use multi-word copies on controller cores (E3.1). Evaluate write-combining on Linux (E3.2), including the kernel mapping and stronger barriers it needs.
+- [ ] **E4 Batching** Send several frames per notification: RPMsg first (E4.1), then a multi-slot memory ring (E4.2) and a batch API (E4.3). Extend the formal models before the layout changes.
+- [ ] **E5 Zero-copy** Follow the [loan design](../communication/com-c1-zero-copy.md) on the layout from E4. Validate before borrowing, commit sends explicitly and prevent slot reuse until release. Exercise cancellation and peer reset. Compare latency, throughput and memory with the copied path before adoption.
+- [ ] **E6 QoS** Add channel priorities, full-queue policies, age limits and drop counters. Prove that a saturated background channel cannot starve an urgent one. Settle its layout needs before E4.2 is final.
 
 ## COM-F SPI transport
 

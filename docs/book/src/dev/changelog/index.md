@@ -21,6 +21,13 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **HIL.** [30 December board runs](boards.md#december-30-2026) cover RPMsg, memory and drivers on all three boards. The runs found and fixed the bugs below.
+- **HAL.** STM32MP2 CAN reaches exact bit rates from a 100 MHz clock. i.MX 93 eDMA4 uses the channel spacing that the hardware has. The i.MX 9 quadrature counter now counts.
+- **IPC.** Memory and RPMsg transports copy whole aligned words, which fixes bus errors on Linux and cuts the STM32MP25 RPMsg round trip by 34% at 495 bytes.
+- **IPC.** RPMsg survives a firmware restart. The vector masks mailbox lines that the previous firmware left armed.
+- **cfg, breaking.** On i.MX 93 the M33 uses side A of MU1 and MU2 for memory channels too, and Linux side B. Rebuild the firmware, application and device tree together.
+- **PMI.** The i.MX 93 secure stage restores the resource table that the boot ROM overwrites, and records secure faults instead of resetting the SoC.
+- **Boards.** The [board pin reference](boards.md#expansion-headers) maps every position on the three expansion headers and both FRDM custom headers.
 - **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. Board verification remains open.
 - **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io.
 - **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation.

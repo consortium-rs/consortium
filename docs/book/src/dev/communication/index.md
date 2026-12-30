@@ -20,7 +20,8 @@ test cases. The [changelog](../changelog/communication.md) records protocol revi
 
 The [Communication roadmap](../roadmap/communication.md) tracks
 [RPMsg transport and debug logging](com-b1-rpmsg.md) (COM-B1)
-and [COM-C1 zero-copy transfers](com-c1-zero-copy.md).
+and [advanced IPC](com-e-advanced-ipc.md) (COM-E): hardware CRC, burst copies, batching,
+[zero-copy transfers](com-c1-zero-copy.md) and QoS.
 
 The [COM-C2 plan](com-c2-formal-models.md) is implemented. See the
 [formal checks](formal.md) for commands, model bounds and CI evidence.

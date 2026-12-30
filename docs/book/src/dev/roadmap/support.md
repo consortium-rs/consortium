@@ -7,13 +7,13 @@ ownership before exposing a block. For each driver verify chip data, PAC, HAL,
 generated claims and error handling, then record a hardware result per target.
 Existing driver evaluations are on the [opening checklist](board-runs.md#driver-checks--sup-e1).
 
-| ID     | Target                  | First hardware result                                                             |
-| ------ | ----------------------- | --------------------------------------------------------------------------------- |
-| SUP-A1 | STM32MP2 CRC            | Compare known vectors across widths and reset between messages.                   |
-| SUP-A2 | STM32MP2 and i.MX 9 SAI | Verify clock rates, slot alignment and sustained DMA audio with overrun recovery. |
-| SUP-A3 | STM32MP2 OCTOSPI        | Read a known flash pattern and verify safe transitions between supported modes.   |
-| SUP-A4 | i.MX 9 FlexSPI          | Check flash reads, cache visibility and ownership against the boot device.        |
-| SUP-A5 | i.MX 9 FlexIO           | Demonstrate one timed peripheral function and measure signal timing under load.   |
+| ID     | Target                  | First hardware result                                                               |
+| ------ | ----------------------- | ----------------------------------------------------------------------------------- |
+| SUP-A1 | STM32MP2 CRC            | Compare known vectors across widths and reset between messages. Needed by COM-E2.2. |
+| SUP-A2 | STM32MP2 and i.MX 9 SAI | Verify clock rates, slot alignment and sustained DMA audio with overrun recovery.   |
+| SUP-A3 | STM32MP2 OCTOSPI        | Read a known flash pattern and verify safe transitions between supported modes.     |
+| SUP-A4 | i.MX 9 FlexSPI          | Check flash reads, cache visibility and ownership against the boot device.          |
+| SUP-A5 | i.MX 9 FlexIO           | Demonstrate one timed peripheral function and measure signal timing under load.     |
 
 Full ELE services belong to [EXP-C3](expansion.md#exp-c3-full-ele-support).
 Cross-core locking is [deferred](communication.md#com-h-cross-core-mutual-exclusion).

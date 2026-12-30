@@ -1,7 +1,7 @@
 # COM-C1 Zero-copy `-memory`: Implementation Plan
 
-_Written 2026-12-19, before implementation, against `518f423e`. Item COM-C1 continues under COM-E in the
-[roadmap](../roadmap/communication.md#com-e-zero-copy-memory). Depends on `COM-A1`, which is done:
+_Written 2026-12-19, before implementation, against `518f423e`. Item COM-C1 continues as COM-E5 in the
+[roadmap](../roadmap/communication.md#com-e-advanced-ipc), under the [advanced IPC plan](com-e-advanced-ipc.md). Depends on `COM-A1`, which is done:
 every rkyv decode is validated._
 
 A message over `-memory` is copied twice on top of its encoding: from the sender's scratch
@@ -263,7 +263,6 @@ in [COM-C2](com-c2-formal-models.md) exists by then, change the two together.
 ## Open questions
 
 - Should a channel have more than one slot per direction? Holding a frame would then not
-  stop the peer. The [QoS design](../stale/ipc-qos-design.md) also wants depth, so it should be
-  decided there.
+  stop the peer. The [advanced IPC plan](com-e-advanced-ipc.md#e4-batching) proposes this as COM-E4.2.
 - Are there users with messages of 1 KiB or more between these cores today? They decide how
   much COM-C1.3 onwards is worth.
