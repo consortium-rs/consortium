@@ -1268,7 +1268,9 @@ impl ChannelRegisters {
     ) -> Self {
         let (layout, count, stride) = match controller {
             DmaController::Dma3 => (LAYOUT_DMA3, 31, 0x1_0000),
-            DmaController::Dma4 => (LAYOUT_DMA4, 64, 0x1000),
+            // PERI_DMA4.h says 0x1000, but the bus faults there. Linux (imx93_data4)
+            // and the MCUX driver (EDMA_CHANNEL_ARRAY_STEP) use 0x8000.
+            DmaController::Dma4 => (LAYOUT_DMA4, 64, 0x8000),
             DmaController::Dma5 => (LAYOUT_DMA5, 64, 0x8000),
         };
         assert!(channel < count, "eDMA channel index out of range");
@@ -2264,7 +2266,7 @@ mod tests {
     fn dma4_programs_channel_mux_and_stride() {
         static STATE: DmaState = DmaState::new();
         let channel_index = 3usize;
-        let mut registers = std::vec![0u32; (0x1_0000 + 4 * 0x1000) / 4];
+        let mut registers = std::vec![0u32; (0x1_0000 + 4 * 0x8000) / 4];
         // The allocation covers the management page plus every channel page.
         let mut dma = AnyDmaChannel::claim(
             DmaController::Dma4,
@@ -2281,7 +2283,7 @@ mod tests {
                 DmaRequest::new(DmaController::Dma4, 25),
             )
         };
-        let channel = (0x1_0000 + channel_index * 0x1000) / 4;
+        let channel = (0x1_0000 + channel_index * 0x8000) / 4;
         assert_eq!(registers[channel + 0x14 / 4], 25);
         assert_eq!(registers[channel + 0x28 / 4], 2);
         core::mem::forget(transfer);

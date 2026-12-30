@@ -1,6 +1,6 @@
 # SUP-R2–R4 and COM-A2 implementation plan
 
-> **Archived.** Completed implementation plan. See [current guidance](../verification/sup-r-rerun-plan.md).
+> **Archived.** Completed implementation plan. The remaining work is in the [INT-A plan](../verification/int-a-warm-resets.md).
 
 Done (2026-12-18).
 

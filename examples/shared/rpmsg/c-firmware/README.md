@@ -9,8 +9,10 @@ See the [hardware runbook](../../../../docs/book/src/dev/verification/index.md#r
 The [common rules](openamp.mk) build OpenAMP and libmetal from CubeMP2.
 The [DK port](stm32mp25/main.c) uses the non-secure M33 platform files
 from the OpenAMP TTY project and adapts the linker script under `build/`.
+Append `ECHO=1` to the Make command for the R5 peer. It returns every payload
+unchanged from the same endpoint, in place of the counter used by R8.
 
-The [bare-metal loop](imx9/main.c) polls MU1_B or MU7_B, drains RR1 and
+The [bare-metal loop](imx9/main.c) polls MU1_A or MU7_B, drains RR1 and
 services both virtqueues. It uses TR1 for notifications. Polling keeps this
 small example busy while idle. It assumes Linux boots a fresh controller
 through remoteproc. Restart firmware to renegotiate the transport.

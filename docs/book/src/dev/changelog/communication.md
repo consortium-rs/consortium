@@ -6,6 +6,13 @@ the [project changelog](index.md) has one line per item.
 
 Work from before the roadmap existed is in the [project changelog](index.md).
 
+## Dec 30, 2026
+
+- **COM-B1.7.** [RPMsg passed](../verification/log/dec-30-hardware-evaluation.md) on STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95: `pair` with restarts, C peers in both directions and the comparison with shared memory.
+- **COM-B1.8.** Debug logging passed over IPCC and MU: traffic without a console, ten minutes under logging pressure with dropped records, application and firmware restarts, and a panic record.
+  Not covered: detaching only the console while the application runs, and a total drop count. Both moved to [INT-D](../roadmap/integration.md#int-d-observability).
+- **COM-A3.** Not run, for lack of a USB-UART adapter, a CAN transceiver and a cable. It continues as [COM-C1](../roadmap/communication.md#com-c-wired-links).
+
 ## RPMsg counter interoperability
 
 The C client and C responder tests now run under `consortium-ipc-rpmsg`.
@@ -19,7 +26,7 @@ Both tests passed with the default and `unix` features in
 `just test communication host`. Run them alone with
 `cargo test -p consortium-ipc-rpmsg --test remote interop::`.
 The [R7 and R8 board runs](../verification/index.md#rpmsg-board-runs)
-still require hardware.
+passed on 30 December 2026.
 
 ## Dec 26, 2026
 
@@ -140,7 +147,7 @@ still require hardware.
   checks found the table at `0x812f7000` with a 140-byte writable table for
   RPMsg and a 68-byte trace table otherwise. The MP23 profile uses the same
   page. Firmware still wires the remote manually. The DK echo test, discovery
-  and generated endpoints remain in the [plan](../communication/com-b1-rpmsg.md).
+  and generated endpoints remain in the [plan](../stale/com-b1-rpmsg.md).
 
 - **COM-B1.1.** `consortium-ipc-rpmsg` encodes RPMsg headers and name-service
   messages and implements both sides of a virtio split ring. Host tests cover

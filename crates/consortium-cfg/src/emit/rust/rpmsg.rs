@@ -15,7 +15,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Bind RPMsg services to the same singleton bundle as CIPC.
-use super::ipc::{DoorbellMeta, DoorbellRingerSide, codec_path, doorbell_param};
+use super::ipc::{DoorbellMeta, codec_path, doorbell_param};
 use crate::{analysis::Analyses, ir::RpmsgChannel};
 use consortium_data::{config::VisibleCore, database::HardwareDoorbellPeripheralType};
 use proc_macro2::{Ident, TokenStream};
@@ -168,7 +168,8 @@ fn firmware(
     };
     let bus = &first.bus;
     let meta: DoorbellMeta = bus.doorbell.parse().expect("validated mailbox");
-    let singleton = meta.singleton(DoorbellRingerSide::Secondary);
+    let side = first.controller_side();
+    let singleton = meta.singleton(side);
     let param = doorbell_param(&singleton);
     let hal: syn::Path = syn::parse_str(hal).unwrap();
     let id = meta.id.unwrap_or(1) as usize;
@@ -215,14 +216,15 @@ fn firmware(
     });
     out.singleton = Some(singleton);
     out.block = Some(bus.doorbell.clone());
-    let bell = meta.as_type(DoorbellRingerSide::Secondary);
+    let bell = meta.as_type(side);
+    let side = format_ident!("{side:?}");
     out.install.extend(quote! {
         let mailbox: #bell = #hal::bell::#family(#param)#claim;
         __CONSORTIUM_RPMSG.install(mailbox.hw().clone());
     });
     out.items.extend(quote! {
         #[cfg(target_arch = "arm")]
-        type __RpmsgHw = ::consortium_core::bell::#family::#model<::consortium_core::Secondary, #id>;
+        type __RpmsgHw = ::consortium_core::bell::#family::#model<::consortium_core::#side, #id>;
         #[cfg(target_arch = "arm")]
         static __CONSORTIUM_RPMSG: ::consortium_ipc_rpmsg::remote::Bus<__RpmsgHw, #count> =
             ::consortium_ipc_rpmsg::remote::Bus::new();

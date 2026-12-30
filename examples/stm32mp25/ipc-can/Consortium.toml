@@ -37,10 +37,18 @@ mtu           = 128
 [clock.hse]
 rate = 40_000_000
 
+# FDCAN: PLL4 (1.2 GHz) / 12 = 100 MHz, as OP-TEE sets it on the DK.
+[clock.pll4]
+source   = "hse"
+frefdiv  = 1
+fbdiv    = 30
+postdiv1 = 1
+postdiv2 = 1
+
 [clock.ck_flexgen_26]
-source = "hsi"
+source = "pll4"
 prediv = 1
-findiv = 1
+findiv = 12
 
 [peripheral.fdcan3]
 owner  = "cm33"

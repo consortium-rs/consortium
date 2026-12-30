@@ -1,14 +1,13 @@
 # Re-runs Without a Cold Reset
 
-**Status:** recorded on 2026-12-02, partly fixed; planned as SUP-R
-([plan](sup-r-rerun-plan.md)). As of 2026-12-22:
+**Status:** recorded on 2026-12-02. The remaining work is in the [INT-A plan](int-a-warm-resets.md). As of 2026-12-30:
 
 - **Issue 1:** fixed in code by `SUP-R1`–`R4` (2026-12-18). The five-in-a-row evidence runs
-  (`SUP-R5`) have not been done.
+  (INT-A3) have not been done.
 - **Issue 2:** fixed. The generated secure stage revokes first, and a `remoteproc` restart
   passed on the FRDM-i.MX93
   ([P7-09](log/dec-21-platform-runs.md#p7-09--full-platform-passes-warm-restart)).
-- **Issue 3:** open. Suspend stays unsupported.
+- **Issue 3:** open. Suspend stays unsupported until [INT-C](../roadmap/integration.md#int-c-coordinated-suspend-and-resume).
 
 The rest of this page is the problem as recorded. Everything Consortium validates on hardware
 assumes the first run after a power-on reset. Three known failures appear on any later
@@ -29,7 +28,7 @@ rather than patched one by one.
 
 Only the last row is what every HIL result so far has been measured from. Warm
 `reboot` is not supported (decided 2026-12-05); its row stays as a record of what was
-seen, and the [plan](sup-r-rerun-plan.md) targets the first two rows.
+seen, and the [plan](int-a-warm-resets.md) targets the first two rows.
 
 ## Issue 1: The Second Handshake Completes on a Stale Session
 
@@ -106,5 +105,5 @@ fresh board. Not designed in detail yet; the pieces that would be needed:
 5. **Headers that name their run.** The debug ring and breadcrumbs carry a boot counter
    or the session nonce, so the AP never reads an earlier run's state as current.
 
-Until `SUP-R5` passes, HIL results are only valid from a power-on reset, and `run.sh` should say so
+Until INT-A3 passes, HIL results are only valid from a power-on reset, and `run.sh` should say so
 when it cannot clear the shared windows.

@@ -48,7 +48,7 @@ portable-atomic = { default-features = false, features = ["critical-section"], v
 rpmsg-common     = { path = "../../examples/shared/rpmsg/common" }
 tokio            = { features = ["macros", "rt", "time"], version = "1" }
 critical-section = { features = ["std"], version = "1.2.0" }
-libloading       = "0.8"
+libloading       = "0.9"
 loom             = "0.7"
 tempfile         = "3"
 

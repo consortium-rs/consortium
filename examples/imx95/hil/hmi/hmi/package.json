@@ -7,7 +7,7 @@
     "build": "bun node_modules/@pocketjs/framework/tools/build.ts ./melt-pot-main.tsx --outdir=dist"
   },
   "dependencies": {
-    "@pocketjs/framework": "0.17.0",
+    "@pocketjs/framework": "0.18.0",
     "solid-js": "1.9.14"
   }
 }

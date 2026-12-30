@@ -225,8 +225,8 @@ instance.
 
 ## SUP-E Breadth
 
-The plans are [SUP-E1 Driver Parity](../../support/hal/sup-e1-driver-parity.md) and
-[SUP-E2 Missing Peripherals](../../support/hal/sup-e2-peripherals.md).
+The plans are [SUP-E1 Driver Parity](../sup-e1-driver-parity.md) and
+[SUP-E2 Missing Peripherals](../../support/hal/sup-a-new-drivers.md).
 
 ### Per-driver feature parity (SUP-E1)
 

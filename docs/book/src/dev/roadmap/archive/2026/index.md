@@ -2,7 +2,7 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 ## Implementation record
 
@@ -109,7 +109,7 @@ valid only from a power-on reset, and every runbook power-cycles first.
 
 **Horizon 3: breadth,** picked by demand. The Communication track starts with
 `COM-B1` RPMsg between a Linux host and a controller-core remote, including
-[COM-B1.8 debug logging](../../../communication/com-b1-rpmsg.md#com-b18-debug-logging),
+[COM-B1.8 debug logging](../../../stale/com-b1-rpmsg.md#com-b18-debug-logging),
 and `COM-B2` C interop. [COM-B3 wired endpoints and COM-C2 formal checks](../../../changelog/communication.md#dec-26-2026)
 are implemented.
 Other work includes `EXP-A2` TEE on

@@ -1,8 +1,12 @@
 use crate::common::doorbell::HostDoorbell;
 use crate::transport_support::{MTU, REGION_LEN, init_two_channel_descriptor};
 use consortium_core::UncachedRegion;
-use consortium_core::ipc::{Chan, RecvTransport, SendTransport};
-use consortium_ipc_memory::{Primary, Secondary, SharedMemoryTransport};
+use consortium_core::ipc::{
+    Chan, Connect, RecvTransport, SendTransport, Split, TryError, TrySendTransport,
+};
+use consortium_core::wait::yield_now;
+use consortium_ipc_memory::{DescriptorLayout, Error, Primary, Secondary, SharedMemoryTransport};
+use std::time::Duration;
 
 /// End-to-end ping/pong over the shared-memory transport.
 ///
@@ -68,4 +72,97 @@ fn shared_memory_transport_round_trips_over_one_shared_descriptor() {
         a_thread.join().expect("A-side thread completes");
         m_thread.join().expect("M-side thread completes");
     });
+}
+
+async fn send_when_free(tx: &mut impl TrySendTransport, frame: &[u8]) {
+    loop {
+        match tx.try_send(frame) {
+            Ok(()) => return,
+            Err(TryError::WouldBlock) => yield_now().await,
+            Err(TryError::Fail(_)) => panic!("send failed"),
+        }
+    }
+}
+
+/// The board suite's load: full-size frames sent back to back while echoes return.
+#[test]
+fn echoes_back_to_back_full_size_frames() {
+    const LOAD_MTU: usize = 495;
+    const WINDOW: usize = 16384;
+    const FRAMES: u64 = 20_000;
+    let frame = |n: u64| {
+        let mut frame = [n as u8; LOAD_MTU];
+        frame[..8].copy_from_slice(&n.to_le_bytes());
+        frame
+    };
+    let layout = DescriptorLayout::new(2, LOAD_MTU);
+    let mut backing = vec![0u64; WINDOW / 8].into_boxed_slice();
+    let base = backing.as_mut_ptr() as usize;
+    let (a_doorbell, m_doorbell) = HostDoorbell::pair();
+
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let (tx, rx) = unsafe { (Chan::new_unchecked(1), Chan::new_unchecked(0)) };
+                let region = unsafe { UncachedRegion::new(base as *mut u8, WINDOW) };
+                let mut link = unsafe {
+                    SharedMemoryTransport::<Secondary, _, _>::new(tx, rx, m_doorbell, region)
+                };
+                link.connect(layout).await.unwrap();
+                let (mut tx, mut rx) = link.split();
+                let mut buf = [0; LOAD_MTU + 1];
+                for _ in 0..FRAMES {
+                    let len = rx.recv(&mut buf).await.unwrap();
+                    send_when_free(&mut tx, &buf[..len]).await;
+                }
+            });
+        });
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        rt.block_on(async move {
+            let (tx, rx) = unsafe { (Chan::new_unchecked(0), Chan::new_unchecked(1)) };
+            let region = unsafe { UncachedRegion::new(base as *mut u8, WINDOW) };
+            let mut link =
+                unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, a_doorbell, region) };
+            link.connect(layout).await.unwrap();
+            let (mut tx, mut rx) = link.split();
+            let load = async {
+                for n in 0..FRAMES {
+                    send_when_free(&mut tx, &frame(n)).await;
+                }
+            };
+            let echoes = async {
+                let mut buf = [0; LOAD_MTU + 1];
+                for n in 0..FRAMES {
+                    let len = rx.recv(&mut buf).await.unwrap();
+                    assert_eq!(&buf[..len], frame(n), "frame {n}");
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(60), async {
+                tokio::join!(load, echoes);
+            })
+            .await
+            .expect("load stalled");
+        });
+    });
+}
+
+/// `send` does not queue: an unread frame makes the next one fail.
+#[tokio::test]
+async fn send_reports_an_occupied_slot() {
+    let mut backing = vec![0u64; REGION_LEN / 8 + 1].into_boxed_slice();
+    let base = backing.as_mut_ptr().cast::<u8>();
+    init_two_channel_descriptor(base);
+    let (doorbell, _peer) = HostDoorbell::pair();
+    let (tx, rx) = unsafe { (Chan::new_unchecked(0), Chan::new_unchecked(1)) };
+    let region = unsafe { UncachedRegion::new(base, REGION_LEN) };
+    let mut link = unsafe { SharedMemoryTransport::<Primary, _, _>::new(tx, rx, doorbell, region) };
+    link.send(b"first").await.unwrap();
+    assert!(matches!(link.send(b"second").await, Err(Error::NoChannel)));
 }

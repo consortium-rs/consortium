@@ -56,7 +56,7 @@ consortium-core = { path = "../consortium-core" }
 [target.'cfg(target_os = "linux")'.dependencies]
 optee-teec = { optional = true, version = "0.10.0" }
 # Only the Linux client derives Error. The TA gets its panic handler from optee-utee.
-thiserror = { default-features = false, optional = true, version = "2.0.21" }
+thiserror = { default-features = false, optional = true, version = "2.0.25" }
 
 [lints]
 workspace = true

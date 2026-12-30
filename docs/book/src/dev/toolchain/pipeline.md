@@ -49,5 +49,5 @@ emitters produce grant and boot-configuration snippets. The builder reads
 A generation regression can show up in the diagnostic fixtures, intermediate
 representation tests or per-configuration `artifacts.snap` files. The
 [toolchain test notes](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/toolchain/assistance.md#validation) describe those harnesses.
-The [SUP-D4 proposal](../support/cfg/sup-d4-complete-generated-trees.md)
-describes a separate change to complete board files.
+The [TCH-A plan](tch-a-yocto-integration.md)
+replaces these fragments with complete board files.

@@ -2,7 +2,7 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 The [TEE and HMI implementations](../../../expansion/index.md) have host tests.
 CI builds the OP-TEE dependencies but does not run a CA and TA together in

@@ -4,7 +4,7 @@ Start with the [board procedure](#procedure) and [header wiring](#header-wiring)
 Choose one suite at a time. Power off before moving jumpers or changing peers.
 Record the firmware revision, boot image, wiring, checksums and stage results
 in the [engineering log](log/index.md). See [vendor errata](vendor-errata.md),
-[restart limits](rerun-state.md), the [SUP-R plan](sup-r-rerun-plan.md) and
+[restart limits](rerun-state.md), the [INT-A plan](int-a-warm-resets.md) and
 [board history](../changelog/boards.md) before comparing results.
 
 ## Project map
@@ -47,6 +47,7 @@ Later investigations on the same boards are in the
 
 ## Header wiring
 
+Use the [board pin reference](board-pins.md) to identify every position on CN5, P11, J19, P12 and J2.
 Use the board identifiers printed on the PCB. Keep power connected to P1
 on FRDM-i.MX93 even when debugging through P16.
 
@@ -58,13 +59,7 @@ on FRDM-i.MX93 even when debugging through P16.
 
 ### FRDM 10-pin headers
 
-| Physical pin | FRDM-i.MX93 P12             | FRDM-i.MX95 J2    |
-| ------------ | --------------------------- | ----------------- |
-| 1 / 2        | 3.3 V / 5 V                 | 3.3 V / 5 V       |
-| 3 / 4        | ADC_IN0 / ADC_IN1           | ADC_IN0 / ADC_IN1 |
-| 5 / 6        | I3C_INT / GND               | I2C_INT / GND     |
-| 7 / 9        | I3C_SCL / I3C_SDA (I²C/I3C) | I2C_SCL / I2C_SDA |
-| 8 / 10       | CAN_H / CAN_L               | CAN_H / CAN_L     |
+See the [P12 and J2 pinout](board-pins.md#frdm-custom-headers) for power, ADC, interrupt, serial bus and CAN connections.
 
 **Never fit the UART jumper on P12 or J2.** Pins 8 and 10 on these
 connectors are the transceiver's differential bus pair. Fit UART jumpers
@@ -98,7 +93,7 @@ for the specific chip. Header labels show only some of the available functions.
 | UART peer    | TX 8, RX 10                   | TX 8, RX 10                                      | No suite                                |
 | CAN peer     | TX 12, RX 38                  | P12 CAN_H 8, CAN_L 10                            | No suite                                |
 | Timer        | 8–15 and 10–16                | 31–29 and 26–40                                  | No suite                                |
-| SPI and I²C  | 19–21, 28–5 and 27–3          | No suite                                         | No suite                                |
+| SPI and I²C  | 19–21, 40–5 and 27–3          | No suite                                         | No suite                                |
 
 Remove the loopbacks before attaching a peer. The CAN driver suite uses
 internal loopback without a cable. For external CAN the DK needs a transceiver. FRDM-i.MX93 uses P12 as described in [wired IPC](#wired-ipc-com-a3). On i.MX95 the platform and refusal suites use SCMI to route
@@ -446,7 +441,8 @@ If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
 means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
 also finished initializing secure state, before reading the non-secure TCM
 vectors ([Dec 2 failure](log/dec-2-imx93-trustzone.md)). A fault marker
-`0x5ec0f0nn` retains the last step. A zero word leaves both a failed start and
+`0x5ec0f0nn` retains the last step, or reads
+`0x5ec0f047` once the debug ring was up. A zero word leaves both a failed start and
 a failure before the first OCRAM write possible. Check the kernel messages,
 TCM reload and reset vector before attributing it to either.
 
@@ -466,6 +462,23 @@ What to look for:
 - Not automated, from the plan: decision 3's measurement (start the CM33 from U-Boot
   before Linux's late cleanup, and record whether LPUART2's gate survives). Do it once
   by hand and note it in the log entry.
+
+### Secure fault record
+
+`hil/fault` checks the i.MX 93 secure stage's fault handler. The firmware reads the
+Secure alias `0x30000000` from Non-secure code. The handler records the fault at the
+start of system TCM (Linux address `0x20200000`) and stops the M33. The suite needs
+`memdump` beside `run.sh`, so build it once for the board:
+
+```sh
+aarch64-linux-gnu-gcc -O2 -static -o memdump scripts/hil/memdump.c
+```
+
+Run `sh run.sh imx93 fault dist-fault`. It doesn't start the application, and it needs
+no jumpers. F1 and F2 show that this start faulted and Linux stayed up. F3 checks that
+SFSR and SFAR name the Secure read. F4 checks that EXC_RETURN is `0xffffffb9`, or
+`0xffffffa9` with a live FPU context. The M33 stays stopped, so power-cycle the board
+before the next suite.
 
 ### FRDM-i.MX95 (SUP-C3.6)
 
@@ -508,7 +521,7 @@ of it that can run here.
 ### Platform after a run
 
 Record the board, image, manifest and stage results in a dated engineering log.
-When all required stages pass, update the [Support roadmap](../roadmap/support.md#board-qualification),
+When all required stages pass, update the [Support roadmap](../roadmap/support.md#sup-g-board-qualification),
 the [board changelog](../changelog/boards.md) and the [project timeline](../changelog/index.md).
 
 ## Runtime runs (SUP-D)
@@ -655,7 +668,8 @@ A failing stage goes into the log with its trace, and the item stays open.
 
 ## ELE UID (SUP-D2.1)
 
-The separate FRDM-i.MX95 suite needs no jumpers. It is pending a physical run.
+The separate FRDM-i.MX95 suite needs no jumpers. It passed on
+[30 December 2026](log/dec-30-hardware-evaluation.md#step-31-ele-uid).
 Use the `mx95frdmrpmsg` System Manager configuration, with MU_ELE5 exclusive
 to M7 and the DDR page at `0x88306000` writable by both M7 and ELE.
 The SCMI mailbox MU5_A and the ELE mailbox MU_ELE5 are different resources.
@@ -682,7 +696,9 @@ The firmware requires D-cache off and IRQ 26 masked at entry.
 
 1. `D3` polls GET_INFO, checks the returned record and cached ID, and prints
    the four UID words, eight hex digits per word. Compare all 32 digits
-   against the reference and redact them from published logs.
+   against the reference and redact them from published logs. On the
+   board, `sh scripts/hil/check-uid.sh` compares them with Linux's own copy
+   without printing either.
 2. Only after D3 succeeds, `D3I` clears the buffer and submits a second
    request with RX0 enabled. Require one IRQ 26 entry with RX0 full, the
    same UID and a masked vector afterwards. There is no polling fallback.
@@ -723,10 +739,11 @@ at the board's I/O voltage and disconnect any other driver on those signals.
 | STM32MP257F-DK | USART6  | PF13 to PF14 (8–10)           | PG5 to PF15 (11–36)            |
 
 From the board's directory under `examples`, build the UART manifest
-against the board's Linux BSP checkout.
+against the board's Linux BSP checkout. Use a release build on FRDM-i.MX93,
+where the debug image overflows the M33 code TCM.
 
 ```sh
-csti build --manifest hil/uart/Consortium.toml --linux /path/to/bsp-linux --dist dist-uart
+csti build --release --manifest hil/uart/Consortium.toml --linux /path/to/bsp-linux --dist dist-uart
 ```
 
 Boot with the generated device tree and ownership configuration. Copy
@@ -739,7 +756,8 @@ sh run.sh stm32mp25 uart dist-uart
 ```
 
 The runner allows 150 seconds for the million-byte transfer and grades the
-firmware's `HIL E11 PASS` or `HIL E11 FAIL` line. Board runs are pending.
+firmware's `HIL E11 PASS` or `HIL E11 FAIL` line. Both boards passed on
+[30 December](log/dec-30-hardware-evaluation.md).
 
 ## Serial buses
 
@@ -754,7 +772,7 @@ a common I/O voltage and suitable pull-ups before attaching the jumpers.
 | Check         | Connection                                                                 |
 | ------------- | -------------------------------------------------------------------------- |
 | SPI6 loopback | PC7 (19, MOSI) to PC4 (21, MISO). Observe PF7 (23, SCK).                   |
-| I²C clock     | PF2 (28, I2C2 SCL) to PZ4 (5, I2C8 SCL). Pull up to the shared I/O supply. |
+| I²C clock     | PB5 (40, I2C2 SCL) to PZ4 (5, I2C8 SCL). Pull up to the shared I/O supply. |
 | I²C data      | PF0 (27, I2C2 SDA) to PZ3 (3, I2C8 SDA). Pull up to the shared I/O supply. |
 
 Build from `examples/stm32mp25` against the board BSP, boot with the
@@ -767,16 +785,20 @@ csti build --manifest hil/serial-buses/Consortium.toml \
 sh run.sh stm32mp25 serial-buses dist-serial-buses
 ```
 
-- **HWCHK-E1.2** sends and compares 8- and 16-bit SPI6 frames over HPDMA.
+- **HWCHK-E1.2** checks the MOSI to MISO link by hand, then sends and compares 8- and 16-bit SPI6 frames, first without DMA and then over HPDMA.
   The runner grades `HIL E12`. SPI6 is limited to 16 bits on MP257. A 32-bit test needs SPI1, SPI2 or SPI3 and a separate fixture with all three signals routed. A two-instance SPI target run still needs a
   fixture with chip select wired to the target.
-- **HWCHK-E1.3** connects the I2C2 controller to the I2C8 target. It runs a
+- **HWCHK-E1.3** connects the I2C2 controller to the I2C8 target. It checks both links by hand, then runs a
   seven-bit DMA write and repeated-start read, then reads the same payload
   from a ten-bit target. The runner grades `HIL E13`. To measure another mode
   on the scope, change I2C2's `frequency` to 100,000 or 1,000,000 Hz and rebuild.
   Check the SCL rise and fall times before using 1 MHz.
 
-Board runs are pending. The first i.MX run needs a separate fixture and manifest.
+I2C2's clock uses pin 40, not its default pin 28, because pin 28 is shorted on the board under test. The two checks need three
+links but run separately, so two wires are enough: fit 19–21 for one run, then 40–5 and 27–3 for another.
+The check without its links fails in each run.
+
+Both checks passed on the DK on [30 December](log/dec-30-hardware-evaluation.md#step-17-i²c-on-pin-40). The first i.MX run needs a separate fixture and manifest.
 
 ## DMA scatter
 
@@ -1079,15 +1101,17 @@ The runner stops the existing application and controller, installs the
 firmware and prints the log path under `/tmp`. Use the **same mode** for
 generation and execution. A timeout, mismatch or failed restart fails the run.
 
-| Mode         | Evidence                                                                                                                                                                                                                                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pair`       | R1 connects both endpoints, checks 1, 255 and 495 bytes and averages 100 round trips. R3 pauses the probe receiver for two seconds and checks all 64 replies while echo traffic runs. R2 checks every sequence and payload in both directions for 600 seconds. R4 reruns the application ten times, then restarts remoteproc ten times and probes each boot. |
-| `memory`     | Boot the UIO image. Collect the same 495-byte round-trip and throughput figures on the same board with the same build options.                                                                                                                                                                                                                               |
-| `openamp`    | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
-| `tty`        | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
-| `c-linux`    | R7 runs the C client against Rust firmware. Select the rpmsg_char device by remoteproc, service and destination.                                                                                                                                                                                                                                             |
-| `c-firmware` | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit.                                                                                                                                                                                                                   |
-| `debug`      | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
+| Mode            | Evidence                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pair`          | R1 connects both endpoints, checks 1, 255 and 495 bytes and averages 100 round trips. R3 pauses the probe receiver for two seconds and checks all 64 replies while echo traffic runs. R2 checks every sequence and payload in both directions for 600 seconds. R4 reruns the application ten times, then restarts remoteproc ten times and probes each boot. |
+| `memory`        | Boot the UIO image. Collect the same 495-byte round-trip and throughput figures on the same board with the same build options.                                                                                                                                                                                                                               |
+| `openamp`       | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
+| `tty`           | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
+| `c-linux`       | R7 runs the C client against Rust firmware. Select the rpmsg_char device by remoteproc, service and destination.                                                                                                                                                                                                                                             |
+| `c-firmware`    | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit.                                                                                                                                                                                                                   |
+| `debug`         | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
+| `timing`        | STM32MP25 only, a measurement. `T1` splits the echo round trip into M33 receive, M33 send and the rest. `T2` times copies, the CRC and a delay loop on the M33. It fails on a wrong echo or a stopped cycle counter, not on speed.                                                                                                                           |
+| `memory-timing` | STM32MP25 only. The same measurement over the memory transport. It needs the UIO nodes of the bench tree.                                                                                                                                                                                                                                                    |
 
 Shorten smoke tests with `DURATION` and `RESTARTS`. Keep both defaults for
 acceptance. For COM-B1.8 repeat on IPCC and MU after the paired runs.

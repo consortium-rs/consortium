@@ -150,6 +150,24 @@ pub struct DebugLogs {
     rpmsg: HashMap<VisibleCore, RpmsgLog>,
 }
 
+/// Embed a firmware ELF for `DefmtContext::from_elf_bytes`.
+///
+/// `include_bytes!` yields a byte array with alignment 1, but `defmt-decoder`'s ELF
+/// parser (`object`) rejects an image that is not aligned to its natural boundary.
+/// Re-home the bytes into a 16-aligned `static` and hand out a slice into it.
+fn embed_elf(elf: &ElfLocation) -> TokenStream {
+    let path = elf.to_tokens();
+    quote! {
+        {
+            #[repr(align(16))]
+            struct Aligned<const N: usize>([u8; N]);
+            static ELF: Aligned<{ include_bytes!(#path).len() }> =
+                Aligned(*include_bytes!(#path));
+            &ELF.0
+        }
+    }
+}
+
 impl DebugLogs {
     /// Builds the IR from a resolved per-core ring map and the host mode.
     pub fn new(rings: HashMap<VisibleCore, DebugRing>, mode: DbgMode) -> Self {
@@ -190,14 +208,14 @@ impl DebugLogs {
                 elf,
             } = endpoint;
             let label = core.to_string();
-            let path = elf.to_tokens();
+            let elf = embed_elf(elf);
             let spec = quote! {
                 ::consortium_runtime_app::rpmsg_console::Spec {
                     label: #label,
                     index: #index,
                     address: #address,
                     mtu: #mtu,
-                    elf: include_bytes!(#path),
+                    elf: #elf,
                 }
             };
             match self.mode {
@@ -285,25 +303,14 @@ impl DebugLogs {
             // carries no build-host path. Codegen never touches the filesystem:
             // the ELF need not exist yet (the builder compiles it in a later
             // stage; tests point at a fixture relative to the emitted crate).
-            let elf_path = ring.elf.to_tokens();
+            let elf_bytes = embed_elf(&ring.elf);
             let label = core.to_string();
-            // `include_bytes!` yields a byte array with alignment 1, but
-            // `defmt-decoder`'s ELF parser (`object`) requires the image to be
-            // aligned to its natural boundary. Re-home the embedded bytes into a
-            // 16-aligned `static` and hand out a slice into it so the alignment
-            // survives into `DefmtContext::from_elf_bytes`.
             quote! {
                 ::consortium_runtime_app::dbg_console::DbgRingSpec {
                     uio_id: #uio_id,
                     mmap_id: #mmap_id,
                     len: #len,
-                    elf_bytes: {
-                        #[repr(align(16))]
-                        struct Aligned<const N: usize>([u8; N]);
-                        static ELF: Aligned<{ include_bytes!(#elf_path).len() }> =
-                            Aligned(*include_bytes!(#elf_path));
-                        &ELF.0
-                    },
+                    elf_bytes: #elf_bytes,
                     label: #label,
                 }
             }
@@ -447,6 +454,27 @@ mod tests {
         let init = &host.init;
         let wrapped = quote! { fn _f(uio: ()) -> ::core::result::Result<(), ()> { #init Ok(()) } };
         syn::parse_file(&wrapped.to_string()).expect("host init is valid Rust");
+    }
+
+    /// The parser rejects an unaligned image, and a bare `include_bytes!` has alignment 1.
+    #[test]
+    fn both_consoles_embed_an_aligned_elf() {
+        let log = RpmsgLog {
+            index: 0,
+            address: 257,
+            mtu: 255,
+            elf: ElfLocation::verbatim("./firmware"),
+        };
+        for mode in [DbgMode::Auto, DbgMode::Interface] {
+            let logs = DebugLogs::new(HashMap::from([(cm33(), ring())]), mode)
+                .with_rpmsg([(cm33(), log.clone())].into_iter());
+            let uio = format_ident!("uio");
+            for host in [logs.initialize_host(&uio), logs.rpmsg_host()] {
+                let init = host.expect("a console").init.to_string();
+                assert!(init.contains("repr (align (16))"));
+                assert!(init.contains("& ELF . 0"));
+            }
+        }
     }
 
     #[test]

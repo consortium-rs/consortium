@@ -22,3 +22,7 @@ mtu           = 495
 party.linux   = { chan = 0, type = "Command" }
 party.cm33    = { chan = 1, type = "SensorReading" }
 config.memory = { base = 409600, length = 16384 }
+
+# The M33 timer clock derives from this crystal, which has no detected rate.
+[clock.hse]
+rate = 40_000_000

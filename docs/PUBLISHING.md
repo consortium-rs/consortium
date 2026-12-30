@@ -33,7 +33,11 @@ Check the registry before claiming a new package name.
 `@pocketjs/framework` release that `examples/pocket-hmi/package.json` pins, so
 the Rust host and the bun-built bundle share one binding generation; the guest
 rejects a bundle whose `ui.__hostAbi` differs. When you move to a newer PocketJS
-release, bump the npm pin (and `bun.lock`) and the four crate versions together.
+release, bump the npm pins and `bun.lock` files in `examples/pocket-hmi` and
+`examples/imx95/hil/hmi/hmi` and the four crate versions together, then rebuild
+every bundle. The check does not separate all releases: 0.17 and 0.18 share a
+binding generation but number texture formats differently, so a mismatched
+bundle loads and draws garbled images.
 
 The crate declares `rust-version = "1.93"` instead of inheriting the workspace
 MSRV, because the PocketJS crates require 1.93.

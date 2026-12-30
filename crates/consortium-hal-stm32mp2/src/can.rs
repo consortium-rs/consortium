@@ -166,7 +166,7 @@ pub enum ConfigError {
     /// compartment, or an installed claim backend refused its clock gate.
     NotGranted(crate::claim::ClaimError),
     /// The bit rate is zero, or the kernel clock cannot reach it with the
-    /// fixed 16-quantum bit time and the 9-bit prescaler.
+    /// 8 to 25 quanta per bit and the 9-bit prescaler.
     BitrateOutOfRange,
     /// The requested transmit buffer count is outside 1 through 32.
     InvalidTxBuffers,
@@ -193,22 +193,37 @@ impl core::fmt::Display for ConfigError {
 
 impl core::error::Error for ConfigError {}
 
-/// Compute `NBTP.NBRP` for a target nominal bit rate.
+/// Nominal (arbitration) bit timing. The fields hold the divider and segment
+/// lengths themselves, not the register encodings (one less).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct NominalTiming {
+    prescaler: u16,
+    seg1: u8,
+    seg2: u8,
+}
+
+/// Find a nominal bit timing that divides `clock_hz` to exactly `bitrate`.
 ///
-/// The driver uses a fixed 16-quantum bit time (`SYNC 1 + NTSEG1 12 + NTSEG2
-/// 3`), so `NBRP = f_can / (16 * bitrate) - 1`. Sample point sits at 13/16 ≈
-/// 81%. A rate the 9-bit field cannot reach is an error rather than a clamp: a
-/// node off the bus rate disturbs every other node.
-const fn nbrp(clock_hz: u32, bitrate: u32) -> Result<u16, ConfigError> {
-    if bitrate == 0 {
+/// Prefers a 16-quantum bit, then 17 to 25 quanta, then 15 down to 8, with the
+/// sample point near 81%. A rate that no divider reaches exactly is an error:
+/// a rounded one would put the controller on the bus at the wrong speed.
+fn nominal_timing(clock_hz: u32, bitrate: u32) -> Result<NominalTiming, ConfigError> {
+    if bitrate == 0 || !clock_hz.is_multiple_of(bitrate) {
         return Err(ConfigError::BitrateOutOfRange);
     }
-    let div = clock_hz as u64 / (bitrate as u64 * 16);
-    if div < 1 || div > 512 {
-        Err(ConfigError::BitrateOutOfRange)
-    } else {
-        Ok((div - 1) as u16)
+    let clocks = clock_hz / bitrate;
+    for quanta in (16..=25).chain((8..16).rev()) {
+        let div = clocks / quanta;
+        if clocks.is_multiple_of(quanta) && (1..=512).contains(&div) {
+            let seg2 = (quanta * 3 + 8) / 16;
+            return Ok(NominalTiming {
+                prescaler: div as u16,
+                seg1: (quanta - 1 - seg2) as u8,
+                seg2: seg2 as u8,
+            });
+        }
     }
+    Err(ConfigError::BitrateOutOfRange)
 }
 
 /// The live driver's bookkeeping: how many of its handles remain, and the line
@@ -700,7 +715,7 @@ impl<'d, M: Mode, const N: usize> Can<'d, M, N> {
         config: Config,
         fd: Option<FdConfig>,
     ) -> Result<Self, ConfigError> {
-        let prescaler = nbrp(clock_hz, config.bitrate)?;
+        let nominal = nominal_timing(clock_hz, config.bitrate)?;
         let data_timing = fd
             .map(|fd| data_timing(clock_hz, fd.data_bitrate))
             .transpose()?;
@@ -750,7 +765,7 @@ impl<'d, M: Mode, const N: usize> Can<'d, M, N> {
         // Request initialization and enable configuration changes.
         enter_init(r);
         r.IE().write(|_| {});
-        program(r, prescaler, data_timing, config.loopback);
+        program(r, nominal, data_timing, config.loopback);
         // SAFETY: the assigned or raw reservation covers the entire layout.
         unsafe { configure_ram::<N>(r, hw, layout, &config) };
 
@@ -793,7 +808,7 @@ impl<M: Mode, const N: usize> SetConfig for Can<'_, M, N> {
     type ConfigError = ConfigError;
 
     fn set_config(&mut self, config: &Config) -> Result<(), ConfigError> {
-        let prescaler = nbrp(self.clock_hz, config.bitrate)?;
+        let nominal = nominal_timing(self.clock_hz, config.bitrate)?;
         if config.filters != self.filters || config.tx_buffers != self.tx.count {
             return Err(ConfigError::LayoutChanged);
         }
@@ -806,7 +821,7 @@ impl<M: Mode, const N: usize> SetConfig for Can<'_, M, N> {
             .transpose()?;
         let r = self.tx.regs;
         enter_init(r);
-        program(r, prescaler, data_timing, config.loopback);
+        program(r, nominal, data_timing, config.loopback);
         leave_init(r);
         Ok(())
     }
@@ -830,7 +845,7 @@ fn leave_init(r: FDCAN) {
 
 /// Program classic CAN mode, loopback, and the nominal bit timing. The
 /// controller must be in initialization with `CCE` set.
-fn program(r: FDCAN, prescaler: u16, data_timing: Option<DataTiming>, loopback: bool) {
+fn program(r: FDCAN, nominal: NominalTiming, data_timing: Option<DataTiming>, loopback: bool) {
     r.CCCR().modify(|w| {
         w.set_FDOE(data_timing.is_some());
         w.set_BRSE(data_timing.is_some());
@@ -840,12 +855,11 @@ fn program(r: FDCAN, prescaler: u16, data_timing: Option<DataTiming>, loopback: 
     if loopback {
         r.TEST().modify(|w| w.set_LBCK(true));
     }
-    // Nominal bit timing: fixed 16-quantum bit, ~81% sample point.
     r.NBTP().write(|w| {
-        w.set_NBRP(prescaler);
-        w.set_NTSEG1(11);
-        w.set_NTSEG2(2);
-        w.set_NSJW(2);
+        w.set_NBRP(nominal.prescaler - 1);
+        w.set_NTSEG1(nominal.seg1 - 1);
+        w.set_NTSEG2(nominal.seg2 - 1);
+        w.set_NSJW(nominal.seg2 - 1);
     });
     if let Some(timing) = data_timing {
         r.DBTP().write(|w| {
@@ -1274,20 +1288,47 @@ mod tests {
     use embedded_can::ExtendedId;
 
     #[test]
-    fn nbrp_matches_bit_rate() {
-        // 80 MHz / (16 * 500 kbit) = 10 => NBRP 9.
-        assert_eq!(nbrp(80_000_000, 500_000), Ok(9));
+    fn nominal_timing_reaches_the_exact_bit_rate() {
+        // 16 quanta wherever they divide evenly.
+        assert_eq!(
+            nominal_timing(80_000_000, 500_000),
+            Ok(NominalTiming {
+                prescaler: 10,
+                seg1: 12,
+                seg2: 3
+            })
+        );
+        // The STM32MP257F-DK runs FDCAN at 100 MHz, where 16 quanta would need
+        // a divider of 12.5.
+        assert_eq!(
+            nominal_timing(100_000_000, 500_000),
+            Ok(NominalTiming {
+                prescaler: 10,
+                seg1: 15,
+                seg2: 4
+            })
+        );
+        for clock in [40_000_000, 64_000_000, 80_000_000, 100_000_000] {
+            for bitrate in [125_000, 250_000, 500_000, 1_000_000] {
+                let t = nominal_timing(clock, bitrate).unwrap();
+                let quanta = 1 + u32::from(t.seg1) + u32::from(t.seg2);
+                assert_eq!(u32::from(t.prescaler) * quanta * bitrate, clock);
+                let sample = (1 + u32::from(t.seg1)) * 100 / quanta;
+                assert!((75..=85).contains(&sample), "{clock} {bitrate} {sample}");
+            }
+        }
     }
 
     #[test]
     fn unreachable_bit_rate_is_rejected() {
         let err = Err(ConfigError::BitrateOutOfRange);
-        assert_eq!(nbrp(80_000_000, 0), err);
-        // Faster than one quantum per clock.
-        assert_eq!(nbrp(8_000_000, 1_000_000), err);
-        // Slower than the 9-bit prescaler reaches: 80 MHz / (16 * 512).
-        assert_eq!(nbrp(80_000_000, 9_000), err);
-        assert_eq!(nbrp(80_000_000, 10_000), Ok(499));
+        assert_eq!(nominal_timing(80_000_000, 0), err);
+        // Fewer than eight quanta per bit.
+        assert_eq!(nominal_timing(4_000_000, 1_000_000), err);
+        // Not an exact divisor.
+        assert_eq!(nominal_timing(80_000_000, 9_000), err);
+        // Slower than the 9-bit prescaler reaches with 25 quanta.
+        assert_eq!(nominal_timing(80_000_000, 5_000), err);
     }
 
     #[test]
@@ -1360,11 +1401,15 @@ mod tests {
         let r = unsafe { FDCAN::from_ptr(registers.as_mut_ptr().cast()) };
         program(
             r,
-            4,
+            nominal_timing(40_000_000, 500_000).unwrap(),
             Some(data_timing(40_000_000, 2_000_000).unwrap()),
             true,
         );
         assert!(r.CCCR().read().FDOE() && r.CCCR().read().BRSE());
+        let nominal = r.NBTP().read();
+        assert_eq!(nominal.NBRP(), 4);
+        assert_eq!(nominal.NTSEG1(), 11);
+        assert_eq!(nominal.NTSEG2(), 2);
         let timing = r.DBTP().read();
         let quanta = 3 + u32::from(timing.DTSEG1()) + u32::from(timing.DTSEG2());
         assert_eq!(

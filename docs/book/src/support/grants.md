@@ -70,8 +70,9 @@ grant workflow uses the existing boot firmware.
 
 1. Assign the peripheral to `owner = "cm33"` and select its pads in the
    manifest. Check the entire 64 KiB TRDC block. Peripherals in the same
-   block must have a compatible owner. For MU1 the M33 uses side B and
-   Linux uses side A.
+   block must have a compatible owner. For MU1 the M33 uses side A and
+   Linux uses side B, as in the board's own device tree. Memory and RPMsg
+   channels are the same.
 2. Rebuild and deploy the M33 firmware with its generated secure stage.
    Startup applies the reset grants. Opening a driver requests its clock
    and peripheral access through secure services. Leave clock gating and

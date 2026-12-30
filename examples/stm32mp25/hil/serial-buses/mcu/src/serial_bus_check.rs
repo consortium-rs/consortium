@@ -10,11 +10,12 @@ use consortium_hal_stm32mp2::{
     dma::DmaChannel,
     i2c::{self, Address, Command, I2c, I2cTarget},
     mode::Async,
+    pac::peripherals::{gpio::GPIO, i2c::I2C},
     peripherals::{HPDMA3_Channel0, HPDMA3_Channel1, I2C2, I2C8, SPI6},
     spi::{self, Spi},
 };
-use embassy_time::{Duration, with_timeout};
-use embedded_hal_async::i2c::I2c as _;
+use embassy_time::{Duration, Timer, with_timeout};
+use embedded_hal_async::{i2c::I2c as _, spi::SpiBus as _};
 
 const TIMEOUT: Duration = Duration::from_millis(100);
 const ADDRESS: u8 = 0x52;
@@ -53,6 +54,7 @@ pub async fn run(
     });
 
     let spi_result = async {
+        check_spi_jumper()?;
         spi_loopback(spi.reborrow(), &mut tx, &mut rx, &mut memory.spi8).await?;
         // SPI6 is a partial instance on MP257 and supports up to 16 bits.
         spi_loopback(spi, &mut tx, &mut rx, &mut memory.spi16).await
@@ -64,6 +66,8 @@ pub async fn run(
     }
 
     let i2c_result = async {
+        check_i2c_jumpers()?;
+        detach_default_scl();
         let mut controller = I2c::new(controller, crate::Irqs, i2c::Config::default())
             .map_err(|_| "I2C controller setup")?;
         {
@@ -95,7 +99,7 @@ pub async fn run(
                 }
                 Ok(())
             };
-            both(request, echo(&mut target, true)).await?;
+            traced("seven-bit", both(request, echo(&mut target, true))).await?;
         }
         let mut target = I2cTarget::new(target, crate::Irqs, Address::Ten(TEN_BIT_ADDRESS), false)
             .map_err(|_| "ten-bit target setup")?;
@@ -110,7 +114,7 @@ pub async fn run(
             }
             Ok(())
         };
-        both(request, echo(&mut target, false)).await
+        traced("ten-bit", both(request, echo(&mut target, false))).await
     };
     match with_timeout(TIMEOUT, i2c_result).await {
         Ok(Ok(())) => defmt::info!("HIL E13 PASS I2C DMA and ten-bit target read"),
@@ -119,7 +123,141 @@ pub async fn run(
     }
 }
 
-async fn spi_loopback<W: spi::Word + PartialEq>(
+/// Drive MOSI (PC7) by hand and read MISO (PC4), to tell a missing jumper from an SPI
+/// fault. MISO is pulled the other way each time, so an open pin reads wrong.
+fn check_spi_jumper() -> Result<(), &'static str> {
+    const MISO: u32 = 4;
+    const MOSI: u32 = 7;
+    // SAFETY: This is GPIOC, whose clock `init` enabled for these two pads. The SPI
+    // assignment owns both and no SPI driver exists yet.
+    let port = unsafe { GPIO::from_ptr(0x4426_0000 as *mut ()) };
+    let fields = |word: u32, miso: u32, mosi: u32| {
+        word & !(3 << (2 * MISO) | 3 << (2 * MOSI)) | miso << (2 * MISO) | mosi << (2 * MOSI)
+    };
+    let mode = port.MODER().read().0;
+    let pull = port.PUPDR().read().0;
+    if fields(mode, 2, 2) != mode {
+        defmt::error!("GPIOC MODER {=u32:#x}, expected AF on pins 4 and 7", mode);
+        return Err("SPI pads were not configured");
+    }
+    let mut linked = true;
+    cortex_m::interrupt::free(|_| {
+        port.MODER().modify(|w| w.0 = fields(w.0, 0, 1));
+        for high in [true, false] {
+            port.PUPDR()
+                .modify(|w| w.0 = fields(w.0, if high { 2 } else { 1 }, 0));
+            port.BSRR()
+                .write(|w| w.0 = 1 << (MOSI + if high { 0 } else { 16 }));
+            cortex_m::asm::delay(4_000);
+            linked &= (port.IDR().read().0 >> MISO & 1 == 1) == high;
+        }
+        port.PUPDR().modify(|w| w.0 = pull);
+        port.MODER().modify(|w| w.0 = mode);
+    });
+    if linked {
+        Ok(())
+    } else {
+        Err("no link from CN5 pin 19 to pin 21")
+    }
+}
+
+/// Pull each I2C2 line low by hand and watch the I2C8 line it is wired to. The clock uses
+/// pin 40 (PB5), which has no pull-up of its own, so it idles high only through the wire.
+fn check_i2c_jumpers() -> Result<(), &'static str> {
+    // SAFETY: These are GPIOB, GPIOF and GPIOZ, whose clocks `init` enabled for the four
+    // I2C pads. The I2C assignments own the pads and no I2C driver exists yet.
+    let [b, f, z] = [0x4425_0000, 0x4429_0000, 0x4620_0000]
+        .map(|base: usize| unsafe { GPIO::from_ptr(base as *mut ()) });
+    let high = |port: GPIO, pin: u32| port.IDR().read().0 >> pin & 1 == 1;
+    let linked = |port: GPIO, pin: u32, peer: u32| {
+        cortex_m::interrupt::free(|_| {
+            let mode = port.MODER().read().0;
+            let pull = port.PUPDR().read().0;
+            let field = 3 << (2 * pin);
+            // The pads are open-drain: set releases the line, reset pulls it low.
+            port.BSRR().write(|w| w.0 = 1 << pin);
+            port.PUPDR().modify(|w| w.0 = w.0 & !field | 2 << (2 * pin));
+            port.MODER().modify(|w| w.0 = w.0 & !field | 1 << (2 * pin));
+            cortex_m::asm::delay(4_000);
+            let released = high(port, pin) && high(z, peer);
+            port.BSRR().write(|w| w.0 = 1 << (pin + 16));
+            cortex_m::asm::delay(4_000);
+            let pulled = !high(port, pin) && !high(z, peer);
+            port.BSRR().write(|w| w.0 = 1 << pin);
+            port.PUPDR().modify(|w| w.0 = pull);
+            port.MODER().modify(|w| w.0 = mode);
+            cortex_m::asm::delay(4_000);
+            released && pulled
+        })
+    };
+    if !linked(b, 5, 4) {
+        return Err("no link from CN5 pin 40 to pin 5");
+    }
+    if !linked(f, 0, 3) {
+        return Err("no link from CN5 pin 27 to pin 3");
+    }
+    Ok(())
+}
+
+/// Take PF2 (CN5 pin 28), I2C2's default clock pad, off the bus. The boot loader can leave
+/// it on the I2C2 function, and a second pad on that input can hold the clock low.
+fn detach_default_scl() {
+    const PIN: usize = 2;
+    // SAFETY: This is GPIOF, whose clock `init` enabled for PF0. No one uses PF2: the
+    // manifest does not claim it and the bench device tree disables Linux's I2C2.
+    let port = unsafe { GPIO::from_ptr(0x4429_0000 as *mut ()) };
+    let mode = port.MODER().read().0 >> (2 * PIN) & 3;
+    let function = port.AFR(0).read() >> (4 * PIN) & 15;
+    defmt::info!(
+        "PF2 was in mode {} with AF{}, level {}",
+        mode,
+        function,
+        port.IDR().read().0 >> PIN & 1
+    );
+    cortex_m::interrupt::free(|_| {
+        port.MODER().modify(|w| w.0 |= 3 << (2 * PIN));
+    });
+    cortex_m::asm::delay(4_000);
+}
+
+/// Run one transfer and print both controllers once if it stalls.
+async fn traced(
+    stage: &'static str,
+    transfer: impl Future<Output = Result<(), &'static str>>,
+) -> Result<(), &'static str> {
+    let mut transfer = pin!(transfer);
+    let mut stalled = pin!(Timer::after(TIMEOUT / 4));
+    let mut printed = false;
+    poll_fn(|cx| {
+        let result = transfer.as_mut().poll(cx);
+        if result.is_pending() && !printed && stalled.as_mut().poll(cx).is_ready() {
+            printed = true;
+            for (name, base) in [("I2C2", 0x4013_0000_usize), ("I2C8", 0x4604_0000)] {
+                // SAFETY: Both drivers are live, so the blocks are clocked. Reading these
+                // registers has no side effects.
+                let regs = unsafe { I2C::from_ptr(base as *mut ()) };
+                defmt::error!(
+                    "{} stalled: {} CR1={=u32:#x} CR2={=u32:#x} ISR={=u32:#x} TIMINGR={=u32:#x}",
+                    stage,
+                    name,
+                    regs.CR1().read().0,
+                    regs.CR2().read().0,
+                    regs.ISR().read().0,
+                    regs.TIMINGR().read().0
+                );
+            }
+            defmt::error!(
+                "I2C2 kernel {} Hz, I2C8 kernel {} Hz",
+                I2C2::frequency(),
+                I2C8::frequency()
+            );
+        }
+        result
+    })
+    .await
+}
+
+async fn spi_loopback<W: spi::Word + PartialEq + Default + defmt::Format>(
     peri: Assigned<'_, SPI6>,
     tx: &mut DmaChannel<'_, HPDMA3_Channel0, Async>,
     rx: &mut DmaChannel<'_, HPDMA3_Channel1, Async>,
@@ -128,11 +266,20 @@ async fn spi_loopback<W: spi::Word + PartialEq>(
     let mut spi = Spi::new_word(peri, crate::Irqs, spi::Config::default())
         .map_err(|_| "SPI controller setup")?;
     let (sent, received) = buffers;
+    let mut by_cpu = [W::default(); 4];
+    spi.transfer(&mut by_cpu, sent)
+        .await
+        .map_err(|_| "SPI transfer without DMA")?;
+    if by_cpu != *sent {
+        defmt::error!("without DMA sent {} received {}", sent, by_cpu);
+        return Err("SPI readback without DMA");
+    }
     // SAFETY: Buffers are in the reserved coherent SRAM and the timeout drops
     // the future before either DMA channel or buffer is reused.
     unsafe { spi.transfer_dma::<SPI6, _, _>(tx, rx, received, sent).await }
         .map_err(|_| "SPI DMA transfer")?;
     if received != sent {
+        defmt::error!("with DMA sent {} received {}", sent, received);
         return Err("SPI DMA readback");
     }
     Ok(())

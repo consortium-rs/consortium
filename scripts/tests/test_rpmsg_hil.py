@@ -29,6 +29,23 @@ spec.loader.exec_module(profiles)
 
 
 class RpmsgHil(unittest.TestCase):
+    def test_sram_layout_fills_sram2_without_overlap(self):
+        with TemporaryDirectory() as tmp:
+            for mode, start in (("timing", 0x0A060000), ("memory-timing", 0x0A068000)):
+                path = profiles.prepare("stm32mp25", mode, output=Path(tmp), sram=True)
+                manifest = tomllib.loads(path.read_text())
+                core = manifest["remoteproc"]["cm33"]
+                end = start
+                for window in (core["vector"], core["flash"], core["ram"]):
+                    self.assertEqual(window["origin"], end)
+                    end += window["length"]
+                self.assertEqual(end, 0x0A080000)
+            memory = manifest["ipc"]["channel"][0]["config"]["memory"]
+            self.assertLessEqual(memory["base"] + memory["length"], 0x68000)
+            for board, mode in (("imx93", "pair"), ("stm32mp25", "memory")):
+                with self.assertRaises(ValueError):
+                    profiles.prepare(board, mode, output=Path(tmp), sram=True)
+
     def test_profiles(self):
         with TemporaryDirectory() as tmp:
             for board, (core, _) in profiles.BOARDS.items():
@@ -141,6 +158,7 @@ class RpmsgHil(unittest.TestCase):
             executable(root / "app/test", 'echo "probe $1"; exit "${FAIL:-0}"')
             executable(root / "timeout", 'shift; exec "$@"')
             executable(root / "sha256sum", "exit 0")
+            executable(root / "sleep", 'echo "settle $1"')
             env = dict(
                 os.environ,
                 PATH=f"{tmp}:/usr/bin:/bin",
@@ -162,10 +180,38 @@ class RpmsgHil(unittest.TestCase):
             log = (root / "log").read_text()
             self.assertEqual(log.count("probe 0"), 20)
             self.assertIn("R4 firmware 10", log)
+            # The i.MX 93 M33 still runs briefly after each reported stop.
+            self.assertEqual(log.count("settle 1"), 10)
             self.assertIn("R4 app 10", log)
             self.assertNotEqual(
                 subprocess.run(cmd, check=False, env=dict(env, FAIL="1")).returncode, 0
             )
+
+            # The debug log keeps a sample of repeated lines, and every other line.
+            executable(
+                root / "app/test",
+                """i=0
+while [ "$i" -lt 50 ]; do
+  i=$((i+1)); echo "HIL RPMsg echo 495"; printf 'debug records lost \\033[3mcount\\033[0m\\033[2m=\\033[0m2\\n' >&2
+done
+[ -z "${HIL_PANIC:-}" ] || echo "HIL RPMsg panic"
+echo "R2 PASS"
+exit "${FAIL:-0}\"""",
+            )
+            debug = ["sh", str(HIL / "run.sh"), "debug"]
+            (root / "log").unlink()
+            subprocess.run(debug, check=True, env=dict(env, PANIC_TEST="1"))
+            log = (root / "log").read_text()
+            # One without the console, one timed, 20 restarts and the panic.
+            self.assertEqual(log.count("R2 PASS"), 23)
+            self.assertEqual(log.count("HIL RPMsg echo"), 23 * 20)
+            self.assertEqual(
+                log.count("50 echo lines, 100 records lost in 50 reports"), 23
+            )
+            self.assertEqual(log.count("HIL RPMsg panic"), 1)
+            self.assertIn("RPMsg decode PASS", log)
+            bad = subprocess.run(debug, check=False, env=dict(env, FAIL="3"))
+            self.assertEqual(bad.returncode, 3)
 
             # Two boards expose the same service. Select only this remoteproc.
             for directory in ("class", "dev", "other"):

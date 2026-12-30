@@ -24,11 +24,12 @@ use consortium_data::{
         BitOrder, Edge, GpioMode, GpioUse, Initial, MemoryRegion, OscillatorMode, PadConfig, Party,
         Polarity, TimerFunction, VisibleCore, codec::Codec, dbg::DbgMode,
     },
-    database::HardwareDoorbellPeripheral,
+    database::{DoorbellWindow, HardwareDoorbellPeripheral},
 };
 
 use crate::{
-    analysis::memory_layout::RemoteprocMemoryLayout, source::ManifestPath, target::Target,
+    analysis::memory_layout::RemoteprocMemoryLayout, emit::rust::ipc::DoorbellRingerSide,
+    source::ManifestPath, target::Target,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -512,6 +513,16 @@ pub(crate) struct RpmsgChannel {
     pub bus: consortium_data::database::schema::RpmsgBus,
     /// Optional dedicated debug service on this link (address, frame limit).
     pub debug: Option<(u32, u8)>,
+}
+
+impl RpmsgChannel {
+    /// The mailbox register bank the controller drives.
+    pub(crate) fn controller_side(&self) -> DoorbellRingerSide {
+        match self.bus.window {
+            Some(DoorbellWindow::A) => DoorbellRingerSide::Primary,
+            Some(DoorbellWindow::B) | None => DoorbellRingerSide::Secondary,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

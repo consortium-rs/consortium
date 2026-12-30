@@ -1,5 +1,7 @@
 # SUP-R: Re-runs Without a Cold Reset (Plan)
 
+> **Archived.** SUP-R1 to R4 are done (2026-12-18). SUP-R0, R5 and R6 continue in the [INT-A plan](../verification/int-a-warm-resets.md).
+
 **Date:** 2026-12-05
 **Status:** Plan for SUP-R (moved after SUP-C on 2026-12-07; SUP-R1–R4 done
 2026-12-18; moved after Horizon 1 and widened to warm resets from either side on
@@ -10,7 +12,7 @@ firmware recovers from a restarted peer by reconnecting through `unsplit`; i.MX 
 measured on the FRDM's TCM layout only, until SUP-C3.5 emits a System Manager configuration
 that grants Linux the M7's DDR. `SUP-R0`, `R5` and `R6` remain.
 **Scope:** the whole of SUP-R. The problem statement is
-[Re-runs Without a Cold Reset](rerun-state.md). This page turns its "Direction" into
+[Re-runs Without a Cold Reset](../verification/rerun-state.md). This page turns its "Direction" into
 steps, adds the memory-placement work it did not cover, and says what counts as done.
 **Not in scope:** the i.MX 93 secure stage's revoke-first step (Issue 2), which landed in
 SUP-C with the generated stage; re-granting on resume (Issue 3), which is SUP-D; and
@@ -42,7 +44,7 @@ the bytes it finds.
 
 ## Where the state lives
 
-The [problem statement](rerun-state.md#what-survives-what) lists what survives each
+The [problem statement](../verification/rerun-state.md#what-survives-what) lists what survives each
 event, but by memory type (DDR, OCRAM) and not by what is stored there. The families
 place the controller core's program differently, and that changes what a stale run can
 find:
@@ -103,7 +105,7 @@ board, because the problem statement's table is partly inferred.
   column is marked "not measured", and the STM32MP2 CM33 is the measured case of
   DDR-resident firmware.
 
-**Evidence:** the table in [rerun-state.md](rerun-state.md#what-survives-what) replaced
+**Evidence:** the table in [rerun-state.md](../verification/rerun-state.md#what-survives-what) replaced
 by a measured one, one row per (event, memory), one column per board, dated. Any cell
 that contradicts an assumption below changes the step that relies on it before it is
 written. _1 day, mostly board time._

@@ -43,6 +43,10 @@ use crate::analysis::{UioBacking, UioDevice};
 /// `compatible` string matched by the Linux `uio_pdrv_genirq` driver.
 pub const GENERIC_UIO_COMPATIBLE: &str = "generic-uio";
 
+/// `compatible` string of the parent that enables a Linux-gated clock.
+/// `uio_pdrv_genirq` ignores `clocks`, but resumes its parent on open.
+pub const SIMPLE_PM_BUS_COMPATIBLE: &str = "simple-pm-bus";
+
 /// Width of the `reg` address/size cells, set by the parent bus's
 /// `#address-cells` / `#size-cells`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -54,6 +58,16 @@ pub enum RegLayout {
     /// 32-bit addressing (`#address-cells = <1>`, `#size-cells = <1>`): one
     /// cell per base and length. Used by ARMv7 SoCs (rare).
     Narrow,
+}
+
+impl RegLayout {
+    /// Value of `#address-cells` and `#size-cells`.
+    fn cells(self) -> u64 {
+        match self {
+            Self::Wide => 2,
+            Self::Narrow => 1,
+        }
+    }
 }
 
 /// Rendering options for [`UioDevice::to_node_with_options`].
@@ -84,6 +98,9 @@ impl UioDevice {
     /// [`reserved_memory_nodes`](Self::reserved_memory_nodes)) through
     /// `memory-region`, tying the device to the `no-map` reservations that keep
     /// Linux off the same RAM.
+    ///
+    /// With a [`linux_gated`](crate::analysis::UioClock::linux_gated) clock the
+    /// result is a `<name>-bus` node that holds the clock and the UIO node.
     pub fn to_node_with_options(&self, name: impl Into<String>, options: &UioOptions) -> Node {
         let name = name.into();
 
@@ -150,17 +167,27 @@ impl UioDevice {
         // Keep the register block clocked from the Linux side. The id is a
         // binding macro name emitted verbatim; the vendor base tree's `#include`d
         // clock header resolves it.
-        if let Some(clock) = &self.clock {
-            node = node.property(Property::cells(
-                "clocks",
-                [
-                    Cell::reference(Reference::label(clock.provider.as_str())),
-                    Cell::raw(clock.id.as_str()),
-                ],
-            ));
+        let Some(clock) = &self.clock else {
+            return node.status_okay();
+        };
+        let clocks = Property::cells(
+            "clocks",
+            [
+                Cell::reference(Reference::label(clock.provider.as_str())),
+                Cell::raw(clock.id.as_str()),
+            ],
+        );
+        if !clock.linux_gated {
+            return node.property(clocks).status_okay();
         }
-
-        node.status_okay()
+        let cells = options.layout.cells();
+        Node::new(format!("{name}-bus"))
+            .property(Property::string("compatible", SIMPLE_PM_BUS_COMPATIBLE))
+            .property(Property::cells("#address-cells", [Cell::number(cells)]))
+            .property(Property::cells("#size-cells", [Cell::number(cells)]))
+            .property(Property::boolean("ranges"))
+            .property(clocks)
+            .child(node.status_okay())
     }
 
     /// The `reserved-memory` carveout child nodes backing this device, using the
@@ -226,10 +253,7 @@ pub fn reserved_memory_container(
     if children.is_empty() {
         return None;
     }
-    let cells = match layout {
-        RegLayout::Wide => 2u64,
-        RegLayout::Narrow => 1u64,
-    };
+    let cells = layout.cells();
     let mut node = Node::new("reserved-memory")
         .property(Property::cells("#address-cells", [Cell::number(cells)]))
         .property(Property::cells("#size-cells", [Cell::number(cells)]))
@@ -375,10 +399,33 @@ mod tests {
         device.clock = Some(UioClock {
             provider: "scmi_clk".to_string(),
             id: "CK_SCMI_IPCC1".to_string(),
+            linux_gated: false,
         });
 
         let dts = device.to_node("ipcc1").to_dts();
         assert!(dts.contains("clocks = <&scmi_clk CK_SCMI_IPCC1>;"));
+        assert!(!dts.contains(SIMPLE_PM_BUS_COMPATIBLE));
+    }
+
+    #[test]
+    fn linux_gated_clock_goes_on_a_power_managed_parent() {
+        let mut device = registers(vec![(0x4423_0000, 0x1_0000)], None);
+        device.clock = Some(UioClock {
+            provider: "clk".to_string(),
+            id: "IMX93_CLK_MU1_B_GATE".to_string(),
+            linux_gated: true,
+        });
+
+        let bus = device.to_node("mu1");
+        assert_eq!(bus.name, "mu1-bus");
+        assert!(bus.compatible().contains(&SIMPLE_PM_BUS_COMPATIBLE));
+        assert!(bus.get_property("clocks").is_some());
+        assert!(bus.get_property("ranges").is_some());
+        let [uio] = bus.children.as_slice() else {
+            panic!("one UIO child");
+        };
+        assert!(uio.compatible().contains(&GENERIC_UIO_COMPATIBLE));
+        assert!(uio.get_property("clocks").is_none());
     }
 
     #[test]

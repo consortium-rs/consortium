@@ -72,7 +72,9 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 /// the same root by then).
 /// Only `grants`, `ocram`, and clock `grant` entries are replayed with `set = 0`
 /// at reset, before the stage reads the non-secure vectors. Keep only DID 2
-/// TRDC block words in these lists, using their secure addresses. The clear
+/// TRDC block words and region descriptors in these lists, using their secure
+/// addresses. Revoking a region descriptor clears its valid bit, so the firmware
+/// has no DDR access until the grants are applied again. The clear
 /// masks must cover every NSE bit the firmware can set and must leave blocks
 /// outside its grants intact. Keep the stage's code and stack blocks secure.
 /// The optional debug ring must be covered by the OCRAM grants.

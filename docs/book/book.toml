@@ -34,3 +34,15 @@ mathjax-support = true
 "dev/verification/timer-runs.html"      = "index.html#timer-loopback"
 "dev/verification/uart-runs.html"       = "index.html#uart-loopback"
 "dev/verification/wired-runs.html"      = "index.html#wired-ipc-com-a3"
+
+# Plans moved when the 2027 roadmap took over.
+"dev/communication/com-b1-rpmsg.html"                  = "../stale/com-b1-rpmsg.html"
+"dev/communication/com-c1-zero-copy.html"              = "com-e5-zero-copy.html"
+"dev/communication/com-c2-formal-models.html"          = "../stale/com-c2-formal-models.html"
+"dev/roadmap/board-runs.html"                          = "archive/2026/board-runs.html"
+"dev/support/cfg/sup-d4-complete-generated-trees.html" = "../../toolchain/tch-a-yocto-integration.html"
+"dev/support/cfg/sup-f-configurator.html"              = "../../toolchain/tch-b-configurator.html"
+"dev/support/cfg/sup-g-kicad.html"                     = "../../toolchain/tch-d-kicad.html"
+"dev/support/hal/sup-e1-driver-parity.html"            = "../../stale/sup-e1-driver-parity.html"
+"dev/support/hal/sup-e2-peripherals.html"              = "sup-a-new-drivers.html"
+"dev/verification/sup-r-rerun-plan.html"               = "int-a-warm-resets.html"

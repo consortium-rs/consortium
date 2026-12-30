@@ -410,9 +410,26 @@ macro_rules! rpmsg_table_veneers {
     rpmsg_field __pmi_cmse_tx, ldr, 52
     rpmsg_field __pmi_cmse_rx, ldr, 72
     .pushsection .s1_text, "ax", %progbits
+    @ The secure reset handler calls this before Linux reads the table.
+    .global __s_restore_table
+    .type __s_restore_table, %function
+    .thumb_func
+__s_restore_table:
+    ldr r0, ={table}
+    ldr r1, ={image}
+    movs r2, #{words}
+1:  ldr r3, [r1], #4
+    str r3, [r0], #4
+    subs r2, r2, #1
+    bne 1b
+    dsb sy
+    bx lr
+    .size __s_restore_table, . - __s_restore_table
     .ltorg
     .popsection
-"#, table=sym $crate::rsc_table::RSC_TABLE);
+"#, table=sym $crate::rsc_table::RSC_TABLE,
+    image=sym $crate::rsc_table::RSC_TABLE_IMAGE,
+    words=const $crate::rsc_table::TABLE_WORDS);
         fn __rpmsg_secure_driver()->Option<$crate::rsc_table::Driver>{
             unsafe extern "C"{
                 fn __pmi_cmse_status()->u32;
@@ -445,6 +462,29 @@ const _: () = {
 #[cfg_attr(target_os = "none", unsafe(link_section = ".resource_table"))]
 #[used]
 pub static RSC_TABLE: RpmsgTable = RpmsgTable::new(0, 0);
+
+/// The table as linked, kept with the code.
+///
+/// Linux loads [`RSC_TABLE`] and then starts the i.MX 93 CM33 in its boot ROM. That ROM
+/// reserves system TCM from `0x2000_F000` up (IMX93RM 9.7.1.1) and overwrites the table
+/// there, so the secure stage copies this image back. Linux must read the table after
+/// that, which `fsl,startup-delay-ms` in the device tree arranges.
+#[cfg(rpmsg)]
+#[doc(hidden)]
+pub static RSC_TABLE_IMAGE: TableImage = TableImage(SharedResourceTable::new(0, 0));
+
+/// Read-only and word-aligned, so it links into `.rodata` and copies as whole words.
+#[cfg(rpmsg)]
+#[doc(hidden)]
+#[repr(C, align(4))]
+pub struct TableImage(SharedResourceTable);
+
+#[cfg(rpmsg)]
+#[doc(hidden)]
+pub const TABLE_WORDS: usize = size_of::<RpmsgTable>() / size_of::<u32>();
+
+#[cfg(rpmsg)]
+const _: () = assert!(size_of::<TableImage>() == size_of::<RpmsgTable>());
 
 /// Trace-only table for all other builds.
 #[cfg(not(rpmsg))]

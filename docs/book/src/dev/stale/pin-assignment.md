@@ -618,7 +618,7 @@ that IR:
 | i.MX 93                                   | Ops in the generated secure stage (pad muxing, clock gates, `NSE`/`PCNS`)                                                                                                                                   |
 | i.MX 95, i.MX 952 (i.MX 94 and 937 later) | System Manager configuration (`imx-sm` `configs/*.cfg`): resources, pins and clocks owned by each logical machine                                                                                           |
 
-Until [SUP-D](../support/cfg/sup-d4-complete-generated-trees.md) the STM32MP2 and
+Until [SUP-D](../toolchain/tch-a-yocto-integration.md) the STM32MP2 and
 i.MX 95/952 outputs are snippets with a report, not complete files: the entries the
 board's `*-rif.dtsi` or `.cfg` must contain, which the user adds to their own file. A
 RIF firewall keeps its setup in one list property and the SM configuration is one file

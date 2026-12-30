@@ -24,12 +24,6 @@ void *_sbrk(int increment)
     return (void *)old;
 }
 
-#define NAME_SERVICE (1u << VIRTIO_RPMSG_F_NS)
-#define RING(id) { .da = FW_RSC_U32_ADDR_ANY, .align = 16, .num = 16, .notifyid = (id) }
-#define TABLE_INIT { .version = 1, .count = 1, .offset = offsetof(struct table, vdev), \
-    .vdev = { .type = RSC_VDEV, .id = VIRTIO_ID_RPMSG, .dfeatures = NAME_SERVICE, \
-              .num_of_vrings = 2 }, .rings = { RING(0), RING(1) } }
-
 __attribute__((section(".resource_table"), used))
 struct table resources = TABLE_INIT;
 

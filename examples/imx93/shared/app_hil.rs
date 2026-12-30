@@ -23,7 +23,7 @@
 //! | ----- | ----------------------------------------------------------------- |
 //! | A1    | application started                                               |
 //! | A2    | firmware loaded: the CM33's remoteproc is running                 |
-//! | A3    | UIO windows mapped (IPC, debug ring, MU1 side A)                  |
+//! | A3    | UIO windows mapped (IPC, debug ring, MU1 side B)                  |
 //! | A4    | the CM33 initialized its defmt ring                               |
 //! | A5    | connection requested: descriptor published, doorbell rung         |
 //! | A6    | the AP's doorbell observed asserted (best effort: µs window)       |
@@ -38,7 +38,7 @@
 //! A stage that stalls prints the decoded doorbell, descriptor, slot and ring
 //! state once, with what it most likely means. The windows are this board's
 //! (`../hil/bringup/Consortium.toml`); they are mapped a second time, read-only.
-//! Only MU1 side A is ever touched: side B's clock gate belongs to the CM33,
+//! Only MU1 side B is ever touched: side A's clock gate belongs to the CM33,
 //! and reading a gated window is an SError (oct-1-imx93.md).
 
 use std::fmt::Debug;
@@ -54,7 +54,7 @@ use consortium_runtime_app::uio::UioDevice;
 const RPROC_CORE: &str = "imx-rproc";
 const IPC: (&str, u64) = ("ipc-shm", 0x2048_0000);
 const DBG: (&str, u64) = ("dbg-shm", 0x2048_4000);
-const BELL: (&str, u64) = ("mu1", 0x4422_0000);
+const BELL: (&str, u64) = ("mu1", 0x4423_0000);
 /// `party.linux.chan` 6 = MU transmit line 2: the AP rings it.
 const TX_CHAN: u32 = 2;
 /// `party.cm33.chan` 7 = MU receive-full line 3: the CM33 rings it.
@@ -287,10 +287,10 @@ fn irq_line() -> Option<String> {
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-/// The SPI the doorbell's A-side interrupt must use (the generated DTS says
-/// `GIC_SPI 21`).
-const BELL_SPI: u32 = 21;
-const BELL_IRQ: &str = "GIC SPI 21";
+/// The SPI the doorbell's B-side interrupt must use (the generated DTS says
+/// `GIC_SPI 22`).
+const BELL_SPI: u32 = 22;
+const BELL_IRQ: &str = "GIC SPI 22";
 
 /// The SPI a `/proc/interrupts` row is wired to: GICv3 numbers SPIs from 32.
 fn row_spi(row: &str) -> Option<u32> {

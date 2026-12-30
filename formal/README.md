@@ -80,10 +80,11 @@ herd7 -model aarch64.cat formal/litmus/Magic.litmus
 
 The launcher
 prefers `JAVA_HOME`, then Homebrew's OpenJDK 21 on macOS, then `java` on PATH.
-It needs no system Java symlink. Setup downloads the TLA+ tools 1.8.0 jar
+It needs no system Java symlink. Setup downloads the TLA+ tools 1.7.4 jar
 from GitHub into `$XDG_DATA_HOME/consortium` (default
 `~/.local/share/consortium`). The launcher verifies the pinned SHA-256 before
-installation and on every invocation. Repeat runs can work offline.
+installation and on every invocation. Repeat runs can work offline. Do not pin
+1.8.0: it is a rolling release whose jar changes with every upstream commit.
 
 For a user-wide `tlc` command, with `~/.local/bin` on PATH, run
 
@@ -98,7 +99,7 @@ always use the repository copy. To inspect a counterexample directly, run
 
 ```sh
 cd formal/tla
-../tlc -noGenerateSpecTE -config LostEcho.cfg Memory
+../tlc -config LostEcho.cfg Memory
 ```
 
 The last two states show the primary waiting for ACK and the secondary waiting
@@ -200,9 +201,9 @@ and the expected failure traces. To inspect a particular counterexample,
 run one of these commands from `formal/tla`.
 
 ```sh
-../tlc -noGenerateSpecTE -config StaleMask.cfg Wait
-../tlc -noGenerateSpecTE -config RawRing.cfg Memory
-../tlc -noGenerateSpecTE -config Unsplit.cfg Memory
+../tlc -config StaleMask.cfg Wait
+../tlc -config RawRing.cfg Memory
+../tlc -config Unsplit.cfg Memory
 ```
 
 ### What TLC checks

@@ -88,37 +88,37 @@
         "tag": "derived"
       },
       {
-        "accuracy": { "display": "63.68–64.32 MHz", "max_hz": 64320000, "min_hz": 63680000 },
+        "accuracy": null,
         "board": null,
-        "display": "64 MHz",
+        "display": "100 MHz",
         "expectations": [],
         "fill": "#f8fafc",
         "gate": null,
         "grants": [],
         "name": "ck_flexgen_26",
         "owners": [],
-        "parent": "hsi",
+        "parent": "pll4",
         "path": ["clock", "ck_flexgen_26"],
-        "rate": 64000000,
+        "rate": 100000000,
         "requests": [],
-        "setting": { "div": 1, "kind": "root" },
+        "setting": { "div": 12, "kind": "root" },
         "tag": "derived"
       },
       {
-        "accuracy": { "display": "63.68–64.32 MHz", "max_hz": 64320000, "min_hz": 63680000 },
+        "accuracy": null,
         "board": null,
-        "display": "64 MHz",
+        "display": "133 MHz",
         "expectations": [],
         "fill": "#f8fafc",
         "gate": null,
         "grants": [],
         "name": "ck_flexgen_37",
         "owners": [],
-        "parent": "hsi",
+        "parent": "pll5",
         "path": ["clock", "ck_flexgen_37"],
-        "rate": 64000000,
+        "rate": 133000000,
         "requests": [],
-        "setting": { "div": 1, "kind": "root" },
+        "setting": { "div": 4, "kind": "root" },
         "tag": "derived"
       },
       {
@@ -240,9 +240,9 @@
         "tag": "derived"
       },
       {
-        "accuracy": { "display": "63.68–64.32 MHz", "max_hz": 64320000, "min_hz": 63680000 },
+        "accuracy": null,
         "board": null,
-        "display": "64 MHz",
+        "display": "100 MHz",
         "expectations": [],
         "fill": "#dbeafe",
         "gate": {
@@ -259,7 +259,7 @@
         "owners": ["cm33"],
         "parent": "ck_flexgen_26",
         "path": null,
-        "rate": 64000000,
+        "rate": 100000000,
         "requests": [],
         "setting": { "kind": "gate" },
         "tag": "derived"
@@ -445,9 +445,9 @@
         "tag": "derived"
       },
       {
-        "accuracy": { "display": "63.68–64.32 MHz", "max_hz": 64320000, "min_hz": 63680000 },
+        "accuracy": null,
         "board": null,
-        "display": "64 MHz",
+        "display": "133 MHz",
         "expectations": [],
         "fill": "#dbeafe",
         "gate": {
@@ -464,7 +464,7 @@
         "owners": ["ap"],
         "parent": "ck_flexgen_37",
         "path": null,
-        "rate": 64000000,
+        "rate": 133000000,
         "requests": [],
         "setting": { "kind": "gate" },
         "tag": "derived"

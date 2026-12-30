@@ -24,8 +24,8 @@
 //!
 //! # Mice
 //!
-//! PocketJS has no separate pointer entry: a mouse is presented to the guest
-//! as a **touch contact** at [`POINTER_CONTACT_ID`], present only while a
+//! PocketJS 0.18 added a pointer frame argument, which this adapter does not
+//! fill yet: a mouse is presented to the guest as a **touch contact** at [`POINTER_CONTACT_ID`], present only while a
 //! pointer button is held, plus `btn::CIRCLE` in the button mask for the
 //! duration of the hold. That pairing is what makes a click land on the node
 //! under the cursor rather than on whatever the d-pad last focused, and it
@@ -48,9 +48,9 @@
 //! space would activate the control the pointer merely passed over earlier.
 //!
 //! Hover (motion with no button held) updates the stored position but emits no
-//! contact, matching the touch contract, where a contact means *contact*. A
-//! guest-side virtual cursor with real hover is an upstream PocketJS feature;
-//! see this crate's README.
+//! contact, matching the touch contract, where a contact means *contact*. The
+//! guest's `hover:` styles and `onScroll` need the pointer argument, so they
+//! stay inactive.
 //!
 //! # Frame boundaries
 //!

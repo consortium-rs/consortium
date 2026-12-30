@@ -9,8 +9,8 @@
   peripheral LPUART1                       clock lpuart1_gate (rate unknown)  <- declared peripheral.lpuart1.owner
   peripheral USDHC1                        clock usdhc1_gate (rate unknown)  <- declared peripheral.usdhc1.owner
   peripheral USDHC2                        clock usdhc2_gate (rate unknown)  <- declared peripheral.usdhc2.owner
-  window     MU1:A                         <- declared ipc.channel[0].party.linux
-  window     MU2:A                         <- declared ipc.channel[1].party.linux
+  window     MU1:B                         <- declared ipc.channel[0].party.linux
+  window     MU2:B                         <- declared ipc.channel[1].party.linux
   doorbell   MU1:6                         <- declared ipc.channel[0].party.linux.chan
   doorbell   MU2:4                         <- declared ipc.channel[1].party.linux.ack_chan
   doorbell   MU2:6                         <- declared ipc.channel[1].party.linux.chan
@@ -52,8 +52,8 @@
   gpio-port  GPIO2                         <- implied by gpio GPIO_IO05 gpio.GPIO_IO05 (+1 more)
   gpio       GPIO_IO05                     "probe_out"  <- declared gpio.GPIO_IO05
   gpio       GPIO_IO06                     "probe_in"  <- declared gpio.GPIO_IO06
-  window     MU1:B                         <- declared ipc.channel[0].party.cm33
-  window     MU2:B                         <- declared ipc.channel[1].party.cm33
+  window     MU1:A                         <- declared ipc.channel[0].party.cm33
+  window     MU2:A                         <- declared ipc.channel[1].party.cm33
   doorbell   MU1:7                         <- declared ipc.channel[0].party.cm33.chan
   doorbell   MU2:5                         <- declared ipc.channel[1].party.cm33.ack_chan
   doorbell   MU2:7                         <- declared ipc.channel[1].party.cm33.chan

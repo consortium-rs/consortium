@@ -281,10 +281,10 @@ impl Resolver<'_> {
                         continue;
                     };
                     let block = d.name.to_uppercase();
-                    let side = if d.window_length.is_some() {
-                        WindowSide::B
-                    } else {
-                        WindowSide::Shared
+                    let side = match (d.window_length, bus.window) {
+                        (None, _) => WindowSide::Shared,
+                        (Some(_), Some(DoorbellWindow::A)) => WindowSide::A,
+                        (Some(_), Some(DoorbellWindow::B) | None) => WindowSide::B,
                     };
                     let info = ResourceInfo::Doorbell { database_index };
                     let grant = declared(

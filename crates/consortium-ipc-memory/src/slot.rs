@@ -33,7 +33,10 @@
 //! transport can ring the ack line for exactly the messages that asked for one.
 use core::sync::atomic::{Ordering, fence};
 
-use consortium_core::Region;
+use consortium_core::{
+    Region,
+    region::{copy_from_shared, copy_to_shared},
+};
 
 use crate::utils::{rv_u32, wv_u32};
 
@@ -99,7 +102,7 @@ pub unsafe fn write(base: *mut u8, payload: &[u8], ack: bool) {
     // SAFETY: caller guarantees the slot contains room for `SLOT_HEADER + payload.len()`.
     let dst = unsafe { base.add(SLOT_HEADER) };
     // SAFETY: `dst` points to the slot payload and does not overlap `payload`.
-    unsafe { core::ptr::copy_nonoverlapping(payload.as_ptr(), dst, payload.len()) };
+    unsafe { copy_to_shared(dst, payload) };
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.
     unsafe { wv_u32(base, 0, payload.len() as u32) };
 
@@ -160,7 +163,7 @@ pub unsafe fn try_read<R: Region>(base: *mut u8, buf: &mut [u8], region: &R) -> 
     // SAFETY: caller guarantees the slot payload contains at least `n` readable bytes.
     let src = unsafe { base.add(SLOT_HEADER) };
     // SAFETY: `src` points to the slot payload and does not overlap `buf`.
-    unsafe { core::ptr::copy_nonoverlapping(src, buf.as_mut_ptr(), n) };
+    unsafe { copy_from_shared(src, &mut buf[..n]) };
 
     let crc_calculated = crc32fast::hash(&buf[..n]);
     // SAFETY: caller guarantees the slot header is valid and DMA-coherent.

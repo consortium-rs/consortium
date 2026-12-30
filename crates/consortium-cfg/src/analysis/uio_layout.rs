@@ -56,6 +56,8 @@ pub struct UioClock {
     pub provider: String,
     /// Clock cell, emitted verbatim (a binding macro such as `CK_SCMI_IPCC1`).
     pub id: String,
+    /// Whether Linux turns the clock off unless a driver enables it.
+    pub linux_gated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,8 +80,9 @@ pub struct UioDevice {
     /// somewhere the interrupt parent is not inherited (e.g. the STM32MP2 root);
     /// `None` leaves the parent to be inherited from the surrounding tree.
     pub interrupt_parent: Option<String>,
-    /// Optional clock kept enabled for this window's register block, emitted as
-    /// `clocks = <&provider id>`.
+    /// Optional clock of this window's register block, emitted as
+    /// `clocks = <&provider id>`. A [`UioClock::linux_gated`] clock goes on a
+    /// `simple-pm-bus` parent, which enables it while the device is open.
     pub clock: Option<UioClock>,
 }
 
@@ -100,6 +103,7 @@ impl ToUio for HardwareDoorbellPeripheral {
         let clock = self.clock.as_ref().map(|clock| UioClock {
             provider: clock.provider.clone(),
             id: clock.id.clone(),
+            linux_gated: clock.linux_gated,
         });
 
         // A doorbell always exposes its single register window as `map0`, so

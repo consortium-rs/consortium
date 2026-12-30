@@ -1,7 +1,9 @@
 # SUP-G KiCad: Implementation Plan
 
+> **Archived.** SUP-G3 is done (2026-12-23). SUP-G1 and G2 continue in the [TCH-D plan](../toolchain/tch-d-kicad.md).
+
 _Written 2026-12-19, before implementation, against `518f423e` and KiCad 10.0.8. The remaining
-SUP-G work continues under TCH-D in the [roadmap](../../roadmap/toolchain.md#tch-d-eda). Uses the ball maps and
+SUP-G work continues under TCH-D in the [roadmap](../roadmap/toolchain.md#tch-d-eda). Uses the ball maps and
 package geometry of [SUP-F1](sup-f-configurator.md#sup-f1-pinout-and-ownership-grid)._
 
 A board's schematic and its `Consortium.toml` both say which ball carries which signal.
@@ -242,7 +244,7 @@ The default is B. Neither file needs to know about KiCad.
   from `xy_um` even on a staggered array such as FCBGA716-19x19. Rebuilding the grid
   from the pitch would move balls.
 - Keep the drawing reference, body dimensions and ball diameter in
-  [PackageMechanical](../chip-database/package-dimensions.md). Record whether the balls
+  [PackageMechanical](../support/chip-database/package-dimensions.md). Record whether the balls
   collapse in `ball.collapsible` where the calculation needs it. We do not collect,
   generate or redistribute manufacturers' recommended land patterns.
 

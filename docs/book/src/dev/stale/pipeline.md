@@ -1,7 +1,7 @@
 # Configuration Pipeline (Design Note)
 
 > **Archived.** See the [current pipeline](../toolchain/pipeline.md) and the
-> separate [SUP-D4 proposal](../support/cfg/sup-d4-complete-generated-trees.md).
+> separate [SUP-D4 proposal](../toolchain/tch-a-yocto-integration.md).
 
 **Date:** 2026-12-05
 **Status:** SUP-B1.0–B1.5 implemented (2026-12-06). SUP-B1.3 emits Linux DTS fragments and wrappers.
@@ -19,7 +19,7 @@ is a `consortium.dtsi` the board `.dts` includes, plus a two-line wrapper the bu
 compiles. Boot-firmware inputs (RIF, flexgen, the System Manager configuration) are
 snippets with a report, pasted into the user's files. Generating complete, consolidated
 trees and boot-firmware files (one resolved `/ { }`, nodes placed under the parent that
-covers them, edits in place) moves to [SUP-D4](../support/cfg/sup-d4-complete-generated-trees.md).
+covers them, edits in place) moves to [SUP-D4](../toolchain/tch-a-yocto-integration.md).
 Comparing reprinted board trees with working ones from the FRDM-i.MX93, FRDM-i.MX95
 and STM32MP257F-DK showed how much that needs, mostly outside the IR.
 **Scope:** the refactor and the fragment output are `SUP-B1`. `SUP-C` adds the
@@ -1386,7 +1386,7 @@ and a half weeks to `SUP-B`.
 Settled since the first draft: one `dist/README.md`; the `=m` UIO binding
 through `kernel-module-split`'s variables; typed `do_install` steps only, with a user
 `.bbappend` as the escape hatch; on 2026-12-06, pieces rather than reprinted trees in
-SUP-B and C, with complete generation in [SUP-D](../support/cfg/sup-d4-complete-generated-trees.md);
+SUP-B and C, with complete generation in [SUP-D](../toolchain/tch-a-yocto-integration.md);
 on 2026-12-06, the [clock model](#clocks): hertz requests resolved by selection, explicit
 PLL parameters, `expect` without grants, and runtime checks on by default with
 per-entry and per-build opt-outs. Every manifest rate and tolerance is an integer in Hz: unit

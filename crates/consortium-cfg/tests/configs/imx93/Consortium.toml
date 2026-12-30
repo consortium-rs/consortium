@@ -1,9 +1,9 @@
 # i.MX 93: CA55 Linux application + CM33 real-time firmware.
 #
 # This fixture exists to type-check the i.MX 93 doorbell geometry. Linux drives
-# MU side A and the CM33 side B, so the generated `MuDoorbell<Secondary, 1>` must
-# be built from the `MU1_MUB` singleton. The CM33's chip map also exposes
-# `MU1_MUA`; picking that one emits `MuDoorbell<Primary, 1>`, which would put
+# MU side B and the CM33 side A, so the generated `MuDoorbell<Primary, 1>` must
+# be built from the `MU1_MUA` singleton. The CM33's chip map also exposes
+# `MU1_MUB`; picking that one emits `MuDoorbell<Secondary, 1>`, which would put
 # both cores on the same half of the block.
 
 [profile]

@@ -12,6 +12,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push to a PR replaces its running checks. `main` and the merge queue
+# always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # `dorny/paths-filter` lists a PR's changed files through the API.
 permissions:
   contents: read

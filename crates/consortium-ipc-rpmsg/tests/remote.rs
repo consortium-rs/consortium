@@ -51,6 +51,11 @@ struct Registers {
 #[derive(Clone, Default)]
 struct Mailbox(Arc<Registers>);
 
+std::thread_local! {
+    /// The registers at `PHYS_BASE`, private to each test's thread.
+    static WINDOW: Mailbox = Mailbox::default();
+}
+
 impl TxReady for Mailbox {
     fn tx_ready(&self, line: u8) -> bool {
         self.0.busy.load(SeqCst) & (1 << line) == 0
@@ -64,7 +69,7 @@ unsafe impl BellHw for Mailbox {
     const CHANNELS: u8 = 2;
     const BUSY_IS_PENDING: bool = true;
     unsafe fn at(_: usize) -> Self {
-        unreachable!()
+        WINDOW.with(Clone::clone)
     }
     fn line(id: u8) -> u8 {
         id
@@ -543,6 +548,30 @@ impl Host {
     }
 }
 
+/// The copies move whole words, so check each length around a word boundary and the MTU.
+#[test]
+fn every_payload_length_survives_both_directions() {
+    let data: [u8; MTU] = core::array::from_fn(|i| (i % 251) as u8 + 1);
+    for len in 0..=MTU {
+        let mut link = Link::new();
+        let (mut tx, mut rx) = link.device.endpoint(100, 1024).unwrap();
+        link.host.incoming(0, 100, &data[..len]);
+        let mut out = [0; MTU + 1];
+        assert_eq!(rx.try_recv(&mut out[..len]), Ok(len));
+        assert_eq!(out[..len], data[..len]);
+        assert!(out[len..].iter().all(|&b| b == 0));
+        link.regs.busy.store(0, SeqCst);
+        link.host.empty(0);
+        tx.try_send(&data[..len]).unwrap();
+        let (header, sent) = link.host.sent();
+        assert_eq!((header.src, header.dst), (100, 1024));
+        assert_eq!(sent, data[..len]);
+        // SAFETY: slot zero has 512 bytes, and the device has returned it.
+        let slot = unsafe { std::slice::from_raw_parts(link.host.pool, 512) };
+        assert!(slot[16 + len..].iter().all(|&b| b == 0));
+    }
+}
+
 #[tokio::test]
 async fn remote_first_reconnects_without_reannouncing_or_losing_hello() {
     let mut link = Link::new();
@@ -646,6 +675,27 @@ async fn foreign_linux_first_frame_is_kept_and_unmodified() {
     let (header, payload) = link.host.sent();
     assert_eq!(header.dst, 1024);
     assert_eq!(payload, out);
+}
+
+/// A core restart does not reset the mailbox, so lines armed by the previous firmware
+/// can fire before this one is ready. The vector must mask them or it never returns to
+/// the task that attaches the bus.
+#[test]
+fn bus_masks_lines_left_armed_by_a_previous_run() {
+    use consortium_ipc_rpmsg::remote::Bus;
+    let hw = WINDOW.with(Clone::clone);
+    let bus = Bus::<_, 1>::new();
+    for installed in [false, true] {
+        if installed {
+            bus.install(hw.clone());
+        }
+        hw.0.armed.store(0b11, SeqCst);
+        hw.0.incoming.store(0b01, SeqCst);
+        bus.service_interrupt();
+        assert_eq!(hw.0.armed.load(SeqCst), 0b10, "installed={installed}");
+        // Arming after attachment must still deliver this notification.
+        assert_eq!(hw.0.incoming.load(SeqCst), 0b01);
+    }
 }
 
 #[test]

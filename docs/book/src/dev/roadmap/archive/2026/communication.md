@@ -2,7 +2,7 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 ## COM-A Horizon 1
 
@@ -43,22 +43,22 @@
   - Interop needs a codec C can read (`repr(C)`, or nanopb through `ProstCodec`).
   - The drop-in claim covers the traits only: RPMsg carries 495 bytes between Consortium peers or 496 with a foreign peer, the
     kernel copies every message, and there is no `AckSendTransport`.
-  - The [crate split](../../../communication/com-b1-rpmsg.md#decisions) retires `consortium-dbg`
+  - The [crate split](../../../stale/com-b1-rpmsg.md#decisions) retires `consortium-dbg`
     and adds `consortium-ipc-rpmsg`, `consortium-dbg-memory` and `consortium-dbg-rpmsg`.
-  - [x] **[COM-B1.1 Wire format and rings](../../../communication/com-b1-rpmsg.md#com-b11-wire-format-and-rings).**
+  - [x] **[COM-B1.1 Wire format and rings](../../../stale/com-b1-rpmsg.md#com-b11-wire-format-and-rings).**
         [Done (2026-12-25)](../../../changelog/communication.md#dec-25-2026).
-  - [x] **[COM-B1.2 Controller-core remote](../../../communication/com-b1-rpmsg.md#com-b12-the-controller-core-remote).**
+  - [x] **[COM-B1.2 Controller-core remote](../../../stale/com-b1-rpmsg.md#com-b12-the-controller-core-remote).**
         [Done (2026-12-25)](../../../changelog/communication.md#dec-25-2026).
-  - [x] **[COM-B1.3 Connect, restarts and foreign peers](../../../communication/com-b1-rpmsg.md#com-b13-connect-restarts-and-foreign-peers).**
+  - [x] **[COM-B1.3 Connect, restarts and foreign peers](../../../stale/com-b1-rpmsg.md#com-b13-connect-restarts-and-foreign-peers).**
         [Done (2026-12-25)](../../../changelog/communication.md#dec-25-2026).
-  - [x] **[COM-B1.4 Linux adapter](../../../communication/com-b1-rpmsg.md#com-b14-the-linux-half).**
+  - [x] **[COM-B1.4 Linux adapter](../../../stale/com-b1-rpmsg.md#com-b14-the-linux-half).**
         [Done (2026-12-25)](../../../changelog/communication.md#dec-25-2026).
   - ~~**COM-B1.5 Controller-core host.**~~
-  - [x] **[COM-B1.6 Manifest and generated code](../../../communication/com-b1-rpmsg.md#com-b16-manifest-and-generated-code).**
+  - [x] **[COM-B1.6 Manifest and generated code](../../../stale/com-b1-rpmsg.md#com-b16-manifest-and-generated-code).**
         [Done (2026-12-26)](../../../changelog/communication.md#dec-26-2026).
-  - [ ] **[COM-B1.7 Board runs](../../../communication/com-b1-rpmsg.md#com-b17-board-runs).**
+  - [ ] **[COM-B1.7 Board runs](../../../stale/com-b1-rpmsg.md#com-b17-board-runs).**
         The [graded suites](../../../verification/index.md#rpmsg-board-runs) are available. Hardware evidence is pending.
-  - [ ] **[COM-B1.8 Debug logging](../../../communication/com-b1-rpmsg.md#com-b18-debug-logging).**
+  - [ ] **[COM-B1.8 Debug logging](../../../stale/com-b1-rpmsg.md#com-b18-debug-logging).**
         The [two backends](../../../../communication/index.md#debug-output) are implemented. Board congestion, reconnect and panic checks remain open on IPCC and MU. The MCU runtime owns logging and panic
         handling. The app runtime owns decoding and sessions. A slow or missing console must never
         block firmware or exhaust application IPC buffers.
@@ -78,7 +78,7 @@
       commit) and a receive that borrows it until the guard drops, as `Receiver::recv`'s
       `Decoded<'_>` already borrows the scratch buffer. Depends on `COM-A1`: reading a peer's memory in place is only sound with
       validation, and the slot must stay the receiver's for the whole borrow.
-      _Plan:_ [COM-C1](../../../communication/com-c1-zero-copy.md).
+      _Plan:_ [COM-C1](../../../communication/com-e5-zero-copy.md).
 - [x] **`COM-C2` Formal models of the IPC protocols.** [PR #132](https://github.com/consortium-rs/consortium/pull/132)
       delivered COM-C2.1–7. [Verification evidence](../../../communication/formal.md#com-c26-model-links-and-evidence)
       covers TLC, herd7, loom, Kani, drift checks and Stateright. Keep CI advisory

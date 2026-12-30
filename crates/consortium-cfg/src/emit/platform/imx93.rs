@@ -267,7 +267,8 @@ pub(crate) fn plan(
                 let entry = peripheral(map, channel.controller)?;
                 let stride = match channel.controller {
                     "DMA3" => 0x1_0000,
-                    "DMA4" => 0x1000,
+                    // As in the HAL: NXP's register header wrongly says 0x1000.
+                    "DMA4" => 0x8000,
                     _ => return Err(err_for(resource, "no i.MX 93 eDMA channel stride")),
                 };
                 let channel_base = entry.base + 0x1_0000 + u32::from(channel.index) * stride;
@@ -363,6 +364,7 @@ pub(crate) fn plan(
             grants: [ccm_grant, analog_grant]
                 .into_iter()
                 .chain(ops(tcm))
+                .chain(ddr_grants(ir, database)?)
                 .collect(),
             sau,
             core: core_ops,
@@ -523,6 +525,52 @@ fn add_clock(
     Ok(())
 }
 
+/// Give non-secure firmware the RPMsg rings and pool in DDR, and nothing else there.
+///
+/// TF-A covers all of DRAM with one secure-only region for the CM33 (DID 2,
+/// region 0 of the NICMIX TRDC's MRC). An access that hits overlapping regions is
+/// refused if any of them denies it (IMX93RM 22.3.6.2), so a window cannot be
+/// opened inside that region. These two regions replace it instead. The secure
+/// stage itself runs from TCM and never touches DDR.
+fn ddr_grants(ir: &SystemIr, database: &ChipDatabase) -> Result<Vec<Op>, CfgError> {
+    /// MRC0 follows the four 8 KiB MBCs. DID slices are 0x100 bytes after a
+    /// 0x40-byte header, with two words per region descriptor.
+    const DID2_REGIONS: u32 = 0x1_8000 + 0x40 + 2 * 0x100;
+    const GRANULE: u32 = 0x4000;
+    const VLD_NSE: u32 = 1 | 1 << 4;
+
+    let Some(link) = ir.rpmsg.iter().find(|link| !link.remote_foreign) else {
+        return Ok(Vec::new());
+    };
+    let trdc = database
+        .platform
+        .trdc
+        .iter()
+        .find(|trdc| trdc.name == "TRDC_N")
+        .ok_or_else(|| err("RPMsg", "the chip database has no NICMIX TRDC"))?;
+    let [tx, rx, pool] = link.bus.windows;
+    let mut result = Vec::new();
+    for (index, (base, end)) in [
+        (tx.base, rx.base + rx.length),
+        (pool.base, pool.base + pool.length),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if !base.is_multiple_of(GRANULE) || !end.is_multiple_of(GRANULE) {
+            return Err(err(
+                "RPMsg",
+                "DDR windows must be 16 KiB aligned for the TRDC",
+            ));
+        }
+        let descriptor = trdc.secure_base + DID2_REGIONS + 8 * index as u32;
+        // GLBAC0 is TF-A's read/write policy for this port.
+        result.push([descriptor, u32::MAX, base]);
+        result.push([descriptor + 4, u32::MAX, (end - GRANULE) | VLD_NSE]);
+    }
+    Ok(result)
+}
+
 fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Vec<Op>, CfgError> {
     let database = &ir.target().database;
     let ResourceInfo::RemoteprocMemory { origin, length, .. } = ir[stage[0]].info else {
@@ -554,7 +602,7 @@ fn sau_ops(ir: &SystemIr, stage: &[ResourceId; 2], has_ocram: bool) -> Result<Ve
     }
     let rpmsg = ir.rpmsg.iter().find(|link| !link.remote_foreign);
     if let Some(link) = rpmsg {
-        // DDR access is controlled by the platform. Attribute only the two
+        // `ddr_grants` opens the same windows in the TRDC. Attribute only the two
         // adjacent rings and the pool to non-secure firmware, leaving the
         // intervening vdev1 reservations untouched.
         let [tx, rx, pool] = link.bus.windows;
@@ -800,6 +848,38 @@ mod tests {
     }
 
     #[test]
+    fn dma4_channel_grant_covers_its_0x8000_page() {
+        let source = format!("{MELT_POT}\n[peripheral.dma4_ch18]\nowner = \"cm33\"\n");
+        let frozen = frozen(&source);
+        let (_, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+        // Management page 0x4200_0000 is block 0. Channel 18 at 0x420a_0000 is block 10.
+        for grant in [[0x5247_0440, 8, 8], [0x5247_0444, 0x800, 0x800]] {
+            assert!(
+                stage.clocks.contains(&(0x8580, grant)),
+                "{:x?}",
+                stage.clocks
+            );
+        }
+    }
+
+    #[test]
+    fn rpmsg_windows_replace_the_secure_dram_region() {
+        const RPMSG: &str = include_str!("../../../../../examples/imx93/ipc-rpmsg/Consortium.toml");
+        let frozen = frozen(RPMSG);
+        let (_, stage) = frozen.analyses().unwrap().imx93_stage.as_ref().unwrap();
+        // DID 2 regions 0 and 1 of the NICMIX MRC, both valid and non-secure.
+        assert_eq!(
+            stage.grants[stage.grants.len() - 4..],
+            [
+                [0x5902_8240, u32::MAX, 0xa400_0000],
+                [0x5902_8244, u32::MAX, 0xa400_c011],
+                [0x5902_8248, u32::MAX, 0xa402_0000],
+                [0x5902_824c, u32::MAX, 0xa411_c011],
+            ]
+        );
+    }
+
+    #[test]
     fn imx93_grant_table_snapshot() {
         let source = format!(
             r#"{MELT_POT}
@@ -872,12 +952,12 @@ bias = "pull-down"
         assert!(
             stage
                 .clocks
-                .contains(&(0x8500, [0x5428_0450, 0x8000, 0x8000]))
+                .contains(&(0x84c0, [0x5428_0450, 0x0800, 0x0800]))
         );
         assert!(
             stage
                 .clocks
-                .contains(&(0x8500, [0x5247_0460, 0x0008_0000, 0x0008_0000]))
+                .contains(&(0x84c0, [0x5247_0460, 0x8000, 0x8000]))
         );
         assert!(stage.clocks.contains(&(0x8540, [0x5428_044c, 0x88, 0x88])));
         assert!(stage.clocks.contains(&(0x88c0, [0x5247_0580, 8, 8])));
@@ -885,7 +965,7 @@ bias = "pull-down"
         assert_eq!(stage.roots.get(&0x8a00), Some(&(6 * 0x80)));
         assert!(stage.core.iter().any(|&[addr, _, set]| {
             addr == NVIC_ITNS
-                && set & ((1 << 15) | (1 << 22) | (1 << 24)) == (1 << 15) | (1 << 22) | (1 << 24)
+                && set & ((1 << 15) | (1 << 21) | (1 << 23)) == (1 << 15) | (1 << 21) | (1 << 23)
         }));
         assert_eq!(stage.pads[0].gpio, [0x5381_0010, 1, 1]);
         assert_eq!(stage.pads[1].daisy, 0x0430_0001);

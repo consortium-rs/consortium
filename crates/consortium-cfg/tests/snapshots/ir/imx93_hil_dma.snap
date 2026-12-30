@@ -16,9 +16,9 @@ resources
 6: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
 7: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
-  Core(Ap) Rw ipc.channel[0].party.linux Declared
-8: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+8: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
 9: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
   Core(Ap) Rw dbg.cm33.memory Declared
   Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
@@ -55,7 +55,7 @@ Driver(Driver { name: "dma3_ch23", instance: ResourceId(3), pins: [], hw: HwConf
 Driver(Driver { name: "dma3_ch24", instance: ResourceId(4), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
 Driver(Driver { name: "lpi2c4", instance: ResourceId(0), pins: [], hw: HwConfig { frequency: Some(100000), i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
 Driver(Driver { name: "tpm1", instance: ResourceId(2), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(24)) })
-IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(10), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(7), data: ResourceId(5), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(8), data: ResourceId(6), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(10), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(8), data: ResourceId(5), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(7), data: ResourceId(6), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(9), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(17), ResourceId(11), ResourceId(12), ResourceId(13)] }
 TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(1)), clock: Some(ResourceId(21)) }

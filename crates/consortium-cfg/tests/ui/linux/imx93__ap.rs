@@ -22,15 +22,15 @@ mod shared {
 ::consortium_ipc_memory::channels!(SENSOR, LP);
 ::consortium_ipc_memory::impl_channel!(
     SENSOR, ::consortium_core::ipc::Primary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_core::ipc::Primary, 1usize >, ::consortium_runtime_app::uio::UioRegion,
-    crate ::shared::SensorData, crate ::shared::MotionControl,
-    ::consortium_core::codec::PostcardCodec, 128usize,
+    ::consortium_core::ipc::Secondary, 1usize >,
+    ::consortium_runtime_app::uio::UioRegion, crate ::shared::SensorData, crate
+    ::shared::MotionControl, ::consortium_core::codec::PostcardCodec, 128usize,
 );
 ::consortium_ipc_memory::impl_channel!(
     LP, ::consortium_core::ipc::Primary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_core::ipc::Primary, 2usize >, ::consortium_runtime_app::uio::UioRegion,
-    crate ::shared::LowPowerData, crate ::shared::PowerControl,
-    ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
+    ::consortium_core::ipc::Secondary, 2usize >,
+    ::consortium_runtime_app::uio::UioRegion, crate ::shared::LowPowerData, crate
+    ::shared::PowerControl, ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 fn __consortium_install_channels(
     uio: &[::std::sync::Arc<::consortium_runtime_app::uio::UioDevice>],
@@ -47,7 +47,7 @@ fn __consortium_install_channels(
         // resolved from the validated Consortium hardware database.
         let doorbell = unsafe {
             ::consortium_core::bell::mu::MuDoorbell::<
-                ::consortium_core::ipc::Primary,
+                ::consortium_core::ipc::Secondary,
                 1usize,
             >::new_mapped(uio[3usize].mmap(0usize)?)
         };
@@ -83,7 +83,7 @@ fn __consortium_install_channels(
         // resolved from the validated Consortium hardware database.
         let doorbell = unsafe {
             ::consortium_core::bell::mu::MuDoorbell::<
-                ::consortium_core::ipc::Primary,
+                ::consortium_core::ipc::Secondary,
                 2usize,
             >::new_mapped(uio[2usize].mmap(0usize)?)
         };
@@ -176,9 +176,9 @@ fn init(
         ::std::sync::Arc::new(::consortium_runtime_app::uio::UioDevice::open_named("dbg-shm",
         541605888u64, false && config.uio_irqs,) ?),
         ::std::sync::Arc::new(::consortium_runtime_app::uio::UioDevice::open_named("mu2",
-        1111687168u64, true && config.uio_irqs,) ?),
+        1111752704u64, true && config.uio_irqs,) ?),
         ::std::sync::Arc::new(::consortium_runtime_app::uio::UioDevice::open_named("mu1",
-        1143078912u64, true && config.uio_irqs,) ?)
+        1143144448u64, true && config.uio_irqs,) ?)
     ];
     ::consortium_runtime_app::log::trace!("consortium init: installing ipc endpoints");
     __consortium_install_channels(&uio)?;

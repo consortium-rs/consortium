@@ -225,6 +225,16 @@ fn every_bxns_follows_the_clearing_sequence() {
     assert_eq!(count, ENTRY_POINTS.len() + 1);
 }
 
+/// The fault record's last word is EXC_RETURN. The fixture enables breadcrumbs,
+/// so the handler calls a helper that overwrites `lr` before it writes the record.
+#[test]
+fn fault_handler_saves_exc_return_first() {
+    let image = Image::load();
+    let (address, _) = image.symbol("__s_fault");
+    let first = halfwords(image.bytes(address, 2))[0];
+    assert_eq!(first, 0x46f0, "`__s_fault` must start with `mov r8, lr`");
+}
+
 #[test]
 fn secure_functions_use_no_floating_point_or_coprocessor() {
     let image = Image::load();

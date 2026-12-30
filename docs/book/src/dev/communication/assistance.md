@@ -83,7 +83,7 @@ The MCU runtime owns the encoder, panic hook and global logger. Keep
 attempts one queued frame per poll. Check reservation and waiter priority
 in `consortium-ipc-rpmsg/tests/remote.rs` when changing TX. Reset the
 decoder on reconnect and use the ELF for the selected core. See the
-[protocol and verification requirements](com-b1-rpmsg.md#com-b18-debug-logging).
+[protocol and verification requirements](../stale/com-b1-rpmsg.md#com-b18-debug-logging).
 
 ## Validation
 

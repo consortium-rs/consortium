@@ -6,6 +6,9 @@ the catalog. A check marks a completed deliverable. **Partial** means
 some required data exists but coverage or the model is incomplete.
 **Missing** means the requested capability is absent.
 
+No DB item has a cycle in the [2027 roadmap](../../roadmap/index.md). Fill a gap when a scheduled item needs it.
+DB-4 is the likely first, for the clock choices in [TCH-C1](../../roadmap/toolchain.md#tch-c-resource-assignment).
+
 ## Delivery status
 
 - [ ] **DB-1 · Missing** — No vendored SVD importer merges register semantics
@@ -27,11 +30,11 @@ some required data exists but coverage or the model is incomplete.
 - [ ] **DB-7 · Partial** — Remoteproc records include Linux compatible strings
       and loader constraints. General peripheral bindings and reusable device-tree
       templates still depend on DB-2.
-- [x] **DB-8 · Present** — NXP package coordinates landed on 2026-12-22
-      ([SUP-F1](../cfg/sup-f-configurator.md)). The 13 ST and NXP coordinate maps
+- [x] **DB-8** Done (2026-12-22). NXP package coordinates landed on 2026-12-22
+      ([SUP-F1](../../stale/sup-f-configurator.md)). The 13 ST and NXP coordinate maps
       have matching [mechanical records](package-dimensions.md).
       `tests/packages.rs` checks bonding, ball counts, orientation, dimensions
-      and the i.MX 95 FRDM board. KiCad footprint generation belongs to SUP-G2.
+      and the i.MX 95 FRDM board. KiCad footprint generation belongs to [TCH-D2](../../toolchain/tch-d-kicad.md#d2-footprints).
 
 ## What exists
 

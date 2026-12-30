@@ -140,7 +140,9 @@ The queue holds eight encoded frames, each limited by `mtu` (1–255 bytes).
 A missing console, congestion or overflow can lose logs. Firmware makes
 at most one immediate panic send. It never waits for delivery. Logs before
 logger installation are discarded. A later record can report loss, but a
-final drop or panic may go unobserved. Board measurements are pending.
+final drop or panic may go unobserved. In the
+[December 2026 runs](../dev/changelog/communication.md#dec-30-2026) the panic text
+arrived on all three boards, and logs were dropped under full load.
 
 In `auto` mode keep the returned peripherals alive. Each RPMsg reader
 repeats discovery after device removal and forwards frames to `tracing`.

@@ -2,7 +2,7 @@
 
 > **2026 archive · 26 December.** Status and IDs below belong to the original plan.
 > See the [2027 roadmap](../../index.md) for current priorities and the
-> [board checklist](../../board-runs.md) for outstanding evidence.
+> [board checklist](board-runs.md) for outstanding evidence.
 
 Scope: the chip HALs and PACs, their generated glue, the configuration pipeline, the
 platform plumbing a controller core needs to own peripherals. [Boards](boards.md) tracks hardware evaluation.
@@ -151,7 +151,7 @@ of one core leaves behind while the other runs: grants, clocks, peripheral and c
 state. `SUP-R6` starts from the December 21 evidence: the i.MX 93 secure stage's TCM and
 CCM grants (P7), the FRDM-i.MX93 state that delays SysTick wakes after a restart, and an
 A-core reboot under a running controller core.
-_Plan:_ [SUP-R](../../../verification/sup-r-rerun-plan.md), background in [Re-runs Without a Cold Reset](../../../verification/rerun-state.md).
+_Plan:_ [SUP-R](../../../stale/sup-r-rerun-plan.md), background in [Re-runs Without a Cold Reset](../../../verification/rerun-state.md).
 
 | ID         | Item                                                      | State or estimate |
 | ---------- | --------------------------------------------------------- | ----------------- |
@@ -167,22 +167,22 @@ _Plan:_ [SUP-R](../../../verification/sup-r-rerun-plan.md), background in [Re-ru
 
 About 4–5 weeks.
 
-| ID           | Item                                                                                                       | State or estimate | Plan                                                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
-| ✓ `SUP-D1`   | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | Done (2026-12-22) | [GPIO Edges](../../../stale/sup-d1-gpio-edges.md)                           |
-| ✓ `SUP-D2`   | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | Done (2026-12-19) |                                                                             |
-| `SUP-D2.1`   | i.MX 9 UID through ELE GET_INFO, polling and RX interrupt                                                  | In progress       | [Hardware checks pending](../../../verification/index.md#ele-uid-sup-d21)   |
-| `SUP-D3`     | Low power, including stop-mode claims, RTC wakeup and executor sleep                                       | By demand         |                                                                             |
-| `SUP-D4`     | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks         | [Pipeline, SUP-D4](../../../support/cfg/sup-d4-complete-generated-trees.md) |
-| ✓ `SUP-D5`   | SysTick time driver                                                                                        | Done (2026-12-20) | [Pipeline, SysTick](../../../stale/pipeline.md#systick-sup-d5)              |
-| ✓ `SUP-D5.1` | SysTick on the i.MX 95/952 M7, once the chip data carries its System Manager clock id                      | Done (2026-12-20) |                                                                             |
-| ✓ `SUP-D5.2` | A SysTick core never sleeps, with the `systick_never_sleeps` lint                                          | Done (2026-12-22) | [Pipeline, SysTick](../../../stale/pipeline.md#systick-sup-d5)              |
+| ID           | Item                                                                                                       | State or estimate | Plan                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------- |
+| ✓ `SUP-D1`   | GPIO edge interrupts (`Input<'d, Async>`); the STM32MP2 EXTI PAC block first                               | Done (2026-12-22) | [GPIO Edges](../../../stale/sup-d1-gpio-edges.md)                         |
+| ✓ `SUP-D2`   | Executors and utilities: `InterruptExecutor`, `uid`, `defmt::Format` on public types                       | Done (2026-12-19) |                                                                           |
+| `SUP-D2.1`   | i.MX 9 UID through ELE GET_INFO, polling and RX interrupt                                                  | In progress       | [Hardware checks pending](../../../verification/index.md#ele-uid-sup-d21) |
+| `SUP-D3`     | Low power, including stop-mode claims, RTC wakeup and executor sleep                                       | By demand         |                                                                           |
+| `SUP-D4`     | Complete generated trees: one resolved Linux tree, `[board]` and devkit presets, complete RIF and SM files | 2–3 weeks         | [Pipeline, SUP-D4](../../../toolchain/tch-a-yocto-integration.md)         |
+| ✓ `SUP-D5`   | SysTick time driver                                                                                        | Done (2026-12-20) | [Pipeline, SysTick](../../../stale/pipeline.md#systick-sup-d5)            |
+| ✓ `SUP-D5.1` | SysTick on the i.MX 95/952 M7, once the chip data carries its System Manager clock id                      | Done (2026-12-20) |                                                                           |
+| ✓ `SUP-D5.2` | A SysTick core never sleeps, with the `systick_never_sleeps` lint                                          | Done (2026-12-22) | [Pipeline, SysTick](../../../stale/pipeline.md#systick-sup-d5)            |
 
 ## SUP-E HAL breadth
 
-[Driver parity](../../../support/hal/sup-e1-driver-parity.md) has six implemented
+[Driver parity](../../../stale/sup-e1-driver-parity.md) has six implemented
 slices awaiting hardware evidence. The
-[missing peripherals](../../../support/hal/sup-e2-peripherals.md) remain open.
+[missing peripherals](../../../support/hal/sup-a-new-drivers.md) remain open.
 
 | ID         | Item                                                                                  | State or estimate                                                                 |
 | ---------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -195,9 +195,9 @@ slices awaiting hardware evidence. The
 | `SUP-E1.6` | Timers: async MP2 capture, the MP2 TIM PAC, QEI and one-pulse on i.MX 9               | In progress. [Board runs pending](../../../verification/index.md#timer-loopback). |
 | `SUP-E2`   | STM32MP2 CRC, SAI and OCTOSPI. i.MX 9 SAI, FlexSPI and FlexIO                         | By block                                                                          |
 
-The [peripheral inventory](../../../support/hal/sup-e2-peripherals.md#who-may-program-a-block) describes the ownership checks for each driver.
+The [peripheral inventory](../../../support/hal/sup-a-new-drivers.md#who-may-program-a-block) describes the ownership checks for each driver.
 
-[`SUP-E1.7`](../../../support/hal/sup-e1-driver-parity.md#sup-e17-cross-core-mutual-exclusion-deferred)
+[`SUP-E1.7`](../../../stale/sup-e1-driver-parity.md#sup-e17-cross-core-mutual-exclusion-deferred)
 is deferred. Revisit cross-core mutual exclusion through a common doorbell
 protocol in future work. No HSEM mutex driver is planned.
 
@@ -205,17 +205,17 @@ protocol in future work. No HSEM mutex driver is planned.
 
 Read-only views use the compiler graph, including partial results for invalid manifests.
 The manifest stays canonical. SUP-F2 will use `toml_edit` to preserve comments and layout.
-_Plan:_ [SUP-F](../../../support/cfg/sup-f-configurator.md).
+_Plan:_ [SUP-F](../../../stale/sup-f-configurator.md).
 
-| ID         | Item                                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✓ `SUP-F0` | Clock tree as JSON and an offline chart. Done (2026-12-23).                                                                                                                                       |
-| ✓ `SUP-F1` | Package pinout, diagnostic inspection and ownership grid. Done (2026-12-23).                                                                                                                      |
-| `SUP-F2`   | Static Vite+ editor using the [WASM binary of `consortium-cfg`](../../../support/cfg/sup-f-configurator.md#sup-f23-the-wasm-binary), with per-chip data and an optional native `csti ui` fallback |
+| ID         | Item                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✓ `SUP-F0` | Clock tree as JSON and an offline chart. Done (2026-12-23).                                                                                                                                 |
+| ✓ `SUP-F1` | Package pinout, diagnostic inspection and ownership grid. Done (2026-12-23).                                                                                                                |
+| `SUP-F2`   | Static Vite+ editor using the [WASM binary of `consortium-cfg`](../../../stale/sup-f-configurator.md#sup-f23-the-wasm-binary), with per-chip data and an optional native `csti ui` fallback |
 
 ## SUP-G EDA (KiCad)
 
-_Plan:_ [SUP-G](../../../support/cfg/sup-g-kicad.md).
+_Plan:_ [SUP-G](../../../stale/sup-g-kicad.md).
 
 | ID         | Item                                                                                                                                                                                                                                                  |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
 # IPC QoS Design
 
-> **Archived.** Historical proposal. See [current guidance](../roadmap/communication.md).
+> **Archived.** Historical proposal. See the [advanced IPC plan](../communication/com-e-advanced-ipc.md#e6-qos).
 
 ---
 

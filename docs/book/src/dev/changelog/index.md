@@ -21,16 +21,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
-- **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. Board verification remains open.
-- **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io.
-- **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation.
-- **IPC.** [C/Rust counter tests](communication.md#rpmsg-counter-interoperability) now exercise the RPMsg remote endpoint and virtqueues in both directions as part of the transport host suite.
-- **Examples.** [Family RPMsg projects](maintenance.md#hardware-runbook) replace the top-level `examples/rpmsg-*` projects. All three families share the counter protocol and C peers.
-- **cfg.** [Linux pin ownership](../toolchain/pipeline.md#ownership-and-visibility) now releases only the pinctrl claims of controllers disabled for firmware. Other active consumers still trigger `CFG0111`.
-- **HIL.** The [hardware runbook](../verification/index.md) consolidates eight suite guides, preserves their old URLs and maps connectors, jumpers and onboard I²C devices for all three boards.
-- **HIL.** [Wired IPC and loopback tests](../verification/index.md#header-wiring) use accessible UART, CAN and timer routes on the DK and FRDM-i.MX93. All six COM-A3 suites linked and staged. Physical runs remain pending.
-- **HIL.** The [i.MX 93 DMA and platform probes](../verification/index.md#onboard-i²c-ownership) use LPI2C4 so Linux retains the PMIC bus. The platform debug build now fits in code TCM.
-- **HIL.** [STM32MP257F-DK checks](maintenance.md#hardware-runbook) use active-high LD9, TIM8, I²C2, I²C8 and SPI6. SPI6 covers 8- and 16-bit frames.
+Nothing yet.
 
 ## Releases
 
@@ -43,6 +34,37 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 | v0.6.0  | 2026-11-07 | Signal databases, `consortium-core`, the SCMI agent, i.MX 95 bring-up       |
 | v0.7.0  | 2026-12-05 | Typed HAL (`SUP-A`): typed DMA, interrupts, pins                            |
 | v0.8.0  | 2026-12-22 | Generated platform setup, CIPC v2 reconnection, and SysTick support         |
+| v0.9.0  | 2026-12-31 | RPMsg and wired channels, wider HAL drivers, December board runs            |
+
+### v0.9.0
+
+This release adds RPMsg and wired links beside shared memory, and adds the main missing features to the UART, SPI, I²C, CAN, DMA and timer drivers.
+
+- **Channels.** The manifest can now declare RPMsg, UART, CAN and CAN FD channels. RPMsg runs over Linux remoteproc, works with C peers and survives a firmware restart. Debug logs can use it too.
+- **Drivers.** UART adds flow control, RS-485 and circular DMA receive. SPI and I²C add typed DMA, and SPI adds target mode. CAN adds FD frames and acceptance filters. DMA adds scatter-gather, and timers add capture, quadrature and one-pulse modes.
+- **Tooling.** `csti` shows the clock tree, package pinouts and resource ownership, and `csti eda check` compares a KiCad netlist with the manifest. Cargo and rust-analyzer now generate endpoint code automatically under `target/`.
+- **Correctness.** TLA+, herd7, loom, Kani and Stateright check the shared-memory protocol and its wait paths. They exposed a reconnect stall and several ordering and acknowledgement races, now fixed.
+- **Boards.** RPMsg, shared memory and platform setup [passed](boards.md#december-30-2026) on STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95.
+
+**Upgrading:**
+
+- Rename the transport crates: `consortium-ipc-transport-memory` to `consortium-ipc-memory`, `consortium-ipc-transport-uart` to `consortium-ipc-uart` and `consortium-ipc-transport-fdcan` to `consortium-ipc-can`. `consortium-dbg` is now `consortium-dbg-memory`, with `consortium-dbg-rpmsg` beside it.
+- On i.MX 93, rebuild and deploy the firmware, application and device tree together. The M33 now uses side A of MU1 and MU2.
+- Rebuild PocketJS bundles for 0.18.
+
+**Not run on hardware:** wired UART and CAN links between boards, STM32MP25 DMA scatter-gather, the i.MX 93 UART and timer suites with the new MU sides, and modes such as RS-485 and SPI target.
+
+### v0.8.0
+
+This release moves platform setup into generated code. The manifest now decides which core owns each clock, pin, peripheral and DMA channel, and `init()` applies it.
+
+- **Platform setup.** On STM32MP2, `init()` checks RIF ownership and claims clocks and sets pins. On i.MX 93, a small secure stage grants the M33 its resources through the TRDC. On i.MX 95, clocks and pins go through the System Manager over SCMI. The build also writes the matching RIF or System Manager configuration snippet.
+- **Reconnection.** CIPC v2 adds a session handshake, so shared-memory channels recover when either side restarts. Both sides compare schema fingerprints when they connect.
+- **HAL.** GPIO inputs can wait for edges asynchronously. The manifest can declare interrupt executors, and SysTick can drive the time base where no other timer is available.
+- **Architecture.** The workspace is consolidated from 45 crates into four layers over a [contract kernel](../architecture.md). `csti check` can show resource ownership.
+- **Boards.** The platform suites passed on all three boards, including a `remoteproc` restart on FRDM-i.MX93.
+
+**Upgrading:** the crate consolidation changes dependency names. Codecs, logging and typed channels are now in `consortium-core`, and all macros are in `consortium-macros`. `TrustedArchive` and `LPIT1_RATE` are gone. See the [crate consolidation notes](maintenance.md#dec-16-2026).
 
 ## February–March 2026: Inception
 
@@ -401,3 +423,49 @@ Skeletons for each subsystem, most later rewritten.
   ([#133](https://github.com/consortium-rs/consortium/pull/133)).
 - **2026-12-26** **IPC/HIL.** [COM-A3](communication.md#dec-26-2026) adds UART, classic CAN and CAN FD peer tests and fixes CAN FD hello padding
   ([#133](https://github.com/consortium-rs/consortium/pull/133)).
+- **2026-12-26** **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **IPC.** [C/Rust counter tests](communication.md#rpmsg-counter-interoperability) now exercise the RPMsg remote endpoint and virtqueues in both directions as part of the transport host suite
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **Examples.** [Family RPMsg projects](maintenance.md#hardware-runbook) replace the top-level `examples/rpmsg-*` projects. All three families share the counter protocol and C peers
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **cfg.** [Linux pin ownership](../toolchain/pipeline.md#ownership-and-visibility) now releases only the pinctrl claims of controllers disabled for firmware. Other active consumers still trigger `CFG0111`
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **HIL.** The [hardware runbook](../verification/index.md) consolidates eight suite guides, preserves their old URLs and maps connectors, jumpers and onboard I²C devices for all three boards
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **HIL.** [Wired IPC and loopback tests](../verification/index.md#header-wiring) use accessible UART, CAN and timer routes on the DK and FRDM-i.MX93. All six COM-A3 suites linked and staged
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **HIL.** The [i.MX 93 DMA and platform probes](../verification/index.md#onboard-i²c-ownership) use LPI2C4 so Linux retains the PMIC bus. The platform debug build now fits in code TCM
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-26** **HIL.** [STM32MP257F-DK checks](maintenance.md#hardware-runbook) use active-high LD9, TIM8, I²C2, I²C8 and SPI6. SPI6 covers 8- and 16-bit frames
+  ([#134](https://github.com/consortium-rs/consortium/pull/134)).
+- **2026-12-27** **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. It passed on 30 December
+  ([#135](https://github.com/consortium-rs/consortium/pull/135)).
+- **2026-12-27** **Documentation.** The 2026 roadmap is [archived](../roadmap/archive/2026/index.md), and six tracks cover 2027
+  ([#135](https://github.com/consortium-rs/consortium/pull/135)).
+- **2026-12-30** **HIL.** [30 December board runs](boards.md#december-30-2026) cover RPMsg, memory and drivers on all three boards. The runs found the bugs fixed in the entries below
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **HAL.** STM32MP2 CAN reaches exact bit rates from a 100 MHz clock. i.MX 93 eDMA4 uses the channel spacing that the hardware has. The i.MX 9 quadrature counter now counts
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **IPC.** Memory and RPMsg transports copy whole aligned words, which fixes bus errors on Linux and cuts the STM32MP25 RPMsg round trip by 34% at 495 bytes
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **IPC.** RPMsg survives a firmware restart. The vector masks mailbox lines that the previous firmware left armed
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **cfg.** Breaking: On i.MX 93 the M33 uses side A of MU1 and MU2 for memory channels too, and Linux side B. Rebuild the firmware, application and device tree together
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **PMI.** The i.MX 93 secure stage restores the resource table that the boot ROM overwrites, and records secure faults instead of resetting the SoC
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **Boards.** The [board pin reference](boards.md#expansion-headers) maps every position on the three expansion headers and both FRDM custom headers
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **PMI.** The secure-fault record keeps EXC_RETURN, checked by a [forced fault on the FRDM-i.MX93](../verification/index.md#secure-fault-record)
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **HMI.** Breaking: PocketJS 0.18. Rebuild every bundle
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **Tooling.** [Dependency and formal-check updates](maintenance.md#dec-30-2026), with TLA+ pinned to 1.7.4
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **HIL.** New checks measure the i.MX 93 M33 stop time and M7 TCM access from Linux
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).
+- **2026-12-30** **Documentation.** The [2027 roadmap](../roadmap/index.md) is planned in 42-day cycles, one minor release each
+  ([#138](https://github.com/consortium-rs/consortium/pull/138)).

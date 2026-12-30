@@ -38,12 +38,12 @@ consortium-ipc-memory = { default-features = false, path = "../consortium-ipc-me
 consortium-pmi-cmse   = { default-features = false, path = "../consortium-pmi-cmse", version = "0.8.0" }
 logos                 = "0.16"
 prettyplease          = "0.3"
-proc-macro2           = "1.0.107"
+proc-macro2           = "1.0.113"
 quote                 = "1.0.47"
 serde_json            = "1.0"
 serde                 = { features = ["derive"], version = "1.0.230" }
 syn                   = "3.0"
-thiserror             = "2.0.21"
+thiserror             = "2.0.25"
 toml                  = "1.2.3"
 toml_edit             = { default-features = false, features = ["parse"], version = "0.25.22" }
 consortium-core       = { features = ["log-tracing"], path = "../consortium-core", version = "0.8.0" }

@@ -3,14 +3,15 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 #include "PERI_MU.h"
 #include <metal/sys.h>
 #include <openamp/open_amp.h>
 
 #ifdef IMX93
-// MCUXpresso exposes MU1_A but omits the Cortex-M33's MU1_B alias.
-#define MAILBOX ((MU_Type *)0x44230000u)
+// Linux's mailbox driver holds MU1 side B (0x44230000), so this side is A.
+#define MAILBOX ((MU_Type *)0x44220000u)
 #define VRING_BASE 0xa4000000u
 #else
 #define MAILBOX MU7_MUB
@@ -26,6 +27,12 @@ struct table {
     struct fw_rsc_vdev vdev;
     struct fw_rsc_vdev_vring rings[2];
 };
+
+#define NAME_SERVICE (1u << VIRTIO_RPMSG_F_NS)
+#define RING(id) { .da = FW_RSC_U32_ADDR_ANY, .align = 16, .num = 16, .notifyid = (id) }
+#define TABLE_INIT { .version = 1, .count = 1, .offset = offsetof(struct table, vdev), \
+    .vdev = { .type = RSC_VDEV, .id = VIRTIO_ID_RPMSG, .dfeatures = NAME_SERVICE, \
+              .num_of_vrings = 2 }, .rings = { RING(0), RING(1) } }
 
 extern struct table resources;
 

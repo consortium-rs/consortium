@@ -5,7 +5,7 @@ resources
   Platform(TimeDriver) Rw profile.time_driver Generated { by: TimeDriver }
 1: DoorbellChannel { block: "MU1", chan: 5 } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].doorbell Declared
-2: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+2: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].doorbell Declared
 3: Memory("remoteproc.cm33.flash") RemoteprocMemory { origin: 268316672, length: 118784, reserved: false }
   Core(Mcore(Cm33)) Rw remoteproc.cm33.flash Declared

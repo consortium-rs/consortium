@@ -162,20 +162,17 @@ source = "pll4"
 prediv = 1
 findiv = 12
 
-# Flexgen 26 (FDCAN) and 37 (SPI8): neither TF-A nor OP-TEE programs them on
-# the DK, so they keep their reset value: `RCC_XBARxCFGR` 0x45 selects hsi_ck,
-# and `PREDIVxCFGR`/`FINDIVxCFGR` reset to divide by one (RM0457 Rev. 5,
-# 21.8.218, 21.8.219 and 21.8.222). Linux may change them later through
-# OP-TEE's SCMI clocks.
+# Flexgen 26 (FDCAN) and 37 (SPI8), as ST's OP-TEE device tree for the DK sets
+# them: PLL4 / 12 = 100 MHz (measured on 2026-12-30) and PLL5 / 4 = 133 MHz.
 [clock.ck_flexgen_26]
-source = "hsi"
+source = "pll4"
 prediv = 1
-findiv = 1
+findiv = 12
 
 [clock.ck_flexgen_37]
-source = "hsi"
+source = "pll5"
 prediv = 1
-findiv = 1
+findiv = 4
 
 # Flexgen 40 (LPTIM3): LSE.
 [clock.ck_flexgen_40]

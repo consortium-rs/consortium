@@ -203,13 +203,13 @@ fn carries_mtu_and_codec_through() {
     assert_eq!(transceiver(&ir, "lp").codec, Codec::Rkyv);
 }
 
-/// On i.MX 93 Linux drives MU side A and the CM33 side B. The CM33's chip
+/// On i.MX 93 Linux drives MU side B and the CM33 side A. The CM33's chip
 /// map exposes both `MU1_MUA` and `MU1_MUB`, so the window must come from the
 /// database rather than from whichever singleton the dump lists first:
-/// choosing `MU1_MUA` would make the HAL constructor use the MUA window and
+/// choosing `MU1_MUB` would make the HAL constructor use the MUB window and
 /// leaves both cores on the same half of the block.
 #[test]
-fn imx93_doorbell_puts_the_cm33_on_mub() {
+fn imx93_doorbell_puts_the_cm33_on_mua() {
     let manifest = r#"
         [profile]
         chip = "mimx9352"
@@ -237,15 +237,15 @@ fn imx93_doorbell_puts_the_cm33_on_mub() {
     // Roles follow the manifest...
     assert_eq!(sensor.channel_primary.0, VisibleCore::Ap);
     assert_eq!(sensor.channel_secondary.0, cm33());
-    // ...and so do the windows: Linux on MUA, the CM33 on MUB.
+    // ...but the windows are the database's: Linux on MUB, the CM33 on MUA.
     assert_eq!(
         sensor.doorbell_window,
-        (DoorbellRingerSide::Primary, DoorbellRingerSide::Secondary)
+        (DoorbellRingerSide::Secondary, DoorbellRingerSide::Primary)
     );
-    // The CM33 is on side B, one window above the block base (0x0423_0000
-    // through the 0x4000_0000 non-secure alias) — `MU1_MUB` in its chip
-    // dump. Linux takes MUA at the block base.
-    assert_eq!(sensor.doorbell_address.cp[&cm33()], 0x4423_0000);
+    // The CM33 is at the block base (0x0422_0000 through the 0x4000_0000
+    // non-secure alias), `MU1_MUA` in its chip dump. Linux takes MUB, one
+    // window above.
+    assert_eq!(sensor.doorbell_address.cp[&cm33()], 0x4422_0000);
 }
 
 /// The i.MX 95 CM7 likewise reaches MU7 through MUB — the window offset
@@ -290,9 +290,9 @@ fn dram_windows_take_no_memory_alias() {
 ///
 /// The vector's name comes from the chip map (looked up by the party's NVIC
 /// number) while the side marker comes from the party's declared window, so
-/// an `MU1_A` handler forwarding `Secondary` would mask the *other* half of
-/// the block and starve the executor. On i.MX 93 the CM33 is on MUB, so
-/// this is `MU1_B` forwarding `Secondary`.
+/// an `MU1_B` handler forwarding `Primary` would mask the *other* half of
+/// the block and starve the executor. On i.MX 93 the CM33 is on MUA, so
+/// this is `MU1_A` forwarding `Primary`.
 #[test]
 fn imx93_doorbell_vector_names_the_window_it_forwards() {
     let manifest = r#"
@@ -323,12 +323,12 @@ fn imx93_doorbell_vector_names_the_window_it_forwards() {
         .vectors(&cm33(), "::consortium_hal_imx9")[0]
         .to_string();
 
-    assert!(tokens.contains("fn MU1_B ()"), "{tokens}");
+    assert!(tokens.contains("fn MU1_A ()"), "{tokens}");
     assert!(
         tokens.contains(
             ":: consortium_core :: bell :: service_interrupt :: < :: \
              consortium_core :: bell :: mu :: Mu < :: consortium_core :: ipc :: \
-             Secondary , 1usize > > ()"
+             Primary , 1usize > > ()"
         ),
         "{tokens}"
     );

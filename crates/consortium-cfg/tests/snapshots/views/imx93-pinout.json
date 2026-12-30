@@ -3558,7 +3558,7 @@
         }
       ],
       "level": "warning",
-      "message": "Linux suspend is unsupported: TF-A reinitializes WAKEUPMIX, which contains MU2 register window B",
+      "message": "Linux suspend is unsupported: TF-A reinitializes WAKEUPMIX, which contains MU2 register window A",
       "notes": []
     },
     {

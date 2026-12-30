@@ -1142,23 +1142,6 @@
       },
       {
         "cells": [
-          {
-            "diagnostics": [],
-            "grants": [
-              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 0, "party", "linux"] }
-            ],
-            "state": "owner"
-          },
-          { "diagnostics": [], "grants": [], "state": "unknown" },
-          { "diagnostics": [], "grants": [], "state": "unknown" },
-          { "diagnostics": [], "grants": [], "state": "unknown" }
-        ],
-        "claimed": true,
-        "kind": "window",
-        "name": "MU1:A"
-      },
-      {
-        "cells": [
           { "diagnostics": [], "grants": [], "state": "unknown" },
           {
             "diagnostics": [],
@@ -1172,14 +1155,14 @@
         ],
         "claimed": true,
         "kind": "window",
-        "name": "MU1:B"
+        "name": "MU1:A"
       },
       {
         "cells": [
           {
             "diagnostics": [],
             "grants": [
-              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 1, "party", "linux"] }
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 0, "party", "linux"] }
             ],
             "state": "owner"
           },
@@ -1189,7 +1172,7 @@
         ],
         "claimed": true,
         "kind": "window",
-        "name": "MU2:A"
+        "name": "MU1:B"
       },
       {
         "cells": [
@@ -1201,6 +1184,23 @@
             ],
             "state": "owner"
           },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
+          { "diagnostics": [], "grants": [], "state": "unknown" }
+        ],
+        "claimed": true,
+        "kind": "window",
+        "name": "MU2:A"
+      },
+      {
+        "cells": [
+          {
+            "diagnostics": [],
+            "grants": [
+              { "access": "rw", "owner": "ap", "path": ["ipc", "channel", 1, "party", "linux"] }
+            ],
+            "state": "owner"
+          },
+          { "diagnostics": [], "grants": [], "state": "unknown" },
           { "diagnostics": [], "grants": [], "state": "unknown" },
           { "diagnostics": [], "grants": [], "state": "unknown" }
         ],
@@ -3040,7 +3040,7 @@
         }
       ],
       "level": "warning",
-      "message": "Linux suspend is unsupported: TF-A reinitializes WAKEUPMIX, which contains MU2 register window B",
+      "message": "Linux suspend is unsupported: TF-A reinitializes WAKEUPMIX, which contains MU2 register window A",
       "notes": []
     },
     {

@@ -7,9 +7,9 @@ resources
   Core(Mcore(Cm33)) Rw peripheral.dma4_ch18.owner Declared
 2: Pad("GPIO_IO14") Pad { mux: Iomuxc { mux_register: 1413218376, mux_mode: 1, input: Some((1413219356, 0)), config_register: 1413218808 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.tx Declared
-3: Pad("GPIO_IO15") Pad { mux: Iomuxc { mux_register: 1413218380, mux_mode: 1, input: Some((1413219352, 0)), config_register: 1413218812 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+3: Pad("GPIO_IO15") Pad { mux: Iomuxc { mux_register: 1413218380, mux_mode: 1, input: Some((1413219352, 0)), config_register: 1413218812 }, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.rx Declared
-4: Pad("GPIO_IO16") Pad { mux: Iomuxc { mux_register: 1413218384, mux_mode: 4, input: Some((1413219348, 0)), config_register: 1413218816 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
+4: Pad("GPIO_IO16") Pad { mux: Iomuxc { mux_register: 1413218384, mux_mode: 4, input: Some((1413219348, 0)), config_register: 1413218816 }, electrical: PadConfig { bias: Some(PullUp), drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.cts_b Declared
 5: Pad("GPIO_IO17") Pad { mux: Iomuxc { mux_register: 1413218388, mux_mode: 4, input: None, config_register: 1413218820 }, electrical: PadConfig { bias: None, drive: None, speed: None, schmitt: None, vendor: VendorPadConfig { dse: None } } }
   Core(Mcore(Cm33)) Rw peripheral.lpuart3.pin.rts_b Declared
@@ -18,9 +18,9 @@ resources
 7: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
 8: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
-  Core(Ap) Rw ipc.channel[0].party.linux Declared
-9: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+9: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
 10: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
   Core(Ap) Rw dbg.cm33.memory Declared
   Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
@@ -50,7 +50,7 @@ resources
 functions
 Driver(Driver { name: "dma4_ch18", instance: ResourceId(1), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: None })
 Driver(Driver { name: "lpuart3", instance: ResourceId(0), pins: [("cts_b", ResourceId(4)), ("rts_b", ResourceId(5)), ("rx", ResourceId(3)), ("tx", ResourceId(2))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(19)) })
-IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(11), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(8), data: ResourceId(6), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(9), data: ResourceId(7), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(11), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(9), data: ResourceId(6), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(8), data: ResourceId(7), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(10), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(18), ResourceId(12), ResourceId(13), ResourceId(14)] }
 TimeDriver { core: Mcore(Cm33), timer: None, clock: None }

@@ -10,6 +10,7 @@ fn main() {
     consortium_builder::build_script::configure();
     let mode = env!("CARGO_PKG_NAME").rsplit('-').nth(1).unwrap();
     assert!(matches!(mode, "tty" | "openamp" | "debug"));
+    println!("cargo::rustc-check-cfg=cfg(trace)");
     println!(
         r#"cargo::rustc-check-cfg=cfg(hil, values("memory", "pair", "debug", "tty", "openamp"))"#
     );

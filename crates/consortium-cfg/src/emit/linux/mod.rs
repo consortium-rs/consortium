@@ -382,7 +382,8 @@ pub struct RprocCarveout {
 pub struct Analysis {
     /// Whether the BSP exposes the HSE oscillator as a Linux device-tree node.
     pub has_hse: bool,
-    /// Enabled SRAM consumers displaced by a shared-memory window.
+    /// Nodes to disable: SRAM consumers displaced by a shared-memory window,
+    /// and mailboxes replaced by a UIO node with a Linux-gated clock.
     pub conflicts: Vec<Reference>,
     /// BSP mailbox nodes that can serve as UIO devices in place.
     pub doorbells: Vec<(String, Reference)>,
@@ -418,13 +419,22 @@ pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Ana
                 || node.compatible_contains("ipcc")
                 || node.compatible_contains("-mu");
             if is_mailbox
-                && let Some((name, _)) = ir.uio.devices.iter().find(|(_, device)| {
+                && let Some((name, device)) = ir.uio.devices.iter().find(|(_, device)| {
                     device.backing == UioBacking::Registers
                         && matches!(device.mmap.as_slice(), [(address, _)] if u64::from(*address) == base)
                 })
                 && !doorbells.iter().any(|(matched, _)| matched == name)
             {
-                doorbells.push((name.clone(), target()));
+                // A node converted in place cannot enable a clock that Linux
+                // gates. Disable it and emit the UIO node under its own bus.
+                if device.clock.as_ref().is_some_and(|clock| clock.linux_gated) {
+                    let target = target();
+                    if !conflicts.contains(&target) {
+                        conflicts.push(target);
+                    }
+                } else {
+                    doorbells.push((name.clone(), target()));
+                }
             }
             if node.compatible_contains("mmio-sram")
                 && node.get_property("status").is_none_or(|property| {
@@ -1241,6 +1251,25 @@ mod tests {
         assert_eq!(fix.target, Reference::label("cm33".to_string()));
         assert!(fix.delete_mboxes);
         assert!(fix.delete_mbox_names);
+    }
+
+    #[test]
+    fn mailbox_with_a_linux_gated_clock_is_replaced() {
+        let base = parse_dts(BASE).unwrap();
+        let mut mu = doorbell("mu7", 0x4243_0000);
+        mu.1.clock = Some(crate::analysis::UioClock {
+            provider: "clk".into(),
+            id: "MU_GATE".into(),
+            linux_gated: true,
+        });
+        let ir = ir_with(vec![mu]);
+        let analysis = analyze(std::slice::from_ref(&base), &ir, &["cm33".to_string()]);
+        assert!(analysis.doorbells.is_empty());
+        assert_eq!(analysis.conflicts, vec![Reference::label("bsp_mu")]);
+        let dts = render_fragment(&analysis, &ir);
+        assert!(dts.contains("mu7-bus {"));
+        assert!(dts.contains("mu7@42430000 {"));
+        assert!(dts.contains("status = \"disabled\""));
     }
 
     #[test]

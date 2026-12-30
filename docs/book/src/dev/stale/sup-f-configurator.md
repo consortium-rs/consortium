@@ -1,8 +1,10 @@
 # SUP-F Configurator: Implementation Plan
 
+> **Archived.** SUP-F0 and F1 are done (2026-12-23). SUP-F2 continues in the [TCH-B plan](../toolchain/tch-b-configurator.md).
+
 _Written 2026-12-19, before implementation, against `518f423e`. The remaining SUP-F work continues under TCH-B and TCH-C in the
-[roadmap](../../roadmap/toolchain.md#tch-b-interactive-configuration). Builds on the
-[configuration pipeline](../../stale/pipeline.md) and shares its package data with
+[roadmap](../roadmap/toolchain.md#tch-b-interactive-configuration). Builds on the
+[configuration pipeline](pipeline.md) and shares its package data with
 [SUP-G](sup-g-kicad.md)._
 
 The configurator shows what a manifest means: its clock tree, its pins on the package, and
@@ -28,7 +30,7 @@ Checked against `518f423e`:
 - **Text views exist.** `emit::clocks` renders text and Graphviz DOT, and
   `emit::resources` renders text. Both walk `SystemIr` directly. Nothing emits JSON, and
   `SystemIr` does not implement `Serialize`, although the
-  [pipeline note](../../stale/pipeline.md#dumps) says it does.
+  [pipeline note](pipeline.md#dumps) says it does.
 - **The clock tree is a forest.** `ClockInfo::parent` is one optional resource. The
   largest tree today, the STM32MP25 rich manifest, has 41 nodes and 36 edges.
 - **Errors discard the IR.** A phase that reports an error returns `Err`, and the
@@ -85,7 +87,7 @@ Proposed here; the first two change the roadmap's wording.
    diagnostics are shown. The configurator never changes a second entry to repair the
    first.
 6. **The chip database project stays separate.** Its
-   [PRD](../chip-database/prd.md) covers browsing chips. SUP-F shows one manifest.
+   [PRD](../support/chip-database/prd.md) covers browsing chips. SUP-F shows one manifest.
 
 ## SUP-F0: clock tree as JSON and a chart
 
@@ -150,7 +152,7 @@ package (not only the two boards in use):
   ball to the vendor's pad or net name.
 
 Body and ball dimensions go in a third directory, `mechanical/<package>.yaml`,
-filled in by hand from the datasheets ([how](../chip-database/package-dimensions.md)).
+filled in by hand from the datasheets ([how](../support/chip-database/package-dimensions.md)).
 
 The schema is `consortium_data::package` (`PackageGeometry`, `BallMap`,
 `PackageMechanical`), and
@@ -195,7 +197,7 @@ Done (2026-12-22).
 
 Done (2026-12-22).
 
-`DB-8` of the [data roadmap](../chip-database/data-roadmap.md). The ball maps no longer
+`DB-8` of the [data roadmap](../support/chip-database/data-roadmap.md). The ball maps no longer
 need transcribing. They came from NXP's workbooks and datasheet tables. The steps:
 
 1. Map the package letters in a full part number to a package (`VT`, `VV`, `VZ`), so
@@ -281,7 +283,7 @@ whose two claims must both be marked.
 ## SUP-F2: editing
 
 Horizon 3. The browser adapter is a binary target of `consortium-cfg`.
-It adds no workspace member. See [CLN-G](../../roadmap/archive/2026/simplify.md#cln-g-package-consolidation)
+It adds no workspace member. See [CLN-G](../roadmap/archive/2026/simplify.md#cln-g-package-consolidation)
 for the related native CLI change.
 
 ### SUP-F2.1 Keep the WASM build working

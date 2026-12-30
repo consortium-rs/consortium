@@ -37,7 +37,7 @@ memory = { base = 0x00484000, length = 0x2000 }
 mtu    = 64
 
 # One shared descriptor + slots for the sensor channel, signalled over MU1
-# (Linux on side A, the CM33 on side B). The board DTS wires MU1 to the CM33
+# (Linux on side B, the CM33 on side A). The board DTS wires MU1 to the CM33
 # remoteproc node as the RPMsg mailbox; the generated DTS deletes those
 # `mboxes` so the kernel never drives it alongside us.
 #

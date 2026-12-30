@@ -1,18 +1,13 @@
-# SUP-D4: Complete generated trees
+# TCH-A Yocto integration
 
-**Status** Proposed under [TCH-A](../../roadmap/toolchain.md#tch-a-complete-platform-generation). The [current pipeline](../../toolchain/pipeline.md) produces
-fragments. The [SUP-B1 design](../../stale/pipeline.md#emission) records the decision
-on 2026-12-06 to ship Linux fragments and boot-firmware snippets first.
+_Tracked in the [roadmap](../roadmap/toolchain.md#tch-a-yocto-integration). Continues `2026/SUP-D4`. The [current pipeline](pipeline.md)
+produces fragments. The [2026 design](../stale/pipeline.md#emission) records the decision on 2026-12-06 to ship those first._
 
-## Scope
+Today the builder compiles a wrapper around the board DTS and `consortium.dtsi`, and board integrators apply the boot-firmware
+snippets themselves. TCH-A applies the same resource assignments to the board's own inputs, emits complete files, and builds them
+with the vendor's Yocto release. Reuse the existing analyses. The BSP still compiles the boot firmware.
 
-Today the builder compiles a wrapper around the board DTS and `consortium.dtsi`.
-Board integrators apply boot-firmware snippets themselves. SUP-D4 will apply the
-same resource assignments to board inputs and emit complete files. Reuse the
-existing analyses and extend board selection and ownership checks as described
-below. SysTick belongs to [SUP-D5](../../stale/pipeline.md#systick-sup-d5).
-
-## Planned outputs and checks
+## A1 Linux tree
 
 - **One resolved Linux tree.** The board tree is resolved, Consortium's edits are
   applied to it in place, and one `/ { }` is printed: no `&label { }` blocks, no second
@@ -27,6 +22,12 @@ below. SysTick belongs to [SUP-D5](../../stale/pipeline.md#systick-sup-d5).
   target and the board's secure-world defaults. Exactly one of the two is given, which
   replaces `[dts] base`. With fragments, a custom board needs none of this: the user
   includes `consortium.dtsi` in their own build.
+- **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
+  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
+  node, and places i.MX 93's `mu1` elsewhere.
+
+## A2 Boot configuration
+
 - **Complete boot-firmware files, as base plus edits.** The board's own file (or the
   preset's) is the base, Consortium rewrites the entries the manifest owns, and prints
   the whole file. This replaces the snippets:
@@ -34,10 +35,19 @@ below. SysTick belongs to [SUP-D5](../../stale/pipeline.md#systick-sup-d5).
     regions), its `-resmem.dtsi` (the regions RISAF entries hang off) and its
     `-rcc.dtsi` (flexgen channels for owned peripherals, PLLs left as they are);
   - i.MX 95: the System Manager configuration (grants and clock defaults).
+- **Names from the vendor release.** ST's OP-TEE `4.8.0-stm32mp-r1` accepts `st,stm32mp25-dma3` with three DMA cells. We print
+  `st,stm32-dma3` with four, which only upstream OP-TEE accepts.
+
+## A3 Layers
+
+Ship the generated files through `meta-consortium`, with appends for OP-TEE, ST's external device trees, `imx-system-manager` and the
+kernel. State the ST and NXP releases it supports and build each one.
+
+## A4 Conflicts and boot
+
 - **Conflicts against the base become errors.** An entry the base locks (`RIF_LOCK`),
   keeps secure (`RIF_SEC`: `I2C7` for the STPMIC2, `IWDG1`), or gives to another core,
   and that the manifest assigns differently, is reported with the owner it already has.
   This adds the A-core's secure world as an owner the IR can name.
-- **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
-  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
-  node, and places i.MX 93's `mu1` elsewhere.
+- **A clean build boots.** Each reference board boots from a clean `bitbake` without manual edits, then passes
+  [SUP-F1 and SUP-F3](../roadmap/support.md#sup-f-remaining-driver-checks), which fail if a grant is missing.

@@ -31,15 +31,26 @@
         status = "okay";
     };
 
-    mu1@44220000 {
-        compatible = "generic-uio";
-        linux,uio-name = "mu1";
-        reg = <0x0 0x44220000 0x0 0x10000>;
-        interrupt-parent = <&gic>;
-        interrupts = <0 21 4>;
-        clocks = <&clk IMX93_CLK_MU1_A_GATE>;
-        status = "okay";
+    mu1-bus {
+        compatible = "simple-pm-bus";
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+        clocks = <&clk IMX93_CLK_MU1_B_GATE>;
+
+        mu1@44230000 {
+            compatible = "generic-uio";
+            linux,uio-name = "mu1";
+            reg = <0x0 0x44230000 0x0 0x10000>;
+            interrupt-parent = <&gic>;
+            interrupts = <0 22 4>;
+            status = "okay";
+        };
     };
+};
+
+&mu1 {
+    status = "disabled";
 };
 
 &sram {

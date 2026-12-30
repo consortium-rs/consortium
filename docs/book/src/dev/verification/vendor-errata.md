@@ -2,10 +2,12 @@
 
 Every hardware project collects these. Here are ours.
 
-This page records each place where a vendor document, header, SDK or BSP recipe is
+This page records each place where a vendor document, header, SDK, firmware or BSP recipe is
 wrong, ambiguous or inconsistent, what Consortium uses instead, and where that decision lives. Each
 entry names the revision it was found in, because vendors fix their material: check
 whether a newer revision still has the problem before relying on the workaround.
+
+To report an entry or send a fix, see [Upstreaming Vendor Errata](upstreaming.md).
 
 Where a fix is a patch, the patch header says the same thing in brief. This page
 collects the reasons in one place.
@@ -17,7 +19,9 @@ collects the reasons in one place.
 | [MP21 LPTIM2 HPDMA requests](#stm32mp21-lptim2-hpdma-requests)                              | ST     | header       | open           |
 | [MP21 MSI frequency](#stm32mp21-msi-frequency)                                              | ST     | datasheet    | no             |
 | [eDMA5 GPIO5 requests](#imx-95952-edma5-gpio5-requests)                                     | NXP    | header       | open           |
+| [i.MX 93 eDMA4 channel spacing](#imx-93-edma4-channel-spacing)                              | NXP    | header       | no             |
 | [FRO accuracy](#imx-95952-fro-accuracy)                                                     | NXP    | datasheet    | no             |
+| [i.MX 93 M33 stop](#imx-93-m33-stop-in-tf-a)                                                | NXP    | firmware     | no             |
 | [`imx-gpu-sdk` recipe](#imx-gpu-sdk-recipe)                                                 | NXP    | BSP recipe   | no             |
 | [Family and core names across repositories](#family-and-core-names-across-nxp-repositories) | NXP    | naming       | no             |
 | [FRDM-i.MX93 header pin 1](#frdm-imx93-expansion-header-pin-1)                              | NXP    | board manual | no             |
@@ -38,12 +42,12 @@ collects the reasons in one place.
 
 ### STM32MP2 RTC and TAMP `HWCFGR` fields
 
-- **Found in:** STM32CubeMP2 v1.3.2, still in v1.4.0, every CM33 and CM0+ device header.
+- **Found in:** STM32CubeMP2 v1.3.2, still in v1.4.0, all 96 device headers (CM33, CM0+ and CA35).
 - **What it says:** `RTC_HWCFGR_RIF` sits at bit 24, on top of `TRUST_ZONE`, while its
-  own mask comment says `0xF0000000`. `TAMP_HWCFGR1_INT_TAMPER` takes `ACTIVE_TAMPER`'s
-  position and mask, while its mask comment says `0xFFFF0000`.
-- **What we use:** bits 31:28 and 31:16, as the mask comments say (and as STM32U5 lays
-  out `TAMP_HWCFGR1`). Without the fix, `chiptool check` rejects the overlapping
+  own mask comment says `0xF0000000`. `TAMP_HWCFGR1_INT_TAMPER` takes `TAMPER`'s
+  position and `ACTIVE_TAMPER`'s mask, while its mask comment says `0xFFFF0000`.
+- **What we use:** bits 31:28 and 31:16, as the mask comments say. ST's STM32MP1 headers
+  define `INT_TAMPER` at 31:16 too. Without the fix, `chiptool check` rejects the overlapping
   fields.
 - **Where:** `scripts/pac/patches/STM32CubeMP2/0001-rtc-tamp-hwcfgr-fields.diff`.
 - **Status:** not reported.
@@ -90,6 +94,26 @@ collects the reasons in one place.
   [mcux-devices-imx#5](https://github.com/nxp-mcuxpresso/mcux-devices-imx/issues/5), no
   reply since 2026-11-05.
 
+### i.MX 93 eDMA4 channel spacing
+
+- **Found in:** MCUXpresso SDK 26.09.00 for MIMX9352, `periph/PERI_DMA4.h`. Still in
+  mcux-devices-imx `52d0103f79` (17 December 2026), where i.MX 93W has the same step.
+  `PERI_DMA5.h` for i.MX 95, 952, 943 and 937 uses 0x8000.
+- **What it says:** the channel registers start at 0x10000 with an array step of 0x1000,
+  which puts channel 18 at `0x4202_2000`.
+- **What we use:** a step of 0x8000, which puts channel 18 at `0x420A_0000`. NXP's own
+  driver does the same: `EDMA_CHANNEL_ARRAY_STEP` in the SDK's `fsl_edma_soc.h` is
+  0x8000 for every i.MX 93 controller except DMA3. Linux uses 0x8000 too
+  (`imx93_data4` in `fsl-edma-main.c`), and its 0x210000 register window for the
+  controller is exactly 0x10000 plus 64 channels of 0x8000. eDMA3's step is 0x10000 in
+  all of these sources.
+- **Seen on hardware:** on 2026-12-30 an FRDM-i.MX93 M33 took a precise bus fault at
+  `0x4202_2000` ([log](log/dec-30-hardware-evaluation.md#step-25-second-run-bus-fault-on-edma4)).
+  With the 0x8000 step, the same test received 1,000,000 bytes through channel 18.
+- **Where:** `ChannelRegisters::claim` in `consortium-hal-imx9/src/dma.rs`, and the
+  channel's TRDC grant in `consortium-cfg/src/emit/platform/imx93.rs`.
+- **Status:** not reported.
+
 ### i.MX 95/952 FRO accuracy
 
 - **Found in:** IMX95IEC Rev. 8 p. 30, IMX952IEC Rev. 4 p. 24.
@@ -115,6 +139,30 @@ collects the reasons in one place.
 - **Where:** [Runtime runs, FRDM-i.MX93](index.md#frdm-imx93) and
   [Platform runs, FRDM-i.MX93](index.md#frdm-imx93-sup-c29).
 - **Status:** not reported.
+
+### i.MX 93 M33 stop in TF-A
+
+- **Found in:** `plat/imx/imx93/src.c`, `IMX_SIP_SRC_M4_STOP`, in upstream TF-A and NXP's
+  `lf_v2.14`, on 30 December 2026.
+- **What it does:** it starts WDOG1 with a timeout of 1000 ticks at 32 kHz, then loops
+  while `FUNC_STAT[RST_STAT]` is 0. The reference manual (IMX93RM Rev. 7, 32.5.3.29) defines
+  0 as reset asserted and 1 as reset released, so the loop waits for the wrong state.
+  The call returns about 30 ms before the M33 is reset, and Linux reports `offline`.
+- **What we use:** the hardware runners wait one second after a stop. Loading another image
+  sooner can overwrite code that is still running.
+- **Where:** `scripts/hil/run.sh`, `scripts/hil/rpmsg/run.sh`, and the
+  [30 December log](log/dec-30-hardware-evaluation.md#step-210-likely-cause-the-m33-still-runs-after-a-stop).
+- **Symptom:** the new image loads over running code, the M33 faults, and the boot ROM can
+  reset the whole board. U-Boot then prints `Reset Status: M33_REQ`.
+- **Still present:** upstream master `1776a4e6c9` (29 December 2026). The file has not changed since
+  the commit that added M33 support, `75c5ca2d5a` (2 July 2026), and TF-A's Gerrit shows no other
+  change to it. `lf_v2.14` is NXP's newest branch.
+- **Status:** not reported. Measured on FRDM-i.MX93 on 30 December 2026: the M33 ran for 30.3 ms after
+  Linux reported `offline`, in 5 of 5 stops. With a patched TF-A it had stopped before that in
+  5 of 5, and restarts worked without the wait
+  ([steps 2.12 and 2.16](log/dec-30-hardware-evaluation.md#steps-212-and-216-measurements-for-the-tf-a-patch)).
+  That this caused the board resets is likely, not proven. The patches are
+  [ready to send](upstreaming.md#the-tf-a-patch). Keep the wait until a fixed TF-A is common.
 
 ### `imx-gpu-sdk` recipe
 

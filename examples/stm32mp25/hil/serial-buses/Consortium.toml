@@ -37,10 +37,18 @@ mtu           = 128
 [clock.hse]
 rate = 40_000_000
 
+# SPI6: PLL5 (532 MHz) / 4 = 133 MHz, as OP-TEE sets it on the DK.
+[clock.pll5]
+source   = "hse"
+frefdiv  = 5
+fbdiv    = 133
+postdiv1 = 1
+postdiv2 = 2
+
 [clock.ck_flexgen_18]
-source = "hsi"
+source = "pll5"
 prediv = 1
-findiv = 1
+findiv = 4
 
 [peripheral.spi6]
 owner    = "cm33"
@@ -53,7 +61,7 @@ pin.sck  = "PF7"
 owner     = "cm33"
 secure    = false
 frequency = 400_000
-pin.scl   = { drive = "open-drain", pad = "PF2", speed = "very-high" }
+pin.scl   = { drive = "open-drain", pad = "PB5", speed = "very-high" }
 pin.sda   = { drive = "open-drain", pad = "PF0", speed = "very-high" }
 
 [peripheral.i2c8]

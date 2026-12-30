@@ -20,7 +20,7 @@ mode=$1
 case "$mode" in
   c-linux) APP=rpmsg-counter-c ;;
   c-firmware) APP=rpmsg-counter-app ;;
-  pair|tty|memory|openamp|debug) ;;
+  pair|tty|memory|openamp|debug|timing|memory-timing|trace) ;;
   *) exit 2 ;;
 esac
 seconds=${DURATION:-600}
@@ -35,7 +35,13 @@ firmware="$DIST/firmware/$FW.elf"
 test -r "$firmware"
 [ "$mode" = tty ] || test -x "$DIST/app/$APP"
 stop() {
-  if [ "$(cat "$RPROC/state")" != offline ]; then echo stop >"$RPROC/state"; fi
+  if [ "$(cat "$RPROC/state")" != offline ]; then
+    echo stop >"$RPROC/state"
+    # TF-A on i.MX 93 returns before the watchdog resets the M33, about 30 ms
+    # later. Loading a new image earlier overwrites code that is still running.
+    # STOP_WAIT=0 drops the wait, to test a TF-A with that fixed.
+    [ "$BOARD" != imx93 ] || sleep "${STOP_WAIT:-1}"
+  fi
   test "$(cat "$RPROC/state")" = offline
 }
 start() {
@@ -43,7 +49,30 @@ start() {
   test "$(cat "$RPROC/state")" = running
 }
 probe() {
-  timeout "$(($1+60))" "$DIST/app/$APP" "$1"
+  if [ "$mode" != debug ] || ! command -v awk >/dev/null; then
+    timeout "$(($1+60))" "$DIST/app/$APP" "$1"
+    return
+  fi
+  # The firmware logs every echo, which is hundreds of megabytes in a full run.
+  # Keep the first lines of each probe and count the rest.
+  {
+    timeout "$(($1+60))" "$DIST/app/$APP" "$1" && code=0 || code=$?
+    echo "$code" >"$LOG.status"
+  } 2>&1 | awk '
+    /HIL RPMsg echo/ { echoes++; if (echoes > 20) next }
+    /debug records lost/ {
+      reports++
+      # The console colors its fields, also between the name and the number.
+      text = $0
+      gsub(/\033\[[0-9;]*m/, "", text)
+      if (match(text, /count=[0-9]+/)) lost += substr(text, RSTART + 6, RLENGTH - 6)
+      if (reports > 20) next
+    }
+    { print; fflush() }
+    END { printf "debug console: %d echo lines, %d records lost in %d reports\n", echoes, lost, reports }'
+  code=$(cat "$LOG.status")
+  rm -f "$LOG.status"
+  return "$code"
 }
 # Linux allocates the device number at probe time, including after restarts.
 counter_device() {
@@ -101,6 +130,12 @@ sequence=65535 value=4294967295 result=0" ]
     [ "$reply" = "$token" ]
     echo "R6 PASS Linux rpmsg_tty" ;;
   openamp) probe 0; echo "R5 PASS OpenAMP" ;;
+  timing|memory-timing) probe 0; echo "TIMING PASS" ;;
+  # The controller logs to a memory ring, so this also reports a link that never opens.
+  trace)
+    ls /sys/class/uio
+    timeout 30 "$DIST/app/$APP" 0
+    echo "TRACE PASS" ;;
   memory) probe "$seconds"; echo "CIPC baseline" ;;
   pair|debug)
     if [ "$mode" = debug ]; then

@@ -9,6 +9,10 @@ METAL := $(BUILD)/libmetal/lib
 # Zero unused bytes after the service name in OpenAMP’s fixed-size NS frame.
 AMP_DEFS := -ftrivial-auto-var-init=zero -DMETAL_INTERNAL -DMETAL_MAX_DEVICE_REGIONS=2 -DNO_ATOMIC_64_SUPPORT \
             -DVIRTIO_DEVICE_SUPPORT=1 -DVIRTIO_DRIVER_SUPPORT=0 -DVQ_RX_EMPTY_NOTIFY=0
+# ECHO=1 builds the raw echo peer for R5 in place of the counter for R8.
+ifeq ($(ECHO),1)
+AMP_DEFS += -DRPMSG_ECHO
+endif
 AMP_INC := -I../../common -I$(CUBE)/Drivers/CMSIS/Core/Include \
            -I$(OA)/include -I$(BUILD)/headers/lib/include
 AMP_SRC := $(addprefix $(OA)/,utils/utilities.c remoteproc/remoteproc_virtio.c rpmsg/rpmsg.c rpmsg/rpmsg_virtio.c virtio/virtio.c virtio/virtqueue.c) \

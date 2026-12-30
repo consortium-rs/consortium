@@ -8,9 +8,9 @@ resources
 2: DoorbellChannel { block: "MU1", chan: 7 } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33.chan Declared
 3: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
-  Core(Ap) Rw ipc.channel[0].party.linux Declared
-4: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+4: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
 5: Memory("ipc.channel[0].config.memory") SharedMemory(MemoryRegion { base: 4718592, length: 16384 })
   Core(Ap) Rw ipc.channel[0].config.memory Declared
   Core(Mcore(Cm33)) Rw ipc.channel[0].config.memory Declared
@@ -35,7 +35,7 @@ resources
 16: Clock("osc_32k") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 
 functions
-IpcChannel(IpcChannel { name: "echo", declaration: 0, memory: ResourceId(5), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(3), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(4), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 495, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "echo", declaration: 0, memory: ResourceId(5), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(4), data: ResourceId(1), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(3), data: ResourceId(2), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 495, codec: Postcard, cached: false })
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(12), ResourceId(6), ResourceId(7), ResourceId(8)] }
 TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(0)), clock: Some(ResourceId(14)) }
 SecureStage { core: Mcore(Cm33), regions: [ResourceId(9), ResourceId(10)] }

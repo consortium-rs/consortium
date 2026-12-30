@@ -109,7 +109,8 @@ overrides separate (`CONSORTIUM_HMI_FETCH_CMD` and `CONSORTIUM_HMI_BUILD_CMD`).
 ## Validation
 
 - `just test toolchain host` covers `consortium-data`, `consortium-cfg`,
-  `consortium-builder` and `csti`. For CLI views and KiCad checks alone use
+  `consortium-builder` and `csti`. CI runs its two halves in parallel, as
+  `just test toolchain cfg` and `just test toolchain build`. For CLI views and KiCad checks alone use
   `cargo test -p csti --test views --test eda`.
 - Snapshot changes are accepted automatically outside CI and reviewed in git:
   `.cargo/config.toml` sets `INSTA_UPDATE=always`, and `consortium-cfg`'s

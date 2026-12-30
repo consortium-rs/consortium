@@ -76,13 +76,13 @@ resources
 36: DoorbellChannel { block: "MU2", chan: 7 } Doorbell { database_index: 1 }
   Core(Mcore(Cm33)) Rw ipc.channel[1].party.cm33.chan Declared
 37: DoorbellWindow { block: "MU1", side: A } Doorbell { database_index: 0 }
-  Core(Ap) Rw ipc.channel[0].party.linux Declared
-38: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
   Core(Mcore(Cm33)) Rw ipc.channel[0].party.cm33 Declared
+38: DoorbellWindow { block: "MU1", side: B } Doorbell { database_index: 0 }
+  Core(Ap) Rw ipc.channel[0].party.linux Declared
 39: DoorbellWindow { block: "MU2", side: A } Doorbell { database_index: 1 }
-  Core(Ap) Rw ipc.channel[1].party.linux Declared
-40: DoorbellWindow { block: "MU2", side: B } Doorbell { database_index: 1 }
   Core(Mcore(Cm33)) Rw ipc.channel[1].party.cm33 Declared
+40: DoorbellWindow { block: "MU2", side: B } Doorbell { database_index: 1 }
+  Core(Ap) Rw ipc.channel[1].party.linux Declared
 41: Memory("dbg.cm33.memory") SharedMemory(MemoryRegion { base: 4734976, length: 8192 })
   Core(Ap) Rw dbg.cm33.memory Declared
   Core(Mcore(Cm33)) Rw dbg.cm33.memory Declared
@@ -183,8 +183,8 @@ Driver(Driver { name: "tpm3", instance: ResourceId(12), pins: [("ch0", ResourceI
 Driver(Driver { name: "usdhc1", instance: ResourceId(13), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(81)) })
 Driver(Driver { name: "usdhc2", instance: ResourceId(14), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(83)) })
 Driver(Driver { name: "wdog3", instance: ResourceId(15), pins: [], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(86)) })
-IpcChannel(IpcChannel { name: "control", declaration: 1, memory: ResourceId(43), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(39), data: ResourceId(35), ack: Some(ResourceId(33)), message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(40), data: ResourceId(36), ack: Some(ResourceId(34)), message: "SensorReading" }], instance: Some(2), mtu: 256, codec: Postcard, cached: false })
-IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(42), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(37), data: ResourceId(31), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(38), data: ResourceId(32), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "control", declaration: 1, memory: ResourceId(43), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(40), data: ResourceId(35), ack: Some(ResourceId(33)), message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(39), data: ResourceId(36), ack: Some(ResourceId(34)), message: "SensorReading" }], instance: Some(2), mtu: 256, codec: Postcard, cached: false })
+IpcChannel(IpcChannel { name: "sensor", declaration: 0, memory: ResourceId(42), endpoints: [IpcEndpoint { party: AcoreNonSecure, window: ResourceId(38), data: ResourceId(31), ack: None, message: "Command" }, IpcEndpoint { party: Mcore { name: Cm33, index: None, secure: false }, window: ResourceId(37), data: ResourceId(32), ack: None, message: "SensorReading" }], instance: Some(1), mtu: 128, codec: Postcard, cached: false })
 DebugRing { core: Mcore(Cm33), memory: ResourceId(41), mtu: 64 }
 Remoteproc { core: Mcore(Cm33), regions: [ResourceId(50), ResourceId(44), ResourceId(45), ResourceId(46)] }
 TimeDriver { core: Mcore(Cm33), timer: Some(ResourceId(7)), clock: Some(ResourceId(69)) }
