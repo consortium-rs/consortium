@@ -65,7 +65,7 @@ Verify with OpenSTLinux before running on hardware. Physical runs remain pending
   and prepared builds without CLI recursion. Confirmed rust-analyzer
   completion and go-to-definition for `init` on Linux and Cortex-M33.
   The toolchain, composition and maintenance suites passed. Board runs
-  remain under [COM-A3](../roadmap/board-runs.md#communication-checks).
+  remain under [COM-C1](../roadmap/communication.md#com-c-wired-links).
 
 ## Dec 25, 2026
 

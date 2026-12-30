@@ -2,13 +2,15 @@
 
 ## Start here · Board runs
 
-Start the [board checklist](board-runs.md) in December 2026. Carry each unfinished
-board and test combination into 2027 under its original ID. Close a row as soon as
-its evidence is recorded, even if that happens before January. Independent design
-and host work can proceed while a board or fixture is unavailable.
+The [December 2026 board runs](board-runs.md) are closed (2026-12-30), so 2027 starts
+with none of them open. They give a cold-boot baseline on all three boards. Use it to
+tell a driver failure from a transport failure, then repeat the same workloads after
+warm resets in [INT-A](integration.md#int-a-warm-resets).
 
-The first priority is to establish a cold-boot baseline. Use it to tell a driver
-failure from a transport failure, then repeat the same workloads after warm resets.
+What did not run has a 2027 item, and none of it blocks other work: wired links in
+[COM-C1](communication.md#com-c-wired-links), driver gaps in
+[SUP-F](support.md#sup-f-remaining-driver-checks), and the i.MX 93 UID in
+[EXP-C3](expansion.md#imx-93).
 
 ## Six tracks
 
@@ -50,12 +52,14 @@ estimates and the [earlier ID map](archive/2026/index.md#old-id-map). The
 and dated plans use their original IDs. Qualify ambiguous references with the
 year, for example `2026/COM-A3`. New work on these six pages uses 2027 IDs.
 
-| 2026 work                                 | Where to continue                      |
-| ----------------------------------------- | -------------------------------------- |
-| SUP-D2.1, SUP-E1.1–6, COM-A3, COM-B1.7–8  | [Board runs](board-runs.md)            |
-| SUP-D4, SUP-F2, SUP-G1–2, SUP-H           | [TCH-A, B/C, D, H](toolchain.md)       |
-| SUP-E2, SUP-D3, BRD-A/B                   | [SUP-A, B, C–E](support.md)            |
-| COM-B2, COM-C1, COM-C3, deferred SUP-E1.7 | [COM-A/D, E, F/G, H](communication.md) |
-| EXP-A/B, EXP-D crypto, EXP-C inference    | [EXP-A/B, C, D](expansion.md)          |
-| SUP-R0, R5 and R6                         | [INT-A](integration.md)                |
-| CLN-A, F3 and G2                          | [MNT-A](maintenance.md)                |
+| 2026 work                                 | Where to continue                           |
+| ----------------------------------------- | ------------------------------------------- |
+| SUP-D2.1, SUP-E1.1–6, COM-B1.7–8          | Done, see [board runs](board-runs.md)       |
+| Gaps in SUP-E1, SUP-D2.1 on i.MX 93       | [SUP-F](support.md), [EXP-C3](expansion.md) |
+| COM-A3                                    | [COM-C1](communication.md)                  |
+| SUP-D4, SUP-F2, SUP-G1–2, SUP-H           | [TCH-A, B/C, D, H](toolchain.md)            |
+| SUP-E2, SUP-D3, BRD-A/B                   | [SUP-A, B, C–E](support.md)                 |
+| COM-B2, COM-C1, COM-C3, deferred SUP-E1.7 | [COM-A/D, E, F/G, H](communication.md)      |
+| EXP-A/B, EXP-D crypto, EXP-C inference    | [EXP-A/B, C, D](expansion.md)               |
+| SUP-R0, R5 and R6                         | [INT-A](integration.md)                     |
+| CLN-A, F3 and G2                          | [MNT-A](maintenance.md)                     |

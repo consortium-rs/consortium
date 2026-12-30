@@ -8,7 +8,7 @@
 
 ## MNT-B Hardware automation
 
-- [ ] Capture fixture capabilities, board ID, image checksums, wiring and peer versions alongside the [opening runs](board-runs.md). Distinguish failed, skipped and blocked stages.
+- [ ] Capture fixture capabilities, board ID, image checksums, wiring and peer versions alongside each run, as in the [December runs](board-runs.md). Distinguish failed, skipped and blocked stages.
 - [ ] Automate power cycling, serial capture, timeouts and evidence export where the fixture permits. Redact device identifiers. Replay a failed stage without losing its original log.
 - [ ] Add INT-A restart modes only after recording cold-start results. Compare runs by board, configuration and reset method.
 

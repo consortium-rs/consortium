@@ -1,6 +1,6 @@
 # Communication (COM)
 
-Start with the [board runs](board-runs.md#communication-checks). Reuse the
+The [2026 board runs](board-runs.md#communication-checks) are closed. Reuse their
 graded workloads to compare new endpoints against known peers.
 
 ## COM-A C interoperability
@@ -23,9 +23,12 @@ reverse until 30 December 2026. The database now gives them the same sides, and 
 - [x] Generate a `simple-pm-bus` parent for the MU1 and MU2 UIO nodes. `generic-uio` does not enable the side B clock. Done (2026-12-30)
 - [ ] Repeat the i.MX 93 UART, timer and wired UART runs. The memory and platform runs pass. The rebuilt suites are staged.
 
-## COM-C Wired MCU adapters
+## COM-C Wired links
 
-- [ ] Bind UART and CAN capabilities from `embassy-stm32`, `embassy-nrf`, `embassy-nxp` and `esp-hal` as available. Start with one UART peer, then reuse W1–W9 for supported links. Keep chip configuration in the application.
+C1 is `2026/COM-A3`. It needs a 3.3 V USB-UART adapter, and for CAN a transceiver on the DK and a cable to a second CAN node.
+
+- [ ] **C1** Grade [W1–W9](../verification/index.md#wired-ipc-com-a3) on STM32MP25 and i.MX 93 with a physical peer: UART first, then classic CAN and CAN FD separately. Include startup, error recovery, reconnect, latency and throughput.
+- [ ] **C2** Bind UART and CAN capabilities from `embassy-stm32`, `embassy-nrf`, `embassy-nxp` and `esp-hal` as available. Start with one UART peer, then reuse the C1 checks for supported links. Keep chip configuration in the application.
 
 ## COM-D Zenoh bridge
 

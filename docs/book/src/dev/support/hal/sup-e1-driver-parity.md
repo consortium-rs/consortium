@@ -1,6 +1,6 @@
 # SUP-E1: Per-Driver Parity with Embassy
 
-**Status:** E1.1–E1.6 are implemented and await hardware verification. Roadmap items:
+**Status:** E1.1–E1.6 are done (2026-12-30). [SUP-F](../../roadmap/support.md#sup-f-remaining-driver-checks) has the follow-up runs. Roadmap items:
 [`SUP-E1.1`–`E1.6`](../../roadmap/board-runs.md#driver-checks--sup-e1). The gap list it works
 from is the [gap analysis](../../stale/references/embassy-gap.md#sup-e-breadth).
 
@@ -68,7 +68,7 @@ payload width applies with parity disabled.
   requires a link node.
 - Register-image tests cover frame setup, and the STM32 ring test drives a
   fake DMA counter across a wrap. [HWCHK-E1.1](../../verification/index.md#uart-loopback)
-  specifies the pending 7E1, 9N1, CTS/RTS and million-byte IPC board runs.
+  specifies the 7E1, 9N1, CTS/RTS and million-byte IPC board runs.
 
 ## SUP-E1.2 SPI
 
@@ -91,7 +91,7 @@ from 4 to 32 bits within the selected FIFO access width and instance capability.
   pins, and accepts either an external bit clock or a generated sample clock.
 
 Register-image and compile-fail tests cover configuration and DMA request typing.
-[HWCHK-E1.2](../../verification/index.md#serial-buses) exercises 8- and 16-bit DMA on the DK header. A 32-bit transfer needs a full SPI instance on a separate fixture. Board runs are pending.
+[HWCHK-E1.2](../../verification/index.md#serial-buses) exercises 8- and 16-bit DMA on the DK header. A 32-bit transfer needs a full SPI instance on a separate fixture.
 
 ## SUP-E1.3 I2C
 
@@ -110,7 +110,7 @@ for fast open-drain switching through pinctrl.
 
 Host tests cover timing register images at 100 kHz, 400 kHz and 1 MHz.
 [HWCHK-E1.3](../../verification/index.md#serial-buses) exercises a controller,
-target, repeated START and ten-bit addressing. Board runs are pending.
+target, repeated START and ten-bit addressing.
 
 ## SUP-E1.4 DMA
 
@@ -118,7 +118,7 @@ target, repeated START and ten-bit addressing. Board runs are pending.
 The OP-TEE snippet stages the channel CID grants and the M33 clock gate. Both
 HALs apply `TransferOptions` when starting a transfer and build finite
 scatter-gather lists through `ScatterGatherBuilder`. The
-[board runs](../../verification/index.md#dma-scatter) are pending.
+[board run](../../verification/index.md#dma-scatter) passed on i.MX 93. STM32MP25 is SUP-F1.
 
 **Plan.**
 
@@ -156,7 +156,7 @@ extended identifiers with `Filters`, and use `CanTransport::new_filtered` to
 pass the transport's receive identifier to the controller constructor. An
 opt-in transmit FIFO accepts multiple frames in submission order. On STM32MP2,
 `region_bytes` sizes the message RAM reservation. The
-[board runs](../../verification/index.md#can-loopback) are pending.
+[board runs](../../verification/index.md#can-loopback) passed on STM32MP25 and i.MX 93.
 
 **Plan.**
 
@@ -190,8 +190,7 @@ then FD at 2 Mbit/s data phase between two boards or in loopback.
 register API. `InputCapture::new` and `PwmInput::new` take
 `CaptureInterruptHandler<T>` bound to the timer's capture/compare vector or
 global vector. Both drivers use `new_blocking` for blocking capture. The i.MX 9
-TPM provides `Qei` and `OnePulse`. The [board runs](../../verification/index.md#timer-loopback)
-are pending.
+TPM provides `Qei` and `OnePulse`. The [board runs](../../verification/index.md#timer-loopback) passed on STM32MP25 and i.MX 93.
 
 **Plan.**
 

@@ -28,7 +28,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 - **cfg, breaking.** On i.MX 93 the M33 uses side A of MU1 and MU2 for memory channels too, and Linux side B. Rebuild the firmware, application and device tree together.
 - **PMI.** The i.MX 93 secure stage restores the resource table that the boot ROM overwrites, and records secure faults instead of resetting the SoC.
 - **Boards.** The [board pin reference](boards.md#expansion-headers) maps every position on the three expansion headers and both FRDM custom headers.
-- **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. Board verification remains open.
+- **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. It passed on 30 December.
 - **HMI.** [CLN-G1](maintenance.md#cln-g1-cog-bindings) moves raw Cog bindings and native packaging to an independent repository. The WebKit adapter uses `cogcore-sys` 0.8.0 from crates.io.
 - **Examples, CLI.** [CLN-D](maintenance.md#dec-26-2026) is complete with the family project layout and automatic endpoint generation.
 - **IPC.** [C/Rust counter tests](communication.md#rpmsg-counter-interoperability) now exercise the RPMsg remote endpoint and virtqueues in both directions as part of the transport host suite.

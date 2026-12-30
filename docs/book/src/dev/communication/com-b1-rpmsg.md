@@ -10,7 +10,7 @@ Application and debug endpoints share discovery, address allocation and
 restart handshake. Application messages retain backpressure. Debug frames
 may be dropped to protect application traffic. Generated channels and both debug backends are available.
 [Hardware interoperability and debug stress tests](../roadmap/board-runs.md#communication-checks)
-remain open.
+passed on all three boards.
 
 ## Transport overview
 
@@ -416,7 +416,8 @@ and mailbox generation. See the [build results](../changelog/communication.md#de
 
 ### COM-B1.7 Board runs
 
-See the [HIL runbook](../verification/index.md#rpmsg-board-runs) for the implemented suites. Hardware results remain pending.
+See the [HIL runbook](../verification/index.md#rpmsg-board-runs) for the implemented suites and the
+[30 December log](../verification/log/dec-30-hardware-evaluation.md) for the results.
 
 Graded stages, run with `scripts/hil/run.sh`, on STM32MP257F-DK first, then the two i.MX
 boards:
@@ -454,7 +455,7 @@ Version 1 uses eight queue slots and the ten-byte header below. Sequence
 and drop counters wrap modulo 2³². Per session the first record reports
 the cumulative drops. Later records report the larger of the sequence gap
 and the increase in drops. Firmware attempts one send per poll. Hardware
-acceptance remains open.
+acceptance passed on 30 December 2026.
 
 A Linux application should be able to read firmware `defmt` logs through
 the RPMsg link it already uses for IPC. A board that needs logs before

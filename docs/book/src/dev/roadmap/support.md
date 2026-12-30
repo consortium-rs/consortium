@@ -5,7 +5,7 @@
 Use the [peripheral inventory](../support/hal/sup-e2-peripherals.md) to check
 ownership before exposing a block. For each driver verify chip data, PAC, HAL,
 generated claims and error handling, then record a hardware result per target.
-Existing driver evaluations are on the [opening checklist](board-runs.md#driver-checks--sup-e1).
+The [2026 driver checks](board-runs.md#driver-checks--sup-e1) are done. [SUP-F](#sup-f-remaining-driver-checks) lists what they left out.
 
 | ID     | Target                  | First hardware result                                                               |
 | ------ | ----------------------- | ----------------------------------------------------------------------------------- |
@@ -50,6 +50,16 @@ data, ownership, boot, timing, interrupts, one peripheral and IPC on its own ima
 ## SUP-E Further vendors
 
 - [ ] Evaluate further TI parts such as AM62x and Renesas RZ/G or RZ/V against board access, BSP support and RPMsg interoperability. Budget a parser, signal database, PAC, HAL and a reproducible boot per selected family.
+
+## SUP-F Remaining driver checks
+
+The `2026/SUP-E1` drivers each passed on at least one board. These runs cover the other boards and modes.
+Pins come from the [board pin reference](../verification/board-pins.md).
+
+- [ ] **F1 STM32MP25 DMA scatter** Rebuild OP-TEE with the LPDMA and LPSRAM3 grants, then run the staged E14 suite on HPDMA3 and LPDMA. No jumpers.
+- [ ] **F2 i.MX 93 SPI and I²C** Write the suite for P11: LPSPI3 with 19–21, then LPI2C4 to LPI2C5 with 3–27 and 5–28. Check pull-ups and Linux ownership first.
+- [ ] **F3 i.MX 95 drivers** Check the M7's System Manager grants and the header selectors, then port the UART, SPI, I²C and timer suites to J19. Internal CAN loopback and DMA scatter need no pins.
+- [ ] **F4 Untested modes** RS-485, SPI target mode, hardware chip select, 32-bit SPI frames and I²S. Add one when a user or a fixture needs it.
 
 ## Board qualification
 

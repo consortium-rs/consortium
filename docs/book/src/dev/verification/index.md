@@ -738,7 +738,8 @@ sh run.sh stm32mp25 uart dist-uart
 ```
 
 The runner allows 150 seconds for the million-byte transfer and grades the
-firmware's `HIL E11 PASS` or `HIL E11 FAIL` line. Board runs are pending.
+firmware's `HIL E11 PASS` or `HIL E11 FAIL` line. Both boards passed on
+[30 December](log/dec-30-hardware-evaluation.md).
 
 ## Serial buses
 

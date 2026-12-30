@@ -61,8 +61,8 @@ Preserve the PMI ABI and verify the Secure image layout before enabling PSA.
 ### EXP-C3 Full ELE support
 
 Build `consortium-cry-ele` as the direct NXP provider for i.MX 93, 95 and 952.
-The [HAL UID check](board-runs.md#ele-uid--sup-d21) proves one GET_INFO
-exchange when graded. It gives no assurance about access to other services.
+The [HAL UID check](board-runs.md#ele-uid--sup-d21) proved one GET_INFO
+exchange on the FRDM-i.MX95. It gives no assurance about access to other services.
 Keep that narrow HAL API usable independently of Expansion.
 
 - [ ] Inventory the supported NXP SDK calls, licenses, firmware versions and grants by core. Publish a capability matrix with explicit gaps.
@@ -75,6 +75,8 @@ Keep that narrow HAL API usable independently of Expansion.
 For direct ELE, check the M33 caller's permission to use the
 [RT S3MU window](https://github.com/nxp-mcuxpresso/mcux-devices-imx/blob/d0112c674564adbc10418148001d13b5541ed532/i.MX93/MIMX9352/MIMX9352_cm33_COMMON.h)
 (`MU_RT__S3MUA`) and the required ELE services.
+
+- [ ] Run the UID check on the M33 (`2026/SUP-D2.1`). Confirm the S3MU grant, the TRDC_A MBC0 memory 1 geometry and an ELE-writable buffer, write the M33 suite, then poll and repeat with the receive interrupt on IRQ 32. See the [known facts](../verification/index.md#other-imx-9-targets).
 
 #### i.MX 95 and 952
 

@@ -22,7 +22,7 @@ Keep the [cold-start procedure](board-runs.md) for every unqualified combination
 
 ## INT-D Observability
 
-- [ ] Expose endpoint state, build identity, grants, reset reason and transport counters through `csti status`, `logs` and `monitor`. Correlate timestamps across a restart and show gaps or dropped records.
+- [ ] Expose endpoint state, build identity, grants, reset reason and transport counters through `csti status`, `logs` and `monitor`. Correlate timestamps across a restart and show gaps or dropped records. Detach and reattach the debug console while application traffic continues, and record the total number of dropped log records (from `2026/COM-B1.8`).
 
 ## INT-E Reference systems
 
