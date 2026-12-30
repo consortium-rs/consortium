@@ -57,6 +57,7 @@ Statements in a run describe that run. Where a later run settles one, a note say
 | 2.16 | The same with the patched TF-A       | TF-A patch | [**PASS**](#steps-212-and-216-measurements-for-the-tf-a-patch), stopped in time in 5 of 5 stops, restarts pass without a wait                                                                                                                                 |
 | 2.17 | UART driver, M33 on side A           | COM-I      | **Pending**                                                                                                                                                                                                                                                   |
 | 2.18 | Timers, M33 on side A                | COM-I      | **Pending**                                                                                                                                                                                                                                                   |
+| 2.19 | Secure fault record                  | SUP-C2     | [**PASS**](#step-219-secure-fault-record), EXC_RETURN is saved correctly                                                                                                                                                                                      |
 | 4.1  | Wired CAN                            | COM-A3     | Postponed: no cable for the i.MX 95 peer                                                                                                                                                                                                                      |
 | 4.2  | Wired CAN FD                         | COM-A3     | Postponed: no cable for the i.MX 95 peer                                                                                                                                                                                                                      |
 
@@ -1217,6 +1218,31 @@ P7 passes too: after a restart without a reset, P1 to P6 pass again. A6 is `-`, 
 
 **Steps 2.17 and 2.18: pending.** The UART and timer suites are rebuilt for the new sides (`imx93-uart-mua`, `imx93-timer-mua`) and need
 `bench-imx93-mua.dtb`. The wired UART suite is rebuilt too. The CAN and scatter suites still use the old sides and `bench-imx93.dtb`.
+
+### Step 2.19: secure fault record
+
+**PASS**, `hil-imx93-20261230-132553.log`. The firmware (`f6e291a2…`) matches the staged image. It read the Secure address
+`0x30000000` from Non-secure code on purpose, and Linux stayed up.
+
+```text
+breadcrumb: 5ec0f047
+record: 5ec0fa17 00000000 00000000 00000048 30000000 e000ed38 2000e4a8 ffffffb9
+```
+
+| Word       | Value        | Meaning                                                                             |
+| ---------- | ------------ | ----------------------------------------------------------------------------------- |
+| SFSR       | `0x00000048` | AUVIOL and SFARVALID: a security attribution violation with a valid address         |
+| SFAR       | `0x30000000` | The address the firmware read                                                       |
+| CFSR, HFSR | `0`          | No bus or usage fault, and SecureFault was taken directly instead of as a HardFault |
+| BFAR       | `0xe000ed38` | Not valid, because CFSR is 0                                                        |
+| MSP_NS     | `0x2000e4a8` | In the firmware's Non-secure RAM                                                    |
+| EXC_RETURN | `0xffffffb9` | Taken to Secure from Non-secure thread mode on MSP                                  |
+
+This confirms the `__s_fault` fix on the board. The earlier handler overwrote `lr` before saving it, so its last word was a code address.
+The old handler was not run with this suite.
+
+The breadcrumb's low byte is `0x47`, not a reset step. The handler keeps the low byte of the first debug word, and by then that word held the
+ring's `CDBG` magic, which ends in `G` (`0x47`). A breadcrumb names a step only if the fault came before the debug ring started.
 
 ## FRDM-i.MX95
 

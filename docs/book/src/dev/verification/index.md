@@ -441,7 +441,8 @@ If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
 means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
 also finished initializing secure state, before reading the non-secure TCM
 vectors ([Dec 2 failure](log/dec-2-imx93-trustzone.md)). A fault marker
-`0x5ec0f0nn` retains the last step. A zero word leaves both a failed start and
+`0x5ec0f0nn` retains the last step, or reads
+`0x5ec0f047` once the debug ring was up. A zero word leaves both a failed start and
 a failure before the first OCRAM write possible. Check the kernel messages,
 TCM reload and reset vector before attributing it to either.
 
@@ -461,6 +462,23 @@ What to look for:
 - Not automated, from the plan: decision 3's measurement (start the CM33 from U-Boot
   before Linux's late cleanup, and record whether LPUART2's gate survives). Do it once
   by hand and note it in the log entry.
+
+### Secure fault record
+
+`hil/fault` checks the i.MX 93 secure stage's fault handler. The firmware reads the
+Secure alias `0x30000000` from Non-secure code. The handler records the fault at the
+start of system TCM (Linux address `0x20200000`) and stops the M33. The suite needs
+`memdump` beside `run.sh`, so build it once for the board:
+
+```sh
+aarch64-linux-gnu-gcc -O2 -static -o memdump scripts/hil/memdump.c
+```
+
+Run `sh run.sh imx93 fault dist-fault`. It doesn't start the application, and it needs
+no jumpers. F1 and F2 show that this start faulted and Linux stayed up. F3 checks that
+SFSR and SFAR name the Secure read. F4 checks that EXC_RETURN is `0xffffffb9`, or
+`0xffffffa9` with a live FPU context. The M33 stays stopped, so power-cycle the board
+before the next suite.
 
 ### FRDM-i.MX95 (SUP-C3.6)
 

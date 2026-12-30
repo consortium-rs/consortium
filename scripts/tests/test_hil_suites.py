@@ -109,6 +109,8 @@ class HilSuites(unittest.TestCase):
                     uid={"D3", "D3I"},
                 )
             else:
+                if board == "imx93":
+                    suites["fault"] = ids("F", 4)
                 suites.update(
                     uart={"E11"},
                     scatter={"E14"},
@@ -140,6 +142,10 @@ class HilSuites(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), f"rpmsg/{ipc[suite]}")
                         continue
                     rows = [line.split() for line in result.stdout.splitlines()]
+                    if suite == "fault":
+                        # The core stops in the fault handler, so no IPC stages.
+                        self.assertCountEqual([r[0] for r in rows], suites[suite])
+                        continue
                     self.assertCountEqual(
                         [r[0] for r in rows], baseline | suites[suite]
                     )

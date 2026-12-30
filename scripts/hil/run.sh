@@ -48,6 +48,7 @@ else
     imx95:tee) TEE=1 ;;
     imx95:refusal) PLATFORM=1 REFUSAL=1 ;;
     imx93:runtime|stm32mp25:runtime) RUNTIME=1 ;;
+    imx93:fault) ;;
     stm32mp25:serial-buses) SPI_CHECK=1 I2C_PARITY_CHECK=1 ;;
     stm32mp25:uart|imx93:uart) UART_CHECK=1 ;;
     stm32mp25:scatter|imx93:scatter) SCATTER_CHECK=1 ;;
@@ -215,6 +216,14 @@ if [ "$PLATFORM" = 1 ] && [ "$BOARD" = imx93 ] && [ "${RESTART:-0}" = 1 ]; then
 P7 yes restart without a reset: P1-P6 pass again"
 fi
 
+# This suite ends in the secure fault handler, before any IPC.
+if [ "$SUITE" = fault ]; then
+  STAGES="F1 yes secure fault handler ran in this start (breadcrumb in OCRAM)
+F2 yes fault recorded, with Linux still up
+F3 yes SecureFault at the Secure address the firmware read
+F4 yes EXC_RETURN names Non-secure thread mode"
+fi
+
 if [ "$DIST" = --stages ]; then
   if [ -n "${RPMSG_HIL:-}" ]; then
     echo "rpmsg/$RPMSG_HIL"
@@ -302,6 +311,9 @@ prepare_load() {
   if [ "$SUITE" = uid ]; then
     clear_region "$IPC_BASE" 256 || die "cannot clear the IPC descriptor"
     clear_region 0x88304000 16 || die "cannot clear the debug header"
+  elif [ "$SUITE" = fault ]; then
+    # F1 relies on this: a breadcrumb seen later comes from this start.
+    clear_region 0x20484000 16 || die "cannot clear the debug header"
   elif [ "$BOARD" = imx93 ] && [ "$PLATFORM" = 1 ]; then
     # hil/platform: CIPC v2 including sessions, then the CDBG
     # header in the next OCRAM window. Never grade a previous run's ring.
@@ -331,6 +343,37 @@ echo start > "$RPROC/state"
 sleep 1
 dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
 [ "$(cat "$RPROC/state")" = running ] || die "remoteproc state is '$(cat "$RPROC/state")'"
+
+if [ "$SUITE" = fault ]; then
+  # Build memdump from memdump.c for the board. These images have no devmem.
+  words() { "$(dirname "$0")/memdump" "$1" "$2" | od -An -v -tx4 | tr -s ' \n' ' '; }
+  sha256sum "$DIST/firmware/$FW.elf" | tee "$LOG"
+  crumb="$(words 0x20484000 4)"
+  # Magic, CFSR, HFSR, SFSR, SFAR, BFAR, MSP_NS, EXC_RETURN.
+  record="$(words 0x20200000 32)"
+  echo "breadcrumb:$crumb" | tee -a "$LOG"
+  echo "record:$record" | tee -a "$LOG"
+  # shellcheck disable=SC2086 # split the words into fields
+  set -- $record
+  [ $# = 8 ] || die "cannot read the fault record"
+  failed=0
+  grade() {
+    if [ "$2" = 1 ]; then echo "HIL $1 PASS $3"; else echo "HIL $1 FAIL $3"; fi | tee -a "$LOG"
+    [ "$2" = 1 ] || failed=1
+  }
+  case "$crumb" in *5ec0f0??*) ok=1 ;; *) ok=0 ;; esac
+  grade F1 "$ok" "breadcrumb$crumb"
+  [ "$1" = 5ec0fa17 ] && ok=1 || ok=0
+  grade F2 "$ok" "magic $1"
+  # AUVIOL (bit 3) and SFARVALID (bit 6).
+  [ $((0x$4 & 0x48)) = 72 ] && [ "$5" = 30000000 ] && ok=1 || ok=0
+  grade F3 "$ok" "SFSR $4 SFAR $5"
+  # The value differs only in FType, which is 0 while the FPU context is live.
+  case "$8" in ffffffb9|ffffffa9) ok=1 ;; *) ok=0 ;; esac
+  grade F4 "$ok" "EXC_RETURN $8 MSP_NS $7"
+  [ "$failed" = 0 ] && echo "PASS (log: $LOG)" || echo "FAIL (log: $LOG)"
+  exit "$failed"
+fi
 
 if [ "$HMI" = 1 ]; then
   echo "== Install the PocketJS bundle in $DEPLOY_ROOT/hmi"
