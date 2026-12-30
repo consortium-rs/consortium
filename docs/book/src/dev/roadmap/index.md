@@ -46,7 +46,7 @@ v0.9.0 ships the December 2026 work before the first cycle. The first cycle ends
 
 MNT-E1 runs in every cycle.
 
-**Unscheduled:** SUP-C2.2, C3.2, C3.3 and C3.4 wait for chip data or a user. SUP-E1 waits for boards. SUP-F4, COM-F1, COM-G1, TCH-G1 and TCH-H1 wait for a
+**Unscheduled:** SUP-C2.2, C3.2, C3.3, C3.4 and TCH-I1 wait for chip data or a user. SUP-E1 waits for boards. SUP-F4, COM-F1, COM-G1, TCH-G1 and TCH-H1 wait for a
 project that uses them. COM-E3.2 waits for the COM-E1 baseline. COM-H is deferred beyond 2027.
 
 ### When a cycle runs late

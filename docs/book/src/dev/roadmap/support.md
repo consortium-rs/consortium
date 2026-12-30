@@ -43,7 +43,7 @@ STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95 are Started. SUP-G takes them to Qua
 
 ### Targets
 
-Only chips with a real-time core belong here. i.MX 91 has Cortex-A cores only, so it is out of scope.
+Only chips with a real-time core belong here. i.MX 91 has Cortex-A cores only, so [TCH-I](toolchain.md#tch-i-linux-only-chips) covers it.
 A row is done when its chip is Prepared. Record later board results in the [board changelog](../changelog/boards.md).
 
 | ID       | Family and target                  | Prepared by | To prepare                                                                                                   | First board run                                                          |

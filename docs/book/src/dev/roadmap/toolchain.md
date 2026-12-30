@@ -51,3 +51,9 @@ Follow the [KiCad plan](../toolchain/tch-d-kicad.md) and extend the existing net
 ## TCH-H Reference circuits
 
 - [ ] **H1 Power reference** _(unscheduled)_ After A and D, evaluate PMIC, DDR and SoM reference designs. Start with a regulator whose schematic connection can be checked against Linux and firmware power ownership.
+
+## TCH-I Linux-only chips
+
+Cover family members with Cortex-A cores only. They need chip data and generated Linux configuration, but no firmware, PAC or HAL.
+
+- [ ] **I1 i.MX 91** _(unscheduled)_ Add its chip, memory, signal and package data. Accept a manifest without a real-time core and reject channels, firmware and M-core ownership with a clear diagnostic. Generate the Linux tree through TCH-A, and cover the chip in the configurator and EDA tools.
