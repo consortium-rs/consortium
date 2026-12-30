@@ -56,4 +56,7 @@ Follow the [KiCad plan](../toolchain/tch-d-kicad.md) and extend the existing net
 
 Cover family members with Cortex-A cores only. They need chip data and generated Linux configuration, but no firmware, PAC or HAL.
 
-- [ ] **I1 i.MX 91** _(unscheduled)_ Add its chip, memory, signal and package data. Accept a manifest without a real-time core and reject channels, firmware and M-core ownership with a clear diagnostic. Generate the Linux tree through TCH-A, and cover the chip in the configurator and EDA tools.
+i.MX 91 comes first. No board is planned, so check the output against NXP's device trees and label it "not run on hardware".
+
+- [ ] **I1 Chip data** _(v0.10)_ Add the i.MX 91 chip, memory, signal and package data. Accept a manifest without a real-time core and reject channels, firmware and M-core ownership with a clear diagnostic.
+- [ ] **I2 Linux tree and tools** _(v0.11)_ Generate the Linux tree through TCH-A1. Cover the chip in the pin and clock views and the EDA checks.
