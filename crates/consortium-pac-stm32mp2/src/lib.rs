@@ -5,6 +5,9 @@
 //! Choose exactly one chip feature, `stm32mp257` (default) or `stm32mp21`.
 //! Disable defaults before selecting another chip. MP23 and MP25 use `stm32mp257`. The PAC interrupt table covers the M33. Supply CM0+ vectors separately.
 //!
+//! **docs.rs shows STM32MP25 only.** For STM32MP21, run
+//! `cargo doc --no-deps --no-default-features` with the `stm32mp21` feature.
+//!
 //! [`peripherals`] contains register blocks, [`common`] the register accessors and
 //! [`interrupts`] the selected interrupt map. Enable `rt` for vector integration.
 //! Use `consortium-hal-stm32mp2` for drivers that manage peripheral ownership.

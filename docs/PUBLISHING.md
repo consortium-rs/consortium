@@ -171,3 +171,6 @@ list needs the entry.
 - **`docs.rs` will fail** for the Linux-only crates unless their `[package.metadata.docs.rs]`
   pins a Linux target and, for `cogcore-sys`, the system Cog/WPE packages are
   unavailable there regardless.
+- **`docs.rs` shows one chip** for the HAL and PAC crates, whose chip features are
+  mutually exclusive. Their `[package.metadata.docs.rs]` builds the default chip for
+  its Cortex-M target with `defmt` and `rt`. Keep it matched to `default`.

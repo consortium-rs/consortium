@@ -25,6 +25,10 @@
 //! Choose one chip feature, `stm32mp25x` (default), `stm32mp23x` or `stm32mp21x`.
 //! Disable default features when changing chips. Enable `rt` for application vectors.
 //!
+//! **docs.rs shows STM32MP25 only.** Peripherals, pins and signals differ on the other
+//! chips. For those, run `cargo doc --no-deps --no-default-features` with the chip
+//! feature and `--target thumbv8m.main-none-eabihf`.
+//!
 //! Use cut 2 silicon. Verify RIF grants for peripherals, pins and DMA before access. A denied access can reset the board.
 //!
 //! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)

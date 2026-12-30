@@ -5,6 +5,9 @@
 //! Choose exactly one chip feature, `mimx95` (default), `mimx93` or `mimx952`.
 //! Disable defaults before selecting another chip. i.MX 952 has its own interrupt map and distinct register layouts for several blocks.
 //!
+//! **docs.rs shows i.MX 95 only.** For another chip, run
+//! `cargo doc --no-deps --no-default-features` with its feature.
+//!
 //! [`peripherals`] contains register blocks, [`common`] the register accessors and
 //! [`interrupts`] the selected interrupt map. Enable `rt` for vector integration.
 //! Use `consortium-hal-imx9` for drivers that manage peripheral ownership.
