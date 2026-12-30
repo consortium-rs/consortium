@@ -47,6 +47,9 @@ Verify with OpenSTLinux before running on hardware. Physical runs remain pending
 - **Dependencies.** Semver-compatible Rust updates, `libloading` 0.9 in the
   OpenAMP test, and the scripts lockfile. PocketJS moves to 0.18, so bundles
   built with 0.17 must be rebuilt. It has not run on a display.
+- **Publishing.** `publish.py` sends new crates first, after the updates they
+  need. When either allowance runs out or crates.io refuses a publish, it
+  continues with the other kind.
 - **Roadmap.** [2027](../roadmap/index.md) runs in 42-day cycles, one minor
   release each. Finished 2026 plans are archived.
 

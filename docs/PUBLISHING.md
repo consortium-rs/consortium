@@ -60,9 +60,12 @@ host rather than silently covering less than it appears to.
 
 The publisher maintains separate allowances for new crate names (burst of 5,
 then one every 10 minutes) and new versions (burst of 30, then one per minute).
-It waits only before the next task that needs an exhausted allowance. A new
-crate therefore does not delay an existing-crate update, and the final publish
-never causes a pointless trailing sleep. If a dependency was just published,
+New crates go first, preceded only by the updates they depend on, and the crate
+that unblocks the most others leads. While one kind waits for its allowance, the
+other continues. The same applies when crates.io refuses a publish: the script
+holds that kind back for the time crates.io gives and switches to the other. It
+sleeps only when no crate of either kind can go, so the final publish never causes
+a pointless trailing sleep. If a dependency was just published,
 its dependent checks registry visibility immediately before its own publish.
 
 The complete release flow is:
@@ -168,3 +171,6 @@ list needs the entry.
 - **`docs.rs` will fail** for the Linux-only crates unless their `[package.metadata.docs.rs]`
   pins a Linux target and, for `cogcore-sys`, the system Cog/WPE packages are
   unavailable there regardless.
+- **`docs.rs` shows one chip** for the HAL and PAC crates, whose chip features are
+  mutually exclusive. Their `[package.metadata.docs.rs]` builds the default chip for
+  its Cortex-M target with `defmt` and `rt`. Keep it matched to `default`.

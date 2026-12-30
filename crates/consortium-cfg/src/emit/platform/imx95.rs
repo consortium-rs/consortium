@@ -735,7 +735,9 @@ impl Plan {
         }
         out.push_str(
             "\n## Building it\n\n\
-             1. Copy the board's configuration to `configs/<name>.cfg` and merge the lines.\n\
+             1. Copy the board's configuration to `configs/<name>.cfg` and merge the lines. A \
+             copy from `configs/other/` needs `../devices` instead of `../../devices` in its \
+             `include` line.\n\
              2. `make config=<name> cfg`, then `make config=<name> all`; `make config=<name> \
              info` shows what each LM got.\n\
              3. Put `build/<name>/m33_image.bin` into `imx-boot` (in Yocto, an \

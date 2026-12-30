@@ -24,20 +24,44 @@ Cross-core locking is [deferred](communication.md#com-h-cross-core-mutual-exclus
 
 ## SUP-C In-family additions
 
-Order physical work by board access. An unscheduled row starts when its board arrives. A scheduled one moves if the board is late. Each controller needs verified package
-data, ownership, boot, timing, interrupts, one peripheral and IPC on its own image.
+New chips and boards are best effort. Only the preparation has a cycle. Board runs happen when a board is available and never hold a release.
 
-| ID       | Family and target                  | Cycle       | Bring-up or qualification                                                                                               |
-| -------- | ---------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| SUP-C1.1 | STM32MP2 · STM32MP235              | v0.13       | Use a second SD card on STM32MP257F-DK with matching MP235 image and firmware feature. Label the exact hardware tested. |
-| SUP-C1.2 | STM32MP2 · STM32MP257 Cortex-M0+   | v0.14       | Establish its memory, startup, interrupt and ownership model before pairing with M33 in INT-B.                          |
-| SUP-C1.3 | STM32MP2 · STM32MP215              | unscheduled | Arrange an external debugger and serial header access. Verify package-specific routes.                                  |
-| SUP-C2.1 | MIMX9 without SM · i.MX 91         | unscheduled | Chip database, platform generation, UI, EDA and applicable Linux Expansion only. No M-core drivers.                     |
-| SUP-C2.2 | MIMX9 without SM · i.MX 93W        | unscheduled | Verify differences from 93, including radio interface ownership for COM-G.                                              |
-| SUP-C3.1 | MIMX9 with SM · i.MX 952           | v0.14       | Qualify the existing PAC and HAL on a 952 board. Check live M7 grants, IRQSTEER delivery and the UID stages.            |
-| SUP-C3.2 | MIMX9 with SM · i.MX 937           | unscheduled | Audit chip and pin data against the manual and deployed System Manager before boot.                                     |
-| SUP-C3.3 | MIMX9 with SM · i.MX 94 Cortex-M7  | unscheduled | Verify the core map, grants, clock sources, interrupt routing and boot.                                                 |
-| SUP-C3.4 | MIMX9 with SM · i.MX 94 Cortex-M33 | unscheduled | Confirm an application core is available independently of SM. Verify its resources separately before INT-B.             |
+### Support levels
+
+| Level     | What it takes                                                                                                                                                | Scheduled            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| Prepared  | Verified package data, PAC, HAL, ownership and boot configuration. Examples and the board suites build, and host tests pass. Labelled "not run on hardware". | By cycle             |
+| Started   | Boot, timing, interrupts, one peripheral and IPC pass on a real board with its own image.                                                                    | When a board is here |
+| Qualified | Every applicable [SUP-G](#sup-g-board-qualification) item passes on that board.                                                                              | When a board is here |
+
+- State the level for the exact part and board. Results from a related chip do not raise it.
+- Keep the label until a run is in the [board log](../verification/log/index.md). The December runs found faults that the chip data did not show, such as CAN timing, eDMA channel spacing and a boot ROM that overwrites the resource table.
+- Anyone with the board can run the suites. A complete log with the image, wiring and commit counts as evidence after review.
+- A chip that regresses goes back to the level it still meets.
+
+STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95 are Started. SUP-G takes them to Qualified and keeps its cycles, because the boards are on hand.
+
+### Targets
+
+Only chips with [full support](index.md#chip-support) belong here. i.MX 91 has no real-time core, so it gets partial support through [TCH-I](toolchain.md#tch-i-chip-support). Each row with a cycle has its toolchain half there too.
+A row is done when its chip is Prepared. Record later board results in the [board changelog](../changelog/boards.md).
+
+| ID       | Family and target                  | Prepared by | To prepare                                                                                                   | First board run                                                                     |
+| -------- | ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| SUP-C1.1 | STM32MP2 · STM32MP235              | v0.13       | Build the STM32MP25 suites for MP235 with a matching image and firmware feature.                             | Use a second SD card on STM32MP257F-DK. Label the exact hardware tested.            |
+| SUP-C1.2 | STM32MP2 · STM32MP257 Cortex-M0+   | v0.14       | Establish its memory, startup, interrupt and ownership model.                                                | Needed by INT-B1, so it runs in the same cycle on STM32MP257F-DK.                   |
+| SUP-C1.3 | STM32MP2 · STM32MP215              | v0.13       | Verify package-specific routes and build the suites against its own PAC.                                     | Arrange an external debugger and serial header access.                              |
+| SUP-C2.2 | MIMX9 without SM · i.MX 93W        | unscheduled | Verify differences from 93, including radio interface ownership for COM-G.                                   | Repeat the i.MX 93 suites.                                                          |
+| SUP-C3.1 | MIMX9 with SM · i.MX 952           | v0.12       | Build the i.MX 95 suites for the existing 952 PAC and HAL. Use the System Manager configuration from TCH-A2. | Check live M7 grants, IRQSTEER delivery and the UID stages.                         |
+| SUP-C3.2 | MIMX9 with SM · i.MX 937           | v0.12       | In the steps below.                                                                                          | Compare the deployed System Manager configuration before boot. No board is planned. |
+| SUP-C3.3 | MIMX9 with SM · i.MX 94 Cortex-M7  | unscheduled | Add chip data, a PAC and a HAL. Verify the core map, clock sources and interrupt routing.                    | Check grants and boot.                                                              |
+| SUP-C3.4 | MIMX9 with SM · i.MX 94 Cortex-M33 | unscheduled | Confirm an application core is available independently of SM.                                                | Verify its resources separately before INT-B.                                       |
+
+i.MX 937 starts in the first cycle and takes three:
+
+- [ ] **C3.2.1 PAC** _(v0.10)_ Add the interrupt map and generate the PAC, with the chip data from TCH-I2.1.
+- [ ] **C3.2.2 HAL** _(v0.11)_ Add the chip to the i.MX 9 HAL with its clocks and DMA requests.
+- [ ] **C3.2.3 Suites** _(v0.12)_ Build the i.MX 95 suites for it with SUP-C3.1, then label it Prepared.
 
 ## SUP-D Cortex-R and TI AM64x
 
@@ -64,8 +88,9 @@ F1 and F3 need a rebuilt boot image, so they run with [TCH-A4](toolchain.md#tch-
 ## SUP-G Board qualification
 
 The [December runs](../verification/log/dec-21-platform-runs.md) establish
-individual features. For official support on STM32MP25, i.MX 93 and i.MX 95,
-record each of the following separately for each board.
+individual features. A board is [Qualified](#support-levels) when each applicable item
+below passes on it. The cycles are for STM32MP25, i.MX 93 and i.MX 95. Record each
+board separately.
 
 - [ ] **G1 Boot** _(v0.12)_ Boot the complete TCH-A outputs and pass the applicable runtime checks.
 - [ ] **G2 Memory and restart** _(v0.12)_ Measure the INT-A memory and restart matrix.

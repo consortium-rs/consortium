@@ -27,6 +27,10 @@ New crates and new versions use independent token buckets matching crates.io's
 documented per-account limits.  A wait happens only immediately before a task
 that needs a token (or while that task waits for a just-published dependency to
 become visible); the script never sleeps merely because a publish completed.
+
+New crates go first, since theirs is the scarcer allowance, preceded only by the
+updates they depend on.  While one kind waits for its allowance, including after
+crates.io refuses a publish, the other kind continues.
 """
 
 from __future__ import annotations
@@ -150,6 +154,11 @@ class TokenBucket:
             # Model the future wait without making a dry-run take real time.
             self.tokens = 1
         self.tokens -= 1
+
+    def defer(self, wait: float) -> None:
+        """Make the next token available in ``wait`` seconds, as crates.io asked."""
+        self.tokens = 1 - wait / self.interval
+        self.updated_at = time.monotonic()
 
 
 class CratesIo:
@@ -336,6 +345,17 @@ def cargo_retry_delay(output: str) -> float | None:
     return float(match.group(1)) if match else None
 
 
+def transitive_dependencies(package: Package, pending: dict[str, Package]) -> set[str]:
+    found: set[str] = set()
+    stack = [package]
+    while stack:
+        for name in stack.pop().dependencies & pending.keys():
+            if name not in found:
+                found.add(name)
+                stack.append(pending[name])
+    return found
+
+
 def choose_next_task(
     pending: dict[str, Package], buckets: dict[str, TokenBucket]
 ) -> Package:
@@ -346,16 +366,28 @@ def choose_next_task(
     ]
     if not ready:
         raise RuntimeError("no dependency-ready publish task")
-    # Do useful work from another rate-limit scope instead of waiting behind an
-    # independent task whose allowance is exhausted.
-    return min(
-        ready,
-        key=lambda package: (
-            buckets[package.mode].seconds_until_token() > 0,
-            buckets[package.mode].seconds_until_token(),
-            package.name,
-        ),
+    needs = {
+        name: transitive_dependencies(package, pending)
+        for name, package in pending.items()
+    }
+    needed_by_new = set().union(
+        *(needs[name] for name, package in pending.items() if package.mode == "new")
     )
+    waits = {mode: bucket.seconds_until_token() for mode, bucket in buckets.items()}
+
+    def priority(package: Package) -> tuple[float, int, int, str]:
+        if package.mode == "new":
+            rank = 0
+        elif package.name in needed_by_new:
+            rank = 1
+        else:
+            rank = 2
+        dependents = sum(package.name in names for names in needs.values())
+        # The wait comes first: do useful work from the other rate-limit scope
+        # instead of waiting behind a task whose allowance is exhausted.
+        return (waits[package.mode], rank, -dependents, package.name)
+
+    return min(ready, key=priority)
 
 
 def wait_for_dependencies(
@@ -444,18 +476,20 @@ def main() -> int:
         if not args.dry_run:
             wait_for_dependencies(package, published, registry, args.visibility_timeout)
         buckets[package.mode].acquire(args.dry_run)
-        while True:
-            ok, output = cargo_publish(workspace, package, args.dry_run)
-            if ok:
-                published.add(package.name)
-                del pending[package.name]
-                break
-            wait = cargo_retry_delay(output)
-            if wait is None:
-                print(f"publish failed for {package.name}; stopping", file=sys.stderr)
-                return 1
-            print(f"  crates.io rate limit: retrying this publish in {wait:.1f}s")
-            time.sleep(wait + SAFETY_SECONDS)
+        ok, output = cargo_publish(workspace, package, args.dry_run)
+        if ok:
+            published.add(package.name)
+            del pending[package.name]
+            continue
+        wait = cargo_retry_delay(output)
+        if wait is None:
+            print(f"publish failed for {package.name}; stopping", file=sys.stderr)
+            return 1
+        print(
+            f"  crates.io rate limit: no {package.mode} publish for {wait:.1f}s; "
+            "continuing with the other kind if one is ready"
+        )
+        buckets[package.mode].defer(wait + SAFETY_SECONDS)
 
     print("All publish tasks completed.")
     return 0

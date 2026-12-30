@@ -25,6 +25,11 @@
 //! Choose one chip feature, `mimx95` (default), `mimx93` or `mimx952`.
 //! Disable default features when changing chips. Enable `rt` for application vectors.
 //!
+//! **docs.rs shows i.MX 95 only.** Peripherals, pins and signals differ on the other
+//! chips. For those, run `cargo doc --no-deps --no-default-features` with the chip
+//! feature and `--target thumbv8m.main-none-eabihf` for `mimx93` or
+//! `--target thumbv7em-none-eabihf` for `mimx952`.
+//!
 //! On i.MX 93 install the CMSE or secure register backend before claiming peripherals. On i.MX 95/952 use SCMI and check IRQSTEER routing on the M7.
 //!
 //! [Consortium guide](https://book.csti.dev/content/guide/runtime.html)

@@ -51,3 +51,25 @@ Follow the [KiCad plan](../toolchain/tch-d-kicad.md) and extend the existing net
 ## TCH-H Reference circuits
 
 - [ ] **H1 Power reference** _(unscheduled)_ After A and D, evaluate PMIC, DDR and SoM reference designs. Start with a regulator whose schematic connection can be checked against Linux and firmware power ownership.
+
+## TCH-I Chip support
+
+The toolchain half of every new chip: chip data, generated Linux and boot configuration, templates and EDA checks.
+
+- A chip gets an item here when its work is given a cycle. Until then, only the [Support roadmap](support.md#targets) lists it.
+- A chip with [full support](index.md#chip-support) has a row on both pages. The toolchain step comes first or in the same cycle.
+- A chip with partial support has only an item here.
+- Check generated files against the vendor's device trees and configuration, and label them "not run on hardware" until a board run.
+
+STM32MP257 with its M33, i.MX 93 and i.MX 95 already work, and TCH-A to TCH-H extend them. Only these three have a `csti new` template today.
+
+| ID       | Chip                  | Scope   | Cycle | Toolchain work                                                                                                                                                    | Support row |
+| -------- | --------------------- | ------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| TCH-I1.1 | i.MX 91               | Partial | v0.10 | Add chip, memory, signal and package data. Accept a manifest without a real-time core and reject channels, firmware and M-core ownership with a clear diagnostic. | None        |
+| TCH-I1.2 | i.MX 91               | Partial | v0.11 | Generate the Linux tree through TCH-A1. Add a template and cover the chip in the pin and clock views and the EDA checks.                                          | None        |
+| TCH-I2.1 | i.MX 937              | Full    | v0.10 | Add chip, memory, signal and System Manager data beside the existing package data. Audit it against the manual, NXP's device trees and the System Manager source. | SUP-C3.2.1  |
+| TCH-I2.2 | i.MX 937              | Full    | v0.11 | Generate the Linux tree and System Manager configuration. Add an example manifest, a template and EDA checks.                                                     | SUP-C3.2.2  |
+| TCH-I3   | i.MX 952              | Full    | v0.11 | The data and an example manifest exist. Generate the Linux tree and the complete System Manager configuration through TCH-A, and add a template.                  | SUP-C3.1    |
+| TCH-I4   | STM32MP235            | Full    | v0.12 | The data and an example manifest exist. Generate the Linux tree and RIF configuration through TCH-A for the MP235 image, and add a template.                      | SUP-C1.1    |
+| TCH-I5   | STM32MP215            | Full    | v0.13 | The data exists. Add an example manifest with its snapshots, generate the Linux tree and RIF configuration, and add a template.                                   | SUP-C1.3    |
+| TCH-I6   | STM32MP257 Cortex-M0+ | Full    | v0.14 | Accept the M0+ as a core with its own firmware, memory, interrupts and debug ring where the resolver rejects it today, and generate its startup code.             | SUP-C1.2    |

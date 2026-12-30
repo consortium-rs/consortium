@@ -154,7 +154,7 @@ fn reports_a_service_fault_on_an_open_ring() {
     ] {
         assert_eq!(
             error.to_string(),
-            "secure service faulted after the handover; SecureFault, SFSR 0x48, SFAR 0x44350000"
+            "fault after the secure stage handed over; SecureFault, SFSR 0x48, SFAR 0x44350000"
         );
     }
 }
