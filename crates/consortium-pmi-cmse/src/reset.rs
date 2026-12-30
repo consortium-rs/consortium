@@ -190,6 +190,8 @@ __s_reset:
     .type __s_fault, %function
     .thumb_func
 __s_fault:
+    @ Keep EXC_RETURN: the call below overwrites lr. .Lclear_ops leaves r8 alone.
+    mov     r8, lr
     .if CRUMB_NS
     @ Take OCRAM back even when reset faulted partway through granting it.
     @ Only the OCRAM records belong on this path: other grants may be live.
@@ -223,7 +225,6 @@ __s_fault:
     ldr     r5, [r1, #(SFAR - CFSR)]
     ldr     r6, [r1, #0x10]         @ BFAR
     mrs     r7, MSP_NS
-    mov     r8, lr
     ldr     r1, =0x5EC0FA17
     stmia   r0, {{r1, r2, r3, r4, r5, r6, r7, r8}}
     dsb     sy
