@@ -64,7 +64,11 @@ class HilSuites(unittest.TestCase):
                         (root / suite / "Consortium.toml").read_text()
                     )["peripheral"]
                     if "uart" in suite or suite == "ipc-wired":
-                        route = devices[uart]["pin"]
+                        # A pin is a pad name, or a table that adds settings to one.
+                        route = {
+                            name: pin["pad"] if isinstance(pin, dict) else pin
+                            for name, pin in devices[uart]["pin"].items()
+                        }
                         self.assertEqual(
                             (route["tx"], route["rx"]), (pins[8], pins[10])
                         )
@@ -119,6 +123,8 @@ class HilSuites(unittest.TestCase):
 
             root = ROOT / "examples" / board / "hil"
             ipc = {"ipc-rpmsg": "pair", "ipc-memory": "memory"}
+            if board == "imx93":
+                ipc["ipc-rpmsg-trace"] = "trace"
             projects = {p.parent.name for p in root.glob("*/Consortium.toml")}
             self.assertEqual(projects, suites.keys() | ipc.keys())
             for suite in projects:
@@ -137,7 +143,9 @@ class HilSuites(unittest.TestCase):
                     self.assertCountEqual(
                         [r[0] for r in rows], baseline | suites[suite]
                     )
-                    self.assertEqual([r[0] for r in rows if r[1] != "yes"], ["A6"])
+                    self.assertEqual(
+                        [r[0] for r in rows if r[1] != "yes"], ["A6", "A8"]
+                    )
 
     def test_restart_and_invalid_pairs(self):
         self.assertIn("P7 yes", stages("imx93", "platform", True).stdout)

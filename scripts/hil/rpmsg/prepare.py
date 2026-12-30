@@ -32,25 +32,44 @@ BOARDS = {
 PROJECTS = {
     "pair": "hil/ipc-rpmsg",
     "memory": "hil/ipc-memory",
+    # i.MX 93 only: `pair` with the controller logging to a memory ring.
+    "trace": "hil/ipc-rpmsg-trace",
     "openamp": "ipc-rpmsg-openamp",
     "tty": "ipc-rpmsg-tty",
     "debug": "ipc-rpmsg-debug",
+    # Measurements for the STM32MP25 DK only.
+    "timing": "ipc-rpmsg-timing",
+    "memory-timing": "ipc-memory-timing",
     "c-linux": "ipc-rpmsg-c-linux",
     "c-firmware": "ipc-rpmsg-c-firmware",
 }
 
+# STM32MP25 SRAM2 at its instruction-fetch alias, 128 KiB. ST's trees reserve it for
+# the M33 and list it in the remoteproc's memory-region.
+SRAM = """vector = { origin = 0x0A060000, length = 0x1000, reserve = false }
+flash = { origin = 0x0A061000, length = 0x13000, reserve = false }
+ram = { origin = 0x0A074000, length = 0xC000, reserve = false }
+"""
+# The first 32 KiB hold the debug ring and the memory transport's window.
+SRAM_MEMORY = """vector = { origin = 0x0A068000, length = 0x1000, reserve = false }
+flash = { origin = 0x0A069000, length = 0xF000, reserve = false }
+ram = { origin = 0x0A078000, length = 0x8000, reserve = false }
+"""
 
-def prepare(board, mode, index=0, devkit=None, output=None):
+
+def prepare(board, mode, index=0, devkit=None, output=None, sram=False):
     core, _ = BOARDS[board]
     project = ROOT / "examples" / board / PROJECTS[mode]
     source = project / "Consortium.toml"
     text = source.read_text()
     base = tomllib.loads(text)
     profile = base["profile"]
-    if not index and (devkit is None or devkit == profile["devkit"]):
+    if sram and (board != "stm32mp25" or mode == "memory"):
+        raise ValueError("--sram needs an STM32MP25 RPMsg mode or memory-timing")
+    if not sram and not index and (devkit is None or devkit == profile["devkit"]):
         return source
 
-    dest = (output or ROOT / "target/rpmsg-hil") / board / mode
+    dest = (output or ROOT / "target/rpmsg-hil") / board / (mode + "-sram" * sram)
     dest.mkdir(parents=True, exist_ok=True)
 
     # Keep the original endpoint workspaces, Cargo.lock and build scripts.
@@ -65,8 +84,12 @@ def prepare(board, mode, index=0, devkit=None, output=None):
 
     for key, path in {"shared": profile["shared"], **base["endpoints"]}.items():
         set_value(key, os.path.relpath(project / path, dest.resolve()))
-    if mode != "memory":
+    if not mode.startswith("memory"):
         set_value("index", index)
+    if sram and mode == "memory-timing":
+        text += f"\n[remoteproc.{core}]\n{SRAM_MEMORY}"
+    elif sram:
+        text = text.replace(f"[remoteproc.{core}]\n", f"[remoteproc.{core}]\n{SRAM}")
     if devkit is not None:
         set_value("devkit", devkit)
         if board == "imx95" and devkit not in (profile["devkit"], "imx95-15x15-frdm"):
@@ -85,4 +108,5 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=PROJECTS)
     parser.add_argument("--index", type=int, default=0)
     parser.add_argument("--devkit")
+    parser.add_argument("--sram", action="store_true", help="run the M33 from SRAM2")
     print(prepare(**vars(parser.parse_args())))

@@ -23,8 +23,10 @@ if [ -n "${RPMSG_HIL:-}" ]; then
   DIST="${2:-.}"
   case "$RPMSG_HIL" in
     pair) APP="hil-$BOARD-ipc-rpmsg-app" ;;
+    trace) APP="hil-$BOARD-ipc-rpmsg-trace-app" ;;
     memory) APP="hil-$BOARD-ipc-memory-app" ;;
-    tty|openamp|debug) APP="$BOARD-ipc-rpmsg-$RPMSG_HIL-app" ;;
+    tty|openamp|debug|timing) APP="$BOARD-ipc-rpmsg-$RPMSG_HIL-app" ;;
+    memory-timing) APP="$BOARD-ipc-memory-timing-app" ;;
     c-linux) APP=rpmsg-counter-c ;;
     c-firmware) APP=rpmsg-counter-app ;;
     *) echo "unsupported RPMsg mode: $RPMSG_HIL" >&2; exit 2 ;;
@@ -40,6 +42,7 @@ else
       WIRED=1 ;;
     *:ipc-memory) RPMSG_HIL=memory ;;
     *:ipc-rpmsg) RPMSG_HIL=pair ;;
+    imx93:ipc-rpmsg-trace) RPMSG_HIL=trace ;;
     imx95:scmi) SCMI=1 RIGHTS=1 ;;
     imx95:hmi) HMI=1 ;;
     imx95:tee) TEE=1 ;;
@@ -79,6 +82,8 @@ die() { echo "FAIL: $*" >&2; exit 1; }
 
 # <id> <required?> <description>, in protocol order. A6 samples a doorbell
 # that is consumed within microseconds, so they may legitimately be absent.
+# A8 is absent when the ack is already in memory at the first check, before its
+# interrupt. A11 grades the same interrupt line and stays required.
 STAGES="A1 yes application started
 A2 yes firmware loaded (remoteproc running)
 M1 yes firmware launched, defmt ring up
@@ -92,7 +97,7 @@ A6 no AP->M doorbell asserted (sampled)
 M5 yes M-core interrupt fired
 A7 yes M-core consumed the doorbell
 M6 yes M-core connected and acked
-A8 yes A-core interrupt fired
+A8 no A-core interrupt fired (absent if the ack was seen first)
 A9 yes A-core responded (handshake complete)
 M7 yes M-core message sent
 A10 yes message in the slot
@@ -311,7 +316,11 @@ if [ "$SUITE" = uid ]; then
   [ "$(cat "$RPROC/state")" = offline ] || die "start UID from a cold boot with M7 offline"
   mkdir /run/consortium-uid-started || die "cannot mark this UID run"
 fi
-[ "$(cat "$RPROC/state")" = offline ] || echo stop > "$RPROC/state"
+if [ "$(cat "$RPROC/state")" != offline ]; then
+  echo stop > "$RPROC/state"
+  # The i.MX 93 M33 runs for about 30 ms after TF-A reports it stopped.
+  [ "$BOARD" != imx93 ] || sleep 1
+fi
 prepare_load
 
 echo "== Load $DIST/firmware/$FW.elf on $(basename "$RPROC") ($CORE)"
