@@ -16,6 +16,17 @@ Six tracks, released in cycles of 42 days. Each cycle ends with a minor version.
 Integration covers behavior across composition roots. Board support belongs to
 Support. The track that needs a kernel change owns its verification.
 
+## Chip support
+
+What we cover for a chip depends on whether it has a real-time core:
+
+| Scope           | Tracks                | Covers                                                                                                     | Chips                                                        |
+| --------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Full support    | Toolchain and Support | Chip data, generated Linux and boot configuration, EDA checks, and the PAC, HAL and firmware for its cores | STM32MP2, i.MX 93, 95 and 952. Planned: i.MX 937, 93W and 94 |
+| Partial support | Toolchain only        | Chip data, generated Linux configuration and EDA checks                                                    | Planned: [i.MX 91](toolchain.md#tch-i-linux-only-chips)      |
+
+The scope says what we cover, not how well it is tested. For that, a chip with full support also has a [level](support.md#support-levels): Prepared, Started or Qualified.
+
 ## Marking
 
 One item looks the same on every track page:

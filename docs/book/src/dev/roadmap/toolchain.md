@@ -54,7 +54,7 @@ Follow the [KiCad plan](../toolchain/tch-d-kicad.md) and extend the existing net
 
 ## TCH-I Linux-only chips
 
-Cover family members with Cortex-A cores only. They need chip data and generated Linux configuration, but no firmware, PAC or HAL.
+Give [partial support](index.md#chip-support) to family members with Cortex-A cores only. They need chip data and generated Linux configuration, but no firmware, PAC or HAL.
 
 i.MX 91 comes first. No board is planned, so check the output against NXP's device trees and label it "not run on hardware".
 
