@@ -107,7 +107,7 @@ impl Chip {
                 kernel_recipe: "linux-imx",
                 feature: "mimx93",
                 doorbell: "mu1",
-                doorbell_note: "MU1 (Linux drives side A, the CM33 side B)",
+                doorbell_note: "MU1 (Linux drives side B, the CM33 side A)",
                 ap_chan: 6,
                 mcu_chan: 7,
                 memory_note: "OCRAM (base 0x00480000 in the mimx93 chip database)",

@@ -136,6 +136,9 @@ remoteproc:
     # Linux vdev0vring0, vdev0vring1 and vdev0buffer reservations.
     rpmsg:
       doorbell: mu1
+      # NXP's and mainline's `mu1` mailbox node is side B (0x44230000, SPI 22), so
+      # the CM33 answers on side A. Memory channels use the same sides.
+      window: a
       lines: [5, 5]
       windows:
         - { base: 0xa4000000, length: 0x8000 }
@@ -158,6 +161,11 @@ remoteproc:
     #   0x20000000  0x3000   SDK-reserved (`.m33_suspend` starts here) -- left alone
     #   0x20003000  0x1B000  `.data`/`.bss`/stack, top 0x2001E000      -- `ram`
     #   0x2001E000  0x1000   resource table (`__RscTblStart`)          -- `shmem`
+    #
+    # The boot ROM runs on every start, after Linux has loaded the image, and
+    # reserves TCM SYS from 0x2000F000 up (IMX93RM Rev. 7, 9.7.1.1). It overwrites
+    # the resource table, so firmware must write it back, as the SDK's
+    # `copyResourceTable` does.
     #
     # The loader's translation windows are wider (0x0FFC0000/0x1FFC0000 and
     # 0x20000000/0x30000000, 0x40000 each), but only the top 128 KiB of the
@@ -227,34 +235,35 @@ peripheral:
       type: mu
       clock:
         provider: clk
-        id: IMX93_CLK_MU1_A_GATE
+        id: IMX93_CLK_MU1_B_GATE
+        linux_gated: true
       length: 0x00020000
       window_length: 0x00010000
       parties:
         - core: linux
-          window: a
-          irq: 21
+          window: b
+          irq: 22
           page_memory: 62
           page_irq: 93
-          memory: 0x04220000
+          memory: 0x04230000
         - core: optee
+          window: b
+          irq: 22
+          page_memory: 62
+          page_irq: 93
+          memory: 0x04230000
+        - core: cm33
           window: a
           irq: 21
           page_memory: 62
           page_irq: 93
           memory: 0x04220000
-        - core: cm33
-          window: b
-          irq: 22
-          page_memory: 62
-          page_irq: 93
-          memory: 0x04230000
         - core: cm33-s
-          window: b
-          irq: 22
+          window: a
+          irq: 21
           page_memory: 62
           page_irq: 93
-          memory: 0x04230000
+          memory: 0x04220000
       party_page: 585
       channels: 8
       channel_page: 586
@@ -263,34 +272,35 @@ peripheral:
       type: mu
       clock:
         provider: clk
-        id: IMX93_CLK_MU2_A_GATE
+        id: IMX93_CLK_MU2_B_GATE
+        linux_gated: true
       length: 0x00020000
       window_length: 0x00010000
       parties:
         - core: linux
-          window: a
-          irq: 23
+          window: b
+          irq: 24
           page_memory: 75
           page_irq: 93
-          memory: 0x02430000
+          memory: 0x02440000
         - core: optee
+          window: b
+          irq: 24
+          page_memory: 75
+          page_irq: 93
+          memory: 0x02440000
+        - core: cm33
           window: a
           irq: 23
           page_memory: 75
           page_irq: 93
           memory: 0x02430000
-        - core: cm33
-          window: b
-          irq: 24
-          page_memory: 75
-          page_irq: 93
-          memory: 0x02440000
         - core: cm33-s
-          window: b
-          irq: 24
+          window: a
+          irq: 23
           page_memory: 75
           page_irq: 93
-          memory: 0x02440000
+          memory: 0x02430000
       party_page: 585
       channels: 8
       channel_page: 586

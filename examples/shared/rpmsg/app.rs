@@ -14,7 +14,11 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-use consortium_core::{RecvTransport, SendTransport};
+use consortium_core::RecvTransport;
+#[cfg(not(hil = "memory"))]
+use consortium_core::SendTransport;
+#[cfg(hil = "memory")]
+use consortium_core::TrySendTransport as SendTransport;
 use consortium_ipc_memory::Transceiver;
 use std::time::{Duration, Instant};
 consortium_runtime_app::include_generated!();
@@ -25,18 +29,37 @@ fn packet(seq: u64) -> [u8; 495] {
     p
 }
 
+/// Send one frame, waiting while the transport is full.
+#[cfg(not(hil = "memory"))]
+async fn send(tx: &mut impl SendTransport, frame: &[u8]) {
+    tx.send(frame).await.ok().expect("echo send");
+}
+
+/// The memory transport holds one frame per direction and its `send` fails when that
+/// slot is still occupied, so yield to the receiver until the peer frees it.
+#[cfg(hil = "memory")]
+async fn send(tx: &mut impl SendTransport, frame: &[u8]) {
+    loop {
+        match tx.try_send(frame) {
+            Ok(()) => return,
+            Err(consortium_core::TryError::WouldBlock) => consortium_core::wait::yield_now().await,
+            Err(consortium_core::TryError::Fail(_)) => panic!("echo send"),
+        }
+    }
+}
+
 async fn exercise(tx: &mut impl SendTransport, rx: &mut impl RecvTransport, seconds: u64) {
     let mut buf = [0; 496];
     let max = if cfg!(hil = "openamp") { 496 } else { 495 };
     for n in [1, 255, max] {
         let p = core::array::from_fn::<_, 496, _>(|i| i as u8);
-        tx.send(&p[..n]).await.ok().expect("echo send");
+        send(tx, &p[..n]).await;
         let len = rx.recv(&mut buf).await.ok().expect("echo receive");
         assert_eq!(&buf[..len], &p[..n]);
     }
     let start = Instant::now();
     for seq in 0..100 {
-        tx.send(&packet(seq)).await.ok().unwrap();
+        send(tx, &packet(seq)).await;
         let n = rx.recv(&mut buf).await.ok().unwrap();
         assert_eq!(&buf[..n], packet(seq));
     }
@@ -49,10 +72,10 @@ async fn exercise(tx: &mut impl SendTransport, rx: &mut impl RecvTransport, seco
     }
     let start = Instant::now();
     let (done, mut finished) = tokio::sync::oneshot::channel();
-    let send = async {
+    let load = async {
         let mut n = 0;
         while start.elapsed() < Duration::from_secs(seconds) {
-            tx.send(&packet(n)).await.ok().expect("load send");
+            send(tx, &packet(n)).await;
             n += 1;
         }
         done.send(n).unwrap();
@@ -76,7 +99,7 @@ async fn exercise(tx: &mut impl SendTransport, rx: &mut impl RecvTransport, seco
             (n as f64 * 495.0 / start.elapsed().as_secs_f64()) as u64
         );
     };
-    tokio::join!(send, recv);
+    tokio::join!(load, recv);
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -87,6 +110,8 @@ async fn main() {
         .parse()
         .unwrap_or(0);
     let config = Config::default();
+    #[cfg(trace)]
+    consortium_runtime_app::init_tracing();
     #[cfg(hil = "debug")]
     let config = {
         consortium_runtime_app::init_tracing();

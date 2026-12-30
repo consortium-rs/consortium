@@ -114,7 +114,10 @@ fn verify(path: &Path, kernel: &Path) -> Result<RenderedDts, String> {
     assert!(!dts.fragment.contains("#include"));
     assert!(!dts.fragment.contains("/dts-v1/"));
     let kernel_files = bsp::kernel_files(&frozen).map_err(|error| error.to_string())?;
-    assert!(kernel_files[0].1.contains("CONFIG_UIO_PDRV_GENIRQ=m"));
+    // RPMsg-only projects use kernel drivers and have no UIO node.
+    if dts.fragment.contains("generic-uio") {
+        assert!(kernel_files[0].1.contains("CONFIG_UIO_PDRV_GENIRQ=m"));
+    }
     compile_wrapper(kernel, &dts)?;
     Ok(dts)
 }

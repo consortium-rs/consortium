@@ -32,7 +32,7 @@ def smoke(board, path):
     m33 = board == "imx93"
     if m33:
         boot, code, stack = 0x0FFE0000, 0x0FFE2000, 0x2000F000
-        table, rings, mu = 0x2001E000, 0xA4000000, 0x44230000
+        table, rings, mu = 0x2001E000, 0xA4000000, 0x44220000
     else:
         boot, code, stack = 0, 0, 0x20040000
         table, rings, mu = 0x88220000, 0x88000000, 0x42440000
@@ -47,6 +47,7 @@ def smoke(board, path):
         cpu.mem_map(0xE002E000, 0x1000)
         cpu.mem_map(0x54280000, 0x3000)
         cpu.mem_map(0x54458000, 0x1000)
+        cpu.mem_map(0x59028000, 0x1000)
     else:
         cpu.mem_map(table, 0x1000)
 
@@ -68,9 +69,15 @@ def smoke(board, path):
                 cpu.mem_write(segment["p_paddr"], segment.data())
         assert get(boot + 4, "I")[0] == elf.header["e_entry"]
 
-    assert get(table, "11I2B") == (1, 1, 0, 0, 20, 3, 7, 0, 1, 0, 0, 0, 2)
-    for i in range(2):
-        assert get(table + 48 + 20 * i, "5I") == (0xFFFFFFFF, 16, 16, i, 0)
+    def check_table():
+        assert get(table, "11I2B") == (1, 1, 0, 0, 20, 3, 7, 0, 1, 0, 0, 0, 2)
+        for i in range(2):
+            assert get(table + 48 + 20 * i, "5I") == (0xFFFFFFFF, 16, 16, i, 0)
+
+    check_table()
+    if m33:
+        # The boot ROM runs after Linux loads the image and fills its reserved TCM.
+        cpu.mem_write(0x2000F000, struct.pack("<I", 0xC0FFEE00) * 0x4400)
     assert get(code, "I")[0] == stack
     put(mu + 0x124, "I", 2)  # TR1 available
     kicks = []
@@ -106,6 +113,7 @@ def smoke(board, path):
 
     start(boot)
     assert not kicks
+    check_table()
     # Leave shared memory unmapped until the firmware has waited for DRIVER_OK.
     cpu.mem_map(rings, 0x10000)
     cpu.mem_map(pool, 0x100000)
@@ -120,11 +128,15 @@ def smoke(board, path):
     put(table + 44, "B", 7)
     resume()
     if m33:
+        # Faults must not reach the boot ROM's vectors, which reset the SoC.
+        assert get(0xE000ED08, "I")[0] == boot
+        assert get(0xE000ED0C, "I")[0] == 0x05FA2000
         assert get(0x20003000, "3IB") == (1, rings, rings + 0x8000, 7)
         assert get(0x54280460, "I")[0] & 0x00F00000 == 0
-        assert get(0x54458500, "I")[0] & 1
+        assert get(0x544584C0, "I")[0] & 1
         assert get(0xE000EDD0, "I")[0] & 1
-        assert get(0x54280450, "I")[0] & 0x8000
+        assert get(0x54280450, "I")[0] & 0x0800
+        assert get(0x59028240, "4I") == (0xA4000000, 0xA400C011, 0xA4020000, 0xA411C011)
         assert get(0x5428258C, "I")[0] & 0x08000000 == 0
         # The live table must never be read by non-secure OpenAMP.
         cpu.mem_unmap(table, 0x1000)

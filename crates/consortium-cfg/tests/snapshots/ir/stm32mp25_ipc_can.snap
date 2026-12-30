@@ -31,14 +31,15 @@ resources
 12: GpioPort("GPIOD") Intrinsic
   Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.rx Implied { by: Pad("PD1") }
   Core(Mcore(Cm33)) Rw peripheral.fdcan3.pin.tx Implied { by: Pad("PD2") }
-13: Clock("ck_flexgen_26") Clock(ClockInfo { parent: Some(ResourceId(16)), gate: None, setting: Root { div: 1 }, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("ck_flexgen_26")])), check: true, expectations: [], requests: [] })
-14: Clock("ck_ker_fdcan") Clock(ClockInfo { parent: Some(ResourceId(13)), gate: Some(Rcc { register: "FDCANCFGR", offset: 2016, enable: 1, reset: Some(0), lp_enable: Some(2), shared: true }), setting: Gate, rate: Derived(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+13: Clock("ck_flexgen_26") Clock(ClockInfo { parent: Some(ResourceId(20)), gate: None, setting: Root { div: 12 }, rate: Derived(100000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("ck_flexgen_26")])), check: true, expectations: [], requests: [] })
+14: Clock("ck_ker_fdcan") Clock(ClockInfo { parent: Some(ResourceId(13)), gate: Some(Rcc { register: "FDCANCFGR", offset: 2016, enable: 1, reset: Some(0), lp_enable: Some(2), shared: true }), setting: Gate, rate: Derived(100000000), accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
   Core(Mcore(Cm33)) Rw peripheral.fdcan3 Implied { by: Peripheral("FDCAN3") }
 15: Clock("hse") Clock(ClockInfo { parent: None, gate: None, setting: Oscillator(Some(Crystal)), rate: Fixed(40000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("hse")])), check: true, expectations: [], requests: [] })
 16: Clock("hsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(64000000), accuracy: Range { min_hz: 63680000, max_hz: 64320000 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 17: Clock("lse") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unspecified, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 18: Clock("lsi") Clock(ClockInfo { parent: None, gate: None, setting: InternalOscillator { freqsel: None }, rate: Fixed(32000), accuracy: Range { min_hz: 28800, max_hz: 33600 }, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
 19: Clock("msi") Clock(ClockInfo { parent: None, gate: None, setting: Board, rate: Unknown, accuracy: Unbounded, board_origin: None, declaration: None, check: false, expectations: [], requests: [] })
+20: Clock("pll4") Clock(ClockInfo { parent: Some(ResourceId(15)), gate: None, setting: Stm32Pll { frefdiv: 1, fbdiv: 30, frac: 0, postdiv1: 1, postdiv2: 1 }, rate: Derived(1200000000), accuracy: Unspecified, board_origin: None, declaration: Some(ManifestPath([Key("clock"), Key("pll4")])), check: true, expectations: [], requests: [] })
 
 functions
 Driver(Driver { name: "fdcan3", instance: ResourceId(0), pins: [("rx", ResourceId(1)), ("tx", ResourceId(2))], hw: HwConfig { frequency: None, i2c_frequency: None, scl_rising_time_ns: None, scl_falling_time_ns: None, swap_rx_tx: None, rs485_rts_delay: None, timeout: None, timer_function: None, channels: {} }, devices: [], gpio_cs_pcs: None, clock: Some(ResourceId(14)) })

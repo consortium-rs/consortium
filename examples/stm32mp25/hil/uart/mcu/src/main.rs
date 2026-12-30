@@ -17,5 +17,5 @@ async fn main(spawner: embassy_executor::Spawner) -> Result<(), ConsortiumError>
     let (p, c) = init(Config::default());
     hil::launched();
     spawner.spawn(uart_check::run(p.USART6, p.USART6_RTS_CTS, p.HPDMA3_Channel0).unwrap());
-    exercise(spawner, c, |_| {}).await
+    exercise(spawner, c, |_| uart_check::linked()).await
 }

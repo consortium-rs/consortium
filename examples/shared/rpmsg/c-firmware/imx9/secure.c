@@ -7,11 +7,27 @@
 #include "PERI_CCM.h"
 
 #define TRDC_A 0x54280000u
-#define MU_GATE 20 // LPCG at CCM + 0x8500
+#define TRDC_N_MRC 0x59028240u // DID 2 region descriptors, secure alias
+#define MU_GATE 19 // LPCG at CCM + 0x84c0
 #define NS_VECTOR 0x0ffe2000u
+
+extern const uintptr_t secure_vectors[16];
+
+// Bottom of the secure stack page, which Linux sees at 0x20200000.
+#define FAULT_RECORD ((volatile uint32_t *)0x20000000u)
 
 static void fault(void)
 {
+    // Same layout as __s_fault_record in consortium-pmi-cmse.
+    FAULT_RECORD[1] = SCB->CFSR;
+    FAULT_RECORD[2] = SCB->HFSR;
+    FAULT_RECORD[3] = SAU->SFSR;
+    FAULT_RECORD[4] = SAU->SFAR;
+    FAULT_RECORD[5] = SCB->BFAR;
+    FAULT_RECORD[6] = __TZ_get_MSP_NS();
+    FAULT_RECORD[7] = (uint32_t)__builtin_return_address(0);
+    FAULT_RECORD[0] = 0x5ec0fa17;
+    __DSB();
     for (;;)
         __WFI();
 }
@@ -39,6 +55,19 @@ static void tcm_access(int grant)
     __ISB();
 }
 
+// Linux loads the table and then starts the M33 in its boot ROM, which
+// reserves system TCM from 0x2000f000 up and overwrites it. Put it back
+// before Linux reads it, after the device tree's fsl,startup-delay-ms.
+static void restore_table(void)
+{
+    static const struct table image = TABLE_INIT;
+    const uint32_t *from = (const uint32_t *)&image;
+    volatile uint32_t *to = (volatile uint32_t *)&resources;
+    for (unsigned i = 0; i < sizeof image / 4; ++i)
+        to[i] = from[i];
+    __DSB();
+}
+
 static void allow(unsigned slot, uint32_t base, uint32_t size)
 {
     SAU->RNR = slot;
@@ -48,11 +77,17 @@ static void allow(unsigned slot, uint32_t base, uint32_t size)
 
 void secure_reset(void)
 {
+    // The boot ROM leaves its own vectors in place, and its fault handler
+    // resets the whole SoC. Park in fault() instead.
+    SCB->VTOR = (uintptr_t)secure_vectors;
+    FAULT_RECORD[0] = 0;
+    __DSB();
     // TRDC grants survive a remoteproc restart. Reclaim the non-secure
     // image and CCM before reading vectors or touching the clock gate.
     tcm_access(0);
     update(0x0460, 0x00f00000, 0);
     __DSB();
+    restore_table();
     uint32_t sp = *(volatile uint32_t *)NS_VECTOR;
     uint32_t pc = *(volatile uint32_t *)(NS_VECTOR + 4);
     if (sp != 0x2000f000 || !(pc & 1) || pc < 0x0ffe3000 || pc >= 0x10000000)
@@ -73,7 +108,15 @@ void secure_reset(void)
     handoff.ring[1] = live->rings[1].da;
     __DSB();
 
-    update(0x0450, 0x8000, 0x8000); // MBC0 AIPS1 block 35, MU1_B
+    update(0x0450, 0x0800, 0x0800); // MBC0 AIPS1 block 34, MU1_A
+    // TF-A covers DRAM with one secure-only region for the M33. Overlapping
+    // regions must all permit an access, so replace it with the two windows.
+    // Each end word holds the last 16 KiB granule, NSE (bit 4) and VLD (bit 0).
+    volatile uint32_t *mrc = (volatile uint32_t *)TRDC_N_MRC;
+    mrc[0] = VRING_BASE;
+    mrc[1] = (VRING_BASE + 2 * RING_SIZE - 0x4000) | 0x11;
+    mrc[2] = POOL_BASE;
+    mrc[3] = (POOL_BASE + POOL_SIZE - 0x4000) | 0x11;
     tcm_access(1);
     SAU->CTRL = 0;
     for (unsigned i = 0; i < (SAU->TYPE & SAU_TYPE_SREGION_Msk); ++i) {
@@ -88,6 +131,10 @@ void secure_reset(void)
     SAU->CTRL = SAU_CTRL_ENABLE_Msk;
     __DSB();
     __ISB();
+    // Send the firmware's own bus and hard faults to its vectors, not here.
+    SCB->AIRCR = (SCB->AIRCR & ~(SCB_AIRCR_VECTKEY_Msk | SCB_AIRCR_BFHFNMINS_Msk)) |
+                 (0x05fau << SCB_AIRCR_VECTKEY_Pos) | SCB_AIRCR_BFHFNMINS_Msk;
+    __DSB();
     SCB_NS->VTOR = NS_VECTOR;
     __TZ_set_MSP_NS(sp);
     // No secure services or return path. Clear the secure register state

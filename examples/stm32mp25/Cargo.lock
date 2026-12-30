@@ -2257,6 +2257,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "stm32mp25-ipc-memory-timing-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "stm32mp25-ipc-memory-timing-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-stm32mp2",
+ "consortium-ipc-memory",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "crc32fast",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "melt-pot-shared",
+]
+
+[[package]]
 name = "stm32mp25-ipc-rpmsg-app"
 version = "0.8.0"
 dependencies = [
@@ -2330,6 +2359,37 @@ dependencies = [
  "consortium-runtime-app",
  "melt-pot-shared",
  "tokio",
+]
+
+[[package]]
+name = "stm32mp25-ipc-rpmsg-timing-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "stm32mp25-ipc-rpmsg-timing-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-stm32mp2",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "crc32fast",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "melt-pot-shared",
 ]
 
 [[package]]

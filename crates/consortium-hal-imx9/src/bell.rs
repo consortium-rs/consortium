@@ -49,7 +49,7 @@ macro_rules! impl_mu {
     };
 }
 
-// The i.MX93 CM33 reaches both windows of MU1/MU2 and drives side B.
+// The i.MX93 CM33 reaches both windows of MU1/MU2 and drives side A.
 #[cfg(feature = "mimx93")]
 impl_mu!(MU1_MUA, Primary, 1);
 #[cfg(feature = "mimx93")]

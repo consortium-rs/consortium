@@ -38,12 +38,11 @@
 //!
 //! **`Side` here is the register window, not the descriptor role.** It says which
 //! half of the block this core drives — [`Primary`] is MUA, [`Secondary`] is MUB —
-//! and which half a core gets is a silicon fact. It is unrelated to
+//! and the chip database fixes which half a core gets. It is unrelated to
 //! `SharedMemoryTransport`'s primary/secondary role, which the manifest chooses. On
-//! both i.MX 93 and i.MX 95 the A-core is on MUA and the M-core on MUB, so the two
-//! coincide for the documented `primary = "linux"`, but a manifest that swaps the
-//! roles keeps the windows — and code that conflates them fails the
-//! `MuWindow<Side = S>` bound of `consortium_hal_imx9::bell::mu`.
+//! i.MX 95 the A-core is on MUA and the M-core on MUB. On i.MX 93 it is the reverse, so
+//! the documented `primary = "linux"` drives [`Secondary`] there. Code that conflates
+//! the two fails the `MuWindow<Side = S>` bound of `consortium_hal_imx9::bell::mu`.
 //!
 //! # Construction
 //!
@@ -53,7 +52,7 @@
 //!   unless a kernel driver claims the MU.
 //! - **Linux/UIO** — [`BellA::new_mapped`] takes an `mmap`'d virtual base.
 //!
-//! The vectors a core drives — i.MX93 CM33 `MU1_B`/`MU2_B`, i.MX95 and i.MX952
+//! The vectors a core drives — i.MX93 CM33 `MU1_A`/`MU2_A`, i.MX95 and i.MX952
 //! CM7 `MU5_A`/`MU7_B`/`MU8_B` — forward into
 //! [`service_interrupt::<Mu<S, N>>()`](super::service_interrupt), which
 //! `consortium-cfg` generates.

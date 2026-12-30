@@ -366,30 +366,32 @@ pub(crate) fn compute(frozen: &Frozen) -> Result<Analyses, CfgError> {
             .parties
             .iter()
             .find(|p| p.core.core() == link.core && !party_secure(p.core))
-            .expect("validated RPMsg party")
-            .core;
+            .expect("validated RPMsg party");
+        // The window's own entry carries its base and interrupt, whichever core
+        // the party table lists there.
+        let window = match link.bus.window {
+            Some(window) => db
+                .parties
+                .iter()
+                .find(|p| p.window == window && !party_secure(p.core))
+                .expect("validated RPMsg window"),
+            None => party,
+        };
         let address = Address {
             ap: ApAddress {
                 uio_id: 0,
                 mmap_id: 0,
             },
-            cp: controller_doorbell_bases(db, [Party::AcoreNonSecure, party], |secure| {
-                peripheral_alias(database, secure)
-            }),
+            cp: HashMap::from([(link.core, window.memory + peripheral_alias(database, false))]),
         };
         record_bell(
             &mut bells,
             key,
             &address,
             key.parse()?,
-            link.bus.lines.map(|line| {
-                (
-                    link.core,
-                    party_irq(db, party),
-                    line,
-                    DoorbellRingerSide::Secondary,
-                )
-            }),
+            link.bus
+                .lines
+                .map(|line| (link.core, Some(window.irq), line, link.controller_side())),
         );
     }
     let mut bella = BellA { bells };

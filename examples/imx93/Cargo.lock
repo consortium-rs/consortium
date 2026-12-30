@@ -1281,6 +1281,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "hil-imx93-ipc-rpmsg-trace-app"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-runtime-app",
+ "melt-pot-shared",
+ "tokio",
+]
+
+[[package]]
+name = "hil-imx93-ipc-rpmsg-trace-mcu"
+version = "0.8.0"
+dependencies = [
+ "consortium-builder",
+ "consortium-core",
+ "consortium-hal-imx9",
+ "consortium-ipc-memory",
+ "consortium-ipc-rpmsg",
+ "consortium-pmi-cmse",
+ "consortium-runtime-mcu",
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-futures",
+ "embassy-time",
+ "melt-pot-shared",
+]
+
+[[package]]
 name = "hil-imx93-ipc-uart-app"
 version = "0.8.0"
 dependencies = [

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+
+[build]
+target-dir = "target"
+target     = "thumbv8m.main-none-eabihf"
+
+[env]
+# No per-message trace logs, which would count as transport time.
+DEFMT_LOG = "info,stm32mp25_ipc_memory_timing_mcu=trace,consortium_runtime_mcu=trace"

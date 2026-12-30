@@ -32,7 +32,7 @@ fn init(
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 35240241u32,
+        (u32::from(version.abi) << 24) | version.table, 44315097u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);
@@ -103,20 +103,20 @@ fn init(
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_B);
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_A);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
             ::consortium_hal_imx9::nvic::set_priority(
-                ::consortium_hal_imx9::Interrupt::MU1_B,
+                ::consortium_hal_imx9::Interrupt::MU1_A,
                 0x80u8,
             );
-            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_B);
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_A);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
-            "MU1_B", 22u32
+            "MU1_A", 21u32
         );
     }
     ::consortium_runtime_mcu::log::trace!("before chip init");
@@ -125,7 +125,7 @@ fn init(
     ::consortium_hal_imx9::clock::Clocks::snapshot().install();
     ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
     ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
-    __consortium_install_channels(__p.MU1_MUB);
+    __consortium_install_channels(__p.MU1_MUA);
     if config.logger {
         spawner.spawn(__consortium_drain().expect("debug task already started"));
     }

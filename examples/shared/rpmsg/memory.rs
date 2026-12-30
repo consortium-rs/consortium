@@ -8,6 +8,7 @@ fn main() {
         link::firmware();
     }
     consortium_builder::build_script::configure();
+    println!("cargo::rustc-check-cfg=cfg(trace)");
     println!(
         r#"cargo::rustc-check-cfg=cfg(hil, values("memory", "pair", "debug", "tty", "openamp"))"#
     );

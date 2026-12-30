@@ -22,25 +22,25 @@ mod shared {
 ::consortium_ipc_memory::channels!(SENSOR, LP);
 ::consortium_ipc_memory::impl_channel!(
     SENSOR, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_core::ipc::Secondary, 1usize >,
+    ::consortium_core::ipc::Primary, 1usize >,
     ::consortium_core::regions::UncachedRegion, crate ::shared::MotionControl, crate
     ::shared::SensorData, ::consortium_core::codec::PostcardCodec, 128usize,
 );
 ::consortium_ipc_memory::impl_channel!(
     LP, ::consortium_core::ipc::Secondary, ::consortium_core::bell::mu::MuDoorbell <
-    ::consortium_core::ipc::Secondary, 2usize >,
+    ::consortium_core::ipc::Primary, 2usize >,
     ::consortium_core::regions::UncachedRegion, crate ::shared::PowerControl, crate
     ::shared::LowPowerData, ::consortium_core::codec::RkyvCodec < 128usize >, 128usize,
 );
 #[cfg(target_arch = "arm")]
 fn __consortium_install_channels(
-    __db_mu1_mub: ::consortium_hal_imx9::Peri<
+    __db_mu1_mua: ::consortium_hal_imx9::Peri<
         'static,
-        ::consortium_hal_imx9::peripherals::MU1_MUB,
+        ::consortium_hal_imx9::peripherals::MU1_MUA,
     >,
-    __db_mu2_mub: ::consortium_hal_imx9::Peri<
+    __db_mu2_mua: ::consortium_hal_imx9::Peri<
         'static,
-        ::consortium_hal_imx9::peripherals::MU2_MUB,
+        ::consortium_hal_imx9::peripherals::MU2_MUA,
     >,
 ) {
     ::consortium_ipc_memory::install::<
@@ -54,9 +54,9 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_core::ipc::Secondary,
+            ::consortium_core::ipc::Primary,
             1usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mub)
+        > = ::consortium_hal_imx9::bell::mu(__db_mu1_mua)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(1u8) };
@@ -84,9 +84,9 @@ fn __consortium_install_channels(
             )
         };
         let doorbell: ::consortium_core::bell::mu::MuDoorbell<
-            ::consortium_core::ipc::Secondary,
+            ::consortium_core::ipc::Primary,
             2usize,
-        > = ::consortium_hal_imx9::bell::mu(__db_mu2_mub)
+        > = ::consortium_hal_imx9::bell::mu(__db_mu2_mua)
             .expect("MU clock claim refused");
         // SAFETY: doorbell channel is verified to be valid in the config.
         let chan_tx = unsafe { ::consortium_core::ipc::Chan::new_unchecked(5u8) };
@@ -127,13 +127,13 @@ macro_rules! __consortium_secure_stage {
         0xffffffff, 0x00000000], [0xe000edd8, 0xffffffff, 0x00000007], [0xe000ede0,
         0xffffffff, 0x00000000], [0xe000edd0, 0x00000003, 0x00000001]], core :
         [[0xe000ed8c, 0x00000c00, 0x00000c00], [0xe000ed24, 0x00080000, 0x00080000],
-        [0xe000e380, 0xffffffff, 0x0140a000], [0xe000e384, 0xffffffff, 0x26000000],
+        [0xe000e380, 0xffffffff, 0x00a0a000], [0xe000e384, 0xffffffff, 0x26000000],
         [0xe000e388, 0xffffffff, 0x00000000], [0xe000e38c, 0xffffffff, 0x00000000],
         [0xe000e390, 0xffffffff, 0x00000000], [0xe000e394, 0xffffffff, 0x00000000],
         [0xe000e398, 0xffffffff, 0x40000000]], ocram : [[0x59026440, 0x00000888,
         0x00000888], [0x59026580, 0x00000888, 0x00000888]],], clocks : [{ lpcg :
-        0x00008500, grant : [0x52470460, 0x00080000, 0x00080000] }, { lpcg : 0x00008500,
-        grant : [0x54280450, 0x00008000, 0x00008000] }, { lpcg : 0x000088c0, root :
+        0x000084c0, grant : [0x52470460, 0x00008000, 0x00008000] }, { lpcg : 0x000084c0,
+        grant : [0x54280450, 0x00000800, 0x00000800] }, { lpcg : 0x000088c0, root :
         0x00000280, grant : [0x52470580, 0x00000008, 0x00000008] }, { lpcg : 0x00008a00,
         root : 0x00000300, grant : [0x54280454, 0x80000000, 0x80000000] }, { lpcg :
         0x00008f00, root : 0x00001080, grant : [0x54280458, 0x00080000, 0x00080000] }, {
@@ -176,23 +176,23 @@ mod __consortium_vectors {
         ::consortium_hal_imx9::timer_driver::on_timer_interrupt();
     }
     const _: () = ::core::assert!(
-        ::consortium_hal_imx9::Interrupt::MU1_B as u16 == 22u16,
-        "MU1_B is interrupt 22 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+        ::consortium_hal_imx9::Interrupt::MU1_A as u16 == 21u16,
+        "MU1_A is interrupt 21 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
     #[::consortium_hal_imx9::interrupt]
-    fn MU1_B() {
+    fn MU1_A() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 1usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Primary, 1usize>,
         >();
     }
     const _: () = ::core::assert!(
-        ::consortium_hal_imx9::Interrupt::MU2_B as u16 == 24u16,
-        "MU2_B is interrupt 24 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+        ::consortium_hal_imx9::Interrupt::MU2_A as u16 == 23u16,
+        "MU2_A is interrupt 23 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
     #[::consortium_hal_imx9::interrupt]
-    fn MU2_B() {
+    fn MU2_A() {
         ::consortium_core::bell::service_interrupt::<
-            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Secondary, 2usize>,
+            ::consortium_core::bell::mu::Mu<::consortium_core::ipc::Primary, 2usize>,
         >();
     }
 }
@@ -256,7 +256,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 47378581u32,
+        (u32::from(version.abi) << 24) | version.table, 37845854u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);
@@ -318,35 +318,35 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_B);
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_A);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
             ::consortium_hal_imx9::nvic::set_priority(
-                ::consortium_hal_imx9::Interrupt::MU1_B,
+                ::consortium_hal_imx9::Interrupt::MU1_A,
                 0x80u8,
             );
-            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_B);
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_A);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
-            "MU1_B", 22u32
+            "MU1_A", 21u32
         );
-        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU2_B);
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU2_A);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
             ::consortium_hal_imx9::nvic::set_priority(
-                ::consortium_hal_imx9::Interrupt::MU2_B,
+                ::consortium_hal_imx9::Interrupt::MU2_A,
                 0x80u8,
             );
-            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU2_B);
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU2_A);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
-            "MU2_B", 24u32
+            "MU2_A", 23u32
         );
         // SAFETY: no driver has enabled the line yet, so no
         // priority-based critical section depends on it.
@@ -424,7 +424,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
     }
     ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
     ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
-    __consortium_install_channels(__p.MU1_MUB, __p.MU2_MUB);
+    __consortium_install_channels(__p.MU1_MUA, __p.MU2_MUA);
     let channels = Channels::take();
     let peripherals = Peripherals {
         I3C2: {

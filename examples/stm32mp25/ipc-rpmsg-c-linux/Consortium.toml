@@ -25,3 +25,7 @@ party.linux    = { foreign = true, type = "Packet" }
 party.cm33     = { type = "Packet" }
 config.address = 256
 config.service = "rpmsg-raw"
+
+# The M33 timer clock derives from this crystal, which has no detected rate.
+[clock.hse]
+rate = 40_000_000

@@ -35,7 +35,7 @@
 //! Stalls are reported with the registers that explain them. The addresses
 //! mirror `../hil/bringup/Consortium.toml` (IPC window, MU1 channels 6/7, i.e.
 //! receive-full lines 2/3) and the interrupts come from the chip PAC. The CM33
-//! drives MU1 side B, whose clock gate `MuDoorbell::new` opened during `init()`.
+//! drives MU1 side A, whose clock gate `MuDoorbell::new` opened during `init()`.
 
 use core::ptr::read_volatile;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -55,8 +55,8 @@ const CIPC_MAGIC: u32 = u32::from_be_bytes(*b"CIPC");
 const FLAG_VALID: u32 = 1 << 0;
 const FLAG_CONSUMED: u32 = 1 << 1;
 
-/// MU1 side B: the window `base::LENGTH` above side A.
-const MUB: usize = base::BASE[0] + base::LENGTH;
+/// MU1 side A.
+const MUA: usize = base::BASE[0];
 const TSR: usize = offsets::TSR as usize;
 const RCR: usize = offsets::RCR as usize;
 const RSR: usize = offsets::RSR as usize;
@@ -64,7 +64,7 @@ const RSR: usize = offsets::RSR as usize;
 const RX_CHAN: u32 = 2;
 /// `party.cm33.chan` 7 = transmit line 3: the CM33 rings it.
 const TX_CHAN: u32 = 3;
-const DOORBELL: Interrupt = Interrupt::MU1_B;
+const DOORBELL: Interrupt = Interrupt::MU1_A;
 #[cfg(not(feature = "systick"))]
 const TIMER: Interrupt = Interrupt::LPIT1;
 /// SysTick's control and status register: `ENABLE` (bit 0), `TICKINT` (bit 1).
@@ -92,7 +92,7 @@ static SEND_ERRORS: AtomicU32 = AtomicU32::new(0);
 
 fn rd(addr: usize) -> u32 {
     // SAFETY: every caller passes an always-readable 32-bit location: a System
-    // Control Space register, an MU1 side-B status/control register (its clock
+    // Control Space register, an MU1 side-A status/control register (its clock
     // gate is open once `init()` has built the doorbell), or a word of the
     // uncached IPC window this core's MPU carveout covers. Reads have no side
     // effects on any of them.
@@ -180,7 +180,7 @@ pub fn launched() {
     if vtor != table {
         defmt::warn!("HIL M1 VTOR does not point at this image's vector table");
     }
-    let doorbell = check_vector(DOORBELL, "doorbell MU1_B");
+    let doorbell = check_vector(DOORBELL, "doorbell MU1_A");
     #[cfg(not(feature = "systick"))]
     let timer = check_vector(TIMER, "time driver LPIT1");
     #[cfg(feature = "systick")]
@@ -219,7 +219,7 @@ pub fn connected() {
     }
     if !DOORBELL_SEEN.swap(true, Ordering::AcqRel) {
         defmt::info!(
-            "HIL M5 PASS doorbell interrupt fired: Connect was parked on it and only MU1_B could wake it"
+            "HIL M5 PASS doorbell interrupt fired: Connect was parked on it and only MU1_A could wake it"
         );
     }
     CONNECTED.store(true, Ordering::Release);
@@ -251,10 +251,10 @@ pub fn sent(seq: u32, ok: bool) {
 
 fn dump_bell() {
     defmt::info!(
-        "HIL trace MU1B: RSR={=u32:#x} RCR={=u32:#x} TSR={=u32:#x} slot flags={=u32:#x} descriptor magic={=u32:#010x}",
-        rd(MUB + RSR),
-        rd(MUB + RCR),
-        rd(MUB + TSR),
+        "HIL trace MU1A: RSR={=u32:#x} RCR={=u32:#x} TSR={=u32:#x} slot flags={=u32:#x} descriptor magic={=u32:#010x}",
+        rd(MUA + RSR),
+        rd(MUA + RCR),
+        rd(MUA + TSR),
         rd(SLOT_TX_FLAGS),
         rd(IPC_BASE)
     );
@@ -299,10 +299,10 @@ pub async fn monitor() {
 
     loop {
         let now = Instant::now();
-        let incoming = (rd(MUB + RSR) >> RX_CHAN) & 1 == 1;
+        let incoming = (rd(MUA + RSR) >> RX_CHAN) & 1 == 1;
 
         if !CONNECTED.load(Ordering::Acquire) {
-            let now_armed = (rd(MUB + RCR) >> RX_CHAN) & 1 == 1;
+            let now_armed = (rd(MUA + RCR) >> RX_CHAN) & 1 == 1;
             if now_armed && !armed {
                 defmt::info!(
                     "HIL M3 PASS parked in Connect: MU1 RF{=u32} armed (RCR.RIE set)",

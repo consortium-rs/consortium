@@ -12,4 +12,9 @@ fn main() {
         r#"cargo::rustc-check-cfg=cfg(hil, values("memory", "pair", "debug", "tty", "openamp"))"#
     );
     println!(r#"cargo::rustc-cfg=hil="pair""#);
+    // The same exchange with the controller logging to a memory ring.
+    println!("cargo::rustc-check-cfg=cfg(trace)");
+    if env!("CARGO_PKG_NAME").contains("-trace-") {
+        println!("cargo::rustc-cfg=trace");
+    }
 }

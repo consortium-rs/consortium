@@ -31,7 +31,14 @@ fn init(
                 index: 2u32,
                 address: 257u32,
                 mtu: 255u8,
-                elf: include_bytes!("./cm33"),
+                elf: {
+                    #[repr(align(16))]
+                    struct Aligned<const N: usize>([u8; N]);
+                    static ELF: Aligned<{ include_bytes!("./cm33").len() }> = Aligned(
+                        *include_bytes!("./cm33"),
+                    );
+                    &ELF.0
+                },
             }),
         ])
     } else {

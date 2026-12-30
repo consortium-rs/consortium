@@ -22,8 +22,9 @@ pub struct HardwareDoorbellPeripheral {
     pub channel_page: u32,
     /// Optional device-tree clock this doorbell's register block needs kept
     /// enabled from the Linux side, emitted as `clocks = <&provider id>` on the
-    /// generic-uio node. STM32MP2 IPCC/HSEM reference the SCMI clock domain;
-    /// i.MX MUs live in an always-on domain and carry no clock.
+    /// generic-uio node. STM32MP2 IPCC/HSEM reference the SCMI clock domain.
+    /// i.MX 93 MUs reference a gate that Linux owns, see
+    /// [`DoorbellClock::linux_gated`]. i.MX 95 MUs carry no clock.
     #[serde(default)]
     pub clock: Option<DoorbellClock>,
     /// Length of one per-side register window, when the block exposes several.
@@ -53,6 +54,10 @@ pub struct DoorbellClock {
     pub provider: String,
     /// Clock-binding macro name for the clock cell (e.g. `CK_SCMI_IPCC1`).
     pub id: String,
+    /// Whether Linux turns this clock off when no driver uses it. The UIO
+    /// driver never enables clocks, so such a node needs a parent that does.
+    #[serde(default)]
+    pub linux_gated: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

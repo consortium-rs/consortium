@@ -40,9 +40,9 @@ div    = 1
 [peripheral.lpuart3]
 owner     = "cm33"
 pin.tx    = "GPIO_IO14"
-pin.rx    = "GPIO_IO15"
+pin.rx    = { bias = "pull-up", pad = "GPIO_IO15" }
 pin.rts_b = "GPIO_IO17"
-pin.cts_b = "GPIO_IO16"
+pin.cts_b = { bias = "pull-up", pad = "GPIO_IO16" }
 
 [peripheral.dma4_ch18]
 owner = "cm33"

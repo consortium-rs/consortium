@@ -34,6 +34,7 @@ macro_rules! __stage_reset {
 
     .equ AIRCR,      0xE000ED0C
     .equ VTOR_NS,    0xE002ED08
+    .equ VTOR_S,     0xE000ED08
     .equ CFSR,       0xE000ED28
     .equ SFSR,       0xE000EDE4
     .equ SFAR,       0xE000EDE8
@@ -50,6 +51,14 @@ __s_vectors:
     .word __s_fault
     .endr
 
+    @ Magic, CFSR, HFSR, SFSR, SFAR, BFAR, MSP_NS and EXC_RETURN of the last secure
+    @ fault. Linux can read it through its view of system TCM.
+    .section .s3_state, "aw", %nobits
+    .p2align 2
+    .global __s_fault_record
+__s_fault_record:
+    .space 32
+
     .section .s1_text, "ax", %progbits
     .p2align 2
 
@@ -65,6 +74,12 @@ __s_vectors:
     .type __s_reset, %function
     .thumb_func
 __s_reset:
+    @ The boot ROM leaves its own vectors in place, and its fault handler resets the
+    @ whole SoC. Faults that target the secure state must reach __s_fault instead.
+    ldr     r0, =__s_vectors
+    ldr     r1, =VTOR_S
+    str     r0, [r1]
+    dsb     sy
     @ TRDC survives stop/start. As in __s_fault, reclaim both OCRAM ports
     @ before writing through the secure alias. The full revoke below is
     @ idempotent and must precede any read of the non-secure TCM vectors.
@@ -88,6 +103,13 @@ __s_reset:
     str     r2, [r0], #4
     b       4b
 5:
+    @ The boot ROM runs before every start and overwrites its part of system TCM.
+    @ Firmware that keeps a live resource table there links this hook to put it back.
+    .weak __s_restore_table
+    ldr     r0, =__s_restore_table
+    cbz     r0, 6f
+    blx     r0                      @ clobbers r0-r3 only
+6:
     progress 1                      @ secure stage entered, grants revoked
 
     ldr     r6, =__vector_table
@@ -193,6 +215,18 @@ __s_fault:
     str     r2, [r0]
     dsb     sy
     .endif
+    ldr     r0, =__s_fault_record
+    ldr     r1, =CFSR
+    ldr     r2, [r1]                @ CFSR
+    ldr     r3, [r1, #4]            @ HFSR
+    ldr     r4, [r1, #(SFSR - CFSR)]
+    ldr     r5, [r1, #(SFAR - CFSR)]
+    ldr     r6, [r1, #0x10]         @ BFAR
+    mrs     r7, MSP_NS
+    mov     r8, lr
+    ldr     r1, =0x5EC0FA17
+    stmia   r0, {{r1, r2, r3, r4, r5, r6, r7, r8}}
+    dsb     sy
 3:  b       3b
     .size __s_fault, . - __s_fault
 

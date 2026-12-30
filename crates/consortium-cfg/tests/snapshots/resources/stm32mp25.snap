@@ -4,7 +4,7 @@
   peripheral ETH1                          clock ck_ker_eth1 (125 MHz)  <- declared peripheral.eth1.owner
   peripheral I2C2                          clock ck_ker_i2c2 (100 MHz)  <- declared peripheral.i2c2.owner
   peripheral SDMMC1                        clock ck_ker_sdmmc1 (200 MHz)  <- declared peripheral.sdmmc1.owner
-  peripheral SPI8                          clock ck_ker_spi8 (64 MHz)  <- declared peripheral.spi8.owner
+  peripheral SPI8                          clock ck_ker_spi8 (133 MHz)  <- declared peripheral.spi8.owner
   peripheral TIM1                          clock ck_ker_tim1 (200 MHz)  <- declared peripheral.tim1.owner
   peripheral USART2                        clock ck_ker_usart2 (64 MHz)  <- declared peripheral.usart2.owner
   window     IPCC1:shared                  <- declared ipc.channel[0].party.linux (+1 more)
@@ -17,13 +17,13 @@
   clock      ck_ker_eth1                   125 MHz  <- implied by peripheral ETH1 peripheral.eth1
   clock      ck_ker_i2c2                   100 MHz  <- implied by peripheral I2C2 peripheral.i2c2
   clock      ck_ker_sdmmc1                 200 MHz  <- implied by peripheral SDMMC1 peripheral.sdmmc1
-  clock      ck_ker_spi8                   64 MHz  <- implied by peripheral SPI8 peripheral.spi8
+  clock      ck_ker_spi8                   133 MHz  <- implied by peripheral SPI8 peripheral.spi8
   clock      ck_ker_tim1                   200 MHz  <- implied by peripheral TIM1 peripheral.tim1
   clock      ck_ker_usart2                 64 MHz  <- implied by peripheral USART2 peripheral.usart2
 
 ## cm33  (9 clock, 4 dma, 3 doorbell, 2 gpio, 4 gpio-port, 7 memory, 7 pad, 8 peripheral, 1 window)
   peripheral ADC3                          clock ck_ker_adc3 (133 MHz); pins inp2=PF10  <- declared peripheral.adc3.owner
-  peripheral FDCAN1                        clock ck_ker_fdcan (64 MHz)  <- declared peripheral.fdcan1.owner
+  peripheral FDCAN1                        clock ck_ker_fdcan (100 MHz)  <- declared peripheral.fdcan1.owner
   peripheral I3C2                          clock ck_ker_i3c2 (100 MHz)  <- declared peripheral.i3c2.owner
   peripheral IWDG3                         clock ck_ker_iwdg3 (32 kHz)  <- declared peripheral.iwdg3.owner
   peripheral LPTIM3                        clock ck_ker_lptim3 (32768 Hz)  <- declared peripheral.lptim3.owner
@@ -59,7 +59,7 @@
   memory     remoteproc.cm33.shmem         0x812f7000..0x812f8000 4 KiB; remoteproc cm33 shmem  <- declared remoteproc.cm33.shmem
   memory     remoteproc.cm33.vector        0x80100000..0x80101000 4 KiB; remoteproc cm33 vector  <- declared remoteproc.cm33.vector
   clock      ck_ker_adc3                   133 MHz  <- implied by peripheral ADC3 peripheral.adc3
-  clock      ck_ker_fdcan                  64 MHz  <- implied by peripheral FDCAN1 peripheral.fdcan1
+  clock      ck_ker_fdcan                  100 MHz  <- implied by peripheral FDCAN1 peripheral.fdcan1
   clock      ck_ker_hpdma3                 200 MHz  <- implied by dma HPDMA3_Channel0 peripheral.hpdma3_channel0 (+3 more)
   clock      ck_ker_i3c2                   100 MHz  <- implied by peripheral I3C2 peripheral.i3c2
   clock      ck_ker_iwdg3                  32 kHz  <- implied by peripheral IWDG3 peripheral.iwdg3

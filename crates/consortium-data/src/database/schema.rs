@@ -138,6 +138,10 @@ pub enum SmtCheck {
 #[serde(deny_unknown_fields)]
 pub struct RpmsgBus {
     pub doorbell: String,
+    /// The mailbox window this core drives, when it is not the one its doorbell
+    /// party lists. Linux's mailbox driver holds the other window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<DoorbellWindow>,
     pub lines: [u8; 2],
     pub windows: [crate::config::MemoryRegion; 3],
 }

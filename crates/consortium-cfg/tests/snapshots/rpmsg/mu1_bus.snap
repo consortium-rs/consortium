@@ -3,7 +3,7 @@ source: crates/consortium-cfg/tests/rpmsg.rs
 expression: code
 ---
 #[cfg(target_arch = "arm")]
-type __RpmsgHw = ::consortium_core::bell::mu::Mu<::consortium_core::Secondary, 1usize>;
+type __RpmsgHw = ::consortium_core::bell::mu::Mu<::consortium_core::Primary, 1usize>;
 #[cfg(target_arch = "arm")]
 static __CONSORTIUM_RPMSG: ::consortium_ipc_rpmsg::remote::Bus<__RpmsgHw, 1usize> = ::consortium_ipc_rpmsg::remote::Bus::new();
 #[cfg(target_arch = "arm")]
@@ -59,11 +59,11 @@ mod __consortium_vectors {
         ::consortium_hal_imx9::timer_driver::on_timer_interrupt();
     }
     const _: () = ::core::assert!(
-        ::consortium_hal_imx9::Interrupt::MU1_B as u16 == 22u16,
-        "MU1_B is interrupt 22 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
+        ::consortium_hal_imx9::Interrupt::MU1_A as u16 == 21u16,
+        "MU1_A is interrupt 21 in this core's Consortium chip map but not in the chip PAC's interrupt table; the generated vector and the NVIC enable would refer to different lines"
     );
     #[::consortium_hal_imx9::interrupt]
-    fn MU1_B() {
+    fn MU1_A() {
         super::__CONSORTIUM_RPMSG.service_interrupt();
     }
 }
@@ -79,7 +79,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 35240241u32,
+        (u32::from(version.abi) << 24) | version.table, 44315097u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);
@@ -143,20 +143,20 @@ fn init(config: Config) -> (Peripherals, Channels) {
         }
     }
     if config.nvic {
-        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_B);
+        ::consortium_hal_imx9::nvic::unpend(::consortium_hal_imx9::Interrupt::MU1_A);
         // SAFETY: the interrupt comes from the validated Consortium
         // hardware database for this visible core, and the application
         // owns the matching vector.
         unsafe {
             ::consortium_hal_imx9::nvic::set_priority(
-                ::consortium_hal_imx9::Interrupt::MU1_B,
+                ::consortium_hal_imx9::Interrupt::MU1_A,
                 0x80u8,
             );
-            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_B);
+            ::consortium_hal_imx9::nvic::enable(::consortium_hal_imx9::Interrupt::MU1_A);
         }
         ::consortium_runtime_mcu::log::trace!(
             "consortium controller init: NVIC enabled {} at priority 0x80 (id={})",
-            "MU1_B", 22u32
+            "MU1_A", 21u32
         );
     }
     ::consortium_runtime_mcu::log::trace!("before chip init");
@@ -165,7 +165,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
     ::consortium_hal_imx9::clock::Clocks::snapshot().install();
     ::consortium_hal_imx9::timer_driver::bringup(__p.LPIT1);
     ::consortium_runtime_mcu::log::trace!("consortium controller init: time driver up");
-    __consortium_install_channels(__p.MU1_MUB);
+    __consortium_install_channels(__p.MU1_MUA);
     let channels = Channels::take();
     let peripherals = Peripherals {
         PLATFORM: __platform,
