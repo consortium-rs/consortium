@@ -43,6 +43,7 @@ STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95 are Started. SUP-G takes them to Qua
 
 ### Targets
 
+Only chips with a real-time core belong here. i.MX 91 has Cortex-A cores only, so it is out of scope.
 A row is done when its chip is Prepared. Record later board results in the [board changelog](../changelog/boards.md).
 
 | ID       | Family and target                  | Prepared by | To prepare                                                                                                   | First board run                                                          |
@@ -50,7 +51,6 @@ A row is done when its chip is Prepared. Record later board results in the [boar
 | SUP-C1.1 | STM32MP2 · STM32MP235              | v0.13       | Build the STM32MP25 suites for MP235 with a matching image and firmware feature.                             | Use a second SD card on STM32MP257F-DK. Label the exact hardware tested. |
 | SUP-C1.2 | STM32MP2 · STM32MP257 Cortex-M0+   | v0.14       | Establish its memory, startup, interrupt and ownership model.                                                | Needed by INT-B1, so it runs in the same cycle on STM32MP257F-DK.        |
 | SUP-C1.3 | STM32MP2 · STM32MP215              | v0.13       | Verify package-specific routes and build the suites against its own PAC.                                     | Arrange an external debugger and serial header access.                   |
-| SUP-C2.1 | MIMX9 without SM · i.MX 91         | unscheduled | Chip database, platform generation, UI, EDA and applicable Linux Expansion only. No M-core drivers.          | Linux Expansion only.                                                    |
 | SUP-C2.2 | MIMX9 without SM · i.MX 93W        | unscheduled | Verify differences from 93, including radio interface ownership for COM-G.                                   | Repeat the i.MX 93 suites.                                               |
 | SUP-C3.1 | MIMX9 with SM · i.MX 952           | v0.12       | Build the i.MX 95 suites for the existing 952 PAC and HAL. Use the System Manager configuration from TCH-A2. | Check live M7 grants, IRQSTEER delivery and the UID stages.              |
 | SUP-C3.2 | MIMX9 with SM · i.MX 937           | unscheduled | Add a PAC and HAL. Audit chip and pin data against the manual and the System Manager source.                 | Compare the deployed System Manager configuration before boot.           |
