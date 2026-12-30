@@ -96,6 +96,104 @@ class PublishTests(unittest.TestCase):
             ["leaf", "root"],
         )
 
+    @staticmethod
+    def buckets(new: float, update: float) -> dict[str, publish.TokenBucket]:
+        now = publish.time.monotonic()
+        return {
+            "new": publish.TokenBucket("new", 5, 600, tokens=new, updated_at=now),
+            "update": publish.TokenBucket(
+                "update", 30, 60, tokens=update, updated_at=now
+            ),
+        }
+
+    @staticmethod
+    def pending(
+        *items: tuple[str, str, set[str]],
+    ) -> dict[str, publish.Package]:
+        return {
+            name: publish.Package(
+                name, "1.0.0", Path(name), dependencies=dependencies, mode=mode
+            )
+            for name, mode, dependencies in items
+        }
+
+    def test_new_crates_go_first_after_the_updates_they_need(self):
+        pending = self.pending(
+            ("a-unrelated", "update", set()),
+            ("core", "update", {"macros"}),
+            ("macros", "update", set()),
+            ("z-new", "new", {"core"}),
+            ("cli", "update", {"z-new"}),
+        )
+        order = []
+        while pending:
+            chosen = publish.choose_next_task(pending, self.buckets(5, 30))
+            order.append(chosen.name)
+            del pending[chosen.name]
+        self.assertEqual(order, ["macros", "core", "z-new", "a-unrelated", "cli"])
+
+    def test_new_crate_that_unblocks_the_most_goes_first(self):
+        pending = self.pending(
+            ("a-new", "new", set()),
+            ("b-new", "new", set()),
+            ("cfg", "update", {"b-new"}),
+        )
+        chosen = publish.choose_next_task(pending, self.buckets(5, 30))
+        self.assertEqual(chosen.name, "b-new")
+
+    def test_new_crate_runs_while_updates_wait(self):
+        pending = self.pending(("a-update", "update", set()), ("z-new", "new", set()))
+        chosen = publish.choose_next_task(pending, self.buckets(1, 0))
+        self.assertEqual(chosen.name, "z-new")
+
+    def test_deferred_bucket_waits_as_long_as_the_registry_asked(self):
+        bucket = publish.TokenBucket("new", 5, 600)
+        bucket.defer(1500)
+        now = bucket.updated_at
+        self.assertAlmostEqual(bucket.seconds_until_token(now), 1500)
+        self.assertAlmostEqual(bucket.seconds_until_token(now + 1500), 0)
+
+    def test_refused_publish_lets_the_other_kind_continue(self):
+        choose = publish.choose_next_task
+        for refused, other in [("new", "update"), ("update", "new")]:
+            packages = list(
+                self.pending(
+                    ("a", refused, set()), ("b", other, set()), ("c", other, {"b"})
+                ).values()
+            )
+            attempts: list[str] = []
+            clock = [1000.0]
+
+            def upload(_workspace, package, _dry_run, attempts=attempts):
+                attempts.append(package.name)
+                if package.name == "a" and attempts.count("a") == 1:
+                    return False, "error: 429, retry after: 900"
+                return True, ""
+
+            def sleep(seconds, clock=clock):
+                clock[0] += seconds
+
+            with (
+                patch.object(publish.time, "monotonic", lambda clock=clock: clock[0]),
+                patch.object(publish.time, "sleep", side_effect=sleep) as slept,
+                patch.object(publish.sys, "argv", ["publish.py"]),
+                patch.object(publish, "discover_packages", return_value=packages),
+                patch.object(publish, "classify"),
+                patch.object(publish, "wait_for_dependencies"),
+                patch.object(publish, "cargo_publish", side_effect=upload),
+                patch.object(
+                    publish,
+                    "choose_next_task",
+                    side_effect=lambda pending, buckets, attempts=attempts: (
+                        choose(pending, buckets) if attempts else pending["a"]
+                    ),
+                ),
+            ):
+                self.assertEqual(publish.main(), 0)
+            self.assertEqual(attempts, ["a", "b", "c", "a"])
+            slept.assert_called_once()
+            self.assertGreaterEqual(clock[0], 1900)
+
     def test_macos_publish_verifies_in_linux_then_uploads_on_host(self):
         package = publish.Package("demo", "1.0.0", Path("Cargo.toml"))
         completed = subprocess.CompletedProcess([], 0, stdout="", stderr="")

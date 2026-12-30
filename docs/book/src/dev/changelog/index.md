@@ -54,6 +54,8 @@ This release adds RPMsg and wired links beside shared memory, and adds the main 
 
 **Not run on hardware:** wired UART and CAN links between boards, STM32MP25 DMA scatter-gather, the i.MX 93 UART and timer suites with the new MU sides, and modes such as RS-485 and SPI target.
 
+**Known issue:** `consortium-hmi-pocket` uses PocketJS 0.18, whose JavaScript engine (`rquickjs-sys` 0.14) has [memory-safety bugs](https://rustsec.org/advisories/RUSTSEC-2026-0709). Run only app bundles you trust. The fix needs a PocketJS release that accepts `rquickjs` 0.15. v0.8.0 has the same issue.
+
 ### v0.8.0
 
 This release moves platform setup into generated code. The manifest now decides which core owns each clock, pin, peripheral and DMA channel, and `init()` applies it.

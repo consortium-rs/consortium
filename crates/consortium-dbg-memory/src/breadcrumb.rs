@@ -28,8 +28,9 @@
 //! 0x0C    2     -                    SFSR, low halfword
 //! ```
 //!
-//! The same handler serves the stage's CMSE services after the handover. The header is
-//! `CDBG` by then, so a fault there leaves that magic's first byte as the step.
+//! The same handler serves the stage's CMSE services after the handover, and takes the
+//! SecureFault when non-secure code reaches a secure address. The header is `CDBG` by
+//! then, so a fault there leaves that magic's first byte as the step.
 
 use core::fmt;
 
@@ -115,7 +116,9 @@ impl fmt::Display for Breadcrumb {
         }
         match (self.step, self.fault) {
             (step, Some(_)) if step > HANDOVER => {
-                f.write_str("secure service faulted after the handover")?;
+                // Non-secure code reaching a secure address lands here too, so do
+                // not blame a service.
+                f.write_str("fault after the secure stage handed over")?;
             }
             (step, _) => {
                 write!(f, "secure stage stopped after step {step}")?;

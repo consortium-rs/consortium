@@ -94,7 +94,10 @@ configuration used by your BSP. For i.MX 952, check the BSP's
 
 1. **Merge the snippet by logical machine.** Start with a copy of
    `imx-sm/configs/other/mx95frdmrpmsg.cfg` under `configs/`, for example
-   `mx95frdmconsortium.cfg`. Match the machines by name, `M7` and `AP`.
+   `mx95frdmconsortium.cfg`. The copy is one directory higher, so change its
+   `include ../../devices/MIMX95/configtool/device.cfg` line to
+   `include ../devices/MIMX95/configtool/device.cfg`.
+   Match the machines by name, `M7` and `AP`.
    Move each `OWNER` line out of its previous machine. Each resource has
    exactly one owner. For example, an LPI2C2 assignment can require these
    entries in the M7 machine.

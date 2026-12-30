@@ -167,7 +167,7 @@ Generated `init()` talks to the System Manager as agent `M7` on `MU5`'s A window
 
 ## Building it
 
-1. Copy the board's configuration to `configs/<name>.cfg` and merge the lines.
+1. Copy the board's configuration to `configs/<name>.cfg` and merge the lines. A copy from `configs/other/` needs `../devices` instead of `../../devices` in its `include` line.
 2. `make config=<name> cfg`, then `make config=<name> all`; `make config=<name> info` shows what each LM got.
 3. Put `build/<name>/m33_image.bin` into `imx-boot` (in Yocto, an `imx-system-manager` bbappend), rebuild and flash it.
 4. Disable in Linux's device tree every node whose device moved to the M7: `consortium.dtsi` does this for the devices this manifest gives it.
