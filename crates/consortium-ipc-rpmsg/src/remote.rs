@@ -30,7 +30,10 @@ use crate::{
 use atomic_waker::AtomicWaker;
 use consortium_core::{
     RecvTransport, Region, SendTransport, TransportError, TryError, TryRecvTransport,
-    TrySendTransport, UncachedRegion, bell::TxReady, wait::Readiness,
+    TrySendTransport, UncachedRegion,
+    bell::TxReady,
+    region::{copy_from_shared, copy_to_shared},
+    wait::Readiness,
 };
 use core::{
     cell::RefCell,
@@ -332,10 +335,10 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
                 s.low_priority_outstanding = None
             }
             let ptr = s.pool.pointer(b.addr, len)?.as_ptr();
-            for (i, &byte) in header.iter().chain(data).enumerate() {
-                // SAFETY: the device owns this writable descriptor, checked for len bytes.
-                unsafe { ptr.wrapping_add(i).write_volatile(byte) };
-            }
+            // SAFETY: the device owns this writable descriptor, checked for len bytes.
+            unsafe { copy_to_shared(ptr, &header) };
+            // SAFETY: as above. The payload follows the header within len.
+            unsafe { copy_to_shared(ptr.wrapping_add(HEADER_SIZE), data) };
             s.owed[0] |= s.tx.complete(Used {
                 index: b.index,
                 len: len as u32,
@@ -429,10 +432,8 @@ impl<H: TxReady, const N: usize, const E: usize> RpmsgRemote<H, N, E> {
         }
         fence(Ordering::SeqCst);
         let ptr = s.pool.pointer(p.addr, HEADER_SIZE + len)?.as_ptr();
-        for (i, byte) in out[..len].iter_mut().enumerate() {
-            // SAFETY: header validation bounded the payload by the retained descriptor.
-            *byte = unsafe { ptr.wrapping_add(HEADER_SIZE + i).read_volatile() };
-        }
+        // SAFETY: header validation bounded the payload by the retained descriptor.
+        unsafe { copy_from_shared(ptr.wrapping_add(HEADER_SIZE), &mut out[..len]) };
         let queued = s.queued;
         s.pending.copy_within(pos + 1..queued, pos);
         s.pending[queued - 1] = None;
@@ -458,10 +459,8 @@ impl<const N: usize> State<N> {
         }
         let ptr = self.pool.pointer(b.addr, HEADER_SIZE)?.as_ptr();
         let mut bytes = [0; HEADER_SIZE];
-        for (i, byte) in bytes.iter_mut().enumerate() {
-            // SAFETY: the readable descriptor covers the entire header.
-            *byte = unsafe { ptr.wrapping_add(i).read_volatile() };
-        }
+        // SAFETY: the readable descriptor covers the entire header.
+        unsafe { copy_from_shared(ptr, &mut bytes) };
         let h = Header::from_bytes(&bytes).map_err(|_| Error::InvalidFrame)?;
         if HEADER_SIZE + usize::from(h.len) > b.len as usize {
             return Err(Error::InvalidFrame);
@@ -629,9 +628,23 @@ impl<H: TxReady, const E: usize> Bus<H, E> {
     }
 
     /// The vector may run before Linux has configured the device.
+    ///
+    /// Restarting this core does not reset the mailbox, so a line the previous firmware
+    /// armed can fire as early as the NVIC enable. Mask it until attachment arms it
+    /// again. Leave the signal pending, so that arming delivers it.
     pub fn service_interrupt(&self) {
         if let Some(device) = self.device.get() {
-            device.service_interrupt();
+            return device.service_interrupt();
+        }
+        let mask = |hw: &H| {
+            // SAFETY: the set came from `asserted` in the same critical section.
+            critical_section::with(|_| unsafe { hw.disarm_all(hw.asserted()) });
+        };
+        match self.hw.get() {
+            Some(hw) => mask(hw),
+            // SAFETY: only the vector for this bus's mailbox calls this before `install`,
+            // and `PHYS_BASE` is that instance's window.
+            None => mask(&unsafe { H::at(H::PHYS_BASE) }),
         }
     }
 

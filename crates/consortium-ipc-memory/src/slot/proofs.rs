@@ -23,6 +23,7 @@ fn arbitrary_crc(_: &[u8]) -> u32 {
 
 #[kani::proof]
 #[kani::stub(crc32fast::hash, arbitrary_crc)]
+#[kani::unwind(10)]
 fn slot_bounds() {
     // Exactly one allocation, with no following slot or alignment padding
     // that could conceal an out-of-bounds read from the verifier.
