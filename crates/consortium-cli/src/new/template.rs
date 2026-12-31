@@ -668,6 +668,11 @@ test = false
         out.push('\n');
         out.push_str(&src.dep("consortium-pmi-cmse", r#"features = ["mimx93"]"#));
     }
+    // The generated `init()` reaches the System Manager through SCMI.
+    if feature == "mimx95" {
+        out.push('\n');
+        out.push_str(&src.dep("consortium-pmi-scmi", r#"features = ["defmt"]"#));
+    }
     out.push('\n');
     add_build_script(&mut out, src);
     out
