@@ -28,36 +28,102 @@
 
 use std::path::{Path, PathBuf};
 
-use clap::ValueEnum;
+use super::part::Part;
 
-/// A chip `csti new` can scaffold for.
+/// A chip family `csti new` can scaffold for.
 ///
-/// Each one pins a single validated part and its development kit: the addresses,
-/// doorbell, and channel numbers below are the ones the melt-pot examples run on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-pub enum Chip {
-    /// STMicroelectronics STM32MP257F (Cortex-A35 + Cortex-M33), STM32MP257F-DK.
-    #[value(name = "stm32mp257f")]
-    Stm32mp257f,
-    /// NXP i.MX 93 MIMX9352 (Cortex-A55 + Cortex-M33), FRDM-i.MX93.
-    #[value(name = "mimx9352")]
-    Mimx9352,
-    /// NXP i.MX 95 MIMX9596 (Cortex-A55 + Cortex-M7), FRDM-i.MX95.
-    #[value(name = "mimx9596")]
-    Mimx9596,
+/// Addresses, doorbells, and channel numbers belong to the family, so one template
+/// serves every line and package in it. Only the device tree is board-specific (see
+/// [`Part::on_board`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Family {
+    Stm32mp21,
+    Stm32mp23,
+    Stm32mp25,
+    Mimx93,
+    Mimx95,
+    Mimx952,
 }
 
-impl Chip {
-    /// Every supported chip, in prompt order.
-    pub const ALL: [Self; 3] = [Self::Stm32mp257f, Self::Mimx9352, Self::Mimx9596];
+impl Family {
+    /// Every family, in prompt order.
+    pub const ALL: [Self; 6] = [
+        Self::Stm32mp21,
+        Self::Stm32mp23,
+        Self::Stm32mp25,
+        Self::Mimx93,
+        Self::Mimx95,
+        Self::Mimx952,
+    ];
 
-    /// A one-line description for prompts and summaries.
-    pub fn label(self) -> &'static str {
+    /// The family a lowercase part number belongs to. i.MX 952 is a different die from
+    /// i.MX 95, so the longest prefix wins.
+    pub fn of(number: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .filter(|family| number.starts_with(family.prefix()))
+            .max_by_key(|family| family.prefix().len())
+    }
+
+    /// The part-number prefix.
+    pub fn prefix(self) -> &'static str {
         match self {
-            Self::Stm32mp257f => "STM32MP257F (Cortex-A35 + Cortex-M33, STM32MP257F-DK)",
-            Self::Mimx9352 => "MIMX9352 (i.MX 93: Cortex-A55 + Cortex-M33, FRDM-i.MX93)",
-            Self::Mimx9596 => "MIMX9596 (i.MX 95: Cortex-A55 + Cortex-M7, FRDM-i.MX95)",
+            Self::Stm32mp21 => "stm32mp21",
+            Self::Stm32mp23 => "stm32mp23",
+            Self::Stm32mp25 => "stm32mp25",
+            Self::Mimx93 => "mimx93",
+            Self::Mimx95 => "mimx95",
+            Self::Mimx952 => "mimx952",
         }
+    }
+
+    /// How many characters the line, the option letters and the package letters take
+    /// after the prefix.
+    pub fn suffixes(self) -> [usize; 3] {
+        match self {
+            Self::Stm32mp21 | Self::Stm32mp23 | Self::Stm32mp25 => [1, 1, 2],
+            Self::Mimx93 | Self::Mimx95 => [2, 1, 2],
+            Self::Mimx952 => [1, 2, 2],
+        }
+    }
+
+    /// The cores, for prompts.
+    pub fn describe(self) -> &'static str {
+        match self {
+            Self::Stm32mp21 | Self::Stm32mp23 | Self::Stm32mp25 => "Cortex-A35 + Cortex-M33",
+            Self::Mimx93 => "i.MX 93, Cortex-A55 + Cortex-M33",
+            Self::Mimx95 => "i.MX 95, Cortex-A55 + Cortex-M7",
+            Self::Mimx952 => "i.MX 952, Cortex-A55 + Cortex-M7",
+        }
+    }
+
+    /// The board whose device tree the template names.
+    pub fn board(self) -> &'static str {
+        match self {
+            Self::Stm32mp21 => "STM32MP215F-DK",
+            Self::Stm32mp23 => "STM32MP235F-DK",
+            Self::Stm32mp25 => "STM32MP257F-DK",
+            Self::Mimx93 => "FRDM-IMX93",
+            Self::Mimx95 => "FRDM-IMX95",
+            Self::Mimx952 => "i.MX 952 EVK",
+        }
+    }
+
+    /// The part used with that board.
+    pub fn board_part(self) -> &'static str {
+        match self {
+            Self::Stm32mp21 => "stm32mp215fan3",
+            Self::Stm32mp23 => "stm32mp235fak3",
+            Self::Stm32mp25 => "stm32mp257fak3",
+            Self::Mimx93 => "mimx9352cvvxmab",
+            Self::Mimx95 => "mimx9596xvtxnac",
+            Self::Mimx952 => "mimx95294avzxn",
+        }
+    }
+
+    /// Whether these settings have run on that board.
+    pub fn hardware_tested(self) -> bool {
+        matches!(self, Self::Stm32mp25 | Self::Mimx93 | Self::Mimx95)
     }
 
     /// The firmware core, e.g. `Cortex-M7`.
@@ -73,9 +139,52 @@ impl Chip {
 
     fn profile(self) -> ChipProfile {
         match self {
-            Self::Stm32mp257f => ChipProfile {
-                manifest_chip: "stm32mp257fak3",
-                part: "STM32MP257F",
+            Self::Stm32mp21 => ChipProfile {
+                ap_core: "Cortex-A35",
+                mcu_core: "cm33",
+                mcu_name: "Cortex-M33",
+                mcu_target: "thumbv8m.main-none-eabihf",
+                devkit: "stm32mp215f-dk",
+                kernel_recipe: "linux-stm32mp",
+                feature: "stm32mp21x",
+                doorbell: "ipcc1",
+                doorbell_note: "IPCC1",
+                ap_chan: 0,
+                mcu_chan: 1,
+                // ST's `stm32mp215f-dk-resmem.dtsi` keeps the BSEC mirror and the SCMI
+                // mailboxes in the first 12 KiB of SRAM1, and leaves the rest to the CM33.
+                memory_note: "SRAM1 (base 0x00060000 in the stm32mp21 chip database),\n\
+                              # above the SCMI mailboxes in its first 12 KiB",
+                ipc_base: 0x0006_4000,
+                dbg_base: 0x0006_8000,
+                hal_crate: "consortium-hal-stm32mp2",
+                hal_features: &["defmt", "rt", "stm32mp21x"],
+                tick_hz: "tick-hz-1_000_000",
+                tcm: None,
+                remoteproc: None,
+            },
+            Self::Stm32mp23 => ChipProfile {
+                ap_core: "Cortex-A35",
+                mcu_core: "cm33",
+                mcu_name: "Cortex-M33",
+                mcu_target: "thumbv8m.main-none-eabihf",
+                devkit: "stm32mp235f-dk",
+                kernel_recipe: "linux-stm32mp",
+                feature: "stm32mp23x",
+                doorbell: "ipcc1",
+                doorbell_note: "IPCC1",
+                ap_chan: 0,
+                mcu_chan: 1,
+                memory_note: "SRAM2 (base 0x00060000 in the stm32mp23 chip database)",
+                ipc_base: 0x0006_4000,
+                dbg_base: 0x0006_2000,
+                hal_crate: "consortium-hal-stm32mp2",
+                hal_features: &["defmt", "rt", "stm32mp23x"],
+                tick_hz: "tick-hz-1_000_000",
+                tcm: None,
+                remoteproc: None,
+            },
+            Self::Stm32mp25 => ChipProfile {
                 ap_core: "Cortex-A35",
                 mcu_core: "cm33",
                 mcu_name: "Cortex-M33",
@@ -96,9 +205,7 @@ impl Chip {
                 tcm: None,
                 remoteproc: None,
             },
-            Self::Mimx9352 => ChipProfile {
-                manifest_chip: "mimx9352",
-                part: "MIMX9352",
+            Self::Mimx93 => ChipProfile {
                 ap_core: "Cortex-A55",
                 mcu_core: "cm33",
                 mcu_name: "Cortex-M33",
@@ -119,9 +226,7 @@ impl Chip {
                 tcm: Some("The CM33 runs from 128 KiB of TCM"),
                 remoteproc: None,
             },
-            Self::Mimx9596 => ChipProfile {
-                manifest_chip: "mimx9596",
-                part: "MIMX9596",
+            Self::Mimx95 => ChipProfile {
                 ap_core: "Cortex-A55",
                 mcu_core: "cm7",
                 mcu_name: "Cortex-M7",
@@ -144,15 +249,35 @@ impl Chip {
                 tcm: Some("The CM7 runs from 256 KiB of TCM"),
                 remoteproc: Some(IMX95_FRDM_REMOTEPROC),
             },
+            Self::Mimx952 => ChipProfile {
+                ap_core: "Cortex-A55",
+                mcu_core: "cm7",
+                mcu_name: "Cortex-M7",
+                mcu_target: "thumbv7em-none-eabihf",
+                devkit: "imx952-evk",
+                kernel_recipe: "linux-imx",
+                feature: "mimx952",
+                doorbell: "mu7",
+                doorbell_note: "MU7 (Linux drives side A, the CM7 side B)",
+                ap_chan: 6,
+                mcu_chan: 7,
+                memory_note: "the DDR window 0x88000000..0x8A000000 that the System\n\
+                              # Manager grants both the CM7 and Linux (the CM7 has no OCRAM),\n\
+                              # above NXP's vring/vdev/resource-table reservations",
+                ipc_base: 0x8830_0000,
+                dbg_base: 0x8830_4000,
+                hal_crate: "consortium-hal-imx9",
+                hal_features: &["defmt", "mimx952", "rt"],
+                tick_hz: "tick-hz-24_000_000",
+                tcm: None,
+                remoteproc: None,
+            },
         }
     }
 }
 
 /// Per-chip constants the templates splice in.
 struct ChipProfile {
-    /// `[profile] chip`, resolved by prefix against the embedded chip databases.
-    manifest_chip: &'static str,
-    part: &'static str,
     ap_core: &'static str,
     /// The firmware core's endpoint name, as the chip database spells it.
     mcu_core: &'static str,
@@ -182,10 +307,10 @@ struct ChipProfile {
     remoteproc: Option<&'static str>,
 }
 
-/// The FRDM-i.MX95's rpmsg System Manager config lets Linux write the CM7's TCM
+/// The FRDM-IMX95's rpmsg System Manager config lets Linux write the CM7's TCM
 /// but not the chip default's DDR code carveout, so the firmware loads into TCM.
 const IMX95_FRDM_REMOTEPROC: &str = "
-# The CM7 runs from its TCM: the FRDM-i.MX95's rpmsg System Manager config
+# The CM7 runs from its TCM: the FRDM-IMX95's rpmsg System Manager config
 # (imx-sm `mx95frdmrpmsg`, the `rpmsg` imx-boot variant) lets Linux write the
 # M7 TCM but not the chip default's DDR code carveout. These are the M7's own
 # addresses: TCM code at 0x00000000 and TCM sys at 0x20000000, 256 KiB each.
@@ -240,7 +365,7 @@ impl Source {
 pub struct Project {
     /// Package-name prefix: crates are `<name>-app`, `<name>-mcu`, and so on.
     pub name: String,
-    pub chip: Chip,
+    pub part: Part,
     /// Add an OP-TEE trusted application and call it from the application.
     pub tee: bool,
     /// Add a Cog/WebKit HMI and its Vite frontend.
@@ -270,7 +395,7 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 
 /// Renders every file of the project as `(relative path, contents)`.
 pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
-    let chip = project.chip.profile();
+    let chip = project.part.family.profile();
     let vars = Vars::new(project, &chip);
     let mut files = vec![
         file("Consortium.toml", consortium_toml(project, &chip, &vars)),
@@ -324,7 +449,7 @@ impl Vars {
         Self(vec![
             ("name", project.name.clone()),
             ("snake", project.name.replace('-', "_")),
-            ("part", chip.part.to_string()),
+            ("part", project.part.number.to_ascii_uppercase()),
             ("ap_core", chip.ap_core.to_string()),
             ("mcu_core", chip.mcu_core.to_string()),
             ("mcu_name", chip.mcu_name.to_string()),
@@ -358,9 +483,7 @@ fn consortium_toml(project: &Project, chip: &ChipProfile, vars: &Vars) -> String
         "# Resolved against the embedded chip database, which also supplies the Rust
 # targets for the firmware and the application.
 chip = \"{chip}\"
-# Board device tree, matched by full file stem in the kernel checkout given to
-# `csti build --linux <DIR>`. Remove it to build on the bare SoC `.dtsi`.
-devkit        = \"{devkit}\"
+{devkit}
 shared        = \"./shared\"
 deploy_root   = \"/opt/{name}\"
 kernel_recipe = \"{recipe}\"
@@ -378,8 +501,8 @@ linux = \"./app\"
 ",
         remoteproc = chip.remoteproc.unwrap_or(""),
         mcu_core = chip.mcu_core,
-        chip = chip.manifest_chip,
-        devkit = chip.devkit,
+        chip = project.part.number,
+        devkit = devkit(&project.part, chip),
         name = project.name,
         recipe = chip.kernel_recipe,
     ));
@@ -449,6 +572,41 @@ source = \"hmi\"
 build  = \"hmi/dist\"
 ",
         );
+    }
+    out
+}
+
+/// `[profile] devkit`, commented out unless the board carries this part, and what is
+/// left to check on the user's own board.
+fn devkit(part: &Part, chip: &ChipProfile) -> String {
+    let stem = chip.devkit;
+    let board = part.family.board();
+    let mut out = if part.on_board() {
+        format!(
+            "# Board device tree, matched by full file stem in the kernel checkout given to
+# `csti build --linux <DIR>`. Remove it to build on the bare SoC `.dtsi`.
+devkit        = \"{stem}\""
+        )
+    } else {
+        format!(
+            "# Name your board's device tree here, by its full file stem in the kernel checkout
+# given to `csti build --linux <DIR>`. Without it the build uses the bare SoC `.dtsi`.
+# devkit = \"{stem}\""
+        )
+    };
+    if !part.family.hardware_tested() {
+        out.push_str(
+            "
+# The memory and doorbell settings below follow the vendor's sources for the
+",
+        );
+        out.push_str(&format!("# {board}. They have not run on hardware yet."));
+    } else if !part.on_board() {
+        out.push_str(&format!(
+            "
+# The memory and doorbell settings below were tested on the {board}. Check them
+# against your board's reserved memory."
+        ));
     }
     out
 }
@@ -669,7 +827,7 @@ test = false
         out.push_str(&src.dep("consortium-pmi-cmse", r#"features = ["mimx93"]"#));
     }
     // The generated `init()` reaches the System Manager through SCMI.
-    if feature == "mimx95" {
+    if matches!(feature, "mimx95" | "mimx952") {
         out.push('\n');
         out.push_str(&src.dep("consortium-pmi-scmi", r#"features = ["defmt"]"#));
     }

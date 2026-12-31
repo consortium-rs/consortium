@@ -21,7 +21,14 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
-Nothing yet.
+- **CLI.** `csti new --chip` takes a family and its suffixes, and asks for the ones you
+  leave out. The manifest records the part up to its package letters. Templates now cover
+  every line of STM32MP21, STM32MP23, STM32MP25, i.MX 93, i.MX 95 and i.MX 952. The
+  STM32MP21, STM32MP23 and i.MX 952 templates have not run on hardware.
+- **Data.** STM32MP21 has a firmware memory layout, from ST's `stm32mp215f-dk` reserved
+  memory. Before this, `csti` could not plan its firmware.
+- **CLI.** Projects for the i.MX 95 now list `consortium-pmi-scmi`, which their generated
+  firmware code needs. Without it the firmware did not compile.
 
 ## Releases
 
@@ -44,7 +51,7 @@ This release adds RPMsg and wired links beside shared memory, and adds the main 
 - **Drivers.** UART adds flow control, RS-485 and circular DMA receive. SPI and I²C add typed DMA, and SPI adds target mode. CAN adds FD frames and acceptance filters. DMA adds scatter-gather, and timers add capture, quadrature and one-pulse modes.
 - **Tooling.** `csti` shows the clock tree, package pinouts and resource ownership, and `csti eda check` compares a KiCad netlist with the manifest. Cargo and rust-analyzer now generate endpoint code automatically under `target/`.
 - **Correctness.** TLA+, herd7, loom, Kani and Stateright check the shared-memory protocol and its wait paths. They exposed a reconnect stall and several ordering and acknowledgement races, now fixed.
-- **Boards.** RPMsg, shared memory and platform setup [passed](boards.md#december-30-2026) on STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95.
+- **Boards.** RPMsg, shared memory and platform setup [passed](boards.md#december-30-2026) on STM32MP257F-DK, FRDM-IMX93 and FRDM-IMX95.
 
 **Upgrading:**
 
@@ -64,7 +71,7 @@ This release moves platform setup into generated code. The manifest now decides 
 - **Reconnection.** CIPC v2 adds a session handshake, so shared-memory channels recover when either side restarts. Both sides compare schema fingerprints when they connect.
 - **HAL.** GPIO inputs can wait for edges asynchronously. The manifest can declare interrupt executors, and SysTick can drive the time base where no other timer is available.
 - **Architecture.** The workspace is consolidated from 45 crates into four layers over a [contract kernel](../architecture.md). `csti check` can show resource ownership.
-- **Boards.** The platform suites passed on all three boards, including a `remoteproc` restart on FRDM-i.MX93.
+- **Boards.** The platform suites passed on all three boards, including a `remoteproc` restart on FRDM-IMX93.
 
 **Upgrading:** the crate consolidation changes dependency names. Codecs, logging and typed channels are now in `consortium-core`, and all macros are in `consortium-macros`. `TrustedArchive` and `LPIT1_RATE` are gone. See the [crate consolidation notes](maintenance.md#dec-16-2026).
 
@@ -174,7 +181,7 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-09-10** **IPC.** Acknowledged shared-memory sends (`config.ack`).
 - **2026-09-27** **CLI.** `csti check`; a better address map.
 - **2026-10-01** **HIL.** i.MX 93 CM33 bring-up; MUA assigned to Linux and MUB to the CM33.
-- **2026-10-03** **HIL.** Consortium runs on the FRDM-i.MX93; **v0.4.0**.
+- **2026-10-03** **HIL.** Consortium runs on the FRDM-IMX93; **v0.4.0**.
 - **2026-10-04** **HAL.** The HAL gap analysis against Embassy is written, and the HAL
   changelog starts.
 - **2026-10-05** **HAL.** STM32MP23 support. `SUP-0` done: the comparison's defects and the
@@ -208,7 +215,7 @@ Skeletons for each subsystem, most later rewritten.
   ([#66](https://github.com/consortium-rs/consortium/pull/66)).
 - **2026-11-07** **Core.** Transport traits in core, with the non-waiting pair; SCMI and the
   debug ring built on it ([#68](https://github.com/consortium-rs/consortium/pull/68)–[#70](https://github.com/consortium-rs/consortium/pull/70)).
-  **HIL.** FRDM-i.MX95 bring-up, LPIT1 at 400/3 MHz
+  **HIL.** FRDM-IMX95 bring-up, LPIT1 at 400/3 MHz
   ([#73](https://github.com/consortium-rs/consortium/pull/73)); **v0.6.0**.
 - **2026-11-11** **CLI.** i.MX 95 in the CLI and landing page
   ([#76](https://github.com/consortium-rs/consortium/pull/76)).
@@ -332,10 +339,10 @@ Skeletons for each subsystem, most later rewritten.
 - **2026-12-21** **HAL/HIL.** `SUP-C1.8` the STM32MP257F-DK platform run passes every graded
   stage; the time base is right ([detail](support.md#dec-21-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
-- **2026-12-21** **HAL/HIL.** `SUP-C3.6` the FRDM-i.MX95 platform and refusal runs pass
+- **2026-12-21** **HAL/HIL.** `SUP-C3.6` the FRDM-IMX95 platform and refusal runs pass
   every graded stage ([detail](support.md#dec-21-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
-- **2026-12-21** **PMI/HIL.** `SUP-C2.9` the FRDM-i.MX93 platform run passes every graded
+- **2026-12-21** **PMI/HIL.** `SUP-C2.9` the FRDM-IMX93 platform run passes every graded
   stage, `remoteproc` restart included ([detail](support.md#dec-21-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-21** **Tooling.** Updated compatible Rust dependencies and removed the exact `trybuild` pin
@@ -344,7 +351,7 @@ Skeletons for each subsystem, most later rewritten.
   `systick_never_sleeps` lint ([detail](support.md#dec-22-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-22** **HAL/HIL.** `SUP-D1.8` GPIO edge interrupts pass on the DK and the
-  FRDM-i.MX93, closing `SUP-D1` ([detail](support.md#dec-22-2026),
+  FRDM-IMX93, closing `SUP-D1` ([detail](support.md#dec-22-2026),
   [#123](https://github.com/consortium-rs/consortium/pull/123)).
 - **2026-12-22** **HAL/cfg.** `SUP-F1.1` ball maps for all 20 ST and NXP parts
   ([detail](support.md#dec-22-2026), [#125](https://github.com/consortium-rs/consortium/pull/125)).
@@ -438,13 +445,13 @@ Skeletons for each subsystem, most later rewritten.
   ([#134](https://github.com/consortium-rs/consortium/pull/134)).
 - **2026-12-26** **HIL.** The [hardware runbook](../verification/index.md) consolidates eight suite guides, preserves their old URLs and maps connectors, jumpers and onboard I²C devices for all three boards
   ([#134](https://github.com/consortium-rs/consortium/pull/134)).
-- **2026-12-26** **HIL.** [Wired IPC and loopback tests](../verification/index.md#header-wiring) use accessible UART, CAN and timer routes on the DK and FRDM-i.MX93. All six COM-A3 suites linked and staged
+- **2026-12-26** **HIL.** [Wired IPC and loopback tests](../verification/index.md#header-wiring) use accessible UART, CAN and timer routes on the DK and FRDM-IMX93. All six COM-A3 suites linked and staged
   ([#134](https://github.com/consortium-rs/consortium/pull/134)).
 - **2026-12-26** **HIL.** The [i.MX 93 DMA and platform probes](../verification/index.md#onboard-i²c-ownership) use LPI2C4 so Linux retains the PMIC bus. The platform debug build now fits in code TCM
   ([#134](https://github.com/consortium-rs/consortium/pull/134)).
 - **2026-12-26** **HIL.** [STM32MP257F-DK checks](maintenance.md#hardware-runbook) use active-high LD9, TIM8, I²C2, I²C8 and SPI6. SPI6 covers 8- and 16-bit frames
   ([#134](https://github.com/consortium-rs/consortium/pull/134)).
-- **2026-12-27** **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-i.MX95 polling and interrupt suite. It passed on 30 December
+- **2026-12-27** **HAL, HIL.** [SUP-D2.1](support.md#ele-uid-sup-d21) adds the i.MX 9 ELE UID reader and a FRDM-IMX95 polling and interrupt suite. It passed on 30 December
   ([#135](https://github.com/consortium-rs/consortium/pull/135)).
 - **2026-12-27** **Documentation.** The 2026 roadmap is [archived](../roadmap/archive/2026/index.md), and six tracks cover 2027
   ([#135](https://github.com/consortium-rs/consortium/pull/135)).
@@ -462,7 +469,7 @@ Skeletons for each subsystem, most later rewritten.
   ([#138](https://github.com/consortium-rs/consortium/pull/138)).
 - **2026-12-30** **Boards.** The [board pin reference](boards.md#expansion-headers) maps every position on the three expansion headers and both FRDM custom headers
   ([#138](https://github.com/consortium-rs/consortium/pull/138)).
-- **2026-12-30** **PMI.** The secure-fault record keeps EXC_RETURN, checked by a [forced fault on the FRDM-i.MX93](../verification/index.md#secure-fault-record)
+- **2026-12-30** **PMI.** The secure-fault record keeps EXC_RETURN, checked by a [forced fault on the FRDM-IMX93](../verification/index.md#secure-fault-record)
   ([#138](https://github.com/consortium-rs/consortium/pull/138)).
 - **2026-12-30** **HMI.** Breaking: PocketJS 0.18. Rebuild every bundle
   ([#138](https://github.com/consortium-rs/consortium/pull/138)).

@@ -20,33 +20,37 @@
 //! the Linux application, the real-time firmware, and the message types they share —
 //! wired together over one shared-memory channel and a defmt ring, plus an OP-TEE
 //! trusted application and a Cog/WebKit HMI when asked for. Every choice can come
-//! from flags; `--interactive` prompts for whatever the flags leave open.
+//! from flags; `--interactive` prompts for whatever the flags leave open. On a terminal,
+//! a missing directory and the missing end of a part number are always asked about.
 
+mod part;
 mod template;
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
-use dialoguer::{Confirm, Input, Select};
+use dialoguer::{Confirm, FuzzySelect, Input};
 
-use self::template::{Chip, Project, Source};
+use self::part::{Next, Part};
+use self::template::{Project, Source};
 
 #[derive(Args)]
 pub struct NewArgs {
     /// Directory to create the project in. It must not exist yet, or be empty.
-    #[arg(required_unless_present = "interactive")]
     path: Option<PathBuf>,
 
     /// Package-name prefix for the generated crates. Defaults to the directory name.
     #[arg(long)]
     name: Option<String>,
 
-    /// Target chip.
-    #[arg(long, value_enum, required_unless_present = "interactive")]
-    chip: Option<Chip>,
+    /// Target part: a family (`stm32mp25`, `mimx93`, `mimx95`) and its suffixes, as far
+    /// as you know them. Asks for the rest, up to the package letters.
+    #[arg(long, value_name = "PART")]
+    chip: Option<String>,
 
     /// Add an OP-TEE trusted application, called from the Linux application.
     #[arg(long)]
@@ -87,17 +91,21 @@ pub fn run(args: NewArgs) -> Result<(), String> {
     println!(
         "Created `{}` for the {} in {}",
         project.name,
-        project.chip.label(),
+        project.part.label(),
         root.display()
     );
     println!("  app:      app/ (Linux application)");
-    println!("  firmware: mcu/ ({})", project.chip.mcu_name());
+    println!("  firmware: mcu/ ({})", project.part.family.mcu_name());
     println!("  shared:   shared/ (IPC message types)");
     if project.tee {
         println!("  tee:      ta/ (OP-TEE trusted application)");
     }
     if project.hmi {
         println!("  hmi:      hmi/ (Vite frontend for Cog/WebKit)");
+    }
+    if !project.part.family.hardware_tested() {
+        println!();
+        println!("Note: this template has not run on hardware yet.");
     }
     println!();
     println!("Next:");
@@ -110,8 +118,12 @@ pub fn run(args: NewArgs) -> Result<(), String> {
 
 /// Resolves a project from flags alone.
 fn decide(args: NewArgs) -> Result<(PathBuf, Project), String> {
-    let root = args.path.ok_or("a project directory is required")?;
-    let chip = args.chip.ok_or("--chip is required")?;
+    let part = choose_part(args.chip.as_deref())?;
+    let root = match args.path {
+        Some(path) => path,
+        None if can_prompt() => ask_directory()?,
+        None => return Err("a project directory is required".to_string()),
+    };
     let name = match args.name {
         Some(name) => name,
         None => name_from_path(&root)?,
@@ -119,7 +131,7 @@ fn decide(args: NewArgs) -> Result<(PathBuf, Project), String> {
     template::validate_name(&name)?;
     let project = Project {
         name,
-        chip,
+        part,
         tee: args.tee,
         hmi: args.hmi,
         toolchain: toolchain(args.consortium_path.as_deref()),
@@ -134,11 +146,7 @@ fn prompt(args: NewArgs) -> Result<(PathBuf, Project), String> {
     let source = source(args.consortium_path.as_deref())?;
     let root = match args.path {
         Some(path) => path,
-        None => Input::<String>::new()
-            .with_prompt("Project directory")
-            .interact_text()
-            .map(PathBuf::from)
-            .map_err(prompt_error)?,
+        None => ask_directory()?,
     };
     let name = match args.name {
         Some(name) => name,
@@ -153,24 +161,12 @@ fn prompt(args: NewArgs) -> Result<(PathBuf, Project), String> {
         }
     };
     template::validate_name(&name)?;
-    let chip = match args.chip {
-        Some(chip) => chip,
-        None => {
-            let labels: Vec<_> = Chip::ALL.iter().map(|c| c.label()).collect();
-            let index = Select::new()
-                .with_prompt("Chip")
-                .items(&labels)
-                .default(0)
-                .interact()
-                .map_err(prompt_error)?;
-            Chip::ALL[index]
-        }
-    };
+    let part = choose_part(args.chip.as_deref())?;
     let tee = args.tee || confirm("Add an OP-TEE trusted application?")?;
     let hmi = args.hmi || confirm("Add a Cog/WebKit HMI?")?;
     let project = Project {
         name,
-        chip,
+        part,
         tee,
         hmi,
         toolchain: toolchain(args.consortium_path.as_deref()),
@@ -178,6 +174,99 @@ fn prompt(args: NewArgs) -> Result<(PathBuf, Project), String> {
         tee_uuid: random_uuid(),
     };
     Ok((root, project))
+}
+
+/// Whether there is someone to ask. Prompts read stdin and draw on stderr.
+fn can_prompt() -> bool {
+    std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
+}
+
+fn ask_directory() -> Result<PathBuf, String> {
+    Input::<String>::new()
+        .with_prompt("Project directory")
+        .interact_text()
+        .map(PathBuf::from)
+        .map_err(prompt_error)
+}
+
+/// The part `query` names, asking for the suffixes it lacks.
+fn choose_part(query: Option<&str>) -> Result<Part, String> {
+    let mut number = query.unwrap_or_default().to_string();
+    loop {
+        let next = part::next(&number)?;
+        if let Next::Done(part) = next {
+            return Ok(part);
+        }
+        if !can_prompt() {
+            return Err(incomplete(&number, &next));
+        }
+        number = ask_suffix(next)?;
+    }
+}
+
+/// Asks for one suffix and returns the longer number.
+fn ask_suffix(next: Next) -> Result<String, String> {
+    match next {
+        Next::Done(part) => Ok(part.number),
+        Next::Pick(mut choices) => {
+            let default = choices.iter().position(|c| c.on_board).unwrap_or(0);
+            let index = FuzzySelect::new()
+                .with_prompt("Select the chip (type to filter, or use the arrow keys)")
+                .items(choices.iter().map(part::Choice::label))
+                .default(default)
+                .interact()
+                .map_err(prompt_error)?;
+            Ok(choices.swap_remove(index).number)
+        }
+        Next::Fill {
+            number,
+            missing,
+            example,
+        } => {
+            let typed = Input::<String>::new()
+                .with_prompt(format!(
+                    "Next {missing} character(s) after {}, from the chip's marking (e.g. {})",
+                    number.to_ascii_uppercase(),
+                    example.to_ascii_uppercase()
+                ))
+                .validate_with(|typed: &String| {
+                    if typed.len() == missing && typed.chars().all(|c| c.is_ascii_alphanumeric()) {
+                        Ok(())
+                    } else {
+                        Err(format!("enter {missing} letters or digits"))
+                    }
+                })
+                .interact_text()
+                .map_err(prompt_error)?;
+            Ok(format!("{number}{typed}"))
+        }
+    }
+}
+
+/// What to pass instead, when there is nobody to ask.
+fn incomplete(number: &str, next: &Next) -> String {
+    let mut message = if number.is_empty() {
+        "--chip needs a part number, up to its package letters".to_string()
+    } else {
+        format!("`{number}` is not a full part number. --chip needs one up to its package letters")
+    };
+    match next {
+        Next::Done(_) => {}
+        Next::Pick(choices) => {
+            message.push_str(". Continue with one of:");
+            for choice in choices {
+                message.push_str(&format!("\n  {}", choice.label()));
+            }
+        }
+        Next::Fill {
+            number,
+            missing,
+            example,
+        } => message.push_str(&format!(
+            ". Add the next {missing} character(s) from the chip's marking, e.g. {number}{example}"
+        )),
+    }
+    message
 }
 
 fn confirm(question: &str) -> Result<bool, String> {
@@ -281,6 +370,7 @@ fn random_uuid() -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::template::Family;
     use super::*;
     use consortium_builder::pipeline::{
         self,
@@ -306,10 +396,10 @@ mod tests {
         }
     }
 
-    fn project(chip: Chip, tee: bool, hmi: bool) -> Project {
+    fn project(chip: &str, tee: bool, hmi: bool) -> Project {
         Project {
             name: "demo-sys".to_string(),
-            chip,
+            part: choose_part(Some(chip)).unwrap(),
             tee,
             hmi,
             source: Source::Registry("0.4.0".to_string()),
@@ -351,7 +441,7 @@ mod tests {
         let Source::Path(root) = source(Some(&checkout)).unwrap() else {
             panic!("expected a path source");
         };
-        let mut project = project(Chip::Mimx9352, true, true);
+        let mut project = project("mimx9352cvv", true, true);
         project.source = Source::Path(root.clone());
         let files = template::render(&project);
         let app = &files
@@ -377,10 +467,49 @@ mod tests {
         assert_eq!(toolchain(None), "stable");
     }
 
+    /// Generated firmware code names these crates, so a project without them does not
+    /// compile.
+    #[test]
+    fn firmware_depends_on_its_platform_backend() {
+        for (chip, backend) in [
+            ("mimx9352cvv", "consortium-pmi-cmse"),
+            ("mimx9596xvt", "consortium-pmi-scmi"),
+            ("mimx95294avz", "consortium-pmi-scmi"),
+        ] {
+            let files = template::render(&project(chip, false, false));
+            let firmware = files.iter().find(|(p, _)| p == Path::new("mcu/Cargo.toml"));
+            assert!(firmware.unwrap().1.contains(backend), "{chip}");
+        }
+    }
+
+    #[test]
+    fn devkit_is_set_only_for_the_part_on_the_board() {
+        let manifest = |chip| template::render(&project(chip, false, false)).remove(0).1;
+        assert!(manifest("stm32mp257fak3").contains("\ndevkit "));
+        assert!(!manifest("stm32mp257fai3").contains("\ndevkit "));
+        assert!(manifest("stm32mp257fai3").contains("\n# devkit "));
+    }
+
+    #[test]
+    fn an_incomplete_part_says_what_to_add() {
+        let error = |chip: &str| incomplete(chip, &part::next(chip).unwrap());
+        assert!(error("").contains("STM32MP25  Cortex-A35 + Cortex-M33"));
+        let message = error("stm32mp25");
+        assert!(
+            message.contains("`stm32mp25` is not a full part"),
+            "{message}"
+        );
+        assert!(
+            message.contains("\n  STM32MP257  STM32MP257F-DK"),
+            "{message}"
+        );
+        assert!(error("mimx9529").ends_with("e.g. mimx95294a"));
+    }
+
     #[test]
     fn every_toml_file_parses() {
-        for chip in Chip::ALL {
-            for (path, contents) in template::render(&project(chip, true, true)) {
+        for chip in Family::ALL {
+            for (path, contents) in template::render(&project(chip.board_part(), true, true)) {
                 if path.extension().is_some_and(|e| e == "toml") {
                     toml::from_str::<toml::Table>(&contents)
                         .unwrap_or_else(|e| panic!("{}: {e}\n{contents}", path.display()));
@@ -392,7 +521,7 @@ mod tests {
     #[test]
     fn options_add_only_their_own_files() {
         let paths = |tee, hmi| -> Vec<PathBuf> {
-            template::render(&project(Chip::Stm32mp257f, tee, hmi))
+            template::render(&project("stm32mp257fak", tee, hmi))
                 .into_iter()
                 .map(|(p, _)| p)
                 .collect()
@@ -411,16 +540,31 @@ mod tests {
     /// everything `csti check` does short of running cargo.
     #[tokio::test]
     async fn every_combination_plans_a_check() {
-        for chip in Chip::ALL {
+        // Every family's board part, and other lines, options and packages.
+        let others = [
+            "stm32mp211aal",
+            "stm32mp231caj",
+            "stm32mp251fal",
+            "stm32mp257aai",
+            "mimx9322dvx",
+            "mimx9351avt",
+            "mimx9586avz",
+            "mimx9534cvt",
+            "mimx95224avt",
+        ];
+        let parts = Family::ALL.map(Family::board_part);
+        for chip in parts.into_iter().chain(others) {
             for (tee, hmi) in [(false, false), (true, false), (false, true), (true, true)] {
                 let root = scratch("plan");
-                write(&root, &project(chip, tee, hmi));
+                let project = project(chip, tee, hmi);
+                write(&root, &project);
                 let manifest = root.join("Consortium.toml");
                 let what = format!("{chip:?} tee={tee} hmi={hmi}");
 
                 let frozen = pipeline::load_manifest(&manifest)
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
+                assert_eq!(frozen.manifest().profile.chip, chip, "{what}");
                 assert_eq!(frozen.manifest().tee.is_some(), tee, "{what}");
                 assert_eq!(frozen.manifest().hmi.is_some(), hmi, "{what}");
 
@@ -436,7 +580,11 @@ mod tests {
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
                 assert_eq!(plan.firmware.len(), 1, "{what}");
-                assert_eq!(plan.firmware[0].config.target, chip.mcu_target(), "{what}");
+                assert_eq!(
+                    plan.firmware[0].config.target,
+                    project.part.family.mcu_target(),
+                    "{what}"
+                );
                 assert_eq!(plan.ta_skipped.is_some(), tee, "{what}");
             }
         }
