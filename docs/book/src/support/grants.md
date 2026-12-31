@@ -65,7 +65,7 @@ example uses an STM32MP257F-DK with OpenSTLinux.
 ## i.MX 93
 
 For a non-secure M33 application, the generated secure stage programs the
-Trusted Resource Domain Controller (TRDC). On the FRDM-i.MX93 the normal
+Trusted Resource Domain Controller (TRDC). On the FRDM-IMX93 the normal
 grant workflow uses the existing boot firmware.
 
 1. Assign the peripheral to `owner = "cm33"` and select its pads in the
@@ -88,7 +88,7 @@ all-secure image. Linux suspend and resume can also change the TRDC grants.
 ## i.MX 95 and 952
 
 The System Manager reads a configuration compiled into `imx-boot`. The
-example below uses the FRDM-i.MX95 RPMsg configuration. Select the actual
+example below uses the FRDM-IMX95 RPMsg configuration. Select the actual
 configuration used by your BSP. For i.MX 952, check the BSP's
 `mx952frdmrpmsg.cfg` or `mx952evkrpmsg.cfg` against your board.
 

@@ -791,7 +791,7 @@ mod tests {
         assert_eq!(model.clock_disable(MU), status::COUNT);
     }
 
-    /// Linux's `clk_disable_unused` leaves an unused root `OFF` (FRDM-i.MX93,
+    /// Linux's `clk_disable_unused` leaves an unused root `OFF` (FRDM-IMX93,
     /// 2026-12-21). The first claim turns it on before the LPCG opens, and the
     /// last release leaves it on, since Linux may hold the same root by then.
     #[test]

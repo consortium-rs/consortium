@@ -107,7 +107,7 @@ Generated `init()` talks to the System Manager as agent `M7` on `MU5`'s A window
 
 [Granting resources on the board](https://book.csti.dev/support/grants.html#imx-95-and-952) walks through these steps.
 
-Of the shipped configurations, the FRDM-i.MX95 boots `configs/other/mx95frdmrpmsg.cfg`.
+Of the shipped configurations, the FRDM-IMX95 boots `configs/other/mx95frdmrpmsg.cfg`.
 ==> gaps against other/mx95frdmrpmsg.cfg
 LM "M7" lacks `LPI2C1 OWNER`
 LM "SM" also owns `LPI2C1`, which the manifest gives "M7"

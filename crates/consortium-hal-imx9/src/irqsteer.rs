@@ -55,7 +55,7 @@
 //! `irq-imx-irqsteer.c` does for the same IP; output *m* is inputs
 //! `64m..64m + 63`, the two words below `WORDS - 2m`.
 //!
-//! An FRDM-i.MX95 confirmed this model on all 10 outputs by forcing inputs
+//! An FRDM-IMX95 confirmed this model on all 10 outputs by forcing inputs
 //! through `SET` (December 3, 2026). Source `n` (240 and up in the chip dump)
 //! is input `n - 234`, not `n - 240`: MU7_A (244), MSGINTR1 (246) and MSGINTR2
 //! (247) asserted inputs 10, 12 and 13 on that board. The generated
@@ -67,7 +67,7 @@
 //! it, so these are free functions over the chip's one block, not a driver
 //! that consumes the `IRQSTEER` singleton, and each read-modify-write runs in a
 //! critical section. The System Manager must grant the M7 the block; the stock
-//! FRDM-i.MX95 configuration (`mx95frdm.cfg`) makes the M7's LM its owner
+//! FRDM-IMX95 configuration (`mx95frdm.cfg`) makes the M7's LM its owner
 //! (`IRQSTEER_M7 OWNER`).
 
 use crate::hal::line::Steered;

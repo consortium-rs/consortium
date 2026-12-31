@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! SUP-A1 hardware check (FRDM-i.MX93): one typed DMA transfer through a
+//! SUP-A1 hardware check (FRDM-IMX93): one typed DMA transfer through a
 //! generated request impl, and a wrong-request control.
 //!
 //! Built only from `../../Consortium.toml`, which declares `[peripheral.tpm1]`;

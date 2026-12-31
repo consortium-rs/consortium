@@ -11,8 +11,8 @@ The [hardware evaluation](../verification/log/dec-30-hardware-evaluation.md) ran
 | Board                                                                              | Passed                                                                        |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | [STM32MP257F-DK](../verification/log/dec-30-hardware-evaluation.md#stm32mp257f-dk) | CAN loopback, platform, UART, timers, SPI, I²C, memory and all RPMsg modes    |
-| [FRDM-i.MX93](../verification/log/dec-30-hardware-evaluation.md#frdm-imx93)        | CAN loopback, DMA scatter, platform, UART, timers, memory and all RPMsg modes |
-| [FRDM-i.MX95](../verification/log/dec-30-hardware-evaluation.md#frdm-imx95)        | ELE UID, platform, memory and all RPMsg modes                                 |
+| [FRDM-IMX93](../verification/log/dec-30-hardware-evaluation.md#frdm-imx93)         | CAN loopback, DMA scatter, platform, UART, timers, memory and all RPMsg modes |
+| [FRDM-IMX95](../verification/log/dec-30-hardware-evaluation.md#frdm-imx95)         | ELE UID, platform, memory and all RPMsg modes                                 |
 
 Still open: wired UART and CAN, STM32MP25 DMA scatter, and the i.MX 93 UART and timer suites with the M33 on side A of MU1.
 

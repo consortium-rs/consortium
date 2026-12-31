@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Measure how long the i.MX 93 M33 keeps running after remoteproc stops it.
-# Usage, on the FRDM-i.MX93 as root: sh run.sh [TRIALS]
+# Usage, on the FRDM-IMX93 as root: sh run.sh [TRIALS]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 trials=${1:-5}

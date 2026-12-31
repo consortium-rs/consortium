@@ -24,7 +24,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `dier_modify` and the `DIEROK` spin inside the vector, while keeping one interrupt per
   wait, so a fast-recurring event cannot tail-chain the handler and starve the task. _Residue:_ the `DIEROK` wait is a fixed poll count (`SYNC_POLLS`)
   that gives up silently, not SUP-0.2's `Timeout`.
-- **i.MX 95 LPIT1 rate** ([#73](https://github.com/consortium-rs/consortium/pull/73)): measured at 400/3 MHz on the FRDM-i.MX95, not the
+- **i.MX 95 LPIT1 rate** ([#73](https://github.com/consortium-rs/consortium/pull/73)): measured at 400/3 MHz on the FRDM-IMX95, not the
   24 MHz assumed before; `LPIT1_RATE` is now one constant for every family. It is still
   a reference-board constant rather than a register read (SUP-C0.2).
 - Since 2026-11-30 the HAL table and the generated signal database agree
@@ -215,7 +215,7 @@ changed. The work landed in data, platform plumbing and new chips:
   The paired `eDMA` lines resolve (i.MX 95 `EDMA5*2` channels are direct, lines 128–159),
   and `LPSPI9` on i.MX 952 is steered rather than the bogus NVIC 954. SUP-A5 generates
   `IRQSTEER` vectors for driver bindings. The time driver takes TIM2/LPIT1's direct
-  line and generated Type-A doorbells require a direct line. On the FRDM-i.MX95 the
+  line and generated Type-A doorbells require a direct line. On the FRDM-IMX95 the
   generated direct line of `EDMA5_2_CH2` fired, and forcing two inputs on each of the
   10 `IRQSTEER` outputs reached exactly that output's vector. The i.MX 93 `eDMA3` and
   STM32MP25 `HPDMA3` lines fired too. Steered source `_n*` is input \\(n - 234\\), not
@@ -387,7 +387,7 @@ changed. The work landed in data, platform plumbing and new chips:
   `platform.scmi` record for i.MX 95 and i.MX 952, its reservation (`CFG0702`, which
   also compares the SMT buffers with firmware memory through the peripheral aliases),
   and the SCMI agent changes (SMT CRC32, vendor statuses, 32-bit window access, reply
-  fence). On the FRDM-i.MX95 BASE passed (`HIL S1`), and the M7 agent's clock, pin and
+  fence). On the FRDM-IMX95 BASE passed (`HIL S1`), and the M7 agent's clock, pin and
   peripheral rights matched `mx95frdmrpmsg` (`HIL S2`)
   ([Dec 7 log](../verification/log/dec-7-imx95-scmi.md)).
 - **CI.** `just test hal host` runs each chip HAL's tests and trybuild suites once per
@@ -708,7 +708,7 @@ changed. The work landed in data, platform plumbing and new chips:
     including input daisy selection, SION and pad control. The ownership snapshot
     covers controller exclusion and merging an existing eDMA mask.
   - Compiled the generated wrappers with `dtc` against the fixture and the
-    FRDM-i.MX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
+    FRDM-IMX93 Linux tree. SUP-C2.9 measures whether early CM33 startup needs
     the Linux clock guard.
 
   - _Fixed the same day, with SUP-C1.7's pin groups:_ the generated pinctrl state
@@ -1094,7 +1094,7 @@ changed. The work landed in data, platform plumbing and new chips:
     of TIM4.
   - Open from the run: the SUP-A4 I2C reborrow probe timed out once, and CIPC v2 can
     leave the primary's confirmation doorbell pending on the secondary.
-- **SUP-C3.6.** The FRDM-i.MX95 board run passed every graded stage
+- **SUP-C3.6.** The FRDM-IMX95 board run passed every graded stage
   ([log](../verification/log/dec-21-platform-runs.md#runs-1-and-2-platform-and-refusal-pass)).
   - `dist-platform`: A1–A13, M1–M9, P1–P4 and R1 (1.000035 s). Generated `init()` hands
     the SCMI agent to user code, and an async, doorbell-completed `CLOCK_RATE_GET`
@@ -1105,7 +1105,7 @@ changed. The work landed in data, platform plumbing and new chips:
   - `dist-refusal`: P5, LPI2C1's clock claim is refused as `NotGranted(Denied(-3))`
     (SCMI `DENIED`), since the System Manager keeps LPI2C1 for its PMIC bus.
   - Both are release builds: the debug builds no longer fit the CM7's 256 KiB code TCM.
-- **SUP-C2.9.** The FRDM-i.MX93 board run passed every graded stage, the
+- **SUP-C2.9.** The FRDM-IMX93 board run passed every graded stage, the
   `remoteproc` restart included ([log](../verification/log/dec-21-platform-runs.md#p7-warm-restart-investigation)).
   - The first board run of the generated secure stage. First boot: A1–A12, M1–M8,
     P1–P6 and R1 (0.999945 s); P1 reads CMSE ABI 2. `RESTART=1` (P7): fresh P1–P6 on
@@ -1145,13 +1145,13 @@ changed. The work landed in data, platform plumbing and new chips:
   - `CFG0901`'s new `systick_never_sleeps` lint, a warning by default, says so per
     core and names the family timer.
 
-  Cause: on the FRDM-i.MX93 CM33, SysTick stopped, or its exception was taken late,
+  Cause: on the FRDM-IMX93 CM33, SysTick stopped, or its exception was taken late,
   while the core slept in `WFE`, even in GPC RUN with `SLEEPDEEP` clear. The DWT cycle
   counter kept time
   ([Runs 9–14](../verification/log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
   SysTick is a fallback for a core whose timers are all taken, so the gate is not
   investigated. The secure stage's GPC RUN write, tried on Dec 21, is removed: the GPC
-  never left RUN. Verified on the FRDM-i.MX93 from a power-on reset
+  never left RUN. Verified on the FRDM-IMX93 from a power-on reset
   ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
   D4's alarms are 31–33 µs late, and the 1 s period is 1,000,188 µs on Linux's clock.
   The DK's never-sleep image is built but not run (its sleeping run passed), and the
@@ -1159,7 +1159,7 @@ changed. The work landed in data, platform plumbing and new chips:
 
 - **SUP-D1.8.** _Done._ GPIO edge interrupts pass on both boards: the STM32MP257F-DK
   ([Run 8](../verification/log/dec-21-platform-runs.md#run-8-the-runtime-run-passes))
-  and the FRDM-i.MX93
+  and the FRDM-IMX93
   ([Run 15](../verification/log/dec-21-platform-runs.md#run-15-the-never-sleep-image-passes)):
   100 toggles over a GPIO_IO05→GPIO_IO06 jumper, alternating, at most 32 µs from edge to
   wake, with the timeout, cancel and level-wait checks. This closes `SUP-D1`.
@@ -1178,7 +1178,7 @@ changed. The work landed in data, platform plumbing and new chips:
   - In a part, a lowercase `x` stands for any character (`MIMX9529xxVZx`).
   - `just pac-test` checks, for both vendors, that a pad is on exactly one ball of every
     package that lists it and on none of the others. This closes that part of `SUP-F1.1`.
-  - The i.MX 95 balls match NXP's FRDM-i.MX95 pin configuration.
+  - The i.MX 95 balls match NXP's FRDM-IMX95 pin configuration.
   - The i.MX 93 melt-pot manifests now say `mimx9352xvv` (the FRDM's 11x11 package), and
     the i.MX 952 example part is corrected from `mimx9529avzxn` to `mimx95294avzxn`.
   - The new check found the i.MX 95 rich manifest using `GPIO_IO36`/`37`, which the
@@ -1290,11 +1290,11 @@ changed. The work landed in data, platform plumbing and new chips:
 
 - **SUP-E1.1 to E1.6.** Each driver check [passed](../verification/log/dec-30-hardware-evaluation.md) on at least one board. UART, CAN loopback and timers passed on STM32MP25 and i.MX 93, SPI and I²C on STM32MP25, DMA scatter on i.MX 93.
   The runs found three driver bugs: STM32MP2 CAN timing, i.MX 93 eDMA4 channel spacing and the i.MX 9 quadrature counter. Follow-ups are in [SUP-F](../roadmap/support.md#sup-f-remaining-driver-checks).
-- **SUP-D2.1.** The ELE UID passed on the FRDM-i.MX95 by polling and by interrupt. i.MX 93 continues in [EXP-C3](../roadmap/expansion.md#imx-93) and i.MX 952 in SUP-C3.1.
+- **SUP-D2.1.** The ELE UID passed on the FRDM-IMX95 by polling and by interrupt. i.MX 93 continues in [EXP-C3](../roadmap/expansion.md#imx-93) and i.MX 952 in SUP-C3.1.
 - **Secure stage.** The i.MX 93 secure stage restores the resource table that the
   boot ROM overwrites. It also records secure faults for Linux to read, and a
   [forced fault](../verification/log/dec-30-hardware-evaluation.md#step-219-secure-fault-record)
-  confirmed the record on the FRDM-i.MX93.
+  confirmed the record on the FRDM-IMX93.
 
 ### ELE UID (SUP-D2.1)
 
@@ -1302,5 +1302,5 @@ The i.MX 9 HAL reads the four UID words through GET_INFO. The PAC pipeline
 derives the six missing i.MX 95 ELE windows from System Manager data and checks
 the M7 interrupt assignments on both 95 and 952. Host tests exercise framing,
 invalid records, timeouts and interrupt delivery. The three firmware targets
-compile. The [FRDM-i.MX95 suite](../verification/index.md#ele-uid-sup-d21)
-builds with the NXP RPMsg tree. It passed on the FRDM-i.MX95 on 30 December 2026.
+compile. The [FRDM-IMX95 suite](../verification/index.md#ele-uid-sup-d21)
+builds with the NXP RPMsg tree. It passed on the FRDM-IMX95 on 30 December 2026.

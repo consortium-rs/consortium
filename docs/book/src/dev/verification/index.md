@@ -34,11 +34,11 @@ See the [wired IPC section](#wired-ipc-com-a3) for `ipc-uart`, `ipc-can` and
 
 ## Boards
 
-| Board                                                                                             | Controller core | First full HIL pass | Bring-up log                                                                           |
-| ------------------------------------------------------------------------------------------------- | --------------- | ------------------- | -------------------------------------------------------------------------------------- |
-| [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)                      | Cortex-M33      | 2026-07-23          | [UIO](log/jul-6-uio.md), [remoteproc](log/jul-10-rproc.md), [NVIC](log/jul-11-nvic.md) |
-| [FRDM-i.MX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](log/oct-1-imx93.md)                                                |
-| [FRDM-i.MX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](log/nov-7-imx95.md)                                                 |
+| Board                                                                                            | Controller core | First full HIL pass | Bring-up log                                                                           |
+| ------------------------------------------------------------------------------------------------ | --------------- | ------------------- | -------------------------------------------------------------------------------------- |
+| [STM32MP257F-DK](https://www.st.com/en/evaluation-tools/stm32mp257f-dk.html)                     | Cortex-M33      | 2026-07-23          | [UIO](log/jul-6-uio.md), [remoteproc](log/jul-10-rproc.md), [NVIC](log/jul-11-nvic.md) |
+| [FRDM-IMX93](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX93) | Cortex-M33      | 2026-10-31          | [Bring up the CM33](log/oct-1-imx93.md)                                                |
+| [FRDM-IMX95](https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-IMX95) | Cortex-M7       | 2026-11-07          | [Bring up the CM7](log/nov-7-imx95.md)                                                 |
 
 Later investigations on the same boards are in the
 [engineering logs](log/index.md), such as the
@@ -49,13 +49,13 @@ Later investigations on the same boards are in the
 
 Use the [board pin reference](board-pins.md) to identify every position on CN5, P11, J19, P12 and J2.
 Use the board identifiers printed on the PCB. Keep power connected to P1
-on FRDM-i.MX93 even when debugging through P16.
+on FRDM-IMX93 even when debugging through P16.
 
 | Board          | Power | Debug       | Ethernet | 40-pin expansion | Other connectors                                                                           |
 | -------------- | ----- | ----------- | -------- | ---------------- | ------------------------------------------------------------------------------------------ |
 | STM32MP257F-DK | CN21  | CN21 STLINK | CN16     | CN5              | CN15 USB DRP, CN19 USB host, CN1 HDMI, CN2 LVDS, CN8 CSI                                   |
-| FRDM-i.MX93    | P1    | P16         | P4, P3   | P11 EXPI         | P12 custom, P14 SWD, P17 USB host, P2 USB-C, P5 HDMI, P6 CSI, P7 DSI                       |
-| FRDM-i.MX95    | J25   | J1          | J5, J6   | J19 EXPI         | J2 custom, J20 CAN2, J21 CAN5, J4 USB host, J3 USB-C, J17 HDMI, J14 LVDS, J11 CSI, J10 DSI |
+| FRDM-IMX93     | P1    | P16         | P4, P3   | P11 EXPI         | P12 custom, P14 SWD, P17 USB host, P2 USB-C, P5 HDMI, P6 CSI, P7 DSI                       |
+| FRDM-IMX95     | J25   | J1          | J5, J6   | J19 EXPI         | J2 custom, J20 CAN2, J21 CAN5, J4 USB host, J3 USB-C, J17 HDMI, J14 LVDS, J11 CSI, J10 DSI |
 
 ### FRDM 10-pin headers
 
@@ -65,7 +65,7 @@ See the [P12 and J2 pinout](board-pins.md#frdm-custom-headers) for power, ADC, i
 connectors are the transceiver's differential bus pair. Fit UART jumpers
 only on the 40-pin header.
 
-The [FRDM-i.MX95 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts)
+The [FRDM-IMX95 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts)
 selects UART3/GPIO on expander line 3 and CAN2+5/GPIO on line 4.
 Low selects the peripheral and high selects GPIO. Check the GPIO hogs
 before using J19 for blink. Select GPIO for blink and UART3 for the platform test. CAN2 uses GPIO_IO25/27 and CAN5 uses
@@ -76,7 +76,7 @@ M7 platform test checks the CAN1 clock only.
 ### Expansion header jumpers
 
 Numbers below are **physical positions on CN5, P11 or J19** unless a different connector is named.
-Match pin 1 to the board marking. The FRDM-i.MX95 header uses the
+Match pin 1 to the board marking. The FRDM-IMX95 header uses the
 `XPI_GPIO_IOxx` net names for `GPIO_IOxx`. Pin 6 is ground on all three.
 Leave supply pins 1, 2, 4 and 17 disconnected for signal loopbacks.
 Confirm the I/O voltage, isolate conflicting Linux drivers and external
@@ -84,7 +84,7 @@ outputs, and apply the staged pin and peripheral grants before running.
 Check alternate functions against `crates/consortium-data/database/signal/`
 for the specific chip. Header labels show only some of the available functions.
 
-| Suite        | STM32MP257F-DK                | FRDM-i.MX93                                      | FRDM-i.MX95                             |
+| Suite        | STM32MP257F-DK                | FRDM-IMX93                                       | FRDM-IMX95                              |
 | ------------ | ----------------------------- | ------------------------------------------------ | --------------------------------------- |
 | Blink        | LD9 (PH6)                     | GPIO_IO05 at 29                                  | GPIO_IO14 at 8                          |
 | Platform     | Optional USART6 loopback 8–10 | Optional GPIO 29–31, UART uses internal loopback | LPUART3 on 8/10, internal loopback only |
@@ -96,7 +96,7 @@ for the specific chip. Header labels show only some of the available functions.
 | SPI and I²C  | 19–21, 40–5 and 27–3          | No suite                                         | No suite                                |
 
 Remove the loopbacks before attaching a peer. The CAN driver suite uses
-internal loopback without a cable. For external CAN the DK needs a transceiver. FRDM-i.MX93 uses P12 as described in [wired IPC](#wired-ipc-com-a3). On i.MX95 the platform and refusal suites use SCMI to route
+internal loopback without a cable. For external CAN the DK needs a transceiver. FRDM-IMX93 uses P12 as described in [wired IPC](#wired-ipc-com-a3). On i.MX95 the platform and refusal suites use SCMI to route
 GPIO_IO14/15. Disconnect the blink LED before running them. A mux route
 alone does not establish a System Manager grant or a passing hardware run.
 
@@ -232,7 +232,7 @@ Keep the bus number with each address. The header labels alone do not
 identify a free controller. Check the running device tree, firmware grants
 and board revision before assigning any instance.
 
-| Bus     | FRDM-i.MX93                                                             | FRDM-i.MX95                                                                         |
+| Bus     | FRDM-IMX93                                                              | FRDM-IMX95                                                                          |
 | ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | MX-I2C1 | U748 expander `0x20`, U719 HDMI bridge `0x4C`                           | U4 PMIC `0x08`, U6/U7 regulators `0x29`/`0x2A`, U14 expander `0x20`, U42 RTC `0x53` |
 | MX-I2C2 | U725 expander `0x22`, U701 PMIC `0x25`, U10 EEPROM `0x50`               | U13 expander `0x22`, U43 EEPROM `0x50`                                              |
@@ -318,8 +318,8 @@ not the probes. Passed on 2026-12-07, all 13 graded results as configured
 
 The platform suite covers
 [SUP-C1.8](../stale/sup-c1-stm32mp2.md#sup-c18-the-board-run) (STM32MP257F-DK),
-[SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-i.MX93) and
-[SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-i.MX95).
+[SUP-C2.9](../stale/sup-c2-imx93.md#sup-c29-the-board-run) (FRDM-IMX93) and
+[SUP-C3.6](../stale/sup-c3-imx95.md#sup-c36-the-board-run) (FRDM-IMX95).
 [2027/SUP-C](../roadmap/support.md#sup-c-in-family-additions) tracks additional parts.
 
 Each board has a `hil/platform/Consortium.toml` beside its bring-up manifest: the bring-up
@@ -404,7 +404,7 @@ What to look for:
 Repeating P3 with a 16-bit `time_driver` timer is a second build and waits until P1
 shows one owned (`CFG0901` gates the others until then).
 
-### FRDM-i.MX93 (SUP-C2.9)
+### FRDM-IMX93 (SUP-C2.9)
 
 Resources Linux's FRDM device tree leaves alone: LPUART2 (disabled there) on
 UART2_TXD/RXD, LPI2C4 (the carried SUP-A4 check, pads unmuxed), GPIO_IO05 as a releasable
@@ -480,7 +480,7 @@ SFSR and SFAR name the Secure read. F4 checks that EXC_RETURN is `0xffffffb9`, o
 `0xffffffa9` with a live FPU context. The M33 stays stopped, so power-cycle the board
 before the next suite.
 
-### FRDM-i.MX95 (SUP-C3.6)
+### FRDM-IMX95 (SUP-C3.6)
 
 The board image must carry the System Manager's `mx95frdmrpmsg` configuration. The
 host test `crates/consortium-cfg/tests/sm.rs` checks that it grants every line the
@@ -527,16 +527,16 @@ the [board changelog](../changelog/boards.md) and the [project timeline](../chan
 ## Runtime runs (SUP-D)
 
 The [December runtime runs](log/dec-21-platform-runs.md) passed on the DK
-and FRDM-i.MX93. The suite covers the following checks.
+and FRDM-IMX93. The suite covers the following checks.
 
 - [SUP-D1.8](../stale/sup-d1-gpio-edges.md): GPIO edge interrupts, on the DK and
-  the FRDM-i.MX93;
+  the FRDM-IMX93;
 - SUP-D2: the interrupt executor on both boards (the STM32MP2 unique ID is left out on
   the DK: its OP-TEE denies the M33 BSEC);
 - [SUP-D5](../stale/pipeline.md#systick-sup-d5): the SysTick time driver on both
   boards.
 
-**Not covered:** the FRDM-i.MX95 (see [Gaps](#runtime-gaps)). CLN-B, CLN-C and CLN-F1/F2 moved
+**Not covered:** the FRDM-IMX95 (see [Gaps](#runtime-gaps)). CLN-B, CLN-C and CLN-F1/F2 moved
 code without changing what runs on a board; the bring-up and platform runs on current
 firmware are their check.
 
@@ -631,7 +631,7 @@ header (PF13 to PF14), as for the SUP-C1.8 UART loopback. The RIF snippet staged
 `dist-runtime/platform/` gives the M33 both pads and EXTI1 line 14; apply it to the
 boot firmware as for the platform run.
 
-### FRDM-i.MX93
+### FRDM-IMX93
 
 The CM33 counts on its SysTick (LPIT1 stays free). The executor is on `LPSPI8`
 (vector 194). The pads are GPIO_IO05 (`edge_drive`) and GPIO_IO06 (`edge_sense`, pulled
@@ -643,7 +643,7 @@ D3 on this board until the RT mailbox grant is verified. See [ELE UID](#ele-uid-
 
 ### Runtime gaps
 
-- **FRDM-i.MX95.** SysTick now backs the M7 (`SUP-D5.1`), but the run is not written
+- **FRDM-IMX95.** SysTick now backs the M7 (`SUP-D5.1`), but the run is not written
   yet: the M7's GPIO grants under `mx95frdmrpmsg.cfg` have not been checked against a
   pair of free pads. Its D1.8 facts (the reset value of `ICNS`, whether the M7 reaches
   `ICR`/`ISFR[1]` as reset leaves them) stay open.
@@ -651,7 +651,7 @@ D3 on this board until the RT mailbox grant is verified. See [ELE UID](#ele-uid-
   remoteproc loads the firmware, so these runs never show that `LK` keeps an armed pin
   through a probe. Checking it means rebinding `gpio-vf610` while a pin is armed, which
   needs the check to run past the IPC stages.
-- **SysTick across sleep.** On the FRDM-i.MX93 SysTick stops, or its exception comes late,
+- **SysTick across sleep.** On the FRDM-IMX93 SysTick stops, or its exception comes late,
   while the core sleeps
   ([Run 14](log/dec-21-platform-runs.md#run-14-the-trace-shows-systick-time-losing-to-the-cycle-counter-in-sleep)).
   Since `SUP-D5.2` a SysTick core never sleeps on any family, so these runs exercise
@@ -668,7 +668,7 @@ A failing stage goes into the log with its trace, and the item stays open.
 
 ## ELE UID (SUP-D2.1)
 
-The separate FRDM-i.MX95 suite needs no jumpers. It passed on
+The separate FRDM-IMX95 suite needs no jumpers. It passed on
 [30 December 2026](log/dec-30-hardware-evaluation.md#step-31-ele-uid).
 Use the `mx95frdmrpmsg` System Manager configuration, with MU_ELE5 exclusive
 to M7 and the DDR page at `0x88306000` writable by both M7 and ELE.
@@ -710,7 +710,7 @@ The firmware requires D-cache off and IRQ 26 masked at entry.
 ### Other i.MX 9 targets
 
 i.MX 952 has the same M7 IRQ number and mailbox address. Verify its own
-board configuration and image before running. The FRDM-i.MX95 ELF is specific
+board configuration and image before running. The FRDM-IMX95 ELF is specific
 to that board.
 
 On i.MX 93 the M33 RT mailbox is `MU_RT__S3MUA` at `0x47540000` in the
@@ -723,7 +723,7 @@ also covers other resources. Do not grant the entire aperture to the M33.
 
 ## UART loopback
 
-HWCHK-E1.1 builds firmware for FRDM-i.MX93 and STM32MP257F-DK. The MCU
+HWCHK-E1.1 builds firmware for FRDM-IMX93 and STM32MP257F-DK. The MCU
 first sends a 7E1 byte with hardware flow control and waits for the idle flag.
 It then sends four 9N1 words, including words that differ only in bit 8.
 The last stage sends 10,000 numbered 100-byte IPC payloads at 115200 baud
@@ -735,11 +735,11 @@ at the board's I/O voltage and disconnect any other driver on those signals.
 
 | Board          | UART    | Jumper TX to RX               | Jumper RTS to CTS              |
 | -------------- | ------- | ----------------------------- | ------------------------------ |
-| FRDM-i.MX93    | LPUART3 | GPIO_IO14 to GPIO_IO15 (8–10) | GPIO_IO17 to GPIO_IO16 (11–36) |
+| FRDM-IMX93     | LPUART3 | GPIO_IO14 to GPIO_IO15 (8–10) | GPIO_IO17 to GPIO_IO16 (11–36) |
 | STM32MP257F-DK | USART6  | PF13 to PF14 (8–10)           | PG5 to PF15 (11–36)            |
 
 From the board's directory under `examples`, build the UART manifest
-against the board's Linux BSP checkout. Use a release build on FRDM-i.MX93,
+against the board's Linux BSP checkout. Use a release build on FRDM-IMX93,
 where the debug image overflows the M33 code TCM.
 
 ```sh
@@ -803,7 +803,7 @@ Both checks passed on the DK on [30 December](log/dec-30-hardware-evaluation.md#
 ## DMA scatter
 
 `HWCHK-E1.4` gathers three source ranges into one destination using a hardware
-descriptor chain. FRDM-i.MX93 uses eDMA3 channel 23. STM32MP257F-DK runs the
+descriptor chain. FRDM-IMX93 uses eDMA3 channel 23. STM32MP257F-DK runs the
 same check with HPDMA3 channel 0 in SRAM2 and LPDMA channel 0 in LPSRAM3.
 The firmware compares all nine destination words after each chain completes.
 
@@ -830,7 +830,7 @@ The check logs `HIL E14 PASS` once all chains on the board pass.
 
 ## CAN loopback
 
-`HWCHK-E1.5` runs internal CAN loopback on FRDM-i.MX93 (CAN1) and
+`HWCHK-E1.5` runs internal CAN loopback on FRDM-IMX93 (CAN1) and
 STM32MP257F-DK (FDCAN1). It sends 1000 classic frames at 500 kbit/s and another
 1000 CAN FD frames with 64-byte payloads and a 2 Mbit/s data phase.
 
@@ -869,9 +869,9 @@ run checks that a software-triggered one-shot raises the TPM overflow flag.
 | Board          | Phase A jumper                           | Phase B jumper                           |
 | -------------- | ---------------------------------------- | ---------------------------------------- |
 | STM32MP257F-DK | PF13 to PZ0 (TIM8_CH1, 8–15)             | PF14 to PZ1 (TIM8_CH2, 10–16)            |
-| FRDM-i.MX93    | GPIO_IO06 to GPIO_IO05 (TPM4_CH0, 31–29) | GPIO_IO07 to GPIO_IO21 (TPM4_CH1, 26–40) |
+| FRDM-IMX93     | GPIO_IO06 to GPIO_IO05 (TPM4_CH0, 31–29) | GPIO_IO07 to GPIO_IO21 (TPM4_CH1, 26–40) |
 
-On FRDM-i.MX93 the TPM4 pair avoids GPIO_IO04, shared with the green LED. Remove any runtime jumper before fitting the timer jumpers. On the DK, grant GPIOZ and TIM8 to the M33. TIM8 uses the capture/compare interrupt and a prescaler to fit the 20 ms interval in 16 bits.
+On FRDM-IMX93 the TPM4 pair avoids GPIO_IO04, shared with the green LED. Remove any runtime jumper before fitting the timer jumpers. On the DK, grant GPIOZ and TIM8 to the M33. TIM8 uses the capture/compare interrupt and a prescaler to fit the 20 ms interval in 16 bits.
 
 Use the board schematic to locate the pads and fit the jumpers with power off.
 From the corresponding `examples` board directory, build the timer
@@ -887,7 +887,7 @@ run the board check as root.
 
 ```sh
 sh run.sh stm32mp25 timer dist-timer
-# Or on FRDM-i.MX93:
+# Or on FRDM-IMX93:
 sh run.sh imx93 timer dist-timer
 ```
 
@@ -908,18 +908,18 @@ checks.
 
 | Board          | Family      | UART TX / RX                              | CAN connection                   |
 | -------------- | ----------- | ----------------------------------------- | -------------------------------- |
-| FRDM-i.MX93    | `imx93`     | LPUART3 on GPIO_IO14 / GPIO_IO15 (8 / 10) | CAN2 via P12, CAN_H 8 / CAN_L 10 |
+| FRDM-IMX93     | `imx93`     | LPUART3 on GPIO_IO14 / GPIO_IO15 (8 / 10) | CAN2 via P12, CAN_H 8 / CAN_L 10 |
 | STM32MP257F-DK | `stm32mp25` | USART6 on PF13 / PF14 (8 / 10)            | FDCAN3 on PD2 / PD1 (12 / 38)    |
 
 On the **DK**, use an external CAN transceiver with CN5 pin 12 (TX)
-and pin 38 (RX). On **FRDM-i.MX93**, use the onboard TJA1051T/3 and
+and pin 38 (RX). On **FRDM-IMX93**, use the onboard TJA1051T/3 and
 P12 pins 8 (CAN_H), 10 (CAN_L) and 6 (GND). Set both SW3 switches ON.
 GPIO_IO25 and GPIO_IO27 are the controller TX and RX nets shared with
 P11 positions 22 and 13. Leave those positions open. Verify the staged tree disables
 Linux `flexcan2` and ensure the board keeps U725 P2_7 (CAN_STBY) low for
 normal operation when the Linux driver is disabled. Verify the routing
 against [UM12181, sections 1.7 and 2, P12 and CAN](https://community.nxp.com/pwmxy87654/attachments/pwmxy87654/imx-processors/240994/1/UM12181.pdf)
-and the [FRDM-i.MX93 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts).
+and the [FRDM-IMX93 BSP](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts).
 
 Check the schematic and pad routing for the board revision. Remove loopback
 jumpers and isolate any other driver, including a debug console on the same
@@ -1045,7 +1045,7 @@ index or `--devkit` stages a manifest under `target/rpmsg-hil/<board>/<mode>/`
 that references the same endpoints. Run both commands in the same build
 environment. On macOS the Linux container mounts a separate target volume.
 
-For **FRDM-i.MX95**, `imx95` defaults to NXP's
+For **FRDM-IMX95**, `imx95` defaults to NXP's
 [RPMsg DTS](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm-rpmsg.dts).
 Use the matching `mx95frdmrpmsg` boot image. The DTS includes the
 [FRDM base](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts)
@@ -1054,7 +1054,7 @@ image. The [bring-up log](log/nov-7-imx95.md) documents the boot failure
 with a mismatched tree. The saved UIO tree under `references/dts` lacks
 the mailbox bindings needed for RPMsg.
 
-All FRDM-i.MX95 modes use the same M7 TCM layout. Linux can load the vector
+All FRDM-IMX95 modes use the same M7 TCM layout. Linux can load the vector
 page at 0, code at `0x1000` and data at `0x20000000` in the M7 address space.
 The resource table remains at `0x88220000` in DDR. The 19x19 EVK selection
 keeps the chip's DDR defaults. An EVK build cannot verify FRDM placement.

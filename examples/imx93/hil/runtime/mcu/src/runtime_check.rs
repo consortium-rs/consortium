@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! SUP-D runtime run on the FRDM-i.MX93, logged as graded `HIL D<n>` lines.
+//! SUP-D runtime run on the FRDM-IMX93, logged as graded `HIL D<n>` lines.
 //!
 //! Built only from `../../Consortium.toml`, whose generated module hands
 //! out `EDGE_SENSE`. That manifest also puts the Embassy time

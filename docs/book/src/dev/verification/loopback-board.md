@@ -10,9 +10,9 @@ One design serves two boards:
 | Board          | Header | Used for                                          |
 | -------------- | ------ | ------------------------------------------------- |
 | STM32MP257F-DK | CN5    | UART, timer, SPI and I²C loopbacks, CAN, UART IPC |
-| FRDM-i.MX93    | P11    | UART and timer loopbacks, UART IPC                |
+| FRDM-IMX93     | P11    | UART and timer loopbacks, UART IPC                |
 
-The FRDM-i.MX95 has no suite that needs it. Its CAN and the i.MX93's use their own transceivers.
+The FRDM-IMX95 has no suite that needs it. Its CAN and the i.MX93's use their own transceivers.
 
 ## Rules
 
@@ -150,7 +150,7 @@ accessories, as for the [serial bus suite](index.md#serial-buses).
 
 ## CAN
 
-U6 and U7 are **TJA1051T/3** transceivers, the same type as on the FRDM-i.MX93. They take 3.3 V logic from a separate
+U6 and U7 are **TJA1051T/3** transceivers, the same type as on the FRDM-IMX93. They take 3.3 V logic from a separate
 supply pin. KiCad has the symbol, in SOIC-8. U7 serves the devkit. U6 belongs to U1, the peer. Both sit on one bus, so the
 DK's wired CAN suite needs no cable.
 
@@ -173,7 +173,7 @@ DK's wired CAN suite needs no cable.
 - The suites run at 500 kbit/s, and 2 Mbit/s in the FD data phase.
 - **Open:** confirm the FD data rate and pin limits in NXP's current data sheet for the exact part ordered.
 
-**A second possible peer.** Linux on the FRDM-i.MX93 can run `wired.py` on its own CAN2, which P12
+**A second possible peer.** Linux on the FRDM-IMX93 can run `wired.py` on its own CAN2, which P12
 exposes on a 2.54 mm header: 8 CAN_H, 10 CAN_L, 6 GND, as its layout confirms. Its device tree must leave `flexcan2` enabled, as
 `references/dts` does. Not tried yet.
 
@@ -187,10 +187,10 @@ exposes on a 2.54 mm header: 8 CAN_H, 10 CAN_L, 6 GND, as its layout confirms. I
 
 Both headers sit at a board edge, but on opposite sides of their pins (MB1605C and LAY-94611 layouts):
 
-| Board       | Column at the edge         | Beyond the odd pins  | Beyond the even pins |
-| ----------- | -------------------------- | -------------------- | -------------------- |
-| DK          | Odd, 2.8 mm from the edge  | Free space           | The DK's own parts   |
-| FRDM-i.MX93 | Even, 2.2 mm from the edge | The FRDM's own parts | Free space           |
+| Board      | Column at the edge         | Beyond the odd pins  | Beyond the even pins |
+| ---------- | -------------------------- | -------------------- | -------------------- |
+| DK         | Odd, 2.8 mm from the edge  | Free space           | The DK's own parts   |
+| FRDM-IMX93 | Even, 2.2 mm from the edge | The FRDM's own parts | Free space           |
 
 **Extend the board beyond the odd pins.** It then hangs outside the DK, and lies over the FRDM like a Raspberry Pi HAT.
 On the FRDM it covers USB-C P2, P15, the Wi-Fi module and part of HDMI P5. Keep it within 35 mm of the header, put
@@ -218,7 +218,7 @@ nothing tall on its bottom side, and measure the height of those parts against t
 ## Sources
 
 - STM32MP257F-DK: UM3385 rev 2 (table 24, power supplies) and ST's MB1605C design files of 2024-06-03, read with KiCad 10.
-- FRDM-i.MX93: UM12181 rev 3 and NXP's LAY-94611 rev B2 layout. All eight P11 signals used here run straight to the processor.
+- FRDM-IMX93: UM12181 rev 3 and NXP's LAY-94611 rev B2 layout. All eight P11 signals used here run straight to the processor.
 - Header signals: [Board pin reference](board-pins.md).
 - Transceiver: NXP's [TJA1051 data sheet](https://mouser.com/datasheet/2/302/TJA1051-119511.pdf) for pins 5 and 8 and the 5 V supply.
 - Switches: TI's [TMUX1511 data sheet](https://www.ti.com/lit/ds/symlink/tmux1511.pdf), SCDS390B.

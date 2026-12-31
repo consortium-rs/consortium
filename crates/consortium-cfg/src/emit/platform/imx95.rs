@@ -185,7 +185,7 @@ pub(crate) fn plan(ir: &SystemIr, report: &mut Report<'_>) -> Result<Option<Plan
         (
             "i.MX 95",
             "imx95-sm.cfg.snippet",
-            "the FRDM-i.MX95 boots `configs/other/mx95frdmrpmsg.cfg`",
+            "the FRDM-IMX95 boots `configs/other/mx95frdmrpmsg.cfg`",
         )
     };
     let mut plan = Plan {

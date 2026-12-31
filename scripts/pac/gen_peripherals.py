@@ -142,7 +142,7 @@ class Steer:
     MCUX numbers the sources past the core's last NVIC line (`first` on) from
     the same counter as its NVIC lines, and the IRQSTEER peripheral's own dump
     lines are its outputs. Source `n` is input `n - base`. `base` is not
-    `first`: on the FRDM-i.MX95 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247)
+    `first`: on the FRDM-IMX95 MU7_A (244), MSGINTR1 (246) and MSGINTR2 (247)
     assert inputs 10, 12 and 13, so inputs 0-5 have no MCUX number (SUP-A3,
     December 3, 2026). Each output serves 64 inputs: Linux's
     `irq-imx-irqsteer.c` sizes one output per 64 interrupts for the same IP.

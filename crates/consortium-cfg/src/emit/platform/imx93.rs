@@ -224,7 +224,7 @@ pub(crate) fn plan(
 
     // An `[executor.*]` line is raised by nothing but the executor's own pend, so
     // no resource routes it. Left secure, the non-secure firmware's enable, priority
-    // and pend writes to it are ignored and the executor never runs (FRDM-i.MX93,
+    // and pend writes to it are ignored and the executor never runs (FRDM-IMX93,
     // 2026-12-21). `resolve::executor` already refused steered lines.
     for executor in executors.get(&core).into_iter().flatten() {
         let irq = map
@@ -506,7 +506,7 @@ fn add_clock(
     }
     // The functional root above the gate. Linux's `clk_disable_unused` leaves
     // every root no Linux driver holds `OFF`, so the claim turns it on
-    // (FRDM-i.MX93, 2026-12-21).
+    // (FRDM-IMX93, 2026-12-21).
     let root = entry
         .clock_root
         .as_ref()

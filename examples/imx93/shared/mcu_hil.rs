@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! HIL stage narration, CM33 side (FRDM-i.MX93).
+//! HIL stage narration, CM33 side (FRDM-IMX93).
 //!
 //! Every frame starts with `HIL M<n>`. The CA55 decodes this ring and prints
 //! these frames beside its own `HIL A<n>` lines, so one console shows both

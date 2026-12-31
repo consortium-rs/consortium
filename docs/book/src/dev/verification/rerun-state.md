@@ -5,7 +5,7 @@
 - **Issue 1:** fixed in code by `SUP-R1`–`R4` (2026-12-18). The five-in-a-row evidence runs
   (INT-A3) have not been done.
 - **Issue 2:** fixed. The generated secure stage revokes first, and a `remoteproc` restart
-  passed on the FRDM-i.MX93
+  passed on the FRDM-IMX93
   ([P7-09](log/dec-21-platform-runs.md#p7-09--full-platform-passes-warm-restart)).
 - **Issue 3:** open. Suspend stays unsupported until [INT-C](../roadmap/integration.md#int-c-coordinated-suspend-and-resume).
 
@@ -32,7 +32,7 @@ seen, and the [plan](int-a-warm-resets.md) targets the first two rows.
 
 ## Issue 1: The Second Handshake Completes on a Stale Session
 
-First seen on the FRDM-i.MX95 after a warm `reboot`
+First seen on the FRDM-IMX95 after a warm `reboot`
 ([engineering log, Step 5](log/nov-7-imx95.md#step-5-the-second-run-fails-after-a-warm-reboot-open)).
 The previous application, killed by `run.sh`, left a published descriptor (`state=3`) and
 an unread message in DDR. Two bugs then combine:

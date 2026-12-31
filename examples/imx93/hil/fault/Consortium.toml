@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-# Secure-fault check on the FRDM-i.MX93. The firmware is the bring-up manifest
+# Secure-fault check on the FRDM-IMX93. The firmware is the bring-up manifest
 # without its IPC exchange. After `init()` it reads a Secure address from
 # Non-secure code, so the secure stage's fault handler has to record the fault.
 # `run.sh imx93 fault` grades the record. The Linux application is not started.
@@ -10,7 +10,7 @@
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM33 firmware target and CA55 application target).
 chip = "mimx9352xvv"
-# FRDM-i.MX93. Matched against the vendor DTS database by full file stem; see
+# FRDM-IMX93. Matched against the vendor DTS database by full file stem; see
 # `arch/arm64/boot/dts/freescale/imx93-11x11-frdm.dts`.
 devkit        = "imx93-11x11-frdm"
 shared        = "../../../shared"
