@@ -6,31 +6,29 @@
  * Layout and markup live here; words live in `src/content/site.ts`.
  */
 
-import type {
-  Accent,
-  ArchNode,
-  CodePanel,
-  Link,
-  SectionHead,
-  Site,
-  TargetStatus,
-} from '../content/types.ts'
+import type { CodePanel, Layer, Link, Result, SectionHead, Side, Site } from '../content/types.ts'
 import { escapeHtml as esc, highlight } from './highlight.ts'
+import { packageMap, type PackageData } from './package-map.ts'
 
-export type SnippetLoader = (file: string) => string
+export interface Sources {
+  snippet: (file: string) => string
+  package: (ballMap: string, coordinates: string) => PackageData
+}
 
 /** Escapes text and turns `backticks` into inline code. */
 function rich(text: string): string {
-  return esc(text).replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>')
-}
-
-function isExternal(href: string): boolean {
-  return /^https?:\/\//.test(href)
+  return esc(text)
+    .replaceAll('i.MX ', 'i.MX&nbsp;')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
 }
 
 function link({ label, href }: Link, cls = ''): string {
-  const attrs = isExternal(href) ? ' rel="noopener"' : ''
+  const attrs = /^https?:\/\//.test(href) ? ' rel="noopener"' : ''
   return `<a href="${esc(href)}"${cls ? ` class="${cls}"` : ''}${attrs}>${esc(label)}</a>`
+}
+
+function crateLink(name: string): string {
+  return `<a class="crate" href="https://crates.io/crates/${esc(name)}" rel="noopener">${esc(name)}</a>`
 }
 
 // Lucide-style 24×24 stroke icons. CSS shows the one for the current theme.
@@ -38,288 +36,327 @@ const MOON =
   '<svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>'
 const SUN =
   '<svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
-
-const accentClass = (accent: Accent): string => `tone-${accent}`
+const CHECK =
+  '<svg class="icon icon-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
 
 function logo(): string {
   return '<span class="logo-mark" aria-hidden="true"><span class="a"></span><span class="b"></span></span>'
 }
 
-function code(panel: CodePanel, load: SnippetLoader, extraClass = ''): string {
-  const source = load(panel.snippet).replace(/\s+$/, '')
-  return `<pre class="code ${extraClass}"><code>${highlight(source, panel.lang)}</code></pre>`
+const SIDE_LABELS: Record<Side, string> = { linux: 'Linux', firmware: 'Firmware' }
+
+function sideKey(side: Side): string {
+  return `<span class="side"><span class="mark mark-${side}" aria-hidden="true"></span>${SIDE_LABELS[side]}</span>`
 }
 
-function windowPanel(panel: CodePanel, load: SnippetLoader, cls = ''): string {
+function code(panel: CodePanel, sources: Sources): string {
+  const source = sources.snippet(panel.snippet).trimEnd()
   return `
-  <div class="panel ${cls}">
-    <div class="panel-bar">
-      <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-      <span class="panel-title">${esc(panel.title)}</span>
-    </div>
-    ${code(panel, load)}
-  </div>`
+  <figure class="listing${panel.side ? ` listing-${panel.side}` : ''}">
+    <figcaption><span>${esc(panel.title)}</span>${panel.side ? sideKey(panel.side) : ''}</figcaption>
+    <pre tabindex="0"><code>${highlight(source, panel.lang)}</code></pre>
+  </figure>`
 }
 
-function sectionHead(head: SectionHead, small = false): string {
+function head(h: SectionHead): string {
   return `
-  <header class="section-head">
-    <h2${small ? ' class="sm"' : ''}>${esc(head.title)}</h2>
-    <p>${rich(head.lede)}</p>
+  <header class="head">
+    <h2>${esc(h.title)}</h2>
+    <p>${rich(h.lede)}</p>
   </header>`
+}
+
+function section(h: SectionHead, body: string, cls = ''): string {
+  return `
+<section id="${h.id}"${cls ? ` class="${cls}"` : ''}>
+  <div class="wrap">
+    ${head(h)}
+    ${body}
+  </div>
+</section>`
 }
 
 // ── Sections ────────────────────────────────────────────────────────────────
 
 function nav(site: Site): string {
+  const links = [...site.nav, { label: 'GitHub', href: site.links.github }]
+    .map((l) => link(l))
+    .join('')
   return `
-<nav class="top">
-  <a href="#" class="brand">${logo()}<span>Consortium</span></a>
-  <div class="nav-right">
-    <div class="nav-links">${site.nav.map((l) => link(l)).join('')}</div>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
-      ${MOON}${SUN}
-    </button>
-    ${link({ label: 'GitHub →', href: site.links.github }, 'nav-github')}
+<header class="top">
+  <div class="wrap">
+    <a href="#top" class="brand">${logo()}<span>Consortium</span></a>
+    <nav class="nav-links" aria-label="Main">${links}</nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme">${MOON}${SUN}</button>
+    <details class="menu">
+      <summary>Menu</summary>
+      <nav aria-label="Main, compact">${links}</nav>
+    </details>
   </div>
-</nav>`
+</header>`
 }
 
-function hero(site: Site, load: SnippetLoader): string {
+function hero(site: Site, sources: Sources): string {
   const h = site.hero
+  const f = h.figure
   return `
-<section class="hero">
-  <div>
-    <div class="eyebrow">${esc(h.eyebrow)}</div>
-    <h1>${esc(h.title)}</h1>
-    <p>${rich(h.lede)}</p>
-    <code class="cmd hero-install">${esc(h.install)}</code>
-    <div class="hero-cta">
-      ${link(h.primary, 'btn-primary')}
-      ${link(h.secondary, 'btn-ghost')}
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-text">
+      <h1>${esc(h.title)}</h1>
+      <p class="lede">${rich(h.lede)}</p>
+      <div class="actions">
+        ${link(h.primary, 'button')}
+        <span class="install"><code>${esc(h.install)}</code><button type="button" data-copy="${esc(h.install)}">Copy</button></span>
+      </div>
+      <p class="status">${link(h.status)} ${esc(h.statusNote)}</p>
     </div>
+    <figure class="hero-figure">
+      ${packageMap(f, sources.package(f.ballMap, f.coordinates))}
+      <figcaption data-readout>${esc(f.caption)}</figcaption>
+    </figure>
   </div>
-  ${windowPanel(h.code, load, 'shadow')}
 </section>`
 }
 
-function node(n: ArchNode, cls = '', style = ''): string {
-  const preview = n.badge ? `<span class="badge">${esc(n.badge)}</span>` : ''
+function manifest(site: Site, sources: Sources): string {
+  const m = site.manifest
+  return section(
+    m,
+    `
+    <div class="manifest-grid">
+      ${code(m.code, sources)}
+      <div>
+        <h3>${rich(m.outputsTitle)}</h3>
+        <dl class="defs">${m.outputs.map((o) => `<div><dt><code>${esc(o.name)}</code></dt><dd>${rich(o.desc)}</dd></div>`).join('')}</dl>
+      </div>
+    </div>`,
+  )
+}
+
+function check(site: Site, sources: Sources): string {
+  const c = site.check
+  const tabs = c.mistakes
+    .map(
+      (m, i) =>
+        `<button type="button" role="tab" id="mistake-${i}" aria-controls="diag-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${esc(m.label)}</button>`,
+    )
+    .join('')
+  const panels = c.mistakes
+    .map((m, i) => {
+      const source = sources.snippet(m.snippet).trimEnd()
+      const split = source.indexOf('\n')
+      // The message wraps; the code frame must not, or its carets move.
+      const [, label, message] = /^(error\[\w+\]): (.*)$/.exec(source.slice(0, split)) ?? []
+      return `
+      <div role="tabpanel" id="diag-${i}" aria-labelledby="mistake-${i}"${i === 0 ? '' : ' hidden'}>
+        <p class="diag-message"><strong>${esc(label ?? '')}:</strong> ${esc(message ?? '')}</p>
+        <pre tabindex="0"><code>${highlight(source.slice(split + 1), 'diag')}</code></pre>
+      </div>`
+    })
+    .join('')
+  return section(
+    c,
+    `
+    <div class="mistakes" data-tabs>
+      <div role="tablist" aria-label="Mistakes" aria-orientation="vertical">${tabs}</div>
+      <div class="diag">${panels}</div>
+    </div>
+    <p class="note">${rich(c.footnote)}</p>`,
+    'band',
+  )
+}
+
+function codeSection(site: Site, sources: Sources): string {
+  const c = site.code
+  return section(
+    c,
+    `
+    <div class="exchange">
+      <div class="exchange-shared">${code(c.shared, sources)}</div>
+      ${c.sides.map((s) => code(s, sources)).join('')}
+      <div class="exchange-log">
+        ${code(c.log, sources)}
+        <p class="note">${rich(c.logNote)}</p>
+      </div>
+    </div>`,
+  )
+}
+
+function transports(site: Site): string {
+  const t = site.transports
+  const rows = t.items
+    .map(
+      (it) => `
+        <tr>
+          <th scope="row">${esc(it.name)}${crateLink(it.crate)}</th>
+          <td class="how" data-label="How">${rich(it.how)}</td>
+          <td data-label="Woken by">${esc(it.wake)}</td>
+          <td data-label="Largest message">${esc(it.size)}</td>
+          <td data-label="Tested">${it.onHardware ? `<span class="passed">${CHECK}${esc(it.tested)}</span>` : esc(it.tested)}</td>
+        </tr>`,
+    )
+    .join('')
+  return section(
+    t,
+    `
+    <table class="stacking">
+      <thead><tr><th scope="col">Transport</th><th scope="col">How it works</th><th scope="col">Woken by</th><th scope="col">Largest message</th><th scope="col">Tested</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p class="note">${rich(t.footnote)}</p>`,
+  )
+}
+
+const RESULTS: Record<Result, string> = {
+  pass: `<span class="passed">${CHECK}Passed</span>`,
+  'not-run': '<span class="absent">Not run</span>',
+  'no-suite': '<span class="absent">No test yet</span>',
+}
+
+function boards(site: Site): string {
+  const b = site.boards
+  const rows = b.checks
+    .map(
+      (c) =>
+        `<tr><th scope="row">${esc(c.name)}</th>${c.results.map((r) => `<td>${RESULTS[r]}</td>`).join('')}</tr>`,
+    )
+    .join('')
+  const max = Math.max(...b.latency.rows.map((r) => r.us))
+  const bars = b.latency.rows
+    .map(
+      (r) => `
+        <tr>
+          <th scope="row">${esc(r.board)}<span>${esc(r.placement)}</span></th>
+          <td><span class="bar${r.onChip ? ' bar-on-chip' : ''}" style="--share: ${(r.us / max).toFixed(4)}"></span><span class="value">${r.us} µs</span></td>
+        </tr>`,
+    )
+    .join('')
+  const chips = b.chips.items
+    .map(
+      (c) =>
+        `<tr><th scope="row">${esc(c.name)}<span>${esc(c.firmwareCore)}</span></th><td>${c.tested ? `<span class="passed">${CHECK}${esc(c.status)}</span>` : esc(c.status)}</td></tr>`,
+    )
+    .join('')
+  return section(
+    b,
+    `
+    <div class="scroll" tabindex="0" role="region" aria-label="Board results">
+      <table class="results">
+        <thead><tr><th scope="col">Check</th>${b.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="note">${rich(b.footnote)} ${link(b.evidence)}</p>
+    <div class="pair">
+      <div>
+        <h3>${esc(b.latency.title)}</h3>
+        <p>${rich(b.latency.lede)}</p>
+        <table class="bars"><tbody>${bars}</tbody></table>
+        <p class="note">${rich(b.latency.footnote)}</p>
+      </div>
+      <div>
+        <h3>${esc(b.chips.title)}</h3>
+        <p>${rich(b.chips.lede)}</p>
+        <table class="chips"><tbody>${chips}</tbody></table>
+      </div>
+    </div>`,
+    'band',
+  )
+}
+
+function faults(site: Site): string {
+  const f = site.faults
+  return section(
+    f,
+    `
+    <div class="faults">
+      ${f.items.map((i) => `<div><h3>${esc(i.title)}</h3><p>${rich(i.desc)}</p></div>`).join('')}
+    </div>
+    <div class="checkers">
+      <div>
+        <h3>${esc(f.checkersTitle)}</h3>
+        <p>${link(f.more)}</p>
+      </div>
+      <dl class="defs">${f.checkers.map((c) => `<div><dt>${esc(c.tool)}</dt><dd>${rich(c.checks)}</dd></div>`).join('')}</dl>
+    </div>`,
+  )
+}
+
+function layer(l: Layer, cls: string): string {
   return `
-    <div class="node ${cls}"${style ? ` style="${style}"` : ''}>
-      <div class="node-tag ${accentClass(n.accent)}">${esc(n.tag)}</div>
-      <div class="node-title">${esc(n.title)}</div>
-      <div class="node-sub">${esc(n.sub)}</div>
-      ${preview}
+    <div class="layer ${cls}">
+      <div>
+        <h3>${link({ label: l.name, href: l.href })}</h3>
+        <p>${rich(l.desc)}${l.note ? ` <em>${rich(l.note)}</em>` : ''}</p>
+      </div>
+      <ul>${l.crates.map((c) => `<li>${crateLink(c)}</li>`).join('')}</ul>
     </div>`
 }
 
 function architecture(site: Site): string {
   const a = site.architecture
-  const { nodes: n, links: l } = a
-  const at = (col: number, row: number) => `grid-column: ${col}; grid-row: ${row};`
-  const vlabel = (label: string, labelFirst: boolean, double = false) => {
-    const line = double
-      ? '<div class="vline-pair"><div class="vline"></div><div class="vline"></div></div>'
-      : '<div class="vline grow"></div>'
-    const text = `<span class="conn-label">${esc(label)}</span>`
-    return labelFirst ? text + line : line + text
-  }
-
-  const desktop = `
-  <div class="diagram-desktop" aria-hidden="true">
-    ${node(n.secure, '', at(3, 1))}
-    <div class="conn-v" style="${at(3, 2)}">${vlabel(l.secure, true)}</div>
-    ${node(n.interface, '', at(1, 3))}
-    <div class="conn-h" style="${at(2, 3)}"><div class="hline"></div></div>
-    ${node(n.host, 'host', at(3, 3))}
-    <div class="conn-h" style="${at(4, 3)}"><div class="hline"></div></div>
-    ${node(n.ecosystem, '', at(5, 3))}
-    <div class="conn-v" style="${at(3, 4)}">${vlabel(l.controller, false)}</div>
-    ${node(n.controller, '', at(3, 5))}
-    <div class="conn-v" style="${at(3, 6)}">${vlabel(l.wired, false, true)}</div>
-    ${node(n.wired, '', at(3, 7))}
-  </div>`
-
-  const mobile = `
-  <div class="diagram-mobile">
-    ${node(n.secure, 'full')}
-    <div class="conn-v mobile">${vlabel(l.secure, false)}</div>
-    ${node(n.host, 'host full')}
-    <div class="side-pair">${node(n.interface, 'compact')}${node(n.ecosystem, 'compact')}</div>
-    <div class="conn-v mobile">${vlabel(l.controller, true)}</div>
-    ${node(n.controller, 'full')}
-    <div class="conn-v mobile">${vlabel(l.wired, false, true)}</div>
-    ${node(n.wired, 'full')}
-  </div>`
-
-  return `
-<section id="${a.id}" class="wrap pad-sm">
-  ${sectionHead(a)}
-  ${desktop}
-  ${mobile}
-  <p class="footnote">${rich(a.footnote)}</p>
-</section>`
-}
-
-function manifest(site: Site, load: SnippetLoader): string {
-  const m = site.manifest
-  const tabs = m.tabs
-    .map(
-      (t, i) =>
-        `<button class="tab${i === 0 ? ' active' : ''}" type="button" role="tab" id="tab-${i}" aria-controls="tabpanel-${i}" aria-selected="${i === 0}">${esc(t.title)}</button>`,
-    )
-    .join('')
-  const panels = m.tabs
-    .map(
-      (t, i) =>
-        `<div role="tabpanel" id="tabpanel-${i}" aria-labelledby="tab-${i}"${i === 0 ? '' : ' hidden'}>${code(t, load, 'wrap-code')}</div>`,
-    )
-    .join('')
-  const commands = m.commands
-    .map((c) => `<li><code class="cmd">${esc(c.cmd)}</code><span>${rich(c.desc)}</span></li>`)
-    .join('')
-
-  return `
-<section id="${m.id}" class="manifest-band">
-  <div class="manifest">
-    <div>
-      <h2 class="sm">${esc(m.title)}</h2>
-      ${m.body.map((p) => `<p>${rich(p)}</p>`).join('')}
-      <ul class="commands">${commands}</ul>
+  return section(
+    a,
+    `
+    <div class="layers">
+      ${layer(a.roots, 'layer-wide')}
+      ${a.layers.map((l) => layer(l, 'layer-column')).join('')}
+      ${layer(a.kernel, 'layer-wide layer-kernel')}
     </div>
-    <div class="panel tabbed" data-tabs>
-      <div class="tabs" role="tablist">${tabs}</div>
-      ${panels}
-    </div>
-  </div>
-</section>`
+    <p class="note">${link(a.more)}</p>`,
+  )
 }
 
-function transports(site: Site): string {
-  const t = site.transports
-  const cards = t.items
-    .map(
-      (it) => `
-    <article class="transport-card">
-      <div class="transport-head">
-        <h3>${esc(it.name)}</h3>
-        <span class="signal">${esc(it.signal)}</span>
-      </div>
-      <a class="crate-link ${accentClass(it.accent)}" href="https://docs.rs/${esc(it.crate)}" rel="noopener">${esc(it.crate)}</a>
-      <p>${rich(it.desc)}</p>
-      <div class="status">${rich(it.status)}</div>
-    </article>`,
-    )
-    .join('')
-  return `
-<section id="${t.id}" class="wrap pad-sm">
-  ${sectionHead(t)}
-  <div class="transport-grid">${cards}</div>
-  <p class="footnote">${rich(t.footnote)}</p>
-</section>`
+function roadmap(site: Site): string {
+  const r = site.roadmap
+  return section(
+    r,
+    `
+    <ol class="releases">
+      ${r.releases.map((x) => `<li><h3>${esc(x.version)}</h3><time datetime="${esc(x.date)}">${esc(x.dateLabel)}</time><p>${rich(x.shows)}</p></li>`).join('')}
+    </ol>
+    <p class="note">${rich(r.later)} ${link(r.more)}</p>`,
+    'band',
+  )
 }
 
-function logs(site: Site, load: SnippetLoader): string {
-  const l = site.logs
-  return `
-<section class="wrap pad-sm">
-  ${sectionHead(l, true)}
-  ${windowPanel(l.code, load, 'log-panel')}
-</section>`
-}
-
-function crates(site: Site): string {
-  const c = site.crates
-  const cards = c.items
-    .map(
-      (it) => `
-    <article class="crate-card">
-      <div class="crate-cat ${accentClass(it.accent)}">${esc(it.category)}${it.badge ? `<span class="pill pill-warn">${esc(it.badge)}</span>` : ''}</div>
-      <a class="crate-name" href="https://crates.io/crates/${esc(it.name)}" rel="noopener">${esc(it.name)}</a>
-      <p class="crate-desc">${rich(it.desc)}</p>
-      <a class="crate-docs" href="https://docs.rs/${esc(it.name)}" rel="noopener">Docs →</a>
-    </article>`,
-    )
-    .join('')
-  return `
-<section id="${c.id}" class="wrap pad-sm">
-  ${sectionHead(c)}
-  <div class="crates-grid">${cards}</div>
-</section>`
-}
-
-const TARGET_TAGS: Record<TargetStatus, string> = {
-  verified: 'hardware',
-  compiles: '',
-  planned: 'will support',
-}
-
-function targets(site: Site): string {
-  const t = site.targets
-  const chips = t.chips
-    .map(
-      (c) => `
-      <article class="chip-card support-${c.support}-card">
-        <div class="chip-head">
-          <div class="chip-name">${esc(c.name)}</div>
-          <span class="pill support-${c.support}">${esc(c.supportLabel)}</span>
-        </div>
-        <div class="chip-cores">${esc(c.cores)}</div>
-        <dl class="chip-meta">
-          <div><dt>firmware</dt><dd>${esc(c.controller)}</dd></div>
-          <div><dt>doorbell</dt><dd>${esc(c.doorbells)}</dd></div>${
-            c.firstHil
-              ? `
-          <div><dt>first HIL</dt><dd><time datetime="${esc(c.firstHil)}">${esc(c.firstHil)}</time></dd></div>`
-              : ''
-          }
-        </dl>
-        <div class="chip-note">${esc(c.note)}</div>
-      </article>`,
-    )
-    .join('')
-  const groups = t.groups
-    .map(
-      (g) => `
-      <div>
-        <div class="target-col-head ${accentClass(g.accent)}">${esc(g.title)}</div>
-        <div class="target-list">${g.targets.map((x) => `<span class="target-${x.status}">${esc(x.triple)}${TARGET_TAGS[x.status] ? `<em>${TARGET_TAGS[x.status]}</em>` : ''}</span>`).join('')}</div>
-      </div>`,
-    )
-    .join('')
-  return `
-<section id="${t.id}" class="targets-band">
-  <div class="wrap pad-lg">
-    ${sectionHead(t, true)}
-    <div class="chips-grid">${chips}</div>
-    ${sectionHead(t.arch, true)}
-    <div class="targets-grid">${groups}</div>
-  </div>
-</section>`
+function start(site: Site): string {
+  const s = site.start
+  return section(
+    s,
+    `
+    <ol class="commands">
+      ${s.commands.map((c) => `<li><code>${esc(c.cmd)}</code><span>${rich(c.desc)}</span></li>`).join('')}
+    </ol>
+    <div class="actions">${s.links.map((l, i) => link(l, i === 0 ? 'button' : 'button button-quiet')).join('')}</div>`,
+  )
 }
 
 function footer(site: Site): string {
   return `
 <footer>
-  <div class="footer-inner">
-    <div class="footer-brand">${logo()}<span>${esc(site.footer.copyright)}</span></div>
-    <div class="footer-links">${site.footer.links.map((l) => link(l)).join('')}</div>
+  <div class="wrap">
+    <span class="brand-small">${logo()}<span>${esc(site.footer.copyright)}</span></span>
+    <nav aria-label="Footer">${site.footer.links.map((l) => link(l)).join('')}</nav>
   </div>
 </footer>`
 }
 
-export function renderBody(site: Site, load: SnippetLoader): string {
+export function renderBody(site: Site, sources: Sources): string {
   return [
     nav(site),
     '<main>',
-    hero(site, load),
-    architecture(site),
-    manifest(site, load),
+    hero(site, sources),
+    manifest(site, sources),
+    check(site, sources),
+    codeSection(site, sources),
     transports(site),
-    logs(site, load),
-    crates(site),
-    targets(site),
+    boards(site),
+    faults(site),
+    architecture(site),
+    roadmap(site),
+    start(site),
     '</main>',
     footer(site),
   ].join('\n')
@@ -330,6 +367,7 @@ export function renderHead(site: Site): string {
   return `
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}">
+    <link rel="canonical" href="${esc(url)}">
     <meta property="og:title" content="${esc(title)}">
     <meta property="og:description" content="${esc(description)}">
     <meta property="og:url" content="${esc(url)}">

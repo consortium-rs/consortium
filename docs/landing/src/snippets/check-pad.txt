@@ -1,0 +1,5 @@
+error[CFG0104]: peripheral 'spi1' pin 'miso' = "PA2": that pad cannot carry SPI1_MISO. Pads that can: PD1, PE2, PF12, PH8
+   ┌─ Consortium.toml:87:12
+   │
+87 │ pin.miso = "PA2"
+   │            ^^^^^

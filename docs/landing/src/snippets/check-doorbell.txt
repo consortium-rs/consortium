@@ -1,0 +1,7 @@
+error[CFG0205]: doorbell 'IPCC1' channel 0 is assigned more than once: 'cm33' and 'linux' both use it
+   ┌─ Consortium.toml:62:26
+   │
+62 │ party.linux   = { chan = 0, type = "Command" }
+   │                          ^
+63 │ party.cm33    = { chan = 0, type = "SensorReading" }
+   │                          - also declared here

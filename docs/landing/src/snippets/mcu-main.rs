@@ -6,8 +6,14 @@ async fn main(_s: Spawner) -> Result<(), ConsortiumError> {
     for seq in 0u32.. {
         let temperature_mdc = read_sensor();
         let reading = SensorReading { temperature_mdc, seq };
-        sensor.send(&reading).await?;
-        // IPCC1 rings; the CA35 wakes and decodes it
+        defmt::info!(
+            "sensor seq={} temp_mdc={}",
+            reading.seq, reading.temperature_mdc
+        );
+
+        if sensor.send(&reading).await.is_err() {
+            defmt::warn!("sensor send failed");
+        }
         Timer::after_secs(1).await;
     }
     Ok(())
