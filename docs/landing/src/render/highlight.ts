@@ -80,13 +80,19 @@ const LOG: Rule[] = [
   ['num', String.raw`\b(?:0x[\da-fA-F]+|\d+)\b`],
 ]
 
-const RULES: Record<Lang, Rule[]> = { rust: RUST, toml: TOML, log: LOG, text: [] }
+// `csti` diagnostics: gutter, underline, then the note beside it.
+const DIAG: Rule[] = [
+  ['cmt', String.raw`^[ \t\d]*[│┌]─?`],
+  ['caret', String.raw`\^+|(?<=[ \t])- also[^\n]*`],
+  ['str', String.raw`"(?:\\.|[^"\\\n])*"`],
+]
+
+const RULES: Record<Lang, Rule[]> = { rust: RUST, toml: TOML, log: LOG, diag: DIAG }
 
 const compiled = new Map<Lang, RegExp>()
 
-function regexFor(lang: Lang): RegExp | undefined {
+function regexFor(lang: Lang): RegExp {
   const rules = RULES[lang]
-  if (rules.length === 0) return undefined
   let re = compiled.get(lang)
   if (!re) {
     re = new RegExp(rules.map(([cls, p]) => `(?<${cls}>${p})`).join('|'), 'gm')
@@ -98,8 +104,6 @@ function regexFor(lang: Lang): RegExp | undefined {
 /** Returns escaped HTML with `<span class="…">` around recognised tokens. */
 export function highlight(source: string, lang: Lang): string {
   const re = regexFor(lang)
-  if (!re) return escapeHtml(source)
-
   let out = ''
   let last = 0
   for (const match of source.matchAll(re)) {

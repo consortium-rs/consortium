@@ -1,8 +1,11 @@
 /**
- * Everything the landing page says lives here (copy, cards, chips, targets)
- * plus the code samples in `src/snippets/`. Edit this file, run `vp dev`, and
- * the page re-renders. Keep claims in step with the crate sources: when an API
- * changes, update the matching snippet in `src/snippets/` too.
+ * Everything the landing page says lives here, plus the code samples in
+ * `src/snippets/`. Edit this file, run `vp dev`, and the page re-renders.
+ *
+ * Keep claims in step with the sources they come from:
+ * - board results and timings: `docs/book/src/dev/verification/log/`
+ * - releases: `docs/book/src/dev/roadmap/index.md`
+ * - layers and crates: `docs/book/src/dev/architecture.md`
  *
  * Rich-text fields accept `inline code` in backticks.
  */
@@ -11,386 +14,387 @@ import type { Site } from './types.ts'
 
 const github = 'https://github.com/consortium-rs/consortium'
 const docs = 'https://book.csti.dev'
+const evaluation = `${docs}/dev/verification/log/dec-30-hardware-evaluation.html`
 
 export const site: Site = {
   meta: {
-    title: 'Consortium — One workspace for every core in your SoC',
+    title: 'Consortium: one manifest for Linux and firmware',
     description:
-      'A Rust workspace for heterogeneous SoCs: typed IPC between Linux and real-time cores, one manifest for the whole build, OP-TEE commands as plain functions.',
+      'A Rust framework for chips that pair Linux cores with a Cortex-M. Declare pins, clocks, memory and channels once; csti checks them and generates both sides.',
     url: 'https://csti.dev',
   },
 
   links: { github, docs },
 
   nav: [
-    { label: 'Architecture', href: '#architecture' },
     { label: 'Manifest', href: '#manifest' },
     { label: 'Transports', href: '#transports' },
-    { label: 'Crates', href: '#crates' },
-    { label: 'Targets', href: '#targets' },
-    { label: 'Roadmap', href: `${docs}/dev/roadmap/index.html` },
+    { label: 'Boards', href: '#boards' },
+    { label: 'Architecture', href: '#architecture' },
+    { label: 'Roadmap', href: '#roadmap' },
     { label: 'Docs', href: docs },
   ],
 
   hero: {
-    eyebrow: 'Rust for HAMPU systems',
-    title: 'One workspace for every component in your SoC.',
-    lede: 'Consortium pairs a Linux-capable A-core with Cortex-M real-time cores, the heterogeneous and asymmetric multiprocessing (HAMPU) pattern behind SoCs such as i.MX 9 and STM32MP2, with typed IPC, explicit cross-core contracts, and code generated from one manifest.',
+    title: 'One manifest for Linux and firmware',
+    lede: 'Consortium is a Rust framework for chips that pair Linux cores with a real-time Cortex-M, such as STM32MP2 and i.MX 9. You declare who owns each pin, clock, memory window and channel. `csti` checks it against the chip and generates the setup code for both sides.',
     install: 'cargo install csti',
-    primary: { label: 'Read the docs', href: docs },
-    secondary: { label: 'View source', href: github },
-    code: { title: 'mcu/src/main.rs · CM33', snippet: 'hero-mcu.rs', lang: 'rust' },
-  },
-
-  architecture: {
-    id: 'architecture',
-    title: 'Explicit contracts across the core boundary',
-    lede: 'The Linux host sits at the center: talking down to the real-time controller, up into the secure world, left to the kiosk interface, and right into the broader ecosystem.',
-    nodes: {
-      secure: {
-        tag: 'TrustZone',
-        title: 'OP-TEE',
-        sub: 'Secure World via Teaclave',
-        accent: 'accent2',
-        badge: 'unverified',
-      },
-      interface: {
-        tag: 'Interface',
-        title: 'Kiosk HMI',
-        sub: 'Cog / PocketJS',
-        accent: 'neutral',
-        badge: 'unverified',
-      },
-      host: {
-        tag: 'Host',
-        title: 'Linux',
-        sub: 'Tokio, UIO, aarch64 / armv7',
-        accent: 'accent',
-      },
-      ecosystem: {
-        tag: 'Ecosystem',
-        title: 'Integration Layers',
-        sub: 'Zenoh bridge, C interop, ONNX Runtime',
-        accent: 'neutral',
-        badge: 'planned',
-      },
-      controller: {
-        tag: 'Controller',
-        title: 'Bare-metal',
-        sub: 'Embassy and defmt',
-        accent: 'accent2',
-      },
-      wired: {
-        tag: 'Wired',
-        title: 'Remote Controller',
-        sub: 'Other chips, e.g. a motor controller',
-        accent: 'neutral',
-      },
+    primary: { label: 'Get started', href: `${docs}/content/guide/getting-started.html` },
+    status: { label: 'v0.9.0', href: `${docs}/dev/changelog/index.html#v090` },
+    statusNote: 'Early-stage. APIs still change between releases.',
+    figure: {
+      ballMap: 'STM32MP25xxAK',
+      coordinates: 'VFBGA424-14x14',
+      bodyUm: 14_000,
+      groups: [
+        {
+          side: 'firmware',
+          label: 'SPI1 on the Cortex-M33',
+          pads: { PD1: 'SPI1 MISO', PD9: 'SPI1 MOSI', PD11: 'SPI1 SCK' },
+          edge: 'top',
+        },
+        {
+          side: 'linux',
+          label: 'I2C1 on Linux',
+          pads: { PA2: 'I2C1 SDA', PA3: 'I2C1 SCL' },
+          edge: 'bottom',
+        },
+      ],
+      alt: 'Ball map of the STM32MP257 in its 424-ball package. Three balls at the top edge carry SPI1 for the Cortex-M33 and two at the bottom edge carry I2C1 for Linux.',
+      caption: 'STM32MP257, 424 balls, with the pins the manifest below assigns',
     },
-    links: {
-      secure: '#[tee_command]',
-      controller: 'Transceiver + doorbell',
-      wired: 'CAN / UART',
-    },
-    footnote:
-      'Badged parts are not production-ready: TEE code compiles against Teaclave but has not passed a board run, the HMI has not been graded on a display, and the integration layers are planned.',
   },
 
   manifest: {
     id: 'manifest',
-    title: 'One manifest drives the whole build.',
-    body: [
-      '`csti` reads `Consortium.toml`, validates it against the embedded chip database, and generates a `consortium.gen.rs` for every endpoint, including memory map, doorbell vectors, time driver, and a synchronous `init()` that hands back typed `Peripherals` and `Channels`.',
-      'Each channel then runs its own async `Transceiver::connect` handshake, so bring-up is one line per side with no `Primary`/`Secondary` branch.',
-    ],
-    commands: [
+    title: 'Describe the system once',
+    lede: 'This is the core of the example for the STM32MP257F-DK board. Linux gets I2C1, the Cortex-M33 gets SPI1, and they share one channel in SRAM2.',
+    code: { title: 'Consortium.toml', snippet: 'manifest.toml', lang: 'toml' },
+    outputsTitle: 'What `csti build` writes from it',
+    outputs: [
       {
-        cmd: 'csti new my-soc --chip stm32mp257f',
-        desc: 'Scaffold a manifest plus app, firmware and shared crates; `-i` asks instead.',
+        name: 'init()',
+        desc: 'For each side: typed `Peripherals` and `Channels`. The firmware’s also claims clocks, sets pins and installs interrupt vectors.',
       },
-      { cmd: 'csti check', desc: 'Validate the manifest and `cargo check` every endpoint.' },
       {
-        cmd: 'csti build --linux <DIR>',
-        desc: 'Build app, firmware, TA and device tree into a deployable tree.',
+        name: 'memory.x',
+        desc: 'The firmware linker map, matching the memory reserved from Linux.',
       },
-      { cmd: 'csti fetch', desc: 'Prefetch dependencies so `build` can run `--offline`.' },
+      {
+        name: 'consortium.dtsi',
+        desc: 'Device-tree changes for Linux: reserved memory, doorbells, remoteproc, and the peripherals it must leave alone.',
+      },
+      {
+        name: 'platform/',
+        desc: 'Access-control settings to merge into the board’s boot firmware, for OP-TEE on STM32MP2 or the System Manager on i.MX 95.',
+      },
+      {
+        name: 'dist/',
+        desc: 'The Linux application, firmware and systemd unit, staged for a Yocto image.',
+      },
     ],
-    tabs: [
-      { title: 'Consortium.toml', snippet: 'manifest.toml', lang: 'toml' },
-      { title: 'shared/ipc.rs', snippet: 'shared-ipc.rs', lang: 'rust' },
-      { title: 'app/main.rs', snippet: 'app-main.rs', lang: 'rust' },
-      { title: 'ta/lib.rs', snippet: 'ta-lib.rs', lang: 'rust' },
+  },
+
+  check: {
+    id: 'check',
+    title: 'Find mistakes before the board does',
+    lede: '`csti check` knows each chip’s pads, doorbells, clocks and memory. Pick a mistake to see what it says about the manifest above.',
+    mistakes: [
+      { label: 'A pin on the wrong pad', snippet: 'check-pad.txt' },
+      { label: 'Two cores on one doorbell line', snippet: 'check-doorbell.txt' },
+      { label: 'A misaligned memory window', snippet: 'check-memory.txt' },
     ],
+    footnote:
+      'Add `--emit resources`, `clocks` or `pinout` to see who owns what. `csti eda check` compares a KiCad netlist with the same manifest.',
+  },
+
+  code: {
+    id: 'code',
+    title: 'Send a Rust type between cores',
+    lede: 'Both programs use the same struct and the same async channel API. `IpcSafe` rejects pointers, references and `usize`, which mean something different on the other core.',
+    shared: { title: 'shared/ipc.rs', snippet: 'shared-ipc.rs', lang: 'rust' },
+    sides: [
+      {
+        title: 'mcu/src/main.rs',
+        snippet: 'mcu-main.rs',
+        lang: 'rust',
+        side: 'firmware',
+      },
+      { title: 'app/src/main.rs', snippet: 'app-main.rs', lang: 'rust', side: 'linux' },
+    ],
+    log: { title: 'Linux console', snippet: 'host.log', lang: 'log' },
+    logNote:
+      'Firmware `defmt` logs arrive in the Linux log, over shared memory or RPMsg. This is from a run on the board.',
   },
 
   transports: {
     id: 'transports',
-    title: 'Pick the wire, keep the channel',
-    lede: 'Every transport implements the same `SendTransport`, `RecvTransport` and `Connect` traits, so `Channel` and `Transceiver` code is unchanged whichever one carries it.',
+    title: 'Four ways to carry a message',
+    lede: 'The manifest picks the transport. Your message types and channel code stay the same.',
     items: [
       {
         name: 'Shared memory',
         crate: 'consortium-ipc-memory',
-        signal: 'IPCC · MU · HSEM · GPIO doorbells',
-        desc: 'A descriptor plus 64-byte-aligned slots in a shared window. Splits into Tx/Rx halves; `config.ack` adds acknowledged sends on their own doorbell lines.',
-        status: 'Generated from `pattern = "memory"`',
-        accent: 'accent',
-      },
-      {
-        name: 'UART',
-        crate: 'consortium-ipc-uart',
-        signal: 'byte arrival',
-        desc: '`COBS(chan | payload | CRC32)` framing. Tokio serial on Linux, optional RX DMA and RTS/CTS on firmware.',
-        status: 'Generated MCU endpoint · awaiting board tests',
-        accent: 'accent2',
+        how: 'One checked slot per direction. `config.ack` adds acknowledged sends.',
+        wake: 'IPCC, MU, HSEM or GPIO',
+        size: 'You choose',
+        tested: 'Passed on three boards',
+        onHardware: true,
       },
       {
         name: 'RPMsg',
         crate: 'consortium-ipc-rpmsg',
-        signal: 'IPCC or MU mailbox',
-        desc: 'Linux owns the virtio rings. A controller remote exchanges messages with a Tokio application or a foreign peer.',
-        status: 'Manual setup · host-tested',
-        accent: 'accent',
+        how: 'Linux’s own virtio queues. Also talks to C programs and OpenAMP firmware.',
+        wake: 'IPCC or MU',
+        size: '495 bytes',
+        tested: 'Passed on three boards',
+        onHardware: true,
       },
       {
-        name: 'CAN',
+        name: 'UART',
+        crate: 'consortium-ipc-uart',
+        how: 'COBS frames with a CRC-32, so reception recovers after a damaged frame.',
+        wake: 'Byte arrival',
+        size: 'You choose',
+        tested: 'Host tests only',
+        onHardware: false,
+      },
+      {
+        name: 'CAN and CAN FD',
         crate: 'consortium-ipc-can',
-        signal: 'frame arrival',
-        desc: 'One header byte segments messages across classic or FD frames. Each direction binds its own CAN identifier.',
-        status: 'Generated MCU endpoint · awaiting board tests',
-        accent: 'accent2',
+        how: 'Splits each message across frames and drops it if one goes missing.',
+        wake: 'Frame arrival',
+        size: 'You choose',
+        tested: 'Host tests only',
+        onHardware: false,
       },
     ],
     footnote:
-      'Message types derive `IpcSafe`, which rejects pointers, references, `usize` and anything else that means something different on the other core.',
+      'UART and CAN links reach a controller on another board. Their drivers pass loopback on hardware, but a run between two boards is planned for v0.14.',
   },
 
-  logs: {
-    title: 'One log stream, both cores',
-    lede: 'Firmware sends `defmt` frames through a shared-memory ring or RPMsg. Linux decodes them into `tracing` events beside the host’s own logs.',
-    code: { title: 'melt-pot-stm32mp25-app · CA35', snippet: 'host.log', lang: 'log' },
+  boards: {
+    id: 'boards',
+    title: 'Tested on real boards',
+    lede: 'Results from December 2026. Each RPMsg run lasted ten minutes, then restarted the application ten times and the firmware ten times.',
+    columns: ['STM32MP257F-DK', 'FRDM-i.MX93', 'FRDM-i.MX95'],
+    checks: [
+      { name: 'Clocks, pins and ownership', results: ['pass', 'pass', 'pass'] },
+      { name: 'Shared-memory channel, 10 minutes', results: ['pass', 'pass', 'pass'] },
+      { name: 'RPMsg channel, 20 restarts', results: ['pass', 'pass', 'pass'] },
+      { name: 'RPMsg with C and OpenAMP peers', results: ['pass', 'pass', 'pass'] },
+      { name: 'Firmware logs and panic text on Linux', results: ['pass', 'pass', 'pass'] },
+      { name: 'UART and timer drivers', results: ['pass', 'pass', 'no-suite'] },
+      { name: 'CAN controller loopback', results: ['pass', 'pass', 'no-suite'] },
+      { name: 'SPI and I²C drivers', results: ['pass', 'no-suite', 'no-suite'] },
+      { name: 'DMA scatter-gather', results: ['not-run', 'pass', 'no-suite'] },
+      { name: 'OP-TEE application, HMI on a display', results: ['not-run', 'not-run', 'not-run'] },
+    ],
+    footnote:
+      'The i.MX 93 UART and timer checks ran before v0.9.0 changed its mailbox side and have not been repeated.',
+    latency: {
+      title: 'Memory placement decides the latency',
+      lede: 'Mean round trip of a 495-byte message between Linux and firmware over shared memory.',
+      rows: [
+        { board: 'STM32MP257F-DK', placement: 'firmware in DDR', us: 944, onChip: false },
+        { board: 'STM32MP257F-DK', placement: 'firmware in SRAM2', us: 68, onChip: true },
+        { board: 'FRDM-i.MX95', placement: 'channel in DDR', us: 105, onChip: false },
+        { board: 'FRDM-i.MX95', placement: 'channel in TCM', us: 36, onChip: true },
+      ],
+      footnote:
+        'Short bench runs. The two boards use different test programs, so compare within a board.',
+    },
+    chips: {
+      title: 'Chip support',
+      lede: 'A result counts only for the chip it ran on.',
+      items: [
+        {
+          name: 'STM32MP25',
+          firmwareCore: 'Cortex-M33',
+          status: 'Runs on hardware',
+          tested: true,
+        },
+        { name: 'i.MX 93', firmwareCore: 'Cortex-M33', status: 'Runs on hardware', tested: true },
+        { name: 'i.MX 95', firmwareCore: 'Cortex-M7', status: 'Runs on hardware', tested: true },
+        {
+          name: 'STM32MP23, STM32MP21',
+          firmwareCore: 'Cortex-M33',
+          status: 'Host tests only',
+          tested: false,
+        },
+        {
+          name: 'i.MX 952',
+          firmwareCore: 'Cortex-M7',
+          status: 'Host tests only',
+          tested: false,
+        },
+        { name: 'i.MX 937', firmwareCore: 'Cortex-M7', status: 'Planned for v0.12', tested: false },
+        {
+          name: 'i.MX 93W, i.MX 94',
+          firmwareCore: 'Cortex-M33, Cortex-M7',
+          status: 'Planned, no date',
+          tested: false,
+        },
+      ],
+    },
+    evidence: { label: 'Read the full board log', href: evaluation },
   },
 
-  crates: {
-    id: 'crates',
-    title: 'A crate for every layer',
-    lede: 'From wire protocol to human interface, each concern is its own crate.',
+  faults: {
+    id: 'faults',
+    title: 'Built for the day one side stops',
+    lede: 'Linux and firmware boot, crash and update separately. The channel between them has to notice.',
     items: [
       {
-        category: 'Core',
-        name: 'consortium-core',
-        desc: 'Regions, IPCC/MU/HSEM/GPIO doorbells and transport traits, plus typed `Channel`/`Transceiver`/`IpcSafe`, postcard/prost/rkyv codecs and one `defmt`/`tracing` logging facade.',
-        accent: 'accent2',
+        title: 'Either side can restart',
+        desc: 'The other side gets `PeerRestarted` and calls `reconnect`. Restarting the firmware through remoteproc needs no reboot.',
       },
       {
-        category: 'Transport',
-        name: 'consortium-ipc-memory',
-        desc: 'Descriptor/slot shared memory, with optional acknowledged sends.',
-        accent: 'accent2',
+        title: 'Mismatched builds are refused',
+        desc: 'Both sides compare a fingerprint of the message types when they connect, so an old firmware cannot misread a new application.',
       },
       {
-        category: 'Transport',
-        name: 'consortium-ipc-uart',
-        desc: 'COBS/CRC-framed IPC over a serial line, for Linux and firmware.',
-        accent: 'accent',
-      },
-      {
-        category: 'Transport',
-        name: 'consortium-ipc-can',
-        desc: 'Segmented IPC over classic and FD CAN frames.',
-        accent: 'accent2',
-      },
-      {
-        category: 'Transport',
-        name: 'consortium-ipc-rpmsg',
-        desc: 'RPMsg between a Linux host and a controller remote.',
-        accent: 'accent',
-      },
-      {
-        category: 'Configuration',
-        name: 'consortium-cfg',
-        desc: '`Consortium.toml` validation, code generation, and DTS/UIO transpilers.',
-        accent: 'accent2',
-      },
-      {
-        category: 'HAL / PAC',
-        name: 'consortium-hal',
-        desc: 'Singleton-owned drivers with typed interrupts, DMA and pins, over generated PACs for i.MX 9 and STM32MP2.',
-        accent: 'accent',
-      },
-      {
-        category: 'Platform',
-        name: 'consortium-pmi-scmi',
-        desc: 'An SCMI agent for clocks, pins, power and resets owned by a system manager.',
-        accent: 'accent2',
-      },
-      {
-        category: 'Build',
-        name: 'csti',
-        desc: 'The CLI: check, fetch and build every endpoint from one manifest.',
-        accent: 'accent2',
-      },
-      {
-        category: 'Debug',
-        name: 'consortium-dbg-memory',
-        desc: 'Shared-memory `defmt` logging with retained panic and boot markers.',
-        accent: 'accent',
-      },
-      {
-        category: 'Debug',
-        name: 'consortium-dbg-rpmsg',
-        desc: 'Bounded log delivery over an existing RPMsg bus.',
-        accent: 'accent',
-      },
-      {
-        category: 'TEE',
-        name: 'consortium-tee',
-        desc: 'Write OP-TEE commands as plain Rust functions; `#[tee_command]` generates code that compiles against Teaclave.',
-        accent: 'accent',
-        badge: 'untested',
-      },
-      {
-        category: 'HMI',
-        name: 'consortium-hmi',
-        desc: 'Backend-neutral command bridge for WPE WebKit and PocketJS kiosks.',
-        accent: 'accent2',
-        badge: 'untested',
+        title: 'A panic reaches Linux',
+        desc: 'The firmware’s last message is sent to the Linux log with its file and line. Delivery is best effort, and it arrived on all three boards.',
       },
     ],
+    checkersTitle: 'The shared-memory protocol is also model-checked in CI',
+    checkers: [
+      { tool: 'TLA+', checks: 'Handshake, slots and waiting. Found a reconnect that could stall.' },
+      { tool: 'herd7', checks: 'AArch64 memory ordering. Found a missing acquire.' },
+      { tool: 'loom', checks: 'Wake-ups and cancellation in the Rust wait code.' },
+      { tool: 'Kani', checks: 'Bounds in UART, CAN and slot framing.' },
+      { tool: 'Stateright', checks: 'The shipped handshake code, with up to two restarts.' },
+    ],
+    more: { label: 'How the formal checks work', href: `${docs}/dev/communication/formal.html` },
   },
 
-  targets: {
-    id: 'targets',
-    title: 'Supported chips & targets',
-    lede: 'STM32MP25, i.MX 93 and i.MX 95 pass hardware-in-the-loop runs of IPC, debug logging and bring-up. A chip is called officially supported once TEE, wired transports and an HMI on a display also pass on its board. STM32MP23 and STM32MP21 reuse the STM32MP25 support and i.MX 952 reuses the i.MX 95 support, tested on the host only; i.MX 937, i.MX 93W and i.MX 94 come after ST and NXP support is complete.',
-    chips: [
+  architecture: {
+    id: 'architecture',
+    title: 'Four layers that meet only in your program',
+    lede: 'No layer depends on another. They share a small kernel of contracts, so you can use a driver without the transport, or the transport without the drivers.',
+    roots: {
+      name: 'Your program',
+      desc: 'Application and firmware crates, the generated `init()`, and the two runtimes.',
+      crates: ['consortium-runtime-app', 'consortium-runtime-mcu'],
+      href: `${docs}/composition/index.html`,
+    },
+    layers: [
       {
-        name: 'STM32MP25',
-        cores: 'A35 + M33 + M0+ · NPU/GPU',
-        controller: 'Cortex-M33',
-        doorbells: 'IPCC',
-        support: 'official',
-        supportLabel: 'Hardware-tested',
-        firstHil: '2026-07-23',
-        note: 'Advanced industrial HMI, AI and multimedia.',
+        name: 'Toolchain',
+        desc: 'Reads the manifest and generates code. Never runs on the target.',
+        crates: ['csti', 'consortium-builder', 'consortium-cfg', 'consortium-data'],
+        href: `${docs}/toolchain/index.html`,
       },
       {
-        name: 'i.MX 93',
-        cores: 'A55 + M33 · NPU/GPU',
-        controller: 'Cortex-M33',
-        doorbells: 'MU',
-        support: 'official',
-        supportLabel: 'Hardware-tested',
-        firstHil: '2026-10-31',
-        note: 'Low-power intelligent edge devices.',
+        name: 'Support',
+        desc: 'Drivers, registers and platform management for each chip.',
+        crates: [
+          'consortium-hal-stm32mp2',
+          'consortium-hal-imx9',
+          'consortium-pac-stm32mp2',
+          'consortium-pac-imx9',
+          'consortium-pmi-scmi',
+          'consortium-pmi-cmse',
+        ],
+        href: `${docs}/support/index.html`,
       },
       {
-        name: 'i.MX 95',
-        cores: 'A55 + M7 + M33 · NPU/GPU/VPU',
-        controller: 'Cortex-M7',
-        doorbells: 'MU',
-        support: 'official',
-        supportLabel: 'Hardware-tested',
-        firstHil: '2026-11-07',
-        note: 'High-performance edge AI and multi-camera vision.',
+        name: 'Communication',
+        desc: 'Typed messages and firmware logs between cores and chips.',
+        crates: [
+          'consortium-ipc-memory',
+          'consortium-ipc-rpmsg',
+          'consortium-ipc-uart',
+          'consortium-ipc-can',
+          'consortium-dbg-memory',
+          'consortium-dbg-rpmsg',
+        ],
+        href: `${docs}/communication/index.html`,
       },
       {
-        name: 'STM32MP23',
-        cores: 'A35 + M33',
-        controller: 'Cortex-M33',
-        doorbells: 'IPCC',
-        support: 'derived',
-        supportLabel: 'Derived from MP25 · board run planned',
-        note: 'Mid-range HMI and lightweight edge AI.',
-      },
-      {
-        name: 'STM32MP21',
-        cores: 'A35 + M33',
-        controller: 'Cortex-M33',
-        doorbells: 'IPCC',
-        support: 'derived',
-        supportLabel: 'Derived from MP25 · board run postponed',
-        note: 'Cost-sensitive industrial control and gateways.',
-      },
-      {
-        name: 'i.MX 952',
-        cores: 'A55 + M7 + M33 · NPU/GPU/VPU',
-        controller: 'Cortex-M7',
-        doorbells: 'MU',
-        support: 'derived',
-        supportLabel: 'Derived from i.MX 95 · awaiting a board',
-        note: 'Graphics, video, vision and machine learning at the edge.',
-      },
-      {
-        name: 'i.MX 937',
-        cores: 'A55 + M7',
-        controller: 'Cortex-M7',
-        doorbells: 'MU',
-        support: 'planned',
-        supportLabel: 'Planned',
-        note: '',
-      },
-      {
-        name: 'i.MX 93W',
-        cores: 'A55 + M33',
-        controller: 'Cortex-M33',
-        doorbells: 'MU',
-        support: 'planned',
-        supportLabel: 'Planned',
-        note: '',
-      },
-      {
-        name: 'i.MX 94',
-        cores: 'A55 + M7 + M33 · NPU',
-        controller: '2 Cortex-M7 & 1 Cortex-M33',
-        doorbells: 'MU',
-        support: 'planned',
-        supportLabel: 'Planned',
-        note: '',
+        name: 'Expansion',
+        desc: 'OP-TEE commands as Rust functions, and an HMI bridge for WebKit and PocketJS.',
+        crates: [
+          'consortium-tee',
+          'consortium-hmi',
+          'consortium-hmi-webkit',
+          'consortium-hmi-pocket',
+        ],
+        note: 'Host tests only so far.',
+        href: `${docs}/expansion/index.html`,
       },
     ],
-    arch: {
-      title: 'Architecture targets',
-      lede: '`aarch64-unknown-linux-gnu`, `thumbv8m.main-none-eabihf` and `thumbv7em-none-eabihf` run on real hardware. The other listed targets compile the code, but have not run on a board yet. Dashed targets are not built yet; support is coming.',
+    kernel: {
+      name: 'Contract kernel',
+      desc: 'Memory regions, doorbells, transport traits, codecs, interrupts and bus traits. No chip’s drivers and no protocol.',
+      crates: ['consortium-core', 'consortium-hal', 'consortium-macros'],
+      href: `${docs}/kernel/index.html`,
     },
-    groups: [
+    more: { label: 'Read the architecture', href: `${docs}/dev/architecture.html` },
+  },
+
+  roadmap: {
+    id: 'roadmap',
+    title: 'A release every 42 days',
+    lede: 'The date is fixed. Work that is not finished moves to the next release.',
+    releases: [
       {
-        title: 'A-core Linux',
-        accent: 'accent',
-        targets: [
-          { triple: 'aarch64-unknown-linux-gnu', status: 'verified' },
-          { triple: 'armv7-unknown-linux-gnueabihf', status: 'compiles' },
-        ],
+        version: 'v0.10',
+        date: '2027-02-11',
+        dateLabel: '11 February 2027',
+        shows: 'C headers for message types, OP-TEE tests in CI, chip data for i.MX 91 and 937.',
       },
       {
-        title: 'M-core bare-metal',
-        accent: 'accent2',
-        targets: [
-          { triple: 'thumbv8m.main-none-eabihf', status: 'verified' },
-          { triple: 'thumbv7em-none-eabihf', status: 'verified' },
-          { triple: 'thumbv6m-none-eabi', status: 'planned' },
-        ],
+        version: 'v0.11',
+        date: '2027-03-25',
+        dateLabel: '25 March 2027',
+        shows: 'Boot files that build with Yocto, and a C transport API.',
       },
       {
-        title: 'RISC-V',
-        accent: 'neutral',
-        targets: [
-          { triple: 'riscv32imc-unknown-none-elf', status: 'planned' },
-          { triple: 'riscv32imac-unknown-none-elf', status: 'planned' },
-          { triple: 'riscv32imafc-unknown-none-elf', status: 'planned' },
-        ],
+        version: 'v0.12',
+        date: '2027-05-06',
+        dateLabel: '6 May 2027',
+        shows: 'Reference boards that boot from a clean `bitbake`, and five restarts in a row.',
       },
+      {
+        version: 'v0.13',
+        date: '2027-06-17',
+        dateLabel: '17 June 2027',
+        shows: 'Edit a manifest from the command line with `csti add`. Audio on SAI.',
+      },
+    ],
+    later:
+      'Later in 2027: a web editor for the manifest, wired links between boards, HMI on a real display, generated KiCad parts, NPU inference and coordinated suspend.',
+    more: { label: 'See the 2027 roadmap', href: `${docs}/dev/roadmap/index.html` },
+  },
+
+  start: {
+    id: 'start',
+    title: 'Try it without a board',
+    lede: 'Checking a manifest needs neither a board nor a kernel tree. A full build runs on Linux with your board’s kernel tree.',
+    commands: [
+      { cmd: 'cargo install csti', desc: 'Install the command-line tool.' },
+      {
+        cmd: 'csti new my-soc --chip stm32mp257f',
+        desc: 'Create a manifest with application, firmware and shared crates.',
+      },
+      { cmd: 'csti check', desc: 'Check the manifest and both programs.' },
+      { cmd: 'csti build --linux <DIR>', desc: 'Build everything into `dist/`.' },
+    ],
+    links: [
+      { label: 'Getting started', href: `${docs}/content/guide/getting-started.html` },
+      { label: 'Examples', href: `${github}/tree/main/examples` },
     ],
   },
 
   footer: {
-    copyright: '© 2026 Consortium project · Apache-2.0',
+    copyright: '© 2026 Consortium project. Apache-2.0.',
     links: [
       { label: 'Docs', href: docs },
-      { label: 'Roadmap', href: `${docs}/dev/roadmap/index.html` },
       { label: 'Changelog', href: `${docs}/dev/changelog/index.html` },
       { label: 'GitHub', href: github },
-      { label: 'Crates.io', href: 'https://crates.io/crates/consortium-core' },
+      { label: 'crates.io', href: 'https://crates.io/crates/consortium-core' },
     ],
   },
 }
