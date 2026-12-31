@@ -45,6 +45,6 @@ and this fragment. Platform snippets describe edits for board firmware such
 as OP-TEE or the i.MX System Manager. The board's own files remain inputs.
 
 The generated `dist/README.md` describes the selected outputs. See
-[Project Manifest](../content/guide/manifest.md) for the schema,
-[Build and Deployment](../content/guide/build-and-deploy.md) for staging and
+[Project Manifest](../../guide/manifest.md) for the schema,
+[Build and Deployment](../../guide/build-and-deploy.md) for staging and
 [Composition](../composition/index.md) for runtime effects.

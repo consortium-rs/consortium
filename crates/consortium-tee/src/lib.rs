@@ -29,7 +29,7 @@
 //! Default `ca` builds the Linux client with OP-TEE client libraries. For
 //! trusted code disable defaults and enable `ta`. The shared types use `alloc`.
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/tee.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/expansion/index.html#trusted-commands)
 
 extern crate alloc;
 

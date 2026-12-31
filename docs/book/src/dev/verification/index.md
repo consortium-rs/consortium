@@ -1025,7 +1025,7 @@ pipes for the adapter and controller. Its timings describe local software only.
 COM-B1.7 starts on STM32MP257F-DK, followed by i.MX 93 and i.MX 95.
 Agree on the test image before switching a board. Use the BSP's Linux
 mailbox driver, remoteproc, virtio RPMsg, name service and rpmsg_char.
-Enable rpmsg_tty for R6. Check the [device selection rules](../../communication/index.md#rpmsg).
+Enable rpmsg_tty for R6. Check the [device selection rules](../../content/reference/communication/index.md#rpmsg).
 The UIO baseline requires a separate boot image. On i.MX 95 also select
 the System Manager configuration that permits Linux to boot the M7.
 
@@ -1130,7 +1130,7 @@ against the memory run before publishing performance guidance.
   report through the debug ring's header, which the HIL trace prints.
 - **Giving a controller core another resource** means RIF (OP-TEE's device tree) on
   STM32MP2, the System Manager configuration in `imx-boot` on i.MX 95/952, and TRDC
-  ops in the firmware's secure stage on i.MX 93. See [Granting resources on the board](../../support/grants.md).
+  ops in the firmware's secure stage on i.MX 93. See [Granting resources on the board](../../content/reference/support/grants.md).
 - **The board device trees are tailored by hand** for now (UIO nodes, remoteproc
   fixups); see each board's bring-up log.
 

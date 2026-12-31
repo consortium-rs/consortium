@@ -33,7 +33,7 @@
 //! The default build is `no_std`. Enable codecs individually. `std` requires
 //! `Send` futures and enables tracing. See [`log`] for portable formatting.
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/ipc.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/communication/index.html)
 
 #[cfg(any(feature = "alloc", feature = "prost"))]
 extern crate alloc;

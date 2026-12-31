@@ -23,6 +23,6 @@ Build on Linux with `pkg-config`, libclang and development files for WPE
 WebKit 2.0, WPE, GLib/GIO and libsoup 3. Generate the local API reference
 with `cargo doc -p consortium-hmi-webkit --no-deps` in that environment.
 
-[Guide](https://book.csti.dev/content/introduction/hmi.html)
+[Guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 License: Apache-2.0

@@ -1,6 +1,6 @@
 # Consortium IPC: Vision & Design
 
-> **Stale.** Written 2026-04-04, moved here 2026-12-16. The original vision for the doorbell, transport, codec and channel layering. Crate names and trait signatures have since changed; the current stack is in the [IPC introduction](../../content/introduction/ipc.md) and the [Communication Layer](../communication/index.md).
+> **Stale.** Written 2026-04-04, moved here 2026-12-16. The original vision for the doorbell, transport, codec and channel layering. Crate names and trait signatures have since changed; the current stack is in the [Communication reference](../../content/reference/communication/index.md) and the [Communication Layer](../communication/index.md).
 
 ## The Developer Experience
 

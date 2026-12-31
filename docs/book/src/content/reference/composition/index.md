@@ -29,5 +29,5 @@ its halves. Debug services also need their owning resources. On firmware,
 generated vectors handle configured doorbells and timekeeping. Additional
 application devices can require their own typed interrupt bindings.
 
-See [Generated Runtime](../content/guide/runtime.md) for both entry points
+See [Generated Runtime](../../guide/runtime.md) for both entry points
 and [Toolchain](../toolchain/index.md) for the files that supply `init`.

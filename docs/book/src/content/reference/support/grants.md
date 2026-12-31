@@ -4,7 +4,7 @@ A manifest assigns a peripheral to a core. The board's security configuration
 must also allow that core to access the peripheral, its pads, clocks, interrupts
 and any DMA channels or shared memory it uses.
 
-Run `csti build` after changing ownership. With the default [staging directory](../content/guide/build-and-deploy.md#staging-tree),
+Run `csti build` after changing ownership. With the default [staging directory](../../guide/build-and-deploy.md#staging-tree),
 look for the following outputs.
 
 | Platform                           | Where to apply the grant                                                                                    | What to deploy                       |
@@ -51,7 +51,7 @@ example uses an STM32MP257F-DK with OpenSTLinux.
    If the kernel clock rate must change, edit the corresponding `FLEXGEN_CFG`
    in the board RCC tree and check every consumer of that channel. USART3
    and UART5 share one on MP25. Record the expected rate in hertz with
-   [`expect`](../content/guide/manifest.md#clock-expectations-and-board-inputs).
+   [`expect`](../../guide/manifest.md#clock-expectations-and-board-inputs).
 4. **Build and deploy the FIP.** In OpenSTLinux, check `CUBEMX_PROJECT`,
    `CUBEMX_DTB` and `CUBEMX_PROJECT_NAME` against the selected project in
    `meta-st-stm32mp-addons`. Rebuild OP-TEE, TF-A and the FIP using the

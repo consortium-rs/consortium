@@ -8,7 +8,7 @@ Enable `mimx93` to use the non-secure `Cmse` backend for subsequent claims.
 
 Keep the grant tables, veneers, memory partition and linker script in sync.
 Verify a cold boot and a remoteproc restart when changing the secure policy.
-See the [platform management reference](https://book.csti.dev/support/platform.html).
+See the [platform management reference](https://book.csti.dev/content/reference/support/platform.html).
 
 [API reference](https://docs.rs/consortium-pmi-cmse) · [Guide](https://book.csti.dev/content/guide/runtime.html)
 

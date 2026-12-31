@@ -11,9 +11,25 @@ delivery guarantees.
 | CAN or CAN FD | Bus timing, schema, MTU and opposite identifier pairs | The receiver reassembles segments. A sequence gap discards an incomplete message.                         |
 | RPMsg         | Linux remoteproc, service, firmware address and mode  | Linux supplies the buffers. A stalled endpoint can hold all 16 receive buffers on a link.                 |
 
+## Shared memory
+
+The primary side writes a descriptor into the window. The secondary side checks its
+version, channel count and MTU, then acknowledges it. This happens once per channel, in
+`connect`, and has no timeout of its own. Peers built from different message types, codecs
+or MTUs refuse to connect.
+
+Linux maps the window uncached through UIO. Firmware also uses it uncached by default. On a
+Cortex-M7, `config.cache = true` keeps the data cache on and adds the needed cache
+maintenance. The doorbell carries no data. It only tells the peer to look at the window.
+
 ## Wired links
 
-Declare a [wired endpoint](../content/guide/manifest.md#wired-endpoints)
+A UART frame carries the channel number, the message and a CRC32 in COBS encoding, and ends
+with a zero byte. A CAN message longer than one frame is split, with one header byte in each
+frame for the order. Each CAN direction needs its own identifier. Set `config.data_bitrate`
+to use CAN FD, which carries up to 64 bytes in a frame instead of 8.
+
+Declare a [wired endpoint](../../guide/manifest.md#wired-endpoints)
 and take the matching channel from generated MCU `init()`.
 
 ```rust,ignore
@@ -27,7 +43,7 @@ in separate tasks if either peer can be absent. For manual wiring use
 
 ## RPMsg
 
-Declare the [channel and party types](../content/guide/manifest.md#rpmsg)
+Declare the [channel and party types](../../guide/manifest.md#rpmsg)
 and include the generated module on each Consortium endpoint. Keep the
 usual `consortium-core` codec features and `consortium-ipc-memory` dependency
 for typed channels. Add `consortium-ipc-rpmsg` on each side and enable its
@@ -76,7 +92,7 @@ sequence and four-byte counter follow in little-endian order. The reply
 preserves the sequence and increments the counter with wraparound.
 Use fixed byte arrays in Postcard so the C side can read those offsets directly.
 
-Start on STM32MP257F-DK. The [board runs](../dev/verification/index.md#rpmsg-board-runs)
+Start on STM32MP257F-DK. The [board runs](../../../dev/verification/index.md#rpmsg-board-runs)
 use the same protocol on i.MX 93 and i.MX 95. The [C firmware](https://github.com/consortium-rs/consortium/tree/main/examples/shared/rpmsg/c-firmware)
 includes startup for all three boards and host emulation tests for both FRDM images.
 
@@ -141,7 +157,7 @@ A missing console, congestion or overflow can lose logs. Firmware makes
 at most one immediate panic send. It never waits for delivery. Logs before
 logger installation are discarded. A later record can report loss, but a
 final drop or panic may go unobserved. In the
-[December 2026 runs](../dev/changelog/communication.md#dec-30-2026) the panic text
+[December 2026 runs](../../../dev/changelog/communication.md#dec-30-2026) the panic text
 arrived on all three boards, and logs were dropped under full load.
 
 In `auto` mode keep the returned peripherals alive. Each RPMsg reader
@@ -167,5 +183,5 @@ The former package has no forwarding crate.
 The standalone decoder needs only frame bytes and the ELF. See
 `examples/utils/defmt-host` for a memory reader that uses it.
 
-See [IPC](../content/introduction/ipc.md), [channel configuration](../content/guide/manifest.md#ipcchannel)
-and [runtime connections](../content/guide/runtime.md#per-channel-connection).
+See [channel configuration](../../guide/manifest.md#ipcchannel)
+and [runtime connections](../../guide/runtime.md#per-channel-connection).

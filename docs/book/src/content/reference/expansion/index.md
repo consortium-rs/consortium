@@ -16,9 +16,17 @@ The `TeeParam` derive reserves up to 1024 bytes by default. A
 before dispatch. The generated dispatcher validates unused slots as well
 as the inputs and outputs.
 
-The Linux client uses the `ca` feature. Trusted builds disable defaults
-and enable `ta`. The [TEE introduction](../content/introduction/tee.md)
-describes the client and service roles.
+Write commands as ordinary Rust functions in a `ta` crate that both sides use:
+
+- `#[tee_command]` marks a function as a command. It generates the code that unpacks the
+  parameters in the trusted application and a `call_` function for Linux.
+- `tee_service!` lists the commands of one trusted application.
+- `#[derive(TeeParam)]` lets a struct or enum be a parameter. It rejects pointers and
+  platform-sized integers.
+
+The Linux application depends on the `ta` crate with its `ca` feature. The trusted
+application builds with default features off and `ta` on. Both run on OP-TEE, through the
+Apache Teaclave TrustZone SDK.
 
 ## User interfaces
 
@@ -36,4 +44,10 @@ desktop shell uses a window. Direct DRM/KMS hosting is unavailable.
 Firmware can forward logical input events via `consortium_hmi::input`
 without the `std` command registry.
 
-See [HMI](../content/introduction/hmi.md) for the frontend contract.
+Choose `cog` if you have a web application or need browser APIs. Choose `pocket` if you
+want a smaller runtime without a browser, or tests that run without a display. Your
+commands stay the same with either engine.
+
+For `cog`, a debug build can load the page from the development server at `[hmi].debug`. A
+release build packages the files in `[hmi].build`. See the
+[Project Manifest](../../guide/manifest.md) for the `[hmi]` fields.

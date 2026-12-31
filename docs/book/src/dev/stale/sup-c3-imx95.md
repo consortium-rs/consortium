@@ -1,6 +1,6 @@
 # SUP-C3 i.MX 95/952: Implementation Plan
 
-> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#imx-95-and-952) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
+> **Archived.** The family implementation is complete. See [board grants](../../content/reference/support/grants.md#imx-95-and-952) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C3 of the
 [roadmap](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time). Estimate:
@@ -77,7 +77,7 @@ Checked against `9d5bdd9`:
    async LPUART3 from the generated `Irqs`, with internal loopback, and a reborrow round
    trip with `SetConfig` to a second baud rate (`HIL P4`). The I2C variant waits for a
    board whose System Manager configuration grants the M7 an LPI2C
-   ([Granting resources on the board](../../support/grants.md#imx-95-and-952) says how), at the
+   ([Granting resources on the board](../../content/reference/support/grants.md#imx-95-and-952) says how), at the
    latest in SUP-D.
 2. **Blocking provider forms.** `init()` needs blocking clock and pin calls. Proposal:
    generated code calls typed blocking helpers on `consortium-pmi-scmi`'s protocol modules

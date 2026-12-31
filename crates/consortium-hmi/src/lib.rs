@@ -35,7 +35,7 @@
 //! # }
 //! ```
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 #[cfg(feature = "std")]
 pub mod bridge;

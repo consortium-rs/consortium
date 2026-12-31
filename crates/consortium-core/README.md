@@ -22,6 +22,6 @@ cache maintenance on AArch64 and Cortex-M7. The caller must keep the entire
 window valid without conflicting Rust aliases. Keep independently written
 data on separate cache lines and select a transport that supports the mapping.
 
-[API reference](https://docs.rs/consortium-core) · [Guide](https://book.csti.dev/content/introduction/ipc.html)
+[API reference](https://docs.rs/consortium-core) · [Guide](https://book.csti.dev/content/reference/communication/index.html)
 
 License: Apache-2.0

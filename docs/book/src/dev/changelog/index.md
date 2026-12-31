@@ -25,6 +25,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
   leave out. The manifest records the part up to its package letters. Templates now cover
   every line of STM32MP21, STM32MP23, STM32MP25, i.MX 93, i.MX 95 and i.MX 952. The
   STM32MP21, STM32MP23 and i.MX 952 templates have not run on hardware.
+- **Book.** One Introduction page replaces six, and the six layer references are now one
+  [Reference](../../content/reference/index.md) chapter. Old addresses redirect.
 - **Data.** STM32MP21 has a firmware memory layout, from ST's `stm32mp215f-dk` reserved
   memory. Before this, `csti` could not plan its firmware.
 - **CLI.** Projects for the i.MX 95 now list `consortium-pmi-scmi`, which their generated

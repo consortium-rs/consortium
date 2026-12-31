@@ -1,6 +1,6 @@
 # Pin Assignment (Design Note)
 
-> **Archived.** Completed implementation plan. See [current guidance](../../support/pins.md).
+> **Archived.** Completed implementation plan. See [current guidance](../../content/reference/support/pins.md).
 
 **Date:** 2026-11-05, restructured 2026-12-05
 **Status:** Decided. The manifest owns pins ([below](#decision-the-manifest-owns-pins));

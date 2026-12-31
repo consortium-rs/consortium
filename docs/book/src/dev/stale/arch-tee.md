@@ -1,6 +1,6 @@
 # Consortium TEE: Secure Execution Environment
 
-> **Stale.** Written 2026-04-09, moved here 2026-12-16. Superseded by the [TEE introduction](../../content/introduction/tee.md) and the [TEE notes](../expansion/index.md#tee).
+> **Stale.** Written 2026-04-09, moved here 2026-12-16. Superseded by the [Expansion reference](../../content/reference/expansion/index.md) and the [TEE notes](../expansion/index.md#tee).
 
 The Consortium TEE provides a type-safe, macro-driven interface for building OP-TEE Trusted Applications (TAs) and calling them securely from the normal world (A-core Linux application).
 

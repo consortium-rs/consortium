@@ -42,5 +42,5 @@ means active. A wait for an unconfigured edge returns `EdgeNotEnabled`.
 An edge wait observes a new event after it arms, so an already-active input
 and a new transition are different observations.
 
-See the [peripheral](../content/guide/manifest.md#peripheralname) and
-[GPIO](../content/guide/manifest.md#gpio) fields for device and Linux consumer options.
+See the [peripheral](../../guide/manifest.md#peripheralname) and
+[GPIO](../../guide/manifest.md#gpio) fields for device and Linux consumer options.

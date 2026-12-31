@@ -24,6 +24,6 @@ messages on a sequence gap. The controller supplies the frame CRC.
 Use `new_filtered` for hardware filtering. Software ID checks still apply.
 Disable default features on `no_std` targets.
 
-[API reference](https://docs.rs/consortium-ipc-can) · [Guide](https://book.csti.dev/content/introduction/ipc.html)
+[API reference](https://docs.rs/consortium-ipc-can) · [Guide](https://book.csti.dev/content/reference/communication/index.html)
 
 License: Apache-2.0

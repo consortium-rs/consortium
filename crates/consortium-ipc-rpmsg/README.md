@@ -38,7 +38,7 @@ Linux always sends first. Firmware retains a foreign peer's first message.
 
 A short receive buffer leaves the message queued for retry. On
 `PeerRestarted`, use `remote::Channel::reunite` or `linux::Linux::reunite`
-and connect again. See the [user guide](https://book.csti.dev/communication/index.html#rpmsg)
+and connect again. See the [user guide](https://book.csti.dev/content/reference/communication/index.html#rpmsg)
 for discovery and driver binding. Run `cargo test -p consortium-ipc-rpmsg
 --features unix` on Linux to include socket and discovery tests.
 

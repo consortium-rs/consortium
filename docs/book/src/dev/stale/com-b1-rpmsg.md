@@ -1,6 +1,6 @@
 # COM-B1 RPMsg transport and debug logging
 
-> **Archived.** Every item is done (2026-12-30). See the [transport reference](../../communication/index.md) for current behavior.
+> **Archived.** Every item is done (2026-12-30). See the [transport reference](../../content/reference/communication/index.md) for current behavior.
 
 [COM-B1](../roadmap/archive/2026/communication.md#com-b-after-the-clean-out) covers typed
 IPC and optional firmware logging over the same RPMsg link. Steps 1–4 and 6–7
@@ -256,7 +256,7 @@ for `thumbv8m.main`, `thumbv7em` and `thumbv6m`, which has no compare-and-swap.
 
 ### COM-B1.3 `Connect`, restarts and foreign peers
 
-[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../communication/index.md#rpmsg).
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../content/reference/communication/index.md#rpmsg).
 
 #### Between two Consortium ends
 
@@ -311,7 +311,7 @@ failing on both ends, an application restart, and a data message whose bytes equ
 
 ### COM-B1.4 The Linux half
 
-[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../communication/index.md#rpmsg).
+[Done (2026-12-25)](../changelog/communication.md#dec-25-2026). See the [user guide](../../content/reference/communication/index.md#rpmsg).
 
 _Files:_ `src/linux.rs`.
 
@@ -434,7 +434,7 @@ boards:
 5. **C firmware, our Linux half:** ST's OpenAMP echo, rebuilt to announce `rpmsg-raw`.
 6. **Our firmware, stock Linux:** a channel whose `linux` party is foreign, with
    `service = "rpmsg-tty"`, used from a shell.
-7. **C Linux and Rust firmware** exchange the three [counter packets](../../communication/index.md#foreign-peers)
+7. **C Linux and Rust firmware** exchange the three [counter packets](../../content/reference/communication/index.md#foreign-peers)
    through rpmsg_char. Check sequence, carry and wraparound.
 8. **Rust Linux and C firmware** repeat the same exchange with the languages reversed.
 
@@ -452,7 +452,7 @@ and the RPMsg modules must be in the kernel. Agree on that before the first run.
 
 ### COM-B1.8 Debug logging
 
-The software implements the design below. See the [migration guide](../../communication/index.md#debug-output).
+The software implements the design below. See the [migration guide](../../content/reference/communication/index.md#debug-output).
 Version 1 uses eight queue slots and the ten-byte header below. Sequence
 and drop counters wrap modulo 2³². Per session the first record reports
 the cumulative drops. Later records report the larger of the sequence gap

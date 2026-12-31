@@ -30,7 +30,7 @@
 //! assert_eq!(frames_for(32, FD_PAYLOAD), 1);
 //! ```
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/ipc.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/communication/index.html)
 
 pub(crate) mod can;
 pub(crate) mod error;

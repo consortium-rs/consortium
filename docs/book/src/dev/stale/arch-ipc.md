@@ -1,6 +1,6 @@
 # Inter-process communication (IPC)
 
-> **Stale.** Written 2026-04-09, moved here 2026-12-16. Superseded by the [IPC introduction](../../content/introduction/ipc.md).
+> **Stale.** Written 2026-04-09, moved here 2026-12-16. Superseded by the [Communication reference](../../content/reference/communication/index.md).
 
 Consortium IPC provides a unified API for sending and receiving messages between the different components of CPUs. It abstracts away the underlying communication mechanisms, allowing developers to focus on the logic of their applications rather than the details of inter-process communication.
 

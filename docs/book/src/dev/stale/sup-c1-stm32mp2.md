@@ -1,6 +1,6 @@
 # SUP-C1 STM32MP2: Implementation Plan
 
-> **Archived.** The family implementation is complete. See [board grants](../../support/grants.md#stm32mp2) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
+> **Archived.** The family implementation is complete. See [board grants](../../content/reference/support/grants.md#stm32mp2) for deployment and [SUP-C](../roadmap/support.md#sup-c-in-family-additions) for additional hardware evaluations.
 
 _Written 2026-12-07, before implementation, against `9d5bdd9`. Item SUP-C1 of the
 [roadmap](../roadmap/archive/2026/support.md#sup-c-one-family-at-a-time). Estimate:
@@ -122,7 +122,7 @@ Checked against `9d5bdd9`:
    and ungates: no claim backend changes a rate or a parent, and no RCC snippet is
    emitted. The board declarations (decision 1) still matter: they give the snapshot
    its rates and let `expect` be checked at build time. Changing a kernel clock is a
-   board change, made by hand ([clock configuration](../../support/grants.md#stm32mp2)). A
+   board change, made by hand ([clock configuration](../../content/reference/support/grants.md#stm32mp2)). A
    rate the controller core needs is its firmware's to change, through the A-core over
    its own IPC channel or, on i.MX 95/952, a direct `consortium-pmi-scmi` call;
    Consortium standardizes neither until a use case asks

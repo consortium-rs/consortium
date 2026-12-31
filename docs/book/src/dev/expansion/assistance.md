@@ -8,7 +8,7 @@ Run `just test expansion host` for both TEE and HMI in the full Linux image.
 
 ## Trusted execution
 
-Read the [TEE introduction](../../content/introduction/tee.md) and check current signatures in
+Read the [Expansion reference](../../content/reference/expansion/index.md) and check current signatures in
 `consortium-tee` and the `tee` family of `consortium-macros-impl`.
 
 In `consortium-tee/src/param.rs`, primitives map directly to
@@ -59,7 +59,7 @@ of the backend and executor. Preserve the `no_std`, `IpcSafe` input model in
   Consume published releases from crates.io. In `consortium-hmi-webkit::cog`,
   expose GLib/GIO types through safe wrappers and document ownership, refcounts
   and lifetimes at each unsafe block. Verify debug URL and packaged dist behavior.
-- See the [HMI guide](../../content/introduction/hmi.md). Keep the Rust
+- See the [Expansion reference](../../content/reference/expansion/index.md). Keep the Rust
   PocketJS crates and the npm framework in `examples/pocket-hmi` on matching
   versions. Check both JS and pak staging in `dist/hmi/`, then verify
   `PocketApp::from_env`, frame-boundary delivery and CPU raster output.

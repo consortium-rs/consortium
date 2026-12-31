@@ -13,6 +13,6 @@ Linux uses a dedicated rpmsg-raw endpoint and the matching firmware ELF.
 Use the runtimes' `dbg-rpmsg` features for generated integration. Choose
 `consortium-dbg-memory` when logs must survive a stopped controller.
 
-[Guide](https://book.csti.dev/communication/index.html#debug-output)
+[Guide](https://book.csti.dev/content/reference/communication/index.html#debug-output)
 
 License: Apache-2.0

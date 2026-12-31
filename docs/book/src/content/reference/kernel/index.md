@@ -42,4 +42,4 @@ with no conflicting aliases for its entire lifetime.
 The firmware contracts in `consortium-hal` give drivers typed peripheral
 handles and interrupt bindings. [Support](../support/index.md) describes how
 they relate to a board. [Communication](../communication/index.md) compares
-the links, and [Generated Runtime](../content/guide/runtime.md) shows typed code.
+the links, and [Generated Runtime](../../guide/runtime.md) shows typed code.

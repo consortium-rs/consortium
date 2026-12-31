@@ -2,7 +2,7 @@
 
 The toolchain turns a `Consortium.toml` into checked, generated code and boot inputs, then builds and stages the endpoints.
 It owns the manifest schema, the chip data, the compiler in `consortium-cfg`, the builder and the `csti` CLI.
-See the [toolchain reference](../../toolchain/index.md) for its use and [Architecture](../architecture.md) for its boundaries.
+See the [toolchain reference](../../content/reference/toolchain/index.md) for its use and [Architecture](../architecture.md) for its boundaries.
 
 ## Implementation
 

@@ -34,6 +34,6 @@ loop {
 The optional `shell` feature adds a `winit` window. Direct DRM/KMS display
 and seat management are outside the current backend.
 
-[API reference](https://docs.rs/consortium-hmi-pocket) · [Guide](https://book.csti.dev/content/introduction/hmi.html)
+[API reference](https://docs.rs/consortium-hmi-pocket) · [Guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 License: Apache-2.0

@@ -8,7 +8,7 @@ the [Expansion changelog](../changelog/expansion.md) for delivered changes.
 
 ## TEE
 
-See the [TEE introduction](../../content/introduction/tee.md) and
+See the [Expansion reference](../../content/reference/expansion/index.md) and
 [expansion assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/expansion/assistance.md) for command signatures and slot validation.
 
 ## HMI
@@ -21,4 +21,4 @@ staging under `dist/hmi/`, and env injection), and the optional `shell` feature 
 in a `winit` window. The production DRM/KMS + `libinput` shell is not implemented yet, so
 `pocket` with `backend = "drm"` is rejected.
 
-See the [HMI introduction](../../content/introduction/hmi.md) for current usage.
+See the [Expansion reference](../../content/reference/expansion/index.md) for current usage.

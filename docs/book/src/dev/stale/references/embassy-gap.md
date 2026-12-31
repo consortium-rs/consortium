@@ -1,6 +1,6 @@
 # HAL Gap Analysis (Against Embassy)
 
-> **Archived.** This document records an earlier design or plan. See the [driver coverage](../../../support/index.md#driver-coverage) for current behavior. The [Support roadmap](../../roadmap/support.md) tracks remaining work on low power and peripheral coverage.
+> **Archived.** This document records an earlier design or plan. See the [driver coverage](../../../content/reference/support/index.md#driver-coverage) for current behavior. The [Support roadmap](../../roadmap/support.md) tracks remaining work on low power and peripheral coverage.
 
 **Scope:** `consortium-pac-{stm32mp2,imx9}`, `consortium-hal`, `consortium-hal-{stm32mp2,imx9}`
 **Baselines:** Embassy `f357dad2` (`submodules/embassy`), STM32CubeMP2 v1.3.2, mcux-devices-imx `d0112c67`, imx-sm `rel_imx_sm_2026q3`

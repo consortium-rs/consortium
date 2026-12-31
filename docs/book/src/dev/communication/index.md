@@ -8,11 +8,11 @@ kernel; see [Architecture](../architecture.md). The transports name no chip: a w
 transport takes any driver implementing the kernel's byte or frame seam, and the chip
 HALs implement those on their own drivers. The current trait stack,
 transports and doorbells are documented in the
-[IPC introduction](../../content/introduction/ipc.md) and in each crate's README. The
+[Communication reference](../../content/reference/communication/index.md) and in each crate's README. The
 register model of each doorbell (IPCC, MU and HSEM) is documented on its
 `consortium_core::bell` module, next to the shared wait protocol.
 
-The [transport reference](../../communication/index.md) covers delivery guarantees.
+The [transport reference](../../content/reference/communication/index.md) covers delivery guarantees.
 [Communication assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/communication/assistance.md) lists implementation constraints and
 test cases. The [changelog](../changelog/communication.md) records protocol revisions.
 

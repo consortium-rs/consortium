@@ -399,14 +399,14 @@ export const site: Site = {
       name: 'Your program',
       desc: 'Application and firmware crates, the generated `init()`, and the two runtimes.',
       crates: ['consortium-runtime-app', 'consortium-runtime-mcu'],
-      href: `${docs}/composition/index.html`,
+      href: `${docs}/content/reference/composition/index.html`,
     },
     layers: [
       {
         name: 'Toolchain',
         desc: 'Reads the manifest and generates code. Never runs on the target.',
         crates: ['csti', 'consortium-builder', 'consortium-cfg', 'consortium-data'],
-        href: `${docs}/toolchain/index.html`,
+        href: `${docs}/content/reference/toolchain/index.html`,
       },
       {
         name: 'Support',
@@ -419,7 +419,7 @@ export const site: Site = {
           'consortium-pmi-scmi',
           'consortium-pmi-cmse',
         ],
-        href: `${docs}/support/index.html`,
+        href: `${docs}/content/reference/support/index.html`,
       },
       {
         name: 'Communication',
@@ -432,7 +432,7 @@ export const site: Site = {
           'consortium-dbg-memory',
           'consortium-dbg-rpmsg',
         ],
-        href: `${docs}/communication/index.html`,
+        href: `${docs}/content/reference/communication/index.html`,
       },
       {
         name: 'Expansion',
@@ -444,14 +444,14 @@ export const site: Site = {
           'consortium-hmi-pocket',
         ],
         note: 'PocketJS has run on the i.MX 95. The rest has host tests only.',
-        href: `${docs}/expansion/index.html`,
+        href: `${docs}/content/reference/expansion/index.html`,
       },
     ],
     kernel: {
       name: 'Contract kernel',
       desc: 'Memory regions, doorbells, transport traits, codecs, interrupts and bus traits. No chip’s drivers and no protocol.',
       crates: ['consortium-core', 'consortium-hal', 'consortium-macros'],
-      href: `${docs}/kernel/index.html`,
+      href: `${docs}/content/reference/kernel/index.html`,
     },
     more: { label: 'Read the architecture', href: `${docs}/dev/architecture.html` },
   },

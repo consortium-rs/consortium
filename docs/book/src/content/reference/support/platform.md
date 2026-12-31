@@ -33,8 +33,8 @@ cannot make a direct access to a protected register safe. On the
 STM32MP257F-DK OpenSTLinux configuration, reading the UID through BSEC
 from the M33 triggered a board reset.
 
-[Clock expectations](../content/guide/manifest.md#clock-expectations-and-board-inputs)
-describe validation. [Deployment](../content/guide/build-and-deploy.md#staging-tree)
+[Clock expectations](../../guide/manifest.md#clock-expectations-and-board-inputs)
+describe validation. [Deployment](../../guide/build-and-deploy.md#staging-tree)
 describes the platform files used by the board integrator.
 
 ## i.MX 9 chip identity
@@ -49,5 +49,5 @@ reserved even if a request times out.
 to `uid::InterruptHandler` and waits synchronously for the RX interrupt.
 Each call submits a fresh request. After success `uid::uid()` reads the
 cached ID. `Uid::serial()` returns 32 uppercase hex digits in ELE word order.
-See the [hardware runbook](../dev/verification/index.md#ele-uid-sup-d21)
+See the [hardware runbook](../../../dev/verification/index.md#ele-uid-sup-d21)
 for current board limits.
