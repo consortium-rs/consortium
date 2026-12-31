@@ -24,7 +24,7 @@ collects the reasons in one place.
 | [i.MX 93 M33 stop](#imx-93-m33-stop-in-tf-a)                                                | NXP    | firmware     | no             |
 | [`imx-gpu-sdk` recipe](#imx-gpu-sdk-recipe)                                                 | NXP    | BSP recipe   | no             |
 | [Family and core names across repositories](#family-and-core-names-across-nxp-repositories) | NXP    | naming       | no             |
-| [FRDM-i.MX93 header pin 1](#frdm-imx93-expansion-header-pin-1)                              | NXP    | board manual | no             |
+| [FRDM-IMX93 header pin 1](#frdm-imx93-expansion-header-pin-1)                               | NXP    | board manual | no             |
 
 ## ST
 
@@ -107,7 +107,7 @@ collects the reasons in one place.
   (`imx93_data4` in `fsl-edma-main.c`), and its 0x210000 register window for the
   controller is exactly 0x10000 plus 64 channels of 0x8000. eDMA3's step is 0x10000 in
   all of these sources.
-- **Seen on hardware:** on 2026-12-30 an FRDM-i.MX93 M33 took a precise bus fault at
+- **Seen on hardware:** on 2026-12-30 an FRDM-IMX93 M33 took a precise bus fault at
   `0x4202_2000` ([log](log/dec-30-hardware-evaluation.md#step-25-second-run-bus-fault-on-edma4)).
   With the 0x8000 step, the same test received 1,000,000 bytes through channel 18.
 - **Where:** `ChannelRegisters::claim` in `consortium-hal-imx9/src/dma.rs`, and the
@@ -127,17 +127,17 @@ collects the reasons in one place.
 - **Where:** [Clocks](../stale/pipeline.md#oscillators).
 - **Status:** not reported.
 
-### FRDM-i.MX93 expansion header pin 1
+### FRDM-IMX93 expansion header pin 1
 
-- **Found in:** the FRDM-i.MX93 board user manual, Rev. 3.0 (23 January 2026).
+- **Found in:** the FRDM-IMX93 board user manual, Rev. 3.0 (23 January 2026).
 - **What it says:** nothing. The manual gives the 40-pin expansion header's signals
   by pin number, but nowhere says which corner is pin 1.
 - **What we use:** pin 1 is the **top-left** pin when the board is held with
   **EXPI on the right** of the header. This was checked against NXP's public PCB layout
   for the board, `LAY-94611_B2.brd`. Count from there before fitting a jumper or probe,
   such as the runtime run's GPIO_IO05-to-GPIO_IO06 jumper.
-- **Where:** [Runtime runs, FRDM-i.MX93](index.md#frdm-imx93) and
-  [Platform runs, FRDM-i.MX93](index.md#frdm-imx93-sup-c29).
+- **Where:** [Runtime runs, FRDM-IMX93](index.md#frdm-imx93) and
+  [Platform runs, FRDM-IMX93](index.md#frdm-imx93-sup-c29).
 - **Status:** not reported.
 
 ### i.MX 93 M33 stop in TF-A
@@ -157,7 +157,7 @@ collects the reasons in one place.
 - **Still present:** upstream master `1776a4e6c9` (29 December 2026). The file has not changed since
   the commit that added M33 support, `75c5ca2d5a` (2 July 2026), and TF-A's Gerrit shows no other
   change to it. `lf_v2.14` is NXP's newest branch.
-- **Status:** not reported. Measured on FRDM-i.MX93 on 30 December 2026: the M33 ran for 30.3 ms after
+- **Status:** not reported. Measured on FRDM-IMX93 on 30 December 2026: the M33 ran for 30.3 ms after
   Linux reported `offline`, in 5 of 5 stops. With a patched TF-A it had stopped before that in
   5 of 5, and restarts worked without the wait
   ([steps 2.12 and 2.16](log/dec-30-hardware-evaluation.md#steps-212-and-216-measurements-for-the-tf-a-patch)).

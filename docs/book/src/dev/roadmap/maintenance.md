@@ -16,6 +16,11 @@
 
 - [ ] **C1 Test matrix** _(v0.11)_ Exercise host tests, representative firmware feature sets, generated artifacts and negative configuration cases. Add EXP-A1 as an end-to-end job.
 - [ ] **C2 Formal checks** _(v0.13)_ Review [formal checks](../communication/formal.md) after a stable advisory month. Promote reliable checks and measure state-space costs before extending slot and acknowledgement models.
+- [ ] **C3 Selective runs** _(unscheduled)_ Run only the tests and formal checks that a change affects. Start it when the tests take clearly longer than the linters, which always run. On December 31, 2026 the slowest test job, `toolchain cfg`, took about as long as the linters.
+  - Compare a pull request with its base and a push with the previous commit. Skip a job only if it passed there, otherwise run it.
+  - Choose crates from the Cargo dependency graph, dev-dependencies included. Add the files that tests read outside their crate, such as `examples`, `references` and `submodules/imx-sm`.
+  - Run everything for the lockfile, toolchain, `justfile`, workflows, unknown files, manual runs and the weekly formal run.
+  - Keep the three required check names reporting on every pull request.
 
 ## MNT-D Releases
 

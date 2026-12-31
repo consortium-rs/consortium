@@ -163,7 +163,7 @@ fn root_rate(root: &Root, read: impl Fn(u32) -> Option<u32>) -> Option<Frequency
         // `CLOCK_ROOT.OFF` is a gate, not a rate: Linux's `clk_disable_unused`
         // sets it on every root no Linux driver holds, including every root a
         // CM33 peripheral uses, and the secure stage's clock claim clears it
-        // before the driver runs (FRDM-i.MX93, 2026-12-21). Report the rate the
+        // before the driver runs (FRDM-IMX93, 2026-12-21). Report the rate the
         // root runs at once it is on.
         let mux = ((control >> CCM_MUX_SHIFT) & CCM_MUX_MASK) as usize;
         let divisor = (control & ((1 << CCM_DIV_WIDTH) - 1)) + 1;
@@ -306,7 +306,7 @@ mod tests {
     }
 
     /// Linux leaves the CM33's roots `OFF`; the rate is the one they run at once
-    /// the secure stage's claim turns them on (FRDM-i.MX93, 2026-12-21).
+    /// the secure stage's claim turns them on (FRDM-IMX93, 2026-12-21).
     #[test]
     fn an_off_root_reports_its_configured_rate() {
         let rate = root_rate(root("LPI2C2"), |address| {

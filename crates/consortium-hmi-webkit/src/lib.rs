@@ -23,7 +23,7 @@
 //! Install the WPE WebKit, WPE, GLib and libsoup development packages and
 //! libclang to build the native bindings.
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 pub use consortium_hmi::Bridge;
 

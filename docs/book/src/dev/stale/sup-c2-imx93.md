@@ -373,7 +373,7 @@ Done when P1–P7 pass, the prototype files are deleted, and the run is logged.
 
 ## TRDC register model
 
-See [board grants](../../support/grants.md#imx-93) for deployment.
+See [board grants](../../content/reference/support/grants.md#imx-93) for deployment.
 
 On this family nothing outside the firmware needs rebuilding: the grant is TRDC, and the
 secure side writes it, at reset or in a claim. This section is the register model the

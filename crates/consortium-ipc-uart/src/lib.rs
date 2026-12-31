@@ -31,7 +31,7 @@
 //! assert!(tx_buf_len(MTU) >= MTU);
 //! ```
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/ipc.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/communication/index.html)
 
 #[cfg(feature = "alloc")]
 extern crate alloc;

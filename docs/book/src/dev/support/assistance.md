@@ -53,7 +53,7 @@ chip maps. Coordinate signal, package and alias changes with the
 - Match the public API across chip families where both support a feature.
   Preserve existing defaults and derive `defmt::Format` behind `defmt` on new
   public non-generic config, error and enum types.
-- For [GPIO edges](../../support/pins.md#gpio-ownership-and-edges), complete waits only on
+- For [GPIO edges](../../content/reference/support/pins.md#gpio-ownership-and-edges), complete waits only on
   events recorded after arming. Linux can change mask bits. On i.MX preserve
   interrupt 0 for Linux and use interrupt 1 for firmware.
 - Keep `Claim` alive through driver shutdown. Split halves each need a reference.

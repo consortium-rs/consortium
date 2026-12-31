@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! HIL stage narration, CA55 side (FRDM-i.MX93).
+//! HIL stage narration, CA55 side (FRDM-IMX93).
 //!
 //! Every line starts with `HIL A<n>`; the CM33's `HIL M<n>` frames arrive on
 //! the same console through the debug ring, so one log shows both cores:

@@ -4,7 +4,7 @@ async fn main() -> Result<(), ConsortiumError> {
     let mut sensor = Transceiver::connect(c.SENSOR).await?;
 
     loop {
-        // Wakes on the IPCC1 doorbell.
+        // Wakes on the doorbell the manifest names.
         let reading = sensor.recv().await.expect("reading");
         println!("{} m°C", reading.temperature_mdc);
     }

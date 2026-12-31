@@ -29,6 +29,6 @@ timeout if a missing peer must not block startup.
 - Disable defaults for `embedded-io-async`. Use an IRQ-buffered receiver when
   the executor may leave bytes in the hardware FIFO between polls.
 
-[API reference](https://docs.rs/consortium-ipc-uart) · [Guide](https://book.csti.dev/content/introduction/ipc.html)
+[API reference](https://docs.rs/consortium-ipc-uart) · [Guide](https://book.csti.dev/content/reference/communication/index.html)
 
 License: Apache-2.0

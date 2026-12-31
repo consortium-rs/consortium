@@ -169,17 +169,15 @@ mod tests {
     }
 
     #[test]
-    fn new_needs_a_chip_unless_interactive() {
-        assert!(Cli::try_parse_from(["csti", "new", "demo"]).is_err());
-        assert!(Cli::try_parse_from(["csti", "new", "demo", "--chip", "stm32mp257f"]).is_ok());
+    fn new_takes_any_part_prefix() {
+        // Which part a name means, and whether to ask, is decided after parsing.
+        assert!(Cli::try_parse_from(["csti", "new"]).is_ok());
+        assert!(Cli::try_parse_from(["csti", "new", "demo", "--chip", "stm32mp25"]).is_ok());
         assert!(
-            Cli::try_parse_from([
-                "csti", "new", "demo", "--chip", "mimx9352", "--tee", "--hmi"
-            ])
-            .is_ok()
+            Cli::try_parse_from(["csti", "new", "demo", "--chip", "imx93", "--tee", "--hmi"])
+                .is_ok()
         );
-        assert!(Cli::try_parse_from(["csti", "new", "demo", "--chip", "mimx9596"]).is_ok());
-        assert!(Cli::try_parse_from(["csti", "new", "demo", "--chip", "mimx95"]).is_err());
+        assert!(Cli::try_parse_from(["csti", "new", "demo", "--chip"]).is_err());
         assert!(Cli::try_parse_from(["csti", "new", "-i"]).is_ok());
     }
 }

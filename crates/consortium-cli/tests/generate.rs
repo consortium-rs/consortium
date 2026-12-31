@@ -41,7 +41,7 @@ fn read(cmd: &mut Command) -> Generated {
 fn clean_project_concurrent_generation_and_invalidation() {
     let root = std::env::temp_dir().join(format!("csti-generate-{}", std::process::id()));
     let result = Command::new(env!("CARGO_BIN_EXE_csti"))
-        .args(["new", "--chip", "mimx9352", "--name", "demo"])
+        .args(["new", "--chip", "mimx9352cvvxmab", "--name", "demo"])
         .arg(&root)
         .output()
         .unwrap();

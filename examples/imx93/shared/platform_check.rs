@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! SUP-C2.9 board run on the FRDM-i.MX93, logged as graded `HIL P<n>` lines.
+//! SUP-C2.9 board run on the FRDM-IMX93, logged as graded `HIL P<n>` lines.
 //!
 //! Built only from `../hil/platform/Consortium.toml`, whose generated module hands
 //! out `LPUART2`. Runs after `init()` and before the IPC

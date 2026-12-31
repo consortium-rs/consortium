@@ -8,7 +8,7 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Dec 30, 2026
 
-- **COM-B1.7.** [RPMsg passed](../verification/log/dec-30-hardware-evaluation.md) on STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95: `pair` with restarts, C peers in both directions and the comparison with shared memory.
+- **COM-B1.7.** [RPMsg passed](../verification/log/dec-30-hardware-evaluation.md) on STM32MP257F-DK, FRDM-IMX93 and FRDM-IMX95: `pair` with restarts, C peers in both directions and the comparison with shared memory.
 - **COM-B1.8.** Debug logging passed over IPCC and MU: traffic without a console, ten minutes under logging pressure with dropped records, application and firmware restarts, and a panic record.
   Not covered: detaching only the console while the application runs, and a total drop count. Both moved to [INT-D](../roadmap/integration.md#int-d-observability).
 - **COM-A3.** Not run, for lack of a USB-UART adapter, a CAN transceiver and a cable. It continues as [COM-C1](../roadmap/communication.md#com-c-wired-links).
@@ -89,17 +89,17 @@ passed on 30 December 2026.
   The firmware-style regression failed before the fix and the communication
   host suite passed after it. See COM-C2.3 for AArch64 ordering.
 
-- **COM-B1.7 C peers.** Added [counter examples](../../communication/index.md#foreign-peers)
+- **COM-B1.7 C peers.** Added [counter examples](../../content/reference/communication/index.md#foreign-peers)
   and R7/R8 in the [runbook](../verification/index.md#rpmsg-board-runs).
   Host datagram tests cover both directions. Rust release builds passed with
-  a synthetic STM32MP257F-DK device tree, FRDM-i.MX93, FRDM-i.MX95 and
+  a synthetic STM32MP257F-DK device tree, FRDM-IMX93, FRDM-IMX95 and
   i.MX 95 EVK trees. Verified the FRDM M7 TCM layout and compiled the
   RPMsg DTBs against NXP linux-imx `95410b04686f`. Cross-compiled the Linux
   C client and all three OpenAMP images. The FRDM M33 and M7 ELFs announced
   the service, rejected a bad version and replied to three counter requests
   under Arm emulation. Physical board runs remain pending.
 - **COM-B1.7 and COM-B1.8 software.** Added the [board suites](../verification/index.md#rpmsg-board-runs)
-  and [logging backends](../../communication/index.md#debug-output). Host tests cover
+  and [logging backends](../../content/reference/communication/index.md#debug-output). Host tests cover
   CDBG v1 images, loss counters, queue saturation, transmit reservation and
   generated initialization. Both decoders read the same test record against
   the i.MX 93 release ELF. Hardware acceptance is pending.
@@ -138,7 +138,7 @@ passed on 30 December 2026.
   A changed nonce preserves the next handshake across reunification.
   Host tests cover both startup orders, mismatch replies, application restart,
   data identical to a control packet and the first raw foreign message.
-  The [user guide](../../communication/index.md#rpmsg) covers both modes.
+  The [user guide](../../content/reference/communication/index.md#rpmsg) covers both modes.
 
 - **COM-B1.2.** The controller remote multiplexes endpoint addresses over
   two Linux-owned rings. Host tests exercise the IPCC busy interval, shared

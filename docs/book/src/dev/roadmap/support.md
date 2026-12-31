@@ -39,7 +39,7 @@ New chips and boards are best effort. Only the preparation has a cycle. Board ru
 - Anyone with the board can run the suites. A complete log with the image, wiring and commit counts as evidence after review.
 - A chip that regresses goes back to the level it still meets.
 
-STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95 are Started. SUP-G takes them to Qualified and keeps its cycles, because the boards are on hand.
+STM32MP257F-DK, FRDM-IMX93 and FRDM-IMX95 are Started. SUP-G takes them to Qualified and keeps its cycles, because the boards are on hand.
 
 ### Targets
 

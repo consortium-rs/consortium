@@ -1,0 +1,10 @@
+board=stm32mp25 mode=debug seconds=600 restarts=10
+…
+2026-12-30T07:06:04.330770Z  INFO consortium_runtime_app::rpmsg_console: debug connected core="cm33"
+2026-12-30T07:06:04.346146Z  WARN consortium_runtime_app::rpmsg_console: debug records lost core="cm33" count=216
+2026-12-30T07:06:04.346257Z  INFO consortium::dbg: HIL RPMsg echo 1 core="cm33"
+2026-12-30T07:06:04.346519Z  INFO consortium::dbg: HIL RPMsg echo 255 core="cm33"
+2026-12-30T07:06:04.369901Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm33"
+2026-12-30T07:06:04.370338Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm33"
+2026-12-30T07:06:04.374625Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm33"
+2026-12-30T07:06:04.374803Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm33"

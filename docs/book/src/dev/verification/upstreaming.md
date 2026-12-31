@@ -72,7 +72,7 @@ disabled account both cause this. Try a private window, then ask on the TF-A mai
 
 The board tests for the M33 stop have passed. What is left is to sign it and send it.
 
-1. Run `scripts/hil/m33_stop` on the FRDM-i.MX93. **Done:** the M33 ran for 30.3 ms after Linux reported `offline`, in 5 of 5 stops
+1. Run `scripts/hil/m33_stop` on the FRDM-IMX93. **Done:** the M33 ran for 30.3 ms after Linux reported `offline`, in 5 of 5 stops
    ([30 December](log/dec-30-hardware-evaluation.md#steps-212-and-216-measurements-for-the-tf-a-patch)).
 2. [Build a boot image with the patched TF-A](#building-the-patched-boot-image) and run the same test. **Done:** `STOPPED IN TIME` in 5 of 5 stops.
 3. Check that stop, start and loading a different image still work, and that Linux boots normally. **Done.**
@@ -93,9 +93,9 @@ The board test therefore used the NXP version, and the upstream commit message s
 **Yocto is not required.** TF-A is one file, `bl31.bin`, inside the boot image. The second container of the image holds `bl31.bin`, U-Boot and OP-TEE. The
 first holds the ELE firmware and SPL and does not change. Replacing only TF-A also keeps everything else the same, which makes the test a fair one.
 
-_These steps come from NXP's recipes and `imx-mkimage` source. All five worked on an FRDM-i.MX93 on 30 December 2026._
+_These steps come from NXP's recipes and `imx-mkimage` source. All five worked on an FRDM-IMX93 on 30 December 2026._
 
-The FRDM-i.MX93 used on 30 December boots release `lf-6.18.20-2.0.0` from the SD card. Use the TF-A and `imx-mkimage` versions of the release that the board
+The FRDM-IMX93 used on 30 December boots release `lf-6.18.20-2.0.0` from the SD card. Use the TF-A and `imx-mkimage` versions of the release that the board
 prints as `BL31: v2.14.1(release):…` at boot.
 
 **1. Back up the current boot image**, on the board. It starts 32 KiB into the card, and U-Boot's saved environment starts at 7 MiB. Copy the

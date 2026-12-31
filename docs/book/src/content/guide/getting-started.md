@@ -1,7 +1,40 @@
 # Getting Started
 
-This chapter has two paths: a fast host-side contributor check, and a complete SoC
-build. Use the first to explore the framework without hardware.
+This chapter starts with a new project. It then has two paths through this repository: a
+fast host-side contributor check, and a complete SoC build.
+
+## Create a project
+
+```bash
+cargo install csti
+csti new my-soc --chip stm32mp25
+cd my-soc
+csti check --emit resources
+```
+
+This needs neither a board nor a kernel tree. `--chip` takes a family and as many of its
+suffixes as you know, and `csti new` asks for the rest: the line, the option letter, then
+the package. For example, `stm32mp25` can become `stm32mp257fak`. Type to filter the
+choices, or use the arrow keys. A script has nobody to ask, so give it the part up to its
+package letters.
+
+| Family      | Lines                                                      | Template tested on |
+| ----------- | ---------------------------------------------------------- | ------------------ |
+| `stm32mp25` | 251, 253, 255, 257                                         | STM32MP257F-DK     |
+| `mimx93`    | 9301, 9302, 9311, 9312, 9321, 9322, 9331, 9332, 9351, 9352 | FRDM-IMX93         |
+| `mimx95`    | 9534, 9536, 9546, 9554, 9556, 9586, 9594, 9596             | FRDM-IMX95         |
+| `stm32mp23` | 231, 233, 235                                              | Not on hardware    |
+| `stm32mp21` | 211, 213, 215                                              | Not on hardware    |
+| `mimx952`   | 9522, 9523, 9524, 9525, 9528, 9529                         | Not on hardware    |
+
+For a part that is not on the listed board, set `devkit` and check the memory settings
+against your board's reserved memory.
+
+v0.9.0 and earlier accept only `stm32mp257f`, `mimx9352` and `mimx9596`.
+
+Without `--emit`, `csti check` also type-checks both programs. That needs the target's
+sysroot: set `[profile] sysroot`, export `SDKTARGETSYSROOT`, or use `/` on an aarch64
+Linux host.
 
 ## Requirements
 

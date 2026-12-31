@@ -83,7 +83,7 @@ Generated initialization performs synchronous, local bring-up:
 - binds Linux interrupt fan-out services;
 - installs each unsplit IPC transport and its two take-once scratch buffers behind the
   matching `c.NAME` token;
-- installs the selected [debug backend](../../communication/index.md#debug-output) and starts enabled host readers. RPMsg logging adds an Embassy spawner argument to firmware `init`;
+- installs the selected [debug backend](../reference/communication/index.md#debug-output) and starts enabled host readers. RPMsg logging adds an Embassy spawner argument to firmware `init`;
 - starts the generated Embassy time driver on supported controller cores; and
 - returns only the peripheral singletons allowed by `[peripheral.*]`.
 

@@ -1,0 +1,4 @@
+2026-12-30T12:25:11.006281Z  INFO consortium_runtime_app::rpmsg_console: debug connected core="cm7"
+2026-12-30T12:25:13.007480Z ERROR consortium_runtime_app::rpmsg_console: firmware panic core="cm7"
+2026-12-30T12:25:13.007639Z ERROR consortium::dbg: panic: panicked at ipc-rpmsg-debug/mcu/../../../shared/rpmsg/mcu.rs:116:16:
+HIL RPMsg panic core="cm7"

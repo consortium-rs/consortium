@@ -20,6 +20,6 @@ handler and deliver the response. No executor is required by the bridge.
 For firmware forwarding input over IPC, disable default features and use
 `input::InputEvent` and `input::InputSource` without the command registry.
 
-[API reference](https://docs.rs/consortium-hmi) · [Guide](https://book.csti.dev/content/introduction/hmi.html)
+[API reference](https://docs.rs/consortium-hmi) · [Guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 License: Apache-2.0

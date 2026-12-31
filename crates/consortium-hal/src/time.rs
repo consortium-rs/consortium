@@ -27,7 +27,7 @@
 //!   Ticks always come from the total count, so rounding never accumulates, and an
 //!   alarm's deadline rounds up to a cycle, so it never fires early. The counter clock
 //!   need not be a multiple of the tick rate (the i.MX 93 M33 runs at a rate 24 MHz
-//!   ticks do not divide, FRDM-i.MX93, 2026-12-21). A lap starts as the counter reaches zero, so a counter
+//!   ticks do not divide, FRDM-IMX93, 2026-12-21). A lap starts as the counter reaches zero, so a counter
 //!   value `v` in a lap of `n` cycles has run `(n - v) % n` cycles of it.
 //! - **Alarms** are lap boundaries. The reload value only takes effect at the next
 //!   reload, so an alarm after the current lap sets the length of the next one, which
@@ -725,7 +725,7 @@ mod tests {
         }
     }
 
-    /// The FRDM-i.MX93's M33 at 250 MHz under 24 MHz ticks: 12 ticks per 125 cycles,
+    /// The FRDM-IMX93's M33 at 250 MHz under 24 MHz ticks: 12 ticks per 125 cycles,
     /// a ratio no integer divider expresses (2026-12-21).
     fn uneven() -> (Inner<Fake>, Rc<Model>) {
         let fake = Fake::default();

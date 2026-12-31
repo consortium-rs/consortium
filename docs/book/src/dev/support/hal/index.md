@@ -1,6 +1,6 @@
 # HAL and PAC internals
 
-The [driver reference](../../../support/index.md) covers application-visible
+The [driver reference](../../../content/reference/support/index.md) covers application-visible
 behavior. This chapter describes the data and ownership behind those APIs.
 
 ## From a register layout to a driver
@@ -35,7 +35,7 @@ peripheral name differs.
 Generated startup passes the selected mux and electrical settings through
 the installed pad backend. An assigned handle carries the resulting hardware
 configuration into the safe constructor. A raw constructor transfers that
-proof to its caller. The [pin reference](../../../support/pins.md) describes
+proof to its caller. The [pin reference](../../../content/reference/support/pins.md) describes
 the visible GPIO and bus behavior.
 
 ## Interrupts and DMA

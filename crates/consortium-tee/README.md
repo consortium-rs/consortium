@@ -29,6 +29,6 @@ prefix. The dispatcher checks all slots before running the handler.
 
 Build the portable API docs with `cargo doc -p consortium-tee --no-default-features --features ta --no-deps`.
 
-[Guide](https://book.csti.dev/content/introduction/tee.html)
+[Guide](https://book.csti.dev/content/reference/expansion/index.html#trusted-commands)
 
 License: Apache-2.0

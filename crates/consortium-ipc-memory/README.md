@@ -29,6 +29,6 @@ For `send_acked`, configure `new_acked` on both sides with separate acknowledgem
 lines. The peer must drain receives. Cancelling the wait leaves the message
 published. Disable default features for `no_std` firmware.
 
-[API reference](https://docs.rs/consortium-ipc-memory) · [Guide](https://book.csti.dev/content/introduction/ipc.html)
+[API reference](https://docs.rs/consortium-ipc-memory) · [Guide](https://book.csti.dev/content/reference/communication/index.html)
 
 License: Apache-2.0

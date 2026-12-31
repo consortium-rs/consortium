@@ -1,37 +1,72 @@
 /* Tokens ────────────────────────────────────────────────────────────────────
  * --linux and --firmware say which side of the chip something belongs to. The
  * pairs are checked for color-blind separation; do not use them as decoration.
+ * Each section sets --tone to one of the six hues of the layer diagram, in an order
+ * that keeps neighbors apart. Its heading, links, selected items and faint
+ * background follow.
+ * The layer diagram gives each block one hue, for its text (--ink) and a faint
+ * background (--wash). On a 0 to 1000 shade scale the background is about 30 or 970.
+ * The text is about 950 in the light theme, and as light as --text in the dark one.
+ * All blocks share one neutral border, because six colored ones look abrupt.
+ * Contrast is soft by default, but text stays at 4.5:1 or more. Readers who ask for
+ * more contrast get black and white: see "High contrast" at the end.
  */
 
 :root[data-theme='dark'] {
-  --bg: #12141c;
-  --bg-band: #181b26;
-  --bg-code: #0d0f15;
-  --rule: #2c3040;
-  --rule-strong: #4a5068;
-  --text: #eceef5;
-  --muted: #a2a8bb;
+  --bg: #1b1e27;
+  --bg-band: #20242e;
+  --bg-code: #171a22;
+  --rule: #303543;
+  --rule-strong: #4b5164;
+  --text: #d3d6e0;
+  --muted: #9ba1b3;
   --linux: #5f78f5;
   --firmware: #e2559a;
-  --ball: #59607a;
-  --ball-dim: #353a4c;
-  --error: #ff8a7a;
+  --ball: #565d74;
+  --ball-dim: #383d4d;
+  --error: #e59287;
+  --violet: #a99ae0;
+  --blue: #8dabdf;
+  --red: #dc9690;
+  --purple: #c99ccd;
+  --teal: #74bdb6;
+  --green: #82bf9a;
+  --amber: #d6ae6c;
+  --on-tone: #1b1e27;
+  --tint: 12%;
+  /* Lightness and chroma. */
+  --ink: 0.877 0.022;
+  --wash: 0.21 0.01;
+  --sand: 0.28 0.011 88;
   color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-  --bg: #f7f7fa;
-  --bg-band: #eeeff5;
-  --bg-code: #ffffff;
-  --rule: #d9dbe6;
-  --rule-strong: #a9aec2;
-  --text: #171a26;
-  --muted: #555b70;
+  --bg: #f8f8fa;
+  --bg-band: #f1f1f5;
+  --bg-code: #fcfcfd;
+  --rule: #e0e1e9;
+  --rule-strong: #b9bdcb;
+  --text: #343949;
+  --muted: #595e72;
   --linux: #3f4fd6;
   --firmware: #c8327f;
-  --ball: #a3a8bc;
-  --ball-dim: #d3d6e2;
-  --error: #b3261e;
+  --ball: #b0b4c4;
+  --ball-dim: #d9dbe5;
+  --error: #ab443b;
+  --violet: #6a50b0;
+  --blue: #3c619f;
+  --red: #a34a45;
+  --purple: #884c8e;
+  --teal: #2b6f6b;
+  --green: #33704d;
+  --amber: #8c5a1f;
+  --on-tone: #fcfcfd;
+  --tint: 9%;
+  /* Lightness and chroma. */
+  --ink: 0.26 0.055;
+  --wash: 0.983 0.009;
+  --sand: 0.948 0.011 90;
   color-scheme: light;
 }
 
@@ -40,6 +75,24 @@
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --gap: clamp(32px, 5vw, 72px);
   scroll-padding-top: 24px;
+  --tone: var(--violet);
+}
+#manifest,
+#roadmap {
+  --tone: var(--blue);
+}
+#check,
+#faults {
+  --tone: var(--red);
+}
+#code {
+  --tone: var(--purple);
+}
+#transports {
+  --tone: var(--amber);
+}
+#boards {
+  --tone: var(--green);
 }
 
 /* Base ──────────────────────────────────────────────────────────────────── */
@@ -95,8 +148,8 @@ h3 {
   line-height: 1.35;
 }
 a {
-  color: inherit;
-  text-decoration-color: var(--rule-strong);
+  color: var(--tone);
+  text-decoration-color: color-mix(in oklab, var(--tone) 50%, transparent);
   text-underline-offset: 0.2em;
 }
 a:hover {
@@ -123,8 +176,39 @@ code {
 main > section {
   padding: clamp(64px, 9vw, 120px) 0;
 }
-.band {
-  background: var(--bg-band);
+main > section {
+  --fill: color-mix(in oklab, var(--tone) calc(var(--tint) * 0.3), var(--bg));
+  /* Less than the smallest section padding, so it never reaches the content. */
+  --blend: clamp(48px, 6vw, 80px);
+  position: relative;
+  background: var(--fill);
+}
+main > .band {
+  --fill: color-mix(in oklab, var(--tone) calc(var(--tint) * 0.8), var(--bg));
+}
+/* Mixing yellow into the bluish page color gives grey, so this one is set directly. */
+main > #transports {
+  --fill: oklch(var(--sand));
+}
+main > #start {
+  --fill: var(--bg);
+}
+/* Each background fades out over the top of the next section. */
+main > section:not(.hero)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  height: var(--blend);
+  background: linear-gradient(var(--fill), transparent);
+  pointer-events: none;
+}
+main > section:last-child::after {
+  display: none;
+}
+/* The first and last sections are neutral. */
+main > section:not(#start) .head h2 {
+  color: color-mix(in oklab, var(--tone) 75%, var(--text));
 }
 .head {
   display: grid;
@@ -200,6 +284,7 @@ main > section {
   font-size: 1.06rem;
   font-stretch: 112%;
   font-weight: 600;
+  color: var(--text);
   text-decoration: none;
 }
 .logo-mark {
@@ -285,6 +370,16 @@ main > section {
 /* Hero ──────────────────────────────────────────────────────────────────── */
 
 main > .hero {
+  /* Its bottom edge fades into the manifest section. */
+  --next: color-mix(in oklab, var(--blue) calc(var(--tint) * 0.3), var(--bg));
+  background:
+    linear-gradient(to top, var(--next), transparent var(--blend)),
+    linear-gradient(
+      115deg,
+      color-mix(in oklab, var(--linux) calc(var(--tint) * 1.3), var(--bg)),
+      color-mix(in oklab, var(--violet) calc(var(--tint) * 0.7), var(--bg)) 50%,
+      color-mix(in oklab, var(--firmware) calc(var(--tint) * 1.3), var(--bg))
+    );
   padding: clamp(36px, 5vw, 64px) 0 clamp(48px, 7vw, 88px);
 }
 .hero .wrap {
@@ -309,28 +404,29 @@ main > .hero {
   align-items: center;
   min-height: 46px;
   padding: 0 20px;
-  background: var(--text);
-  border: 1px solid var(--text);
+  background: var(--tone);
+  border: 1px solid var(--tone);
   border-radius: 6px;
-  color: var(--bg);
+  color: var(--on-tone);
   font-weight: 600;
   text-decoration: none;
 }
 .button:hover {
-  background: color-mix(in oklab, var(--text) 86%, var(--bg));
+  background: color-mix(in oklab, var(--tone) 84%, var(--text));
 }
 .button-quiet {
   background: none;
-  border-color: var(--rule-strong);
-  color: var(--text);
+  border-color: var(--tone);
+  color: var(--tone);
 }
 .button-quiet:hover {
-  background: var(--bg-band);
+  background: color-mix(in oklab, var(--tone) var(--tint), var(--bg));
 }
 .install {
   display: inline-flex;
   align-items: center;
   min-height: 46px;
+  background: var(--bg-code);
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
 }
@@ -339,12 +435,13 @@ main > .hero {
   white-space: nowrap;
 }
 .install button {
+  /* Its own color, so that it reads as a control. */
   align-self: stretch;
   min-width: 68px;
   padding: 0 14px;
   background: none;
   border: 0;
-  color: var(--muted);
+  color: var(--tone);
   font: 500 0.88rem var(--sans);
   cursor: pointer;
 }
@@ -357,7 +454,7 @@ main > .hero {
   color: var(--muted);
 }
 .status a {
-  color: var(--text);
+  color: var(--tone);
   font-weight: 600;
 }
 
@@ -418,11 +515,107 @@ main > .hero {
   font: 500 8.8px var(--mono);
   white-space: pre;
 }
+.hero-figure figure {
+  margin-top: 20px;
+}
 .hero-figure figcaption {
   min-height: 3.2em;
   margin-top: 6px;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+/* Chip switch ───────────────────────────────────────────────────────────── */
+
+.targets {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.targets legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.targets > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--bg-code);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+section > .wrap > .targets,
+.runs > .targets {
+  max-width: 540px;
+  margin-bottom: 28px;
+}
+.targets label {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 9px 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.targets label + label {
+  border-left: 1px solid var(--rule-strong);
+}
+.targets input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.targets span {
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+.targets code {
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.targets label:hover {
+  color: var(--text);
+}
+/* The bar marks the selection without relying on the faint tint. */
+.targets label:has(:checked) {
+  background: color-mix(in oklab, var(--tone) calc(var(--tint) * 1.5), var(--bg-code));
+  box-shadow: inset 0 -3px var(--tone);
+  color: var(--text);
+}
+.targets label:has(:focus-visible) {
+  outline: 2px solid var(--linux);
+  outline-offset: -4px;
+}
+.versions {
+  min-width: 0;
+}
+.summary {
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  /* Three columns would cut the part numbers off. */
+  .targets > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .targets label:has(:checked) {
+    box-shadow: inset 4px 0 var(--tone);
+  }
+  .targets label {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .targets label + label {
+    border-top: 1px solid var(--rule-strong);
+    border-left: 0;
+  }
+  .targets code {
+    font-size: 0.82rem;
+  }
 }
 
 /* Listings ──────────────────────────────────────────────────────────────── */
@@ -463,9 +656,27 @@ pre code {
 .hdr {
   font-weight: 600;
 }
-.str,
+.kw,
+.mac {
+  color: var(--violet);
+}
+.hdr,
+.ty {
+  color: var(--teal);
+}
+.str {
+  color: var(--green);
+}
 .num {
-  color: color-mix(in oklab, var(--text) 74%, var(--linux));
+  color: var(--amber);
+}
+.ok {
+  color: var(--green);
+  font-weight: 600;
+}
+.warn {
+  color: var(--amber);
+  font-weight: 600;
 }
 .caret {
   color: var(--error);
@@ -501,21 +712,21 @@ pre code {
   margin-bottom: 18px;
 }
 
-/* Mistakes ──────────────────────────────────────────────────────────────── */
+/* Tabs ──────────────────────────────────────────────────────────────── */
 
-.mistakes {
+.tabs {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
   border: 1px solid var(--rule);
   border-radius: 6px;
   background: var(--bg-code);
 }
-.mistakes [role='tablist'] {
+.tabs [role='tablist'] {
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--rule);
 }
-.mistakes [role='tab'] {
+.tabs [role='tab'] {
   padding: 16px 20px;
   background: none;
   border: 0;
@@ -525,24 +736,25 @@ pre code {
   text-align: left;
   cursor: pointer;
 }
-.mistakes [role='tab']:hover {
+.tabs [role='tab']:hover {
   color: var(--text);
 }
-.mistakes [role='tab'][aria-selected='true'] {
-  background: var(--bg-band);
+.tabs [role='tab'][aria-selected='true'] {
+  background: color-mix(in oklab, var(--tone) calc(var(--tint) * 1.5), var(--bg-code));
+  box-shadow: inset 4px 0 var(--tone);
   color: var(--text);
   font-weight: 600;
 }
-.diag {
+.panels {
   display: grid;
   min-width: 0;
 }
 /* Panels share one cell, so switching never moves the page. */
-.diag > [role='tabpanel'] {
+.panels > [role='tabpanel'] {
   grid-area: 1 / 1;
   min-width: 0;
 }
-.diag > [role='tabpanel'][hidden] {
+.panels > [role='tabpanel'][hidden] {
   display: block !important;
   visibility: hidden;
 }
@@ -554,7 +766,25 @@ pre code {
   color: var(--error);
   font-weight: 600;
 }
-.diag pre {
+.run-note {
+  padding: 20px 22px 0;
+  max-width: 68ch;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.runs {
+  margin: 56px 0;
+}
+/* Log lines are long and have no columns to keep, so wrap them. */
+.runs pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.runs > p {
+  margin: 8px 0 24px;
+  color: var(--muted);
+}
+.panels pre {
   padding: 14px 22px 20px;
 }
 
@@ -565,8 +795,7 @@ pre code {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
-.exchange-shared,
-.exchange-log {
+.exchange-shared {
   grid-column: 1 / -1;
 }
 .listing-linux {
@@ -630,7 +859,8 @@ tbody td {
   display: inline-flex;
   align-items: baseline;
   gap: 7px;
-  color: var(--text);
+  color: var(--green);
+  font-weight: 500;
 }
 .passed .icon {
   flex: none;
@@ -690,7 +920,7 @@ tbody td {
   vertical-align: middle;
 }
 .bar-on-chip {
-  background: var(--text);
+  background: var(--tone);
 }
 .value {
   color: var(--text);
@@ -726,7 +956,9 @@ tbody td {
 }
 .layer {
   padding: 20px;
-  border: 1px solid var(--rule-strong);
+  background: oklch(var(--wash) var(--hue));
+  border: 1px solid color-mix(in oklab, var(--text) 16%, var(--bg));
+  color: oklch(var(--ink) var(--hue));
   border-radius: 6px;
 }
 .layer h3 a {
@@ -765,20 +997,65 @@ tbody td {
   flex-direction: column;
   gap: 18px;
 }
-.layer-kernel {
-  background: var(--bg-band);
+/* Program, the four layers from left to right, then the kernel. */
+.layer:nth-child(1) {
+  --hue: 290;
+}
+.layer:nth-child(2) {
+  --hue: 22;
+}
+.layer:nth-child(3) {
+  --hue: 88;
+}
+.layer:nth-child(4) {
+  --hue: 155;
+}
+.layer:nth-child(5) {
+  --hue: 322;
+}
+.layer:nth-child(6) {
+  --hue: 258;
+}
+.layer :is(a, p, em, .crate) {
+  color: inherit;
 }
 
 /* Roadmap and start ─────────────────────────────────────────────────────── */
 
+.timeline {
+  display: flex;
+}
+.timeline > div {
+  flex: none;
+}
+/* The group name stays in view while its releases scroll. */
+.timeline h3 {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  padding-right: 28px;
+  margin-bottom: 18px;
+}
+.timeline + .note a + a {
+  margin-left: 20px;
+}
+/* The column width leaves part of a release showing, as a cue to scroll. */
 .releases {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: 16.5rem;
+  width: max-content;
+  /* Room for the dots, which sit on the line and would be clipped. */
+  padding: 6px 0 20px;
 }
 .releases li {
   position: relative;
   padding: 24px 28px 0 0;
-  border-top: 2px solid var(--rule-strong);
+  border-top: 2px solid var(--tone);
+}
+.releases .planned {
+  border-top-style: dashed;
+  border-top-color: var(--rule-strong);
 }
 .releases li::before {
   content: '';
@@ -787,12 +1064,30 @@ tbody td {
   left: 0;
   width: 10px;
   height: 10px;
-  background: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--tone);
   border-radius: 50%;
 }
-.releases time {
+.releases .planned::before {
+  border-color: var(--rule-strong);
+}
+.releases h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.releases .released::before {
+  background: var(--tone);
+}
+.releases time,
+.releases li > span {
+  display: block;
   font-size: 0.92rem;
   color: var(--muted);
+}
+.releases .latest > span {
+  color: var(--tone);
+  font-weight: 600;
 }
 .releases p {
   margin-top: 12px;
@@ -848,6 +1143,17 @@ footer nav a:hover {
   html {
     scroll-behavior: smooth;
   }
+  .targets label,
+  .tabs [role='tab'] {
+    transition:
+      background-color 0.2s,
+      box-shadow 0.2s,
+      color 0.2s;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.35s;
+  }
   .leader {
     stroke-dasharray: 260;
     animation: trace 0.9s ease-out both;
@@ -881,18 +1187,12 @@ footer nav a:hover {
     justify-self: start;
   }
   .layers,
-  .releases {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .releases {
-    row-gap: 40px;
-  }
   .layer-wide,
   .exchange,
-  .mistakes {
+  .tabs {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mistakes [role='tablist'] {
+  .tabs [role='tablist'] {
     border-right: 0;
   }
   .faults {
@@ -906,9 +1206,6 @@ footer nav a:hover {
     font-size: 16px;
   }
   .layers,
-  .releases {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .commands li,
   .defs > div {
     grid-template-columns: minmax(0, 1fr);
@@ -986,5 +1283,101 @@ footer nav a:hover {
   .results tbody th {
     grid-column: 1 / -1;
     margin-bottom: 4px;
+  }
+}
+
+/* High contrast ─────────────────────────────────────────────────────────────
+ * Black and white only. Sides differ by shape and label, results by icon and
+ * text, and selected items by an inverted background.
+ */
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root[data-theme] {
+    --bg: #ffffff;
+    --bg-band: var(--bg);
+    --bg-code: var(--bg);
+    --text: #000000;
+    --muted: var(--text);
+    --rule: var(--text);
+    --rule-strong: var(--text);
+    --linux: var(--text);
+    --firmware: var(--text);
+    --violet: var(--text);
+    --blue: var(--text);
+    --red: var(--text);
+    --purple: var(--text);
+    --teal: var(--text);
+    --green: var(--text);
+    --amber: var(--text);
+    --error: var(--text);
+    --ball: #8c8c8c;
+    --ball-dim: #c4c4c4;
+    --on-tone: var(--bg);
+    --tint: 0%;
+  }
+  :root[data-theme='dark'] {
+    --bg: #000000;
+    --text: #ffffff;
+    --ball: #808080;
+    --ball-dim: #4d4d4d;
+  }
+  a {
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+  }
+  .button {
+    text-decoration: none;
+  }
+  .targets label:has(:checked),
+  .tabs [role='tab'][aria-selected='true'] {
+    background: var(--text);
+    box-shadow: none;
+    color: var(--bg);
+  }
+  .pad-firmware {
+    fill: var(--bg);
+    stroke: var(--text);
+    stroke-width: 1.2;
+  }
+  .leader-firmware {
+    stroke-dasharray: 3 2;
+    animation: none;
+  }
+  .logo-mark .b {
+    background: var(--bg);
+    border: 2px solid var(--text);
+  }
+  main > #transports {
+    --fill: var(--bg);
+  }
+  .layer {
+    background: var(--bg);
+    border-color: var(--text);
+    color: var(--text);
+  }
+  .bar {
+    background: var(--bg);
+    border: 2px solid var(--text);
+  }
+  .bar-on-chip {
+    background: var(--text);
+  }
+}
+
+/* The system palette replaces backgrounds, so keep the ones that carry meaning. */
+@media (forced-colors: active) {
+  :root[data-theme] {
+    --bg: Canvas;
+    --text: CanvasText;
+    --ball: GrayText;
+    --ball-dim: GrayText;
+  }
+  .mark,
+  .bar,
+  .logo-mark span,
+  .releases li::before,
+  .targets label:has(:checked),
+  .tabs [role='tab'][aria-selected='true'] {
+    forced-color-adjust: none;
   }
 }

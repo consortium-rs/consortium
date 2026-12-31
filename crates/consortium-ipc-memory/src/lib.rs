@@ -25,7 +25,7 @@
 //! direction owns a separate slot. Use [`SharedMemoryTransport::new_acked`]
 //! when both peers have dedicated acknowledgement lines.
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/ipc.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/communication/index.html)
 
 #[cfg(feature = "alloc")]
 extern crate alloc;

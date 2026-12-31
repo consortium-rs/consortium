@@ -1,0 +1,35 @@
+[profile]
+chip        = "mimx9596xvtxnac"
+devkit      = "imx95-15x15-frdm"
+shared      = "../../shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm7   = "./mcu"
+
+[remoteproc.cm7]
+vector = { length = 0x00001000, origin = 0x00000000, reserve = false }
+flash  = { length = 0x0003F000, origin = 0x00001000, reserve = false }
+ram    = { length = 0x00040000, origin = 0x20000000, reserve = false }
+
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu7"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm7"
+party.linux   = { chan = 6, type = "Command" }
+party.cm7     = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x88300000, length = 0x4000 }
+mtu           = 128
+
+[peripheral.lpi2c2]
+owner   = "ap"
+pin.scl = "I2C2_SCL"
+pin.sda = "I2C2_SDA"
+
+[peripheral.lpuart3]
+owner  = "cm7"
+pin.tx = "GPIO_IO14"
+pin.rx = "GPIO_IO15"

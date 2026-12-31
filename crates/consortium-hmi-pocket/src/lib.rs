@@ -23,7 +23,7 @@
 //! [`FrameRenderer`] writes RGBA8 or XRGB8888 pixels into a caller-owned buffer.
 //! Enable `shell` for the optional desktop window.
 //!
-//! [Consortium guide](https://book.csti.dev/content/introduction/hmi.html)
+//! [Consortium guide](https://book.csti.dev/content/reference/expansion/index.html#user-interfaces)
 
 mod error;
 mod pad;

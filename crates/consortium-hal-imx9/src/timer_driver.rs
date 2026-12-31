@@ -491,7 +491,7 @@ pub fn on_timer_interrupt() {
 /// read through CCM on i.MX 93, and taken from the installed
 /// [`Clocks`](crate::clock::Clocks) snapshot on i.MX 95/952, where generated
 /// `init()` reads BUSAON with `CLOCK_RATE_GET` before calling this (400/3 MHz on
-/// the FRDM-i.MX95's System Manager configuration). The driver uses NVIC
+/// the FRDM-IMX95's System Manager configuration). The driver uses NVIC
 /// priority `0x80`. Any `embassy-time` `tick-hz-*` rate works; the driver
 /// converts. On i.MX 95/952 the System Manager must leave LPIT1 clocked and
 /// accessible to the CM7, since its root is shared and the M7 never gates it;

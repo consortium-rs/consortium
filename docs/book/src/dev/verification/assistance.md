@@ -21,7 +21,7 @@ target builds and observations on a physical board separate in reports.
 
 ## Board-specific limits
 
-- **FRDM-i.MX93**. Preserve the [secure-stage grants](../stale/secure-stage.md#rules-the-prototype-paid-for)
+- **FRDM-IMX93**. Preserve the [secure-stage grants](../stale/secure-stage.md#rules-the-prototype-paid-for)
   for system TCM blocks 3–14 and 20–28 and secure write access to CCM/ANATOP
   (`0x6644`). Wider grants or `0x0044` caused resets on restart. Rerun
   [P7](index.md#frdm-imx93-sup-c29) after changing either policy.

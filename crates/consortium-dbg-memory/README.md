@@ -14,6 +14,6 @@ The default `host` feature provides `host::HostRing`. A short receive buffer
 leaves the packet unread. Reset the decoder when the writer epoch changes.
 Use `consortium-runtime-app` with `decode` and the matching firmware ELF.
 
-[Guide](https://book.csti.dev/communication/index.html#debug-output)
+[Guide](https://book.csti.dev/content/reference/communication/index.html#debug-output)
 
 License: Apache-2.0

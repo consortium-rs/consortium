@@ -66,7 +66,7 @@ Preserve the PMI ABI and verify the Secure image layout before enabling PSA.
 
 Build `consortium-cry-ele` as the direct NXP provider for i.MX 93, 95 and 952.
 The [HAL UID check](archive/2026/board-runs.md#ele-uid--sup-d21) proved one GET_INFO
-exchange on the FRDM-i.MX95. It gives no assurance about access to other services.
+exchange on the FRDM-IMX95. It gives no assurance about access to other services.
 Keep that narrow HAL API usable independently of Expansion.
 
 - [ ] **C3.1 Inventory** _(v0.16)_ Inventory the supported NXP SDK calls, licenses, firmware versions and grants by core. Publish a capability matrix with explicit gaps.

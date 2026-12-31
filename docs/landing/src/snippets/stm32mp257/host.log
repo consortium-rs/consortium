@@ -1,0 +1,11 @@
+2026-12-21T14:55:10.526307Z  INFO melt_pot_stm32mp25_app: melt-pot: CA35 application started; IPC bring-up complete
+2026-12-21T14:55:10.526461Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(1)
+2026-12-21T14:55:10.526759Z  INFO melt_pot_stm32mp25_app::hil: HIL A12 PASS message read: seq=0 temp_mdc=20000
+2026-12-21T14:55:10.561775Z  INFO consortium::dbg: sensor seq=0 temp_mdc=20000 core="cm33"
+2026-12-21T14:55:10.562159Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(1) core="cm33"
+2026-12-21T14:55:11.529635Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(1)
+2026-12-21T14:55:11.569046Z  INFO consortium::dbg: sensor seq=1 temp_mdc=20500 core="cm33"
+2026-12-21T14:55:11.569573Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(1) core="cm33"
+2026-12-21T14:55:12.531962Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(1)
+2026-12-21T14:55:12.574736Z  INFO consortium::dbg: sensor seq=2 temp_mdc=21000 core="cm33"
+2026-12-21T14:55:12.575270Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(1) core="cm33"

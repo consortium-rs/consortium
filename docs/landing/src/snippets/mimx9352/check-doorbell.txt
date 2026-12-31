@@ -1,0 +1,7 @@
+error[CFG0205]: doorbell 'MU1' channel 6 is assigned more than once: 'cm33' and 'linux' both use it
+   ┌─ Consortium.toml:17:26
+   │
+17 │ party.linux   = { chan = 6, type = "Command" }
+   │                          ^
+18 │ party.cm33    = { chan = 6, type = "SensorReading" }
+   │                          - also declared here

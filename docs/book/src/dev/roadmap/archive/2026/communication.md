@@ -59,7 +59,7 @@
   - [ ] **[COM-B1.7 Board runs](../../../stale/com-b1-rpmsg.md#com-b17-board-runs).**
         The [graded suites](../../../verification/index.md#rpmsg-board-runs) are available. Hardware evidence is pending.
   - [ ] **[COM-B1.8 Debug logging](../../../stale/com-b1-rpmsg.md#com-b18-debug-logging).**
-        The [two backends](../../../../communication/index.md#debug-output) are implemented. Board congestion, reconnect and panic checks remain open on IPCC and MU. The MCU runtime owns logging and panic
+        The [two backends](../../../../content/reference/communication/index.md#debug-output) are implemented. Board congestion, reconnect and panic checks remain open on IPCC and MU. The MCU runtime owns logging and panic
         handling. The app runtime owns decoding and sessions. A slow or missing console must never
         block firmware or exhaust application IPC buffers.
 - [ ] **`COM-B2` FFI: C interop and a Zenoh bridge.** `consortium-ffi` was a stub (removed in `CLN-B`) whose

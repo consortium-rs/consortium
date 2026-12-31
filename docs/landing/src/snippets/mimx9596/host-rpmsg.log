@@ -1,0 +1,10 @@
+board=imx95 mode=debug seconds=600 restarts=10
+…
+2026-12-30T12:15:07.375424Z  INFO consortium_runtime_app::rpmsg_console: debug connected core="cm7"
+2026-12-30T12:15:07.375602Z  WARN consortium_runtime_app::rpmsg_console: debug records lost core="cm7" count=299
+2026-12-30T12:15:07.375676Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"
+2026-12-30T12:15:07.375706Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"
+2026-12-30T12:15:07.375775Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"
+2026-12-30T12:15:07.375850Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"
+2026-12-30T12:15:07.375931Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"
+2026-12-30T12:15:07.376013Z  INFO consortium::dbg: HIL RPMsg echo 495 core="cm7"

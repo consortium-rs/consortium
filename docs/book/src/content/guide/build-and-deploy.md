@@ -44,7 +44,7 @@ boundaries:
 7. assemble `dist/`; and
 8. optionally hand the tree to BitBake.
 
-On STM32MP23 and STM32MP25, the generated `memory.x` starts `FLASH` at the
+On STM32MP2, the generated `memory.x` starts `FLASH` at the
 vector origin (`0x80100000` by default). The first page holds the vectors.
 `_stext` keeps code at `0x80101000`. Keep the vector and code windows adjacent
 when overriding their addresses. The builder checks the linked addresses
@@ -230,7 +230,7 @@ dist/
 application-facing files. It is used to generate paths in the systemd unit and runtime
 configuration; `csti` never writes to that path on the build host or target.
 
-See [Granting resources on the board](../../support/grants.md) for applying the staged platform files.
+See [Granting resources on the board](../reference/support/grants.md) for applying the staged platform files.
 
 ## Toolchain inputs
 

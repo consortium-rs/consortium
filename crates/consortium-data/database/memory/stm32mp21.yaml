@@ -5,6 +5,40 @@ interrupt_parent: intc
 cp:
   - name: cm33
     variant: remote
+remoteproc:
+  cm33:
+    # ST's `stm32mp215f-dk-resmem.dtsi` (linux v6.6-stm32mp) reserves the same DDR
+    # windows as the STM32MP25: cm33_cube_fw, cm33_cube_data and ipc_shmem_1.
+    compatible: st,stm32mp2-m33
+    vector_section: .isr_vectors
+    vector_placement: flash
+    vector:
+      name: NS_VECTOR_TBL
+      read: true
+      write: true
+      execute: true
+      window:
+        origin: 0x80100000
+        length: 0x00001000
+        reserve: true
+    flash:
+      origin: 0x80101000
+      length: 0x007ff000
+      reserve: true
+    shmem:
+      name: SHMEM
+      read: true
+      write: true
+      execute: true
+      window:
+        # Last page of IPC_SHMEM, immediately before Linux vring0.
+        origin: 0x812f7000
+        length: 0x00001000
+        reserve: true
+    ram:
+      origin: 0x80a00000
+      length: 0x00100000
+      reserve: true
 memory:
   trm_page: [185]
   aliases:

@@ -17,10 +17,10 @@ services both virtqueues. It uses TR1 for notifications. Polling keeps this
 small example busy while idle. It assumes Linux boots a fresh controller
 through remoteproc. Restart firmware to renegotiate the transport.
 
-| Board       | Vector address                               | Linux resource table | Vring pair                 | Buffer pool  |
-| ----------- | -------------------------------------------- | -------------------- | -------------------------- | ------------ |
-| FRDM-i.MX93 | `0x0ffe0000` secure, `0x0ffe2000` non-secure | `0x2001e000`         | `0xa4000000`, `0xa4008000` | `0xa4020000` |
-| FRDM-i.MX95 | `0x00000000`                                 | `0x88220000`         | `0x88000000`, `0x88008000` | `0x88020000` |
+| Board      | Vector address                               | Linux resource table | Vring pair                 | Buffer pool  |
+| ---------- | -------------------------------------------- | -------------------- | -------------------------- | ------------ |
+| FRDM-IMX93 | `0x0ffe0000` secure, `0x0ffe2000` non-secure | `0x2001e000`         | `0xa4000000`, `0xa4008000` | `0xa4020000` |
+| FRDM-IMX95 | `0x00000000`                                 | `0x88220000`         | `0x88000000`, `0x88008000` | `0x88020000` |
 
 On i.MX 93, [secure startup](imx9/secure.c) opens the MU clock and waits
 for Linux to set DRIVER_OK. It copies status, negotiated features and the

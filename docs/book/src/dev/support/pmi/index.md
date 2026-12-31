@@ -1,6 +1,6 @@
 # Platform management internals
 
-[Platform management](../../../support/platform.md) describes what a driver
+[Platform management](../../../content/reference/support/platform.md) describes what a driver
 user observes. The implementation has two interfaces in `consortium-hal`.
 
 | Interface                              | Lifetime                                  | Operation                                                                        |

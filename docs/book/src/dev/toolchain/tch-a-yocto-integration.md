@@ -23,7 +23,7 @@ with the vendor's Yocto release. Reuse the existing analyses. The BSP still comp
   replaces `[dts] base`. With fragments, a custom board needs none of this: the user
   includes `consortium.dtsi` in their own build.
 - **Snapshots against vendor kernels.** OpenSTLinux and NXP `linux-imx`, the kernels
-  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-i.MX95's CM7
+  the boards run. Mainline lacks STM32MP25's IPCC and `m33` nodes and FRDM-IMX95's CM7
   node, and places i.MX 93's `mu1` elsewhere.
 
 ## A2 Boot configuration

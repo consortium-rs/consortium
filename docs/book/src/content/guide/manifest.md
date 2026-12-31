@@ -149,7 +149,7 @@ limit is 495 bytes between Consortium endpoints or 496 with a foreign peer.
   and `config.ack`. Linux manages the rings and buffers. Run `csti check`
   with `--linux` to check the selected board's reservations.
 
-See [connecting the generated channel](../../communication/index.md#rpmsg).
+See [connecting the generated channel](../reference/communication/index.md#rpmsg).
 
 ### Wired endpoints
 
@@ -183,7 +183,7 @@ config = { pattern = "can", tx_id = 0x220, rx_id = 0x221, bitrate = 500_000 }
 Use opposite roles and swap the local `tx` and `rx` message types at the peer.
 Match the codec (default `postcard`) and payload MTU (16–65,535 bytes).
 The role orders the types in the hello fingerprint. Connect each endpoint
-independently with [the channel token](../../communication/index.md#wired-links).
+independently with [the channel token](../reference/communication/index.md#wired-links).
 
 - UART uses 8N1 and a shared byte-sized `chan`. Set `rts_cts = true` only
   with both pins routed. Omit `dma` for interrupt-driven reception. For
@@ -224,7 +224,7 @@ mtu    = 64
 For `backend = "rpmsg"`, replace `memory` with `link` naming an existing
 Consortium RPMsg channel on the same core. An optional `address` reserves
 a distinct endpoint below 1024, excluding 53. Set `mtu` to 1–255 encoded
-bytes. See [debug output and migration](../../communication/index.md#debug-output).
+bytes. See [debug output and migration](../reference/communication/index.md#debug-output).
 
 ### `[dts]`
 

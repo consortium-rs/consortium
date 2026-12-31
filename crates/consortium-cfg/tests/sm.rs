@@ -200,7 +200,7 @@ const BOARD_PROJECTS: &[&str] = &[
     "melt-pot",
 ];
 
-/// The fixed FRDM-i.MX95 image boots `mx95frdmrpmsg.cfg`. Every line a
+/// The fixed FRDM-IMX95 image boots `mx95frdmrpmsg.cfg`. Every line a
 /// board test needs is already in it, so no board run waits on a System
 /// Manager rebuild.
 #[test]

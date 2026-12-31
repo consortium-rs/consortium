@@ -1,0 +1,5 @@
+2026-12-04T09:14:24.960783Z  INFO melt_pot_imx95_app::hmi: HIL H1 PASS Wayland socket /run/user/0/wayland-0
+2026-12-04T09:14:25.019510Z  INFO melt_pot_imx95_app::hmi: HIL H3 PASS UI mounted
+2026-12-04T09:14:25.020357Z  INFO melt_pot_imx95_app::hmi: HIL H2 PASS loaded /opt/consortium/hmi/melt-pot-main.js (logical 512x300)
+2026-12-04T09:14:25.255286Z  INFO melt_pot_imx95_app::hmi: HIL H4 PASS UI shows CM7 reading seq=0 temp_mdc=20000
+2026-12-04T09:14:35.134200Z  INFO melt_pot_imx95_app::hmi: HIL H5 PASS 600 frames in 10.1s (59.3 fps), 99 polls, UI seq=10 CA55 seq=Some(10)

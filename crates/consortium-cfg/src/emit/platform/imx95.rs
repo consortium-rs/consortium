@@ -185,7 +185,7 @@ pub(crate) fn plan(ir: &SystemIr, report: &mut Report<'_>) -> Result<Option<Plan
         (
             "i.MX 95",
             "imx95-sm.cfg.snippet",
-            "the FRDM-i.MX95 boots `configs/other/mx95frdmrpmsg.cfg`",
+            "the FRDM-IMX95 boots `configs/other/mx95frdmrpmsg.cfg`",
         )
     };
     let mut plan = Plan {
@@ -744,7 +744,7 @@ impl Plan {
              `imx-system-manager` bbappend), rebuild and flash it.\n\
              4. Disable in Linux's device tree every node whose device moved to the M7: \
              `consortium.dtsi` does this for the devices this manifest gives it.\n\n\
-             [Granting resources on the board](https://book.csti.dev/support/grants.html#imx-95-and-952) walks through these steps.\n",
+             [Granting resources on the board](https://book.csti.dev/content/reference/support/grants.html#imx-95-and-952) walks through these steps.\n",
         );
         writeln!(out, "\nOf the shipped configurations, {}.", self.board).unwrap();
         out

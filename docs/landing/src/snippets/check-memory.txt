@@ -1,5 +1,0 @@
-error[CFG0406]: ipc.channel[0].config.memory (0x63000, len 0x4000) is not a valid MPU region: base must be aligned to the region size. ARMv7-M/ARMv8-M MPU regions must have a power-of-two size of at least 32 bytes, with the base aligned to the size
-   ┌─ Consortium.toml:64:26
-   │
-64 │ config.memory = { base = 0x00063000, length = 0x4000 }
-   │                          ^^^^^^^^^^

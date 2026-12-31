@@ -35,7 +35,7 @@
 # The Rust compile targets are looked up from the embedded chip database for
 # this chip (CM7 firmware target and CA55 application target).
 chip = "mimx9596xvt"
-# FRDM-i.MX95 (15x15). Matched against the vendor DTS database by full file
+# FRDM-IMX95 (15x15). Matched against the vendor DTS database by full file
 # stem; see `arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts`, which carries
 # the vring/vdev/resource-table reservations and enables MU7. Mainline's copy
 # declares no `remoteproc-cm7` node, so build against a kernel tree that does

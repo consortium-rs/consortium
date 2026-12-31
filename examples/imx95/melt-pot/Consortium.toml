@@ -10,7 +10,7 @@
 chip = "mimx9596xvt"
 # Development board whose device tree the Linux device tree is built on. Its full
 # file stem is matched against the vendor DTS database; omit it to build on the
-# generic `imx95.dtsi` instead. FRDM-i.MX95 (15x15); see
+# generic `imx95.dtsi` instead. FRDM-IMX95 (15x15); see
 # `hil/bringup/Consortium.toml` for what this board needs from its BSP.
 devkit      = "imx95-15x15-frdm"
 shared      = "../../shared"

@@ -20,8 +20,11 @@ const MARGIN = 44
 const SIDE_NAMES: Record<Side, string> = { linux: 'Linux', firmware: 'firmware' }
 
 function padKind(name: string): string {
-  if (/^(VSS|VDD|VCC|VREF)/.test(name)) return 'supply'
-  return /^P[A-Z]\d+$/.test(name) ? 'io' : 'fixed'
+  if (/^(VSS|VDD|VCC|VREF|NVCC|NC)/.test(name)) return 'supply'
+  // STM32 port pins, and the i.MX pads that go through its pin multiplexer.
+  return /^(P[A-Z]\d+$|GPIO_|ENET\d|SD\d|I2C\d|UART\d|SAI\d|PDM_|CCM_|DAP_|XSPI\d|WDOG)/.test(name)
+    ? 'io'
+    : 'fixed'
 }
 
 /** Linux pads are squares and firmware pads circles, so color is not alone. */
@@ -31,7 +34,8 @@ function assignedPad(side: Side, x: number, y: number): string {
     : `<circle class="pad-firmware" cx="${x}" cy="${y}" r="5"/>`
 }
 
-export function packageMap(figure: PackageFigure, data: PackageData): string {
+/** `frameUm` is the largest body on the page, so that all are drawn to one scale. */
+export function packageMap(figure: PackageFigure, data: PackageData, frameUm: number): string {
   const half = figure.bodyUm / UNIT_UM / 2
   const at = (ball: string): [number, number] => {
     const xy = data.xy[ball]
@@ -66,11 +70,14 @@ export function packageMap(figure: PackageFigure, data: PackageData): string {
       .map(([, pad]) => pad)
       .join('  ')
     const [first, second] = dir < 0 ? [bar - 19, bar - 7] : [bar + 15, bar + 28]
-    const x = Math.min(...xs)
+    // Labels of pads near the right edge end at the pad instead of starting there.
+    const atEnd = Math.max(...xs) > half / 2
+    const x = atEnd ? Math.max(...xs) + 4 : Math.min(...xs)
+    const anchor = atEnd ? ' text-anchor="end"' : ''
     callouts.push(`
     <path class="leader leader-${group.side}" d="${lines.join('')}"/>
-    <text class="callout" x="${x}" y="${first}">${esc(group.label)}</text>
-    <text class="callout-pads" x="${x}" y="${second}">${esc(pads)}</text>`)
+    <text class="callout" x="${x}" y="${first}"${anchor}>${esc(group.label)}</text>
+    <text class="callout-pads" x="${x}" y="${second}"${anchor}>${esc(pads)}</text>`)
   }
 
   const balls = Object.entries(data.balls)
@@ -81,7 +88,8 @@ export function packageMap(figure: PackageFigure, data: PackageData): string {
     })
     .join('')
 
-  const box = [-half - 2, -half - MARGIN, half * 2 + 4, (half + MARGIN) * 2].join(' ')
+  const frame = frameUm / UNIT_UM / 2
+  const box = [-frame - 2, -frame - MARGIN, frame * 2 + 4, (frame + MARGIN) * 2].join(' ')
   return `
   <svg class="package" viewBox="${box}" role="img" aria-label="${esc(figure.alt)}">
     <rect class="body" x="${-half}" y="${-half}" width="${half * 2}" height="${half * 2}" rx="5"/>

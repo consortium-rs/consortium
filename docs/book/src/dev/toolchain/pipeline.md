@@ -1,6 +1,6 @@
 # Configuration pipeline
 
-The [toolchain reference](../../toolchain/index.md) describes the command-line
+The [toolchain reference](../../content/reference/toolchain/index.md) describes the command-line
 results. The compiler in `consortium-cfg` represents progress with four phase
 types. The transition between phases is the boundary at which a fact becomes
 available to consumers.

@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! SUP-C3.6 board run on the FRDM-i.MX95: what generated `init()` did over SCMI.
+//! SUP-C3.6 board run on the FRDM-IMX95: what generated `init()` did over SCMI.
 //!
 //! Only the `hil/platform/Consortium.toml` and `hil/refusal/Consortium.toml` builds
 //! compile this. It runs once

@@ -118,7 +118,7 @@ fn ball_count_and_body_follow_the_package_name() {
     }
 }
 
-/// Against NXP's pin configuration for the FRDM-i.MX95 (`pin_num` in its `pin_mux.c`).
+/// Against NXP's pin configuration for the FRDM-IMX95 (`pin_num` in its `pin_mux.c`).
 #[test]
 fn imx95_balls_match_the_frdm_board() {
     let path = files("ball-maps")

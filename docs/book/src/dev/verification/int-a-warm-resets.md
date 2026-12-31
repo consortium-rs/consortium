@@ -7,7 +7,7 @@ The [problem statement](rerun-state.md) records the failures that started this w
 ## Goal
 
 Most board results are valid only from a power-on reset. INT-A is done when the platform suite passes **five times in a row** on
-STM32MP257F-DK, FRDM-i.MX93 and FRDM-i.MX95 for each supported event, with no power cycle in between:
+STM32MP257F-DK, FRDM-IMX93 and FRDM-IMX95 for each supported event, with no power cycle in between:
 
 | Event                   | How it is driven                                  | State                                            |
 | ----------------------- | ------------------------------------------------- | ------------------------------------------------ |
@@ -27,7 +27,7 @@ event, but by memory type (DDR, OCRAM) and not by what is stored there. The fami
 place the controller core's program differently, and that changes what a stale run can
 find:
 
-| State                      | STM32MP257F-DK (CM33)                     | FRDM-i.MX93 (CM33)                         | i.MX 95/952 (CM7)                                                                                                                                                                                       |
+| State                      | STM32MP257F-DK (CM33)                     | FRDM-IMX93 (CM33)                          | i.MX 95/952 (CM7)                                                                                                                                                                                       |
 | -------------------------- | ----------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Firmware image and statics | DDR (`0x80100000..`, RAM at `0x80a00000`) | TCM (code `0x0FFE0000`, data `0x20000000`) | DDR `0x80000000..` (the database's EVK layout); TCM on the FRDM today, through the melt-pot manifests' `[remoteproc.cm7]` override, because the FRDM's RPMsg SM configuration grants Linux only the TCM |
 | IPC window (melt-pot)      | SRAM2 (`0x20064000`)                      | OCRAM (`0x20480000`)                       | DDR (`0x88300000`)                                                                                                                                                                                      |

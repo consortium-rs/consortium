@@ -205,7 +205,7 @@ platform-specific crates. Never assume all chip features can be enabled together
   `docs/book/src/dev/` and register new chapters in `docs/book/src/SUMMARY.md`.
   Keep subsystem instructions in the relevant assistance chapter and link to
   designs for details. Keep this file focused on shared rules.
-- The six layer references after User Guide describe current behavior for
+- The six layer references in `docs/book/src/content/reference/` describe current behavior for
   application authors. Keep implementation details in Development Notes.
   Check the [roadmap](docs/book/src/dev/roadmap/index.md) before archiving a plan.
   Keep unfinished work active and preserve engineering logs.

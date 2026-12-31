@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! FRDM-i.MX95 DMA check under NXP's RPMsg System Manager configuration.
+//! FRDM-IMX95 DMA check under NXP's RPMsg System Manager configuration.
 //!
 //! EDMA2 channels 2/3 and LPUART3 belong to the M7. Route LPUART3 TX
 //! request 17 to EDMA5_2_CH2, poll its TCD completion, and compare the

@@ -103,7 +103,7 @@ pub(super) fn regions(database: &ChipDatabase) -> [RemoteprocNamedRegion; 2] {
             // `.data`, `.gnu.sgstubs`, `.bss` or `.uninit`, a `SYMBOL = .;` that
             // follows would take this section's end in `S_RAM`. After `.bss` it made
             // `__ebss` the end of `.s_state`, below `__sbss`, so `Reset`'s zeroing
-            // loop ran off the end of RAM (FRDM-i.MX93, 2026-12-21).
+            // loop ran off the end of RAM (FRDM-IMX93, 2026-12-21).
             sections: vec![keep(".s_state", &[".s3_state"], ".got")],
         },
     ]

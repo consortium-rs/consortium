@@ -269,7 +269,7 @@ fn user_data_does_not_load_into_the_secure_blocks() {
 
 /// cortex-m-rt's `Reset` zeroes `__sbss..__ebss`. With `.s_state` inserted after
 /// `.bss`, `__ebss` became the end of `.s_state` in `S_RAM`, below `__sbss`, and the
-/// FRDM-i.MX93 bus-faulted in that loop (2026-12-21).
+/// FRDM-IMX93 bus-faulted in that loop (2026-12-21).
 #[test]
 fn startup_ranges_run_forwards_outside_the_stage() {
     let mut image = Fixture::secure();

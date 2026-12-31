@@ -12,6 +12,24 @@ export type Lang = 'rust' | 'toml' | 'log' | 'diag'
 /** Which side of the chip something belongs to. Sets its color and mark. */
 export type Side = 'linux' | 'firmware'
 
+/** The chips the running example is shown for. Snippets live in a folder per id. */
+export type TargetId = 'stm32mp257' | 'mimx9352' | 'mimx9596'
+
+/** One version of the running example: a chip, its board and its pins. */
+export interface Target {
+  id: TargetId
+  /** Family name, e.g. "i.MX 93". */
+  name: string
+  /** Full ordering code of the chip on the board. */
+  part: string
+  board: string
+  /** Name `csti new --chip` takes. */
+  chip: string
+  figure: PackageFigure
+  /** Rich text. What the manifest assigns, below the manifest's lede. */
+  summary: string
+}
+
 export interface Link {
   label: string
   href: string
@@ -20,9 +38,11 @@ export interface Link {
 export interface CodePanel {
   /** File name shown above the code. */
   title: string
-  /** File name under `src/snippets/`. */
+  /** File name under `src/snippets/`, or under the chip's folder if `perTarget`. */
   snippet: string
   lang: Lang
+  /** One snippet per chip, e.g. `mimx9352/manifest.toml`. */
+  perTarget?: boolean
   /** Marks the panel as one core's program. */
   side?: Side
 }
@@ -67,6 +87,7 @@ export interface Output {
 
 export interface Mistake {
   label: string
+  /** File name in each chip's snippet folder. */
   snippet: string
 }
 
@@ -82,7 +103,7 @@ export interface Transport {
   onHardware: boolean
 }
 
-export type Result = 'pass' | 'not-run' | 'no-suite'
+export type Result = 'pass' | 'not-run' | 'blocked' | 'no-suite'
 
 export interface Check {
   name: string
@@ -130,13 +151,24 @@ export interface Layer {
 
 export interface Release {
   version: string
-  /** ISO date of the release. */
+  /** ISO date. After `cycles.dayZero`, the build fails unless releases are 42 days apart. */
   date: string
-  dateLabel: string
   shows: string
 }
 
+/** A log excerpt from a board. */
+export interface Run {
+  label: string
+  /** File name in each chip's snippet folder. */
+  snippet: string
+  /** Set when the run exists on one board only. It then shows whichever chip is selected. */
+  only?: TargetId
+  /** Rich text. What the lines mean. */
+  note: string
+}
+
 export interface Command {
+  /** `{chip}` becomes the selected chip's name. */
   cmd: string
   /** Rich text. */
   desc: string
@@ -146,6 +178,8 @@ export interface Site {
   meta: { title: string; description: string; url: string }
   links: { github: string; docs: string }
   nav: Link[]
+  /** Versions of the example. The first is shown until the reader picks another. */
+  targets: { label: string; items: [Target, ...Target[]] }
   hero: {
     title: string
     /** Rich text. */
@@ -154,13 +188,17 @@ export interface Site {
     primary: Link
     status: Link
     statusNote: string
-    figure: PackageFigure
   }
   manifest: SectionHead & { code: CodePanel; outputsTitle: string; outputs: Output[] }
   check: SectionHead & { mistakes: Mistake[]; footnote: string }
-  code: SectionHead & { shared: CodePanel; sides: CodePanel[]; log: CodePanel; logNote: string }
+  code: SectionHead & {
+    shared: CodePanel
+    sides: CodePanel[]
+    logs: { title: string; lede: string; items: Run[] }
+  }
   transports: SectionHead & { items: Transport[]; footnote: string }
   boards: SectionHead & {
+    runs: { title: string; lede: string; items: Run[] }
     columns: string[]
     checks: Check[]
     footnote: string
@@ -170,7 +208,15 @@ export interface Site {
   }
   faults: SectionHead & { items: Fault[]; checkersTitle: string; checkers: Checker[]; more: Link }
   architecture: SectionHead & { roots: Layer; layers: Layer[]; kernel: Layer; more: Link }
-  roadmap: SectionHead & { releases: Release[]; later: string; more: Link }
+  roadmap: SectionHead & {
+    /** The latest published version. */
+    released: string
+    /** Heading for the releases up to `cycles.dayZero`. */
+    before: string
+    cycles: { title: string; dayZero: string }
+    releases: Release[]
+    links: Link[]
+  }
   start: SectionHead & { commands: Command[]; links: Link[] }
   footer: { copyright: string; links: Link[] }
 }

@@ -4,8 +4,17 @@ Build, inspect and stage a Consortium project from `Consortium.toml`.
 
 ```bash
 cargo install csti
-csti new --help
+csti new my-soc --chip stm32mp25
 ```
+
+`--chip` takes a family and as many of its suffixes as you know: `stm32mp25`,
+`stm32mp257`, or `stm32mp257fak`. `csti new` asks for the rest, up to the package letters.
+Type to filter the choices, or use the arrow keys. A script has nobody to ask, so give it
+the part up to its package letters.
+
+Families: `stm32mp21`, `stm32mp23`, `stm32mp25`, `mimx93`, `mimx95` and `mimx952`. The
+templates for `stm32mp21`, `stm32mp23` and `mimx952` have not run on hardware yet. Run
+`csti new --help` for the other options.
 
 From the project directory, fetch dependencies, type-check the endpoints
 and build a local deployment tree.

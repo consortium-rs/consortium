@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! SUP-A4 hardware check (FRDM-i.MX93), logged as `HWCHK-I2C` lines: an
+//! SUP-A4 hardware check (FRDM-IMX93), logged as `HWCHK-I2C` lines: an
 //! async driver built from the generated `Irqs`, and a reborrow round trip.
 //!
 //! LPI2C2 stays with Linux for the PMIC. The DMA and platform suites give

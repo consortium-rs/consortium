@@ -1,7 +1,7 @@
 // Copyright 2026 Ethan Wu
 // SPDX-License-Identifier: Apache-2.0
 
-// FRDM-i.MX93 boots the M33 in secure state. This file runs entirely in
+// FRDM-IMX93 boots the M33 in secure state. This file runs entirely in
 // the first 8 KiB of code TCM and uses only the secure 4 KiB stack.
 #include "platform.h"
 #include "PERI_CCM.h"
