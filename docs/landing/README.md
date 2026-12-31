@@ -11,6 +11,10 @@ vp run build        # type-check and write dist/
 vp preview          # serve dist/
 ```
 
+`public/404.html` makes Cloudflare Pages answer a missing file with a real 404. Without
+it, Pages sends the home page instead, and a browser can cache that as a stylesheet
+during a deploy.
+
 ## Editing content
 
 | What                                          | Where                       |
