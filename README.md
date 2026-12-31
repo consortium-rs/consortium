@@ -7,120 +7,96 @@
 [![website](https://img.shields.io/badge/website-csti.dev-0b7285)](https://csti.dev)
 [![book](https://img.shields.io/badge/book-book.csti.dev-0b7285)](https://book.csti.dev)
 
-<!-- Not wired up yet:
-[![codecov](https://codecov.io/gh/consortium-rs/consortium/branch/main/graph/badge.svg)](https://codecov.io/gh/consortium-rs/consortium)
-[![CodSpeed](https://img.shields.io/badge/codspeed-benchmarks-1f2937)](https://codspeed.io/consortium-rs/consortium)
-[![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/)
--->
+**One manifest for Linux and firmware.**
 
-A Rust workspace for heterogeneous multiprocessing (HMP/AMP) systems — SoCs such as
-STM32MP2 and i.MX 9 that pair a Linux-capable A-core with Cortex-M, Cortex-R, or RISC-V
-real-time cores. Consortium describes the whole system in one `Consortium.toml` manifest
-and generates the cross-core glue from it: typed async IPC endpoints, device-tree and
-UIO plumbing, firmware bring-up, and a staged deployment tree.
+Some chips run Linux on one set of cores and real-time firmware on another. Consortium is
+a Rust framework for building both sides as one project. You describe the system in
+`Consortium.toml`, and the `csti` tool checks it and generates the setup code for each side.
 
 > [!NOTE]
-> Early-stage and moving quickly. The API may change significantly between releases.
-> Prefer the crate sources and [the book](https://book.csti.dev) over older design notes.
+> Consortium is at an early stage. APIs still change between releases.
 
-## Objective
+## What you can do
 
-Cross-core integration on these SoCs is normally assembled by hand: a device tree edited
-in one place, a remoteproc or RPMsg channel in another, a shared-memory layout agreed by
-comment, message structs duplicated on both sides and kept in sync by discipline. Every
-one of those seams is a place where the two cores can silently disagree.
+- **Send Rust types between Linux and firmware** over shared memory, RPMsg, UART or CAN.
+  The channel code stays the same when you change the transport.
+- **Check a design before you have a board.** `csti check` finds conflicts in pins, clocks,
+  memory and ownership. `csti eda check` compares a KiCad netlist with the manifest.
+- **Build and package both sides** with `csti build`: the Linux application, the firmware,
+  device-tree changes and the files to deploy.
+- **Write async firmware** on Embassy with drivers for GPIO, UART, SPI, I²C, CAN, ADC, PWM,
+  timers and DMA.
+- **Restart either side.** The other one notices and reconnects.
+- **Read firmware logs on Linux**, including panic messages.
+- **Call OP-TEE applications and connect a UI** built with WebKit or PocketJS. These are
+  newer and less tested.
 
-Consortium's goal is to turn those seams into **explicit contracts that are checked once
-and then generated**:
+## What is supported
 
-- One manifest owns the memory map, channels, doorbells, peripherals, and endpoints.
-  Validation rejects overlapping regions, unavailable doorbells, and unowned peripherals
-  before anything is built.
-- Message types are ordinary Rust types shared by both cores, with `IpcSafe` rejecting
-  anything whose meaning is address-space-local (pointers, references, `usize`).
-- Bring-up that firmware used to hand-write — logger reset, time driver, transport
-  connect, peripheral singletons — is emitted into a generated `init()`.
-- The same contracts work from `no_std` firmware and from a Linux application, so the
-  real-time side is not a second-class citizen of the toolchain.
+| Chip                 | Firmware core | Status                      |
+| -------------------- | ------------- | --------------------------- |
+| STM32MP25            | Cortex-M33    | Runs on hardware            |
+| i.MX 93              | Cortex-M33    | Runs on hardware            |
+| i.MX 95              | Cortex-M7     | Runs on hardware            |
+| STM32MP23, STM32MP21 | Cortex-M33    | Tested without a board only |
+| i.MX 952             | Cortex-M7     | Tested without a board only |
 
-## Components
+Shared memory and RPMsg pass on all three chips that run on hardware. UART and CAN channels
+have not been tested between two boards yet. See the
+[test results](https://csti.dev/#boards) for each feature and board.
 
-- **Runtime** — `consortium-runtime-app` (Linux, UIO/remoteproc), `consortium-runtime-mcu`
-  (`no_std`), the `consortium-macros` entry points and generated `init()`,
-  `defmt` logging over `consortium-dbg-memory` or `consortium-dbg-rpmsg`, and the
-  `csti` CLI plus `consortium-builder`
-  pipeline that compiles, generates, and stages a whole system from `Consortium.toml`.
-- **Core** — `consortium-core` shared-memory regions with explicit cache semantics, the
-  descriptor header, doorbells (STM32 IPCC and HSEM, i.MX MU, and GPIO), the transport
-  traits and `Connect` rendezvous, codec families (postcard/prost/rkyv), the logging
-  facade, and the `ipc` typed channels and transceivers.
-- **IPC transports** — shared memory (`consortium-ipc-memory`), COBS/CRC-framed
-  serial links (`consortium-ipc-uart`), segmented CAN and CAN FD
-  (`consortium-ipc-can`), and Linux-hosted RPMsg (`consortium-ipc-rpmsg`).
-- **TEE** — `consortium-tee` OP-TEE contracts: `TeeParam` conversion between Rust values
-  and TEE value/memref slots, codec-backed serialized parameters, and derive macros
-  shared by the client-application and trusted-application sides.
-- **HMI** — `consortium-hmi`, a backend-neutral command bridge between the UI and the
-  application, with a shared `no_std` input-event model, adapted to Cog/WPE WebKit by
-  `consortium-hmi-webkit` (over the external [`cogcore-sys`](https://github.com/consortium-rs/cogcore-sys) bindings) or to the native PocketJS
-  runtime by `consortium-hmi-pocket`.
-- **PAC** — `consortium-pac-imx9` and `consortium-pac-stm32mp2`, generated `no_std`
-  peripheral access crates produced from vendor material by the `just pac-*` recipes and
-  validated in CI.
-- **HAL** — `consortium-hal` traits plus the `consortium-hal-imx9` and
-  `consortium-hal-stm32mp2` chip HALs: peripheral singletons handed out once by `init()`,
-  and ADC, CAN, DMA, GPIO, I2C, I3C, PWM, SPI, timer, watchdog, and interrupt-buffered
-  UART drivers that take
-  ownership of a peripheral rather than an MMIO address.
-- **Cfg** — `consortium-data` owns the `Consortium.toml` schema and the chip/memory
-  databases; `consortium-cfg` owns validation, lowering, and the DTS/UIO/Kconfig/remoteproc
-  transpilers that turn a manifest into buildable output.
+`csti` runs on Linux, macOS and Windows. A full build needs Linux and your board's kernel
+source.
 
-## Getting started
+## Try it
+
+You need neither a board nor a kernel tree to create a project and check its manifest:
 
 ```bash
-just setup
+cargo install csti
+csti new my-soc --interactive
+cd my-soc
+csti check --emit resources
 ```
 
-```bash
-just check
+The last command lists what each side owns.
+[Getting started](https://book.csti.dev/content/guide/getting-started.html) continues with
+a full build.
+
+## Example
+
+Both programs use the same type and the same channel API. This is the Linux side:
+
+```rust
+#[consortium_runtime_app::main]
+async fn main() -> Result<(), ConsortiumError> {
+    let (_p, c) = init(Config::default())?; // generated from Consortium.toml
+    let mut sensor = Transceiver::connect(c.SENSOR).await?;
+
+    loop {
+        let reading = sensor.recv().await.expect("reading");
+        println!("{} m°C", reading.temperature_mdc);
+    }
+}
 ```
 
-```bash
-just test communication host
-```
+[`examples/`](examples/README.md) has complete projects.
 
-Running `just` with no arguments lists the recipes. The end-to-end flow is
-`csti build --linux <KERNEL_TREE>`, which runs the `Consortium.toml` pipeline and
-assembles a `dist/` staging tree; see
-`examples/` for worked i.MX93, i.MX95, and STM32MP25 systems, and
-[the book](https://book.csti.dev) for the manifest reference.
+## Learn more
 
-On macOS, route Rust builds and tests through the Linux container recipes (for example
-`just linux-full 'just check-ipc-a64'`); Linux-only crates such as `consortium-runtime-app`
-and `consortium-hmi-webkit` cannot compile natively there.
+- [Website](https://csti.dev): a tour, supported chips and test results
+- [Book](https://book.csti.dev): guides and reference
+- [Changelog](https://book.csti.dev/dev/changelog/index.html) and
+  [roadmap](https://book.csti.dev/dev/roadmap/index.html)
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for development
-setup, the host-versus-container execution policy, review expectations, and the policy
-on AI coding assistants (allowed and encouraged, with human review required and an
-`Assisted-by:` tag; only humans sign off).
-
-Participation is governed by our [Code of Conduct](CODE_OF_CONDUCT.md). To report a
-vulnerability, follow [SECURITY.md](SECURITY.md) rather than opening a public issue.
-
-<!-- ## Sponsor
-
-A sponsorship page is coming soon.
--->
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
+[SECURITY.md](SECURITY.md), not a public issue.
 
 ## License
 
-Consortium is licensed under the [Apache License, Version 2.0](LICENSE).
-
-`consortium-data` redistributes vendor data under `Apache-2.0 AND BSD-3-Clause`.
-
-Linux device trees are not bundled; `csti build --linux` reads them from the user's
-kernel checkout. Unless you state otherwise, any contribution you intentionally submit
-for inclusion shall be licensed as above, with no additional terms.
+[Apache License, Version 2.0](LICENSE). `consortium-data` also contains vendor data under
+BSD-3-Clause. Unless you state otherwise, any contribution you intentionally submit is
+licensed as above, with no additional terms.

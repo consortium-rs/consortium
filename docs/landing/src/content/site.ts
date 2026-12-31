@@ -72,10 +72,10 @@ export const site: Site = {
         id: 'mimx9352',
         name: 'i.MX 93',
         part: 'MIMX9352CVVXMAB',
-        board: 'FRDM-i.MX93',
+        board: 'FRDM-IMX93',
         chip: 'mimx9352',
         summary:
-          'On the FRDM-i.MX93, Linux gets LPI2C2 and the Cortex-M33 gets LPUART3. The channel is in on-chip OCRAM and MU1 is its doorbell.',
+          'On the FRDM-IMX93, Linux gets LPI2C2 and the Cortex-M33 gets LPUART3. The channel is in on-chip OCRAM and MU1 is its doorbell.',
         figure: {
           ballMap: 'MIMX93xxxVV',
           coordinates: 'FCBGA306-11x11',
@@ -102,10 +102,10 @@ export const site: Site = {
         id: 'mimx9596',
         name: 'i.MX 95',
         part: 'MIMX9596XVTXNAC',
-        board: 'FRDM-i.MX95',
+        board: 'FRDM-IMX95',
         chip: 'mimx9596',
         summary:
-          'On the FRDM-i.MX95, Linux gets LPI2C2 and the Cortex-M7 gets LPUART3. The firmware runs from TCM, the channel is in DDR and MU7 is its doorbell.',
+          'On the FRDM-IMX95, Linux gets LPI2C2 and the Cortex-M7 gets LPUART3. The firmware runs from TCM, the channel is in DDR and MU7 is its doorbell.',
         figure: {
           ballMap: 'MIMX95xxxVT',
           coordinates: 'FCBGA548-15x15',
@@ -220,7 +220,7 @@ export const site: Site = {
           label: 'PocketJS on i.MX 95',
           snippet: 'host-pocketjs.log',
           only: 'mimx9596',
-          note: 'A PocketJS interface on a 1024×600 display shows live Cortex-M7 readings at 59 frames per second. It ran on the FRDM-i.MX95 only, under Weston.',
+          note: 'A PocketJS interface on a 1024×600 display shows live Cortex-M7 readings at 59 frames per second. It ran on the FRDM-IMX95 only, under Weston.',
         },
       ],
     },
@@ -276,7 +276,7 @@ export const site: Site = {
     id: 'boards',
     title: 'Tested on real boards',
     lede: 'Results from December 2026. Each RPMsg run lasted ten minutes, then restarted the application ten times and the firmware ten times.',
-    columns: ['STM32MP257F-DK', 'FRDM-i.MX93', 'FRDM-i.MX95'],
+    columns: ['STM32MP257F-DK', 'FRDM-IMX93', 'FRDM-IMX95'],
     checks: [
       { name: 'Clocks, pins and ownership', results: ['pass', 'pass', 'pass'] },
       { name: 'Shared-memory channel, 10 minutes', results: ['pass', 'pass', 'pass'] },
@@ -319,9 +319,9 @@ export const site: Site = {
       rows: [
         { board: 'STM32MP257F-DK', placement: 'firmware in DDR', us: 944, onChip: false },
         { board: 'STM32MP257F-DK', placement: 'firmware in SRAM2', us: 68, onChip: true },
-        { board: 'FRDM-i.MX93', placement: 'channel in OCRAM', us: 119, onChip: true },
-        { board: 'FRDM-i.MX95', placement: 'channel in DDR', us: 105, onChip: false },
-        { board: 'FRDM-i.MX95', placement: 'channel in TCM', us: 36, onChip: true },
+        { board: 'FRDM-IMX93', placement: 'channel in OCRAM', us: 119, onChip: true },
+        { board: 'FRDM-IMX95', placement: 'channel in DDR', us: 105, onChip: false },
+        { board: 'FRDM-IMX95', placement: 'channel in TCM', us: 36, onChip: true },
       ],
       footnote:
         'Short bench runs. The boards differ in clocks, mailboxes and test programs, so compare within a board.',
@@ -443,7 +443,7 @@ export const site: Site = {
           'consortium-hmi-webkit',
           'consortium-hmi-pocket',
         ],
-        note: 'Host tests only so far.',
+        note: 'PocketJS has run on the i.MX 95. The rest has host tests only.',
         href: `${docs}/expansion/index.html`,
       },
     ],
@@ -561,14 +561,17 @@ export const site: Site = {
   start: {
     id: 'start',
     title: 'Try it without a board',
-    lede: 'Checking a manifest needs neither a board nor a kernel tree. A full build runs on Linux with your board’s kernel tree.',
+    lede: 'Creating a project and checking its manifest needs neither a board nor a kernel tree. A full build runs on Linux with your board’s kernel tree.',
     commands: [
       { cmd: 'cargo install csti', desc: 'Install the command-line tool.' },
       {
         cmd: 'csti new my-soc --chip {chip}',
         desc: 'Create a manifest with application, firmware and shared crates.',
       },
-      { cmd: 'csti check', desc: 'Check the manifest and both programs.' },
+      {
+        cmd: 'csti check --emit resources',
+        desc: 'Check the manifest and list what each side owns.',
+      },
       { cmd: 'csti build --linux <DIR>', desc: 'Build everything into `dist/`.' },
     ],
     links: [
