@@ -2,7 +2,7 @@
 
 [package]
 name    = "rpmsg-counter-app"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 publish = false
 build   = "../../../shared/application.rs"
@@ -15,7 +15,7 @@ path = "../../../shared/rpmsg/c-firmware/app.rs"
 consortium-builder.workspace = true
 
 [dependencies]
-rpmsg-common                     = { path = "../../../shared/rpmsg/common", version = "0.1.0" }
+rpmsg-common                     = { path = "../../../shared/rpmsg/common", version = "0.9.0" }
 consortium-core                  = { features = ["postcard", "std", "stm32mp25x"], workspace = true }
 consortium-ipc-memory            = { features = ["std"], workspace = true }
 consortium-ipc-rpmsg             = { features = ["unix"], workspace = true }

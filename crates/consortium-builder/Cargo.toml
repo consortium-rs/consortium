@@ -48,7 +48,7 @@ build-script = ["dep:serde", "dep:serde_json"]
 fs2 = { optional = true, version = "0.4.3" }
 tempfile = { optional = true, version = "3" }
 serde_json = { optional = true, version = "1" }
-consortium-cfg = { optional = true, path = "../consortium-cfg", version = "0.8.0" }
+consortium-cfg = { optional = true, path = "../consortium-cfg", version = "0.9.0" }
 object = { optional = true, version = "0.41" }
 serde = { features = ["derive"], optional = true, version = "1.0.230" }
 syn = { optional = true, version = "3.0" }
@@ -58,7 +58,7 @@ toml = { optional = true, version = "1.2.3" }
 uuid = { optional = true, version = "1.26.1" }
 consortium-core = { features = [
   "log-tracing",
-], optional = true, path = "../consortium-core", version = "0.8.0" }
+], optional = true, path = "../consortium-core", version = "0.9.0" }
 
 [dev-dependencies]
 # Checks that the injected `CONSORTIUM_TEE_UUID` name matches the one TA build scripts read.

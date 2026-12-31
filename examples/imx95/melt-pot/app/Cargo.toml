@@ -20,7 +20,7 @@ description = "melt-pot Linux application for i.MX95 Cortex-A55"
 edition     = "2024"
 license     = "Apache-2.0"
 name        = "melt-pot-imx95-app"
-version     = "0.8.0"
+version     = "0.9.0"
 
 # Cross-compile target: aarch64-unknown-linux-gnu  (Cortex-A55, 64-bit Linux)
 # Built via `consortium build --manifest ../Consortium.toml`.
@@ -30,27 +30,27 @@ name = "melt-pot-imx95-app"
 path = "src/main.rs"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-melt-pot-shared = { path = "../../../shared", version = "0.8.0" }
+melt-pot-shared = { path = "../../../shared", version = "0.9.0" }
 # melt-pot-imx95-ta = { default-features = false, features = ["ca"], path = "../ta" }
 
 # Named directly by the generated `consortium.gen.rs`.
 consortium-ipc-memory = { default-features = false, features = [
   "std",
-], path = "../../../../crates/consortium-ipc-memory", version = "0.8.0" }
+], path = "../../../../crates/consortium-ipc-memory", version = "0.9.0" }
 consortium-core = { features = [
   "mimx95",
   "postcard",
   "std",
-], path = "../../../../crates/consortium-core", version = "0.8.0" }
+], path = "../../../../crates/consortium-core", version = "0.9.0" }
 consortium-runtime-app = { features = [
   "mimx95",
-], path = "../../../../crates/consortium-runtime-app", version = "0.8.0" }
+], path = "../../../../crates/consortium-runtime-app", version = "0.9.0" }
 # The temperature client needs libteec.
-melt-pot-imx95-ta = { features = ["ca"], path = "../ta", version = "0.8.0" }
+melt-pot-imx95-ta = { features = ["ca"], path = "../ta", version = "0.9.0" }
 optee-teec        = "0.10.0"
 tokio             = { features = ["macros", "rt-multi-thread", "sync"], version = "1" }
 
 [build-dependencies]
 consortium-builder = { default-features = false, features = [
   "build-script",
-], path = "../../../../crates/consortium-builder", version = "0.8.0" }
+], path = "../../../../crates/consortium-builder", version = "0.9.0" }

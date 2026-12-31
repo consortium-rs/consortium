@@ -38,7 +38,7 @@ thiserror = { optional = true, version = "2" }
 atomic-waker = "1.1.2"
 consortium-core = { default-features = false, features = [
   "bell",
-], path = "../consortium-core", version = "0.8.0" }
+], path = "../consortium-core", version = "0.9.0" }
 critical-section = "1.2.0"
 
 [target.'cfg(not(target_has_atomic = "ptr"))'.dependencies]

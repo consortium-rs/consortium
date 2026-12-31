@@ -2,7 +2,7 @@
 
 [package]
 name    = "imx95-ipc-memory-app"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 publish = false
 build   = "../../../shared/application.rs"

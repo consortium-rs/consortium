@@ -16,16 +16,16 @@
 
 [package]
 name    = "consortium-example-defmt-host"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
 
 [dependencies]
-consortium-dbg-memory = { path = "../../../crates/consortium-dbg-memory", version = "0.8.0" }
+consortium-dbg-memory = { path = "../../../crates/consortium-dbg-memory", version = "0.9.0" }
 consortium-runtime-app = { default-features = false, features = [
   "decode",
-], path = "../../../crates/consortium-runtime-app", version = "0.8.0" }
+], path = "../../../crates/consortium-runtime-app", version = "0.9.0" }
 uio = "0.6.0"
 
 [workspace]

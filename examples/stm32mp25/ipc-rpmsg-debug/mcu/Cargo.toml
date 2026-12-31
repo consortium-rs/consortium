@@ -2,7 +2,7 @@
 
 [package]
 name    = "stm32mp25-ipc-rpmsg-debug-mcu"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
 publish = false
 build   = "../../../shared/rpmsg/interop.rs"
