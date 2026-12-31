@@ -27,3 +27,38 @@ Keep the [cold-start procedure](../verification/index.md#procedure) for every un
 ## INT-E Reference systems
 
 - [ ] **E1 Gateway, display and inference** _(v0.18)_ Start with an industrial CAN gateway that survives a peer restart. Follow with a display using EXP-B and an inference client using EXP-D. Publish a manifest, wiring, workload, expected output and recovery test for each.
+
+## INT-F Other runtimes
+
+Firmware uses Embassy and the application uses Tokio on Linux. Transports and drivers wait on standard Rust wakers,
+so another firmware executor changes entry points and generated initialization, not the channels. Another operating system also replaces the interrupt, memory mapping and firmware loading code.
+
+- [ ] **F1 Executor-neutral firmware** _(v0.11)_ Return the RPMsg debug task from `init()` as a future instead of spawning it on an Embassy `Spawner`. Expose the keep-awake task the same way. Document starting firmware without `#[consortium_runtime_mcu::main]`, and run one memory channel on another executor. Embassy stays the default.
+- [ ] **F2 RTIC** _(v0.13)_ Reserve RTIC dispatchers and hardware tasks in the manifest, so `csti check` rejects a vector that generated code already owns. Decide which side sets each interrupt priority, and give the PACs what RTIC expects, starting with `NVIC_PRIO_BITS`, which they do not define. Build a shared-memory example that exchanges messages from an RTIC task, then evaluate it on one board against the Embassy version.
+- [ ] **F3 QNX on the application cores** Best effort, in the steps below.
+
+### QNX
+
+Consortium supplies the QNX code and tests what it can without a board. As with [new chips](support.md#support-levels), the board run has no cycle and never holds a release.
+Until one passes, QNX is labelled "not run on hardware".
+
+- [ ] **F3.1 Build** _(v0.14)_ Build `consortium-core`, the memory transport and `consortium-runtime-app` for QNX SDP 8.0 with Tokio. Put the Linux-only code, such as UIO and remoteproc, behind a platform boundary.
+- [ ] **F3.2 Memory and interrupts** _(v0.16)_ Map shared regions and device registers, and deliver doorbell interrupts through QNX. Keep the doorbell logic shared with Linux. Test with fakes, and under QEMU where possible.
+- [ ] **F3.3 Hardware evaluation** _(unscheduled)_ Establish who loads and restarts the firmware without remoteproc, and who applies the pin, clock and memory grants that the device tree carries on Linux. Then exchange typed messages with unchanged firmware. Decide on generated configuration and RPMsg from the results.
+
+F3.1 needs a QNX license whose terms fit the project. [QNX Everywhere](https://qnx.com/getqnx) is free for non-commercial use only.
+F3.3 needs a supported board. QNX publishes support for the [i.MX 93 EVK](https://www.qnx.com/developers/docs/BSP8.0/com.qnx.doc.bsp.nav/topic/bsp.nxp.i.mx93.html)
+and [i.MX 95 EVK](https://www.qnx.com/developers/docs/BSP8.0/com.qnx.doc.bsp.nav/topic/bsp.nxp.i.mx95.html), not for our FRDM boards, and we found none for STM32MP2.
+Rust lists its [QNX 8.0 target](https://doc.rust-lang.org/rustc/platform-support/nto-qnx.html) as in progress.
+
+### Other executors
+
+Contributions are welcome. An executor is listed as supported once an example exchanges messages on a board and builds in CI.
+
+| Executor                                                         | Position                                                                                                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [lilos](https://docs.rs/lilos)                                   | Candidate for the second executor in F1. It is small and targets Cortex-M. It keeps time on SysTick, which our time driver can also use, so only one may claim it. |
+| [edge-executor](https://docs.rs/edge-executor)                   | Also a candidate for F1, for firmware that has an allocator.                                                                                                       |
+| [Zephyr](https://github.com/zephyrproject-rtos/zephyr-lang-rust) | On request. Zephyr owns startup, vectors and drivers, so only the channels would run there, not the HAL or generated `init()`.                                     |
+| FreeRTOS                                                         | On request, under the same limits as Zephyr. C firmware can use COM-A instead.                                                                                     |
+| smol and other Linux executors                                   | Not planned. The interrupt service, RPMsg and UART use Tokio's I/O types.                                                                                          |
