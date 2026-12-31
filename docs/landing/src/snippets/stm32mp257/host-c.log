@@ -1,0 +1,6 @@
+board=stm32mp25 mode=c-linux seconds=600 restarts=10
+sequence=0 value=0 result=1
+sequence=4660 value=305463295 result=305463296
+sequence=65535 value=4294967295 result=0
+R7 PASS c-linux
+PASS stm32mp25 c-linux

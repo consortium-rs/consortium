@@ -1,0 +1,15 @@
+board=stm32mp25 mode=openamp seconds=600 restarts=10
+R1 PASS lengths=1,255,496 mean_rtt_us=332
+R5 PASS OpenAMP
+PASS stm32mp25 openamp
+
+board=stm32mp25 mode=tty seconds=600 restarts=10
+R6 PASS Linux rpmsg_tty
+PASS stm32mp25 tty
+
+board=stm32mp25 mode=c-firmware seconds=600 restarts=10
+sequence=0 value=0 result=1
+sequence=4660 value=305463295 result=305463296
+sequence=65535 value=4294967295 result=0
+R8 PASS c-firmware
+PASS stm32mp25 c-firmware

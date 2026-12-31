@@ -1,0 +1,15 @@
+board=imx95 mode=openamp seconds=600 restarts=10
+R1 PASS lengths=1,255,496 mean_rtt_us=74
+R5 PASS OpenAMP
+PASS imx95 openamp
+
+board=imx95 mode=tty seconds=600 restarts=10
+R6 PASS Linux rpmsg_tty
+PASS imx95 tty
+
+board=imx95 mode=c-firmware seconds=600 restarts=10
+sequence=0 value=0 result=1
+sequence=4660 value=305463295 result=305463296
+sequence=65535 value=4294967295 result=0
+R8 PASS c-firmware
+PASS imx95 c-firmware

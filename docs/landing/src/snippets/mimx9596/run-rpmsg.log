@@ -1,0 +1,11 @@
+board=imx95 mode=pair seconds=600 restarts=10
+R1 PASS lengths=1,255,495 mean_rtt_us=80
+R3 PASS resumed
+R1 PASS lengths=1,255,495 mean_rtt_us=110
+R2 PASS packets=14389816 bytes_per_second_each_direction=11870573
+…
+R1 PASS lengths=1,255,495 mean_rtt_us=81
+R1 PASS lengths=1,255,495 mean_rtt_us=70
+R4 firmware 10
+R4 PASS
+PASS imx95 pair

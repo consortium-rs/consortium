@@ -1,3 +1,0 @@
-2026-10-29T13:18:17.602114Z  INFO melt_pot_stm32mp25_app: melt-pot: CA35 application started; IPC bring-up complete
-2026-10-29T13:18:18.603871Z  INFO consortium::dbg: sensor seq=0 temp_mdc=20000 core="cm33"
-2026-10-29T13:18:19.603902Z  INFO consortium::dbg: sensor seq=1 temp_mdc=20500 core="cm33"

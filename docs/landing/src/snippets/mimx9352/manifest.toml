@@ -1,0 +1,30 @@
+[profile]
+chip        = "mimx9352cvvxmab"
+devkit      = "imx93-11x11-frdm"
+shared      = "../../shared"
+deploy_root = "/opt/consortium"
+
+[endpoints]
+linux = "./app"
+cm33  = "./mcu"
+
+[[ipc.channel]]
+name          = "sensor"
+doorbell      = "mu1"
+pattern       = "memory"
+primary       = "linux"
+secondary     = "cm33"
+party.linux   = { chan = 6, type = "Command" }
+party.cm33    = { chan = 7, type = "SensorReading" }
+config.memory = { base = 0x00480000, length = 0x4000 }
+mtu           = 128
+
+[peripheral.lpi2c2]
+owner   = "ap"
+pin.scl = "I2C2_SCL"
+pin.sda = "I2C2_SDA"
+
+[peripheral.lpuart3]
+owner  = "cm33"
+pin.tx = "GPIO_IO14"
+pin.rx = "GPIO_IO15"

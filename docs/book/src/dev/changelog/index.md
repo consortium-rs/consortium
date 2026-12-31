@@ -233,7 +233,8 @@ Skeletons for each subsystem, most later rewritten.
   ([#93](https://github.com/consortium-rs/consortium/pull/93)). The HAL implementation
   order is written.
 - **2026-12-04** **HIL.** i.MX 95 HMI and TEE hardware checks
-  ([#95](https://github.com/consortium-rs/consortium/pull/95)).
+  ([#95](https://github.com/consortium-rs/consortium/pull/95),
+  [log](../verification/log/dec-4-imx95-hmi-tee.md)).
 - **2026-12-05** **HAL.** `SUP-A4` typed interrupts with `Peri`
   ([#94](https://github.com/consortium-rs/consortium/pull/94)); `SUP-A5` generated vectors
   ([#96](https://github.com/consortium-rs/consortium/pull/96)); `SUP-A6` typed pins and

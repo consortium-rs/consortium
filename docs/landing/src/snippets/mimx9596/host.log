@@ -1,0 +1,11 @@
+2026-12-30T11:32:30.584910Z  INFO hil_imx95_platform_app: HIL application started; IPC bring-up complete
+2026-12-30T11:32:30.586352Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(7)
+2026-12-30T11:32:30.586373Z  INFO hil_imx95_platform_app::hil: HIL A12 PASS message read: seq=0 temp_mdc=20000
+2026-12-30T11:32:30.588879Z  INFO consortium::dbg: sensor seq=0 temp_mdc=20000 core="cm7"
+2026-12-30T11:32:30.588914Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(7) core="cm7"
+2026-12-30T11:32:31.584852Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(7)
+2026-12-30T11:32:31.591682Z  INFO consortium::dbg: sensor seq=1 temp_mdc=20500 core="cm7"
+2026-12-30T11:32:31.591770Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(7) core="cm7"
+2026-12-30T11:32:32.584608Z  INFO consortium_core::ipc::channel: Receiver::recv: received 4 bytes on Chan(7)
+2026-12-30T11:32:32.594494Z  INFO consortium::dbg: sensor seq=2 temp_mdc=21000 core="cm7"
+2026-12-30T11:32:32.594641Z  INFO consortium::dbg: Sender::send: encoded 4 bytes on Chan(7) core="cm7"

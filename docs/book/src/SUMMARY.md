@@ -80,6 +80,7 @@
       - [Dec 21 (Platform runs: STM32MP257F-DK, FRDM-i.MX93, FRDM-i.MX95)](dev/verification/log/dec-21-platform-runs.md)
       - [i.MX 95 Dec 7 (SCMI BASE and agent rights)](dev/verification/log/dec-7-imx95-scmi.md)
       - [MP25 and i.MX 9 Dec 5 (Typed interrupts on hardware)](dev/verification/log/dec-5-typed-interrupts.md)
+      - [i.MX 95 Dec 4 (PocketJS UI and OP-TEE)](dev/verification/log/dec-4-imx95-hmi-tee.md)
       - [MP25 and i.MX 9 Dec 3 (DMA and IRQ on hardware)](dev/verification/log/dec-3-dma-irq.md)
       - [i.MX 93 Dec 2 (Run Embassy non-secure)](dev/verification/log/dec-2-imx93-trustzone.md)
       - [MP25 and i.MX 93 Dec 2 (Hardware checks)](dev/verification/log/dec-2-hw-checks.md)

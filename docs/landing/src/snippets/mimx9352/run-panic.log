@@ -1,0 +1,4 @@
+2026-12-30T11:14:01.048633Z  INFO consortium_runtime_app::rpmsg_console: debug connected core="cm33"
+2026-12-30T11:14:03.049426Z ERROR consortium_runtime_app::rpmsg_console: firmware panic core="cm33"
+2026-12-30T11:14:03.049519Z ERROR consortium::dbg: panic: panicked at ipc-rpmsg-debug/mcu/../../../shared/rpmsg/mcu.rs:154:16:
+HIL RPMsg panic core="cm33"

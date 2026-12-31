@@ -10,14 +10,21 @@ const syncLabel = () => {
 }
 syncLabel()
 toggle?.addEventListener('click', () => {
-  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  const theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  // Cross-fade the whole page, where the browser can.
+  if (still || !('startViewTransition' in document)) setTheme(theme)
+  else document.startViewTransition(() => setTheme(theme))
+})
+const setTheme = (theme: string) => {
+  root.dataset.theme = theme
   try {
     localStorage.setItem('theme', root.dataset.theme)
   } catch {
     // Storage can be unavailable (private mode); the toggle still works.
   }
   syncLabel()
-})
+}
 
 // Tabs.
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
@@ -45,10 +52,35 @@ for (const group of document.querySelectorAll<HTMLElement>('[data-tabs]')) {
   })
 }
 
-// Package drawing: name the ball under the pointer in the caption.
-const drawing = document.querySelector<SVGElement>('.package')
-const readout = document.querySelector<HTMLElement>('[data-readout]')
-if (drawing && readout) {
+// Chip switch. The initial chip is set by an inline script in the head.
+const options = [...document.querySelectorAll<HTMLInputElement>('.targets input')]
+const showTarget = (id: string) => {
+  root.dataset.target = id
+  for (const option of options) option.checked = option.value === id
+}
+if (root.dataset.target) showTarget(root.dataset.target)
+for (const option of options) {
+  option.addEventListener('change', () => {
+    // The versions differ in height, so keep the switch where the reader clicked it.
+    const top = option.getBoundingClientRect().top
+    showTarget(option.value)
+    window.scrollBy({ top: option.getBoundingClientRect().top - top, behavior: 'instant' })
+    const url = new URL(location.href)
+    url.searchParams.set('chip', option.value)
+    history.replaceState(null, '', url)
+    try {
+      localStorage.setItem('chip', option.value)
+    } catch {
+      // As above.
+    }
+  })
+}
+
+// Package drawings: name the ball under the pointer in the caption.
+for (const figure of document.querySelectorAll<HTMLElement>('[data-package]')) {
+  const drawing = figure.querySelector<SVGElement>('.package')
+  const readout = figure.querySelector<HTMLElement>('[data-readout]')
+  if (!drawing || !readout) continue
   const caption = readout.textContent
   drawing.addEventListener('pointerover', (e) => {
     const ball = e.target instanceof Element ? e.target.closest('[data-ball]') : null
@@ -57,6 +89,14 @@ if (drawing && readout) {
   drawing.addEventListener('pointerleave', () => {
     readout.textContent = caption
   })
+}
+
+// Start the timeline at the latest release, with the end of the previous one in view.
+const timeline = document.querySelector<HTMLElement>('.timeline')
+const latest = timeline?.querySelector<HTMLElement>('.latest')
+if (timeline && latest) {
+  const offset = latest.getBoundingClientRect().left - timeline.getBoundingClientRect().left
+  timeline.scrollLeft += offset - Math.min(96, timeline.clientWidth / 8)
 }
 
 // Copy buttons.

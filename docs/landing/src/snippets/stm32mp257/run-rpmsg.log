@@ -1,0 +1,11 @@
+board=stm32mp25 mode=pair seconds=600 restarts=10
+R1 PASS lengths=1,255,495 mean_rtt_us=93
+R3 PASS resumed
+R1 PASS lengths=1,255,495 mean_rtt_us=160
+R2 PASS packets=6573828 bytes_per_second_each_direction=5423383
+…
+R1 PASS lengths=1,255,495 mean_rtt_us=151
+R1 PASS lengths=1,255,495 mean_rtt_us=100
+R4 firmware 10
+R4 PASS
+PASS stm32mp25 pair

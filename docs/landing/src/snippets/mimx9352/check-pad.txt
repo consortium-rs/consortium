@@ -1,0 +1,5 @@
+error[CFG0104]: peripheral 'lpuart3' pin 'rx' = "I2C2_SDA": that pad cannot carry LPUART3_RX. Pads that can: ENET1_RD0, GPIO_IO15
+   ┌─ Consortium.toml:30:10
+   │
+30 │ pin.rx = "I2C2_SDA"
+   │          ^^^^^^^^^^

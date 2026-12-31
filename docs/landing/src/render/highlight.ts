@@ -75,7 +75,9 @@ const TOML: Rule[] = [
 
 const LOG: Rule[] = [
   ['cmt', String.raw`^\d{4}-\d\d-\d\dT[\d:.]+Z`],
-  ['kw', String.raw`\b(?:TRACE|DEBUG|INFO|WARN|ERROR)\b`],
+  ['ok', String.raw`\bPASS\b`],
+  ['warn', String.raw`\b(?:WARN|ERROR)\b`],
+  ['kw', String.raw`\b(?:TRACE|DEBUG|INFO)\b`],
   ['str', String.raw`(?<=(?:TRACE|DEBUG|INFO|WARN|ERROR) )[\w:]+(?=:)`],
   ['num', String.raw`\b(?:0x[\da-fA-F]+|\d+)\b`],
 ]

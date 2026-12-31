@@ -4,7 +4,7 @@
  *
  * Keep claims in step with the sources they come from:
  * - board results and timings: `docs/book/src/dev/verification/log/`
- * - releases: `docs/book/src/dev/roadmap/index.md`
+ * - releases: `docs/book/src/dev/changelog/index.md` and `docs/book/src/dev/roadmap/index.md`
  * - layers and crates: `docs/book/src/dev/architecture.md`
  *
  * Rich-text fields accept `inline code` in backticks.
@@ -14,7 +14,7 @@ import type { Site } from './types.ts'
 
 const github = 'https://github.com/consortium-rs/consortium'
 const docs = 'https://book.csti.dev'
-const evaluation = `${docs}/dev/verification/log/dec-30-hardware-evaluation.html`
+const logs = `${docs}/dev/verification/log/index.html`
 
 export const site: Site = {
   meta: {
@@ -35,6 +35,102 @@ export const site: Site = {
     { label: 'Docs', href: docs },
   ],
 
+  targets: {
+    label: 'Show the example for',
+    items: [
+      {
+        id: 'stm32mp257',
+        name: 'STM32MP257',
+        part: 'STM32MP257FAK3',
+        board: 'STM32MP257F-DK',
+        chip: 'stm32mp257f',
+        summary:
+          'On the STM32MP257F-DK, Linux gets I2C1 and the Cortex-M33 gets SPI1. The channel is in SRAM2 and IPCC1 is its doorbell.',
+        figure: {
+          ballMap: 'STM32MP25xxAK',
+          coordinates: 'VFBGA424-14x14',
+          bodyUm: 14_000,
+          groups: [
+            {
+              side: 'firmware',
+              label: 'SPI1 on the Cortex-M33',
+              pads: { PD1: 'SPI1 MISO', PD9: 'SPI1 MOSI', PD11: 'SPI1 SCK' },
+              edge: 'top',
+            },
+            {
+              side: 'linux',
+              label: 'I2C1 on Linux',
+              pads: { PA2: 'I2C1 SDA', PA3: 'I2C1 SCL' },
+              edge: 'bottom',
+            },
+          ],
+          alt: 'Ball map of the STM32MP257 in its 424-ball package. Three balls near the top edge carry SPI1 for the Cortex-M33 and two near the bottom edge carry I2C1 for Linux.',
+          caption: 'STM32MP257FAK3, 424 balls, with the pins its manifest assigns',
+        },
+      },
+      {
+        id: 'mimx9352',
+        name: 'i.MX 93',
+        part: 'MIMX9352CVVXMAB',
+        board: 'FRDM-i.MX93',
+        chip: 'mimx9352',
+        summary:
+          'On the FRDM-i.MX93, Linux gets LPI2C2 and the Cortex-M33 gets LPUART3. The channel is in on-chip OCRAM and MU1 is its doorbell.',
+        figure: {
+          ballMap: 'MIMX93xxxVV',
+          coordinates: 'FCBGA306-11x11',
+          bodyUm: 11_000,
+          groups: [
+            {
+              side: 'linux',
+              label: 'LPI2C2 on Linux',
+              pads: { I2C2_SCL: 'LPI2C2 SCL', I2C2_SDA: 'LPI2C2 SDA' },
+              edge: 'top',
+            },
+            {
+              side: 'firmware',
+              label: 'LPUART3 on the Cortex-M33',
+              pads: { GPIO_IO14: 'LPUART3 TX', GPIO_IO15: 'LPUART3 RX' },
+              edge: 'bottom',
+            },
+          ],
+          alt: 'Ball map of the i.MX 93 in its 306-ball package. Two balls at the upper right carry LPI2C2 for Linux and two at the lower right carry LPUART3 for the Cortex-M33.',
+          caption: 'MIMX9352CVVXMAB, 306 balls, with the pins its manifest assigns',
+        },
+      },
+      {
+        id: 'mimx9596',
+        name: 'i.MX 95',
+        part: 'MIMX9596XVTXNAC',
+        board: 'FRDM-i.MX95',
+        chip: 'mimx9596',
+        summary:
+          'On the FRDM-i.MX95, Linux gets LPI2C2 and the Cortex-M7 gets LPUART3. The firmware runs from TCM, the channel is in DDR and MU7 is its doorbell.',
+        figure: {
+          ballMap: 'MIMX95xxxVT',
+          coordinates: 'FCBGA548-15x15',
+          bodyUm: 15_000,
+          groups: [
+            {
+              side: 'linux',
+              label: 'LPI2C2 on Linux',
+              pads: { I2C2_SCL: 'LPI2C2 SCL', I2C2_SDA: 'LPI2C2 SDA' },
+              edge: 'top',
+            },
+            {
+              side: 'firmware',
+              label: 'LPUART3 on the Cortex-M7',
+              pads: { GPIO_IO14: 'LPUART3 TX', GPIO_IO15: 'LPUART3 RX' },
+              edge: 'bottom',
+            },
+          ],
+          alt: 'Ball map of the i.MX 95 in its 548-ball package. Two balls at the upper right carry LPI2C2 for Linux and two on the right carry LPUART3 for the Cortex-M7.',
+          caption: 'MIMX9596XVTXNAC, 548 balls, with the pins its manifest assigns',
+        },
+      },
+    ],
+  },
+
   hero: {
     title: 'One manifest for Linux and firmware',
     lede: 'Consortium is a Rust framework for chips that pair Linux cores with a real-time Cortex-M, such as STM32MP2 and i.MX 9. You declare who owns each pin, clock, memory window and channel. `csti` checks it against the chip and generates the setup code for both sides.',
@@ -42,34 +138,13 @@ export const site: Site = {
     primary: { label: 'Get started', href: `${docs}/content/guide/getting-started.html` },
     status: { label: 'v0.9.0', href: `${docs}/dev/changelog/index.html#v090` },
     statusNote: 'Early-stage. APIs still change between releases.',
-    figure: {
-      ballMap: 'STM32MP25xxAK',
-      coordinates: 'VFBGA424-14x14',
-      bodyUm: 14_000,
-      groups: [
-        {
-          side: 'firmware',
-          label: 'SPI1 on the Cortex-M33',
-          pads: { PD1: 'SPI1 MISO', PD9: 'SPI1 MOSI', PD11: 'SPI1 SCK' },
-          edge: 'top',
-        },
-        {
-          side: 'linux',
-          label: 'I2C1 on Linux',
-          pads: { PA2: 'I2C1 SDA', PA3: 'I2C1 SCL' },
-          edge: 'bottom',
-        },
-      ],
-      alt: 'Ball map of the STM32MP257 in its 424-ball package. Three balls at the top edge carry SPI1 for the Cortex-M33 and two at the bottom edge carry I2C1 for Linux.',
-      caption: 'STM32MP257, 424 balls, with the pins the manifest below assigns',
-    },
   },
 
   manifest: {
     id: 'manifest',
     title: 'Describe the system once',
-    lede: 'This is the core of the example for the STM32MP257F-DK board. Linux gets I2C1, the Cortex-M33 gets SPI1, and they share one channel in SRAM2.',
-    code: { title: 'Consortium.toml', snippet: 'manifest.toml', lang: 'toml' },
+    lede: 'The manifest has the same shape on every chip. Peripherals, pads, doorbells and memory keep the names in the vendor’s own documents.',
+    code: { title: 'Consortium.toml', snippet: 'manifest.toml', lang: 'toml', perTarget: true },
     outputsTitle: 'What `csti build` writes from it',
     outputs: [
       {
@@ -86,7 +161,7 @@ export const site: Site = {
       },
       {
         name: 'platform/',
-        desc: 'Access-control settings to merge into the board’s boot firmware, for OP-TEE on STM32MP2 or the System Manager on i.MX 95.',
+        desc: 'Access-control settings to merge into the board’s boot firmware, for OP-TEE on STM32MP2 or the System Manager on i.MX 95. On i.MX 93, a secure stage in the firmware image does this.',
       },
       {
         name: 'dist/',
@@ -98,7 +173,7 @@ export const site: Site = {
   check: {
     id: 'check',
     title: 'Find mistakes before the board does',
-    lede: '`csti check` knows each chip’s pads, doorbells, clocks and memory. Pick a mistake to see what it says about the manifest above.',
+    lede: '`csti check` knows each chip’s pads, doorbells, clocks and memory. Pick a mistake to see what it says about the selected chip’s manifest.',
     mistakes: [
       { label: 'A pin on the wrong pad', snippet: 'check-pad.txt' },
       { label: 'Two cores on one doorbell line', snippet: 'check-doorbell.txt' },
@@ -111,7 +186,7 @@ export const site: Site = {
   code: {
     id: 'code',
     title: 'Send a Rust type between cores',
-    lede: 'Both programs use the same struct and the same async channel API. `IpcSafe` rejects pointers, references and `usize`, which mean something different on the other core.',
+    lede: 'These programs are the same on all three chips. They share one struct and one async channel API. `IpcSafe` rejects pointers, references and `usize`, which mean something different on the other core.',
     shared: { title: 'shared/ipc.rs', snippet: 'shared-ipc.rs', lang: 'rust' },
     sides: [
       {
@@ -122,9 +197,33 @@ export const site: Site = {
       },
       { title: 'app/src/main.rs', snippet: 'app-main.rs', lang: 'rust', side: 'linux' },
     ],
-    log: { title: 'Linux console', snippet: 'host.log', lang: 'log' },
-    logNote:
-      'Firmware `defmt` logs arrive in the Linux log, over shared memory or RPMsg. This is from a run on the board.',
+    logs: {
+      title: 'What Linux prints',
+      lede: 'From runs on the boards. Firmware `defmt` records arrive in the Linux log, over shared memory or RPMsg.',
+      items: [
+        {
+          label: 'Shared memory',
+          snippet: 'host.log',
+          note: 'These `SensorReading` values cross as 4 bytes each. Firmware records are read in batches, so a send can appear below its receive. Other lines are left out.',
+        },
+        {
+          label: 'RPMsg',
+          snippet: 'host-rpmsg.log',
+          note: 'The firmware echoes messages of up to 495 bytes and logs each size over a second RPMsg endpoint. When logging falls behind, it drops records and reports how many.',
+        },
+        {
+          label: 'RPMsg from a C program',
+          snippet: 'host-c.log',
+          note: 'A C program on Linux sends a counter struct to Rust firmware, which replies with the value plus one. The last request wraps to zero.',
+        },
+        {
+          label: 'PocketJS on i.MX 95',
+          snippet: 'host-pocketjs.log',
+          only: 'mimx9596',
+          note: 'A PocketJS interface on a 1024×600 display shows live Cortex-M7 readings at 59 frames per second. It ran on the FRDM-i.MX95 only, under Weston.',
+        },
+      ],
+    },
   },
 
   transports: {
@@ -188,21 +287,44 @@ export const site: Site = {
       { name: 'CAN controller loopback', results: ['pass', 'pass', 'no-suite'] },
       { name: 'SPI and I²C drivers', results: ['pass', 'no-suite', 'no-suite'] },
       { name: 'DMA scatter-gather', results: ['not-run', 'pass', 'no-suite'] },
-      { name: 'OP-TEE application, HMI on a display', results: ['not-run', 'not-run', 'not-run'] },
+      { name: 'PocketJS UI on a display', results: ['not-run', 'not-run', 'pass'] },
+      { name: 'OP-TEE application', results: ['not-run', 'not-run', 'blocked'] },
     ],
     footnote:
-      'The i.MX 93 UART and timer checks ran before v0.9.0 changed its mailbox side and have not been repeated.',
+      'The i.MX 93 UART and timer checks ran before v0.9.0 changed its mailbox side and have not been repeated. The PocketJS run used version 0.17, and v0.9.0 ships 0.18. OP-TEE on the i.MX 95 board image refused every application, including NXP’s own.',
+    runs: {
+      title: 'Read the runs',
+      lede: 'Excerpts from the board logs. `…` marks lines left out.',
+      items: [
+        {
+          label: 'RPMsg for ten minutes',
+          snippet: 'run-rpmsg.log',
+          note: '`R1` averages 100 round trips of 495 bytes. `R3` pauses one receiver while other traffic keeps flowing. `R2` checks every packet for ten minutes. `R4` restarts each side ten times.',
+        },
+        {
+          label: 'Other RPMsg peers',
+          snippet: 'run-peers.log',
+          note: 'Three runs: Rust on Linux with OpenAMP firmware, Linux’s own `rpmsg_tty` driver with Rust firmware, and Rust on Linux with C firmware.',
+        },
+        {
+          label: 'A firmware panic',
+          snippet: 'run-panic.log',
+          note: 'The test makes the firmware panic on purpose. Its message and source line reach the Linux log over RPMsg.',
+        },
+      ],
+    },
     latency: {
       title: 'Memory placement decides the latency',
       lede: 'Mean round trip of a 495-byte message between Linux and firmware over shared memory.',
       rows: [
         { board: 'STM32MP257F-DK', placement: 'firmware in DDR', us: 944, onChip: false },
         { board: 'STM32MP257F-DK', placement: 'firmware in SRAM2', us: 68, onChip: true },
+        { board: 'FRDM-i.MX93', placement: 'channel in OCRAM', us: 119, onChip: true },
         { board: 'FRDM-i.MX95', placement: 'channel in DDR', us: 105, onChip: false },
         { board: 'FRDM-i.MX95', placement: 'channel in TCM', us: 36, onChip: true },
       ],
       footnote:
-        'Short bench runs. The two boards use different test programs, so compare within a board.',
+        'Short bench runs. The boards differ in clocks, mailboxes and test programs, so compare within a board.',
     },
     chips: {
       title: 'Chip support',
@@ -237,7 +359,7 @@ export const site: Site = {
         },
       ],
     },
-    evidence: { label: 'Read the full board log', href: evaluation },
+    evidence: { label: 'Read the engineering logs', href: logs },
   },
 
   faults: {
@@ -336,37 +458,104 @@ export const site: Site = {
 
   roadmap: {
     id: 'roadmap',
-    title: 'A release every 42 days',
-    lede: 'The date is fixed. Work that is not finished moves to the next release.',
+    title: 'Releases',
+    lede: 'From 2027, a release ships every 42 days, always on a Thursday. The date is fixed. Work that is not finished moves to the next release.',
+    released: 'v0.9',
+    before: '2026',
+    cycles: { title: 'Every 42 days from 1 January 2027', dayZero: '2026-12-31' },
     releases: [
+      {
+        version: 'v0.2',
+        date: '2026-07-30',
+        shows:
+          'First version on crates.io: messages between cores, generated code and `csti build`.',
+      },
+      {
+        version: 'v0.3',
+        date: '2026-08-08',
+        shows: 'Bring-up on Embassy, with generated interrupt vectors.',
+      },
+      {
+        version: 'v0.4',
+        date: '2026-10-03',
+        shows: 'First i.MX 93 runs, shared-memory acknowledgements and `csti check`.',
+      },
+      {
+        version: 'v0.5',
+        date: '2026-10-31',
+        shows: 'One doorbell protocol for every chip, and `csti new`.',
+      },
+      {
+        version: 'v0.6',
+        date: '2026-11-07',
+        shows: 'Pin signal data, i.MX 95 bring-up and SCMI.',
+      },
+      {
+        version: 'v0.7',
+        date: '2026-12-05',
+        shows: 'Typed DMA, interrupts and pins.',
+      },
+      {
+        version: 'v0.8',
+        date: '2026-12-22',
+        shows: 'Generated platform setup, and channels that reconnect after a restart.',
+      },
+      {
+        version: 'v0.9',
+        date: '2026-12-31',
+        shows: 'RPMsg and wired channels, more drivers, and December runs on three boards.',
+      },
       {
         version: 'v0.10',
         date: '2027-02-11',
-        dateLabel: '11 February 2027',
         shows: 'C headers for message types, OP-TEE tests in CI, chip data for i.MX 91 and 937.',
       },
       {
         version: 'v0.11',
         date: '2027-03-25',
-        dateLabel: '25 March 2027',
         shows: 'Boot files that build with Yocto, and a C transport API.',
       },
       {
         version: 'v0.12',
         date: '2027-05-06',
-        dateLabel: '6 May 2027',
         shows: 'Reference boards that boot from a clean `bitbake`, and five restarts in a row.',
       },
       {
         version: 'v0.13',
         date: '2027-06-17',
-        dateLabel: '17 June 2027',
         shows: 'Edit a manifest from the command line with `csti add`. Audio on SAI.',
       },
+      {
+        version: 'v0.14',
+        date: '2027-07-29',
+        shows:
+          'A web editor for the manifest, wired links between boards, and an HMI shell tested on displays.',
+      },
+      {
+        version: 'v0.15',
+        date: '2027-09-09',
+        shows: 'Generated KiCad parts, links to standalone microcontrollers, and an NPU profile.',
+      },
+      {
+        version: 'v0.16',
+        date: '2027-10-21',
+        shows: 'A checked schematic round trip, measured power modes, and zero-copy messages.',
+      },
+      {
+        version: 'v0.17',
+        date: '2027-12-02',
+        shows: 'Reproducible build records, coordinated suspend, and an urgent channel.',
+      },
+      {
+        version: 'v0.18',
+        date: '2028-01-13',
+        shows: 'Reference systems with recovery tests, and the 2028 roadmap.',
+      },
     ],
-    later:
-      'Later in 2027: a web editor for the manifest, wired links between boards, HMI on a real display, generated KiCad parts, NPU inference and coordinated suspend.',
-    more: { label: 'See the 2027 roadmap', href: `${docs}/dev/roadmap/index.html` },
+    links: [
+      { label: 'Read the changelog', href: `${docs}/dev/changelog/index.html` },
+      { label: 'See the 2027 roadmap', href: `${docs}/dev/roadmap/index.html` },
+    ],
   },
 
   start: {
@@ -376,7 +565,7 @@ export const site: Site = {
     commands: [
       { cmd: 'cargo install csti', desc: 'Install the command-line tool.' },
       {
-        cmd: 'csti new my-soc --chip stm32mp257f',
+        cmd: 'csti new my-soc --chip {chip}',
         desc: 'Create a manifest with application, firmware and shared crates.',
       },
       { cmd: 'csti check', desc: 'Check the manifest and both programs.' },
