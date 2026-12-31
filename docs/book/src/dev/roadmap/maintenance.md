@@ -28,3 +28,21 @@
 ## MNT-F Benchmarks
 
 - [ ] **F1 Workloads** _(v0.16)_ Establish comparable workloads for latency distributions, throughput, CPU time, RAM, flash and power. Record clock, placement, compiler profile and sample count. Measure run-to-run variation before setting regression limits.
+
+## MNT-G Simulation
+
+Run firmware in [Renode](https://github.com/renode/renode) without a board, for the three chips on our boards. Renode has no platform file for any of them,
+but it models their controller cores and many related peripherals. Each item simulates the controller core only. A script plays the Linux side of the doorbell and shared memory.
+
+| ID     | Chip                               | Cycle | To demonstrate                                                                                                                                                                        |
+| ------ | ---------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MNT-G1 | i.MX 93 · `MIMX9352CVVXMAB`, M33   | v0.12 | Blink, the time driver and a shared-memory channel across repeated firmware restarts, in CI. Compare Renode's i.MX RT700 MU, eDMA and LPUART models with this chip before using them. |
+| MNT-G2 | i.MX 95 · `MIMX9596XVTXNAC`, M7    | v0.14 | The G1 checks, with interrupt steering and a scripted System Manager that answers the SCMI requests of generated initialization, including a refused grant.                           |
+| MNT-G3 | STM32MP257 · `STM32MP257FAK3`, M33 | v0.16 | The G1 checks, with new IPCC, RIF and clock models. Reuse Renode's STM32H7 and related models where the registers match.                                                              |
+
+- G1 is the pilot. Record what the models cost to write and maintain, and adjust G2 and G3 from it.
+- A simulator pass is not a board result. It never changes a [support level](support.md#support-levels) and is labelled "simulated".
+- Write models from the reference manual, not from our drivers or chip data, and check each against a board log. Otherwise both sides can share one mistake.
+- Expect it to catch faults in initialization, interrupts, wakeups, IPC and restarts. Clock rates, cache behavior, bus faults, boot ROM behavior and latency stay with the boards.
+- Offer new peripheral models to Renode, so that we do not maintain them alone.
+- Simulating Linux and firmware together is not planned. Renode has no Cortex-A35 for STM32MP2. Review it after G3.
