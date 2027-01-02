@@ -105,6 +105,7 @@ i.MX 93 needs C4.1 to C4.3. The [design](../expansion/exp-c-hsm.md#secure-code-o
 - [ ] **C4.2 Move the stage** _(unscheduled)_ Move the reset code, grants and services into the runtime with no change in behavior, and repeat the platform run. Size the entry area for more than four entry points.
 - [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add start and finish calls with checked buffers and a list of allowed keys, and hand over the reply interrupt for each request. Move the chip ID driver behind them. Show an allowed and a refused request.
 - [ ] **C4.4 Checked M33 image** _(unscheduled)_ Linux loads the image that contains the secure code. Find out what can check it before it starts.
+- [ ] **C4.5 Close Linux's access** _(unscheduled)_ A [suite](../verification/log/jan-2-secure-link.md#close-run) showed that the secure side can close Linux's access to its RAM and to the M33's ELE mailbox. Do it in the secure stage at reset. Keep the secure RAM out of the load segments and let `csti` refuse an image that has it there. Move the fault record that Linux reads from that RAM. Decide how to handle older images, whose load would write to the closed block.
 
 ## EXP-D NPU inference
 

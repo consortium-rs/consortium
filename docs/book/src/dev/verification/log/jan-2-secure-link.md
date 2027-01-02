@@ -1,9 +1,10 @@
 # January 2, 2027 (Linking Rust secure code into one ELF)
 
-The linking experiment was built and inspected in the Linux container. The same day three suites **passed on the
+The linking experiment was built and inspected in the Linux container. The same day four suites **passed on the
 FRDM-IMX93**. One [runs a sealed Rust function](#board-suite-for-the-frdm-imx93). The second shows that
 [only the secure side reaches ELE's mailbox](#ele-mailbox-suite) by default. In the third, ELE
-[writes to the M33's secure RAM](#chip-id-suite) and its reply interrupt wakes non-secure code.
+[writes to the M33's secure RAM](#chip-id-suite) and its reply interrupt wakes non-secure code. The fourth
+[closes Linux's access](#close-suite) to that RAM and to the mailbox, and survives a restart of the M33.
 
 On the i.MX 93 the secure stage is linked into the same ELF as the firmware, and its services are hand-written assembly. An
 EdgeLock Enclave (ELE) client there would be Rust. Rust code calls helpers such as `memcpy` and the panic handler, and these must
@@ -235,7 +236,8 @@ secure side to take the reply. The secure side then takes the line back. So no s
 If ELE refuses the buffer, the suite tries again with ELE's non-secure access to that block allowed, and then a buffer in OCRAM. This
 shows whether the access rights or the address are the cause. It stops after a timeout, because ELE could still write.
 
-D3 prints the chip ID for `check-uid.sh`, which compares it with Linux's copy without printing either. Do not publish the log.
+D3 prints the chip ID. Do not publish the log. `check-uid.sh` cannot compare it on this board: it needs 32 digits, and NXP's kernel prints only
+the last and the first word of the ID on the i.MX 93.
 
 `cm33.elf` has the SHA-256 `8de5cbc36b58918b13ec3beff070b9015e2e886b5fc5ed8864ef81b840a6cf89`. Its 127 secure branches stay in the
 secure region, the buffer is 64-byte aligned, and vector 32 is the generated handler. It uses the same temporary patch, which was
@@ -261,8 +263,105 @@ accesses are secure. No shared page and no change to the boot firmware is needed
 **A request does not need to block the firmware.** The secure side was busy for 5 µs of the 1,477 µs. The rest of the time
 non-secure code was free, without any access to the mailbox.
 
-**What it does not show.** No key service was called. The ID was not compared with Linux's copy. NXP's table also gives Linux
-(domain 3) non-secure read and write access to the M33's TCM, so the secure RAM is probably not hidden from Linux. That was not tested.
+**What it does not show.** No key service was called. NXP's table also gives Linux
+(domain 3) non-secure read and write access to the M33's TCM, so the secure RAM is not hidden from Linux. The [read check](#read-check-run) confirmed it.
+
+## Linux read check
+
+**Linux can read both the secure code and the secure RAM.** NXP's TF-A table gives Linux (domain 3) non-secure access to all of the M33's TCM: read and write for the kernel, and
+read for user space. The stage changes only the M33's own access. So Linux was expected to be able to read the secure RAM.
+
+`tcm-read` runs on the board as root after the chip ID suite, which leaves ELE's record and 16 guard words in the secure RAM. It only
+reads, through `/dev/mem`:
+
+| Check | Memory                                | Linux address | Compared with                           |
+| ----- | ------------------------------------- | ------------- | --------------------------------------- |
+| T1    | The firmware's own code, as a control | `0x201E2000`  | The ELF                                 |
+| T2    | The secure code                       | `0x201E0000`  | The ELF                                 |
+| T3    | The secure RAM                        | `0x20200080`  | The record's header and the guard words |
+| T4    | The chip ID in that record            |               | Linux's serial number                   |
+
+It answers yes, no or unclear for the secure code and the secure RAM. "No" needs a bus error while the control works. The result covers
+only user space. The kernel may have more access, and it must be able to write the secure code, since it loads the image.
+
+Each read runs in its own process, so a refused read should end only that process. Ten cases with a file in place of the memory
+passed in the Linux container, among them refused reads and a suite that did not run. `tcm-read` has the SHA-256
+`0490ae7e41dc109a702480c183afc91d4a4d2263e0aec8ce19e4bb30137f4674`.
+
+### Read check run
+
+Run as root on the FRDM-IMX93 after the chip ID suite.
+
+| Check           | Result                                                         |
+| --------------- | -------------------------------------------------------------- |
+| T1, control     | Readable, 239 of 239 words match                               |
+| T2, secure code | Readable, 768 of 768 words match                               |
+| T3, secure RAM  | Readable, valid record header, 16 of 16 guard words            |
+| T4, chip ID     | Matches Linux's serial number, which has two of its four words |
+
+**The secure RAM protects against the M33's own non-secure code and not against Linux.** A root program could read whatever ELE or the secure
+side leaves there.
+
+**It may be possible to close.** Linux's access to the secure RAM is one bit in a checker that the secure stage already writes. Closing it does not help
+against a Linux that loads a different M33 image. The [close suite](#close-suite) tries it.
+
+**The same table gives Linux the ELE window,** which contains the M33's mailbox. Whether Linux can use that mailbox was not tested.
+
+## Close suite
+
+**PASS.** This suite closes the access from the secure side, and then stops and starts the M33.
+
+Three bits in TRDC_A are cleared, through its secure alias. Secure accesses by the same masters stay allowed:
+
+| Access closed                                   | Register                                   | Bit |
+| ----------------------------------------------- | ------------------------------------------ | --- |
+| Linux (domain 3) to the secure RAM              | `MBC1_DOM3_MEM1_BLK_CFG_W0`, `0x54282780`  | 3   |
+| Other bus masters (domain 10) to the secure RAM | `MBC1_DOM10_MEM1_BLK_CFG_W0`, `0x54283580` | 3   |
+| Linux to the M33's ELE mailbox                  | `MBC0_DOM3_MEM1_BLK_CFG_W0`, `0x54280780`  | 19  |
+
+Domain 10 matters because Linux programs those masters. Linux's own ELE mailbox is at `0x47520000`, in another block.
+
+**Today's images would break this.** The secure RAM is a load segment with no contents, and Linux's loader zeroes it at every start. With the
+access closed, the kernel would write to a refused block, which could crash Linux. The suite's image has this segment removed. The
+stage zeroes its own data at reset, so nothing is lost. The `fault` suite also depends on the access: it reads its crash record there.
+
+| Step | Passes when                                                                                                 |
+| ---- | ----------------------------------------------------------------------------------------------------------- |
+| 1    | While open, Linux reads ELE's record. Whether it can read the mailbox's version register is only recorded   |
+| 2    | E1: ELE writes its record. E2: only the three bits changed. E3: ELE still works by polling and by interrupt |
+| 3    | Linux can read neither the secure RAM nor the mailbox, while the firmware's own code stays readable         |
+| 4    | After a stop and start, E1 to E3 and the A and M stages pass again                                          |
+| 5    | Linux is still refused                                                                                      |
+
+`close.sh` runs all steps. It stops before the restart if the access is not closed or the image would write to the secure RAM. The tool and the
+script passed 19 cases with a simulated board. The secure code stays readable, since Linux must load it.
+
+`cm33.elf` has the SHA-256 `94a7f52effccace25e736db93df70e8d1e3a2bc687ba9582052e000336a3822e`. It uses the same temporary patch,
+which was reverted.
+
+### Close run
+
+All five steps passed on the FRDM-IMX93, with every required stage in both starts. A6 was absent, which the runner allows.
+
+| Linux, as root                | Before closing         | After closing | After a stop and start |
+| ----------------------------- | ---------------------- | ------------- | ---------------------- |
+| Firmware's own code (control) | Readable               | Readable      | Readable               |
+| Secure code                   | Readable               | Readable      | Readable               |
+| Secure RAM                    | Readable               | Bus error     | Bus error              |
+| M33's ELE mailbox             | Readable, `0x01000000` | Bus error     | Bus error              |
+
+- **Linux could reach the M33's ELE mailbox before.** It read the version register. No request was sent from there.
+- **The access stays closed through a stop and start.** The second start found all three bits already clear, before the suite cleared them again.
+- **ELE is not affected.** It wrote the same record by polling and by interrupt after the closing, in both starts.
+- **Linux loaded the image without a fault,** with the secure RAM removed from the load segments.
+
+In the second run's log the time jumps by 51 s. The sensor messages before and after it are consecutive, one per second, and 15 in total for the
+15 s run. So nothing stalled. Linux most likely corrected its clock after the boot.
+
+**What it does not show.** No access by a bus master in domain 10 was tried. The kernel's own access was not tried either, but the same
+bit covers it. Linux can still load another M33 image.
+
+The logs are `close-imx93-20270102-082627.txt`, `hil-imx93-20270102-082627.log` and `hil-imx93-20270102-082645.log`.
 
 ## Archive
 
@@ -275,6 +374,8 @@ part of its workspace. Under `Consortium/Test suites`:
 | `2027-01-02 imx93-sealed`   | Board files, source, patch, lock file and rebuild steps |
 | `2027-01-02 imx93-mailbox`  | The same for the mailbox suite                          |
 | `2027-01-02 imx93-ele-info` | The same for the chip ID suite                          |
+| `2027-01-02 imx93-tcm-read` | The Linux read check, its source and tests              |
+| `2027-01-02 imx93-close`    | The close suite, its board script and tests             |
 
 The sealed and mailbox suites were restored from the archive onto `425bd51d` and built again. Each `cm33.elf` matched the one that ran on the board, bit
 for bit.
@@ -285,6 +386,5 @@ for bit.
 - Copy initialized secure statics at reset. The suite avoids them, and the stage clears the rest.
 - Clear the floating-point registers on return if secure code ever uses them.
 - Choose a size for the entry area that does not need a patch for each new entry.
-- Compare the chip ID with Linux's copy, using `check-uid.sh`. The result was not reported with the run.
-- Archive the log of the chip ID run.
-- Check whether Linux can read the stage's secure RAM. NXP's table allows it.
+- Close the access in the secure stage at reset (EXP-C4.5). The suite did it 8 s after the start.
+- Show that a bus master in domain 10 is refused. Only its setting was checked.

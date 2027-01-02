@@ -90,7 +90,10 @@ It follows these rules:
 4. **A list of allowed keys and operations,** generated from the manifest.
 5. **Buffers in secure RAM.** ELE writes there with today's access settings ([run](../verification/log/jan-2-secure-link.md#chip-id-run)).
 6. **One owner for the mailbox.** The chip ID driver in `consortium-hal-imx9` uses it from the non-secure side today. It moves behind the secure side.
-7. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
+7. **Closed to Linux.** At reset, before it handles any data, the secure side closes the secure RAM to Linux and to the bus masters that Linux programs,
+   and the mailbox to Linux. ELE still works, and the access stays closed when the M33 restarts ([run](../verification/log/jan-2-secure-link.md#close-run)).
+   Linux must then never write to the secure RAM, so it cannot be a load segment of the image.
+8. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
 
 ### Linking
 
@@ -119,8 +122,9 @@ Signing does not pass through PMI. PMI and the boot configuration only provide a
 - **On i.MX 95 and 952 nothing separates the firmware from ELE.** Any code in it can use the keys that it can reach.
 - **On i.MX 93, Linux loads the M33 image, which contains the secure code.** Someone who controls Linux can load a different one. Until
   something outside Linux checks that image, the secure side protects against faults in the firmware and not against a compromised Linux.
-- **Linux can probably read the M33's secure RAM.** NXP's boot firmware gives it access to all of the M33's TCM. We have not tested this. Until the
-  access is closed, secure RAM must not hold secrets, such as decrypted data.
+- **On i.MX 93, NXP's boot firmware lets Linux read the M33's secure RAM and reach its ELE mailbox.** The secure runtime must close both
+  ([rule 7](#secure-code-on-imx-93)). Today's stage does not, so its secure RAM must not hold secrets.
+- **Linux can always read the secure code,** since it loads it. The code must not contain secrets.
 - ELE or TF-M still never returns the key itself.
 
 These limits go into the user documentation with the first release of `hsm`.
@@ -135,6 +139,6 @@ These limits go into the user documentation with the first release of `hsm`.
 ## Open questions
 
 - How the M33 image can be checked before it starts, and by what.
-- Whether Linux's access to the M33's secure RAM can be closed after it has loaded the image.
+- What happens when Linux loads an older image, which still has the secure RAM as a load segment, after the access is closed. It could crash Linux.
 - How large the secure slot must be for the ELE service.
 - Whether one core may use two providers. The format allows it, since each entry has its own name.

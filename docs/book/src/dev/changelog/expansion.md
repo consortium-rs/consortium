@@ -15,7 +15,7 @@ Work from before the roadmap existed is in the [project changelog](index.md).
   [log](../verification/log/jan-2-secure-link.md#chip-id-run).
 - **Access.** The mailbox is closed to non-secure code by default. Non-secure code got only the interrupt, for one request.
 - **Not in the tree.** The run used the same temporary patch as EXP-C4.1. `uid::Reader` still uses the non-secure view, which faults on this board.
-- **Carried forward.** Moving the driver behind the secure side is EXP-C4.3. The ID was not compared with Linux's copy.
+- **Carried forward.** Moving the driver behind the secure side is EXP-C4.3. The ID matches Linux's serial number. Linux can read the secure RAM, which is EXP-C4.5.
 
 ### EXP-C4.1 Sealed Rust code
 
