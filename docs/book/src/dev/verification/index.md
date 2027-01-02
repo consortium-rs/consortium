@@ -422,6 +422,8 @@ manual doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header
 | P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                                   |
 | P6    | GPIO_IO05 follows high and low in `PDOR`. GPIO_IO06 reads high while driven high and after release                                                                                                     |
 | P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                                |
+| L1    | Linux's read of the M33's secure RAM and of its ELE mailbox ends in a bus error, while it can read the M33's open memory                                                                               |
+| L2    | with `RESTART=1`: the same after the restart                                                                                                                                                           |
 | R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                         |
 
 P6 accepts either wiring. With the runtime jumper fitted, expect GPIO_IO06
@@ -436,6 +438,11 @@ both starts. P7 requires fresh P1–P6 passes in
 `/tmp/hil-imx93-<timestamp>-restart.log`. It prints the kernel messages from
 stop through start and saves them beside the log as `*-restart-dmesg.log`.
 IPC is graded on the first run only.
+
+The suite needs `memdump` beside `run.sh` for L1 and L2 ([build it](#secure-fault-record)). The secure stage closes the secure RAM and
+the mailbox to Linux until the SoC resets (EXP-C4.5). `run.sh` therefore refuses an image that loads into that RAM, as images
+built by older versions of `csti` do. **Power the board off before loading such an image any other way.** The kernel would write to the closed block,
+which could crash Linux.
 
 If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
 means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
@@ -467,7 +474,7 @@ What to look for:
 
 `hil/fault` checks the i.MX 93 secure stage's fault handler. The firmware reads the
 Secure alias `0x30000000` from Non-secure code. The handler records the fault at the
-start of system TCM (Linux address `0x20200000`) and stops the M33. The suite needs
+second 4 KiB block of system TCM (Linux address `0x20201000`), which stays open to Linux, and stops the M33. The suite needs
 `memdump` beside `run.sh`, so build it once for the board:
 
 ```sh
@@ -477,7 +484,8 @@ aarch64-linux-gnu-gcc -O2 -static -o memdump scripts/hil/memdump.c
 Run `sh run.sh imx93 fault dist-fault`. It doesn't start the application, and it needs
 no jumpers. F1 and F2 show that this start faulted and Linux stayed up. F3 checks that
 SFSR and SFAR name the Secure read. F4 checks that EXC_RETURN is `0xffffffb9`, or
-`0xffffffa9` with a live FPU context. The M33 stays stopped, so power-cycle the board
+`0xffffffa9` with a live FPU context. F5 checks that Linux still cannot read the
+secure RAM. The M33 stays stopped, so power-cycle the board
 before the next suite.
 
 ### FRDM-IMX95 (SUP-C3.6)

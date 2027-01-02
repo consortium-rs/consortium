@@ -40,6 +40,9 @@ macro_rules! __stage_reset {
     .equ SFAR,       0xE000EDE8
     .equ CRUMB_NS,   {breadcrumbs}
     .equ CRUMB_S,    CRUMB_NS | 0x10000000
+    @ Magic, CFSR, HFSR, SFSR, SFAR, BFAR, MSP_NS and EXC_RETURN of the last secure
+    @ fault. Linux reads it there, so it stays out of the stage's closed RAM.
+    .equ FAULT_RECORD, {fault_record}
 
     .section .s0_vectors, "a", %progbits
     .p2align 7
@@ -50,14 +53,6 @@ __s_vectors:
     .rept 14                        @ NMI .. SysTick, including SecureFault
     .word __s_fault
     .endr
-
-    @ Magic, CFSR, HFSR, SFSR, SFAR, BFAR, MSP_NS and EXC_RETURN of the last secure
-    @ fault. Linux can read it through its view of system TCM.
-    .section .s3_state, "aw", %nobits
-    .p2align 2
-    .global __s_fault_record
-__s_fault_record:
-    .space 32
 
     .section .s1_text, "ax", %progbits
     .p2align 2
@@ -94,6 +89,16 @@ __s_reset:
     bl      .Lapply_ops
     dsb     sy
     isb     sy
+    @ Linux and the bus masters it programs lose the secure RAM and the ELE mailbox
+    @ before the stage handles any data. TRDC keeps this until the SoC resets, so
+    @ Linux must never load anything into that RAM: csti checks the image.
+    ldr     r0, =__s_close
+    bl      .Lapply_ops
+    dsb     sy
+    isb     sy
+    ldr     r0, =FAULT_RECORD       @ a record from an earlier start is stale
+    movs    r1, #0
+    str     r1, [r0]
     @ The services' counts start from zero on every start, as the grants do.
     ldr     r0, =__s_state_start
     ldr     r1, =__s_state_end
@@ -217,7 +222,7 @@ __s_fault:
     str     r2, [r0]
     dsb     sy
     .endif
-    ldr     r0, =__s_fault_record
+    ldr     r0, =FAULT_RECORD
     ldr     r1, =CFSR
     ldr     r2, [r1]                @ CFSR
     ldr     r3, [r1, #4]            @ HFSR
@@ -237,6 +242,7 @@ __s_fault:
                 let addr: u32 = $breadcrumbs;
                 addr
             },
+            fault_record = const $crate::facts::FAULT_RECORD,
         );
     };
 }

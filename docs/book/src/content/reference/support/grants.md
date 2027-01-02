@@ -82,8 +82,15 @@ grant workflow uses the existing boot firmware.
    window. A debugger uses a different domain and can see registers the
    application cannot access. Avoid probing an unclocked peripheral.
 
-Grants can survive an M33 restart. Power-cycle before switching back to an
-all-secure image. Linux suspend and resume can also change the TRDC grants.
+Grants can survive an M33 restart. Linux suspend and resume can also change them.
+
+The secure stage also closes the first 4 KiB of system TCM and the M33's EdgeLock
+Enclave mailbox to Linux, until the SoC resets. Linux can still read the secure
+code, because it loads it.
+
+**Power the board off before you load an all-secure image, or one built with
+`csti` 0.9 or older.** Linux writes to the closed memory when it loads such an
+image, which could crash Linux.
 
 ## i.MX 95 and 952
 

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import os
+import struct
 import subprocess
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -24,7 +26,85 @@ def ids(prefix, count):
     return {f"{prefix}{i}" for i in range(1, count + 1)}
 
 
+def function(name):
+    """One shell function of the runner, to call on its own."""
+    lines = RUNNER.read_text().splitlines()
+    start = lines.index(f"{name}() {{")
+    end = lines.index("}", start)
+    return "\n".join(lines[start : end + 1]) + "\n"
+
+
+def elf(*segments):
+    """An ELF32 header with `(type, physical address, memory size)` segments."""
+    header = b"\x7fELF\1\1\1".ljust(16, b"\0")
+    header += struct.pack(
+        "<HHIIIIIHHHHHH", 2, 40, 1, 0, 52, 0, 0, 52, 32, len(segments), 0, 0, 0
+    )
+    for kind, load, size in segments:
+        header += struct.pack("<8I", kind, 0, load, load, 0, size, 6, 4)
+    return header
+
+
 class HilSuites(unittest.TestCase):
+    def test_images_that_load_the_secure_ram_are_refused(self):
+        code = (1, 0x0FFE0000, 0x2000)
+        table = (1, 0x2001E000, 0x44)
+        for name, image, refused in [
+            ("csti image", elf(code, table, (0, 0x20000000, 0x1C8)), False),
+            ("older image", elf(code, table, (1, 0x20000000, 0x1C8)), True),
+            ("secure alias", elf((1, 0x30000FFC, 4)), True),
+            ("next block", elf((1, 0x20001000, 0x20)), False),
+            ("runs out of the block", elf((1, 0x20000800, 0x1000)), True),
+            ("empty segment", elf((1, 0x20000000, 0)), False),
+            ("no header", b"", True),
+        ]:
+            with self.subTest(name), tempfile.NamedTemporaryFile() as file:
+                file.write(image)
+                file.flush()
+                script = function("loads_secure_ram") + 'loads_secure_ram "$1"'
+                result = subprocess.run(
+                    ["sh", "-uc", script, "sh", file.name], check=False
+                )
+                self.assertEqual(result.returncode == 0, refused)
+
+    def test_linux_access_needs_a_bus_error_and_a_working_reader(self):
+        # The fake reader answers like memdump: data, or the exit code of SIGBUS.
+        reader = """#!/bin/sh
+case "$1" in
+  0x201e2000) printf "$CONTROL" ;;
+  *) exit "$CODE" ;;
+esac
+"""
+        for control, code, verdict in [
+            ("\\1\\2\\3\\4", 135, "PASS"),
+            ("\\1\\2\\3\\4", 0, "FAIL"),
+            ("\\1\\2\\3\\4", 1, "FAIL"),
+            ("\\0\\0\\0\\0", 135, "FAIL"),
+            ("", 135, "FAIL"),
+        ]:
+            with (
+                self.subTest(control=control, code=code),
+                tempfile.TemporaryDirectory() as root,
+            ):
+                path = Path(root) / "memdump"
+                path.write_text(reader)
+                path.chmod(0o755)
+                script = function("refused") + "refused L1 0x20200000 0x47540000"
+                result = subprocess.run(
+                    ["sh", "-uc", script],
+                    env={
+                        **os.environ,
+                        "MEMDUMP": str(path),
+                        "CONTROL": control,
+                        "CODE": str(code),
+                    },
+                    check=False,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertTrue(result.stdout.startswith(f"HIL L1 {verdict}"), result)
+                self.assertEqual(result.returncode == 0, verdict == "PASS")
+
     def test_header_routes(self):
         # Physical connector positions in the hardware runbook. The DK
         # needs an external CAN transceiver, while P12 uses onboard CAN2.
@@ -110,7 +190,8 @@ class HilSuites(unittest.TestCase):
                 )
             else:
                 if board == "imx93":
-                    suites["fault"] = ids("F", 4)
+                    suites["fault"] = ids("F", 5)
+                    suites["platform"].add("L1")
                 suites.update(
                     uart={"E11"},
                     scatter={"E14"},
@@ -155,6 +236,7 @@ class HilSuites(unittest.TestCase):
 
     def test_restart_and_invalid_pairs(self):
         self.assertIn("P7 yes", stages("imx93", "platform", True).stdout)
+        self.assertIn("L2 yes", stages("imx93", "platform", True).stdout)
         self.assertNotIn("P7 yes", stages("imx95", "platform", True).stdout)
         for board, suite in [
             ("imx93", "tee"),

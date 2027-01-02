@@ -119,7 +119,8 @@ fn objcopy_or_default(configured: Option<String>) -> String {
 /// (roadmap SUP-C2). Its `.vector_table` is then left as is, and the supplied
 /// section is only checked to exist; the pre-rename check still holds
 /// `.vector_table` to the vector window. A layout with the generated stage also
-/// gets the [`secure_stage`] checks, which `--skip-remoteproc-check` does not relax.
+/// has the stage's RAM taken out of the segments Linux loads, and gets the
+/// [`secure_stage`] checks, which `--skip-remoteproc-check` does not relax.
 pub(super) async fn objcopy_firmware(
     src: &Path,
     dest: &Path,
@@ -153,12 +154,16 @@ pub(super) async fn objcopy_firmware(
         validate_firmware_elf(dest, vector_section, layout, strict).await?;
     }
     if let Some(layout) = layout.filter(|layout| layout.secure_stage) {
-        let bytes = tokio::fs::read(dest).await.map_err(|error| {
-            FirmwareCompileError::ElfLayout(format!("{}: {error}", dest.display()))
-        })?;
-        secure_stage::check(&bytes, layout).map_err(|error| {
-            FirmwareCompileError::ElfLayout(format!("{}: {error}", dest.display()))
-        })?;
+        let invalid =
+            |error: String| FirmwareCompileError::ElfLayout(format!("{}: {error}", dest.display()));
+        let mut bytes = tokio::fs::read(dest)
+            .await
+            .map_err(|error| invalid(error.to_string()))?;
+        secure_stage::unload_ram(&mut bytes, layout).map_err(invalid)?;
+        secure_stage::check(&bytes, layout).map_err(invalid)?;
+        tokio::fs::write(dest, &bytes)
+            .await
+            .map_err(|error| invalid(error.to_string()))?;
     }
     Ok(())
 }

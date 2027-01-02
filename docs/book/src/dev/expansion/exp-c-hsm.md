@@ -92,7 +92,7 @@ It follows these rules:
 6. **One owner for the mailbox.** The chip ID driver in `consortium-hal-imx9` uses it from the non-secure side today. It moves behind the secure side.
 7. **Closed to Linux.** At reset, before it handles any data, the secure side closes the secure RAM to Linux and to the bus masters that Linux programs,
    and the mailbox to Linux. ELE still works, and the access stays closed when the M33 restarts ([run](../verification/log/jan-2-secure-link.md#close-run)).
-   Linux must then never write to the secure RAM, so it cannot be a load segment of the image.
+   Linux must then never write to the secure RAM, so it cannot be a load segment of the image. An older image that has one could crash Linux, so the board is powered off before loading it.
 8. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
 
 ### Linking
@@ -123,7 +123,7 @@ Signing does not pass through PMI. PMI and the boot configuration only provide a
 - **On i.MX 93, Linux loads the M33 image, which contains the secure code.** Someone who controls Linux can load a different one. Until
   something outside Linux checks that image, the secure side protects against faults in the firmware and not against a compromised Linux.
 - **On i.MX 93, NXP's boot firmware lets Linux read the M33's secure RAM and reach its ELE mailbox.** The secure runtime must close both
-  ([rule 7](#secure-code-on-imx-93)). Today's stage does not, so its secure RAM must not hold secrets.
+  ([rule 7](#secure-code-on-imx-93)). Today's stage does, [checked on the FRDM-IMX93](../verification/log/jan-2-secure-link.md#closed-stage-run). The stage of the C firmware example for RPMsg does not yet.
 - **Linux can always read the secure code,** since it loads it. The code must not contain secrets.
 - ELE or TF-M still never returns the key itself.
 
@@ -139,6 +139,5 @@ These limits go into the user documentation with the first release of `hsm`.
 ## Open questions
 
 - How the M33 image can be checked before it starts, and by what.
-- What happens when Linux loads an older image, which still has the secure RAM as a load segment, after the access is closed. It could crash Linux.
 - How large the secure slot must be for the ELE service.
 - Whether one core may use two providers. The format allows it, since each entry has its own name.

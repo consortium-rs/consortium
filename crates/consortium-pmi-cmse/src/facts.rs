@@ -66,6 +66,10 @@ pub struct Pad {
     pub icns: u32,
 }
 
+/// Where the stage records a secure fault: block 1 of system TCM, which is secure but
+/// stays open to Linux (at `0x2020_1000`). No firmware grant covers the block.
+pub const FAULT_RECORD: u32 = 0x2000_1000;
+
 /// The service ABI version, in the high byte of `__pmi_cmse_version()`.
 pub const ABI_VERSION: u32 = 2;
 
@@ -95,12 +99,13 @@ const fn fnv_ops(mut hash: u32, ops: &[Op]) -> u32 {
 
 /// `__pmi_cmse_version()`'s answer: [`ABI_VERSION`] in bits 31:24 and the low
 /// 24 bits of a 32-bit FNV-1a hash over the table's little-endian words, in
-/// macro order: breadcrumbs, policy, grants, sau, core, ocram, each clock's
+/// macro order: breadcrumbs, policy, close, grants, sau, core, ocram, each clock's
 /// key, root and grant, then each pad's words.
 #[allow(clippy::too_many_arguments)]
 pub const fn version(
     breadcrumbs: u32,
     policy: &[Op],
+    close: &[Op],
     grants: &[Op],
     sau: &[Op],
     core: &[Op],
@@ -110,6 +115,7 @@ pub const fn version(
 ) -> u32 {
     let mut hash = fnv(0x811c_9dc5, &[breadcrumbs]);
     hash = fnv_ops(hash, policy);
+    hash = fnv_ops(hash, close);
     hash = fnv_ops(hash, grants);
     hash = fnv_ops(hash, sau);
     hash = fnv_ops(hash, core);

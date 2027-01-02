@@ -46,6 +46,8 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 ///     reset: [
 ///         // GLBAC1: secure read/write, non-secure read-only.
 ///         policy: [[0x5428_0024, 0xffff_ffff, 0x6644]],
+///         // Linux (domain 3) loses the stage's RAM.
+///         close: [[0x5428_2780, 0x0000_0008, 0]],
 ///         grants: [
 ///             [0x5428_0460, 0x00f0_0000, 0x0090_0000], // CCM.
 ///             // Code and system TCM grants follow.
@@ -70,6 +72,11 @@ pub use cmse::{Cmse, Error, Version, encode_pad};
 /// (`CLOCK_ROOTn_CONTROL`). The gate's first claim clears that root's `OFF`
 /// bit before it opens the LPCG, and no release sets it again (Linux may hold
 /// the same root by then).
+/// `close` takes memory away from Linux and other bus masters. The stage applies it
+/// at reset before it handles any data, and nothing opens it again until the SoC
+/// resets. Its entries only clear bits. When they cover the stage's RAM, Linux must
+/// never write there again, so the firmware image must not load anything into it.
+/// A secure fault is recorded outside that RAM, at [`facts::FAULT_RECORD`].
 /// Only `grants`, `ocram`, and clock `grant` entries are replayed with `set = 0`
 /// at reset, before the stage reads the non-secure vectors. Keep only DID 2
 /// TRDC block words and region descriptors in these lists, using their secure
@@ -98,6 +105,7 @@ macro_rules! stage {
         $(breadcrumbs: $breadcrumbs:expr,)?
         reset: [
             policy: [$($policy:expr),* $(,)?],
+            close: [$($close:expr),* $(,)?],
             grants: [$($grant:expr),* $(,)?],
             sau: [$($sau:expr),* $(,)?],
             core: [$($core:expr),* $(,)?],
@@ -111,12 +119,14 @@ macro_rules! stage {
     ) => {
         const _: () = {
             use $crate::__stage::{
-                Clock, Gate, Op, Pad, Row, State, Table, ccm, gate_count, gates, revoke_ops,
-                roots, rows, version, word_count,
+                Clock, Gate, Op, Pad, Row, State, Table, ccm, clears_only, gate_count, gates,
+                revoke_ops, roots, rows, version, word_count,
             };
 
             const BREADCRUMBS: u32 = $crate::stage!(@breadcrumbs $($breadcrumbs)?);
             const POLICY: &[Op] = &[$($policy),*];
+            const CLOSE: &[Op] = &[$($close),*];
+            const _: () = assert!(clears_only(CLOSE), "`close` may only clear bits");
             const GRANTS: &[Op] = &[$($grant),*];
             const SAU: &[Op] = &[$($sau),*];
             const CORE: &[Op] = &[$($core),*];
@@ -137,6 +147,7 @@ macro_rules! stage {
                 revoke_ops(GRANTS, CLOCKS, OCRAM);
 
             $crate::stage!(@table __s_policy, Op, POLICY);
+            $crate::stage!(@table __s_close, Op, CLOSE);
             $crate::stage!(@table __s_grants, Op, GRANTS);
             $crate::stage!(@table __s_sau, Op, SAU);
             $crate::stage!(@table __s_core, Op, CORE);
@@ -171,7 +182,7 @@ macro_rules! stage {
             #[unsafe(link_section = ".s2_ops")]
             #[used]
             static __s_version: u32 =
-                version(BREADCRUMBS, POLICY, GRANTS, SAU, CORE, OCRAM, CLOCKS, PADS);
+                version(BREADCRUMBS, POLICY, CLOSE, GRANTS, SAU, CORE, OCRAM, CLOCKS, PADS);
 
             // Per gate: count in bits 7:0, the gate bits found in 15:8.
             #[unsafe(no_mangle)]

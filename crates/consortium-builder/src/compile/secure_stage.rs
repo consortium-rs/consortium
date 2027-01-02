@@ -22,6 +22,11 @@
 //! memory is the veneers', and the secure stack limit is the stack's base. Both are
 //! read from what the stage programs, its `__s_sau` table and the `MSPLIM` write in
 //! `__s_reset`, so they hold for the image rather than for the linker script.
+//!
+//! The stage closes its RAM to Linux, and TRDC keeps it closed across a stop and
+//! start. Linux's loader zeroes the memory of a segment that has no contents, so the
+//! next start would write to a closed block. [`unload_ram`] takes that segment out of
+//! the deployed image, and [`check`] refuses an image that still has one.
 
 use std::ops::Range;
 
@@ -41,6 +46,41 @@ const RLAR_NSC: u32 = 0b11;
 const SAU_GRANULE: u64 = 32;
 /// `msr MSPLIM, r0`
 const MSR_MSPLIM_R0: [u8; 4] = [0x80, 0xf3, 0x0a, 0x88];
+
+/// Turns the stage's RAM segment into `PT_NULL`, which loaders skip. The stage zeroes
+/// its own state at reset. A segment with contents is left for [`check`] to refuse.
+pub(super) fn unload_ram(bytes: &mut [u8], layout: &RemoteprocMemoryLayout) -> Result<(), String> {
+    /// The size of an ELF32 program header, whose first word is `p_type`.
+    const HEADER: usize = 32;
+    let ram = window(stage_region(layout, "S_RAM")?);
+    let image = Image::parse(bytes)?;
+    let endian = image.file.endian();
+    let table = image.file.elf_header().e_phoff.get(endian) as usize;
+    let unloaded: Vec<usize> = image
+        .file
+        .elf_program_headers()
+        .iter()
+        .enumerate()
+        .filter(|(_, segment)| {
+            let size = u64::from(segment.p_memsz(endian));
+            let inside = |start: u32| {
+                let start = u64::from(start);
+                ram.start <= start && start + size <= ram.end
+            };
+            segment.p_type(endian) == elf::PT_LOAD
+                && size != 0
+                && segment.p_filesz(endian) == 0
+                && inside(segment.p_vaddr(endian))
+                && inside(segment.p_paddr(endian))
+        })
+        .map(|(index, _)| table + index * HEADER)
+        .collect();
+    for at in unloaded {
+        // `PT_NULL` is zero in either byte order.
+        bytes[at..at + 4].fill(0);
+    }
+    Ok(())
+}
 
 /// Checks `bytes`, a firmware ELF whose `layout` has a secure stage.
 pub(super) fn check(bytes: &[u8], layout: &RemoteprocMemoryLayout) -> Result<(), String> {
@@ -171,6 +211,13 @@ impl<'a> Image<'a> {
                     return Err(format!(
                         "{name} (runs at {:#x}, loads at {:#x}) falls in '{}', which stays secure",
                         run.start, load.start, region.name
+                    ));
+                }
+                if region.attributes.write {
+                    return Err(format!(
+                        "a segment at {:#x} would make Linux write to '{}', which the secure \
+                         stage closes to it",
+                        load.start, region.name
                     ));
                 }
             }

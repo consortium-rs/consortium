@@ -1,10 +1,11 @@
 # January 2, 2027 (Linking Rust secure code into one ELF)
 
-The linking experiment was built and inspected in the Linux container. The same day four suites **passed on the
+The linking experiment was built and inspected in the Linux container. The same day four experimental suites **passed on the
 FRDM-IMX93**. One [runs a sealed Rust function](#board-suite-for-the-frdm-imx93). The second shows that
 [only the secure side reaches ELE's mailbox](#ele-mailbox-suite) by default. In the third, ELE
 [writes to the M33's secure RAM](#chip-id-suite) and its reply interrupt wakes non-secure code. The fourth
-[closes Linux's access](#close-suite) to that RAM and to the mailbox, and survives a restart of the M33.
+[closes Linux's access](#close-suite) to that RAM and to the mailbox, and survives a restart of the M33. The normal `platform` and `fault` suites then passed
+with that closing [built into the real stage](#closing-in-the-real-stage).
 
 On the i.MX 93 the secure stage is linked into the same ELF as the firmware, and its services are hand-written assembly. An
 EdgeLock Enclave (ELE) client there would be Rust. Rust code calls helpers such as `memcpy` and the panic handler, and these must
@@ -363,19 +364,60 @@ bit covers it. Linux can still load another M33 image.
 
 The logs are `close-imx93-20270102-082627.txt`, `hil-imx93-20270102-082627.log` and `hil-imx93-20270102-082645.log`.
 
+## Closing in the real stage
+
+**Result: PASS on the FRDM-IMX93.** The secure stage in the tree now closes both itself (EXP-C4.5), without a temporary patch:
+
+- **At reset, before it handles any data.** The generated table has a `close` list with the three bits of the [close suite](#close-suite). It is part of
+  the version hash that the firmware checks.
+- **The secure RAM is no longer loaded.** `csti` takes that empty segment out of the image and refuses an image that still loads into the RAM.
+- **The fault record moved** to `0x20001000` (`0x20201000` for Linux), the next block. It stays open to Linux. The firmware cannot be granted it.
+- **Older images.** Nothing on the M33 can protect Linux from loading one. `run.sh` refuses them, and the
+  [user guide](../../../content/reference/support/grants.md#imx-93) says to power the board off first.
+
+The board run used the normal suites with new stages:
+
+| Suite                       | New stages                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `platform` with `RESTART=1` | L1 and L2: Linux is refused the secure RAM and the mailbox, before and after a restart. P1 to P7 must still pass |
+| `fault`, straight after it  | F5: Linux is refused the secure RAM after a fault. F1 to F4 must find the record at its new address              |
+
+Running `fault` second also loads another image while the access is closed.
+
+Checked without a board: the toolchain, composition, CMSE and i.MX 93 HAL tests, Clippy, and the program headers and tables of both images. `cm33.elf` has the SHA-256
+`4a61610dcaee8013204d8f0a24d4b461f6b84a55494e64511e5488f83cc1ac97` (`platform`) and
+`fa35a601ffc5a0b6490a4c3bb6714a8800125e2a6b4d99bcb86c6da16efc5b80` (`fault`).
+
+### Closed stage run
+
+| Suite                       | Log                             | Result                                       |
+| --------------------------- | ------------------------------- | -------------------------------------------- |
+| `platform` with `RESTART=1` | `hil-imx93-20270102-084540.log` | PASS: the handshake, P1 to P7, R1, L1 and L2 |
+| `fault`                     | `hil-imx93-20270102-084833.log` | PASS: F1 to F5                               |
+
+- **Linux is refused.** Reads of the secure RAM and the mailbox ended in a bus error before and after the restart. The secure RAM was still refused
+  after the fault.
+- **Loading while closed works.** The restart loaded the same image again, and `fault` then loaded another one. Linux reported no error.
+- **The fault record is readable at its new address:** magic `5ec0fa17`, SFSR `00000048`, SFAR `30000000`, EXC_RETURN `ffffffb9`, MSP_NS `2000e4a8`.
+- **Same boot, by the terminal.** Both runs were in one shell session. The `fault` log name is 173 s later than the first, but the kernel had been up for only
+  142 s. Linux's clock was probably corrected in between, as in the [close suite](#close-suite).
+
+This is taken from the terminal output. The log files were not exported when it was written. The `fault` image's printed hash matches the one above.
+
 ## Archive
 
 The code stays outside the repository. The suites need the temporary patch, and `examples/imx93` builds every folder under `hil/` as
 part of its workspace. Under `Consortium/Test suites`:
 
-| Folder                      | Content                                                 |
-| --------------------------- | ------------------------------------------------------- |
-| `2027-01-02 secure-link`    | The linking experiment                                  |
-| `2027-01-02 imx93-sealed`   | Board files, source, patch, lock file and rebuild steps |
-| `2027-01-02 imx93-mailbox`  | The same for the mailbox suite                          |
-| `2027-01-02 imx93-ele-info` | The same for the chip ID suite                          |
-| `2027-01-02 imx93-tcm-read` | The Linux read check, its source and tests              |
-| `2027-01-02 imx93-close`    | The close suite, its board script and tests             |
+| Folder                          | Content                                                              |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `2027-01-02 secure-link`        | The linking experiment                                               |
+| `2027-01-02 imx93-sealed`       | Board files, source, patch, lock file and rebuild steps              |
+| `2027-01-02 imx93-mailbox`      | The same for the mailbox suite                                       |
+| `2027-01-02 imx93-ele-info`     | The same for the chip ID suite                                       |
+| `2027-01-02 imx93-tcm-read`     | The Linux read check, its source and tests                           |
+| `2027-01-02 imx93-close`        | The close suite, its board script and tests                          |
+| `2027-01-02 imx93-closed-stage` | The `platform` and `fault` suites with the closing in the real stage |
 
 The sealed and mailbox suites were restored from the archive onto `425bd51d` and built again. Each `cm33.elf` matched the one that ran on the board, bit
 for bit.
@@ -386,5 +428,5 @@ for bit.
 - Copy initialized secure statics at reset. The suite avoids them, and the stage clears the rest.
 - Clear the floating-point registers on return if secure code ever uses them.
 - Choose a size for the entry area that does not need a patch for each new entry.
-- Close the access in the secure stage at reset (EXP-C4.5). The suite did it 8 s after the start.
+- Close the access in the secure stage of the C firmware example for RPMsg too (EXP-C4.5).
 - Show that a bus master in domain 10 is refused. Only its setting was checked.

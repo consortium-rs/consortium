@@ -61,6 +61,18 @@ pub mod status {
     pub const UNSUPPORTED: u32 = 4;
 }
 
+/// Whether no operation sets a bit.
+pub const fn clears_only(ops: &[Op]) -> bool {
+    let mut index = 0;
+    while index < ops.len() {
+        if ops[index][2] != 0 {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 /// Number of distinct LPCG keys. Rows of one key must be adjacent.
 pub const fn gate_count(clocks: &[Clock]) -> usize {
     let mut count = 0;

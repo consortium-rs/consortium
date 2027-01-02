@@ -207,16 +207,51 @@ impl Fixture {
         out
     }
 
+    /// What the builder does to an image after objcopy.
+    fn check(&self) -> Result<(), String> {
+        let (mut bytes, layout) = (self.elf(), layout());
+        unload_ram(&mut bytes, &layout)?;
+        check(&bytes, &layout)
+    }
+
     #[track_caller]
     fn fails(&self, expected: &str) {
-        let error = check(&self.elf(), &layout()).expect_err("the check must fail");
+        let error = self.check().expect_err("the check must fail");
         assert!(error.contains(expected), "{error}");
     }
 }
 
 #[test]
 fn accepts_the_generated_layout() {
-    check(&Fixture::secure().elf(), &layout()).unwrap();
+    Fixture::secure().check().unwrap();
+}
+
+/// The stage's RAM is closed to Linux when the next start loads the image.
+#[test]
+fn linux_does_not_load_the_secure_ram() {
+    let image = Fixture::secure();
+    let before = image.elf();
+    let error = check(&before, &layout()).unwrap_err();
+    assert!(
+        error.contains("a segment at 0x20000000 would make Linux write to 'S_RAM'"),
+        "{error}"
+    );
+
+    // Only that segment's type changes.
+    let mut after = before.clone();
+    unload_ram(&mut after, &layout()).unwrap();
+    let index = image.sections.iter().position(|s| s.name == ".s_state");
+    let header = 52 + 32 * index.unwrap();
+    assert_eq!(before[header], 1);
+    let mut expected = before;
+    expected[header] = 0;
+    assert_eq!(after, expected);
+
+    // Contents are not dropped: the stage would not restore them.
+    let mut image = Fixture::secure();
+    let state = image.section(".s_state");
+    (state.data, state.reserve) = (vec![1; 0x18], 0);
+    image.fails("would make Linux write to 'S_RAM'");
 }
 
 #[test]
@@ -275,7 +310,7 @@ fn startup_ranges_run_forwards_outside_the_stage() {
     let mut image = Fixture::secure();
     image.symbols.push(("__sbss", RAM + 0x10, 0));
     image.symbols.push(("__ebss", RAM + 0x20, 0));
-    check(&image.elf(), &layout()).unwrap();
+    image.check().unwrap();
 
     let mut image = Fixture::secure();
     image.symbols.push(("__sbss", RAM + 0x10, 0));
@@ -380,6 +415,10 @@ async fn post_process(
     let sections = result.map_err(|error| error.to_string()).map(|()| {
         let bytes = std::fs::read(&dest).unwrap();
         let file = object::File::parse(bytes.as_slice()).unwrap();
+        if layout.secure_stage {
+            use object::ObjectSegment;
+            assert!(file.segments().all(|s| s.address() != u64::from(STATE)));
+        }
         file.sections()
             .map(|section| section.name().unwrap().to_owned())
             .collect()

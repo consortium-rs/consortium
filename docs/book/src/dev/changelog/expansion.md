@@ -8,6 +8,15 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Jan 2, 2027
 
+### EXP-C4.5 Closing Linux's access (in progress)
+
+- **Delivered.** The i.MX 93 secure stage closes its RAM and the M33's ELE mailbox to Linux at reset. `csti` keeps that RAM out of the
+  loaded image, and the secure fault record moved to `0x20001000`.
+- **Verified.** The `platform` and `fault` suites passed on the FRDM-IMX93, with new stages L1, L2 and F5. See the
+  [log](../verification/log/jan-2-secure-link.md#closed-stage-run).
+- **Breaking.** Power the board off before loading an image built with `csti` 0.9 or older.
+- **Left.** The secure stage of the C firmware example for RPMsg.
+
 ### EXP-C3.5 i.MX 93 UID
 
 - **Verified.** On the FRDM-IMX93 the secure side of the M33 read the chip ID from ELE, by polling and again with the reply interrupt.
