@@ -25,7 +25,9 @@ through remoteproc. Restart firmware to renegotiate the transport.
 On i.MX 93, [secure startup](imx9/secure.c) opens the MU clock and waits
 for Linux to set DRIVER_OK. It copies status, negotiated features and the
 two ring addresses to the non-secure image before handoff. The live table
-stays in secure TCM block 30. On i.MX 95 the M7 reads the live table in DDR.
+stays in secure TCM block 30. Startup also closes the secure stack and the
+M33's EdgeLock Enclave mailbox to Linux until the SoC resets, and leaves a
+fault record at `0x20001000` (`0x20201000` for Linux). On i.MX 95 the M7 reads the live table in DDR.
 Both ports check the ring addresses and map the shared regions as non-cacheable.
 
 [The smoke test](imx9/smoke.py) executes the Arm images with Unicorn.

@@ -171,7 +171,7 @@ a runtime. See [debug logging](stale/com-b1-rpmsg.md#com-b18-debug-logging).
 ### Expansion
 
 Expansion is what an application uses on top of the platform: the TEE shim, the HMI, and
-later NPU inference (`EXP-D`) and Cortex-M crypto (`EXP-C`, CRY). The
+later NPU inference (`EXP-D`) and key services for Cortex-M firmware (`EXP-C`, HSM). The
 [Expansion roadmap](roadmap/expansion.md) describes the planned backends.
 The kernel supplies the shared contracts. For example, the TEE's parameter conversion uses
 the kernel's `codec`, and the HMI's input events are `IpcSafe`.
@@ -239,10 +239,10 @@ drivers, `pmi` for user code), and its backends are bound per platform by mechan
 (SCMI, CMSE, later RPMI).
 
 The secure-gateway mechanism is still inside `consortium-pmi-cmse` (hand-written
-assembly, because the CMSE ABIs are not stable Rust). [EXP-C](roadmap/expansion.md#exp-c-crypto-cry)
+assembly, because the CMSE ABIs are not stable Rust). [EXP-C](roadmap/expansion.md#exp-c-key-services-hsm)
 uses the TF-M PSA Crypto client or NXP's ELE API. Expansion owns the client
-wrappers. The platform service enforces key permissions. Neither client
-requires a new Consortium gateway or a change to the PMI ABI.
+wrappers. The platform service enforces key permissions. On i.MX 93 the
+[plan](expansion/exp-c-hsm.md) moves the secure side into a runtime of its own.
 
 ### Wired transports
 

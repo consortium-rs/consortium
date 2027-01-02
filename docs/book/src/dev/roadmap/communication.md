@@ -11,14 +11,15 @@ graded workloads to compare new endpoints against known peers.
 
 ## COM-B MCU shared memory
 
-- [ ] **B1 MCU pairs** _(v0.15)_ Run the memory transport on STM32H7x5, STM32H7x7 and i.MX RT11xx AMP pairs. Accept caller-provided memory regions, cache handling and doorbells. Test concurrent traffic, visibility and peer restart. Keep this entirely in Communication with no Consortium chip HAL port.
+- [ ] **B1 MCU pairs** _(v0.15)_ Run the memory transport on STM32H7x5, STM32H7x7 and i.MX RT11xx AMP pairs. Accept caller-provided memory regions, cache handling and doorbells. Test concurrent traffic, visibility and peer restart. Keep this entirely in Communication with no Consortium chip HAL port. Start with the HSEM doorbell of `embassy-stm32` ([plan](../communication/com-c-hal-adapters.md)).
 
 ## COM-C Wired links
 
 C1 is `2026/COM-A3`. It needs a 3.3 V USB-UART adapter, and for CAN a transceiver on the DK and a cable to a second CAN node.
 
 - [ ] **C1 Physical peer** _(v0.14)_ Grade [W1–W9](../verification/index.md#wired-ipc-com-a3) on STM32MP25 and i.MX 93 with a physical peer: UART first, then classic CAN and CAN FD separately. Include startup, error recovery, reconnect, latency and throughput.
-- [ ] **C2 Other Embassy HALs** _(v0.16)_ Bind UART and CAN capabilities from `embassy-stm32`, `embassy-nrf`, `embassy-nxp` and `esp-hal` as available. Start with one UART peer, then reuse the C1 checks for supported links. Keep chip configuration in the application.
+- [ ] **C2 Other Embassy HALs** _(v0.16)_ Follow the [adapter plan](../communication/com-c-hal-adapters.md) to bind UART and CAN from `embassy-stm32`, `embassy-nrf`, `embassy-mcxa`, `embassy-nxp` and `esp-hal` as available. Start with one UART peer, then reuse the C1 checks for supported links. Keep chip configuration in the application.
+- [ ] **C3 Shared CAN bus** _(unscheduled)_ Let several links use one CAN controller, each with its own identifiers and RX filter. Today every link needs a controller of its own. Settle how identical nodes get different identifiers.
 
 ## COM-D Zenoh bridge
 

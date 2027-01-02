@@ -50,7 +50,7 @@ These hold for every new driver.
 Require an exclusive grant for the instance and check its pins, interrupts
 and DMA resources against Linux, boot firmware and Secure services.
 Use the existing manifest ownership checks (`CFG0706`, `CFG0708`).
-[EXP-C](../../roadmap/expansion.md#exp-c-crypto-cry) calls platform crypto
+[EXP-C](../../roadmap/expansion.md#exp-c-key-services-hsm) calls platform crypto
 services independently of these drivers.
 
 ## The pipeline for one block

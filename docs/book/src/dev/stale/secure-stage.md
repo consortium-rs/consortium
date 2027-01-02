@@ -1,6 +1,6 @@
 # Secure Stage and CMSE (`consortium-pmi-cmse`)
 
-> **Archived.** This design records the i.MX 93 implementation. See [platform management](../support/pmi/index.md) for current behavior and [EXP-C](../roadmap/expansion.md#exp-c-crypto-cry) for further CMSE work.
+> **Archived.** This design records the i.MX 93 implementation. See [platform management](../support/pmi/index.md) for current behavior and [EXP-C](../roadmap/expansion.md#exp-c-key-services-hsm) for further CMSE work.
 
 **Status:** decided on 2026-12-02, after a hand-written prototype ran the melt-pot
 firmware non-secure on an FRDM-i.MX93

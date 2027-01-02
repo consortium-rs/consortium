@@ -235,6 +235,51 @@ fn fault_handler_saves_exc_return_first() {
     assert_eq!(first, 0x46f0, "`__s_fault` must start with `mov r8, lr`");
 }
 
+/// The words `__s_reset` or `__s_fault` loads from its literal pool, in order.
+fn literals(image: &Image<'_>, name: &str) -> Vec<u32> {
+    let (address, size) = image.symbol(name);
+    instructions(image.bytes(address, size))
+        .into_iter()
+        .filter_map(|(offset, first, second)| {
+            let pc = (address + offset as u64 + 4) & !3;
+            let literal = match second {
+                None if first & 0xf800 == 0x4800 => pc + u64::from(first & 0xff) * 4,
+                Some(second) if first == 0xf8df => pc + u64::from(second & 0xfff),
+                _ => return None,
+            };
+            Some(u32::from_le_bytes(
+                image.bytes(literal, 4).try_into().unwrap(),
+            ))
+        })
+        .collect()
+}
+
+/// Linux loses its access before the stage writes its state or grants anything.
+#[test]
+fn reset_closes_the_secure_ram_first() {
+    let image = Image::load();
+    let loaded = literals(&image, "__s_reset");
+    let at = |name: &str| {
+        let address = image.symbol(name).0 as u32;
+        loaded.iter().position(|word| *word == address)
+    };
+    let order = ["__s_revoke", "__s_close", "__s_state_start", "__s_grants"].map(at);
+    assert!(order.iter().all(Option::is_some), "{order:?}");
+    assert!(order.is_sorted(), "{order:?}");
+}
+
+/// Linux cannot read the stage's RAM, so the record lies outside it.
+#[test]
+fn fault_record_is_outside_the_secure_ram() {
+    use consortium_pmi_cmse::facts::FAULT_RECORD;
+    let image = Image::load();
+    for name in ["__s_reset", "__s_fault"] {
+        assert!(literals(&image, name).contains(&FAULT_RECORD), "{name}");
+    }
+    let (top, _) = image.symbol("__s_stack_top");
+    assert!(u64::from(FAULT_RECORD) >= top);
+}
+
 #[test]
 fn secure_functions_use_no_floating_point_or_coprocessor() {
     let image = Image::load();

@@ -151,7 +151,8 @@ P2 yes ownership: claimed blocks read back, LPI2C1 refused and faulting
 P3 yes CMSE: registers scrubbed, claim release gates the block
 P4 yes clocks: runtime check, LPIT1 at 400/3 MHz
 P5 yes pins: LPUART pads claimed, loopback round trip
-P6 yes GPIO: named output and input through the claimed port" ;;
+P6 yes GPIO: named output and input through the claimed port
+L1 yes Linux is refused the secure RAM and the M33's ELE mailbox" ;;
     imx95) STAGES="$STAGES
 P1 yes SCMI agent handed over, async rate matches the snapshot
 P2 yes clocks: LPUART3 expect, LPIT1 at 400/3 MHz, CAN1
@@ -213,7 +214,8 @@ T5 yes TA judged 10 live readings"
 fi
 if [ "$PLATFORM" = 1 ] && [ "$BOARD" = imx93 ] && [ "${RESTART:-0}" = 1 ]; then
   STAGES="$STAGES
-P7 yes restart without a reset: P1-P6 pass again"
+P7 yes restart without a reset: P1-P6 pass again
+L2 yes Linux is still refused after the restart"
 fi
 
 # This suite ends in the secure fault handler, before any IPC.
@@ -221,7 +223,8 @@ if [ "$SUITE" = fault ]; then
   STAGES="F1 yes secure fault handler ran in this start (breadcrumb in OCRAM)
 F2 yes fault recorded, with Linux still up
 F3 yes SecureFault at the Secure address the firmware read
-F4 yes EXC_RETURN names Non-secure thread mode"
+F4 yes EXC_RETURN names Non-secure thread mode
+F5 yes Linux is refused the secure RAM after the fault"
 fi
 
 if [ "$DIST" = --stages ]; then
@@ -240,6 +243,12 @@ esac
 if [ "${RPMSG_HIL:-}" != openamp ]; then
   [ -r "$DIST/firmware/$FW.elf" ] || die "$DIST/firmware/$FW.elf not found"
 fi
+
+. "$(dirname "$0")/secure-ram.sh"
+if [ "$BOARD" = imx93 ] && { [ "$PLATFORM" = 1 ] || [ "$SUITE" = fault ]; }; then
+  need_memdump
+fi
+words() { "$MEMDUMP" "$1" "$2" | od -An -v -tx4 | tr -s ' \n' ' '; }
 
 if [ "$SUITE" = uid ]; then
   # The firmware uses a physical address, so reject a mismatched live tree
@@ -335,6 +344,8 @@ if [ "$(cat "$RPROC/state")" != offline ]; then
 fi
 prepare_load
 
+if [ "$BOARD" = imx93 ]; then check_image "$DIST/firmware/$FW.elf"; fi
+
 echo "== Load $DIST/firmware/$FW.elf on $(basename "$RPROC") ($CORE)"
 cp "$DIST/firmware/$FW.elf" "/lib/firmware/$FW_NAME" || die "copy to /lib/firmware failed"
 echo "$FW_NAME" > "$RPROC/firmware" || die "cannot select firmware"
@@ -345,12 +356,10 @@ dmesg | tail -n +"$((mark + 1))" | grep -i -E "remoteproc|rproc"
 [ "$(cat "$RPROC/state")" = running ] || die "remoteproc state is '$(cat "$RPROC/state")'"
 
 if [ "$SUITE" = fault ]; then
-  # Build memdump from memdump.c for the board. These images have no devmem.
-  words() { "$(dirname "$0")/memdump" "$1" "$2" | od -An -v -tx4 | tr -s ' \n' ' '; }
   sha256sum "$DIST/firmware/$FW.elf" | tee "$LOG"
   crumb="$(words 0x20484000 4)"
   # Magic, CFSR, HFSR, SFSR, SFAR, BFAR, MSP_NS, EXC_RETURN.
-  record="$(words 0x20200000 32)"
+  record="$(words 0x20201000 32)"
   echo "breadcrumb:$crumb" | tee -a "$LOG"
   echo "record:$record" | tee -a "$LOG"
   # shellcheck disable=SC2086 # split the words into fields
@@ -371,6 +380,8 @@ if [ "$SUITE" = fault ]; then
   # The value differs only in FType, which is 0 while the FPU context is live.
   case "$8" in ffffffb9|ffffffa9) ok=1 ;; *) ok=0 ;; esac
   grade F4 "$ok" "EXC_RETURN $8 MSP_NS $7"
+  refused F5 "$SECURE_RAM" >> "$LOG" || failed=1
+  tail -n 1 "$LOG"
   [ "$failed" = 0 ] && echo "PASS (log: $LOG)" || echo "FAIL (log: $LOG)"
   exit "$failed"
 fi
@@ -411,6 +422,9 @@ RUST_LOG="${RUST_LOG:-info}" NO_COLOR=1 timeout -s INT "$DURATION" "$DIST/app/$A
 echo
 echo "== Stages"
 failed=0
+if [ "$PLATFORM" = 1 ] && [ "$BOARD" = imx93 ]; then
+  refused L1 "$SECURE_RAM" "$M33_MAILBOX" >> "$LOG"
+fi
 # P7 (i.MX 93, RESTART=1): stop and start the firmware once more without a
 # reset, then run the application again. The secure stage must hand over a
 # second time (revoke-first, or its secure read of TCM is refused) and every
@@ -448,6 +462,7 @@ if [ "$PLATFORM" = 1 ] && [ "$BOARD" = imx93 ] && [ "${RESTART:-0}" = 1 ]; then
   else
     echo "HIL P7 FAIL remoteproc state is '$(cat "$RPROC/state")' after the restart" >> "$LOG"
   fi
+  refused L2 "$SECURE_RAM" "$M33_MAILBOX" >> "$LOG"
 fi
 
 # Keep the original HWCHK-DMA lines. Both the transfer and the negative

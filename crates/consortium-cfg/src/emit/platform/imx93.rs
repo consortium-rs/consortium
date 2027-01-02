@@ -48,6 +48,8 @@ const CCM_ROOT_STRIDE: u32 = 0x80;
 pub(crate) struct Plan {
     breadcrumbs: Option<u32>,
     policy: Op,
+    /// Accesses Linux and other bus masters lose at reset.
+    close: Vec<Op>,
     grants: Vec<Op>,
     sau: Vec<Op>,
     core: Vec<Op>,
@@ -361,6 +363,7 @@ pub(crate) fn plan(
         Plan {
             breadcrumbs,
             policy,
+            close: close_ops(ir, stage)?,
             grants: [ccm_grant, analog_grant]
                 .into_iter()
                 .chain(ops(tcm))
@@ -418,10 +421,14 @@ impl Bank<'_> {
     }
 
     fn op(&self, block: u16, policy: Option<u8>) -> Op {
+        self.op_for(self.memory.did, block, policy)
+    }
+
+    /// [`op`](Self::op) for the same block as another domain sees it.
+    fn op_for(&self, did: u8, block: u16, policy: Option<u8>) -> Op {
         // MEMn_CFG offsets from the MBC's DID slice (IMX93RM, TRDC PAC).
         let port = [0x40, 0x180, 0x1a8, 0x1d0][usize::from(self.memory.port)];
-        let address =
-            self.mbc_base() + u32::from(self.memory.did) * 0x200 + port + u32::from(block / 8) * 4;
+        let address = self.mbc_base() + u32::from(did) * 0x200 + port + u32::from(block / 8) * 4;
         let shift = (block % 8) * 4;
         if let Some(policy) = policy {
             [address, 0xf << shift, (8 | u32::from(policy)) << shift]
@@ -523,6 +530,57 @@ fn add_clock(
         merge(ops, bank.op(block, None));
     }
     Ok(())
+}
+
+/// Take the stage's RAM and the M33's ELE mailbox away from Linux.
+///
+/// TF-A opens both to the domains below. Clearing a block's NSE bit leaves only
+/// secure accesses, which Linux cannot make. ELE has a domain of its own and keeps
+/// its access. Shown on the FRDM-IMX93 on 2027-01-02, also across a stop and start.
+fn close_ops(ir: &SystemIr, stage: &[ResourceId; 2]) -> Result<Vec<Op>, CfgError> {
+    /// The A55 cores.
+    const LINUX: u8 = 3;
+    /// The other SoC bus masters, which Linux programs.
+    const SOC_MASTERS: u8 = 10;
+    /// `MBC0_DOM3_MEM1_BLK_CFG_W0` from TRDC_A's MBC0: Linux's view of the ELE window at
+    /// `0x4750_0000`, in 64 KiB blocks. The M33's mailbox `0x4754_0000` is block 4.
+    /// Linux's own mailbox is block 2.
+    const LINUX_ELE_WINDOW: u32 = LINUX as u32 * 0x200 + 0x180;
+    const M33_MAILBOX: u32 = 8 << (4 * 4);
+
+    let database = &ir.target().database;
+    let ResourceInfo::RemoteprocMemory { origin, length, .. } = ir[stage[1]].info else {
+        unreachable!("secure-stage RAM is a resolved remoteproc resource");
+    };
+    let window = (
+        u32::try_from(origin).expect("system TCM is 32-bit"),
+        u32::try_from(length).expect("system TCM is 32-bit"),
+    );
+    let mut words = Ops::new();
+    for (bank, block) in blocks(database, window) {
+        for did in [LINUX, SOC_MASTERS] {
+            let [address, bits, _] = bank.op_for(did, block, None);
+            merge(&mut words, [address, bits, 0]);
+        }
+    }
+    if words.is_empty() {
+        return Err(err("S_RAM", "the secure RAM has no TRDC block"));
+    }
+    let trdc = database
+        .platform
+        .trdc
+        .iter()
+        .find(|trdc| trdc.name == "TRDC_A")
+        .ok_or_else(|| err("ELE mailbox", "the chip database has no AONMIX TRDC"))?;
+    merge(
+        &mut words,
+        [
+            trdc.secure_base + 0x1_0000 + LINUX_ELE_WINDOW,
+            M33_MAILBOX,
+            0,
+        ],
+    );
+    Ok(ops(words).collect())
 }
 
 /// Give non-secure firmware the RPMsg rings and pool in DDR, and nothing else there.
@@ -755,6 +813,7 @@ impl Plan {
         version(
             self.breadcrumbs.unwrap_or(0),
             &[self.policy],
+            &self.close,
             &self.grants,
             &self.sau,
             &self.core,
@@ -770,6 +829,7 @@ impl Plan {
             quote! { breadcrumbs: #base, }
         });
         let policy = op_tokens(self.policy);
+        let close = self.close.iter().copied().map(op_tokens);
         let grants = self.grants.iter().copied().map(op_tokens);
         let sau = self.sau.iter().copied().map(op_tokens);
         let core = self.core.iter().copied().map(op_tokens);
@@ -810,6 +870,7 @@ impl Plan {
                         #breadcrumbs
                         reset: [
                             policy: [#policy],
+                            close: [#(#close),*],
                             grants: [#(#grants),*],
                             sau: [#(#sau),*],
                             core: [#(#core),*],
@@ -918,6 +979,15 @@ bias = "pull-down"
 
         assert_eq!(stage.breadcrumbs, Some(0x2048_4000));
         assert_eq!(stage.policy, [0x5428_0024, u32::MAX, 0x6644]);
+        // Linux's view of the M33's ELE mailbox, then domains 3 and 10 of the secure RAM.
+        assert_eq!(
+            stage.close,
+            [
+                [0x5428_0780, 0x0008_0000, 0],
+                [0x5428_2780, 8, 0],
+                [0x5428_3580, 8, 0],
+            ]
+        );
         assert_eq!(stage.grants[1], [0x5428_0464, 15, 9]);
         // Exact masks exclude the Linux table and every failing P7 block.
         assert_eq!(

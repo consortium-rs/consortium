@@ -73,3 +73,20 @@ STM32MP257 with its M33, i.MX 93 and i.MX 95 already work, and TCH-A to TCH-H ex
 | TCH-I4   | STM32MP235            | Full    | v0.12 | The data and an example manifest exist. Generate the Linux tree and RIF configuration through TCH-A for the MP235 image.                              | SUP-C1.1    |
 | TCH-I5   | STM32MP215            | Full    | v0.13 | The data exists. Add an example manifest with its snapshots, and generate the Linux tree and RIF configuration.                                       | SUP-C1.3    |
 | TCH-I6   | STM32MP257 Cortex-M0+ | Full    | v0.14 | Accept the M0+ as a core with its own firmware, memory, interrupts and debug ring where the resolver rejects it today, and generate its startup code. | SUP-C1.2    |
+
+## TCH-J Multi-chip projects
+
+One manifest lists every chip, program and link of a project, and `csti` builds them together. Chips that Consortium supports keep all of
+today's checks, and others are only built. The [plan](../toolchain/tch-j-projects.md) has the format, written out for three systems: STM32MP257 with
+STSPIN32G4 and STM32WB, i.MX 95 with i.MX 93, i.MX RT1186 and MCX N94, and i.MX 952 with STM32MP215 and ESP32-C5.
+
+- [ ] **J1 Topology and endpoints** _(unscheduled)_ Replace `[profile] chip` with `[topology]` and list programs under each chip, with their hardware tables in a file of their own if wanted. Build and stage build-only chips, PC tools and prebuilt images. Existing examples keep the same output.
+- [ ] **J2 One pipeline** _(unscheduled)_ Plan all builds together. Pass an image to the program that embeds it, such as the first core of a dual-core microcontroller.
+- [ ] **J3 Flash and run** _(unscheduled)_ Call the flashing or run tool a program names, such as `probe-rs`. Only on request, never during a build.
+- [ ] **J4 Matched links** _(unscheduled)_ Declare a link between two cores once and generate matching code for both ends, over a bus or over memory that they share. Chip configuration stays in the application, as in [COM-C2](communication.md#com-c-wired-links).
+- [ ] **J5 Several supported chips** _(unscheduled)_ Build several AMP chips, such as an i.MX 95 and an i.MX 93, from one project and check the links between them.
+- [ ] **J6 Chip packs** _(unscheduled)_ Read a community data file that describes the cores, shared memory and mailbox of a microcontroller, such as i.MX RT1180, STM32H7x5 and H7x7 or ESP32-S3, and check memory links against it. These chips get no PAC, HAL or peripheral checks from Consortium.
+- [ ] **J7 Update example** _(unscheduled)_ Show how Linux updates the firmware of another chip over their link, with `embassy-boot` on the other chip. Check the signature, and roll back if the new firmware does not reconnect. Run it on an STM32G4 board.
+- [ ] **J8 Update crate** _(unscheduled)_ After J7 works, turn its messages into an optional `dfu` crate with a manifest section and a receiver trait for other chips.
+
+The first user is the planned test fixture, with a tool on the PC and Embassy firmware on the board.

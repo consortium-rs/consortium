@@ -79,7 +79,7 @@ fn init(config: Config) -> (Peripherals, Channels) {
         .with_rate_reader(::consortium_hal_imx9::clock::live_lpcg_rate);
     let version = __platform.version();
     assert_eq!(
-        (u32::from(version.abi) << 24) | version.table, 44315097u32,
+        (u32::from(version.abi) << 24) | version.table, 33882666u32,
         "CMSE table version mismatch"
     );
     let __backend = __BACKEND.init(__platform);

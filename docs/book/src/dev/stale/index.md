@@ -10,7 +10,7 @@ The original RPI checklists predate the [configuration pipeline](../toolchain/pi
 The active plans are [TCH-A](../toolchain/tch-a-yocto-integration.md), [TCH-B](../toolchain/tch-b-configurator.md) and
 [TCH-D](../toolchain/tch-d-kicad.md), [SUP-A](../support/hal/sup-a-new-drivers.md),
 [COM-E](../communication/com-e-advanced-ipc.md) and [COM-E5](../communication/com-e5-zero-copy.md),
-[EXP-C](../roadmap/expansion.md#exp-c-crypto-cry) and [INT-A](../verification/int-a-warm-resets.md).
+[EXP-C](../roadmap/expansion.md#exp-c-key-services-hsm) and [INT-A](../verification/int-a-warm-resets.md).
 
 ## Dated notes
 

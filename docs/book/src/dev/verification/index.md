@@ -422,6 +422,8 @@ manual doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header
 | P5    | the UART2 pads read back mux mode 0 (or IOMUXC is not readable, logged), and 64 bytes round-trip through LPUART2's internal loopback                                                                   |
 | P6    | GPIO_IO05 follows high and low in `PDOR`. GPIO_IO06 reads high while driven high and after release                                                                                                     |
 | P7    | with `RESTART=1`: after a `remoteproc` stop/start without a reset, P1–P6 all pass again                                                                                                                |
+| L1    | Linux's read of the M33's secure RAM and of its ELE mailbox ends in a bus error, while it can read the M33's open memory                                                                               |
+| L2    | with `RESTART=1`: the same after the restart                                                                                                                                                           |
 | R1    | the sensor period is 1 s ± 2% on Linux's clock                                                                                                                                                         |
 
 P6 accepts either wiring. With the runtime jumper fitted, expect GPIO_IO06
@@ -436,6 +438,11 @@ both starts. P7 requires fresh P1–P6 passes in
 `/tmp/hil-imx93-<timestamp>-restart.log`. It prints the kernel messages from
 stop through start and saves them beside the log as `*-restart-dmesg.log`.
 IPC is graded on the first run only.
+
+The suite needs `memdump` beside `run.sh` for L1 and L2 ([build it](#secure-fault-record)). The secure stage closes the secure RAM and
+the mailbox to Linux until the SoC resets (EXP-C4.5). `run.sh` therefore refuses an image that loads into that RAM, as images
+built by older versions of `csti` do. **Power the board off before loading such an image any other way.** The kernel would write to the closed block,
+which could crash Linux.
 
 If P1 is missing, inspect A4 and the debug header. Step 0 (`0x5ec00000`)
 means the stage reclaimed OCRAM and started the full revoke. Step 1 means it
@@ -467,7 +474,7 @@ What to look for:
 
 `hil/fault` checks the i.MX 93 secure stage's fault handler. The firmware reads the
 Secure alias `0x30000000` from Non-secure code. The handler records the fault at the
-start of system TCM (Linux address `0x20200000`) and stops the M33. The suite needs
+second 4 KiB block of system TCM (Linux address `0x20201000`), which stays open to Linux, and stops the M33. The suite needs
 `memdump` beside `run.sh`, so build it once for the board:
 
 ```sh
@@ -477,7 +484,8 @@ aarch64-linux-gnu-gcc -O2 -static -o memdump scripts/hil/memdump.c
 Run `sh run.sh imx93 fault dist-fault`. It doesn't start the application, and it needs
 no jumpers. F1 and F2 show that this start faulted and Linux stayed up. F3 checks that
 SFSR and SFAR name the Secure read. F4 checks that EXC_RETURN is `0xffffffb9`, or
-`0xffffffa9` with a live FPU context. The M33 stays stopped, so power-cycle the board
+`0xffffffa9` with a live FPU context. F5 checks that Linux still cannot read the
+secure RAM. The M33 stays stopped, so power-cycle the board
 before the next suite.
 
 ### FRDM-IMX95 (SUP-C3.6)
@@ -639,7 +647,7 @@ down, both edges on `GPIO2_1`): the SUP-C2.9 GPIO pads, which Linux's FRDM devic
 leaves alone. **Jumper GPIO_IO05 to GPIO_IO06 (29–31)** on the expansion header. Pin 1 is top-left with EXPI on the header's right; the manual
 doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)). The secure
 stage claims both pads, and its pad claim sets `ICNS.NSE1` (stage ABI 2). There is no
-D3 on this board until the RT mailbox grant is verified. See [ELE UID](#ele-uid-sup-d21).
+D3 on this board until `uid::Reader` goes through the secure side (EXP-C4.3). See [ELE UID](#ele-uid-sup-d21).
 
 ### Runtime gaps
 
@@ -716,9 +724,13 @@ to that board.
 On i.MX 93 the M33 RT mailbox is `MU_RT__S3MUA` at `0x47540000` in the
 non-secure view. Bind `EDGELOCK_RT_MUA_RX` (32) for replies. TX empty is
 33 and the reset events are 161–163. The [TF-A table](https://github.com/nxp-imx/imx-atf/blob/lf_v2.12/plat/imx/imx93/trdc_config.h)
-calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. Confirm the hardware block
-geometry, DID2 permissions, non-secure IRQ routing and a dedicated
-ELE-writable memory region before enabling this path. The 512 KiB aperture
+calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. It is eight blocks of 64 KiB from
+`0x47500000`, and the mailbox is block 4. On the FRDM-IMX93 that block is closed
+to non-secure code, and ELE answers a ping from secure state
+([run](log/jan-2-secure-link.md#mailbox-run)). ELE also writes to the
+stage's secure RAM, and IRQ 32 reaches non-secure code when the secure side
+routes it ([run](log/jan-2-secure-link.md#chip-id-run)). `uid::Reader` uses the non-secure
+view, so it does not work here until EXP-C4.3. The 512 KiB aperture
 also covers other resources. Do not grant the entire aperture to the M33.
 
 ## UART loopback
@@ -818,7 +830,7 @@ Apply the generated platform ownership configuration and boot with the generated
 device tree. On STM32MP25, merge the LPDMA channel and clock entries into the
 OP-TEE tree and apply the LPSRAM3 RISAL grant. The staged
 `stm32mp2-rif.dtsi.snippet` includes a device node for BSPs that omit LPDMA.
-Copy `dist-scatter` and `scripts/hil/run.sh` to the board and run as root.
+Copy `dist-scatter`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board and run as root.
 
 ```sh
 sh run.sh imx93 scatter dist-scatter
@@ -849,7 +861,7 @@ csti build --manifest hil/can/Consortium.toml --linux /path/to/bsp-linux --dist 
 ```
 
 Boot with the generated device tree and platform ownership configuration.
-Copy `dist-can` and `scripts/hil/run.sh` to the board and run the check as root.
+Copy `dist-can`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board and run the check as root.
 
 ```sh
 sh run.sh imx93 can dist-can
@@ -882,7 +894,7 @@ csti build --manifest hil/timer/Consortium.toml --linux /path/to/bsp-linux --dis
 ```
 
 Boot with the generated device tree and apply the generated platform ownership
-configuration. Copy `dist-timer` and `scripts/hil/run.sh` to the board, then
+configuration. Copy `dist-timer`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board, then
 run the board check as root.
 
 ```sh
@@ -957,7 +969,7 @@ against a kernel missing that node cannot boot this firmware. Apply the
 generated ownership grants and device tree, including DMA access for UART.
 Follow the [board procedure](#procedure) and start from a cold boot.
 Keep Linux awake on i.MX 93. Suspend loses the shared memory windows.
-Copy the staged directory and `scripts/hil/run.sh` to the board.
+Copy the staged directory, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board.
 
 ### Start the peer first
 
@@ -1108,7 +1120,7 @@ generation and execution. A timeout, mismatch or failed restart fails the run.
 | `openamp`       | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
 | `tty`           | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
 | `c-linux`       | R7 runs the C client against Rust firmware. Select the rpmsg_char device by remoteproc, service and destination.                                                                                                                                                                                                                                             |
-| `c-firmware`    | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit.                                                                                                                                                                                                                   |
+| `c-firmware`    | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit. On i.MX 93 it also grades L1, and with `RESTART=1` it repeats R8 after a restart and grades L2. That needs `memdump` beside `run.sh`.                                                                             |
 | `debug`         | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
 | `timing`        | STM32MP25 only, a measurement. `T1` splits the echo round trip into M33 receive, M33 send and the rest. `T2` times copies, the CRC and a delay loop on the M33. It fails on a wrong echo or a stopped cycle counter, not on speed.                                                                                                                           |
 | `memory-timing` | STM32MP25 only. The same measurement over the memory transport. It needs the UIO nodes of the bench tree.                                                                                                                                                                                                                                                    |
