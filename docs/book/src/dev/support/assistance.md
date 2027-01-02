@@ -7,7 +7,7 @@ chip HALs before changing a public API. Shared traits belong in the
 ## PAC regeneration
 
 `consortium-pac-imx9` and `consortium-pac-stm32mp2` are generated `no_std` PAC crates.
-Their chip features are `mimx93`/`mimx95`/`mimx952` (default `mimx95`) and
+Their chip features are `mimx93`/`mimx937`/`mimx95`/`mimx952` (default `mimx95`) and
 `stm32mp21`/`stm32mp257` (default `stm32mp257`), respectively. `just pac-regen` regenerates every PAC output end to
 end — chip dumps and IR under `crates/consortium-data/database/{chip,peri}/`, the
 per-family pin-mux/DMA-request databases under `database/signal/` (from
@@ -16,7 +16,7 @@ per-family pin-mux/DMA-request databases under `database/signal/` (from
 vendor submodules, with the pinned chiptool (`just setup-chiptool`).
 
 **`just pac-verify` regenerates files in place.** It runs `pac-regen`, which deletes
-and rebuilds `database/{peri,chip,signal,platform}` before checking for differences
+and rebuilds `database/{peri,chip,soc,signal,platform}` before checking for differences
 and untracked outputs. Check for local work in those directories first.
 
 Document why each patch is needed. Put corrections the parsers cannot make in `scripts/pac/patches/<submodule>/` for
@@ -26,6 +26,11 @@ Never hand-edit the outputs; add or update a patch and re-run.
 
 ST and NXP ball maps are inputs to the PAC pipeline. Keep them out of the
 generated outputs. The usual database formatting applies.
+
+`database/chip/` is per core: what one real-time core reaches, with its interrupts and
+clock handles. `database/soc/` is chip-wide: each instance once, with its address and block.
+Use the second for anything Linux owns. Do not search the per-core maps for it, and do not
+add a chip map for the application cores.
 
 Check `scripts/pac/annotate_chips.py` when changing clock gates or interrupt
 lines. Check the generated singleton tables in both HALs after changes to

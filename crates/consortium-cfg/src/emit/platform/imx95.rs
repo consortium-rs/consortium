@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -174,19 +174,24 @@ pub(crate) fn plan(ir: &SystemIr, report: &mut Report<'_>) -> Result<Option<Plan
     if !has_m7 {
         return Ok(None);
     }
-    let (chip, file, board) = if target.database.name == "MIMX952" {
-        (
+    let (chip, file, board) = match target.database.name.as_str() {
+        "MIMX952" => (
             "i.MX 952",
             "imx952-sm.cfg.snippet",
             "NXP's i.MX 952 boards boot `configs/other/mx952frdmrpmsg.cfg` or \
              `configs/other/mx952evkrpmsg.cfg`",
-        )
-    } else {
-        (
+        ),
+        "MIMX937" => (
+            "i.MX 937",
+            "imx937-sm.cfg.snippet",
+            "imx-sm's only i.MX 937 configuration with an M7 agent for Linux messaging is \
+             `configs/other/mx937frdmrpmsg.cfg`",
+        ),
+        _ => (
             "i.MX 95",
             "imx95-sm.cfg.snippet",
             "the FRDM-IMX95 boots `configs/other/mx95frdmrpmsg.cfg`",
-        )
+        ),
     };
     let mut plan = Plan {
         chip,

@@ -1,6 +1,6 @@
 {
   "package": "FCBGA306-11x11",
-  "parts": ["MIMX93xxxVV"],
+  "parts": ["MIMX91xxxVV", "MIMX93xxxVV"],
   "frame": "Package center at (0, 0), X right, Y up, A1 upper left.",
   "source": {
     "method": "calculated, assuming a centered square grid",

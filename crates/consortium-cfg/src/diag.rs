@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -71,6 +71,7 @@ impl CfgError {
             Self::BspPad { .. } => "CFG0111",
             Self::InvalidName(_) => "CFG0112",
             Self::SuspendUnsupported | Self::SecureStageSuspend { .. } => "CFG0113",
+            Self::EndpointNotVisible { .. } => "CFG0114",
             Self::UnknownDoorbell { .. } => "CFG0201",
             Self::IpcEndpointNotVisible(..) => "CFG0202",
             Self::DoorbellPartyUnavailable { .. } => "CFG0203",
@@ -176,6 +177,13 @@ impl Diagnostic {
             diagnostic.help = Some(format!(
                 "set tolerance = {hz} (Hz) to cover the full clock range"
             ));
+        }
+        if let CfgError::EndpointNotVisible { .. } = error {
+            diagnostic.help = Some(
+                "some of the errors below may have the same cause, so check the chip's \
+                 available cores before you retry"
+                    .into(),
+            );
         }
         diagnostic
     }

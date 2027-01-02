@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 # SPDX-License-Identifier: Apache-2.0
 #
 # Set CONSORTIUM_CARGO to this file so that `csti build` compiles the i.MX 95

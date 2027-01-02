@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -102,7 +102,7 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-imx9", "wdog"): "imx9/wdog_mimx95.yaml",
     # i.MX 952 versions of the blocks whose layout differs from the i.MX 93/95
     # IR above; `peripherals/mod.rs` mounts them under the shared module name
-    # when `mimx952` is selected. Every other block reuses the shared module.
+    # when `mimx952` is selected (and mostly for `mimx937`, below). Every other block reuses the shared module.
     ("consortium-pac-imx9", "adc_mimx952"): "imx9/adc_mimx952.yaml",
     ("consortium-pac-imx9", "can_mimx952"): "imx9/can_mimx952.yaml",
     ("consortium-pac-imx9", "ccm_mimx952"): "imx9/ccm_mimx952.yaml",
@@ -111,6 +111,11 @@ BLOCKS: dict[tuple[str, str], str] = {
     ("consortium-pac-imx9", "iomuxc_mimx952"): "imx9/iomuxc_mimx952.yaml",
     ("consortium-pac-imx9", "iomuxc_gpr_mimx952"): "imx9/iomuxc_gpr_mimx952.yaml",
     ("consortium-pac-imx9", "irqsteer_mimx952"): "imx9/irqsteer_mimx952.yaml",
+    # i.MX 937 versions of the blocks whose layout differs from i.MX 952's too.
+    # `mimx937` otherwise mounts the i.MX 952 modules above.
+    ("consortium-pac-imx9", "ccm_mimx937"): "imx9/ccm_mimx937.yaml",
+    ("consortium-pac-imx9", "dma5_mimx937"): "imx9/dma5_mimx937.yaml",
+    ("consortium-pac-imx9", "iomuxc_mimx937"): "imx9/iomuxc_mimx937.yaml",
 }
 
 #: Modules written by hand rather than generated.

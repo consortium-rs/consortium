@@ -18,7 +18,22 @@ mod imx952;
 #[cfg(all(feature = "mimx952", not(feature = "mimx95")))]
 pub use imx952::*;
 
-#[cfg(all(feature = "mimx93", not(feature = "mimx95"), not(feature = "mimx952")))]
+#[cfg(all(feature = "mimx937", not(feature = "mimx95"), not(feature = "mimx952")))]
+mod imx937;
+#[cfg(all(feature = "mimx937", not(feature = "mimx95"), not(feature = "mimx952")))]
+pub use imx937::*;
+
+#[cfg(all(
+    feature = "mimx93",
+    not(feature = "mimx937"),
+    not(feature = "mimx95"),
+    not(feature = "mimx952")
+))]
 mod imx93;
-#[cfg(all(feature = "mimx93", not(feature = "mimx95"), not(feature = "mimx952")))]
+#[cfg(all(
+    feature = "mimx93",
+    not(feature = "mimx937"),
+    not(feature = "mimx95"),
+    not(feature = "mimx952")
+))]
 pub use imx93::*;

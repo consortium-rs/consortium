@@ -4,8 +4,7 @@ Fix duplicated eDMA5 request numbers in NXP's i.MX 952 SoC header
 - The i.MX 952 header carries the same rows as i.MX 95's (see
   0002-imx95-edma5-gpio5-requests.diff): Dma5RequestMuxGPIO5Request0/1 are
   53/54, the numbers of FlexSPI1 Tx/Rx directly above, and 55/56 are unused.
-  GPIO5 Request0/1 are taken to be 55/56, the same inference as i.MX 95. Not
-  yet checked against an i.MX 952 reference manual, which is unpublished.
+  GPIO5 Request0/1 are 55/56 in IMX952RM Rev. 2 (eDMA5 request table).
 
 Without this `parse_signals_nxp.py` rejects mimx952 for a duplicate request.
 

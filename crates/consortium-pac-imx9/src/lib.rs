@@ -2,8 +2,12 @@
 
 //! Generated register access and interrupt definitions for NXP i.MX 9.
 //!
-//! Choose exactly one chip feature, `mimx95` (default), `mimx93` or `mimx952`.
-//! Disable defaults before selecting another chip. i.MX 952 has its own interrupt map and distinct register layouts for several blocks.
+//! Choose exactly one chip feature, `mimx95` (default), `mimx93`, `mimx937` or `mimx952`.
+//! Disable defaults before selecting another chip. i.MX 937 and 952 each have their own interrupt map and distinct register layouts for several blocks.
+//!
+//! **`mimx937` is best effort.** NXP has published no i.MX 937 reference manual, so
+//! its interrupts and registers come from NXP's MCUX headers alone. Nothing has been
+//! checked against a manual or run on silicon.
 //!
 //! **docs.rs shows i.MX 95 only.** For another chip, run
 //! `cargo doc --no-deps --no-default-features` with its feature.
@@ -32,17 +36,25 @@
 // fragments, so they cannot be unified. Diagnosed here so the error names the
 // mistake instead of surfacing as a duplicate `Interrupt` enum.
 #[cfg(any(
+    all(feature = "mimx93", feature = "mimx937"),
     all(feature = "mimx93", feature = "mimx95"),
     all(feature = "mimx93", feature = "mimx952"),
+    all(feature = "mimx937", feature = "mimx95"),
+    all(feature = "mimx937", feature = "mimx952"),
     all(feature = "mimx95", feature = "mimx952"),
 ))]
 compile_error!(
-    "chip features are mutually exclusive; enable exactly one of: `mimx93`, `mimx95`, \
-     `mimx952`. A dependency selecting a non-default chip must set \
+    "chip features are mutually exclusive; enable exactly one of: `mimx93`, `mimx937`, \
+     `mimx95`, `mimx952`. A dependency selecting a non-default chip must set \
      `default-features = false`."
 );
 
 pub mod common;
 pub mod interrupts;
-#[cfg(any(feature = "mimx93", feature = "mimx95", feature = "mimx952"))]
+#[cfg(any(
+    feature = "mimx93",
+    feature = "mimx937",
+    feature = "mimx95",
+    feature = "mimx952"
+))]
 pub mod peripherals;

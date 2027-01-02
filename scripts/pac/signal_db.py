@@ -1,4 +1,4 @@
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -34,7 +34,7 @@ Schema:
     }
 
 `function` is always the vendor's own name, verbatim. `peripheral` is the
-chip-dump singleton name that function belongs to, or `null` when no matching
+singleton name in the chip-wide list that function belongs to, or `null` when no matching
 peripheral is known. `signal` is the name within that peripheral, or `null`
 if there is no match. In a part, a lowercase `x` stands for any
 character. ST packages are named as CubeMX names them; NXP ones as their file under
@@ -64,6 +64,7 @@ from common import write_json
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data" / "signal"
 CHIP_DIR = ROOT / "crates" / "consortium-data" / "database" / "chip"
+SOC_DIR = ROOT / "crates" / "consortium-data" / "database" / "soc"
 PACKAGES_DIR = ROOT / "crates" / "consortium-data" / "database" / "packages"
 OUTPUT_DIR = ROOT / "crates" / "consortium-data" / "database" / "signal"
 
@@ -95,17 +96,11 @@ def natural_key(text: str) -> list[Any]:
 
 
 def family_peripherals(family: str) -> set[str]:
-    """Every peripheral any core of `family` can reach, from its chip dumps.
-
-    Run after the register parsers (and the IR patches), which write the dumps.
-    """
-    dumps = sorted(CHIP_DIR.glob(f"{family}_*.json"))
-    if not dumps:
-        raise SystemExit(f"no chip dump for {family} under {CHIP_DIR}")
-    names: set[str] = set()
-    for dump in dumps:
-        names.update(p["name"] for p in json.loads(dump.read_text())["peripherals"])
-    return names
+    """Every peripheral of `family`, from the chip-wide list `gen_soc.py` writes."""
+    path = SOC_DIR / f"{family}.json"
+    if not path.exists():
+        raise SystemExit(f"{path} missing; run gen_soc.py")
+    return {p["name"] for p in json.loads(path.read_text())["peripherals"]}
 
 
 def split_function(
@@ -157,6 +152,18 @@ DEDICATED_ALIASES = {
         "ADC": "ADC1",
         "USB1": "USB__USB_OTG1",
         "USB2": "USB__USB_OTG2",
+    },
+    "mimx91": {
+        "ADC": "ADC1",
+        "USB1": "USB__USB_OTG1",
+        "USB2": "USB__USB_OTG2",
+    },
+    "mimx937": {
+        **NXP_LVDS_ALIASES,
+        "ETH_PCIE1": "HSIO__PCIE_ENET1__PCIE_ENET_SERDES__SERDES_SS",
+        "MIPI_DSI": "DISPLAY__MIPI_DSI_PHY",
+        "USB1": "USB_OTG1",
+        "USB2": "USB_OTG2",
     },
     "mimx95": {
         **NXP_LVDS_ALIASES,

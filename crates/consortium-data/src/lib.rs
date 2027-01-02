@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -17,8 +17,8 @@
 //! The `Consortium.toml` schema and embedded hardware databases.
 //!
 //! Deserialize project settings with [`config`]. Look up device resources in
-//! [`database`], per-core peripherals in [`chipmap`], and package and pin
-//! information in [`package`] and [`signal`]. [`clock`] and [`sm`] describe
+//! [`database`], the chip's peripherals in [`soc`], what one real-time core sees of
+//! them in [`chipmap`], and package and pin information in [`package`] and [`signal`]. [`clock`] and [`sm`] describe
 //! clock inputs and System Manager resources.
 //!
 //! Use `consortium-cfg` to validate a complete system and generate output.
@@ -34,5 +34,6 @@ pub mod oscillator;
 pub mod package;
 pub mod signal;
 pub mod sm;
+pub mod soc;
 
 pub use error::DataError;

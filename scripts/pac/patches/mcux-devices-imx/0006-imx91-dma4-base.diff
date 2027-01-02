@@ -1,0 +1,21 @@
+Fill in the eDMA4 base address NXP's i.MX 91 header leaves at zero
+(mcux-devices-imx, `MIMX9131/MIMX9131_COMMON.h`):
+
+- DMA4_BASE is (0u). IMX91RM Rev. 5 p. 52 puts the controller's management page at
+  0x42000000, as on i.MX 93.
+
+Without this `gen_soc.py` leaves DMA4 out of the i.MX 91 peripheral list.
+
+diff --git a/i.MX91/MIMX9131/MIMX9131_COMMON.h b/i.MX91/MIMX9131/MIMX9131_COMMON.h
+index 7f3f40f..062dbaa 100644
+--- a/i.MX91/MIMX9131/MIMX9131_COMMON.h
++++ b/i.MX91/MIMX9131/MIMX9131_COMMON.h
+@@ -551,7 +551,7 @@ typedef enum IRQn {
+ 
+ /* DMA4 - Peripheral instance base addresses */
+ /** Peripheral DMA4 base address */
+-#define DMA4_BASE                                (0u)
++#define DMA4_BASE                                (0x42000000u)
+ /** Peripheral DMA4 base pointer */
+ #define DMA4                                     ((DMA4_Type *)DMA4_BASE)
+ /** Array initializer of DMA4 peripheral base addresses */

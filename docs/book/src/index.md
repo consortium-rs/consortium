@@ -59,14 +59,16 @@ device-tree changes to that image.
 
 ## Supported chips
 
-| Chip      | Firmware core | Status                      |
-| --------- | ------------- | --------------------------- |
-| STM32MP25 | Cortex-M33    | Runs on hardware            |
-| i.MX 93   | Cortex-M33    | Runs on hardware            |
-| i.MX 95   | Cortex-M7     | Runs on hardware            |
-| STM32MP23 | Cortex-M33    | Tested without a board only |
-| STM32MP21 | Cortex-M33    | Tested without a board only |
-| i.MX 952  | Cortex-M7     | Tested without a board only |
+| Chip      | Firmware core | Status                                           |
+| --------- | ------------- | ------------------------------------------------ |
+| STM32MP25 | Cortex-M33    | Runs on hardware                                 |
+| i.MX 93   | Cortex-M33    | Runs on hardware                                 |
+| i.MX 95   | Cortex-M7     | Runs on hardware                                 |
+| STM32MP23 | Cortex-M33    | Tested without a board only                      |
+| STM32MP21 | Cortex-M33    | Tested without a board only                      |
+| i.MX 952  | Cortex-M7     | Tested without a board only                      |
+| i.MX 91   | None          | Linux side only, tested without a board          |
+| i.MX 937  | Cortex-M7     | Started: chip data and PAC only, no firmware yet |
 
 Consortium is at an early stage, and its APIs still change between releases. The
 [board results](dev/verification/index.md) list what has run on each board.

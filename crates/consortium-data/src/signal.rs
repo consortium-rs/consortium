@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -66,6 +66,14 @@ const FAMILIES: &[Embedded] = &[
     Embedded {
         family: "mimx95",
         json: include_str!("../database/signal/mimx95.json"),
+    },
+    Embedded {
+        family: "mimx937",
+        json: include_str!("../database/signal/mimx937.json"),
+    },
+    Embedded {
+        family: "mimx91",
+        json: include_str!("../database/signal/mimx91.json"),
     },
     Embedded {
         family: "mimx93",
@@ -423,6 +431,8 @@ mod tests {
             "mimx9596xvt",
             "mimx95294avzxn",
             "mimx9352",
+            "mimx9375",
+            "mimx9131",
         ] {
             let map = load(chip).unwrap_or_else(|err| panic!("{chip}: {err}"));
             assert!(map.pads.keys().all(|name| !name.contains('/')));
@@ -446,7 +456,7 @@ mod tests {
 
     #[test]
     fn rejects_other_dies_sharing_an_imx_prefix() {
-        for chip in ["mimx9375", "mimx9371xxvtx"] {
+        for chip in ["mimx9438", "mimx9374"] {
             assert!(
                 matches!(load(chip), Err(DataError::SignalMapUnavailable(_))),
                 "{chip} should not resolve"
@@ -518,6 +528,10 @@ mod tests {
             ("imx9596dvzxq", Some("FCBGA716-19x19")),
             ("mimx95294avzxn", Some("FCBGA716-19x19")),
             ("mimx95294avtxn", Some("FCBGA492-15x15")),
+            ("mimx9375xxvtx", Some("FCBGA492-15x15")),
+            ("mimx9375xxvzx", Some("FCBGA716-19x19")),
+            ("mimx9131dvvxj", Some("FCBGA306-11x11")),
+            ("mimx9111dvxxj", Some("FCBGA208-9x9")),
             ("mimx9352", None),
             ("mimx93", None),
             // No ball map is published for the VY package.

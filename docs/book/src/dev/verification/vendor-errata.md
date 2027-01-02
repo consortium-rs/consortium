@@ -19,6 +19,7 @@ collects the reasons in one place.
 | [MP21 LPTIM2 HPDMA requests](#stm32mp21-lptim2-hpdma-requests)                              | ST     | header       | open           |
 | [MP21 MSI frequency](#stm32mp21-msi-frequency)                                              | ST     | datasheet    | no             |
 | [eDMA5 GPIO5 requests](#imx-95952-edma5-gpio5-requests)                                     | NXP    | header       | open           |
+| [i.MX 91 device headers](#imx-91-device-headers)                                            | NXP    | header       | no             |
 | [i.MX 93 eDMA4 channel spacing](#imx-93-edma4-channel-spacing)                              | NXP    | header       | no             |
 | [FRO accuracy](#imx-95952-fro-accuracy)                                                     | NXP    | datasheet    | no             |
 | [i.MX 93 M33 stop](#imx-93-m33-stop-in-tf-a)                                                | NXP    | firmware     | no             |
@@ -81,18 +82,35 @@ collects the reasons in one place.
 
 ### i.MX 95/952 eDMA5 GPIO5 requests
 
-- **Found in:** mcux-devices-imx `d0112c6`, `fsl_edma_soc.h` for MIMX9596 and MIMX9529.
-  MIMX9375 has the same rows; Consortium does not support it.
+- **Found in:** mcux-devices-imx `d0112c6`, still in `52d0103`, `fsl_edma_soc.h` for
+  MIMX9596 and MIMX9529. MIMX9375 has the same rows.
 - **What it says:** `Dma5RequestMuxGPIO5Request0`/`Request1` are `53U`/`54U`, the
   numbers of `FlexSPI1Tx`/`FlexSPI1Rx` directly above, and 55/56 are unused.
 - **What we use:** 55/56. imx-sm's `MIMX95_COMMON.h` independently has
-  `FlexSPI1Tx = 53` (it omits GPIO5). Not yet checked against the i.MX 95 reference
-  manual. The i.MX 952 reference manual is unpublished.
-- **Where:** `scripts/pac/patches/mcux-devices-imx/0002-imx95-edma5-gpio5-requests.diff`
-  and `0003-imx952-edma5-gpio5-requests.diff`.
+  `FlexSPI1Tx = 53` (it omits GPIO5). IMX952RM Rev. 2 (p. 150) also has 55/56. Not yet
+  checked against the i.MX 95 reference manual. i.MX 937 has no public manual, so its
+  numbers are inferred from the other two.
+- **Where:** `scripts/pac/patches/mcux-devices-imx/0002-imx95-edma5-gpio5-requests.diff`,
+  `0003-imx952-edma5-gpio5-requests.diff` and `0004-imx937-edma5-gpio5-requests.diff`.
 - **Status:** open as
   [mcux-devices-imx#5](https://github.com/nxp-mcuxpresso/mcux-devices-imx/issues/5), no
   reply since 2026-11-05.
+
+### i.MX 91 device headers
+
+- **Found in:** mcux-devices-imx, `MIMX9131/drivers/fsl_iomuxc.h` and `MIMX9131_COMMON.h`.
+- **What it says:**
+  - `GPIO_IO02`, `I2C2_SCL` and `ENET1_TD3` name GPIO line 3, which the next pad already has.
+  - `SD2_CLK` lists ALT3 twice, and `SD2_CD_B` ALT3 lacks its input register.
+  - `DMA4_BASE` is 0.
+  - FlexIO pin options, and FlexIO, MU and AXBS addresses, remain from i.MX 93.
+- **What we use:** lines 2, 2 and 2, as IMX91CEC Rev. 5 and Linux's `imx91-pinfunc.h` say.
+  `DMA4` is at `0x4200_0000` (IMX91RM Rev. 5 p. 52). FlexIO, MU and AXBS are left out: the manual
+  never mentions FlexIO and marks the AXBS address Reserved. The manual's own `I2C2_SCL`
+  row repeats the GPIO line 3 mistake.
+- **Where:** `scripts/pac/patches/mcux-devices-imx/0005-imx91-iomuxc-rows.diff` and
+  `0006-imx91-dma4-base.diff`, plus the exclusions in `gen_soc.py` and `parse_signals_nxp.py`.
+- **Status:** not reported.
 
 ### i.MX 93 eDMA4 channel spacing
 

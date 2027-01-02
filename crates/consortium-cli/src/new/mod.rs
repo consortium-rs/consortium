@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -47,7 +47,7 @@ pub struct NewArgs {
     #[arg(long)]
     name: Option<String>,
 
-    /// Target part: a family (`stm32mp25`, `mimx93`, `mimx95`) and its suffixes, as far
+    /// Target part: a family (`stm32mp25`, `mimx91`, `mimx93`, `mimx95`) and its suffixes, as far
     /// as you know them. Asks for the rest, up to the package letters.
     #[arg(long, value_name = "PART")]
     chip: Option<String>,
@@ -95,8 +95,13 @@ pub fn run(args: NewArgs) -> Result<(), String> {
         root.display()
     );
     println!("  app:      app/ (Linux application)");
-    println!("  firmware: mcu/ ({})", project.part.family.mcu_name());
-    println!("  shared:   shared/ (IPC message types)");
+    match project.part.family.mcu_name() {
+        Some(mcu) => {
+            println!("  firmware: mcu/ ({mcu})");
+            println!("  shared:   shared/ (IPC message types)");
+        }
+        None => println!("  shared:   shared/ (shared types)"),
+    }
     if project.tee {
         println!("  tee:      ta/ (OP-TEE trusted application)");
     }
@@ -483,6 +488,16 @@ mod tests {
     }
 
     #[test]
+    fn a_chip_without_a_real_time_core_gets_no_firmware() {
+        for (path, contents) in template::render(&project("mimx9131cvv", true, true)) {
+            assert!(!path.starts_with("mcu"), "{}", path.display());
+            for word in ["{{", "thumbv", "ipc.channel", "Telemetry", "chan ="] {
+                assert!(!contents.contains(word), "{}: {word}", path.display());
+            }
+        }
+    }
+
+    #[test]
     fn devkit_is_set_only_for_the_part_on_the_board() {
         let manifest = |chip| template::render(&project(chip, false, false)).remove(0).1;
         assert!(manifest("stm32mp257fak3").contains("\ndevkit "));
@@ -546,6 +561,7 @@ mod tests {
             "stm32mp231caj",
             "stm32mp251fal",
             "stm32mp257aai",
+            "mimx9111dvx",
             "mimx9322dvx",
             "mimx9351avt",
             "mimx9586avz",
@@ -579,12 +595,9 @@ mod tests {
                 let plan = check::plan_check(&frozen, &config)
                     .await
                     .unwrap_or_else(|e| panic!("{what}: {e}"));
-                assert_eq!(plan.firmware.len(), 1, "{what}");
-                assert_eq!(
-                    plan.firmware[0].config.target,
-                    project.part.family.mcu_target(),
-                    "{what}"
-                );
+                let targets: Vec<_> = plan.firmware.iter().map(|f| &f.config.target[..]).collect();
+                let expected: Vec<_> = project.part.family.mcu_target().into_iter().collect();
+                assert_eq!(targets, expected, "{what}");
                 assert_eq!(plan.ta_skipped.is_some(), tee, "{what}");
             }
         }

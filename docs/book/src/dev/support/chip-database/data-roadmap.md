@@ -14,8 +14,8 @@ DB-4 is the likely first, for the clock choices in [TCH-C1](../../roadmap/toolch
 - [ ] **DB-1 · Missing** — No vendored SVD importer merges register semantics
       into the layouts. Five explicit read annotations in the i.MX 93 TRDC file
       are the only access overrides. Vendor licensing remains a prerequisite.
-- [ ] **DB-2 · Missing** — All seven chip maps target controller cores.
-      Memory visibility for Cortex-A does not supply AP instances or GIC routes.
+- [ ] **DB-2 · Missing** — All eight chip maps target controller cores.
+      `database/soc/` gives the AP its instances and addresses, but not its GIC routes.
 - [ ] **DB-3 · Partial** — Package sources, drawing revisions and pages,
       generator inputs and manual checks exist. Individual facts still lack
       uniform provenance, confidence and competing claims.
@@ -38,15 +38,16 @@ DB-4 is the likely first, for the clock choices in [TCH-C1](../../roadmap/toolch
 
 ## What exists
 
-| Database                                         | Content                                                                                                                                           | Source                                                        |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `database/peri/` (322 i.MX 9, 107 STM32MP files) | Register blocks, offsets, fields and arrays, deduplicated by layout (`_v1`, then a per-family file only when the layout differs)                  | CMSIS headers (ST), MCUX headers (NXP), through `scripts/pac` |
-| `database/chip/` (7 dumps)                       | Per controller core: instances, bases, interrupt lines with their signals (including IRQSTEER), clock gates and roots, RIFSC entries, clock nodes | Same headers, annotated by `annotate_chips.py`                |
-| `database/memory/`                               | Cores, memory regions with `visible` lists, security aliases, TRDC blocks, doorbell windows, `platform.scmi`                                      | Reference manuals and BSP sources, written by hand            |
-| `database/signal/`                               | Pads, signals, mux, packages and bonding, DMA requests                                                                                            | ST `open_pin_data`, MCUX `fsl_iomuxc.h` and eDMA headers      |
-| `database/packages/`                             | Ball coordinates and mechanical dimensions                                                                                                        | Vendor workbooks, datasheets and package drawings             |
-| `database/platform/`                             | i.MX 95/952 System Manager resource names and slots                                                                                               | imx-sm, through `parse_sm_nxp.py`                             |
-| `scripts/pac/clock_topology.json`, code tables   | Clock root mux sources, STM32 flexgen and PLL rules, STM32 frequency ceilings                                                                     | Linux clock drivers, MCUX, imx-sm, RM0457                     |
+| Database                                         | Content                                                                                                                                           | Source                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `database/peri/` (322 i.MX 9, 107 STM32MP files) | Register blocks, offsets, fields and arrays, deduplicated by layout (`_v1`, then a per-family file only when the layout differs)                  | CMSIS headers (ST), MCUX headers (NXP), through `scripts/pac`         |
+| `database/chip/` (8 dumps)                       | Per controller core: instances, bases, interrupt lines with their signals (including IRQSTEER), clock gates and roots, RIFSC entries, clock nodes | Same headers, annotated by `annotate_chips.py`                        |
+| `database/soc/`                                  | Per chip: every instance once, with its base and block                                                                                            | The chip dumps, merged by `gen_soc.py`; the device header for i.MX 91 |
+| `database/memory/`                               | Cores, memory regions with `visible` lists, security aliases, TRDC blocks, doorbell windows, `platform.scmi`                                      | Reference manuals and BSP sources, written by hand                    |
+| `database/signal/`                               | Pads, signals, mux, packages and bonding, DMA requests                                                                                            | ST `open_pin_data`, MCUX `fsl_iomuxc.h` and eDMA headers              |
+| `database/packages/`                             | Ball coordinates and mechanical dimensions                                                                                                        | Vendor workbooks, datasheets and package drawings                     |
+| `database/platform/`                             | i.MX 937/95/952 System Manager resource names and slots                                                                                           | imx-sm, through `parse_sm_nxp.py`                                     |
+| `scripts/pac/clock_topology.json`, code tables   | Clock root mux sources, STM32 flexgen and PLL rules, STM32 frequency ceilings                                                                     | Linux clock drivers, MCUX, imx-sm, RM0457                             |
 
 Generated PAC inputs are rebuilt by `just pac-regen` from pinned submodules and checked by
 `just pac-verify`; corrections are patches headed with their reason.
@@ -75,7 +76,7 @@ No SVD is vendored in `submodules/` today.
 | Chip, family, cores, TRM link                       | Present | `memory/*.yaml`                                                                                                                |
 | Die, package, marketed part number                  | Partial | Bonding is in `signal/` and geometry in `packages/`. Part-number rules are partly in code. The PRD lists this boundary as open |
 | Instances, bases and interrupts per controller core | Present | Chip dumps                                                                                                                     |
-| A-core instances, addresses, GIC interrupts         | Missing | No AP chip map                                                                                                                 |
+| A-core instances, addresses, GIC interrupts         | Partial | `database/soc/` has the instances and addresses, no GIC interrupts                                                             |
 | Address spaces and security aliases                 | Partial | `peripheral.aliases` and `visible` lists; no per-address-space mapping objects                                                 |
 | Interrupt routes                                    | Partial | Controller cores, including IRQSTEER; no GIC side                                                                              |
 | Bus topology                                        | Missing | Only TRDC memory blocks                                                                                                        |

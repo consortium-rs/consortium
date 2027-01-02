@@ -1,6 +1,6 @@
 {
   "family": "mimx95",
-  "source": "nxp-imx/imx-sm eec232878ab7, devices/MIMX95",
+  "source": "nxp-imx/imx-sm e9597785889a, devices/MIMX95",
   "resources": [
     "A55C0",
     "A55C1",

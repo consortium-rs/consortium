@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -264,21 +264,21 @@ mod doorbell_tests {
             irq,
             window: DoorbellWindow::A,
             memory: 0x0049_0000,
-            page_memory: 0,
-            page_irq: 0,
+            page_memory: Some(0),
+            page_irq: Some(0),
         }
     }
 
     fn database_doorbell(parties: Vec<HardwareDoorbellParty>) -> HardwareDoorbellPeripheral {
         HardwareDoorbellPeripheral {
             name: "IPCC1".to_string(),
-            page: 1305,
+            page: Some(1305),
             r#type: HardwareDoorbellPeripheralType::Ipcc,
             length: 0x400,
             parties,
-            party_page: 1305,
+            party_page: Some(1305),
             channels: 32,
-            channel_page: 1305,
+            channel_page: Some(1305),
             clock: None,
             window_length: None,
         }

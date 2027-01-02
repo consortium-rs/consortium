@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -199,8 +199,12 @@ const fn fro(at_hz: u32, max_ppm: u32) -> Oscillator {
 }
 
 // IMX93IEC Rev. 7 p. 20, IMX95IEC Rev. 8 pp. 28, 30, IMX952IEC
-// Rev. 4 pp. 23–24. FRO accuracy is conditional on the listed trim point.
+// Rev. 4 pp. 23–24, IMX91CEC Rev. 5 §4.1.6.1. FRO accuracy is conditional on the
+// listed trim point. i.MX 937 has no public data sheet: its two crystals come from
+// NXP's clock driver, and its FRO is left out because no accuracy is stated.
+const IMX91: &[Oscillator] = &[OSC24M, OSC32K];
 const IMX93: &[Oscillator] = &[OSC24M, OSC32K];
+const IMX937: &[Oscillator] = &[OSC24M, OSC32K];
 const IMX95: &[Oscillator] = &[OSC24M, OSC32K, fro(400_000_000, 40_000)];
 const IMX952: &[Oscillator] = &[OSC24M, OSC32K, fro(256_000_000, 60_000)];
 
@@ -208,7 +212,9 @@ pub fn for_die(die: &str) -> &'static [Oscillator] {
     match die {
         "STM32MP21" => STM32MP21,
         "STM32MP23" | "STM32MP25" => STM32MP23_MP25,
+        "MIMX91" => IMX91,
         "MIMX93" => IMX93,
+        "MIMX937" => IMX937,
         "MIMX95" => IMX95,
         "MIMX952" => IMX952,
         _ => &[],

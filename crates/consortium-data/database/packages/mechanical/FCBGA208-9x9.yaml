@@ -1,4 +1,4 @@
-# Parts: MIMX93xxxVX
+# Parts: MIMX91xxxVX, MIMX93xxxVX
 # Replace every .nan; lengths are whole micrometres. What to read:
 # docs/book/src/dev/support/chip-database/package-dimensions.md
 package: FCBGA208-9x9
@@ -9,6 +9,9 @@ drawing:
   - document: https://www.nxp.com/docs/en/package-information/SOT2175-1.pdf
     revision: 26 March 2026
     page: 1,2,7
+  - document: https://www.nxp.com/docs/en/data-sheet/IMX91CEC.pdf
+    revision: Rev 5
+    page: '71'
 body:
   width_um: 9000 # D, nominal
   length_um: 9000 # E, nominal

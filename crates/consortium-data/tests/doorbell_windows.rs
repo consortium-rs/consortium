@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -34,7 +34,12 @@ use consortium_data::{chipmap, database};
 
 /// Every bundled family database, paired with the one core whose dump is
 /// bundled alongside it (see `chipmap::CHIPS`).
-const COVERED: &[(&str, &str)] = &[("mimx95", "cm7"), ("mimx952", "cm7"), ("mimx93", "cm33")];
+const COVERED: &[(&str, &str)] = &[
+    ("mimx95", "cm7"),
+    ("mimx952", "cm7"),
+    ("mimx937", "cm7"),
+    ("mimx93", "cm33"),
+];
 
 #[test]
 fn mu_party_windows_and_irqs_match_the_core_dump() {

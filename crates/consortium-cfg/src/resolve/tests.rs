@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -813,5 +813,22 @@ fn rejects_a_pad_assigned_twice() {
             );
         }
         other => panic!("expected PinConflict, got {other:?}"),
+    }
+}
+
+/// A firmware endpoint for a core the chip lacks is one error, whether the chip has
+/// another real-time core or none.
+#[test]
+fn rejects_an_endpoint_for_a_core_the_chip_lacks() {
+    for (chip, core) in [("mimx9352cvvxmab", "cm7"), ("mimx9131dvvxj", "cm33")] {
+        let error = validate(&format!(
+            "[profile]\nchip = \"{chip}\"\nshared = \"./shared\"\n\
+             deploy_root = \"/opt/consortium\"\n\n[endpoints]\n{core} = \"./mcu\"\n"
+        ))
+        .unwrap_err();
+        assert!(
+            matches!(&error, CfgError::EndpointNotVisible { core: named, .. } if named == core),
+            "{chip}: {error}"
+        );
     }
 }

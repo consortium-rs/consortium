@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -245,6 +245,7 @@ fn fixtures_match_snapshots() {
     for (chip, board_config) in [
         ("imx95", "other/mx95frdmrpmsg.cfg"),
         ("imx952", "other/mx952frdmrpmsg.cfg"),
+        ("imx937", "other/mx937frdmrpmsg.cfg"),
     ] {
         let path = configs.join(chip).join("Consortium.toml");
         let files = files(&fs::read_to_string(&path).unwrap(), &path);

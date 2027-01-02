@@ -12,8 +12,9 @@ csti new my-soc --chip stm32mp25
 Type to filter the choices, or use the arrow keys. A script has nobody to ask, so give it
 the part up to its package letters.
 
-Families: `stm32mp21`, `stm32mp23`, `stm32mp25`, `mimx93`, `mimx95` and `mimx952`. The
-templates for `stm32mp21`, `stm32mp23` and `mimx952` have not run on hardware yet. Run
+Families: `stm32mp21`, `stm32mp23`, `stm32mp25`, `mimx91`, `mimx93`, `mimx95` and
+`mimx952`. The templates for `stm32mp21`, `stm32mp23`, `mimx91` and `mimx952` have not run
+on hardware yet. `mimx91` has no real-time core, so its project has no firmware. Run
 `csti new --help` for the other options.
 
 From the project directory, fetch dependencies, type-check the endpoints

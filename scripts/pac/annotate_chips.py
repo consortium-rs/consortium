@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -35,12 +35,12 @@ in place, adding three optional keys per peripheral:
         chip's own CMSIS header, because the RCC layout differs between dies.
       - `lpcg` (i.MX 93): the CCM LPCG `index` from MCUX's `clock_ip_name_t`,
         and its CCM-relative `offset` (`0x8000 + index * 0x40`).
-      - `scmi` (i.MX 95/952): the System Manager clock `id` of the
+      - `scmi` (i.MX 937/95/952): the System Manager clock `id` of the
         peripheral's own clock root (`CLOCK_ROOT_<X> + CLOCK_NUM_SRC`).
 
     `shared` is true when another peripheral of the same map uses the same gate,
     so whoever enables it must count users before disabling it.
-  * `core_clock` (i.MX 95/952, on the chip, not a peripheral): the System
+  * `core_clock` (i.MX 937/95/952, on the chip, not a peripheral): the System
     Manager clock `id` and `root` of the core itself (`M7`), which SysTick
     counts. Its rate is read, never gated (SUP-D5.1).
   * `rifsc` (STM32MP2): the RIFSC entry that decides which core may use the
@@ -238,6 +238,10 @@ IMX9_IRQS = IrqTable(
         "ISP",
         r"NOC_\w+",
         r"PXP_\d",
+        # i.MX 937's header keeps these i.MX 952 lines but defines no such
+        # instance, and imx-sm's i.MX 937 configurations grant neither.
+        "WDOG6",
+        "LPSPI9",
     ),
 )
 
@@ -439,12 +443,16 @@ def lpcg_indices(header: Path) -> dict[str, int]:
     return indices
 
 
-# i.MX 95/952: SM clock roots whose name is not the instance's.
+#: Families whose System Manager owns every clock.
+SCMI_FAMILIES = {"mimx937", "mimx95", "mimx952"}
+
+# i.MX 937/95/952: SM clock roots whose name is not the instance's.
 # LPIT1, EDMA5_2 and WDOG5 have no dedicated root and run from their domain's
 # bus clock: LPIT1 from the always-on bus (DEV_SM_CLK_BUSAON), EDMA5_2's IPS
 # interface (p. 389; its AXI master port is on WAKEUPAXI, which one `clock`
 # record cannot also carry) and WDOG5's int/ipg clocks (p. 396; its counter
 # may instead take OSC_24M or OSC_32K) from the Wakeup bus (IMX95RM Rev. 7).
+# i.MX 937 has no public manual, so its use of these buses is inferred.
 SCMI_ALIASES = {
     "FLEXSPI": "FLEXSPI1",
     "LPIT1": "BUSAON",
@@ -485,6 +493,7 @@ def mark_shared(peripherals: list[dict], key) -> None:
 
 def annotate_clocks(chip: dict, stem: str) -> None:
     """Add `clock` to each peripheral of `chip` that this core can gate."""
+    soc = stem.split("_")[0]
     peripherals = chip["peripherals"]
     names = {p["name"] for p in peripherals}
     for p in peripherals:
@@ -499,7 +508,7 @@ def annotate_clocks(chip: dict, stem: str) -> None:
             if gate is not None:
                 p["clock"] = gate
         mark_shared(peripherals, lambda c: c["register"])
-    elif stem.startswith("mimx93"):
+    elif soc == "mimx93":
         if "CCM_CTRL" not in names:
             return
         indices = lpcg_indices(DATA_DIR / "clock" / "mimx93" / "fsl_clock.h")
@@ -515,7 +524,6 @@ def annotate_clocks(chip: dict, stem: str) -> None:
     else:
         # The System Manager owns every clock and is reached over SCMI, so the
         # core's map need not contain the CCM.
-        soc = stem.split("_")[0]
         roots = scmi_roots(DATA_DIR / "clock" / soc / "fsl_clock.h")
         for p in peripherals:
             root = SCMI_ALIASES.get(p["name"], p["name"]).upper()
@@ -610,7 +618,7 @@ def clock_topology(chip: dict, stem: str, catalog: dict) -> None:
     topology = catalog.get("stm32mp25" if soc == "stm32mp23" else soc, {})
     roots = topology.get("roots", {})
     nodes = set(topology.get("nodes", []))
-    if soc in {"mimx95", "mimx952"}:
+    if soc in SCMI_FAMILIES:
         text = (DATA_DIR / "clock" / soc / "fsl_clock.h").read_text()
         nodes.update(
             sm_source(name)

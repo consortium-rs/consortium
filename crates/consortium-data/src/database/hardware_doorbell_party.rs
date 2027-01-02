@@ -39,9 +39,11 @@ pub struct HardwareDoorbellParty {
     /// party; an i.MX MU gives each party the base of its own MUA/MUB window.
     pub memory: u32,
     /// TRM page documenting the peripheral memory mapping for this core view.
-    pub page_memory: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_memory: Option<u32>,
     /// TRM page documenting the interrupt number for this core view.
-    pub page_irq: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_irq: Option<u32>,
 }
 
 /// One of a doorbell peripheral's per-side register windows.

@@ -7,6 +7,7 @@ use crate::config::VisibleCore;
 #[serde(deny_unknown_fields)]
 pub struct ChipDatabase {
     pub name: String,
+    /// The chip's reference manual, or a note that none is published.
     pub trm: String,
     pub ap: String,
     /// Device-tree label of this chip's primary interrupt controller (the GIC):
@@ -229,6 +230,9 @@ pub enum CoprocessorVariant {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MemoryDatabase {
+    /// Manual pages documenting the memory map. Empty when the chip's manual is
+    /// unpublished or unread.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trm_page: Vec<u32>,
     pub aliases: Vec<MemoryAlias>,
     pub regions: Vec<MemoryRegion>,

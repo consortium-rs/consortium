@@ -1,4 +1,4 @@
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 # SPDX-License-Identifier: Apache-2.0
 
 # Both platforms use the generic, bare-metal OpenAMP and libmetal sources.

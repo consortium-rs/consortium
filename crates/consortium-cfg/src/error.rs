@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,7 +14,30 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
+use std::num::NonZeroU32;
+
 use thiserror::Error;
+
+/// " p. 5, 7", or nothing when the chip data cites no page.
+fn cite<T: ToString>(pages: impl IntoIterator<Item = T>) -> String {
+    let pages: Vec<_> = pages.into_iter().map(|page| page.to_string()).collect();
+    if pages.is_empty() {
+        String::new()
+    } else {
+        format!(" p. {}", pages.join(", "))
+    }
+}
+
+fn available_doorbells(chip: &str, available: &str, trm: &str) -> String {
+    if available.is_empty() {
+        format!(": chip '{chip}' has no doorbells")
+    } else {
+        format!(
+            " on chip '{chip}'. Available doorbells: {available}. \
+             Refer to the TRM ({trm})."
+        )
+    }
+}
 
 #[derive(Error, Debug, PartialEq, Eq, Clone, Hash)]
 pub enum CfgError {
@@ -97,20 +120,29 @@ pub enum CfgError {
     },
 
     #[error(
-        "doorbell '{name}' is not available on chip '{chip}'. Available doorbells: {available}. \
-         Refer to the TRM ({trm})."
+        "doorbell '{name}' is not available{}",
+        available_doorbells(chip, available, trm)
     )]
     UnknownDoorbell {
         name: String,
         chip: String,
         /// Reference manual URL for the chip.
         trm: String,
-        /// Pre-rendered list of supported doorbells with their TRM pages.
+        /// Pre-rendered list of supported doorbells with their TRM pages. Empty for a
+        /// chip without any.
         available: String,
     },
 
     #[error("peripheral '{0}' is owned by '{1}', which is not a core on chip '{2}'")]
     OwnerNotVisible(String, String, String),
+
+    #[error("[endpoints] names core '{core}', but chip '{chip}' has {available}")]
+    EndpointNotVisible {
+        core: String,
+        chip: String,
+        /// The chip's controller cores in words, such as "only one cm33 core".
+        available: String,
+    },
 
     #[error(
         "peripheral '{name}' is not accessible from core '{core}' on chip '{chip}'. \
@@ -170,7 +202,8 @@ pub enum CfgError {
 
     #[error(
         "doorbell '{doorbell}' does not configure party '{party}' on chip '{chip}'. \
-         Configured parties: {available}. Check the doorbell party table in the TRM ({trm}) p. {page}"
+         Configured parties: {available}. Check the doorbell party table in the TRM ({trm}){}",
+        cite(page)
     )]
     DoorbellPartyUnavailable {
         doorbell: String,
@@ -178,12 +211,13 @@ pub enum CfgError {
         chip: String,
         available: String,
         trm: String,
-        page: u32,
+        page: Option<NonZeroU32>,
     },
 
     #[error(
         "doorbell '{doorbell}' channel {channel} is unavailable on chip '{chip}'. \
-         Valid channels are 0..{channels}. Check the channel table in the TRM ({trm}) p. {page}"
+         Valid channels are 0..{channels}. Check the channel table in the TRM ({trm}){}",
+        cite(page)
     )]
     DoorbellChannelUnavailable {
         doorbell: String,
@@ -191,7 +225,7 @@ pub enum CfgError {
         channels: u32,
         chip: String,
         trm: String,
-        page: u32,
+        page: Option<NonZeroU32>,
     },
 
     #[error(
@@ -238,7 +272,8 @@ pub enum CfgError {
 
     #[error(
         "{region} spans {base:#x}..{end:#x}, which is not contained in any memory region of chip '{chip}'. \
-         Check the SRAM memory map in the TRM ({trm}) p. {pages}"
+         Check the SRAM memory map in the TRM ({trm}){}",
+        cite(pages)
     )]
     RegionOutOfBounds {
         region: String,
@@ -247,8 +282,8 @@ pub enum CfgError {
         chip: String,
         /// Reference manual URL for the chip.
         trm: String,
-        /// Pre-rendered list of TRM pages documenting the memory map.
-        pages: String,
+        /// TRM pages documenting the memory map.
+        pages: Vec<u32>,
     },
 
     #[error("{a} ({a_base:#x}..{a_end:#x}) overlaps {b} ({b_base:#x}..{b_end:#x})")]

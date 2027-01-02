@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -67,16 +67,7 @@ impl Ownership {
             let entry = target.chipmap(core).ok().flatten()?.peripheral(name)?;
             Some(u64::from(entry.base))
         };
-        // The AP usually has no PAC dump. STM32 cores share the non-secure bus map.
-        let ap_address = |name: &str| {
-            address(VisibleCore::Ap, name).or_else(|| {
-                target
-                    .database
-                    .cp
-                    .iter()
-                    .find_map(|cp| address(cp.name.parse().ok()?, name))
-            })
-        };
+        let ap_address = |name: &str| Some(u64::from(target.soc().peripheral(name)?.base));
         // On i.MX 95/952 the System Manager grants eDMA4/5 channels in pairs,
         // so a channel the manifest gives a controller core takes its partner
         // out of Linux's logical machine too; reserve both.
@@ -241,7 +232,13 @@ impl Ownership {
                 .labels
                 .first()
                 .map_or_else(|| Reference::path(path), Reference::label);
-            if self.imx93 && node.compatible().contains(&"fsl,imx93-iomuxc") {
+            // i.MX 91's pin controller takes the same `fsl,pins` cells.
+            if self.imx93
+                && node
+                    .compatible()
+                    .iter()
+                    .any(|name| matches!(*name, "fsl,imx93-iomuxc" | "fsl,imx91-iomuxc"))
+            {
                 iomuxc = Some(target.clone());
             }
             let addresses = register_addresses(tree, path, node);
@@ -623,7 +620,7 @@ fn imx93_iomuxc<'a>(
 ) -> Result<&'a Reference, CfgError> {
     controller.ok_or_else(|| {
         CfgError::Manifest(format!(
-            "Linux device tree lacks an i.MX 93 IOMUXC for {consumer}"
+            "Linux device tree lacks an i.MX 91/93 IOMUXC for {consumer}"
         ))
     })
 }
@@ -648,7 +645,7 @@ fn imx93_pin(
         mux_mode,
     } = mux
     else {
-        return Err(CfgError::Manifest("missing i.MX 93 IOMUXC route".into()));
+        return Err(CfgError::Manifest("missing i.MX 91/93 IOMUXC route".into()));
     };
     let offset = |address| address & 0xfffu32;
     let (input_register, daisy) =

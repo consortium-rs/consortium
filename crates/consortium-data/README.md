@@ -5,7 +5,7 @@ The `Consortium.toml` schema and embedded hardware databases.
 Use `config` to read the manifest structure. Use `consortium-cfg` when
 you also need cross-core validation, diagnostics or generated files.
 
-The embedded tables cover per-core peripherals, memory visibility, interrupt
+The embedded tables cover each chip's peripherals, what each real-time core sees of them, memory visibility, interrupt
 lines, clocks, pin routing, DMA requests and package geometry. Rates are
 integer hertz. A package-specific chip selection is required for ball maps.
 

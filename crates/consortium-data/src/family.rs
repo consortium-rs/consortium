@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -32,13 +32,16 @@
 ///
 /// The digit sets are the variant directories `mcux-devices-imx` ships under
 /// `i.MX93/` (`MIMX93[01235]x`), `i.MX95/` (`MIMX95[0345789N]x`), and
-/// `i.MX952/` (`MIMX952[234589]x`). Anything else after `mimx93`/`mimx95`
-/// belongs to a different die (`i.MX937/`, `i.MX952/`) and must not resolve to
+/// `i.MX952/` (`MIMX952[234589]x`), `i.MX937/` (`MIMX937[135]x`) and, for i.MX 91, the four
+/// parts IMX91CEC Rev. 5 orders (`MIMX91[0123]1`). Anything else after `mimx93`/`mimx95`
+/// belongs to a different die and must not resolve to
 /// these families.
 const SUBFAMILIES: &[(&str, &str)] = &[
+    ("mimx91", "0123"),
     ("mimx93", "01235"),
     ("mimx95", "0345789n"),
     ("mimx952", "234589"),
+    ("mimx937", "135"),
 ];
 
 /// Lowercases the part number and rewrites `imx` aliases to the `mimx` prefix.
@@ -80,8 +83,10 @@ mod tests {
     const IMX952: &[&str] = &[
         "mimx9522", "mimx9523", "mimx9524", "mimx9525", "mimx9528", "mimx9529",
     ];
-    /// The i.MX 937 variant directories: a die with no bundled data yet.
+    /// Every i.MX 937 variant directory in `mcux-devices-imx`.
     const IMX937: &[&str] = &["mimx9371", "mimx9373", "mimx9375"];
+    /// The i.MX 91 parts in IMX91CEC Rev. 5.
+    const IMX91: &[&str] = &["mimx9101", "mimx9111", "mimx9121", "mimx9131"];
 
     #[test]
     fn accepts_every_variant_of_its_family() {
@@ -93,6 +98,12 @@ mod tests {
         }
         for part in IMX952 {
             assert!(matches(part, "mimx952"), "{part}");
+        }
+        for part in IMX937 {
+            assert!(matches(part, "mimx937"), "{part}");
+        }
+        for part in IMX91 {
+            assert!(matches(part, "mimx91"), "{part}");
         }
     }
 
@@ -107,12 +118,17 @@ mod tests {
 
     #[test]
     fn rejects_other_dies_sharing_a_prefix() {
-        for part in IMX952.iter().chain(IMX937) {
+        for part in IMX952.iter().chain(IMX937).chain(IMX91) {
             assert!(!matches(part, "mimx93"), "{part} matched mimx93");
             assert!(!matches(part, "mimx95"), "{part} matched mimx95");
         }
         for part in IMX937 {
             assert!(!matches(part, "mimx952"), "{part} matched mimx952");
+            assert!(!matches(part, "mimx91"), "{part} matched mimx91");
+        }
+        for part in IMX93.iter().chain(IMX95).chain(IMX952) {
+            assert!(!matches(part, "mimx937"), "{part} matched mimx937");
+            assert!(!matches(part, "mimx91"), "{part} matched mimx91");
         }
         assert!(!matches("mimx95294avzxn", "mimx95"));
         assert!(!matches(&normalize("IMX952"), "mimx95"));

@@ -1,50 +1,60 @@
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod adc;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "adc_mimx952.rs"]
 pub mod adc;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod can;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "can_mimx952.rs"]
 pub mod can;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
+pub mod ccm;
+#[cfg(feature = "mimx937")]
+#[path = "ccm_mimx937.rs"]
 pub mod ccm;
 #[cfg(feature = "mimx952")]
 #[path = "ccm_mimx952.rs"]
 pub mod ccm;
 pub mod dma;
 pub mod dma4;
+#[cfg(not(feature = "mimx937"))]
+pub mod dma5;
+#[cfg(feature = "mimx937")]
+#[path = "dma5_mimx937.rs"]
 pub mod dma5;
 pub mod flexio;
-// i.MX 952 has xSPI, not FlexSPI.
-#[cfg(not(feature = "mimx952"))]
+// i.MX 937 and 952 have xSPI, not FlexSPI.
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod flexspi;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod gpc;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "gpc_mimx952.rs"]
 pub mod gpc;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod gpc_global;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "gpc_global_mimx952.rs"]
 pub mod gpc_global;
 pub mod i3c;
 pub mod intm;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
+pub mod iomuxc;
+#[cfg(feature = "mimx937")]
+#[path = "iomuxc_mimx937.rs"]
 pub mod iomuxc;
 #[cfg(feature = "mimx952")]
 #[path = "iomuxc_mimx952.rs"]
 pub mod iomuxc;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod iomuxc_gpr;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "iomuxc_gpr_mimx952.rs"]
 pub mod iomuxc_gpr;
-#[cfg(not(feature = "mimx952"))]
+#[cfg(not(any(feature = "mimx937", feature = "mimx952")))]
 pub mod irqsteer;
-#[cfg(feature = "mimx952")]
+#[cfg(any(feature = "mimx937", feature = "mimx952"))]
 #[path = "irqsteer_mimx952.rs"]
 pub mod irqsteer;
 pub mod lpi2c;

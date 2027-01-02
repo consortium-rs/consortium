@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -201,7 +201,7 @@ pub(super) fn initialize_all(
     let rpmsg_types = &rpmsg.items;
     let rpmsg_install = &rpmsg.install;
     let installer = if core == VisibleCore::Ap {
-        let uio_ident = if installs.is_empty() && !rpmsg.markers.is_empty() {
+        let uio_ident = if installs.is_empty() {
             quote::format_ident!("_uio")
         } else {
             uio_ident.clone()

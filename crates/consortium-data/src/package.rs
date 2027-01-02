@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -167,6 +167,8 @@ pub fn ball_map(chip: &str) -> Result<Option<BallMap>, serde_json::Error> {
     }
     let chip = crate::family::normalize(chip);
     maps!(
+        "MIMX91xxxVV",
+        "MIMX91xxxVX",
         "MIMX937xxxVT",
         "MIMX937xxxVZ",
         "MIMX93xxxVT",

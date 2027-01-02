@@ -1,0 +1,635 @@
+{
+  "family": "mimx91",
+  "peripherals": [
+    {
+      "name": "ADC1",
+      "base_address": "0x44530000",
+      "block": "adc/ADC"
+    },
+    {
+      "name": "ANA_OSC",
+      "base_address": "0x44480000",
+      "block": "ana_osc/ANA_OSC"
+    },
+    {
+      "name": "ARMPLL",
+      "base_address": "0x44481000",
+      "block": "pll/PLL"
+    },
+    {
+      "name": "AUDIOPLL",
+      "base_address": "0x44481200",
+      "block": "pll/PLL"
+    },
+    {
+      "name": "BBNSM",
+      "base_address": "0x44440000",
+      "block": "bbnsm/BBNSM"
+    },
+    {
+      "name": "BLK_CTRL_AONMIX1",
+      "base_address": "0x44210000",
+      "block": "blk_ctrl_ns_aonmix/BLK_CTRL_NS_AONMIX"
+    },
+    {
+      "name": "BLK_CTRL_DDRMIX1",
+      "base_address": "0x4e010000",
+      "block": "blk_ctrl_ddrmix/BLK_CTRL_DDRMIX"
+    },
+    {
+      "name": "BLK_CTRL_MEDIAMIX1",
+      "base_address": "0x4ac10000",
+      "block": "blk_ctrl_mediamix/BLK_CTRL_MEDIAMIX"
+    },
+    {
+      "name": "BLK_CTRL_NIC_WRAPPER1",
+      "base_address": "0x49000000",
+      "block": "blk_ctrl_nic_wrapper/BLK_CTRL_NIC_WRAPPER"
+    },
+    {
+      "name": "BLK_CTRL_S_AONMIX2",
+      "base_address": "0x444f0000",
+      "block": "blk_ctrl_s_aonmix/BLK_CTRL_S_AONMIX"
+    },
+    {
+      "name": "BLK_CTRL_WAKEUPMIX1",
+      "base_address": "0x42420000",
+      "block": "blk_ctrl_wakeupmix/BLK_CTRL_WAKEUPMIX"
+    },
+    {
+      "name": "CAN1",
+      "base_address": "0x443a0000",
+      "block": "can/CAN"
+    },
+    {
+      "name": "CAN2",
+      "base_address": "0x425b0000",
+      "block": "can/CAN"
+    },
+    {
+      "name": "CCM_CTRL",
+      "base_address": "0x44450000",
+      "block": "ccm_ctrl/CCM_CTRL"
+    },
+    {
+      "name": "DDR_CTRL",
+      "base_address": "0x4e300000",
+      "block": "ddrc/DDRC"
+    },
+    {
+      "name": "DMA3",
+      "base_address": "0x44000000",
+      "block": "dma/DMA"
+    },
+    {
+      "name": "DMA4",
+      "base_address": "0x42000000",
+      "block": "dma4/DMA4"
+    },
+    {
+      "name": "DRAMPLL",
+      "base_address": "0x44481300",
+      "block": "pll/PLL"
+    },
+    {
+      "name": "EDMA3_1__TCD",
+      "base_address": "0x44010000",
+      "block": "dma_tcd/DMA_TCD"
+    },
+    {
+      "name": "ENET2",
+      "base_address": "0x42890000",
+      "block": "enet/ENET"
+    },
+    {
+      "name": "ENET_QOS",
+      "base_address": "0x428a0000",
+      "block": "enet_qos/ENET_QOS"
+    },
+    {
+      "name": "FLEXSPI1",
+      "base_address": "0x425e0000",
+      "block": "flexspi/FLEXSPI"
+    },
+    {
+      "name": "FSB1",
+      "base_address": "0x47510000",
+      "block": "fsb/FSB"
+    },
+    {
+      "name": "GPC__GPC_CTRL_CA55_0",
+      "base_address": "0x44470800",
+      "block": "gpc_cpu_ctrl/GPC_CPU_CTRL"
+    },
+    {
+      "name": "GPC__GPC_CTRL_CA55_CLUSTER",
+      "base_address": "0x44471800",
+      "block": "gpc_cpu_ctrl/GPC_CPU_CTRL"
+    },
+    {
+      "name": "GPC__GPC_GLOBAL",
+      "base_address": "0x44474000",
+      "block": "gpc_global/GPC_GLOBAL"
+    },
+    {
+      "name": "GPIO1",
+      "base_address": "0x47400000",
+      "block": "rgpio/RGPIO"
+    },
+    {
+      "name": "GPIO2",
+      "base_address": "0x43810000",
+      "block": "rgpio/RGPIO"
+    },
+    {
+      "name": "GPIO3",
+      "base_address": "0x43820000",
+      "block": "rgpio/RGPIO"
+    },
+    {
+      "name": "GPIO4",
+      "base_address": "0x43830000",
+      "block": "rgpio/RGPIO"
+    },
+    {
+      "name": "I3C1",
+      "base_address": "0x44330000",
+      "block": "i3c/I3C"
+    },
+    {
+      "name": "I3C2",
+      "base_address": "0x42520000",
+      "block": "i3c/I3C"
+    },
+    {
+      "name": "IOMUXC1",
+      "base_address": "0x443c0000",
+      "block": "iomuxc1/IOMUXC1"
+    },
+    {
+      "name": "IOMUXC_GPR",
+      "base_address": "0x443d0000",
+      "block": "iomuxc_gpr/IOMUXC_GPR"
+    },
+    {
+      "name": "ISI",
+      "base_address": "0x4ae40000",
+      "block": "isi/ISI"
+    },
+    {
+      "name": "LCDIF",
+      "base_address": "0x4ae30000",
+      "block": "lcdif/LCDIF"
+    },
+    {
+      "name": "LPI2C1",
+      "base_address": "0x44340000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C2",
+      "base_address": "0x44350000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C3",
+      "base_address": "0x42530000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C4",
+      "base_address": "0x42540000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C5",
+      "base_address": "0x426b0000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C6",
+      "base_address": "0x426c0000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C7",
+      "base_address": "0x426d0000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPI2C8",
+      "base_address": "0x426e0000",
+      "block": "lpi2c/LPI2C"
+    },
+    {
+      "name": "LPIT1",
+      "base_address": "0x442f0000",
+      "block": "lpit/LPIT"
+    },
+    {
+      "name": "LPIT2",
+      "base_address": "0x424c0000",
+      "block": "lpit/LPIT"
+    },
+    {
+      "name": "LPSPI1",
+      "base_address": "0x44360000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI2",
+      "base_address": "0x44370000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI3",
+      "base_address": "0x42550000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI4",
+      "base_address": "0x42560000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI5",
+      "base_address": "0x426f0000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI6",
+      "base_address": "0x42700000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI7",
+      "base_address": "0x42710000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPSPI8",
+      "base_address": "0x42720000",
+      "block": "lpspi/LPSPI"
+    },
+    {
+      "name": "LPTMR1",
+      "base_address": "0x44300000",
+      "block": "lptmr/LPTMR"
+    },
+    {
+      "name": "LPTMR2",
+      "base_address": "0x424d0000",
+      "block": "lptmr/LPTMR"
+    },
+    {
+      "name": "LPUART1",
+      "base_address": "0x44380000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART2",
+      "base_address": "0x44390000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART3",
+      "base_address": "0x42570000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART4",
+      "base_address": "0x42580000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART5",
+      "base_address": "0x42590000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART6",
+      "base_address": "0x425a0000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART7",
+      "base_address": "0x42690000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "LPUART8",
+      "base_address": "0x426a0000",
+      "block": "lpuart/LPUART"
+    },
+    {
+      "name": "OCRAM_CTRL1",
+      "base_address": "0x490a0000",
+      "block": "ocram_ctrl/OCRAM_CTRL"
+    },
+    {
+      "name": "PDM",
+      "base_address": "0x44520000",
+      "block": "pdm/PDM"
+    },
+    {
+      "name": "SAI1",
+      "base_address": "0x443b0000",
+      "block": "i2s/I2S"
+    },
+    {
+      "name": "SAI2",
+      "base_address": "0x42650000",
+      "block": "i2s/I2S"
+    },
+    {
+      "name": "SAI3",
+      "base_address": "0x42660000",
+      "block": "i2s/I2S"
+    },
+    {
+      "name": "SEMA42_1",
+      "base_address": "0x44260000",
+      "block": "sema42/SEMA42"
+    },
+    {
+      "name": "SEMA42_2",
+      "base_address": "0x42450000",
+      "block": "sema42/SEMA42"
+    },
+    {
+      "name": "SPDIF",
+      "base_address": "0x42680000",
+      "block": "spdif/SPDIF"
+    },
+    {
+      "name": "SRC__SRC_A55C0_MEM",
+      "base_address": "0x44465c00",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_A55C0_SLICE",
+      "base_address": "0x44462c00",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_A55P_SLICE",
+      "base_address": "0x44463400",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_A55_SCU_MEM",
+      "base_address": "0x44466400",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_AON_MEM",
+      "base_address": "0x44463800",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_AON_SLICE",
+      "base_address": "0x44460800",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_DDR_MEM",
+      "base_address": "0x44464000",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_DDR_SLICE",
+      "base_address": "0x44461000",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_DPHY_MEM",
+      "base_address": "0x44464400",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_DPHY_SLICE",
+      "base_address": "0x44461400",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_EDGELOCK_SLICE",
+      "base_address": "0x44460400",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_GENERAL_REG",
+      "base_address": "0x44460000",
+      "block": "src_general_reg/SRC_GENERAL_REG"
+    },
+    {
+      "name": "SRC__SRC_HSIO_MEM",
+      "base_address": "0x44465400",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_HSIO_SLICE",
+      "base_address": "0x44462000",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_MEDIA_MEM",
+      "base_address": "0x44465800",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_MEDIA_SLICE",
+      "base_address": "0x44462400",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_NIC_MEM",
+      "base_address": "0x44464c00",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_NIC_OCRAM",
+      "base_address": "0x44465000",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_NIC_SLICE",
+      "base_address": "0x44461c00",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SRC__SRC_WKUP_MEM",
+      "base_address": "0x44463c00",
+      "block": "src_mem_slice/SRC_MEM_SLICE"
+    },
+    {
+      "name": "SRC__SRC_WKUP_SLICE",
+      "base_address": "0x44460c00",
+      "block": "src_mix_slice/SRC_MIX_SLICE"
+    },
+    {
+      "name": "SYSPLL",
+      "base_address": "0x44481100",
+      "block": "pll/PLL"
+    },
+    {
+      "name": "SYS_CTR_CTLBASE1__SYS_CTR_COMPARE",
+      "base_address": "0x442a0000",
+      "block": "sys_ctr_compare/SYS_CTR_COMPARE"
+    },
+    {
+      "name": "SYS_CTR_CTLBASE1__SYS_CTR_CONTROL",
+      "base_address": "0x44290000",
+      "block": "sys_ctr_control/SYS_CTR_CONTROL"
+    },
+    {
+      "name": "SYS_CTR_CTLBASE1__SYS_CTR_READ",
+      "base_address": "0x442b0000",
+      "block": "sys_ctr_read/SYS_CTR_READ"
+    },
+    {
+      "name": "TPM1",
+      "base_address": "0x44310000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TPM2",
+      "base_address": "0x44320000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TPM3",
+      "base_address": "0x424e0000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TPM4",
+      "base_address": "0x424f0000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TPM5",
+      "base_address": "0x42500000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TPM6",
+      "base_address": "0x42510000",
+      "block": "tpm/TPM"
+    },
+    {
+      "name": "TRDC1",
+      "base_address": "0x44270000",
+      "block": "trdc_mbc2/TRDC_MBC2"
+    },
+    {
+      "name": "TRDC2",
+      "base_address": "0x42460000",
+      "block": "trdc_mbc2/TRDC_MBC2"
+    },
+    {
+      "name": "TRDC3",
+      "base_address": "0x42810000",
+      "block": "trdc_mbc0/TRDC_MBC0"
+    },
+    {
+      "name": "TRDC4",
+      "base_address": "0x49010000",
+      "block": "trdc_mbc4/TRDC_MBC4"
+    },
+    {
+      "name": "TRDC5",
+      "base_address": "0x4ac30000",
+      "block": "trdc_mbc0/TRDC_MBC0"
+    },
+    {
+      "name": "TRDC6",
+      "base_address": "0x4c030000",
+      "block": "trdc_mbc0/TRDC_MBC0"
+    },
+    {
+      "name": "TRGMUX",
+      "base_address": "0x44531000",
+      "block": "trgmux/TRGMUX"
+    },
+    {
+      "name": "TSTMR1__TSTMRA",
+      "base_address": "0x442c0000",
+      "block": "tstmr/TSTMR"
+    },
+    {
+      "name": "TSTMR2__TSTMRA",
+      "base_address": "0x42480000",
+      "block": "tstmr/TSTMR"
+    },
+    {
+      "name": "USB__USBNC_OTG1",
+      "base_address": "0x4c100200",
+      "block": "usbnc/USBNC"
+    },
+    {
+      "name": "USB__USBNC_OTG2",
+      "base_address": "0x4c200200",
+      "block": "usbnc/USBNC"
+    },
+    {
+      "name": "USB__USB_OTG1",
+      "base_address": "0x4c100000",
+      "block": "usb/USB"
+    },
+    {
+      "name": "USB__USB_OTG2",
+      "base_address": "0x4c200000",
+      "block": "usb/USB"
+    },
+    {
+      "name": "USDHC1",
+      "base_address": "0x42850000",
+      "block": "usdhc/USDHC"
+    },
+    {
+      "name": "USDHC2",
+      "base_address": "0x42860000",
+      "block": "usdhc/USDHC"
+    },
+    {
+      "name": "USDHC3",
+      "base_address": "0x428b0000",
+      "block": "usdhc/USDHC"
+    },
+    {
+      "name": "U_TEMP_ANAMIX",
+      "base_address": "0x44482000",
+      "block": "tempsense/TEMPSENSE"
+    },
+    {
+      "name": "VIDEOPLL",
+      "base_address": "0x44481400",
+      "block": "pll/PLL"
+    },
+    {
+      "name": "WDOG1",
+      "base_address": "0x442d0000",
+      "block": "wdog/WDOG"
+    },
+    {
+      "name": "WDOG2",
+      "base_address": "0x442e0000",
+      "block": "wdog/WDOG"
+    },
+    {
+      "name": "WDOG3",
+      "base_address": "0x42490000",
+      "block": "wdog/WDOG"
+    },
+    {
+      "name": "WDOG4",
+      "base_address": "0x424a0000",
+      "block": "wdog/WDOG"
+    },
+    {
+      "name": "WDOG5",
+      "base_address": "0x424b0000",
+      "block": "wdog/WDOG"
+    }
+  ]
+}

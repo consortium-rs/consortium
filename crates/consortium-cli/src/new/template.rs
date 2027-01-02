@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,7 +21,7 @@
 //! workspace — one root `Cargo.toml` whose members are the endpoint crates — with one
 //! `link` shared-memory channel between the Linux application and the real-time
 //! firmware (a Cortex-M33 or Cortex-M7, per chip) and a defmt ring for the
-//! firmware. TEE and HMI add a crate or a frontend each.
+//! firmware. On a chip without a real-time core it is the Linux side alone. TEE and HMI add a crate or a frontend each.
 //!
 //! Templates use `{{key}}` placeholders rather than `format!`, so the Rust and
 //! JavaScript sources below keep their own braces unescaped.
@@ -40,6 +40,7 @@ pub enum Family {
     Stm32mp21,
     Stm32mp23,
     Stm32mp25,
+    Mimx91,
     Mimx93,
     Mimx95,
     Mimx952,
@@ -47,10 +48,11 @@ pub enum Family {
 
 impl Family {
     /// Every family, in prompt order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Stm32mp21,
         Self::Stm32mp23,
         Self::Stm32mp25,
+        Self::Mimx91,
         Self::Mimx93,
         Self::Mimx95,
         Self::Mimx952,
@@ -71,6 +73,7 @@ impl Family {
             Self::Stm32mp21 => "stm32mp21",
             Self::Stm32mp23 => "stm32mp23",
             Self::Stm32mp25 => "stm32mp25",
+            Self::Mimx91 => "mimx91",
             Self::Mimx93 => "mimx93",
             Self::Mimx95 => "mimx95",
             Self::Mimx952 => "mimx952",
@@ -82,7 +85,7 @@ impl Family {
     pub fn suffixes(self) -> [usize; 3] {
         match self {
             Self::Stm32mp21 | Self::Stm32mp23 | Self::Stm32mp25 => [1, 1, 2],
-            Self::Mimx93 | Self::Mimx95 => [2, 1, 2],
+            Self::Mimx91 | Self::Mimx93 | Self::Mimx95 => [2, 1, 2],
             Self::Mimx952 => [1, 2, 2],
         }
     }
@@ -91,6 +94,7 @@ impl Family {
     pub fn describe(self) -> &'static str {
         match self {
             Self::Stm32mp21 | Self::Stm32mp23 | Self::Stm32mp25 => "Cortex-A35 + Cortex-M33",
+            Self::Mimx91 => "i.MX 91, Cortex-A55, Linux only",
             Self::Mimx93 => "i.MX 93, Cortex-A55 + Cortex-M33",
             Self::Mimx95 => "i.MX 95, Cortex-A55 + Cortex-M7",
             Self::Mimx952 => "i.MX 952, Cortex-A55 + Cortex-M7",
@@ -103,6 +107,7 @@ impl Family {
             Self::Stm32mp21 => "STM32MP215F-DK",
             Self::Stm32mp23 => "STM32MP235F-DK",
             Self::Stm32mp25 => "STM32MP257F-DK",
+            Self::Mimx91 => "FRDM-IMX91",
             Self::Mimx93 => "FRDM-IMX93",
             Self::Mimx95 => "FRDM-IMX95",
             Self::Mimx952 => "i.MX 952 EVK",
@@ -115,6 +120,7 @@ impl Family {
             Self::Stm32mp21 => "stm32mp215fan3",
             Self::Stm32mp23 => "stm32mp235fak3",
             Self::Stm32mp25 => "stm32mp257fak3",
+            Self::Mimx91 => "mimx9131cvvxjaa",
             Self::Mimx93 => "mimx9352cvvxmab",
             Self::Mimx95 => "mimx9596xvtxnac",
             Self::Mimx952 => "mimx95294avzxn",
@@ -126,151 +132,169 @@ impl Family {
         matches!(self, Self::Stm32mp25 | Self::Mimx93 | Self::Mimx95)
     }
 
-    /// The firmware core, e.g. `Cortex-M7`.
-    pub fn mcu_name(self) -> &'static str {
-        self.profile().mcu_name
+    /// The firmware core, e.g. `Cortex-M7`. `None` if the chip has no such core.
+    pub fn mcu_name(self) -> Option<&'static str> {
+        self.profile().firmware.map(|firmware| firmware.mcu_name)
     }
 
     /// The firmware's Rust target.
     #[cfg(test)]
-    pub fn mcu_target(self) -> &'static str {
-        self.profile().mcu_target
+    pub fn mcu_target(self) -> Option<&'static str> {
+        self.profile().firmware.map(|firmware| firmware.mcu_target)
     }
 
     fn profile(self) -> ChipProfile {
         match self {
             Self::Stm32mp21 => ChipProfile {
                 ap_core: "Cortex-A35",
-                mcu_core: "cm33",
-                mcu_name: "Cortex-M33",
-                mcu_target: "thumbv8m.main-none-eabihf",
                 devkit: "stm32mp215f-dk",
                 kernel_recipe: "linux-stm32mp",
-                feature: "stm32mp21x",
-                doorbell: "ipcc1",
-                doorbell_note: "IPCC1",
-                ap_chan: 0,
-                mcu_chan: 1,
-                // ST's `stm32mp215f-dk-resmem.dtsi` keeps the BSEC mirror and the SCMI
-                // mailboxes in the first 12 KiB of SRAM1, and leaves the rest to the CM33.
-                memory_note: "SRAM1 (base 0x00060000 in the stm32mp21 chip database),\n\
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm33",
+                    mcu_name: "Cortex-M33",
+                    mcu_target: "thumbv8m.main-none-eabihf",
+                    feature: "stm32mp21x",
+                    doorbell: "ipcc1",
+                    doorbell_note: "IPCC1",
+                    ap_chan: 0,
+                    mcu_chan: 1,
+                    // ST's `stm32mp215f-dk-resmem.dtsi` keeps the BSEC mirror and the SCMI
+                    // mailboxes in the first 12 KiB of SRAM1, and leaves the rest to the CM33.
+                    memory_note: "SRAM1 (base 0x00060000 in the stm32mp21 chip database),\n\
                               # above the SCMI mailboxes in its first 12 KiB",
-                ipc_base: 0x0006_4000,
-                dbg_base: 0x0006_8000,
-                hal_crate: "consortium-hal-stm32mp2",
-                hal_features: &["defmt", "rt", "stm32mp21x"],
-                tick_hz: "tick-hz-1_000_000",
-                tcm: None,
-                remoteproc: None,
+                    ipc_base: 0x0006_4000,
+                    dbg_base: 0x0006_8000,
+                    hal_crate: "consortium-hal-stm32mp2",
+                    hal_features: &["defmt", "rt", "stm32mp21x"],
+                    tick_hz: "tick-hz-1_000_000",
+                    tcm: None,
+                    remoteproc: None,
+                }),
             },
             Self::Stm32mp23 => ChipProfile {
                 ap_core: "Cortex-A35",
-                mcu_core: "cm33",
-                mcu_name: "Cortex-M33",
-                mcu_target: "thumbv8m.main-none-eabihf",
                 devkit: "stm32mp235f-dk",
                 kernel_recipe: "linux-stm32mp",
-                feature: "stm32mp23x",
-                doorbell: "ipcc1",
-                doorbell_note: "IPCC1",
-                ap_chan: 0,
-                mcu_chan: 1,
-                memory_note: "SRAM2 (base 0x00060000 in the stm32mp23 chip database)",
-                ipc_base: 0x0006_4000,
-                dbg_base: 0x0006_2000,
-                hal_crate: "consortium-hal-stm32mp2",
-                hal_features: &["defmt", "rt", "stm32mp23x"],
-                tick_hz: "tick-hz-1_000_000",
-                tcm: None,
-                remoteproc: None,
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm33",
+                    mcu_name: "Cortex-M33",
+                    mcu_target: "thumbv8m.main-none-eabihf",
+                    feature: "stm32mp23x",
+                    doorbell: "ipcc1",
+                    doorbell_note: "IPCC1",
+                    ap_chan: 0,
+                    mcu_chan: 1,
+                    memory_note: "SRAM2 (base 0x00060000 in the stm32mp23 chip database)",
+                    ipc_base: 0x0006_4000,
+                    dbg_base: 0x0006_2000,
+                    hal_crate: "consortium-hal-stm32mp2",
+                    hal_features: &["defmt", "rt", "stm32mp23x"],
+                    tick_hz: "tick-hz-1_000_000",
+                    tcm: None,
+                    remoteproc: None,
+                }),
             },
             Self::Stm32mp25 => ChipProfile {
                 ap_core: "Cortex-A35",
-                mcu_core: "cm33",
-                mcu_name: "Cortex-M33",
-                mcu_target: "thumbv8m.main-none-eabihf",
                 devkit: "stm32mp257f-dk",
                 kernel_recipe: "linux-stm32mp",
-                feature: "stm32mp25x",
-                doorbell: "ipcc1",
-                doorbell_note: "IPCC1",
-                ap_chan: 0,
-                mcu_chan: 1,
-                memory_note: "SRAM2 (base 0x00060000 in the stm32mp25 chip database)",
-                ipc_base: 0x0006_4000,
-                dbg_base: 0x0006_2000,
-                hal_crate: "consortium-hal-stm32mp2",
-                hal_features: &["defmt", "rt", "stm32mp25x"],
-                tick_hz: "tick-hz-1_000_000",
-                tcm: None,
-                remoteproc: None,
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm33",
+                    mcu_name: "Cortex-M33",
+                    mcu_target: "thumbv8m.main-none-eabihf",
+                    feature: "stm32mp25x",
+                    doorbell: "ipcc1",
+                    doorbell_note: "IPCC1",
+                    ap_chan: 0,
+                    mcu_chan: 1,
+                    memory_note: "SRAM2 (base 0x00060000 in the stm32mp25 chip database)",
+                    ipc_base: 0x0006_4000,
+                    dbg_base: 0x0006_2000,
+                    hal_crate: "consortium-hal-stm32mp2",
+                    hal_features: &["defmt", "rt", "stm32mp25x"],
+                    tick_hz: "tick-hz-1_000_000",
+                    tcm: None,
+                    remoteproc: None,
+                }),
+            },
+            Self::Mimx91 => ChipProfile {
+                ap_core: "Cortex-A55",
+                devkit: "imx91-11x11-frdm",
+                kernel_recipe: "linux-imx",
+                firmware: None,
             },
             Self::Mimx93 => ChipProfile {
                 ap_core: "Cortex-A55",
-                mcu_core: "cm33",
-                mcu_name: "Cortex-M33",
-                mcu_target: "thumbv8m.main-none-eabihf",
                 devkit: "imx93-11x11-frdm",
                 kernel_recipe: "linux-imx",
-                feature: "mimx93",
-                doorbell: "mu1",
-                doorbell_note: "MU1 (Linux drives side B, the CM33 side A)",
-                ap_chan: 6,
-                mcu_chan: 7,
-                memory_note: "OCRAM (base 0x00480000 in the mimx93 chip database)",
-                ipc_base: 0x0048_0000,
-                dbg_base: 0x0048_4000,
-                hal_crate: "consortium-hal-imx9",
-                hal_features: &["defmt", "mimx93", "rt"],
-                tick_hz: "tick-hz-24_000_000",
-                tcm: Some("The CM33 runs from 128 KiB of TCM"),
-                remoteproc: None,
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm33",
+                    mcu_name: "Cortex-M33",
+                    mcu_target: "thumbv8m.main-none-eabihf",
+                    feature: "mimx93",
+                    doorbell: "mu1",
+                    doorbell_note: "MU1 (Linux drives side B, the CM33 side A)",
+                    ap_chan: 6,
+                    mcu_chan: 7,
+                    memory_note: "OCRAM (base 0x00480000 in the mimx93 chip database)",
+                    ipc_base: 0x0048_0000,
+                    dbg_base: 0x0048_4000,
+                    hal_crate: "consortium-hal-imx9",
+                    hal_features: &["defmt", "mimx93", "rt"],
+                    tick_hz: "tick-hz-24_000_000",
+                    tcm: Some("The CM33 runs from 128 KiB of TCM"),
+                    remoteproc: None,
+                }),
             },
             Self::Mimx95 => ChipProfile {
                 ap_core: "Cortex-A55",
-                mcu_core: "cm7",
-                mcu_name: "Cortex-M7",
-                mcu_target: "thumbv7em-none-eabihf",
                 devkit: "imx95-15x15-frdm",
                 kernel_recipe: "linux-imx",
-                feature: "mimx95",
-                doorbell: "mu7",
-                doorbell_note: "MU7 (Linux drives side A, the CM7 side B)",
-                ap_chan: 6,
-                mcu_chan: 7,
-                memory_note: "the DDR window 0x88000000..0x8A000000 that the System\n\
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm7",
+                    mcu_name: "Cortex-M7",
+                    mcu_target: "thumbv7em-none-eabihf",
+                    feature: "mimx95",
+                    doorbell: "mu7",
+                    doorbell_note: "MU7 (Linux drives side A, the CM7 side B)",
+                    ap_chan: 6,
+                    mcu_chan: 7,
+                    memory_note: "the DDR window 0x88000000..0x8A000000 that the System\n\
                               # Manager grants both the CM7 and Linux (the CM7 has no OCRAM),\n\
                               # above NXP's vring/vdev/resource-table reservations",
-                ipc_base: 0x8830_0000,
-                dbg_base: 0x8830_4000,
-                hal_crate: "consortium-hal-imx9",
-                hal_features: &["defmt", "mimx95", "rt"],
-                tick_hz: "tick-hz-24_000_000",
-                tcm: Some("The CM7 runs from 256 KiB of TCM"),
-                remoteproc: Some(IMX95_FRDM_REMOTEPROC),
+                    ipc_base: 0x8830_0000,
+                    dbg_base: 0x8830_4000,
+                    hal_crate: "consortium-hal-imx9",
+                    hal_features: &["defmt", "mimx95", "rt"],
+                    tick_hz: "tick-hz-24_000_000",
+                    tcm: Some("The CM7 runs from 256 KiB of TCM"),
+                    remoteproc: Some(IMX95_FRDM_REMOTEPROC),
+                }),
             },
             Self::Mimx952 => ChipProfile {
                 ap_core: "Cortex-A55",
-                mcu_core: "cm7",
-                mcu_name: "Cortex-M7",
-                mcu_target: "thumbv7em-none-eabihf",
                 devkit: "imx952-evk",
                 kernel_recipe: "linux-imx",
-                feature: "mimx952",
-                doorbell: "mu7",
-                doorbell_note: "MU7 (Linux drives side A, the CM7 side B)",
-                ap_chan: 6,
-                mcu_chan: 7,
-                memory_note: "the DDR window 0x88000000..0x8A000000 that the System\n\
+                firmware: Some(FirmwareProfile {
+                    mcu_core: "cm7",
+                    mcu_name: "Cortex-M7",
+                    mcu_target: "thumbv7em-none-eabihf",
+                    feature: "mimx952",
+                    doorbell: "mu7",
+                    doorbell_note: "MU7 (Linux drives side A, the CM7 side B)",
+                    ap_chan: 6,
+                    mcu_chan: 7,
+                    memory_note: "the DDR window 0x88000000..0x8A000000 that the System\n\
                               # Manager grants both the CM7 and Linux (the CM7 has no OCRAM),\n\
                               # above NXP's vring/vdev/resource-table reservations",
-                ipc_base: 0x8830_0000,
-                dbg_base: 0x8830_4000,
-                hal_crate: "consortium-hal-imx9",
-                hal_features: &["defmt", "mimx952", "rt"],
-                tick_hz: "tick-hz-24_000_000",
-                tcm: None,
-                remoteproc: None,
+                    ipc_base: 0x8830_0000,
+                    dbg_base: 0x8830_4000,
+                    hal_crate: "consortium-hal-imx9",
+                    hal_features: &["defmt", "mimx952", "rt"],
+                    tick_hz: "tick-hz-24_000_000",
+                    tcm: None,
+                    remoteproc: None,
+                }),
             },
         }
     }
@@ -279,14 +303,20 @@ impl Family {
 /// Per-chip constants the templates splice in.
 struct ChipProfile {
     ap_core: &'static str,
+    /// Board DTS file stem in the kernel checkout.
+    devkit: &'static str,
+    kernel_recipe: &'static str,
+    /// `None` on a chip with no real-time core, whose project is the Linux side alone.
+    firmware: Option<FirmwareProfile>,
+}
+
+/// What the firmware and its channel to Linux need.
+struct FirmwareProfile {
     /// The firmware core's endpoint name, as the chip database spells it.
     mcu_core: &'static str,
     mcu_name: &'static str,
     /// The firmware's Rust target.
     mcu_target: &'static str,
-    /// Board DTS file stem in the kernel checkout.
-    devkit: &'static str,
-    kernel_recipe: &'static str,
     /// The chip-selection feature shared by the transport, runtime, and HAL crates.
     feature: &'static str,
     doorbell: &'static str,
@@ -397,6 +427,10 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
     let chip = project.part.family.profile();
     let vars = Vars::new(project, &chip);
+    let (shared_cargo, shared_lib) = match chip.firmware {
+        Some(_) => (SHARED_CARGO, SHARED_LIB),
+        None => (SHARED_CARGO_LINUX, SHARED_LIB_LINUX),
+    };
     let mut files = vec![
         file("Consortium.toml", consortium_toml(project, &chip, &vars)),
         file("Cargo.toml", workspace_toml(project, &chip)),
@@ -404,25 +438,27 @@ pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
         file("rust-toolchain.toml", rust_toolchain(project, &chip)),
         file(
             "shared/Cargo.toml",
-            vars.fill(SHARED_CARGO).replace(
+            vars.fill(shared_cargo).replace(
                 "{{ipc_dep}}",
                 &project
                     .source
                     .dep("consortium-core", "default-features = false"),
             ),
         ),
-        file("shared/src/lib.rs", vars.fill(SHARED_LIB)),
+        file("shared/src/lib.rs", vars.fill(shared_lib)),
         file("app/Cargo.toml", app_cargo(project, &chip, &vars)),
         file(
             "app/build.rs",
             "fn main() {\n    consortium_builder::build_script::configure();\n}\n".to_string(),
         ),
-        file("app/src/main.rs", app_main(project, &vars)),
-        file("mcu/Cargo.toml", mcu_cargo(project, &chip, &vars)),
-        file("mcu/build.rs", MCU_BUILD.to_string()),
-        file("mcu/.cargo/config.toml", vars.fill(MCU_CARGO_CONFIG)),
-        file("mcu/src/main.rs", vars.fill(MCU_MAIN)),
+        file("app/src/main.rs", app_main(project, &chip, &vars)),
     ];
+    if let Some(firmware) = &chip.firmware {
+        files.push(file("mcu/Cargo.toml", mcu_cargo(project, firmware, &vars)));
+        files.push(file("mcu/build.rs", MCU_BUILD.to_string()));
+        files.push(file("mcu/.cargo/config.toml", vars.fill(MCU_CARGO_CONFIG)));
+        files.push(file("mcu/src/main.rs", vars.fill(MCU_MAIN)));
+    }
     if project.tee {
         files.push(file("ta/Cargo.toml", ta_cargo(project, &vars)));
         files.push(file("ta/build.rs", TA_BUILD.to_string()));
@@ -430,9 +466,13 @@ pub fn render(project: &Project) -> Vec<(PathBuf, String)> {
         files.push(file("ta/src/main.rs", vars.fill(TA_MAIN)));
     }
     if project.hmi {
+        let (index, main) = match chip.firmware {
+            Some(_) => (HMI_INDEX, HMI_MAIN),
+            None => (HMI_INDEX_LINUX, HMI_MAIN_LINUX),
+        };
         files.push(file("hmi/package.json", vars.fill(HMI_PACKAGE)));
-        files.push(file("hmi/index.html", vars.fill(HMI_INDEX)));
-        files.push(file("hmi/src/main.js", HMI_MAIN.to_string()));
+        files.push(file("hmi/index.html", vars.fill(index)));
+        files.push(file("hmi/src/main.js", main.to_string()));
     }
     files
 }
@@ -446,16 +486,18 @@ struct Vars(Vec<(&'static str, String)>);
 
 impl Vars {
     fn new(project: &Project, chip: &ChipProfile) -> Self {
-        Self(vec![
+        let mut vars = vec![
             ("name", project.name.clone()),
             ("snake", project.name.replace('-', "_")),
             ("part", project.part.number.to_ascii_uppercase()),
             ("ap_core", chip.ap_core.to_string()),
-            ("mcu_core", chip.mcu_core.to_string()),
-            ("mcu_name", chip.mcu_name.to_string()),
-            ("mcu_target", chip.mcu_target.to_string()),
             ("tee_uuid", project.tee_uuid.clone()),
-        ])
+        ];
+        if let Some(firmware) = &chip.firmware {
+            vars.push(("mcu_name", firmware.mcu_name.to_string()));
+            vars.push(("mcu_target", firmware.mcu_target.to_string()));
+        }
+        Self(vars)
     }
 
     fn fill(&self, template: &str) -> String {
@@ -468,10 +510,17 @@ impl Vars {
 }
 
 fn consortium_toml(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
-    let mut out = vars.fill(
+    let mut out = vars.fill(if chip.firmware.is_some() {
         "# {{name}}: {{ap_core}} Linux application + {{mcu_name}} real-time firmware on the
 # {{part}}. Generated by `csti new`.
-#
+"
+    } else {
+        "# {{name}}: {{ap_core}} Linux application on the {{part}}, which has no real-time
+# core. Generated by `csti new`.
+"
+    });
+    out.push_str(
+        "#
 #   csti fetch                       # download every endpoint's dependencies
 #   csti check                       # validate this manifest and type-check the endpoints
 #   csti build --linux <KERNEL_DIR>  # build and stage everything into dist/
@@ -479,9 +528,10 @@ fn consortium_toml(project: &Project, chip: &ChipProfile, vars: &Vars) -> String
 [profile]
 ",
     );
+    let firmware = chip.firmware.as_ref();
     out.push_str(&format!(
         "# Resolved against the embedded chip database, which also supplies the Rust
-# targets for the firmware and the application.
+# targets for the endpoints.
 chip = \"{chip}\"
 {devkit}
 shared        = \"./shared\"
@@ -497,19 +547,53 @@ workspace = \"unified\"
 [endpoints]
 # Runtime endpoint name -> crate root.
 linux = \"./app\"
-{mcu_core:<5} = \"./mcu\"
 ",
-        remoteproc = chip.remoteproc.unwrap_or(""),
-        mcu_core = chip.mcu_core,
+        remoteproc = firmware.and_then(|f| f.remoteproc).unwrap_or(""),
         chip = project.part.number,
         devkit = devkit(&project.part, chip),
         name = project.name,
         recipe = chip.kernel_recipe,
     ));
+    if let Some(firmware) = firmware {
+        out.push_str(&format!("{:<5} = \"./mcu\"\n", firmware.mcu_core));
+    }
     if project.tee {
         out.push_str("optee = \"./ta\"\n");
     }
-    out.push_str(&format!(
+    match firmware {
+        Some(firmware) => out.push_str(&link(firmware)),
+        None => out.push_str(LINUX_PERIPHERALS),
+    }
+    if project.tee {
+        out.push_str(&format!(
+            "
+[tee]
+# The trusted application's UUID. The build injects it into both the TA and the
+# application, so the two always agree.
+uuid = \"{}\"
+",
+            project.tee_uuid
+        ));
+    }
+    if project.hmi {
+        out.push_str(
+            "
+[hmi]
+engine  = \"cog\"
+backend = \"wayland\"
+# Debug builds load the Vite dev server (`npm run dev` in hmi/) instead.
+debug  = \"http://127.0.0.1:5173/\"
+source = \"hmi\"
+build  = \"hmi/dist\"
+",
+        );
+    }
+    out
+}
+
+/// The debug ring and the `link` channel between Linux and the firmware.
+fn link(chip: &FirmwareProfile) -> String {
+    format!(
         "
 [dbg]
 # How the application consumes the firmware's defmt ring: \"auto\" forwards
@@ -548,32 +632,7 @@ mtu           = 128
         mcu_chan = chip.mcu_chan,
         ipc_base = chip.ipc_base,
         ipc_len = IPC_LENGTH,
-    ));
-    if project.tee {
-        out.push_str(&format!(
-            "
-[tee]
-# The trusted application's UUID. The build injects it into both the TA and the
-# application, so the two always agree.
-uuid = \"{}\"
-",
-            project.tee_uuid
-        ));
-    }
-    if project.hmi {
-        out.push_str(
-            "
-[hmi]
-engine  = \"cog\"
-backend = \"wayland\"
-# Debug builds load the Vite dev server (`npm run dev` in hmi/) instead.
-debug  = \"http://127.0.0.1:5173/\"
-source = \"hmi\"
-build  = \"hmi/dist\"
-",
-        );
-    }
-    out
+    )
 }
 
 /// `[profile] devkit`, commented out unless the board carries this part, and what is
@@ -594,7 +653,9 @@ devkit        = \"{stem}\""
 # devkit = \"{stem}\""
         )
     };
-    if !part.family.hardware_tested() {
+    if chip.firmware.is_none() {
+        out.push_str("\n# This template has not run on hardware yet.");
+    } else if !part.family.hardware_tested() {
         out.push_str(
             "
 # The memory and doorbell settings below follow the vendor's sources for the
@@ -612,7 +673,11 @@ devkit        = \"{stem}\""
 }
 
 fn workspace_toml(project: &Project, chip: &ChipProfile) -> String {
-    let mut members = vec!["app", "mcu", "shared"];
+    let mut members = vec!["app"];
+    if chip.firmware.is_some() {
+        members.push("mcu");
+    }
+    members.push("shared");
     if project.tee {
         members.push("ta");
     }
@@ -634,7 +699,7 @@ edition = \"2024\"
 version = \"0.1.0\"
 "
     );
-    if let Some(tcm) = chip.tcm {
+    if let Some(tcm) = chip.firmware.as_ref().and_then(|f| f.tcm) {
         out.push_str(&format!(
             "
 # {tcm}, where an unoptimized firmware does not fit.
@@ -653,13 +718,20 @@ lto = true
 }
 
 fn rust_toolchain(project: &Project, chip: &ChipProfile) -> String {
+    let (what, mcu_target) = match &chip.firmware {
+        Some(firmware) => (
+            "The firmware and the Linux application targets",
+            format!(", \"{}\"", firmware.mcu_target),
+        ),
+        None => ("The Linux application target", String::new()),
+    };
     format!(
         "[toolchain]
 channel = \"{}\"
-# The firmware and the Linux application targets.
-targets = [\"aarch64-unknown-linux-gnu\", \"{}\"]
+# {what}.
+targets = [\"aarch64-unknown-linux-gnu\"{mcu_target}]
 ",
-        project.toolchain, chip.mcu_target
+        project.toolchain
     )
 }
 
@@ -682,7 +754,19 @@ fn add_build_script(out: &mut String, src: &Source) {
 
 fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
     let src = &project.source;
-    let feature = chip.feature;
+    // Without a doorbell there is no chip to select.
+    let (runtime, core, tokio) = match &chip.firmware {
+        Some(FirmwareProfile { feature, .. }) => (
+            format!("features = [\"{feature}\"]"),
+            format!("features = [\"postcard\", \"std\", \"{feature}\"]"),
+            "\"macros\", \"rt-multi-thread\"",
+        ),
+        None => (
+            String::new(),
+            "features = [\"std\"]".to_string(),
+            "\"macros\", \"rt-multi-thread\", \"time\"",
+        ),
+    };
     let mut deps = vec![
         vars.fill("{{name}}-shared = { path = \"../shared\" }"),
         String::new(),
@@ -691,14 +775,8 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
             "consortium-ipc-memory",
             "default-features = false, features = [\"std\"]",
         ),
-        src.dep(
-            "consortium-runtime-app",
-            &format!("features = [\"{feature}\"]"),
-        ),
-        src.dep(
-            "consortium-core",
-            &format!("features = [\"postcard\", \"std\", \"{feature}\"]"),
-        ),
+        src.dep("consortium-runtime-app", &runtime),
+        src.dep("consortium-core", &core),
     ];
     if project.tee {
         deps.push(String::new());
@@ -717,9 +795,9 @@ fn app_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
         deps.push("serde_json = \"1\"".to_string());
     }
     deps.push(String::new());
-    deps.push(
-        "tokio   = { features = [\"macros\", \"rt-multi-thread\"], version = \"1\" }".to_string(),
-    );
+    deps.push(format!(
+        "tokio   = {{ features = [{tokio}], version = \"1\" }}"
+    ));
     deps.push("tracing = \"0.1\"".to_string());
 
     let mut out = vars.fill(
@@ -740,15 +818,19 @@ version.workspace = true
     out
 }
 
-fn app_main(project: &Project, vars: &Vars) -> String {
-    let mut out = vars.fill(APP_HEADER);
+fn app_main(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
+    let (header, plain, hmi) = match chip.firmware {
+        Some(_) => (APP_HEADER, APP_MAIN_PLAIN, APP_MAIN_HMI),
+        None => (APP_HEADER_LINUX, APP_MAIN_PLAIN_LINUX, APP_MAIN_HMI_LINUX),
+    };
+    let mut out = vars.fill(header);
     if project.tee {
         out.push_str(&vars.fill(APP_TEE_UUID));
     }
     if project.hmi {
-        out.push_str(&vars.fill(APP_MAIN_HMI));
+        out.push_str(&vars.fill(hmi));
     } else {
-        out.push_str(APP_MAIN_PLAIN);
+        out.push_str(plain);
     }
     if project.tee {
         out.push_str(&vars.fill(APP_TEE_CALL));
@@ -762,7 +844,7 @@ fn app_main(project: &Project, vars: &Vars) -> String {
     out.replace("{{tee_call}}", tee_call)
 }
 
-fn mcu_cargo(project: &Project, chip: &ChipProfile, vars: &Vars) -> String {
+fn mcu_cargo(project: &Project, chip: &FirmwareProfile, vars: &Vars) -> String {
     let src = &project.source;
     let feature = chip.feature;
     let hal_features = chip
@@ -881,6 +963,108 @@ optee-utee-sys = { default-features = false, optional = true, version = \"0.10.0
     out.push_str("\noptee-utee-build = \"0.10.0\"\n");
     out
 }
+
+/// What a Linux-only manifest has in place of channels.
+const LINUX_PERIPHERALS: &str = "
+# This chip has no real-time core, so there is no firmware and there are no channels.
+# Peripherals and GPIOs declared here belong to Linux. The build checks their pins
+# against the ones the board already uses and adds them to its device tree. For
+# example, this gives the FRDM-IMX91's red LED to Linux's LED driver:
+#
+# [gpio]
+# GPIO_IO13 = { owner = \"ap\", name = \"red\", mode = \"output\", initial = \"inactive\", use.led = {} }
+";
+
+const SHARED_CARGO_LINUX: &str = "[package]
+description       = \"Types shared by every {{name}} crate\"
+edition.workspace = true
+name              = \"{{name}}-shared\"
+publish           = false
+version.workspace = true
+
+[dependencies]
+serde = { default-features = false, features = [\"derive\"], version = \"1\" }
+";
+
+const SHARED_LIB_LINUX: &str = "//! Types the application shares with the project's other crates.
+
+#![no_std]
+
+use serde::{Deserialize, Serialize};
+
+/// What the application reports about itself.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct Status {
+    /// Time since the application started, in milliseconds.
+    pub uptime_ms: u32,
+}
+";
+
+const APP_HEADER_LINUX: &str = "//! {{name}} Linux application on the {{part}}'s {{ap_core}}.
+//!
+//! `consortium.gen.rs`, generated by `csti build` from `../Consortium.toml`, starts
+//! `tracing` in `init`. The manifest declares no channels, so the channel set it
+//! returns is empty.
+
+#![cfg(target_os = \"linux\")]
+
+use std::time::{Duration, Instant};
+
+use {{snake}}_shared::Status;
+
+consortium_runtime_app::include_generated!();
+
+/// How often the application reports, in milliseconds.
+const PERIOD_MS: u32 = 1_000;
+
+fn status(started: Instant) -> Status {
+    Status {
+        uptime_ms: started.elapsed().as_millis() as u32,
+    }
+}
+";
+
+const APP_MAIN_PLAIN_LINUX: &str = "
+#[consortium_runtime_app::main]
+async fn main() -> Result<(), ConsortiumError> {
+    let (_p, _c) = init(Config::default())?;{{tee_call}}
+
+    let started = Instant::now();
+    loop {
+        tracing::info!(\"up {} ms\", status(started).uptime_ms);
+        tokio::time::sleep(Duration::from_millis(PERIOD_MS.into())).await;
+    }
+}
+";
+
+const APP_MAIN_HMI_LINUX: &str = "
+use consortium_hmi_webkit::{Bridge, KioskApp};
+
+#[consortium_runtime_app::main]
+async fn main() -> Result<(), ConsortiumError> {
+    let (_p, _c) = init(Config::default())?;{{tee_call}}
+
+    let started = Instant::now();
+    tokio::spawn(async move {
+        loop {
+            tracing::info!(\"up {} ms\", status(started).uptime_ms);
+            tokio::time::sleep(Duration::from_millis(PERIOD_MS.into())).await;
+        }
+    });
+
+    // `window.__BRIDGE__.invoke(\"status\")` in hmi/src/main.js lands here.
+    let mut bridge = Bridge::new();
+    bridge.handle(\"status\", move |_payload| {
+        serde_json::to_string(&status(started)).unwrap_or_else(|_| \"null\".into())
+    });
+
+    let app = KioskApp::new(\"{{name}}\", None, None).expect(\"Cog failed to initialise\");
+    app.attach_bridge(bridge).expect(\"HMI bridge failed to attach\");
+    app.load().expect(\"HMI failed to load\");
+    glib::MainLoop::new(None, false).run();
+    Ok(())
+}
+";
 
 const SHARED_CARGO: &str = "[package]
 description       = \"Message types shared by every {{name}} endpoint\"
@@ -1249,6 +1433,40 @@ async function poll() {
   out.textContent = telemetry
     ? `Report #${telemetry.seq}: firmware up ${telemetry.uptime_ms} ms`
     : 'Waiting for the firmware…'
+}
+
+poll()
+setInterval(poll, 1000)
+";
+
+const HMI_INDEX_LINUX: &str = "<!doctype html>
+<html lang=\"en\">
+  <head>
+    <meta charset=\"UTF-8\" />
+    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />
+    <title>{{name}}</title>
+  </head>
+  <body>
+    <h1>{{name}}</h1>
+    <p id=\"status\">Waiting for the application…</p>
+    <script type=\"module\" src=\"/src/main.js\"></script>
+  </body>
+</html>
+";
+
+const HMI_MAIN_LINUX: &str =
+    "// `window.__BRIDGE__` is injected by consortium-hmi-webkit inside the kiosk; a
+// plain browser on the Vite dev server has no bridge.
+const out = document.querySelector('#status')
+
+async function poll() {
+  const bridge = window.__BRIDGE__
+  if (!bridge) {
+    out.textContent = 'No bridge: open this page in the kiosk.'
+    return
+  }
+  const status = await bridge.invoke('status')
+  out.textContent = status ? `Up ${status.uptime_ms} ms` : 'Waiting for the application…'
 }
 
 poll()

@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 // SPDX-License-Identifier: Apache-2.0
 
 // Measures when the i.MX 93 M33 stops, against when Linux says it has.

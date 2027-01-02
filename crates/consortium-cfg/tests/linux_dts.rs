@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -800,6 +800,46 @@ pin.sda = "GPIO_IO28"
     let unrouted = BOARD.replace("pinctrl-0 = <&lpi2c3_pins>;", "");
     let fragment = render_board("imx93-unrouted", "freescale", &unrouted, manifest);
     assert_eq!(controls(&fragment), [0x4000_091e, 0x4000_091e]);
+}
+
+/// i.MX 91 has no real-time core and no chip map. The bus address comes from the
+/// chip-wide peripheral list and the pads from i.MX 93's pin controller format.
+#[test]
+fn imx91_routes_a_linux_peripheral() {
+    const BOARD: &str = r#"/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    iomuxc: pinctrl@443c0000 {
+        compatible = "fsl,imx91-iomuxc";
+        reg = <0x443c0000 0x10000>;
+    };
+
+    lpi2c3: i2c@42530000 {
+        compatible = "fsl,imx91-lpi2c", "fsl,imx7ulp-lpi2c";
+        reg = <0x42530000 0x1000>;
+        status = "okay";
+    };
+};
+"#;
+    let manifest = r#"
+[profile]
+chip = "mimx9131dvvxj"
+shared = "./shared"
+deploy_root = "/opt/consortium"
+
+[dts]
+base = "ownership-board"
+
+[peripheral.lpi2c3]
+owner = "ap"
+pin.scl = "GPIO_IO29"
+pin.sda = "GPIO_IO28"
+"#;
+    let fragment = render_board("imx91-pins", "freescale", BOARD, manifest);
+    assert!(fragment.contains("&lpi2c3"), "{fragment}");
+    assert!(fragment.contains("fsl,pins"), "{fragment}");
 }
 
 fn render_ownership(input: &str, kernel: &Path) -> RenderedDts {
