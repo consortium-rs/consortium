@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 // SPDX-License-Identifier: Apache-2.0
 
 // FRDM-IMX93 boots the M33 in secure state. This file runs entirely in

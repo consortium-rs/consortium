@@ -1,4 +1,4 @@
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 # SPDX-License-Identifier: Apache-2.0
 # /// script
 # requires-python = ">=3.11,<3.14"

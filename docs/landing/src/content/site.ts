@@ -592,7 +592,7 @@ export const site: Site = {
   },
 
   footer: {
-    copyright: '© 2026 Consortium project. Apache-2.0.',
+    copyright: '© 2026–2027 Consortium project. Apache-2.0.',
     links: [
       { label: 'Docs', href: docs },
       { label: 'Changelog', href: `${docs}/dev/changelog/index.html` },

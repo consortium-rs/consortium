@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 // SPDX-License-Identifier: Apache-2.0
 
 // Checks that Linux can read and write the i.MX 95 M7's data TCM while the M7

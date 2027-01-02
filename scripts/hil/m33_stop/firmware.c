@@ -1,4 +1,4 @@
-// Copyright 2026 Ethan Wu
+// Copyright 2026-2027 Ethan Wu
 // SPDX-License-Identifier: Apache-2.0
 
 // i.MX 93 M33 image for measure.c. It counts in DRAM for as long as it runs,

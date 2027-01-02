@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 # SPDX-License-Identifier: Apache-2.0
 #
 # Compare the UID in an i.MX 95 `uid` run's log with Linux's own copy, and

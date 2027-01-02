@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Ethan Wu
+# Copyright 2026-2027 Ethan Wu
 # SPDX-License-Identifier: Apache-2.0
 
 """Move the i.MX 95 `hil/ipc-memory` window from DDR to the M7's data TCM.
