@@ -32,11 +32,10 @@ fn diagnostic_ui() {
         let manifest = case.join("Consortium.toml");
         let source = fs::read_to_string(&manifest).unwrap();
         let name = case.file_name().unwrap().to_str().unwrap();
-        let display_path = format!("{name}/Consortium.toml");
         let linux = case.join("linux");
         let actual = compile_for_linux(
             &source,
-            Path::new(&display_path),
+            &manifest,
             linux.is_dir().then_some(linux.as_path()),
         )
         .unwrap_err()

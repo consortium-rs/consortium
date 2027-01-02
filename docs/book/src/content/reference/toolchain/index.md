@@ -40,8 +40,8 @@ successful check therefore says less than a linked build.
 
 `csti build` stages files locally under `dist/`. The board still needs the
 matching Linux configuration, access grants and firmware. The generated
-`consortium.dtsi` contains Linux changes. A wrapper includes the board tree
-and this fragment. Platform snippets describe edits for board firmware such
+`consortium.dtsi` contains Linux changes. The generated board DTS contains the
+resolved tree with those changes applied. Platform snippets describe edits for board firmware such
 as OP-TEE or the i.MX System Manager. The board's own files remain inputs.
 
 The generated `dist/README.md` describes the selected outputs. See

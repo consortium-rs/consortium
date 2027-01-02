@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # HWCHK-E1.1 UART loopback with external jumpers.
 
+[board]
+devkit = "imx93-11x11-frdm"
+
 [profile]
 chip          = "mimx9352xvv"
-devkit        = "imx93-11x11-frdm"
 shared        = "../../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"

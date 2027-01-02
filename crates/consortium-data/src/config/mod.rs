@@ -17,12 +17,12 @@
 //! Vendor-agnostic `Consortium.toml` schema.
 
 pub mod acore_name;
+pub mod board;
 pub mod clock;
 pub mod codec;
 pub mod core;
 pub mod dbg;
 pub mod device;
-pub mod dts;
 pub mod endpoints;
 pub mod executor;
 pub mod hmi;
@@ -41,12 +41,12 @@ pub mod tee;
 pub mod xcore_name;
 
 pub use acore_name::AcoreName;
+pub use board::Board;
 pub use clock::{ClockNode, ClockOptions, OscillatorMode, PeripheralClock};
 pub use codec::Codec;
 pub use core::{Core, VisibleCore};
 pub use dbg::{Dbg, DbgBackend, DbgCore, DbgMode};
 pub use device::{BitOrder, BusDevice, ChipSelect};
-pub use dts::Dts;
 pub use endpoints::Endpoints;
 pub use executor::Executor;
 pub use hmi::{Hmi, HmiBackend, HmiEngine, HmiLogical};
@@ -73,6 +73,7 @@ use std::collections::HashMap;
 
 /// A fully parsed `Consortium.toml` manifest.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     /// Build profile: which chip the project targets.
     pub profile: Profile,
@@ -83,8 +84,8 @@ pub struct Config {
     #[serde(default)]
     pub dbg: Dbg,
     /// Linux device-tree generation configuration.
-    #[serde(default)]
-    pub dts: Dts,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub board: Option<Board>,
     /// Per-core Linux remoteproc memory-layout overrides.
     #[serde(default)]
     pub remoteproc: Remoteproc,

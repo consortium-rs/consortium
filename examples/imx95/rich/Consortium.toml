@@ -20,9 +20,11 @@
 #   csti build --manifest Consortium.toml --dist dist-rich    # SM snippet, dtsi, init()
 # The firmware leaves the extra peripherals unused.
 
+[board]
+devkit = "imx95-15x15-frdm"
+
 [profile]
 chip          = "mimx9596xvt"
-devkit        = "imx95-15x15-frdm"
 shared        = "../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"
@@ -31,8 +33,6 @@ workspace     = "nested"
 # The time driver keeps the family default, LPIT1.
 
 # Merge, not overlay: the generated tree deletes `remoteproc-cm7`'s mailbox.
-[dts]
-
 # The CM7 runs from TCM, as in `hil/bringup/Consortium.toml`.
 [remoteproc.cm7]
 vector = { length = 0x00001000, origin = 0x00000000, reserve = false }

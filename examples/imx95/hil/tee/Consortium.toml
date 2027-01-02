@@ -26,17 +26,19 @@
 #   not DDR 0x80000000..0x88000000, so the loader could not write a DDR image.
 # - Shared memory is DDR, not OCRAM: the SM grants the M7 no OCRAM.
 
-[profile]
-# The Rust compile targets are looked up from the embedded chip database for
-# this chip (CM7 firmware target and CA55 application target).
-chip = "mimx9596xvt"
-# FRDM-IMX95 (15x15). Matched against the vendor DTS database by full file
-# stem; see `arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts`, which carries
+[board]
+# The FRDM-IMX95 preset selects
+# `arch/arm64/boot/dts/freescale/imx95-15x15-frdm.dts`, which carries
 # the vring/vdev/resource-table reservations and enables MU7. Mainline's copy
 # declares no `remoteproc-cm7` node, so build against a kernel tree that does
 # (NXP's linux-imx) or pass `--skip-remoteproc-check`, which leaves the M7
 # unloadable through the rendered tree.
-devkit        = "imx95-15x15-frdm"
+devkit = "imx95-15x15-frdm"
+
+[profile]
+# The Rust compile targets are looked up from the embedded chip database for
+# this chip (CM7 firmware target and CA55 application target).
+chip          = "mimx9596xvt"
 shared        = "../../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"
@@ -46,10 +48,6 @@ kernel_recipe = "linux-imx"
 # ELF relative to `CSTI_MCU_PATH`. `unified` would instead expect every endpoint
 # in one Cargo workspace rooted beside this file and read `CSTI_MANIFEST_PATH`.
 workspace = "nested"
-
-[dts]
-# Merge, not overlay: the generated tree must delete `remoteproc-cm7`'s
-# `mboxes`/`mbox-names` (it uses MU7 for RPMsg), and an overlay cannot.
 
 # The CM7 runs from TCM (see the profile note above). These are the M7's own
 # addresses, as `imx_rproc_att_imx95_m7` translates them: TCM code at

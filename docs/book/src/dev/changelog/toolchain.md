@@ -2,6 +2,15 @@
 
 ## Jan 2, 2027
 
+### TCH-A1 Linux board trees
+
+- Use a registered `[board] devkit` or a custom `[board] dts` with optional include
+  directories. See the [manifest migration](../../content/guide/manifest.md#board).
+- The builder compiles a resolved board DTS directly, retains the optional BSP
+  fragment and stages `consortium-origins.json` beside the DTB.
+- [Vendor verification](../toolchain/tch-a-yocto-integration.md#a1-linux-tree)
+  covers 78 examples on the host. Board boot tests remain part of TCH-A4.
+
 ### TCH-I1.1 i.MX 91
 
 - **Data.** Memory, pins, DMA requests and both packages, checked against IMX91RM Rev. 5

@@ -276,7 +276,7 @@ pub struct PipelinePlan {
     pub ta: Option<OpteeConfiguration>,
     /// The application build plan and its generated AP init module.
     pub application: Option<ApplicationBuildPlan>,
-    /// Linux device-tree fragment and board wrapper.
+    /// Linux device-tree fragment and board source.
     pub device_tree: Option<consortium_cfg::emit::linux::RenderedDts>,
     /// Kernel configuration and optional Yocto integration.
     pub kernel_files: Vec<(String, String)>,
@@ -469,7 +469,7 @@ pub async fn plan(frozen: &Frozen, config: &PipelineConfig) -> Result<PipelinePl
         )?)
     };
 
-    // Stage 6: the board wrapper, its fragment and kernel integration artifacts.
+    // Stage 6: the board source, its fragment and kernel integration artifacts.
     let target_cores: Vec<String> = firmware.iter().map(|p| p.core.to_string()).collect();
     let device_tree = consortium_cfg::emit::linux::render(
         frozen,
@@ -651,7 +651,7 @@ pub async fn execute(
     let readme = bsp::dist_readme(
         plan.device_tree
             .as_ref()
-            .map(|dts| dts.wrapper_name.as_str()),
+            .map(|dts| dts.source_name.as_str()),
         &output_names(&plan.kernel_files),
         !plan.platform_files.is_empty(),
         uio,
@@ -688,13 +688,11 @@ pub async fn execute(
         .await?;
 
     if let Some(dts) = &plan.device_tree {
-        let wrapper = layout.dts_linux_dir().join(&dts.wrapper_name);
-        let detail = format!("dtc {}", dts.wrapper_name);
+        let source = layout.dts_linux_dir().join(&dts.source_name);
+        let detail = format!("dtc {}", dts.source_name);
         steps
             .run("Compile device tree", Some(&detail), async {
-                let preprocessed =
-                    consortium_cfg::emit::linux::preprocess(&config.linux, dts.vendor, &wrapper)?;
-                Ok(dtc::compile_device_tree(&wrapper, preprocessed.as_bytes()).await?)
+                Ok(dtc::compile_device_tree(&source, dts.source.as_bytes()).await?)
             })
             .await?;
     }
@@ -1049,12 +1047,12 @@ mod tests {
 
     #[tokio::test]
     async fn plan_threads_all_stages() {
-        let manifest = format!("{STM32}\n[dts]\nbase = \"test-board\"\n");
+        let manifest = format!("{STM32}\n[board]\ndevkit = \"stm32mp257f-dk\"\n");
         let root = fabricate_project("plan", &manifest);
         let vendor = root.join("linux/arch/arm64/boot/dts/st");
         std::fs::create_dir_all(&vendor).unwrap();
         std::fs::write(
-            vendor.join("test-board.dts"),
+            vendor.join("stm32mp257f-dk.dts"),
             r#"/dts-v1/;
             #define CK_SCMI_IPCC1 105
             #define CK_SCMI_IPCC2 106
@@ -1191,28 +1189,23 @@ mod tests {
         );
 
         let dts = plan.device_tree.as_ref().expect("device tree planned");
-        assert_eq!(dts.wrapper_name, "test-board-consortium.dts");
-        assert_eq!(
-            dts.wrapper,
-            "#include \"test-board.dts\"\n#include \"consortium.dtsi\"\n"
-        );
+        assert_eq!(dts.source_name, "stm32mp257f-dk-consortium.dts");
+        assert!(dts.source.contains("compatible = \"generic-uio\""));
+        assert!(!dts.source.contains("#include"));
         assert!(dts.fragment.contains("compatible = \"generic-uio\""));
         if std::process::Command::new("dtc")
             .arg("--version")
             .output()
             .is_ok()
         {
-            use consortium_cfg::emit::linux::{FRAGMENT_NAME, preprocess};
-
             std::fs::create_dir_all(&config.dist_root).unwrap();
-            let wrapper = config.dist_root.join(&dts.wrapper_name);
-            std::fs::write(&wrapper, &dts.wrapper).unwrap();
-            std::fs::write(config.dist_root.join(FRAGMENT_NAME), &dts.fragment).unwrap();
-            let source = preprocess(&config.linux, dts.vendor, &wrapper).unwrap();
-            let output = dtc::compile_device_tree(&wrapper, source.as_bytes())
+            let source = config.dist_root.join(&dts.source_name);
+            std::fs::write(&source, &dts.source).unwrap();
+            assert!(!dts.source.contains("CK_SCMI_"));
+            let output = dtc::compile_device_tree(&source, dts.source.as_bytes())
                 .await
                 .unwrap();
-            assert_eq!(output, wrapper.with_extension("dtb"));
+            assert_eq!(output, source.with_extension("dtb"));
             assert!(
                 std::fs::read(output)
                     .unwrap()

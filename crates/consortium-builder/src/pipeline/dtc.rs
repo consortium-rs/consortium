@@ -14,7 +14,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! Compile preprocessed device-tree wrappers with dtc.
+//! Compile resolved device trees with dtc.
 
 use std::{
     path::{Path, PathBuf},
@@ -37,8 +37,8 @@ pub enum DtcError {
     Compile { name: String, message: String },
 }
 
-/// Compiles a preprocessed wrapper to its sibling DTB.
-pub async fn compile_device_tree(wrapper: &Path, preprocessed: &[u8]) -> Result<PathBuf, DtcError> {
+/// Compiles a resolved board source to its sibling DTB.
+pub async fn compile_device_tree(board: &Path, source: &[u8]) -> Result<PathBuf, DtcError> {
     let io = |path: &Path, source| DtcError::Io {
         path: path.display().to_string(),
         source,
@@ -53,23 +53,23 @@ pub async fn compile_device_tree(wrapper: &Path, preprocessed: &[u8]) -> Result<
             if error.kind() == std::io::ErrorKind::NotFound {
                 DtcError::DtcNotFound
             } else {
-                io(wrapper, error)
+                io(board, error)
             }
         })?;
     let mut stdin = child.stdin.take().expect("dtc stdin is piped");
     let (input, result) = tokio::join!(
-        async move { stdin.write_all(preprocessed).await },
+        async move { stdin.write_all(source).await },
         child.wait_with_output()
     );
-    let result = result.map_err(|error| io(wrapper, error))?;
+    let result = result.map_err(|error| io(board, error))?;
     if !result.status.success() {
         return Err(DtcError::Compile {
-            name: wrapper.display().to_string(),
+            name: board.display().to_string(),
             message: String::from_utf8_lossy(&result.stderr).into_owned(),
         });
     }
-    input.map_err(|error| io(wrapper, error))?;
-    let out = wrapper.with_extension("dtb");
+    input.map_err(|error| io(board, error))?;
+    let out = board.with_extension("dtb");
     tokio::fs::write(&out, result.stdout)
         .await
         .map_err(|err| io(&out, err))?;

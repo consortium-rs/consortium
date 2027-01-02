@@ -66,7 +66,7 @@ v0.9.0 ships the December 2026 work before the first cycle. The first cycle ends
 MNT-E1 runs in every cycle.
 
 **Unscheduled:** SUP-C2.2, C3.3 and C3.4 wait for chip data or a user. SUP-E1 waits for boards. SUP-F4, COM-F1, COM-G1, TCH-G1 and TCH-H1 wait for a
-project that uses them. INT-F3.3 waits for a board that QNX supports. COM-E3.2 waits for the COM-E1 baseline. MNT-C3 waits until tests take longer than the linters. TCH-J waits for the
+project that uses them. INT-F3.3 waits for a board that QNX supports. COM-E3.2 waits for the COM-E1 baseline. MNT-B4 waits for a prototype. MNT-C3 waits until tests take longer than the linters. TCH-J waits for the
 test fixture that will use it first, and COM-C3 for a system with several peers on one bus. The rest of EXP-C4 waits for a cycle with room for it. COM-H is deferred beyond 2027.
 
 ### When a cycle runs late

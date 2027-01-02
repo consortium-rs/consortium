@@ -16,11 +16,11 @@
 
 //! Linux device-tree changes derived from resource ownership.
 
+use super::address::{numeric_cells, register_addresses};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::dts::{
-    Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, ToDts,
-    resolve::ResolvedTree,
+    Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, resolve::ResolvedTree,
 };
 use consortium_data::config::{
     GpioUse, Initial, PadConfig, Polarity, VisibleCore,
@@ -37,7 +37,7 @@ use crate::{
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Ownership {
-    disabled: BTreeSet<u64>,
+    pub(super) disabled: BTreeMap<u64, BTreeSet<ResourceKey>>,
     dma: BTreeMap<u64, u64>,
     gpio: BTreeMap<String, GpioBank>,
     signals: BTreeMap<String, SignalGroup>,
@@ -89,8 +89,16 @@ impl Ownership {
                 continue;
             };
             match &resource.key {
-                ResourceKey::Peripheral(name) => out.disabled.extend(address(core, name)),
-                ResourceKey::GpioPort(name) if !stm32 => out.disabled.extend(address(core, name)),
+                ResourceKey::Peripheral(name) | ResourceKey::GpioPort(name)
+                    if !stm32 || matches!(resource.key, ResourceKey::Peripheral(_)) =>
+                {
+                    if let Some(addr) = address(core, name) {
+                        out.disabled
+                            .entry(addr)
+                            .or_default()
+                            .insert(resource.key.clone());
+                    }
+                }
                 ResourceKey::Pad(pad) if stm32 => {
                     if let Some((bank, line)) = stm32_pin(pad) {
                         out.reserved
@@ -139,7 +147,12 @@ impl Ownership {
                     ..
                 } => {
                     if let ResourceKey::Peripheral(name) = &ir[*timer].key {
-                        out.disabled.extend(address(*core, name));
+                        if let Some(addr) = address(*core, name) {
+                            out.disabled
+                                .entry(addr)
+                                .or_default()
+                                .insert(ir[*timer].key.clone());
+                        }
                     }
                 }
                 Function::Driver(driver)
@@ -209,7 +222,9 @@ impl Ownership {
 
     fn disables(&self, node: &Node, addresses: &[u64]) -> bool {
         (!node.compatible().is_empty() || node.get_property("gpio-controller").is_some())
-            && addresses.iter().any(|addr| self.disabled.contains(addr))
+            && addresses
+                .iter()
+                .any(|addr| self.disabled.contains_key(addr))
     }
 
     /// A controller handed to firmware loses all its Linux pinctrl states.
@@ -218,9 +233,9 @@ impl Ownership {
         !self.disabled.is_empty() && self.disables(node, &register_addresses(tree, path, node))
     }
 
-    pub(crate) fn render(&self, tree: &ResolvedTree, base: &File) -> Result<String, CfgError> {
+    pub(crate) fn edits(&self, tree: &ResolvedTree, base: &File) -> Result<File, CfgError> {
         if self.is_empty() {
-            return Ok(String::new());
+            return Ok(File::new());
         }
         let mut file = File::new();
         let mut banks = BTreeMap::new();
@@ -424,7 +439,7 @@ impl Ownership {
                     .push(Node::root().child(consumer.finish()).into());
             }
         }
-        Ok(file.to_dts())
+        Ok(file)
     }
 }
 
@@ -770,102 +785,4 @@ fn string<'a>(node: &'a Node, name: &str) -> Option<&'a str> {
         return None;
     };
     values.first().map(String::as_str)
-}
-
-fn numeric_cells(node: &Node, name: &str) -> Vec<u64> {
-    fn append(value: &PropValue, numbers: &mut Vec<u64>) -> Option<()> {
-        match value {
-            PropValue::Cells(cells) => {
-                for cell in cells {
-                    let Cell::Number(value) = cell else {
-                        return None;
-                    };
-                    numbers.push(*value);
-                }
-            }
-            PropValue::Compound(values) => {
-                for value in values {
-                    append(value, numbers)?;
-                }
-            }
-            _ => return None,
-        }
-        Some(())
-    }
-    let mut numbers = Vec::new();
-    if let Some(value) = node.get_property(name).and_then(|prop| prop.value.as_ref())
-        && append(value, &mut numbers).is_none()
-    {
-        numbers.clear();
-    }
-    numbers
-}
-
-fn widths(bus: &Node) -> (usize, usize) {
-    let width =
-        |name, default| numeric_cells(bus, name).first().copied().unwrap_or(default) as usize;
-    (width("#address-cells", 2), width("#size-cells", 1))
-}
-
-fn cell_value(cells: &[u64]) -> Option<u64> {
-    match cells {
-        [] => Some(0),
-        [low] => Some(*low),
-        [high, low] => Some(high << 32 | low),
-        _ => None,
-    }
-}
-
-fn register_addresses(tree: &ResolvedTree, path: &str, node: &Node) -> Vec<u64> {
-    fn parent(path: &str) -> Option<&str> {
-        let (parent, _) = path.rsplit_once('/')?;
-        (path != "/").then_some(if parent.is_empty() { "/" } else { parent })
-    }
-
-    let regs = numeric_cells(node, "reg");
-    let Some(mut bus_path) = parent(path).filter(|_| !regs.is_empty()) else {
-        return Vec::new();
-    };
-    let mut bus = tree.node(&Reference::path(bus_path)).expect("parent bus");
-    let (address, size) = widths(bus);
-    if address == 0 || address > 2 || size == 0 || size > 2 {
-        return Vec::new();
-    }
-    let mut addresses: Vec<_> = regs
-        .chunks_exact(address + size)
-        .filter_map(|reg| cell_value(&reg[..address]))
-        .collect();
-    while let Some(parent_path) = parent(bus_path) {
-        let outer = tree
-            .node(&Reference::path(parent_path))
-            .expect("parent bus");
-        let (address, size) = widths(bus);
-        let (outer_address, _) = widths(outer);
-        let ranges = numeric_cells(bus, "ranges");
-        if bus.get_property("ranges").is_none() || address == 0 || outer_address == 0 || size == 0 {
-            return Vec::new();
-        }
-        if !ranges.is_empty() {
-            addresses.retain_mut(|value| {
-                let translated = ranges
-                    .chunks_exact(address + outer_address + size)
-                    .find_map(|range| {
-                        let start = cell_value(&range[..address])?;
-                        let dest = cell_value(&range[address..address + outer_address])?;
-                        let length = cell_value(&range[address + outer_address..])?;
-                        let offset = value.checked_sub(start)?;
-                        (offset < length)
-                            .then(|| dest.checked_add(offset))
-                            .flatten()
-                    });
-                if let Some(translated) = translated {
-                    *value = translated;
-                }
-                translated.is_some()
-            });
-        }
-        bus_path = parent_path;
-        bus = outer;
-    }
-    addresses
 }

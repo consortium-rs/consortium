@@ -1,6 +1,6 @@
 # Loopback Board Specification
 
-_Draft, 2026-12-30. Nothing is drawn or ordered. Items marked **Open** need an answer before layout._
+_Superseded on 2027-01-02 by the [header test board](header-test-board.md). Nothing was drawn or ordered. Its pin data, CAN and mechanics sections still apply._
 
 A small board that plugs onto the 40-pin header and replaces the loose
 [suite jumpers](index.md#expansion-header-jumpers). A microcontroller closes the links for each suite over USB.

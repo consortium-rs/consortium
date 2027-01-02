@@ -6,7 +6,7 @@ Generate complete boot inputs and build them with the vendor's Yocto release. Th
 [plan](../toolchain/tch-a-yocto-integration.md) before editors manage board ownership.
 The BSP still compiles the boot firmware.
 
-- [ ] **A1 Linux tree** _(v0.10)_ Resolve `[board]`, development kit presets and user overrides into one Linux device tree. Trace each grant, reserved region and disabled node back to its input.
+- [x] **A1 Linux tree** _(v0.10)_ Resolve `[board]`, development kit presets and user overrides into one Linux device tree. Trace each grant, reserved region and disabled node back to its input. Done (2027-01-02).
 - [ ] **A2 Boot configuration** _(v0.11)_ Generate the complete STM32MP2 OP-TEE RIF, reserved-memory and RCC configuration and the i.MX 95 and 952 System Manager configuration, instead of snippets. Match the names each vendor release uses: ST's OP-TEE `4.8.0-stm32mp-r1` accepts `st,stm32mp25-dma3` for LPDMA, not the `st,stm32-dma3` we print. Check the i.MX 93 Secure stage separately.
 - [ ] **A3 Layers** _(v0.11)_ Apply the generated files from `meta-consortium` with appends for OP-TEE, ST's external device trees, `imx-system-manager` and the kernel. State the supported ST and NXP releases and build each one.
 - [ ] **A4 Conflicts and boot** _(v0.12)_ Reject conflicting BSP ownership. Boot each reference board from a clean `bitbake` without manual edits, then pass [SUP-F1 and SUP-F3](support.md#sup-f-remaining-driver-checks), which fail if a grant is missing.

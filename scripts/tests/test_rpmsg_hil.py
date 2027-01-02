@@ -76,7 +76,7 @@ class RpmsgHil(unittest.TestCase):
                         self.assertEqual(manifest["remoteproc"][core]["index"], 2)
                     if board == "imx95":
                         self.assertEqual(
-                            manifest["profile"]["devkit"], "imx95-15x15-frdm-rpmsg"
+                            manifest["board"]["devkit"], "imx95-15x15-frdm-rpmsg"
                         )
                         m7 = manifest["remoteproc"]["cm7"]
                         for key, origin in [

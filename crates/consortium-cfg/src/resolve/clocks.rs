@@ -883,7 +883,7 @@ fn import_board(target: &Target, ir: &mut IrBuilder, catalog: &mut Catalog<'_>) 
                                 owner: Owner::Bsp,
                                 access: Access::Ro,
                                 origin: Origin {
-                                    path: path("dts").key("base"),
+                                    path: path("board"),
                                     reason: Reason::Imported {
                                         file,
                                         line,

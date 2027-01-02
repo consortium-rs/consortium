@@ -219,7 +219,7 @@ dist/
 ├── ta/           signed TA or unsigned development ELF
 ├── www/          Cog/WPE assets
 ├── hmi/          Pocket bundle and resource pack
-├── dts/linux/    consortium.dtsi, its wrapper DTS and the compiled DTB
+├── dts/linux/    consortium.dtsi, board DTS, DTB and consortium-origins.json
 ├── kernel/       UIO config fragment and optional kernel bbappend
 ├── boot/         family-specific boot inputs and integration notes
 ├── systemd/      generated application unit
@@ -242,10 +242,17 @@ The Linux application sysroot is resolved in this order:
 
 Pass a kernel source checkout to `csti build --linux <DIR>`. The build preprocesses
 the selected BSP board source with that checkout's include paths, reads it to find the
-remoteproc and mailbox nodes it edits, and builds the wrapper DTS against it. Use the
+remoteproc and mailbox nodes it edits, and compiles the edited tree into a DTB. Use the
 kernel your board runs (for example OpenSTLinux or NXP `linux-imx`): mainline lacks some
 of the nodes vendor board trees have. Consortium does not bundle Linux device-tree
 sources.
+
+To trace a Linux change, open `dist/dts/linux/consortium-origins.json`.
+Look up the device path in `disabled` or the carveout in `reservations`. Follow
+its resource names into `grants` for the owner, access mode, configuration path
+and reason. The report lists the preset's boot defaults and the resolved
+remoteproc target separately. Existing BSP reservations can have no Consortium
+grants. The build leaves boot firmware compilation to the BSP.
 
 Cog HMI builds use `vp build` when available, then `npm run build`. Pocket builds run the
 `tools/build.ts` of the `@pocketjs/framework` npm package installed in `[hmi] source`

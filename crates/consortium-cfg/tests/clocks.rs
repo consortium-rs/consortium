@@ -200,9 +200,9 @@ fn board_clock_matches_or_reports_both_oscillator_origins() {
     )
     .unwrap();
     let input = format!(
-        "{STM}\n[dts]\nbase = \"clock-board\"\n\n[clock.hse]\nexpect = 39_900_000\ntolerance = 100_000\n"
+        "{STM}\n[board]\ndts = \"clock-board.dts\"\n\n[clock.hse]\nexpect = 39_900_000\ntolerance = 100_000\n"
     );
-    let manifest = Path::new("Consortium.toml");
+    let manifest = &board.join("Consortium.toml");
     let frozen = compile_for_linux(&input, manifest, Some(&kernel)).unwrap();
     let ir = frozen.ir();
     let hse = ir.resource_id(&ResourceKey::Clock("hse".into())).unwrap();
@@ -481,8 +481,8 @@ fn imx_rtc_crystal_and_fro_qualification_points() {
         let input = STM.replace("stm32mp257fak3", chip);
         let source = format!(
             r#"{input}
-[dts]
-base = "fro-test"
+[board]
+dts = "fro-test.dts"
 
 [clock.OSC32K]
 rate = 32_768
@@ -492,7 +492,7 @@ expect = {hz}
 tolerance = 20_000_000
 "#
         );
-        let manifest = Path::new("Consortium.toml");
+        let manifest = &vendor.join("Consortium.toml");
         let frozen = compile_for_linux(&source, manifest, Some(&kernel)).unwrap();
         assert_eq!(
             accuracy(&frozen, "osc_32k"),

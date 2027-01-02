@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use consortium_cfg::config::{HmiEngine, VisibleCore};
-use consortium_cfg::emit::linux::{FRAGMENT_NAME, RenderedDts};
+use consortium_cfg::emit::linux::{FRAGMENT_NAME, PROVENANCE_NAME, RenderedDts};
 use thiserror::Error;
 
 /// The `dist/` staging tree layout.
@@ -67,7 +67,7 @@ impl DistLayout {
         self.root.join("hmi")
     }
 
-    /// The Linux device-tree overlay subdirectory (`<root>/dts/linux`).
+    /// The Linux device-tree subdirectory (`<root>/dts/linux`).
     pub fn dts_linux_dir(&self) -> PathBuf {
         self.root.join("dts").join("linux")
     }
@@ -117,7 +117,7 @@ fn io(path: impl AsRef<Path>, source: std::io::Error) -> DistAssemblyError {
 /// - the signed TA (when present) → `ta/<file_name>`;
 /// - the HMI assets (when present): a Cog dist tree → `www/` (copied
 ///   recursively), or a PocketJS `<app>.js`/`<app>.pak` pair → `hmi/`;
-/// - DTS fragment and wrapper, kernel integration files, boot-firmware entries
+/// - DTS fragment and source, kernel integration files, boot-firmware entries
 ///   (`platform/`), and the systemd service retain their staged directories, with one integration README at the root.
 pub struct DistAssemblyInputs<'a> {
     pub firmware: &'a HashMap<VisibleCore, PathBuf>,
@@ -219,7 +219,7 @@ pub async fn assemble(
         }
     }
 
-    // The pipeline compiles the wrapper after staging the include beside it.
+    // Keep the standalone fragment for BSPs that build their own board source.
     if let Some(dts) = device_tree {
         let dts_dir = layout.dts_linux_dir();
         tokio::fs::create_dir_all(&dts_dir)
@@ -227,7 +227,8 @@ pub async fn assemble(
             .map_err(|e| io(&dts_dir, e))?;
         for (name, contents) in [
             (FRAGMENT_NAME, &dts.fragment),
-            (dts.wrapper_name.as_str(), &dts.wrapper),
+            (PROVENANCE_NAME, &dts.provenance),
+            (dts.source_name.as_str(), &dts.source),
         ] {
             let dest = dts_dir.join(name);
             tokio::fs::write(&dest, contents)
@@ -363,10 +364,10 @@ mod tests {
         let kconfig = vec![("consortium.cfg".to_string(), "CONFIG_UIO=y\n".to_string())];
 
         let dts = RenderedDts {
-            wrapper_name: "test-board-consortium.dts".into(),
-            wrapper: "#include \"test-board.dts\"\n#include \"consortium.dtsi\"\n".into(),
+            provenance: "{}".into(),
+            source_name: "test-board-consortium.dts".into(),
+            source: "/dts-v1/;\n/ { };\n".into(),
             fragment: "/ { };\n".into(),
-            vendor: "st",
             warnings: Vec::new(),
         };
 
@@ -393,8 +394,12 @@ mod tests {
         .expect("assemble succeeds");
 
         assert_eq!(
-            std::fs::read_to_string(layout.dts_linux_dir().join(&dts.wrapper_name)).unwrap(),
-            dts.wrapper,
+            std::fs::read_to_string(layout.dts_linux_dir().join(&dts.source_name)).unwrap(),
+            dts.source,
+        );
+        assert_eq!(
+            std::fs::read_to_string(layout.dts_linux_dir().join(PROVENANCE_NAME)).unwrap(),
+            dts.provenance
         );
         assert_eq!(
             std::fs::read_to_string(layout.dts_linux_dir().join(FRAGMENT_NAME)).unwrap(),

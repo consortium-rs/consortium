@@ -1,0 +1,5 @@
+e32c8714a7f7fddc99a96746d5d56ebd73ec57bc1fffccce0a4a162e74e21316  imx95-15x15-frdm-rpmsg-consortium.dts
+
+&cm7 {
+    status = "okay";
+};

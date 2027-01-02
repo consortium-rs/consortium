@@ -106,6 +106,24 @@ overrides separate (`CONSORTIUM_HMI_FETCH_CMD` and `CONSORTIUM_HMI_BUILD_CMD`).
   logical dimensions via `CONSORTIUM_HMI_LOGICAL_WIDTH` and
   `CONSORTIUM_HMI_LOGICAL_HEIGHT`.
 
+## Vendor Linux trees
+
+Keep the kernels outside the repository. Run the Linux DTS tests with
+`CONSORTIUM_TEST_IMX_KERNEL` pointing to NXP linux-imx and
+`CONSORTIUM_TEST_STM32_KERNEL` pointing to ST Linux. With checkouts in the
+same parent directory, the macOS runner can mount both in one invocation.
+
+```sh
+CONSORTIUM_LINUX_KERNEL="$HOME/Developer/consortium-ref" just linux-full 'CONSORTIUM_TEST_IMX_KERNEL=/root/linux/linux-imx CONSORTIUM_TEST_STM32_KERNEL=/root/linux/linux-stm32mp cargo test -p consortium-cfg --test linux_dts -- --nocapture'
+```
+
+The [A1 verification notes](tch-a-yocto-integration.md#a1-linux-tree) record the
+revisions. The vendor snapshots contain a SHA-256 checksum of the complete source
+and the generated changes. They require `sha256sum`, `gcc` and `dtc`. Set
+`UPDATE_SNAPSHOTS=1` only for an intentional update. Review the generated edits
+and compare the board paths and cell widths before accepting new checksums.
+`CONSORTIUM_SNAPSHOT_KERNEL` separately checks the mainline fragment fixtures.
+
 ## Validation
 
 - `just test toolchain host` covers `consortium-data`, `consortium-cfg`,

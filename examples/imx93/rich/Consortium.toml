@@ -20,9 +20,11 @@
 #   csti build --manifest Consortium.toml --dist dist-rich    # TRDC grant table, dtsi, init()
 # The firmware leaves the extra peripherals unused.
 
+[board]
+devkit = "imx93-11x11-frdm"
+
 [profile]
 chip          = "mimx9352xvv"
-devkit        = "imx93-11x11-frdm"
 shared        = "../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"

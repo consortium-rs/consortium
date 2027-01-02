@@ -48,11 +48,13 @@ const SAU_GRANULE: u64 = 32;
 const MSR_MSPLIM_R0: [u8; 4] = [0x80, 0xf3, 0x0a, 0x88];
 
 /// Turns the stage's RAM segment into `PT_NULL`, which loaders skip. The stage zeroes
-/// its own state at reset. A segment with contents is left for [`check`] to refuse.
+/// its own state at reset. A segment with contents, or with a section that is not the
+/// stage's, is left for [`check`] to refuse.
 pub(super) fn unload_ram(bytes: &mut [u8], layout: &RemoteprocMemoryLayout) -> Result<(), String> {
     /// The size of an ELF32 program header, whose first word is `p_type`.
     const HEADER: usize = 32;
-    let ram = window(stage_region(layout, "S_RAM")?);
+    let region = stage_region(layout, "S_RAM")?;
+    let ram = window(region);
     let image = Image::parse(bytes)?;
     let endian = image.file.endian();
     let table = image.file.elf_header().e_phoff.get(endian) as usize;
@@ -63,6 +65,7 @@ pub(super) fn unload_ram(bytes: &mut [u8], layout: &RemoteprocMemoryLayout) -> R
         .enumerate()
         .filter(|(_, segment)| {
             let size = u64::from(segment.p_memsz(endian));
+            let run = u64::from(segment.p_vaddr(endian));
             let inside = |start: u32| {
                 let start = u64::from(start);
                 ram.start <= start && start + size <= ram.end
@@ -72,6 +75,7 @@ pub(super) fn unload_ram(bytes: &mut [u8], layout: &RemoteprocMemoryLayout) -> R
                 && segment.p_filesz(endian) == 0
                 && inside(segment.p_vaddr(endian))
                 && inside(segment.p_paddr(endian))
+                && image.intruder(&(run..run + size), region).is_none()
         })
         .map(|(index, _)| table + index * HEADER)
         .collect();
@@ -175,6 +179,24 @@ impl<'a> Image<'a> {
         Ok(u32::from_le_bytes(bytes.try_into().expect("four bytes")))
     }
 
+    /// What a segment that runs at `run` holds besides the stage's sections in `region`.
+    fn intruder(&self, run: &Range<u64>, region: &RemoteprocNamedRegion) -> Option<String> {
+        let owned = |name: &str| region.sections.iter().any(|s| s.output == name);
+        let mut sections = self
+            .file
+            .sections()
+            .filter(|section| {
+                let at = section.address()..section.address() + section.size();
+                loaded(section) && overlap(&at, run)
+            })
+            .map(|section| section.name().unwrap_or("?").to_owned())
+            .peekable();
+        match sections.peek() {
+            Some(_) => sections.find(|name| !owned(name)),
+            None => Some("an unnamed segment".to_owned()),
+        }
+    }
+
     /// Only the stage's own sections may load into the blocks that stay secure.
     /// Both addresses count: remoteproc writes a segment at its physical address.
     fn check_stage_blocks(&self, regions: &[&RemoteprocNamedRegion]) -> Result<(), String> {
@@ -193,21 +215,7 @@ impl<'a> Image<'a> {
                 if !overlap(&run, &blocks) && !overlap(&load, &blocks) {
                     continue;
                 }
-                let owned = |name: &str| region.sections.iter().any(|s| s.output == name);
-                let mut sections = self
-                    .file
-                    .sections()
-                    .filter(|section| {
-                        let at = section.address()..section.address() + section.size();
-                        loaded(section) && overlap(&at, &run)
-                    })
-                    .map(|section| section.name().unwrap_or("?").to_owned())
-                    .peekable();
-                let intruder = match sections.peek() {
-                    Some(_) => sections.find(|name| !owned(name)),
-                    None => Some("an unnamed segment".to_owned()),
-                };
-                if let Some(name) = intruder {
+                if let Some(name) = self.intruder(&run, region) {
                     return Err(format!(
                         "{name} (runs at {:#x}, loads at {:#x}) falls in '{}', which stays secure",
                         run.start, load.start, region.name

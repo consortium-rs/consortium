@@ -22,7 +22,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use consortium_data::config::{Config, LintLevel, VisibleCore};
+use consortium_data::config::{Board, Config, LintLevel, VisibleCore};
 
 use crate::{
     CfgError,
@@ -59,7 +59,7 @@ pub struct Frozen {
 
 pub fn parse(src: &str, path: &Path, dcx: &mut DiagCtxt) -> Result<Parsed, ErrorGuaranteed> {
     Ok(Parsed {
-        manifest: parse_manifest(src, dcx)?,
+        manifest: parse_manifest(src, path, dcx)?,
         source: SourceMap::new(src),
         path: path.to_owned(),
     })
@@ -84,8 +84,15 @@ pub fn compile_for_linux(
     linux: Option<&Path>,
 ) -> Result<Frozen, RenderedDiagnostics> {
     let mut dcx = DiagCtxt::default();
-    run(src, linux, Validation::SourceOrder, &mut dcx, |_, _| {})
-        .map_err(|_| dcx.render(path, src, &SourceMap::new(src)))
+    run(
+        src,
+        path,
+        linux,
+        Validation::SourceOrder,
+        &mut dcx,
+        |_, _| {},
+    )
+    .map_err(|_| dcx.render(path, src, &SourceMap::new(src)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -107,7 +114,7 @@ pub fn inspect(src: &str, path: &Path) -> Inspection {
     inspect_for_linux(src, path, None)
 }
 
-pub fn inspect_for_linux(src: &str, _path: &Path, linux: Option<&Path>) -> Inspection {
+pub fn inspect_for_linux(src: &str, path: &Path, linux: Option<&Path>) -> Inspection {
     let mut dcx = DiagCtxt::default();
     let mut ir = None;
     let mut stage = Stage::Parsed;
@@ -116,7 +123,7 @@ pub fn inspect_for_linux(src: &str, _path: &Path, linux: Option<&Path>) -> Inspe
     } else {
         Validation::Resolve
     };
-    let result = run(src, linux, validation, &mut dcx, |at, graph| {
+    let result = run(src, path, linux, validation, &mut dcx, |at, graph| {
         stage = at;
         ir = Some(graph.clone());
     });
@@ -133,12 +140,13 @@ pub fn inspect_for_linux(src: &str, _path: &Path, linux: Option<&Path>) -> Inspe
 
 fn run(
     src: &str,
+    path: &Path,
     linux: Option<&Path>,
     validation: Validation,
     dcx: &mut DiagCtxt,
     mut retain: impl FnMut(Stage, &SystemIr),
 ) -> Result<Frozen, ErrorGuaranteed> {
-    let manifest = parse_manifest(src, dcx)?;
+    let manifest = parse_manifest(src, path, dcx)?;
     let target = load_target(&manifest, dcx)?;
     let mut builder = resolve_inputs(&manifest, &target, validation, dcx, |ir| {
         retain(Stage::Resolved, ir)
@@ -153,20 +161,14 @@ fn run(
                 !driver.pin.is_empty() || !driver.device.is_empty() || driver.clock.is_some()
             }))
     {
-        let base = crate::emit::linux::BaseTree::load(
-            linux,
-            &target.chip,
-            manifest.profile.devkit.as_deref(),
-            manifest.dts.base.as_deref(),
-        )
-        .map_err(|error| {
-            let at = if manifest.dts.base.is_some() {
-                crate::resolve::path("dts").key("base")
-            } else {
-                crate::resolve::path("profile").key("devkit")
-            };
-            dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
-        })?;
+        let base = crate::emit::linux::BaseTree::load(linux, &target.chip, manifest.board.as_ref())
+            .map_err(|error| {
+                let at = crate::resolve::path("board").key(match manifest.board {
+                    Some(Board::Custom { .. }) => "dts",
+                    _ => "devkit",
+                });
+                dcx.emit_error(Diagnostic::from_cfg_error(&error).at(at))
+            })?;
         crate::emit::linux::validate_rpmsg(&base, &builder.0.rpmsg).map_err(|error| {
             dcx.emit_error(
                 Diagnostic::from_cfg_error(&error).at(crate::resolve::path("ipc").key("channel")),
@@ -428,8 +430,12 @@ fn diagnostic(
     diagnostic
 }
 
-fn parse_manifest(content: &str, dcx: &mut DiagCtxt) -> Result<Config, ErrorGuaranteed> {
-    toml::from_str(content).map_err(|error| {
+fn parse_manifest(
+    content: &str,
+    manifest_path: &Path,
+    dcx: &mut DiagCtxt,
+) -> Result<Config, ErrorGuaranteed> {
+    let mut config: Config = toml::from_str(content).map_err(|error| {
         let mut diagnostic = Diagnostic::error(Code::MANIFEST, error.message());
         if let Some(span) = error.span() {
             diagnostic.labels.push(Label {
@@ -439,11 +445,54 @@ fn parse_manifest(content: &str, dcx: &mut DiagCtxt) -> Result<Config, ErrorGuar
             });
         }
         dcx.emit_error(diagnostic)
-    })
+    })?;
+    if let Some(board) = &mut config.board {
+        match board {
+            Board::Custom { dts, include_dirs } => {
+                if dts.file_name().is_none() {
+                    return Err(dcx.emit_error(
+                        Diagnostic::error(Code::MANIFEST, "expected a board DTS file")
+                            .at(path("board").key("dts")),
+                    ));
+                }
+                let dir = manifest_path.parent().unwrap_or(Path::new("."));
+                *dts = dir.join(&*dts);
+                for include in include_dirs {
+                    *include = dir.join(&*include);
+                }
+            }
+            Board::Devkit { devkit }
+                if consortium_data::config::board::preset(devkit).is_none() =>
+            {
+                return Err(dcx.emit_error(
+                    Diagnostic::error(Code::MANIFEST, format!("unknown development kit {devkit:?}. Use [board] dts for a custom board file"))
+                        .at(path("board").key("devkit")),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(config)
 }
 
 fn load_target(config: &Config, dcx: &mut DiagCtxt) -> Result<Target, ErrorGuaranteed> {
-    Target::load(&config.profile.chip).map_err(|error| report_target_error(&error.into(), dcx))
+    let target = Target::load(&config.profile.chip)
+        .map_err(|error| report_target_error(&error.into(), dcx))?;
+    if let Some(preset) = config.board.as_ref().and_then(Board::preset)
+        && target.database.name != preset.family
+    {
+        return Err(dcx.emit_error(
+            Diagnostic::error(
+                Code::MANIFEST,
+                format!(
+                    "{} requires {}, but profile.chip selects {}",
+                    preset.source, preset.family, target.database.name
+                ),
+            )
+            .at(path("board").key("devkit")),
+        ));
+    }
+    Ok(target)
 }
 
 fn report_target_error(error: &CfgError, dcx: &mut DiagCtxt) -> ErrorGuaranteed {

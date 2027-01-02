@@ -25,40 +25,59 @@ pub struct ResolvedTree {
 
 impl ResolvedTree {
     pub fn new(file: &File) -> Self {
-        let mut root = Node::root();
+        let mut tree = Self { root: Node::root() };
         for item in &file.items {
-            match item {
-                TopLevelItem::Root(node) if node.name == "/" => merge(&mut root, node),
-                TopLevelItem::Root(node) => merge_child(&mut root, node),
-                TopLevelItem::DeleteNode(reference) => remove_reference(&mut root, reference),
-                TopLevelItem::Overlay(overlay) => {
-                    let Some(path) = find_path(&root, &overlay.target, "/") else {
-                        continue;
-                    };
-                    for reference in
-                        overlay
-                            .deletions
-                            .iter()
-                            .filter_map(|deletion| match deletion {
-                                Deletion::Node(reference) => Some(reference),
-                                _ => None,
-                            })
-                    {
-                        remove_reference(&mut root, reference);
-                    }
-                    if let Some(node) = node_at_mut(&mut root, &path) {
-                        let mut patch = Node::root();
-                        patch.labels.extend(overlay.label.iter().cloned());
-                        patch.properties.clone_from(&overlay.properties);
-                        patch.children.clone_from(&overlay.children);
-                        patch.deletions.clone_from(&overlay.deletions);
-                        merge(node, &patch);
-                    }
-                }
-                TopLevelItem::CppDirective(_) => {}
-            }
+            // Partial trees may refer to labels in another source.
+            let _ = tree.apply(item);
         }
-        Self { root }
+        tree
+    }
+
+    /// Complete board emission must never silently drop an unresolved overlay.
+    pub(crate) fn complete(file: &File) -> Result<Self, &Reference> {
+        let mut tree = Self { root: Node::root() };
+        for item in &file.items {
+            tree.apply(item)?;
+        }
+        Ok(tree)
+    }
+
+    pub(crate) fn apply<'a>(&mut self, item: &'a TopLevelItem) -> Result<(), &'a Reference> {
+        let root = &mut self.root;
+        match item {
+            TopLevelItem::Root(node) if node.name == "/" => merge(root, node),
+            TopLevelItem::Root(node) => merge_child(root, node),
+            TopLevelItem::DeleteNode(reference) => remove_reference(root, reference),
+            TopLevelItem::Overlay(overlay) => {
+                let Some(path) = find_path(root, &overlay.target, "/") else {
+                    return Err(&overlay.target);
+                };
+                for reference in overlay
+                    .deletions
+                    .iter()
+                    .filter_map(|deletion| match deletion {
+                        Deletion::Node(reference) => Some(reference),
+                        _ => None,
+                    })
+                {
+                    remove_reference(root, reference);
+                }
+                if let Some(node) = node_at_mut(root, &path) {
+                    let mut patch = Node::root();
+                    patch.labels.extend(overlay.label.iter().cloned());
+                    patch.properties.clone_from(&overlay.properties);
+                    patch.children.clone_from(&overlay.children);
+                    patch.deletions.clone_from(&overlay.deletions);
+                    merge(node, &patch);
+                }
+            }
+            TopLevelItem::CppDirective(_) => {}
+        }
+        Ok(())
+    }
+
+    pub(crate) fn into_root(self) -> Node {
+        self.root
     }
 
     pub fn root(&self) -> &Node {
@@ -70,7 +89,14 @@ impl ResolvedTree {
     }
 
     pub fn node(&self, reference: &Reference) -> Option<&Node> {
-        let path = self.path(reference)?;
+        let resolved;
+        let path = match reference {
+            Reference::Path(path) => path,
+            Reference::Label(_) => {
+                resolved = self.path(reference)?;
+                &resolved
+            }
+        };
         let mut node = &self.root;
         for part in path.split('/').filter(|part| !part.is_empty()) {
             node = node.children.iter().find(|node| full_name(node) == part)?;
@@ -168,6 +194,20 @@ fn merge_child(parent: &mut Node, child: &Node) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_overlay_target_is_only_allowed_in_partial_trees() {
+        let file = crate::dts::parse_dts("&missing { enabled; }; / { present { }; };").unwrap();
+        assert_eq!(
+            ResolvedTree::complete(&file).unwrap_err(),
+            &Reference::label("missing")
+        );
+        assert!(
+            ResolvedTree::new(&file)
+                .node(&Reference::path("/present"))
+                .is_some()
+        );
+    }
 
     #[test]
     fn merges_board_edits_and_resolves_phandles() {

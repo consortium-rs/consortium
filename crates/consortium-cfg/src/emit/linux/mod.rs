@@ -19,10 +19,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::config::{Board, board::Preset};
 use crate::dts::utils::edit;
 use crate::dts::{
-    Cell, Deletion, File, Node, NodeOverlay, PropValue, Property, Reference, ToDts, TopLevelItem,
-    parse_dts, resolve::ResolvedTree, source::LineMap,
+    Cell, Codegen, Deletion, File, MemReserve, Node, NodeOverlay, PropValue, Property, Reference,
+    ToDts, TopLevelItem, parse_dts, resolve::ResolvedTree, source::LineMap,
 };
 
 use crate::{
@@ -30,19 +31,23 @@ use crate::{
     analysis::{LinuxLayout, UioBacking, memory_layout::RemoteprocMemoryLayout},
 };
 
+mod address;
 pub(crate) mod ownership;
+mod placement;
+mod provenance;
 pub mod uio;
 use uio::{RegLayout, reserved_memory_container};
 
+pub const PROVENANCE_NAME: &str = "consortium-origins.json";
 pub const FRAGMENT_NAME: &str = "consortium.dtsi";
 
-/// The Consortium delta and the board wrapper that includes it.
+/// The Consortium delta and the complete Linux board source.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderedDts {
-    pub wrapper_name: String,
-    pub wrapper: String,
+    pub source_name: String,
+    pub source: String,
     pub fragment: String,
-    pub vendor: &'static str,
+    pub provenance: String,
     pub warnings: Vec<String>,
 }
 
@@ -50,23 +55,41 @@ pub struct RenderedDts {
 pub struct BaseTree {
     linux: PathBuf,
     board: BaseDts,
-    has_version: bool,
+    preset: Option<Preset>,
+    mem_reserves: Vec<MemReserve>,
     resolved: ResolvedTree,
     pub sources: LineMap,
     text: String,
     source: PathBuf,
+    include_dirs: Vec<PathBuf>,
 }
 
 impl BaseTree {
-    pub(crate) fn load(
-        linux: &Path,
-        chip: &str,
-        devkit: Option<&str>,
-        base: Option<&str>,
-    ) -> Result<Self, CfgError> {
-        let base = resolve_kernel_base(linux, chip, devkit, base)?;
-        let source = vendor_dir(linux, base.vendor).join(&base.entry);
-        let text = preprocess(linux, base.vendor, &source)?;
+    pub(crate) fn load(linux: &Path, chip: &str, board: Option<&Board>) -> Result<Self, CfgError> {
+        let preset = board.and_then(Board::preset);
+        let (base, source, include_dirs) = match board {
+            Some(Board::Custom { dts, include_dirs }) => {
+                let entry = dts
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .ok_or_else(|| CfgError::Manifest("invalid board DTS filename".into()))?;
+                let (vendor, _) = kernel_family(chip)?;
+                (
+                    BaseDts {
+                        vendor,
+                        entry: entry.into(),
+                    },
+                    dts.clone(),
+                    include_dirs.clone(),
+                )
+            }
+            _ => {
+                let base = resolve_kernel_base(linux, chip, board)?;
+                let source = vendor_dir(linux, base.vendor).join(&base.entry);
+                (base, source, Vec::new())
+            }
+        };
+        let text = preprocess_input(linux, base.vendor, &source, &include_dirs, None)?;
         let sources = LineMap::new(&text);
         let file = parse_dts(&text).map_err(|error| {
             let file = sources.location(error.span().start).map_or_else(
@@ -84,15 +107,20 @@ impl BaseTree {
                 base.entry
             )));
         }
-        let resolved = ResolvedTree::new(&file);
+        let resolved = ResolvedTree::complete(&file).map_err(|target| CfgError::DtsParse {
+            file: base.entry.clone(),
+            detail: format!("unresolved board overlay target {target:?}"),
+        })?;
         Ok(Self {
             linux: linux.to_owned(),
             board: base,
-            has_version: file.version,
+            preset,
+            mem_reserves: file.mem_reserves,
             resolved,
             sources,
             text,
             source,
+            include_dirs,
         })
     }
 
@@ -124,26 +152,64 @@ fn vendor_dir(linux: &Path, vendor: &str) -> PathBuf {
     linux.join("arch/arm64/boot/dts").join(vendor)
 }
 
-/// Preprocesses a board source or wrapper with the kernel DTS include paths.
+/// Preprocesses a board source with the kernel DTS include paths.
 pub fn preprocess(linux: &Path, vendor: &str, source: &Path) -> Result<String, CfgError> {
+    preprocess_input(linux, vendor, source, &[], None)
+}
+
+fn preprocess_input(
+    linux: &Path,
+    vendor: &str,
+    source: &Path,
+    include_dirs: &[PathBuf],
+    edits: Option<(&str, bool)>,
+) -> Result<String, CfgError> {
+    use std::io::Write;
+    use std::process::Stdio;
+
     let program = std::env::var_os("CONSORTIUM_DTS_CPP").unwrap_or_else(|| "gcc".into());
-    let out = Command::new(&program)
-        .args(["-E", "-nostdinc", "-I"])
+    let mut cpp = Command::new(&program);
+    for dir in include_dirs {
+        cpp.arg("-I").arg(dir);
+    }
+    cpp.args(["-E", "-nostdinc", "-I"])
         .arg(linux.join("scripts/dtc/include-prefixes"))
         .arg("-I")
         .arg(linux.join("include"))
         .arg("-I")
         .arg(vendor_dir(linux, vendor))
-        .args(["-undef", "-D__DTS__", "-x", "assembler-with-cpp"])
-        .arg(source)
-        .output()
-        .map_err(|error| CfgError::DtsParse {
-            file: source.display().to_string(),
-            detail: format!(
-                "could not run DTS preprocessor {}: {error}",
-                program.to_string_lossy()
-            ),
-        })?;
+        .args(["-undef", "-D__DTS__", "-x", "assembler-with-cpp"]);
+    let out = if let Some((fragment, keys)) = edits {
+        // Import the BSP's clock definitions without including its nodes a second time.
+        cpp.arg("-imacros").arg(source);
+        if keys {
+            cpp.args(["-include", "dt-bindings/input/input.h"]);
+        }
+        cpp.arg("-")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        std::thread::scope(|scope| -> std::io::Result<_> {
+            let mut child = cpp.spawn()?;
+            let mut stdin = child.stdin.take().expect("piped cpp stdin");
+            let writer = scope.spawn(move || stdin.write_all(fragment.as_bytes()));
+            let output = child.wait_with_output()?;
+            let written = writer.join().expect("cpp writer");
+            if output.status.success() {
+                written?;
+            }
+            Ok(output)
+        })
+    } else {
+        cpp.arg(source).output()
+    }
+    .map_err(|error| CfgError::DtsParse {
+        file: source.display().to_string(),
+        detail: format!(
+            "could not run DTS preprocessor {}: {error}",
+            program.to_string_lossy()
+        ),
+    })?;
     if !out.status.success() {
         return Err(CfgError::DtsParse {
             file: source.display().to_string(),
@@ -156,7 +222,7 @@ pub fn preprocess(linux: &Path, vendor: &str, source: &Path) -> Result<String, C
     })
 }
 
-/// Emits a board delta and wrapper from a frozen configuration.
+/// Emits a board delta and resolved source from a frozen configuration.
 pub fn render(
     frozen: &Frozen,
     linux: &Path,
@@ -175,24 +241,16 @@ pub fn render(
     if let Some(base) = &frozen.target().base
         && base.linux == linux
     {
-        return render_base(base, layout, target_cores, strict_remoteproc).map(Some);
+        return render_base(base, layout, target_cores, strict_remoteproc, Some(frozen)).map(Some);
     }
     let manifest = frozen.manifest();
-    render_linux_dts(
-        &manifest.profile.chip,
-        manifest.profile.devkit.as_deref(),
-        manifest.dts.base.as_deref(),
-        layout,
-        target_cores,
-        linux,
-        strict_remoteproc,
-    )
+    let base = BaseTree::load(linux, &manifest.profile.chip, manifest.board.as_ref())?;
+    render_base(&base, layout, target_cores, strict_remoteproc, Some(frozen)).map(Some)
 }
 
 pub fn render_linux_dts(
     chip: &str,
     devkit: Option<&str>,
-    base_override: Option<&str>,
     ir: &LinuxLayout,
     target_cores: &[String],
     linux: &Path,
@@ -206,8 +264,11 @@ pub fn render_linux_dts(
     {
         return Ok(None);
     }
-    let base = BaseTree::load(linux, chip, devkit, base_override)?;
-    render_base(&base, ir, target_cores, strict_remoteproc).map(Some)
+    let board = devkit.map(|name| Board::Devkit {
+        devkit: name.into(),
+    });
+    let base = BaseTree::load(linux, chip, board.as_ref())?;
+    render_base(&base, ir, target_cores, strict_remoteproc, None).map(Some)
 }
 
 fn render_base(
@@ -215,32 +276,58 @@ fn render_base(
     ir: &LinuxLayout,
     target_cores: &[String],
     strict: bool,
+    frozen: Option<&Frozen>,
 ) -> Result<RenderedDts, CfgError> {
     let effective = [File::dtsi().item(base.resolved.root().clone())];
-    let mut analysis = analyze(&effective, ir, target_cores);
-    analyze_remoteproc(&effective, ir, &mut analysis, strict)?;
-    let mut wrapper = String::new();
-    if !base.has_version {
-        wrapper.push_str("/dts-v1/;\n");
+    let mut analysis = analyze_board(&effective, ir, target_cores, Some(base.resolved()));
+    analyze_remoteproc_for(&effective, ir, &mut analysis, strict, base.preset)?;
+    let mut edits = fragment_edits(&analysis, ir);
+    placement::place(&mut edits, base.resolved.root(), ir)?;
+    edits
+        .items
+        .extend(ir.ownership.edits(base.resolved(), &effective[0])?.items);
+    let fragment = edits.to_dts();
+
+    let keys = ir.ownership.has_keys();
+    if keys
+        || ir
+            .uio
+            .devices
+            .iter()
+            .any(|(_, device)| device.clock.is_some())
+    {
+        let expanded = preprocess_input(
+            &base.linux,
+            base.board.vendor,
+            &base.source,
+            &base.include_dirs,
+            Some((&fragment, keys)),
+        )?;
+        edits = parse_dts(&expanded).map_err(|error| CfgError::DtsParse {
+            file: FRAGMENT_NAME.into(),
+            detail: error.to_string(),
+        })?;
     }
-    if ir.ownership.has_keys() {
-        wrapper.push_str("#include <dt-bindings/input/input.h>\n");
+    let mut tree = base.resolved.clone();
+    for item in &edits.items {
+        tree.apply(item).map_err(|target| {
+            CfgError::Manifest(format!(
+                "cannot apply Linux edit to missing target {target:?} in {}",
+                base.board.entry
+            ))
+        })?;
     }
-    wrapper.push_str(&format!(
-        "#include \"{}\"\n#include \"{FRAGMENT_NAME}\"\n",
-        base.board.entry
-    ));
-    let mut fragment = render_fragment(&analysis, ir);
-    let ownership = ir.ownership.render(base.resolved(), &effective[0])?;
-    if !fragment.is_empty() && !ownership.is_empty() {
-        fragment.push('\n');
-    }
-    fragment.push_str(&ownership);
+    let mut board = File::dtsi().item(tree.into_root());
+    let provenance = provenance::report(base, &board, &edits, ir, frozen);
+    board.mem_reserves.clone_from(&base.mem_reserves);
+    let source = Codegen::new(Default::default())
+        .with_hex_cells()
+        .generate_file(&board);
     Ok(RenderedDts {
-        wrapper_name: wrapper_file_name(&base.board),
-        wrapper,
+        source_name: source_file_name(&base.board),
+        source,
         fragment,
-        vendor: base.board.vendor,
+        provenance,
         warnings: analysis.warnings,
     })
 }
@@ -254,9 +341,34 @@ struct BaseDts {
 fn resolve_kernel_base(
     linux: &Path,
     chip: &str,
-    devkit: Option<&str>,
-    base_override: Option<&str>,
+    board: Option<&Board>,
 ) -> Result<BaseDts, CfgError> {
+    let (vendor, generic) = kernel_family(chip)?;
+    let entry = if let Some(board) = board {
+        let preset = board.preset().ok_or_else(|| {
+            CfgError::Manifest("unknown development kit. Use [board] dts for custom sources".into())
+        })?;
+        if consortium_data::database::load(chip)?.name != preset.family {
+            return Err(CfgError::Manifest(format!(
+                "{} does not support {chip}",
+                preset.source
+            )));
+        }
+        preset.source.to_owned()
+    } else {
+        generic
+    };
+    let source = vendor_dir(linux, vendor).join(&entry);
+    if !source.is_file() {
+        return Err(CfgError::Manifest(format!(
+            "configured kernel tree has no DTS source {}",
+            source.display()
+        )));
+    }
+    Ok(BaseDts { vendor, entry })
+}
+
+fn kernel_family(chip: &str) -> Result<(&'static str, String), CfgError> {
     let normalized = chip.to_ascii_lowercase();
     let normalized = normalized
         .strip_prefix("imx")
@@ -296,42 +408,11 @@ fn resolve_kernel_base(
             "no Linux DTS directory mapping for chip `{chip}`"
         )));
     };
-    let root = linux.join("arch/arm64/boot/dts").join(vendor);
-    let Some(stem) = base_override.or(devkit) else {
-        if !root.join(&generic).is_file() {
-            return Err(CfgError::Manifest(format!(
-                "Linux checkout has no generic DTS source `{}`",
-                root.join(&generic).display()
-            )));
-        }
-        return Ok(BaseDts {
-            vendor,
-            entry: generic,
-        });
-    };
-    if stem.contains(['/', '\\', '"', '\n', '\r']) {
-        return Err(CfgError::Manifest(format!(
-            "invalid board DTS file stem {stem:?}"
-        )));
-    }
-    let stem = stem
-        .strip_suffix(".dts")
-        .or_else(|| stem.strip_suffix(".dtsi"))
-        .unwrap_or(stem);
-    let entry = [format!("{stem}.dts"), format!("{stem}.dtsi")]
-        .into_iter()
-        .find(|entry| root.join(entry).is_file())
-        .ok_or_else(|| {
-            CfgError::Manifest(format!(
-                "configured kernel tree has no DTS source `{stem}.dts` or `{stem}.dtsi` under {}",
-                root.display()
-            ))
-        })?;
-    Ok(BaseDts { vendor, entry })
+    Ok((vendor, generic))
 }
 
-/// The wrapper `.dts` artifact name, derived from the base file stem.
-fn wrapper_file_name(base: &BaseDts) -> String {
+/// The source `.dts` artifact name, derived from the base file stem.
+fn source_file_name(base: &BaseDts) -> String {
     format!("{}-consortium.dts", stem(&base.entry))
 }
 
@@ -402,11 +483,20 @@ pub struct Analysis {
 /// `["cm33"]`); only remoteproc nodes matching one of them are fixed up, so a
 /// chip's unused coprocessor is left untouched.
 pub fn analyze(files: &[File], ir: &LinuxLayout, target_cores: &[String]) -> Analysis {
+    analyze_board(files, ir, target_cores, None)
+}
+
+fn analyze_board(
+    files: &[File],
+    ir: &LinuxLayout,
+    target_cores: &[String],
+    tree: Option<&ResolvedTree>,
+) -> Analysis {
     let mut conflicts = Vec::new();
     let mut doorbells = Vec::new();
     for file in files {
         for_each_node_path(file, &mut |path, node| {
-            let Some((base, length)) = node_reg(node) else {
+            let Some((base, length)) = physical_reg(tree, path, node) else {
                 return;
             };
             let target = || {
@@ -499,12 +589,13 @@ pub(crate) fn validate_rpmsg(
         return Ok(());
     }
     let files = [File::dtsi().item(base.resolved.root().clone())];
-    rpmsg_targets(&files, links).map(drop)
+    rpmsg_targets(&files, links, base.preset).map(drop)
 }
 
 fn rpmsg_targets(
     files: &[File],
     links: &[crate::ir::RpmsgChannel],
+    preset: Option<Preset>,
 ) -> Result<Vec<(Reference, Option<String>)>, CfgError> {
     let mut targets = Vec::new();
     if links.is_empty() {
@@ -512,7 +603,7 @@ fn rpmsg_targets(
     }
     let ranges = existing_reserved_ranges(files);
     for link in links {
-        let target = find_compatible_target(files, &link.compatible).ok_or_else(|| {
+        let target = find_compatible_target(files, &link.compatible, preset).ok_or_else(|| {
             CfgError::Manifest(format!(
                 "RPMsg requires remoteproc node {} for {}",
                 link.compatible, link.core
@@ -551,11 +642,22 @@ fn rpmsg_targets(
     Ok(targets)
 }
 
+#[cfg(test)]
 fn analyze_remoteproc(
     files: &[File],
     ir: &LinuxLayout,
     analysis: &mut Analysis,
     strict: bool,
+) -> Result<(), CfgError> {
+    analyze_remoteproc_for(files, ir, analysis, strict, None)
+}
+
+fn analyze_remoteproc_for(
+    files: &[File],
+    ir: &LinuxLayout,
+    analysis: &mut Analysis,
+    strict: bool,
+    preset: Option<Preset>,
 ) -> Result<(), CfgError> {
     if ir.memory.remoteproc.is_empty() && ir.rpmsg.is_empty() {
         return Ok(());
@@ -576,7 +678,7 @@ fn analyze_remoteproc(
     let mut layouts: Vec<&RemoteprocMemoryLayout> = ir.memory.remoteproc.values().collect();
     layouts.sort_by_key(|layout| layout.core.to_string());
     for layout in layouts {
-        let target = match find_compatible_target(files, &layout.compatible) {
+        let target = match find_compatible_target(files, &layout.compatible, preset) {
             Some(target) => target,
             None if layout.compatible == "st,stm32mp2-m33" && tee_only => {
                 return Err(CfgError::Manifest(
@@ -676,7 +778,7 @@ fn analyze_remoteproc(
             memory_regions: refs,
         });
     }
-    for (target, mailbox) in rpmsg_targets(files, &ir.rpmsg)? {
+    for (target, mailbox) in rpmsg_targets(files, &ir.rpmsg, preset)? {
         if let Some(fix) = analysis.rprocs.iter_mut().find(|fix| fix.target == target) {
             fix.mailbox = mailbox;
             fix.delete_mboxes = false;
@@ -700,7 +802,19 @@ fn analyze_remoteproc(
 /// The override target for the first node whose `compatible` lists
 /// `compatible`: its label when it has one, else its absolute path. Overlays
 /// that set the `compatible` resolve to whatever they target.
-fn find_compatible_target(files: &[File], compatible: &str) -> Option<Reference> {
+fn find_compatible_target(
+    files: &[File],
+    compatible: &str,
+    preset: Option<Preset>,
+) -> Option<Reference> {
+    if let Some(label) = preset.and_then(|p| p.remoteproc)
+        && files.iter().any(|file| {
+            edit::find_by_label(file, label)
+                .is_some_and(|node| node.compatible().contains(&compatible))
+        })
+    {
+        return Some(Reference::label(label));
+    }
     for file in files {
         let mut found = None;
         for_each_node_path(file, &mut |path, node| {
@@ -811,7 +925,7 @@ fn existing_reserved_ranges(files: &[File]) -> Vec<ExistingReservation> {
                 .filter(|node| node.name == "reserved-memory")
             {
                 for node in &reserved.children {
-                    let Some((base, length)) = node_reg(node) else {
+                    let Some((base, length)) = first_reg(reserved, node) else {
                         continue;
                     };
                     let node_name = match &node.unit_address {
@@ -838,6 +952,35 @@ fn existing_reserved_ranges(files: &[File]) -> Vec<ExistingReservation> {
     out
 }
 
+fn physical_reg(tree: Option<&ResolvedTree>, path: &str, node: &Node) -> Option<(u64, u64)> {
+    let Some(tree) = tree else {
+        return node_reg(node);
+    };
+    let (p, _) = path.rsplit_once('/')?;
+    let parent = tree.node(&Reference::path(if p.is_empty() { "/" } else { p }))?;
+    if !parent.has_property("#address-cells") && !parent.has_property("#size-cells") {
+        return node_reg(node);
+    }
+    let (_, len) = first_reg(parent, node)?;
+    let base = *address::register_addresses(tree, path, node).first()?;
+    Some((base, len))
+}
+
+fn first_reg(parent: &Node, node: &Node) -> Option<(u64, u64)> {
+    if !parent.has_property("#address-cells") && !parent.has_property("#size-cells") {
+        return node_reg(node);
+    }
+    let (a, s) = address::widths(parent);
+    if !(1..=2).contains(&a) || !(1..=2).contains(&s) {
+        return None;
+    }
+    let values = address::numeric_cells(node, "reg");
+    Some((
+        address::cell_value(values.get(..a)?)?,
+        address::cell_value(values.get(a..a + s)?)?,
+    ))
+}
+
 fn node_reg(node: &Node) -> Option<(u64, u64)> {
     let PropValue::Cells(cells) = node.get_property("reg")?.value.as_ref()? else {
         return None;
@@ -859,7 +1002,7 @@ fn node_reg(node: &Node) -> Option<(u64, u64)> {
 }
 
 /// Renders only the Consortium changes in a board include.
-fn render_fragment(analysis: &Analysis, ir: &LinuxLayout) -> String {
+fn fragment_edits(analysis: &Analysis, ir: &LinuxLayout) -> File {
     let mut file = File::new();
 
     // SCMI-based Linux trees can expose HSE without defining a clk_hse node.
@@ -913,7 +1056,7 @@ fn render_fragment(analysis: &Analysis, ir: &LinuxLayout) -> String {
         file.items.push(rproc_override(fix).into());
     }
 
-    file.to_dts()
+    file
 }
 
 fn rproc_override(fix: &RprocFix) -> NodeOverlay {
@@ -1266,7 +1409,7 @@ mod tests {
         let analysis = analyze(std::slice::from_ref(&base), &ir, &["cm33".to_string()]);
         assert!(analysis.doorbells.is_empty());
         assert_eq!(analysis.conflicts, vec![Reference::label("bsp_mu")]);
-        let dts = render_fragment(&analysis, &ir);
+        let dts = fragment_edits(&analysis, &ir).to_dts();
         assert!(dts.contains("mu7-bus {"));
         assert!(dts.contains("mu7@42430000 {"));
         assert!(dts.contains("status = \"disabled\""));
@@ -1280,7 +1423,7 @@ mod tests {
             doorbell("mu7", 0x4243_0000),
         ]);
         let analysis = analyze(std::slice::from_ref(&base), &ir, &["cm33".to_string()]);
-        let dts = render_fragment(&analysis, &ir);
+        let dts = fragment_edits(&analysis, &ir).to_dts();
 
         assert!(!dts.contains("model"));
         assert!(!dts.contains("#include"));
@@ -1300,6 +1443,127 @@ mod tests {
     }
 
     #[test]
+    fn vendor_preset_targets_exist() {
+        for name in [
+            "imx91-11x11-frdm",
+            "imx93-11x11-frdm",
+            "imx95-15x15-frdm",
+            "imx95-15x15-frdm-rpmsg",
+            "imx95-19x19-evk",
+            "imx952-evk",
+            "stm32mp215f-dk",
+            "stm32mp235f-dk",
+            "stm32mp257f-dk",
+        ] {
+            let board = Board::Devkit {
+                devkit: name.into(),
+            };
+            let preset = board.preset().unwrap();
+            let var = if name.starts_with("imx") {
+                "CONSORTIUM_TEST_IMX_KERNEL"
+            } else {
+                "CONSORTIUM_TEST_STM32_KERNEL"
+            };
+            let Some(kernel) = std::env::var_os(var) else {
+                continue;
+            };
+            let chip = match preset.family {
+                "STM32MP21" => "stm32mp215fan3",
+                "STM32MP23" => "stm32mp235fak3",
+                "STM32MP25" => "stm32mp257fak3",
+                other => other,
+            };
+            let tree = BaseTree::load(Path::new(&kernel), chip, Some(&board))
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            if let Some(label) = preset.remoteproc {
+                let node = tree
+                    .resolved
+                    .node(&Reference::label(label))
+                    .unwrap_or_else(|| panic!("{name} lacks {label}"));
+                let db = consortium_data::database::load(chip).unwrap();
+                assert!(
+                    db.remoteproc
+                        .values()
+                        .any(|core| node.compatible().contains(&core.compatible.as_str())),
+                    "{name}: {label}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn preset_selects_the_expected_coprocessor_when_compatible_is_shared() {
+        let file = parse_dts(
+            r#"/ {
+            spare: remoteproc-a { compatible = "fsl,imx95-cm7"; };
+            cm7: remoteproc-b { compatible = "fsl,imx95-cm7"; };
+        };"#,
+        )
+        .unwrap();
+        let preset = crate::config::board::preset("imx95-15x15-frdm");
+        assert_eq!(
+            find_compatible_target(&[file], "fsl,imx95-cm7", preset),
+            Some(Reference::label("cm7"))
+        );
+    }
+
+    #[test]
+    fn nested_ranges_translate_all_windows_and_keep_reservations_physical() {
+        let raw = r#"/dts-v1/;
+        / {
+            #address-cells = <2>; #size-cells = <1>;
+            chosen { ranges; };
+            ahb { #address-cells = <1>; #size-cells = <1>; ranges = <0 0 0 0xfffffffc>; };
+            bus@40000000 {
+                #address-cells = <1>; #size-cells = <1>;
+                ranges = <0x10000 0 0x40000000 0x10000>;
+                usb-bus { dma-ranges; ranges; };
+                bridge {
+                    #address-cells = <1>; #size-cells = <2>;
+                    ranges = <0 0x11000 0 0x1000>, <0x3000 0x15000 0 0x1000>;
+                    bell: mailbox@100 { reg = <0x100 0 0x100>; #mbox-cells = <1>; };
+                };
+            };
+        };"#;
+        let kernel = test_kernel_tree("st", "stm32mp257f-dk.dts", raw);
+        let mut pair = shm("pair", 0x40001200, 0x200);
+        pair.1.mmap.push((0x40005000, 0x1000));
+        let ir = ir_with(vec![
+            pair,
+            shm("cross", 0x40001f00, 0x200),
+            doorbell("bell", 0x40001100),
+        ]);
+        let rendered = render_linux_dts(
+            "stm32mp257fak3",
+            Some("stm32mp257f-dk"),
+            &ir,
+            &[],
+            &kernel,
+            true,
+        )
+        .unwrap()
+        .unwrap();
+        let tree = ResolvedTree::new(&parse_dts(&rendered.source).unwrap());
+        let reg = |p: &str| address::numeric_cells(tree.node(&Reference::path(p)).unwrap(), "reg");
+        assert_eq!(
+            reg("/bus@40000000/bridge/pair@200"),
+            [0x200, 0, 0x200, 0x3000, 0, 0x1000]
+        );
+        assert_eq!(reg("/bus@40000000/cross@11f00"), [0x11f00, 0x200]);
+        assert_eq!(
+            reg("/reserved-memory/pair@40001200"),
+            [0, 0x40001200, 0x200]
+        );
+        assert!(
+            tree.node(&Reference::label("bell"))
+                .unwrap()
+                .compatible_contains("generic-uio")
+        );
+        assert!(rendered.fragment.contains("&{/bus@40000000/bridge}"));
+        fs::remove_dir_all(kernel).unwrap();
+    }
+
+    #[test]
     fn imx952_generic_base_is_its_own_soc_tree() {
         let root = test_kernel_tree("freescale", "imx952.dtsi", "/ { };");
         fs::write(
@@ -1307,9 +1571,9 @@ mod tests {
             "/ { };",
         )
         .unwrap();
-        let base = resolve_kernel_base(&root, "mimx95294avzxn", None, None).unwrap();
+        let base = resolve_kernel_base(&root, "mimx95294avzxn", None).unwrap();
         assert_eq!(base.entry, "imx952.dtsi");
-        let base = resolve_kernel_base(&root, "mimx9596xvt", None, None).unwrap();
+        let base = resolve_kernel_base(&root, "mimx9596xvt", None).unwrap();
         assert_eq!(base.entry, "imx95.dtsi");
     }
 
@@ -1317,7 +1581,7 @@ mod tests {
     fn fragment_reads_imx_base_from_the_supplied_kernel_checkout() {
         let root = test_kernel_tree(
             "freescale",
-            "imx95-test-board.dts",
+            "imx95-15x15-frdm.dts",
             r#"/dts-v1/;
             / {
                 model = "Kernel i.MX board";
@@ -1330,8 +1594,7 @@ mod tests {
         ]);
         let rendered = render_linux_dts(
             "mimx9596xvt",
-            Some("imx95-test-board"),
-            None,
+            Some("imx95-15x15-frdm"),
             &ir,
             &["cm7".to_string()],
             &root,
@@ -1340,11 +1603,11 @@ mod tests {
         .expect("render succeeds")
         .expect("uio present");
 
-        assert_eq!(rendered.wrapper_name, "imx95-test-board-consortium.dts");
-        assert_eq!(
-            rendered.wrapper,
-            "#include \"imx95-test-board.dts\"\n#include \"consortium.dtsi\"\n"
-        );
+        assert_eq!(rendered.source_name, "imx95-15x15-frdm-consortium.dts");
+        assert!(rendered.source.contains("Kernel i.MX board"));
+        assert!(rendered.source.contains("mu7: mailbox@42430000"));
+        assert!(rendered.source.contains("compatible = \"generic-uio\""));
+        assert!(!rendered.source.contains("&mu7 {"));
         assert!(!rendered.fragment.contains("Kernel i.MX board"));
         assert!(rendered.fragment.contains("compatible = \"generic-uio\""));
         assert!(rendered.fragment.contains("&mu7 {"));
@@ -1380,7 +1643,7 @@ mod tests {
         let ir = remoteproc_ir();
         let mut analysis = analyze(std::slice::from_ref(&base), &ir, &["cm7".into()]);
         analyze_remoteproc(std::slice::from_ref(&base), &ir, &mut analysis, true).unwrap();
-        let dts = render_fragment(&analysis, &ir);
+        let dts = fragment_edits(&analysis, &ir).to_dts();
 
         assert!(dts.contains("consortium_cm7_vector: cm7-firmware-vector@80000000"));
         assert!(dts.contains("consortium_cm7_flash: cm7-firmware-flash@80001000"));
@@ -1599,7 +1862,7 @@ mod tests {
         let vendor = root.join("arch/arm64/boot/dts/freescale");
         fs::create_dir_all(&vendor).unwrap();
         fs::write(
-            vendor.join("kernel-only-board.dts"),
+            vendor.join("imx95-19x19-evk.dts"),
             r#"/dts-v1/;
             / {
                 model = "Kernel tree wins";
@@ -1610,8 +1873,7 @@ mod tests {
 
         let rendered = render_linux_dts(
             "mimx9596xvt",
-            None,
-            Some("kernel-only-board"),
+            Some("imx95-19x19-evk"),
             &remoteproc_ir(),
             &["cm7".into()],
             &root,
@@ -1619,11 +1881,7 @@ mod tests {
         )
         .unwrap()
         .unwrap();
-        assert!(
-            rendered
-                .wrapper
-                .contains("#include \"kernel-only-board.dts\"")
-        );
+        assert!(rendered.source.contains("Kernel tree wins"));
         assert!(rendered.fragment.contains("&cm7 {"));
         assert!(!rendered.fragment.contains("Kernel tree wins"));
         assert!(!rendered.fragment.contains("#include"));
@@ -1662,8 +1920,7 @@ mod tests {
         let root = test_kernel_tree("freescale", "another-board.dts", r#"/dts-v1/; / { };"#);
         let error = render_linux_dts(
             "mimx9596xvt",
-            Some("missing-board"),
-            None,
+            Some("imx95-15x15-frdm"),
             &remoteproc_ir(),
             &["cm7".into()],
             &root,

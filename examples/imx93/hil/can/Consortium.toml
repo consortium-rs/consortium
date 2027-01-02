@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # HWCHK-E1.5 internal CAN loopback.
 
+[board]
+devkit = "imx93-11x11-frdm"
+
 [profile]
 chip          = "mimx9352xvv"
-devkit        = "imx93-11x11-frdm"
 shared        = "../../../shared"
 deploy_root   = "/opt/consortium"
 sysroot       = "/"

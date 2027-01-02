@@ -1,5 +1,5 @@
-error[CFG0001]: unknown field `mode`, expected `base`
-   ┌─ removed_dts_mode/Consortium.toml:10:1
-   │
-10 │ mode = "overlay"
-   │ ^^^^
+error[CFG0001]: unknown field `dts`, expected one of `profile`, `endpoints`, `dbg`, `board`, `remoteproc`, `ipc`, `tee`, `hmi`, `peripheral`, `gpio`, `lints`, `clock`, `executor`
+  ┌─ removed_dts_mode/Consortium.toml:9:2
+  │
+9 │ [dts]
+  │  ^^^

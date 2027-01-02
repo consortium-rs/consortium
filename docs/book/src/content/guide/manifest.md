@@ -11,9 +11,11 @@ This i.MX95 fragment follows the current melt-pot reference layout:
 ```toml
 [profile]
 chip        = "mimx9596xvt"
-devkit      = "imx95-19x19-evk"
 shared      = "../shared"
 deploy_root = "/opt/consortium"
+
+[board]
+devkit = "imx95-19x19-evk"
 
 [endpoints]
 linux = "./app"
@@ -48,7 +50,6 @@ the Linux/A-core as primary and the firmware core as secondary.
 | `chip`          | yes      | Full part number resolved through the chip database                                        |
 | `shared`        | yes      | Crate containing IPC and other cross-boundary types                                        |
 | `deploy_root`   | yes      | On-target installation prefix used when generating paths; the builder does not write there |
-| `devkit`        | no       | Full board DTS stem in the `--linux` checkout; falls back to the generic SoC tree          |
 | `sysroot`       | no       | Linux target sysroot; overrides SDK environment variables                                  |
 | `kernel_recipe` | no       | Yocto kernel recipe name used to generate a `.bbappend`                                    |
 | `time_driver`   | no       | Timer instance, or `systick`, for the firmware Embassy time driver                         |
@@ -226,18 +227,45 @@ Consortium RPMsg channel on the same core. An optional `address` reserves
 a distinct endpoint below 1024, excluding 53. Set `mtu` to 1–255 encoded
 bytes. See [debug output and migration](../reference/communication/index.md#debug-output).
 
-### `[dts]`
+### `[board]`
+
+Choose one source. For a development kit, select a registered preset matching
+`profile.chip`. The preset selects the source in the vendor kernel checkout
+passed to `csti build --linux <DIR>`, the preferred remoteproc label and the
+boot configuration for that board.
 
 ```toml
-[dts]
-base = "imx95-15x15-lpddr4x-frdm"
+[board]
+devkit = "imx95-15x15-frdm"
 ```
 
-`base` optionally selects a different board source from the kernel tree supplied with
-`csti build --linux <DIR>`. The build emits `consortium.dtsi`, which holds Consortium's
-reserved memory, UIO nodes, doorbell and remoteproc edits, and a two-line
-`<board>-consortium.dts` that includes the board source and then `consortium.dtsi`. It
-compiles the wrapper into a DTB. To keep your own board build instead, add
+| Chip                  | Registered presets                                                 |
+| --------------------- | ------------------------------------------------------------------ |
+| STM32MP21, MP23, MP25 | `stm32mp215f-dk`, `stm32mp235f-dk`, `stm32mp257f-dk`, respectively |
+| i.MX 91               | `imx91-11x11-frdm`                                                 |
+| i.MX 93               | `imx93-11x11-frdm`                                                 |
+| i.MX 95               | `imx95-15x15-frdm`, `imx95-15x15-frdm-rpmsg`, `imx95-19x19-evk`    |
+| i.MX 952              | `imx952-evk`                                                       |
+
+For a custom board, including an unregistered vendor board, specify the DTS file and optional include directories.
+Relative paths start beside `Consortium.toml`. The preprocessor searches
+`include_dirs` in order before the kernel include directories.
+
+```toml
+[board]
+dts = "hardware/controller.dts"
+include_dirs = ["hardware/include"]
+```
+
+When migrating `[profile] devkit` or `[dts] base`, use `[board] devkit` for
+a listed preset and `[board] dts` with a file path for all other boards.
+Remove the old keys and the entire `[dts]` table. Omit `[board]` to use the
+generic SoC source.
+
+The build emits `consortium.dtsi`, which holds Consortium's
+reserved memory, UIO nodes, doorbell and remoteproc edits, and a complete
+`<board>-consortium.dts` with those edits applied to the resolved board tree.
+The build compiles this source into a DTB. To keep your own board build instead, add
 `#include "consortium.dtsi"` at the end of your board `.dts`.
 
 ### `[peripheral.<name>]`

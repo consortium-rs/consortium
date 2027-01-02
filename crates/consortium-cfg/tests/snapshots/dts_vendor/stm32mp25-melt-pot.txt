@@ -1,0 +1,88 @@
+4e6da1828be93a48446410f60789215ae46eb95667bbb1958f7a11ac4eee4095  stm32mp257f-dk-consortium.dts
+
+/ {
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        dbg_shm: dbg-shm@20062000 {
+            reg = <0x0 0x20062000 0x0 0x2000>;
+            no-map;
+        };
+
+        ipc_shm: ipc-shm@20064000 {
+            reg = <0x0 0x20064000 0x0 0x4000>;
+            no-map;
+        };
+    };
+};
+
+&ipcc1 {
+    /delete-property/ #mbox-cells;
+    compatible = "generic-uio";
+    linux,uio-name = "ipcc1";
+    status = "okay";
+};
+
+&m33_rproc {
+    /delete-property/ mboxes;
+    /delete-property/ mbox-names;
+    status = "okay";
+};
+
+&{/soc@0} {
+    dbg-shm@20062000 {
+        compatible = "generic-uio";
+        linux,uio-name = "dbg-shm";
+        reg = <0x20062000 0x2000>;
+        memory-region = <&dbg_shm>;
+        status = "okay";
+    };
+};
+
+&{/soc@0} {
+    ipc-shm@20064000 {
+        compatible = "generic-uio";
+        linux,uio-name = "ipc-shm";
+        reg = <0x20064000 0x4000>;
+        memory-region = <&ipc_shm>;
+        status = "okay";
+    };
+};
+
+&timers2 {
+    status = "disabled";
+};
+
+&i2s1 {
+    status = "disabled";
+};
+
+&spi1 {
+    status = "disabled";
+};
+
+&gpiod {
+    gpio-reserved-ranges = <1 1>, <9 1>, <11 1>;
+};
+
+&pinctrl {
+    consortium_i2c1_pinctrl: consortium-i2c1-0 {
+        pins-pa3 {
+            pinmux = <779>;
+            drive-open-drain;
+        };
+
+        pins-pa2 {
+            pinmux = <523>;
+            drive-open-drain;
+        };
+    };
+};
+
+&i2c1 {
+    pinctrl-names = "default", "sleep";
+    pinctrl-0 = <&consortium_i2c1_pinctrl>;
+    status = "okay";
+};
