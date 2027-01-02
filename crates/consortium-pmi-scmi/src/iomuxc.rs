@@ -29,7 +29,7 @@
 //!
 //! The pin id is the mux register's offset over four. The numbers are the
 //! System Manager's own (`PINCTRL_TYPE_*` in `sm/rpc/scmi/rpc_scmi_pinctrl.c`,
-//! `nxp-imx/imx-sm` at `eec2328`, the `submodules/imx-sm` pin), and Linux sends
+//! `nxp-imx/imx-sm` at `e959778`, the `submodules/imx-sm` pin), and Linux sends
 //! the same (`IMX_SCMI_PIN_*` in `drivers/pinctrl/freescale/pinctrl-imx-scmi.c`).
 //! The System Manager checks the agent's pin rights for `MUX` and `CONFIG`, and
 //! its daisy rights for `DAISY_CFG`; a missing right is `DENIED`.
