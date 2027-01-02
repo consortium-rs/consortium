@@ -1,8 +1,9 @@
 # January 2, 2027 (Linking Rust secure code into one ELF)
 
-The linking experiment was built and inspected in the Linux container. The same day two suites **passed on the
-FRDM-IMX93**. One [runs a sealed Rust function](#board-suite-for-the-frdm-imx93). The other shows that
-[only the secure side reaches ELE's mailbox](#ele-mailbox-suite) by default.
+The linking experiment was built and inspected in the Linux container. The same day three suites **passed on the
+FRDM-IMX93**. One [runs a sealed Rust function](#board-suite-for-the-frdm-imx93). The second shows that
+[only the secure side reaches ELE's mailbox](#ele-mailbox-suite) by default. In the third, ELE
+[writes to the M33's secure RAM](#chip-id-suite) and its reply interrupt wakes non-secure code.
 
 On the i.MX 93 the secure stage is linked into the same ELF as the firmware, and its services are hand-written assembly. An
 EdgeLock Enclave (ELE) client there would be Rust. Rust code calls helpers such as `memcpy` and the panic handler, and these must
@@ -210,18 +211,72 @@ enforce one owner, so the secure runtime must keep the block closed.
 **What it does not show.** A ping uses no memory and no key. Not tested: a request with a buffer, ELE's access to M33 memory, the receive
 interrupt, and any key service. 23 µs says nothing about how long a signature takes.
 
+## Chip ID suite
+
+**PASS.** A third suite asks for ELE's chip record. It tests the two open parts of EXP-C3.5: memory that ELE can write for the
+M33, and a reply by interrupt.
+
+**The buffer is in the stage's secure RAM.** NXP's TF-A table gives ELE (domain 0) secure read and write access to the M33's TCM, and
+the secure RAM is one block of it. ELE should see the M33's `0x20000000` as `0x20200000`, the system address in the reference manual.
+The buffer is at `0x20200080` for ELE.
+
+**The interrupt is only a wake-up.** The mailbox stays closed to non-secure code. For one request the secure side gives
+interrupt 32 (reply arrived) to non-secure code through `NVIC_ITNS1`. The handler masks the line and wakes its task, which calls the
+secure side to take the reply. The secure side then takes the line back. So no secure call has to wait for ELE.
+
+| Stage | Passes when                                                                    |
+| ----- | ------------------------------------------------------------------------------ |
+| D1    | The mailbox is idle and closed to non-secure code                              |
+| D2    | Non-secure code cannot enable interrupt 32 while it belongs to the secure side |
+| D3    | ELE writes a valid record into secure RAM, and nothing just past its 256 bytes |
+| D3I   | The handler runs exactly once for a second request, and the record is the same |
+| D4    | The mailbox is idle again, and the line and the mailbox are closed             |
+
+If ELE refuses the buffer, the suite tries again with ELE's non-secure access to that block allowed, and then a buffer in OCRAM. This
+shows whether the access rights or the address are the cause. It stops after a timeout, because ELE could still write.
+
+D3 prints the chip ID for `check-uid.sh`, which compares it with Linux's copy without printing either. Do not publish the log.
+
+`cm33.elf` has the SHA-256 `8de5cbc36b58918b13ec3beff070b9015e2e886b5fc5ed8864ef81b840a6cf89`. Its 127 secure branches stay in the
+secure region, the buffer is 64-byte aligned, and vector 32 is the generated handler. It uses the same temporary patch, which was
+reverted.
+
+### Chip ID run
+
+Run with `bench-imx93-mua.dtb`. D1 to D4 and every required A and M stage passed. A6 was absent, which the runner allows.
+
+| Measured                       | Value                                                             |
+| ------------------------------ | ----------------------------------------------------------------- |
+| ELE's access to the secure RAM | Setting `0x0`: secure only, with rights `0x6666` (read and write) |
+| Reply, polling                 | `0xE1DA0206`, `0xD6`, 1,478 µs                                    |
+| Record                         | 160 bytes, chip word `0xA2009300`, life cycle word `0x03040010`   |
+| Guard after the 256 bytes      | Intact                                                            |
+| Second request, sending        | 5 µs in the secure call                                           |
+| Second request, reply          | Interrupt 32 after 1,477 µs, one handler entry, same record       |
+| Afterwards                     | Mailbox idle, line and mailbox closed                             |
+
+**ELE can use the stage's secure RAM as it is configured today.** The checker allows ELE only secure access to that block, so ELE's own
+accesses are secure. No shared page and no change to the boot firmware is needed. The two fallbacks did not run.
+
+**A request does not need to block the firmware.** The secure side was busy for 5 µs of the 1,477 µs. The rest of the time
+non-secure code was free, without any access to the mailbox.
+
+**What it does not show.** No key service was called. The ID was not compared with Linux's copy. NXP's table also gives Linux
+(domain 3) non-secure read and write access to the M33's TCM, so the secure RAM is probably not hidden from Linux. That was not tested.
+
 ## Archive
 
-The code stays outside the repository. Both suites need the temporary patch, and `examples/imx93` builds every folder under `hil/` as
+The code stays outside the repository. The suites need the temporary patch, and `examples/imx93` builds every folder under `hil/` as
 part of its workspace. Under `Consortium/Test suites`:
 
-| Folder                     | Content                                                 |
-| -------------------------- | ------------------------------------------------------- |
-| `2027-01-02 secure-link`   | The linking experiment                                  |
-| `2027-01-02 imx93-sealed`  | Board files, source, patch, lock file and rebuild steps |
-| `2027-01-02 imx93-mailbox` | The same for the mailbox suite                          |
+| Folder                      | Content                                                 |
+| --------------------------- | ------------------------------------------------------- |
+| `2027-01-02 secure-link`    | The linking experiment                                  |
+| `2027-01-02 imx93-sealed`   | Board files, source, patch, lock file and rebuild steps |
+| `2027-01-02 imx93-mailbox`  | The same for the mailbox suite                          |
+| `2027-01-02 imx93-ele-info` | The same for the chip ID suite                          |
 
-Both suites were restored from the archive onto `425bd51d` and built again. Each `cm33.elf` matched the one that ran on the board, bit
+The sealed and mailbox suites were restored from the archive onto `425bd51d` and built again. Each `cm33.elf` matched the one that ran on the board, bit
 for bit.
 
 ## Still open
@@ -230,5 +285,6 @@ for bit.
 - Copy initialized secure statics at reset. The suite avoids them, and the stage clears the rest.
 - Clear the floating-point registers on return if secure code ever uses them.
 - Choose a size for the entry area that does not need a patch for each new entry.
-- Find memory that ELE can write for the M33, and receive a reply by interrupt (EXP-C3.5).
-- Archive the log of the mailbox run.
+- Compare the chip ID with Linux's copy, using `check-uid.sh`. The result was not reported with the run.
+- Archive the log of the chip ID run.
+- Check whether Linux can read the stage's secure RAM. NXP's table allows it.

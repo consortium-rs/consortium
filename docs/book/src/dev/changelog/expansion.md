@@ -8,6 +8,15 @@ Work from before the roadmap existed is in the [project changelog](index.md).
 
 ## Jan 2, 2027
 
+### EXP-C3.5 i.MX 93 UID
+
+- **Verified.** On the FRDM-IMX93 the secure side of the M33 read the chip ID from ELE, by polling and again with the reply interrupt.
+  ELE wrote to the stage's secure RAM with the access settings of NXP's boot firmware. See the
+  [log](../verification/log/jan-2-secure-link.md#chip-id-run).
+- **Access.** The mailbox is closed to non-secure code by default. Non-secure code got only the interrupt, for one request.
+- **Not in the tree.** The run used the same temporary patch as EXP-C4.1. `uid::Reader` still uses the non-secure view, which faults on this board.
+- **Carried forward.** Moving the driver behind the secure side is EXP-C4.3. The ID was not compared with Linux's copy.
+
 ### EXP-C4.1 Sealed Rust code
 
 - **Method.** Secure Rust code is linked into one object before it joins the firmware. Its symbols are hidden except the entry

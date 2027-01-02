@@ -73,11 +73,11 @@ Keep that narrow HAL API usable independently of Expansion.
 
 #### i.MX 93
 
-The secure side of the M33 should own the mailbox. Check its permission to use the
+The secure side of the M33 owns the mailbox, and has access to the
 [RT S3MU window](https://github.com/nxp-mcuxpresso/mcux-devices-imx/blob/d0112c674564adbc10418148001d13b5541ed532/i.MX93/MIMX9352/MIMX9352_cm33_COMMON.h)
-(`MU_RT__S3MUA`) and the required ELE services.
+(`MU_RT__S3MUA`) by default. Check which ELE services it may use.
 
-- [ ] **C3.5 i.MX 93 UID** _(v0.16)_ Run the UID check on the M33 (`2026/SUP-D2.1`). The S3MU access from secure state, its refusal from non-secure state and the TRDC_A MBC0 memory 1 geometry are [confirmed](../verification/log/jan-2-secure-link.md#mailbox-run). Find an ELE-writable buffer, write the M33 suite, then poll and repeat with the receive interrupt on IRQ 32. See the [known facts](../verification/index.md#other-imx-9-targets).
+- [x] **C3.5 i.MX 93 UID** Read the chip ID from ELE on the M33 (`2026/SUP-D2.1`), by polling and with the receive interrupt on IRQ 32. Done (2027-01-02).
 
 #### i.MX 95 and 952
 
@@ -103,7 +103,7 @@ i.MX 93 needs C4.1 to C4.3. The [design](../expansion/exp-c-hsm.md#secure-code-o
 
 - [x] **C4.1 Sealed Rust code** Enter a sealed Rust function from non-secure code on the FRDM-IMX93 and return. Done (2027-01-02).
 - [ ] **C4.2 Move the stage** _(unscheduled)_ Move the reset code, grants and services into the runtime with no change in behavior, and repeat the platform run. Size the entry area for more than four entry points.
-- [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add start and poll calls with checked buffers and a list of allowed keys. Show an allowed and a refused request.
+- [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add start and finish calls with checked buffers and a list of allowed keys, and hand over the reply interrupt for each request. Move the chip ID driver behind them. Show an allowed and a refused request.
 - [ ] **C4.4 Checked M33 image** _(unscheduled)_ Linux loads the image that contains the secure code. Find out what can check it before it starts.
 
 ## EXP-D NPU inference

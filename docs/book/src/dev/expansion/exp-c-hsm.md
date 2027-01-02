@@ -2,7 +2,7 @@
 
 _Tracked in the [roadmap](../roadmap/expansion.md#exp-c-key-services-hsm). Design only. A sealed Rust function
 [ran on the FRDM-IMX93](../verification/log/jan-2-secure-link.md#run) through a temporary patch. The secure side
-[pinged ELE](../verification/log/jan-2-secure-link.md#mailbox-run) the same way. No key service has been called._
+[read the chip ID from ELE](../verification/log/jan-2-secure-link.md#chip-id-run) the same way. No key service has been called._
 
 Firmware should be able to use a key without ever receiving its bytes. Something else on the chip holds the key and does the work.
 In the manifest this is an `hsm` section, for hardware security module:
@@ -54,7 +54,7 @@ to `consortium-runtime-secure`. A runtime may depend on any layer, so it can use
 ```rust
 unsafe extern "C" {
     fn __hsm_ele_sign_start(request: *const SignRequest) -> u32;
-    fn __hsm_ele_sign_poll(reply: *mut SignReply) -> u32;
+    fn __hsm_ele_sign_finish(reply: *mut SignReply) -> u32;
 }
 ```
 
@@ -82,13 +82,15 @@ Other firmware on the M33 runs non-secure. The ELE mailbox belongs to the secure
 
 It follows these rules:
 
-1. **Start and poll.** Today's services block interrupts for a few dozen cycles. ELE takes far longer, so no call waits for it.
+1. **Start, wake, finish.** One call sends the request and returns, and another takes the reply. ELE needed 1.5 ms for the chip ID, and sending took
+   5 µs. Meanwhile non-secure code sleeps. It gets ELE's reply interrupt (32) for that one request, as a wake-up only, and never the mailbox.
 2. **Check, then copy.** A request holds pointers. The secure side checks that they lie in non-secure memory, copies the request and its data into
    secure memory, and only then reads them.
 3. **Fixed operations.** Each operation has its own function. Raw ELE messages are never passed on.
 4. **A list of allowed keys and operations,** generated from the manifest.
-5. **One owner for the mailbox.** The chip ID driver in `consortium-hal-imx9` uses it from the non-secure side today. It moves behind the secure side.
-6. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
+5. **Buffers in secure RAM.** ELE writes there with today's access settings ([run](../verification/log/jan-2-secure-link.md#chip-id-run)).
+6. **One owner for the mailbox.** The chip ID driver in `consortium-hal-imx9` uses it from the non-secure side today. It moves behind the secure side.
+7. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
 
 ### Linking
 
@@ -117,19 +119,22 @@ Signing does not pass through PMI. PMI and the boot configuration only provide a
 - **On i.MX 95 and 952 nothing separates the firmware from ELE.** Any code in it can use the keys that it can reach.
 - **On i.MX 93, Linux loads the M33 image, which contains the secure code.** Someone who controls Linux can load a different one. Until
   something outside Linux checks that image, the secure side protects against faults in the firmware and not against a compromised Linux.
+- **Linux can probably read the M33's secure RAM.** NXP's boot firmware gives it access to all of the M33's TCM. We have not tested this. Until the
+  access is closed, secure RAM must not hold secrets, such as decrypted data.
 - ELE or TF-M still never returns the key itself.
 
-Both limits go into the user documentation with the first release of `hsm`.
+These limits go into the user documentation with the first release of `hsm`.
 
 ## Order
 
 1. Run one sealed Rust function on the FRDM-IMX93, entered from non-secure code. Done (2027-01-02).
 2. Move the stage to `consortium-runtime-secure` with no change in behavior, and repeat its board run.
-3. Finish EXP-C3.5. Mailbox access from both states is confirmed (2027-01-02). An ELE-writable buffer and the receive interrupt remain.
+3. Confirm the mailbox access, a buffer that ELE can write and the reply interrupt (EXP-C3.5). Done (2027-01-02).
 4. Add the signing service, on i.MX 95 directly and on i.MX 93 through the secure side.
 
 ## Open questions
 
 - How the M33 image can be checked before it starts, and by what.
+- Whether Linux's access to the M33's secure RAM can be closed after it has loaded the image.
 - How large the secure slot must be for the ELE service.
 - Whether one core may use two providers. The format allows it, since each entry has its own name.

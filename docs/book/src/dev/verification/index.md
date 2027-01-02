@@ -639,7 +639,7 @@ down, both edges on `GPIO2_1`): the SUP-C2.9 GPIO pads, which Linux's FRDM devic
 leaves alone. **Jumper GPIO_IO05 to GPIO_IO06 (29–31)** on the expansion header. Pin 1 is top-left with EXPI on the header's right; the manual
 doesn't say ([vendor errata](vendor-errata.md#frdm-imx93-expansion-header-pin-1)). The secure
 stage claims both pads, and its pad claim sets `ICNS.NSE1` (stage ABI 2). There is no
-D3 on this board until the RT mailbox grant is verified. See [ELE UID](#ele-uid-sup-d21).
+D3 on this board until `uid::Reader` goes through the secure side (EXP-C4.3). See [ELE UID](#ele-uid-sup-d21).
 
 ### Runtime gaps
 
@@ -719,8 +719,10 @@ non-secure view. Bind `EDGELOCK_RT_MUA_RX` (32) for replies. TX empty is
 calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. It is eight blocks of 64 KiB from
 `0x47500000`, and the mailbox is block 4. On the FRDM-IMX93 that block is closed
 to non-secure code, and ELE answers a ping from secure state
-([run](log/jan-2-secure-link.md#mailbox-run)). Confirm non-secure IRQ routing and a
-dedicated ELE-writable memory region before enabling this path. The 512 KiB aperture
+([run](log/jan-2-secure-link.md#mailbox-run)). ELE also writes to the
+stage's secure RAM, and IRQ 32 reaches non-secure code when the secure side
+routes it ([run](log/jan-2-secure-link.md#chip-id-run)). `uid::Reader` uses the non-secure
+view, so it does not work here until EXP-C4.3. The 512 KiB aperture
 also covers other resources. Do not grant the entire aperture to the M33.
 
 ## UART loopback
