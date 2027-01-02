@@ -71,6 +71,7 @@
   - [Hardware runbook](dev/verification/index.md)
     - [Board pin reference](dev/verification/board-pins.md)
     - [Loopback Board](dev/verification/loopback-board.md)
+    - [Header Test Board](dev/verification/header-test-board.md)
     - [INT-A Warm Resets](dev/verification/int-a-warm-resets.md)
     - [Re-runs Without a Cold Reset](dev/verification/rerun-state.md)
     - [Vendor Errata](dev/verification/vendor-errata.md)

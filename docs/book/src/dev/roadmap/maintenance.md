@@ -11,6 +11,7 @@
 - [ ] **B1 Run records** _(v0.10)_ Capture fixture capabilities, board ID, image checksums, wiring and peer versions alongside each run, as in the [December runs](archive/2026/board-runs.md). Distinguish failed, skipped and blocked stages.
 - [ ] **B2 Bench automation** _(v0.11)_ Automate power cycling, serial capture, timeouts and evidence export where the fixture permits. Redact device identifiers. Replay a failed stage without losing its original log.
 - [ ] **B3 Restart modes** _(v0.12)_ Add INT-A restart modes only after recording cold-start results. Compare runs by board, configuration and reset method.
+- [ ] **B4 Header test board** _(unscheduled)_ Replace the jumper wires on the three kits' 40-pin headers with connections set over USB. See the [requirements](../verification/header-test-board.md). It waits for a prototype of the switch matrix. B1 records its wiring, and B2 drives it.
 
 ## MNT-C Continuous integration
 
