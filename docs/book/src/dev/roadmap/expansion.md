@@ -102,8 +102,8 @@ The secure side of the M33 becomes `consortium-runtime-secure`, and `consortium-
 i.MX 93 needs C4.1 to C4.3. The [design](../expansion/exp-c-hsm.md#secure-code-on-imx-93) has the rules.
 
 - [x] **C4.1 Sealed Rust code** Enter a sealed Rust function from non-secure code on the FRDM-IMX93 and return. Done (2027-01-02).
-- [ ] **C4.2 Move the stage** _(unscheduled)_ Move the reset code, grants and services into the runtime with no change in behavior, and repeat the platform run. Size the entry area for more than four entry points.
-- [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add start and finish calls with checked buffers and a list of allowed keys, and hand over the reply interrupt for each request. Move the chip ID driver behind them. Show an allowed and a refused request.
+- [ ] **C4.2 Move the stage** _(unscheduled)_ [Move](../expansion/exp-c-hsm.md#moving-the-stage) the reset code, grants and services into the runtime with no change in behavior, including the RPMsg table code in `consortium-runtime-mcu`. Size the entry area from the number of entry points. Repeat the `platform`, `fault` and RPMsg `pair` runs.
+- [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add the sealed link step to `csti`. Add start and finish calls with checked buffers and a list of allowed keys, and hand over the reply interrupt for each request. Move the chip ID driver behind them. Show an allowed and a refused request.
 - [ ] **C4.4 Checked M33 image** _(unscheduled)_ Linux loads the image that contains the secure code. Find out what can check it before it starts.
 - [x] **C4.5 Close Linux's access** Close the secure RAM and the M33's ELE mailbox to Linux at reset, and keep that RAM out of the loaded image. Done (2027-01-02).
 

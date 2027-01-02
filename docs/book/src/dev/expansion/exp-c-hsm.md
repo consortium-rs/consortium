@@ -34,14 +34,14 @@ let signature = hsm.sign(key, &digest).await?;
 
 ## Crates
 
-| Crate                       | Layer       | Owns                                                                                         |
-| --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
-| `consortium-hsm`            | Expansion   | `sign`, key handles and errors                                                               |
-| `consortium-hsm-psa`        | Expansion   | The PSA Crypto client                                                                        |
-| `consortium-hsm-ele`        | Expansion   | ELE messages and sessions, and the functions below, for both the client and the service side |
-| `consortium-runtime-secure` | Composition | New. The secure side of the M33: reset, grants, entry points, buffer checks and key policy   |
-| `consortium-pmi-cmse`       | Support     | Becomes only the client for clock and pad calls, with the names and status codes in `facts`  |
-| `consortium-hal-imx9`       | Support     | The mailbox registers, behind a small mailbox trait in `consortium-hal`                      |
+| Crate                       | Layer       | Owns                                                                                                                       |
+| --------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `consortium-hsm`            | Expansion   | `sign`, key handles and errors                                                                                             |
+| `consortium-hsm-psa`        | Expansion   | The PSA Crypto client                                                                                                      |
+| `consortium-hsm-ele`        | Expansion   | ELE messages and sessions, and the functions below, for both the client and the service side                               |
+| `consortium-runtime-secure` | Composition | New. The secure side of the M33: reset, grants, entry points, buffer checks and key policy                                 |
+| `consortium-pmi-cmse`       | Support     | Becomes only the client for clock and pad calls. Its `facts` keep the table records, the version hash and the status codes |
+| `consortium-hal-imx9`       | Support     | The mailbox registers, behind a small mailbox trait in `consortium-hal`                                                    |
 
 The stage that `consortium-pmi-cmse` contains today is a runtime: it starts the secure side, sets up access and serves calls. It moves
 to `consortium-runtime-secure`. A runtime may depend on any layer, so it can use the ELE code and the mailbox driver, which
@@ -105,7 +105,35 @@ Without this step they came from non-secure memory, and the linker gave no warni
 The slot is small: two blocks of 4 KiB for code, shared with today's stage, and one block for data and the stack. The first experiment's function took 6.5 KB, much of it
 panic messages. The one that ran on the board cannot panic and took 2.4 KB. Secure code must avoid code paths that can panic, or the slot must grow at the cost of the firmware's memory.
 
-The stage's entry area holds exactly four entry points, and all four are taken. The runtime needs a larger one.
+The stage's entry area holds four entry points, or eight with RPMsg, and all are taken. [Moving the stage](#moving-the-stage) sizes it from
+the number of entry points.
+
+### Moving the stage
+
+EXP-C4.2 moves the secure code to `consortium-runtime-secure`. What the firmware does stays the same.
+
+| Piece                                                                 | Today                    | After                       |
+| --------------------------------------------------------------------- | ------------------------ | --------------------------- |
+| `stage!`: reset, grants, closing to Linux, fault handler              | `consortium-pmi-cmse`    | `consortium-runtime-secure` |
+| Clock and pad services                                                | `consortium-pmi-cmse`    | `consortium-runtime-secure` |
+| RPMsg: four reads of Linux's resource table, and its restore at reset | `consortium-runtime-mcu` | `consortium-runtime-secure` |
+| `Cmse`, which calls the services from non-secure code                 | `consortium-pmi-cmse`    | Stays                       |
+| `facts`: table records, version hash, fault record address            | `consortium-pmi-cmse`    | Stays                       |
+
+`facts` stays because `consortium-cfg` reads it, and no layer crate may depend on a runtime ([rules R5 and R6](../architecture.md#rules)).
+
+1. **Move the code and nothing else.** The generated firmware calls `consortium_runtime_secure::stage!`. The contents of the secure code blocks must be
+   identical before and after, byte for byte, for a firmware with RPMsg and one without.
+2. **Size the entry area.** It takes 8 bytes per entry point, rounded up to 32, which is the smallest region the SAU can describe. Unused slots stay
+   zero, so they are not valid entries. `csti` checks the entry points against a list instead of the prefix `__pmi_cmse_`.
+3. **Update the users.** That covers the i.MX 93 example firmwares, the `csti new` template, the publishing order, and the architecture and user docs.
+4. **Run on the FRDM-IMX93:** `platform` with a restart, `fault`, and RPMsg `pair` with its restarts. `platform` does not use the RPMsg entry points.
+
+This is a breaking change. An existing i.MX 93 project must add `consortium-runtime-secure` to its firmware's `Cargo.toml`, and `csti` should name the
+missing crate.
+
+**The sealed link step is not part of this.** The stage is assembly and constant tables, so nothing in it needs sealing. The step comes with the first secure
+Rust code in EXP-C4.3. Adding it here would change the build and the location of the code at once, and step 1 could no longer compare the bytes.
 
 ## Platform management
 
@@ -132,9 +160,10 @@ These limits go into the user documentation with the first release of `hsm`.
 ## Order
 
 1. Run one sealed Rust function on the FRDM-IMX93, entered from non-secure code. Done (2027-01-02).
-2. Move the stage to `consortium-runtime-secure` with no change in behavior, and repeat its board run.
+2. [Move the stage](#moving-the-stage) to `consortium-runtime-secure` with no change in behavior, and repeat its board runs.
 3. Confirm the mailbox access, a buffer that ELE can write and the reply interrupt (EXP-C3.5). Done (2027-01-02).
-4. Add the signing service, on i.MX 95 directly and on i.MX 93 through the secure side.
+4. Add the sealed link step and the ELE calls on i.MX 93 (EXP-C4.3).
+5. Add the signing service, on i.MX 95 directly and on i.MX 93 through the secure side.
 
 ## Open questions
 
