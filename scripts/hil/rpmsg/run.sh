@@ -25,14 +25,19 @@ case "$mode" in
 esac
 seconds=${DURATION:-600}
 restarts=${RESTARTS:-10}
+. "$(dirname "$0")/../secure-ram.sh"
 [ "$seconds" -gt 0 ] && [ "$restarts" -gt 0 ] || exit 2
+firmware="$DIST/firmware/$FW.elf"
+[ "$mode" != openamp ] || firmware=${OPENAMP_ELF:?supply ST raw echo firmware}
+test -r "$firmware"
+if [ "$BOARD" = imx93 ]; then
+  check_image "$firmware"
+  [ "$mode" != c-firmware ] || need_memdump
+fi
 echo "RPMsg HIL $BOARD $mode $(uname -r) log=$LOG"
 exec >>"$LOG" 2>&1
 echo "board=$BOARD mode=$mode seconds=$seconds restarts=$restarts"
 uname -a
-firmware="$DIST/firmware/$FW.elf"
-[ "$mode" != openamp ] || firmware=${OPENAMP_ELF:?supply ST raw echo firmware}
-test -r "$firmware"
 [ "$mode" = tty ] || test -x "$DIST/app/$APP"
 stop() {
   if [ "$(cat "$RPROC/state")" != offline ]; then
@@ -97,6 +102,14 @@ counter_device() {
   echo "missing rpmsg-raw endpoint 256 on $RPROC" >&2
   return 1
 }
+# The counter client checks nothing itself, so compare its three replies.
+count() {
+  result=$(timeout 20 "$DIST/app/$APP" "$@")
+  echo "$result"
+  [ "$result" = "sequence=0 value=0 result=1
+sequence=4660 value=305463295 result=305463296
+sequence=65535 value=4294967295 result=0" ]
+}
 install_dir=${FIRMWARE_DIR:-/lib/firmware}
 stop
 cp "$firmware" "$install_dir/$FW_NAME"
@@ -112,12 +125,19 @@ case "$mode" in
       set -- "$device"
       stage=R7
     fi
-    result=$(timeout 20 "$DIST/app/$APP" "$@")
-    echo "$result"
-    [ "$result" = "sequence=0 value=0 result=1
-sequence=4660 value=305463295 result=305463296
-sequence=65535 value=4294967295 result=0" ]
-    echo "$stage PASS $mode" ;;
+    count "$@"
+    echo "$stage PASS $mode"
+    # The C firmware has its own secure stage, which closes the same access.
+    if [ "$mode" = c-firmware ] && [ "$BOARD" = imx93 ]; then
+      refused L1 "$SECURE_RAM" "$M33_MAILBOX" || exit 1
+      if [ "${RESTART:-0}" = 1 ]; then
+        stop
+        start
+        count
+        echo "$stage PASS $mode after a restart"
+        refused L2 "$SECURE_RAM" "$M33_MAILBOX" || exit 1
+      fi
+    fi ;;
   tty)
     tty=${RPMSG_TTY:-/dev/ttyRPMSG0}
     i=0

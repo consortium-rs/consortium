@@ -830,7 +830,7 @@ Apply the generated platform ownership configuration and boot with the generated
 device tree. On STM32MP25, merge the LPDMA channel and clock entries into the
 OP-TEE tree and apply the LPSRAM3 RISAL grant. The staged
 `stm32mp2-rif.dtsi.snippet` includes a device node for BSPs that omit LPDMA.
-Copy `dist-scatter` and `scripts/hil/run.sh` to the board and run as root.
+Copy `dist-scatter`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board and run as root.
 
 ```sh
 sh run.sh imx93 scatter dist-scatter
@@ -861,7 +861,7 @@ csti build --manifest hil/can/Consortium.toml --linux /path/to/bsp-linux --dist 
 ```
 
 Boot with the generated device tree and platform ownership configuration.
-Copy `dist-can` and `scripts/hil/run.sh` to the board and run the check as root.
+Copy `dist-can`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board and run the check as root.
 
 ```sh
 sh run.sh imx93 can dist-can
@@ -894,7 +894,7 @@ csti build --manifest hil/timer/Consortium.toml --linux /path/to/bsp-linux --dis
 ```
 
 Boot with the generated device tree and apply the generated platform ownership
-configuration. Copy `dist-timer` and `scripts/hil/run.sh` to the board, then
+configuration. Copy `dist-timer`, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board, then
 run the board check as root.
 
 ```sh
@@ -969,7 +969,7 @@ against a kernel missing that node cannot boot this firmware. Apply the
 generated ownership grants and device tree, including DMA access for UART.
 Follow the [board procedure](#procedure) and start from a cold boot.
 Keep Linux awake on i.MX 93. Suspend loses the shared memory windows.
-Copy the staged directory and `scripts/hil/run.sh` to the board.
+Copy the staged directory, `scripts/hil/run.sh` and `scripts/hil/secure-ram.sh` to the board.
 
 ### Start the peer first
 
@@ -1120,7 +1120,7 @@ generation and execution. A timeout, mismatch or failed restart fails the run.
 | `openamp`       | R5 uses the generated Linux binary. Supply `OPENAMP_ELF` pointing to the board-specific ST echo firmware rebuilt to announce `rpmsg-raw`. Its service must be unique. It must echo raw bytes up to 496.                                                                                                                                                      |
 | `tty`           | R6 uses only generated firmware. The shell sets `RPMSG_TTY` (default `/dev/ttyRPMSG0`) to raw mode and checks the returned token.                                                                                                                                                                                                                            |
 | `c-linux`       | R7 runs the C client against Rust firmware. Select the rpmsg_char device by remoteproc, service and destination.                                                                                                                                                                                                                                             |
-| `c-firmware`    | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit.                                                                                                                                                                                                                   |
+| `c-firmware`    | R8 runs the Rust client against C firmware. Both R7 and R8 require all three counter results, including wraparound, and a successful exit. On i.MX 93 it also grades L1, and with `RESTART=1` it repeats R8 after a restart and grades L2. That needs `memdump` beside `run.sh`.                                                                             |
 | `debug`         | Repeat the pair test with an eight-record queue. Check IPC with the console disabled, then require decoded echo logs and repeat both restart sequences. Set `PANIC_TEST=1` for a final intentional halt. Inspect the last log and controller state before resetting. The request alone cannot prove panic delivery.                                          |
 | `timing`        | STM32MP25 only, a measurement. `T1` splits the echo round trip into M33 receive, M33 send and the rest. `T2` times copies, the CRC and a delay loop on the M33. It fails on a wrong echo or a stopped cycle counter, not on speed.                                                                                                                           |
 | `memory-timing` | STM32MP25 only. The same measurement over the memory transport. It needs the UIO nodes of the bench tree.                                                                                                                                                                                                                                                    |

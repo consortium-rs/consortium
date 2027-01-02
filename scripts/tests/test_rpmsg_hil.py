@@ -16,6 +16,7 @@
 
 import importlib.util
 import os
+import struct
 import subprocess
 import tomllib
 import unittest
@@ -145,7 +146,8 @@ class RpmsgHil(unittest.TestCase):
                 (root / d).mkdir()
             (root / "sys").mkdir()
             (root / "sys/state").write_text("offline")
-            (root / "firmware/cm33.elf").write_bytes(b"test")
+            # An empty program header table loads nothing into the secure RAM.
+            (root / "firmware/cm33.elf").write_bytes(bytes(64))
 
             def executable(path, code):
                 path.write_text("#!/bin/sh\n" + code + "\n")
@@ -170,9 +172,15 @@ class RpmsgHil(unittest.TestCase):
                 FIRMWARE_DIR=str(root / "lib"),
                 RPROC=str(root / "sys"),
                 LOG=str(root / "log"),
+                MEMDUMP=str(root / "memdump"),
                 DURATION="1",
                 RESTARTS="10",
                 FAIL="0",
+            )
+            # Linux can read the open code. Anything else ends in SIGBUS.
+            executable(
+                root / "memdump",
+                '[ "$1" = 0x201e2000 ] || exit "${READ:-135}"; printf 1234',
             )
             cmd = ["sh", str(HIL / "run.sh"), "pair"]
             result = subprocess.run(cmd, check=False, env=env)
@@ -240,3 +248,29 @@ echo sequence=65535 value=4294967295 result=$FAIL''',
                 self.assertIn(f"{stage} PASS", (root / "log").read_text())
                 bad = subprocess.run(cmd, check=False, env=dict(env, FAIL="1"))
                 self.assertNotEqual(bad.returncode, 0)
+
+            # The C firmware has its own secure stage, so its run grades the access.
+            (root / "log").unlink()
+            subprocess.run(cmd, check=True, env=dict(env, RESTART="1"))
+            log = (root / "log").read_text()
+            self.assertIn("HIL L1 PASS", log)
+            self.assertIn("R8 PASS c-firmware after a restart", log)
+            self.assertIn("HIL L2 PASS", log)
+            (root / "log").unlink()
+            bad = subprocess.run(cmd, check=False, env=dict(env, READ="0"))
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("HIL L1 FAIL", (root / "log").read_text())
+
+            # An image that loads into the secure RAM must not be started.
+            image = bytearray(84)
+            struct.pack_into("<I", image, 28, 52)
+            struct.pack_into("<H", image, 44, 1)
+            struct.pack_into("<8I", image, 52, 1, 0, 0, 0x20000000, 0, 64, 6, 4)
+            (root / "firmware/cm33.elf").write_bytes(image)
+            (root / "sys/state").write_text("offline")
+            bad = subprocess.run(
+                cmd, check=False, env=env, text=True, capture_output=True
+            )
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("could crash Linux", bad.stderr)
+            self.assertEqual((root / "sys/state").read_text(), "offline")

@@ -13,12 +13,12 @@
 
 extern const uintptr_t secure_vectors[16];
 
-// Bottom of the secure stack page, which Linux sees at 0x20200000.
-#define FAULT_RECORD ((volatile uint32_t *)0x20000000u)
+// The block after the secure stack, which stays open to Linux at 0x20201000.
+#define FAULT_RECORD ((volatile uint32_t *)0x20001000u)
 
 static void fault(void)
 {
-    // Same layout as __s_fault_record in consortium-pmi-cmse.
+    // Same address and layout as in consortium-pmi-cmse.
     FAULT_RECORD[1] = SCB->CFSR;
     FAULT_RECORD[2] = SCB->HFSR;
     FAULT_RECORD[3] = SAU->SFSR;
@@ -55,6 +55,18 @@ static void tcm_access(int grant)
     __ISB();
 }
 
+// The boot firmware lets Linux read and write the secure stack and reach the
+// M33's EdgeLock Enclave mailbox. Close both until the SoC resets. Linux must
+// not load a segment into that block afterwards, and this image has none.
+static void close_to_linux(void)
+{
+    update(0x0780, 0x00080000, 0); // DID 3, mailbox at 0x47540000
+    update(0x2780, 0x00000008, 0); // DID 3, data TCM block 0
+    update(0x3580, 0x00000008, 0); // DID 10, data TCM block 0
+    __DSB();
+    __ISB();
+}
+
 // Linux loads the table and then starts the M33 in its boot ROM, which
 // reserves system TCM from 0x2000f000 up and overwrites it. Put it back
 // before Linux reads it, after the device tree's fsl,startup-delay-ms.
@@ -80,6 +92,7 @@ void secure_reset(void)
     // The boot ROM leaves its own vectors in place, and its fault handler
     // resets the whole SoC. Park in fault() instead.
     SCB->VTOR = (uintptr_t)secure_vectors;
+    close_to_linux();
     FAULT_RECORD[0] = 0;
     __DSB();
     // TRDC grants survive a remoteproc restart. Reclaim the non-secure

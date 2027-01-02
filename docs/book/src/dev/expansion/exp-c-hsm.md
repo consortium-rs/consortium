@@ -123,7 +123,7 @@ Signing does not pass through PMI. PMI and the boot configuration only provide a
 - **On i.MX 93, Linux loads the M33 image, which contains the secure code.** Someone who controls Linux can load a different one. Until
   something outside Linux checks that image, the secure side protects against faults in the firmware and not against a compromised Linux.
 - **On i.MX 93, NXP's boot firmware lets Linux read the M33's secure RAM and reach its ELE mailbox.** The secure runtime must close both
-  ([rule 7](#secure-code-on-imx-93)). Today's stage does, [checked on the FRDM-IMX93](../verification/log/jan-2-secure-link.md#closed-stage-run). The stage of the C firmware example for RPMsg does not yet.
+  ([rule 7](#secure-code-on-imx-93)). Today's stage does, [checked on the FRDM-IMX93](../verification/log/jan-2-secure-link.md#closed-stage-run). So does the stage of the C firmware example for RPMsg.
 - **Linux can always read the secure code,** since it loads it. The code must not contain secrets.
 - ELE or TF-M still never returns the key itself.
 

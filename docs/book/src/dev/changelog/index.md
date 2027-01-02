@@ -23,7 +23,7 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 - **2027-01-02** **HIL.** On the FRDM-IMX93 Linux could read the M33's secure RAM and reach its ELE mailbox. The secure side closed both, also
   across a restart of the M33, through a temporary patch that is not in the tree. See the [log](../verification/log/jan-2-secure-link.md#close-run).
-- **2027-01-02** **HIL.** `EXP-C4.5` The FRDM-IMX93's secure stage closes its RAM and the M33's ELE mailbox to Linux. The C firmware example is left. ([Expansion](expansion.md))
+- **2027-01-02** **HIL.** `EXP-C4.5` The FRDM-IMX93's secure stage closes its RAM and the M33's ELE mailbox to Linux. So does the C firmware example. ([Expansion](expansion.md))
 - **2027-01-02** **HIL.** `EXP-C3.5` The FRDM-IMX93's M33 read its chip ID from ELE through the secure side, by polling and by
   interrupt, through a temporary patch that is not in the tree. See the [log](../verification/log/jan-2-secure-link.md#chip-id-run).
 - **2027-01-02** **HIL.** `EXP-C4.1` Sealed Rust code ran on the secure side of the FRDM-IMX93's M33, through a temporary patch that is

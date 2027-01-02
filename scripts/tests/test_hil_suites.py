@@ -27,8 +27,8 @@ def ids(prefix, count):
 
 
 def function(name):
-    """One shell function of the runner, to call on its own."""
-    lines = RUNNER.read_text().splitlines()
+    """One shell function of the secure RAM helpers, to call on its own."""
+    lines = (RUNNER.parent / "secure-ram.sh").read_text().splitlines()
     start = lines.index(f"{name}() {{")
     end = lines.index("}", start)
     return "\n".join(lines[start : end + 1]) + "\n"

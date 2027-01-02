@@ -45,7 +45,7 @@ def smoke(board, path):
     cpu.mem_map(0xE000E000, 0x1000)
     if m33:
         cpu.mem_map(0xE002E000, 0x1000)
-        cpu.mem_map(0x54280000, 0x3000)
+        cpu.mem_map(0x54280000, 0x4000)
         cpu.mem_map(0x54458000, 0x1000)
         cpu.mem_map(0x59028000, 0x1000)
     else:
@@ -86,6 +86,10 @@ def smoke(board, path):
         put(0xE000EDD4, "I", 8)  # SAU_TYPE
         # The CCM grant can survive a prior Rust firmware run.
         put(0x54280460, "I", 0x00900000)
+        # The boot firmware opens everything to Linux and the other bus masters.
+        linux = {0x54280780: 0x00080000, 0x54282780: 8, 0x54283580: 8}
+        for register in linux:
+            put(register, "I", 0xFFFFFFFF)
 
     def on_receive(uc, access, addr, size, value, data):
         # Reading RR1 acknowledges the host's message.
@@ -111,8 +115,19 @@ def smoke(board, path):
     def resume():
         cpu.emu_start(cpu.reg_read(UC_ARM_REG_PC) | 1, 0xFFFFFFFF, count=100000)
 
+    if m33:
+        # A bad vector table ends in the fault handler, whose record is outside
+        # the secure stack that Linux can no longer read.
+        put(code, "I", 0)
+        start(boot)
+        assert get(0x20001000, "I")[0] == 0x5EC0FA17
+        put(code, "I", stack)
     start(boot)
     assert not kicks
+    if m33:
+        assert get(0x20001000, "I")[0] == 0
+        for register, bit in linux.items():
+            assert get(register, "I")[0] == 0xFFFFFFFF & ~bit, hex(register)
     check_table()
     # Leave shared memory unmapped until the firmware has waited for DRIVER_OK.
     cpu.mem_map(rings, 0x10000)
