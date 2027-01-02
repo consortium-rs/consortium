@@ -21,6 +21,8 @@ codecs), **cfg** (manifest, pipeline, generated code), **HAL** (PACs, chip HALs,
 
 ## Unreleased
 
+- **2027-01-02** **HIL.** `EXP-C4.1` Sealed Rust code ran on the secure side of the FRDM-IMX93's M33, through a temporary patch that is
+  not in the tree.
 - **2027-01-02** **Data/cfg.** `TCH-I1.1` i.MX 91 data and manifests without a real-time
   core. An endpoint for a core the chip lacks is now an error on every chip.
 - **2027-01-02** **CLI.** `csti new` has a Linux-only i.MX 91 template, for the FRDM-IMX91.

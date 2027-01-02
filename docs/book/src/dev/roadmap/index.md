@@ -26,6 +26,9 @@ What we cover for a chip depends on whether it has a real-time core:
 | Partial support | Toolchain only        | Chip data, generated Linux configuration and EDA checks                                                    | Planned: i.MX 91                                        |
 | Started         | Toolchain and Support | Best-effort data and a PAC, from vendor source code only. Some values are inferred and none has run        | i.MX 937, until NXP publishes its data sheet and manual |
 
+Microcontrollers without Linux, such as i.MX RT1180 and STM32H7x5, have no scope here. [TCH-J](toolchain.md#tch-j-multi-chip-projects) builds
+their firmware, and the community can describe them in chip packs.
+
 The Started scope is below partial support and is not the Started [level](support.md#support-levels), which needs a board run.
 
 The scope says what we cover, not how well it is tested. For that, a chip with full support also has a [level](support.md#support-levels): Prepared, Started or Qualified.
@@ -63,7 +66,8 @@ v0.9.0 ships the December 2026 work before the first cycle. The first cycle ends
 MNT-E1 runs in every cycle.
 
 **Unscheduled:** SUP-C2.2, C3.3 and C3.4 wait for chip data or a user. SUP-E1 waits for boards. SUP-F4, COM-F1, COM-G1, TCH-G1 and TCH-H1 wait for a
-project that uses them. INT-F3.3 waits for a board that QNX supports. COM-E3.2 waits for the COM-E1 baseline. MNT-C3 waits until tests take longer than the linters. COM-H is deferred beyond 2027.
+project that uses them. INT-F3.3 waits for a board that QNX supports. COM-E3.2 waits for the COM-E1 baseline. MNT-C3 waits until tests take longer than the linters. TCH-J waits for the
+test fixture that will use it first, and COM-C3 for a system with several peers on one bus. The rest of EXP-C4 waits for a cycle with room for it. COM-H is deferred beyond 2027.
 
 ### When a cycle runs late
 
@@ -85,6 +89,8 @@ tools over more targets.
 - INT-E1 needs EXP-B2 and EXP-D3.
 - INT-F1 comes before INT-F2. INT-F3.1 needs a QNX license and comes before INT-F3.2.
 - MNT-G1 comes before MNT-G2 and MNT-G3. INT-F2 can use it for a first RTIC run.
+- TCH-J1 comes before the rest of TCH-J, and TCH-J4 before J6. Memory links in TCH-J4 need COM-B1. CAN links in TCH-J4 need COM-C2.
+- EXP-C4.2 comes before C4.3. Signing on i.MX 93 in EXP-C3.3 needs C4.3, which needs C3.5.
 - COM-C1 needs a 3.3 V USB-UART adapter, a CAN transceiver and a CAN cable.
 
 ## Starting point

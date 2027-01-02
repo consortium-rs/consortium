@@ -1,0 +1,234 @@
+# January 2, 2027 (Linking Rust secure code into one ELF)
+
+The linking experiment was built and inspected in the Linux container. The same day two suites **passed on the
+FRDM-IMX93**. One [runs a sealed Rust function](#board-suite-for-the-frdm-imx93). The other shows that
+[only the secure side reaches ELE's mailbox](#ele-mailbox-suite) by default.
+
+On the i.MX 93 the secure stage is linked into the same ELF as the firmware, and its services are hand-written assembly. An
+EdgeLock Enclave (ELE) client there would be Rust. Rust code calls helpers such as `memcpy` and the panic handler, and these must
+not resolve to copies in non-secure memory. The question was whether Rust secure code can stay in one ELF with the firmware and
+still contain everything it uses.
+
+**Result:** yes. Link the secure code into one relocatable object first, hide its symbols, and reject it if any symbol
+is unresolved. In the final ELF no secure reference pointed at non-secure memory. Without this step, seven helpers did.
+
+## Setup
+
+| Item        | Value                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| Rust        | 1.101.0, LLVM 23.1.8, target `thumbv8m.main-none-eabihf`, `opt-level = "s"`              |
+| Linkers     | `rust-lld` 23.1.8, GNU ld 2.42                                                           |
+| Secure part | A `no_std` static library with one assembly entry (`SG`, `B.W`, `BXNS`) and a Rust body  |
+| Normal part | A `no_std` firmware with its own panic handler and its own `memcpy` call                 |
+| Memory map  | Secure code 24 KiB at `0x0FFE0000`, entries at `0x0FFE6000`, normal code at `0x0FFE8000` |
+
+The addresses are examples, not the stage's real layout. The Rust body was chosen to need helpers: a copy of variable length, a
+bounds check that can panic, a 64-bit division, and initialized and zeroed statics.
+
+## Method
+
+`seal.ld` gives the secure sections their own names, so the firmware's linker script can place them:
+
+```text
+SECTIONS {
+  .s_text   0 : { *(.text .text.*) }
+  .s_rodata 0 : { *(.rodata .rodata.*) }
+  .s_data   0 : { *(.data .data.*) }
+  .s_bss    0 (NOLOAD) : { *(.bss .bss.* COMMON) }
+  .nsc      0 : { KEEP(*(.nsc)) }
+  /DISCARD/ : { *(.ARM.exidx .ARM.exidx.* .ARM.extab .ARM.extab.* .comment .debug*) }
+}
+```
+
+```sh
+rust-lld -flavor gnu -r --gc-sections -u __demo -T seal.ld libsecure.a -o secure.o
+llvm-objcopy --keep-global-symbol=__demo secure.o
+llvm-nm -u secure.o    # must print nothing
+```
+
+The firmware then links `secure.o` as an ordinary object.
+
+## Results
+
+| Case                                         | Outcome                                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Seal with `rust-lld`                         | No unresolved symbol. `__demo` is the only global                                              |
+| Seal with GNU ld                             | Same, but 3,796 bytes of read-only data instead of 365                                         |
+| Sealed object in the firmware                | 296 secure branches and 60 secure relocations, none to normal memory                           |
+| Entry from normal code                       | Only at `0x0FFE6000`, the `SG` instruction                                                     |
+| `memcpy`                                     | Two copies: `0x0FFE0AC6` (secure) and `0x0FFE80EC` (normal)                                    |
+| Seal twice                                   | Identical SHA-256. Both seals used the same build output                                       |
+| Debug build                                  | Also sealed with no unresolved symbol                                                          |
+| **Control:** unsealed, as is                 | Link failed: duplicate panic handler                                                           |
+| **Control:** unsealed, duplicates allowed    | Linked. 11 of 27 secure relocations reached normal memory: 7 calls and 4 halves of 2 addresses |
+| **Must fail:** secure code calls normal code | Rejected: `normal_world_helper` unresolved                                                     |
+| **Must fail:** secure region of 4 KiB        | Link failed: overflow by 2,409 bytes                                                           |
+
+The seven calls in the second control were `memclr`, `memcpy`, `memmove`, 64-bit division and three panic functions. The two
+addresses were the secure statics, which landed in normal RAM. That ELF linked without a warning, so a build cannot rely on the
+linker to notice.
+
+The secure code took 6,505 bytes for a body of about 200 bytes. `memcpy`, `memmove` and the division take about 2.9 KB, and much of the rest
+is text formatting pulled in by the panic messages. Code that cannot panic should be much smaller. This was not tried.
+
+## Failed attempts
+
+1. **Files under `target/`.** The container mounts its own volume there, so it could not see them. They were moved outside the
+   repository and passed in with the command.
+2. **`msr APSR_nzcvqg, r1`.** The assembler rejected it in this crate. The demo used `APSR_nzcvq`, which leaves the `GE` flags
+   uncleared. Real entry code must clear them. The stage's assembly can, because it sets `.cpu cortex-m33`.
+3. **`llvm-readelf`.** It is not shipped with the Rust tools. GNU `readelf` was used.
+4. **Checking by value.** The first checker treated every secure word with a normal-memory value as a pointer and reported six. The
+   disassembly showed five to be instructions and one to be string data. Relocations kept with `--emit-relocs` gave the reliable
+   answer.
+
+## Who reaches ELE on the i.MX 93
+
+The same day, vendor sources were read to decide whether the M33's ELE calls should go through the secure stage.
+
+| Caller       | Path                                                                                                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux        | Its own [driver](https://github.com/nxp-imx/linux-imx/blob/95410b04686fe850013838671606751bf66370a4/drivers/firmware/imx/ele_common.c) sends through a mailbox. It does not call BL31 or OP-TEE                            |
+| OP-TEE       | A separate "trust" mailbox at `0x47530000`, next to the "normal" one at `0x47520000` ([source](https://github.com/OP-TEE/optee_os/blob/b124438b52056f3e7af5dcf3e5e835e20d07765b/core/arch/arm/plat-imx/registers/imx93.h)) |
+| TF-A BL31    | `0x47520000`, for a few requests of its own ([source](https://github.com/ARM-software/arm-trusted-firmware/blob/0889168cd421d229e8c1971ff66aea7b6320f762/plat/imx/imx9/common/ele_api.c))                                  |
+| M33 firmware | `0x47540000` is the only mailbox we know of for it                                                                                                                                                                         |
+
+NXP's [access table](https://github.com/nxp-imx/imx-atf/blob/eee33c1f0d6751c43090bb83975dc5103f56f3da/plat/imx/imx93/trdc_config.h)
+marks `Sentinel_SOC_In` as secure for the M33 (domain 2) and as non-secure for the A55 (domain 3). This suggests that the M33's
+mailbox is secure-only by default. The [mailbox suite](#ele-mailbox-suite) confirmed it on the board.
+
+## Board suite for the FRDM-IMX93
+
+**PASS.** The suite links a sealed Rust function into the real stage of the bring-up firmware and calls it from non-secure
+code before the usual IPC stages.
+
+The stage has room for exactly four entry points, so a local patch to `csti` doubled the entry area from 32 to 64 bytes. The patch was
+reverted after the build. The suite, its source, the patch and the base commit are archived in
+`Consortium/Test suites/2027-01-02 imx93-sealed`.
+
+| Item                   | Value                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| Base commit            | `425bd51d` plus the patch                                                                     |
+| `cm33.elf` SHA-256     | `a1d418090e4c34c5020210c0ff51bc262046c1e77006366cc648b2fe50224a64`                            |
+| `cm33.elf` MD5         | `0ccca6c023e6fc437e0d66b2be025605`                                                            |
+| Sealed code            | 2,350 bytes of code, 48 of constants, 8 of state. No panic code, unlike the 6,505 bytes above |
+| Stage with it          | 4,768 of 8,128 bytes used, 3,360 free                                                         |
+| Secure state, stack    | 64 bytes, 4,032 bytes                                                                         |
+| Entry                  | `0x0FFE1FE0`, the fifth. The four existing entries moved down by 32 bytes                     |
+| Secure direct branches | 221, none leaving the secure blocks                                                           |
+| `csti` stage checks    | Pass with the fifth entry                                                                     |
+
+The function checks each pointer with `TTA`, copies the caller's data into secure memory, hashes and transforms it, and writes the
+answer back. The sealing step also rejects initialized data, because the reset stage only clears state, and floating-point
+instructions. Interrupts stay enabled during the call, while the stage's own services mask secure interrupts.
+
+| Stage | Passes when                                                                               |
+| ----- | ----------------------------------------------------------------------------------------- |
+| Q1    | The first call returns the right answer and its counter reads 1, so the state was cleared |
+| Q2    | `r1`, `r2`, `r3` and `r12` are zero after the return                                      |
+| Q3    | Six bad pointers are refused, five of them into secure memory, and nothing is written     |
+| Q4    | Empty, oversized and unknown requests are refused, and a 128-byte request works           |
+| Q5    | 2,000 more calls return right answers with interrupts enabled                             |
+
+The usual A and M stages must pass as well. Q2 does not read the flags or the floating-point registers.
+
+The first build failed: `defmt` has no typed format for `u32` arrays.
+
+### Run
+
+Started from the archived suite with the device tree `bench-imx93-mua.dtb` (MD5 `be4e94db5e879e1d8969f5bbcfb7884e`). Q1 to Q5 and every
+required A and M stage passed. A6 was absent, which the runner allows.
+
+```text
+07:47:05.301531Z HIL Q0 calling the sealed function at 0x0ffe1fe1
+07:47:05.301585Z HIL Q1 PASS status 0, call 1, hash 0xe1bba3db16bd98a7
+07:47:05.301648Z HIL Q2 PASS r1, r2, r3, r12 after return: [0x0, 0x0, 0x0, 0x0]
+07:47:05.301716Z HIL Q3 PASS secure pointers: status [2, 2, 2, 2, 2, 2], nothing written true
+07:47:05.301775Z HIL Q4 PASS limits: status [1, 1, 3, 0], full-size answer true
+07:47:05.301887Z HIL Q5 PASS 2000 calls, 0 wrong, 48170 us with the check of each answer
+```
+
+The complete log is `Consortium/Hardware Logs/2027-01-imx93/hil-imx93-20270102-074703.log`. The times are when Linux read the lines, not when the M33 wrote them. Computing the Q1 hash again on the Mac gives the same value, so
+the expected answer does not depend on the firmware.
+
+**What this shows.** `remoteproc` loads an ELF with sealed Rust code in it, the stage clears the code's state, and non-secure firmware can call
+it and get a correct answer. The code's own `memcpy` and 64-bit division work on the board. IPC still works afterwards.
+
+**What it does not show.** Interrupts were enabled during Q5, but nothing recorded whether one arrived while secure code was running. About
+24 µs per call includes the firmware's own check, so it is not the cost of a secure call. ELE was not involved.
+
+## ELE mailbox suite
+
+**PASS.** A second suite asks which M33 state can reach ELE's mailbox at `0x47540000`, and whether ELE answers there.
+
+The reference manual settles the layout. The ELE window is 512 KiB at `0x47500000` (section 2), and TRDC_A checks it as eight blocks of
+64 KiB (section 22.1.4, revision 7). The mailbox is therefore block 4. Its non-secure enable bit is bit 19 of
+`MBC0_DOM2_MEM1_BLK_CFG_W0`, at `0x54280580` in the secure view.
+
+| Stage | Passes when                                                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------ |
+| K1    | The checker reports eight blocks of 64 KiB, and the mailbox's block is closed to non-secure access                 |
+| K2    | A non-secure read raises a bus fault at `0x47540000`                                                               |
+| K3    | A secure read through `0x57540000` works, and the mailbox is idle                                                  |
+| K4    | ELE answers a secure ping with header `0xE1010206` and status `0xD6`                                               |
+| K5    | With only block 4 opened, non-secure code reads the same version register and its own ping is answered             |
+| K6    | With block 4 closed again, the setting is the original one, non-secure access is refused and the secure ping works |
+
+The ping is `0x17010106`: one word, no memory address and no key. Its format follows NXP's Linux driver. The secure entry point takes
+an operation number and no address. The suite also logs whether secure code can still read the mailbox while block 4 is open. That is
+not graded.
+
+Each access runs with bus faults recorded and not taken, and is announced first. If the bus hangs, the last `HIL K0` line names the
+access. A failed ping stops further use of the mailbox, because a late reply could still arrive.
+
+It uses the same temporary patch for a fifth entry point, which was reverted. `cm33.elf` has the SHA-256
+`10ab6fbab80fba4fc74d76ccf36aa5e432e1207785105a81cb88db4251b726b8`. The suite, its source and the patch are archived in
+`Consortium/Test suites/2027-01-02 imx93-mailbox`.
+
+### Mailbox run
+
+Run with the device tree `bench-imx93-mua.dtb`, as before. K1 to K6 and every required A and M stage passed. A6 was absent, which the
+runner allows. On the board the log is `hil-imx93-20270102-075636.log`.
+
+| Measured                                | Value                                                                |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| Window geometry                         | `0x00100008`: 8 blocks of 64 KiB                                     |
+| Block settings, before, open and closed | `0x00000000`, `0x00080000`, `0x00000000`                             |
+| Non-secure read, closed                 | Bus fault, `CFSR` `0x8200`, `BFAR` `0x47540000`, both times          |
+| Version and parameters                  | `0x01000000` and `0x00000408`: 8 send and 4 receive registers        |
+| Mailbox before the first ping           | Idle: `TCR` 0, `TSR` `0xFF`, `RCR` 0, `RSR` 0                        |
+| Secure ping                             | `0xE1010206`, `0xD6`, 23 µs including the call and the fault wrapper |
+| Non-secure ping, open                   | `0xE1010206`, `0xD6`                                                 |
+| Secure read, open                       | Works, `0x01000000`                                                  |
+
+**What this shows.** Non-secure firmware cannot reach the mailbox unless the secure side opens block 4. ELE serves this mailbox with the boot
+image on this board, and both states get an answer once they have access.
+
+**Opening the block does not lock the secure side out.** Both states reached the mailbox at the same time. The hardware does not
+enforce one owner, so the secure runtime must keep the block closed.
+
+**What it does not show.** A ping uses no memory and no key. Not tested: a request with a buffer, ELE's access to M33 memory, the receive
+interrupt, and any key service. 23 µs says nothing about how long a signature takes.
+
+## Archive
+
+The code stays outside the repository. Both suites need the temporary patch, and `examples/imx93` builds every folder under `hil/` as
+part of its workspace. Under `Consortium/Test suites`:
+
+| Folder                     | Content                                                 |
+| -------------------------- | ------------------------------------------------------- |
+| `2027-01-02 secure-link`   | The linking experiment                                  |
+| `2027-01-02 imx93-sealed`  | Board files, source, patch, lock file and rebuild steps |
+| `2027-01-02 imx93-mailbox` | The same for the mailbox suite                          |
+
+Both suites were restored from the archive onto `425bd51d` and built again. Each `cm33.elf` matched the one that ran on the board, bit
+for bit.
+
+## Still open
+
+- Show an interrupt arriving during a secure call.
+- Copy initialized secure statics at reset. The suite avoids them, and the stage clears the rest.
+- Clear the floating-point registers on return if secure code ever uses them.
+- Choose a size for the entry area that does not need a patch for each new entry.
+- Find memory that ELE can write for the M33, and receive a reply by interrupt (EXP-C3.5).
+- Archive the log of the mailbox run.

@@ -18,3 +18,4 @@ The [Toolchain roadmap](../roadmap/toolchain.md) tracks the order.
 - [TCH-A Yocto integration](tch-a-yocto-integration.md): complete Linux trees and boot files, built with the vendor's Yocto release.
 - [TCH-B Configurator](tch-b-configurator.md): manifest edits from the CLI and a web page.
 - [TCH-D KiCad](tch-d-kicad.md): symbols, footprints and schematic round trips.
+- [TCH-J Multi-chip projects](tch-j-projects.md): one manifest and one build for every chip, program and link of a project.

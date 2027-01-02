@@ -1,7 +1,7 @@
 # Expansion Layer
 
 The expansion layer is the services an application uses on top of the platform: the TEE
-shim, the HMI, and later NPU inference and Cortex-M crypto (CRY). It depends on the
+shim, the HMI, and later NPU inference and key services for Cortex-M firmware ([HSM](exp-c-hsm.md)). It depends on the
 contract kernel and meets other layers in composition roots. See [Architecture](../architecture.md).
 See [Expansion assistance](https://github.com/consortium-rs/consortium/blob/main/docs/book/src/dev/expansion/assistance.md) for implementation constraints and
 the [Expansion changelog](../changelog/expansion.md) for delivered changes.

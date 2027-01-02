@@ -12,25 +12,28 @@
 
 ## Proposed packages
 
-| ID     | Package              | Responsibility                               |
-| ------ | -------------------- | -------------------------------------------- |
-| EXP-C1 | `consortium-cry`     | Common Rust types and errors                 |
-| EXP-C2 | `consortium-cry-tfm` | Default TF-M client using PSA Crypto         |
-| EXP-C3 | `consortium-cry-ele` | Explicit direct NXP ELE client               |
-| EXP-D  | `consortium-npu`     | Linux inference service and runtime adapters |
+| ID     | Package                     | Responsibility                               |
+| ------ | --------------------------- | -------------------------------------------- |
+| EXP-C1 | `consortium-hsm`            | Common Rust types and errors                 |
+| EXP-C2 | `consortium-hsm-psa`        | PSA Crypto client, for TF-M on STM32MP2      |
+| EXP-C3 | `consortium-hsm-ele`        | NXP ELE client and service                   |
+| EXP-C4 | `consortium-runtime-secure` | Secure side of the i.MX 93 M33               |
+| EXP-D  | `consortium-npu`            | Linux inference service and runtime adapters |
 
 Select clients by service API in generated firmware. Keep platform setup in
 Support and provider bindings in Expansion under the [architecture rules](../architecture.md).
 
-## EXP-C Crypto (CRY)
+## EXP-C Key services (HSM)
 
 After initial HAL breadth work, let Cortex-M firmware use a key without
-receiving its bytes. Use Trusted Firmware-M (TF-M) by default through its
-[PSA Crypto client API](https://trustedfirmware-m.readthedocs.io/en/latest/integration_guide/services/tfm_crypto_integration_guide.html).
-On i.MX, allow an explicit direct client for
-[NXP's ELE HSM API](https://docs.nxp.com/bundle/RM00284/page/topics/overview.html).
+receiving its bytes. Each chip has one default provider: Trusted Firmware-M (TF-M) through its
+[PSA Crypto client API](https://trustedfirmware-m.readthedocs.io/en/latest/integration_guide/services/tfm_crypto_integration_guide.html)
+on STM32MP2, and [NXP's ELE HSM API](https://docs.nxp.com/bundle/RM00284/page/topics/overview.html) on i.MX.
+The M7 on i.MX 95 and 952 calls ELE directly. On i.MX 93 the calls go through Consortium's secure code. The
+[design](../expansion/exp-c-hsm.md) covers the crates, the secure side and its limits.
 Keep algorithm implementations, key storage and access enforcement with the
-provider. Custom crypto drivers and a Consortium secure-call ABI are out of scope.
+provider. Custom crypto drivers are out of scope. So is a Consortium secure-call interface, except for the
+few fixed operations i.MX 93 needs.
 
 ### EXP-C1 Service boundary
 
@@ -56,15 +59,9 @@ M33 port, Secure image, matching client library and enabled PSA operations
 for the chosen board. Check RIF grants against Linux and OP-TEE ownership.
 The TF-M client needs no direct access to crypto peripherals.
 
-#### i.MX 93 Secure stage
-
-Check whether TF-M can host the required services alongside the
-[existing Secure PMI stage](../stale/secure-stage.md) responsibilities.
-Preserve the PMI ABI and verify the Secure image layout before enabling PSA.
-
 ### EXP-C3 Full ELE support
 
-Build `consortium-cry-ele` as the direct NXP provider for i.MX 93, 95 and 952.
+Build `consortium-hsm-ele` as the NXP provider for i.MX 93, 95 and 952.
 The [HAL UID check](archive/2026/board-runs.md#ele-uid--sup-d21) proved one GET_INFO
 exchange on the FRDM-IMX95. It gives no assurance about access to other services.
 Keep that narrow HAL API usable independently of Expansion.
@@ -76,11 +73,11 @@ Keep that narrow HAL API usable independently of Expansion.
 
 #### i.MX 93
 
-For direct ELE, check the M33 caller's permission to use the
+The secure side of the M33 should own the mailbox. Check its permission to use the
 [RT S3MU window](https://github.com/nxp-mcuxpresso/mcux-devices-imx/blob/d0112c674564adbc10418148001d13b5541ed532/i.MX93/MIMX9352/MIMX9352_cm33_COMMON.h)
 (`MU_RT__S3MUA`) and the required ELE services.
 
-- [ ] **C3.5 i.MX 93 UID** _(v0.16)_ Run the UID check on the M33 (`2026/SUP-D2.1`). Confirm the S3MU grant, the TRDC_A MBC0 memory 1 geometry and an ELE-writable buffer, write the M33 suite, then poll and repeat with the receive interrupt on IRQ 32. See the [known facts](../verification/index.md#other-imx-9-targets).
+- [ ] **C3.5 i.MX 93 UID** _(v0.16)_ Run the UID check on the M33 (`2026/SUP-D2.1`). The S3MU access from secure state, its refusal from non-secure state and the TRDC_A MBC0 memory 1 geometry are [confirmed](../verification/log/jan-2-secure-link.md#mailbox-run). Find an ELE-writable buffer, write the M33 suite, then poll and repeat with the receive interrupt on IRQ 32. See the [known facts](../verification/index.md#other-imx-9-targets).
 
 #### i.MX 95 and 952
 
@@ -98,6 +95,16 @@ and operation. The [Linux library](https://github.com/nxp-imx/imx-secure-enclave
 alone cannot establish bare-metal support. Verify session lifetime, MU
 ownership, buffer accessibility, cache maintenance and timeout recovery.
 If the SDK lacks a required call, record the gap and leave that path disabled.
+
+### EXP-C4 Secure runtime on i.MX 93
+
+The secure side of the M33 becomes `consortium-runtime-secure`, and `consortium-pmi-cmse` keeps only the calls into it. ELE signing on
+i.MX 93 needs C4.1 to C4.3. The [design](../expansion/exp-c-hsm.md#secure-code-on-imx-93) has the rules.
+
+- [x] **C4.1 Sealed Rust code** Enter a sealed Rust function from non-secure code on the FRDM-IMX93 and return. Done (2027-01-02).
+- [ ] **C4.2 Move the stage** _(unscheduled)_ Move the reset code, grants and services into the runtime with no change in behavior, and repeat the platform run. Size the entry area for more than four entry points.
+- [ ] **C4.3 ELE through the secure side** _(unscheduled)_ Add start and poll calls with checked buffers and a list of allowed keys. Show an allowed and a refused request.
+- [ ] **C4.4 Checked M33 image** _(unscheduled)_ Linux loads the image that contains the secure code. Find out what can check it before it starts.
 
 ## EXP-D NPU inference
 

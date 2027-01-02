@@ -716,9 +716,11 @@ to that board.
 On i.MX 93 the M33 RT mailbox is `MU_RT__S3MUA` at `0x47540000` in the
 non-secure view. Bind `EDGELOCK_RT_MUA_RX` (32) for replies. TX empty is
 33 and the reset events are 161–163. The [TF-A table](https://github.com/nxp-imx/imx-atf/blob/lf_v2.12/plat/imx/imx93/trdc_config.h)
-calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. Confirm the hardware block
-geometry, DID2 permissions, non-secure IRQ routing and a dedicated
-ELE-writable memory region before enabling this path. The 512 KiB aperture
+calls TRDC_A MBC0 memory 1 `Sentinel_SOC_In`. It is eight blocks of 64 KiB from
+`0x47500000`, and the mailbox is block 4. On the FRDM-IMX93 that block is closed
+to non-secure code, and ELE answers a ping from secure state
+([run](log/jan-2-secure-link.md#mailbox-run)). Confirm non-secure IRQ routing and a
+dedicated ELE-writable memory region before enabling this path. The 512 KiB aperture
 also covers other resources. Do not grant the entire aperture to the M33.
 
 ## UART loopback

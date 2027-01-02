@@ -1,0 +1,135 @@
+# EXP-C Key services (HSM)
+
+_Tracked in the [roadmap](../roadmap/expansion.md#exp-c-key-services-hsm). Design only. A sealed Rust function
+[ran on the FRDM-IMX93](../verification/log/jan-2-secure-link.md#run) through a temporary patch. The secure side
+[pinged ELE](../verification/log/jan-2-secure-link.md#mailbox-run) the same way. No key service has been called._
+
+Firmware should be able to use a key without ever receiving its bytes. Something else on the chip holds the key and does the work.
+In the manifest this is an `hsm` section, for hardware security module:
+
+```toml
+[hsm.joint.signing]
+core = "cm33"
+```
+
+## Providers
+
+| Chip            | Provider | Who holds the keys                  | How firmware reaches it                  |
+| --------------- | -------- | ----------------------------------- | ---------------------------------------- |
+| STM32MP2        | `psa`    | TF-M, on the secure side of the M33 | TF-M's own entry points                  |
+| i.MX 93         | `ele`    | NXP's EdgeLock Enclave (ELE)        | Through our secure code on the same M33  |
+| i.MX 95 and 952 | `ele`    | ELE                                 | Directly. The Cortex-M7 has no TrustZone |
+
+- The chip decides the provider, so `provider` is optional. `csti check` prints the choice and the isolation it gives.
+- `psa` names the interface, [PSA Crypto](https://arm-software.github.io/psa-api/crypto/), and not TF-M, its usual implementation
+  ([rule R3](../architecture.md#rules)).
+- Consortium does not port TF-M to i.MX 93. A project that runs its own can set `provider = "psa"`, untested by us.
+- An unavailable service is an error. Nothing switches to another provider.
+
+The application calls the same function on every chip:
+
+```rust
+let signature = hsm.sign(key, &digest).await?;
+```
+
+## Crates
+
+| Crate                       | Layer       | Owns                                                                                         |
+| --------------------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `consortium-hsm`            | Expansion   | `sign`, key handles and errors                                                               |
+| `consortium-hsm-psa`        | Expansion   | The PSA Crypto client                                                                        |
+| `consortium-hsm-ele`        | Expansion   | ELE messages and sessions, and the functions below, for both the client and the service side |
+| `consortium-runtime-secure` | Composition | New. The secure side of the M33: reset, grants, entry points, buffer checks and key policy   |
+| `consortium-pmi-cmse`       | Support     | Becomes only the client for clock and pad calls, with the names and status codes in `facts`  |
+| `consortium-hal-imx9`       | Support     | The mailbox registers, behind a small mailbox trait in `consortium-hal`                      |
+
+The stage that `consortium-pmi-cmse` contains today is a runtime: it starts the secure side, sets up access and serves calls. It moves
+to `consortium-runtime-secure`. A runtime may depend on any layer, so it can use the ELE code and the mailbox driver, which
+`consortium-pmi-cmse` may not.
+
+## One ELE implementation
+
+`consortium-hsm-ele` calls linked functions, and the final link decides what provides them:
+
+```rust
+unsafe extern "C" {
+    fn __hsm_ele_sign_start(request: *const SignRequest) -> u32;
+    fn __hsm_ele_sign_poll(reply: *mut SignReply) -> u32;
+}
+```
+
+```text
+i.MX 95    firmware - hsm-ele client -> hsm-ele service -> mailbox -> ELE
+i.MX 93    firmware - hsm-ele client => runtime-secure -> hsm-ele service -> mailbox -> ELE
+                                     (=> enters secure state)
+```
+
+The service is the same Rust code in both cases. On i.MX 93 a few lines of assembly enter it, clear the registers and return.
+
+- Cargo features would need two that exclude each other, and would put chip names into the crate.
+- A trait would add a layer, since the i.MX 93 needs linked functions at the boundary anyway.
+- The linker does not check types. So the declarations, the types and the service stay together in `consortium-hsm-ele`. `csti`
+  generates the provider for each chip, and host tests link a fake one.
+
+## Secure code on i.MX 93
+
+Other firmware on the M33 runs non-secure. The ELE mailbox belongs to the secure side:
+
+- It is closed to non-secure code by default. On the FRDM-IMX93 a non-secure read of `0x47540000` faulted, while the secure side
+  pinged ELE and got an answer ([run](../verification/log/jan-2-secure-link.md#mailbox-run)). We know of no other mailbox for this core.
+- Opening it does not lock the secure side out. Both states could then use it at once, so the secure side must never open it.
+- The secure side can then refuse a request. With direct access, any code in the firmware could ask ELE to use any key it can reach.
+
+It follows these rules:
+
+1. **Start and poll.** Today's services block interrupts for a few dozen cycles. ELE takes far longer, so no call waits for it.
+2. **Check, then copy.** A request holds pointers. The secure side checks that they lie in non-secure memory, copies the request and its data into
+   secure memory, and only then reads them.
+3. **Fixed operations.** Each operation has its own function. Raw ELE messages are never passed on.
+4. **A list of allowed keys and operations,** generated from the manifest.
+5. **One owner for the mailbox.** The chip ID driver in `consortium-hal-imx9` uses it from the non-secure side today. It moves behind the secure side.
+6. **Small.** No executor and no application code. Without an `hsm` section it has only the reset code and the clock and pad calls.
+
+### Linking
+
+The secure code stays in the firmware's ELF, since Linux loads one file. The build links it into one object first, hides every symbol
+except the entry points, and **fails if any symbol is unresolved**. The secure code then has its own `memcpy`, division and panic handler.
+Without this step they came from non-secure memory, and the linker gave no warning. See the
+[experiment](../verification/log/jan-2-secure-link.md).
+
+The slot is small: two blocks of 4 KiB for code, shared with today's stage, and one block for data and the stack. The first experiment's function took 6.5 KB, much of it
+panic messages. The one that ran on the board cannot panic and took 2.4 KB. Secure code must avoid code paths that can panic, or the slot must grow at the cost of the firmware's memory.
+
+The stage's entry area holds exactly four entry points, and all four are taken. The runtime needs a larger one.
+
+## Platform management
+
+Signing does not pass through PMI. PMI and the boot configuration only provide access:
+
+| Chip            | What must be in place                                                                                                   | What `csti` checks                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| STM32MP2        | RIF keeps the crypto peripherals and their clocks with TF-M                                                             | No `[peripheral]` table gives one of them to firmware                 |
+| i.MX 95 and 952 | The System Manager grants the M7 `MU_ELE5` and a page that the M7 and ELE can write. SCMI uses another mailbox, `MU5_A` | The grants are in the configuration that TCH-A2 generates, or printed |
+| i.MX 93         | The secure side keeps the mailbox and its buffer                                                                        | `secure_stage = false` is refused                                     |
+
+## Limits
+
+- **On i.MX 95 and 952 nothing separates the firmware from ELE.** Any code in it can use the keys that it can reach.
+- **On i.MX 93, Linux loads the M33 image, which contains the secure code.** Someone who controls Linux can load a different one. Until
+  something outside Linux checks that image, the secure side protects against faults in the firmware and not against a compromised Linux.
+- ELE or TF-M still never returns the key itself.
+
+Both limits go into the user documentation with the first release of `hsm`.
+
+## Order
+
+1. Run one sealed Rust function on the FRDM-IMX93, entered from non-secure code. Done (2027-01-02).
+2. Move the stage to `consortium-runtime-secure` with no change in behavior, and repeat its board run.
+3. Finish EXP-C3.5. Mailbox access from both states is confirmed (2027-01-02). An ELE-writable buffer and the receive interrupt remain.
+4. Add the signing service, on i.MX 95 directly and on i.MX 93 through the secure side.
+
+## Open questions
+
+- How the M33 image can be checked before it starts, and by what.
+- How large the secure slot must be for the ELE service.
+- Whether one core may use two providers. The format allows it, since each entry has its own name.

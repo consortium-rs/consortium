@@ -20,6 +20,7 @@ test cases. The [changelog](../changelog/communication.md) records protocol revi
 
 The [Communication roadmap](../roadmap/communication.md) tracks [advanced IPC](com-e-advanced-ipc.md) (COM-E):
 hardware CRC, burst copies, batching, [zero-copy transfers](com-e5-zero-copy.md) and QoS.
+[HAL adapters](com-c-hal-adapters.md) (COM-C2) connect the transports to Embassy's HALs and `esp-hal`.
 
 See the [formal checks](formal.md) for commands, model bounds and CI evidence. The finished plans for
 [RPMsg and debug logging](../stale/com-b1-rpmsg.md) and [formal models](../stale/com-c2-formal-models.md) are in Stale.
